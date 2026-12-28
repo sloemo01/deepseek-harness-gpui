@@ -13,6 +13,7 @@ use dsh_ui_prelude::{
     px,
 };
 
+pub use katex_native;
 pub use dsh_ui_prelude::markdown::{MarkdownKind, parse as parse_gfm_nodes};
 
 /// Localized code-block chrome consumed by fence rendering. The full toolbar
@@ -215,7 +216,9 @@ fn strip_attention_padding(node: &mut MarkdownNode, insertions: &[(usize, usize)
     node.source = map_transformed_offset(node.source.start, insertions)
         ..map_transformed_offset(node.source.end, insertions);
     match &mut node.kind {
-        MarkdownKind::Text(text) | MarkdownKind::InlineCode(text) => {
+        MarkdownKind::Text(text)
+| MarkdownKind::InlineCode(text)
+| MarkdownKind::Math { tex: text, .. } => {
             text.retain(|ch| ch != '\u{200b}');
         }
         MarkdownKind::CodeBlock { text, .. } => {

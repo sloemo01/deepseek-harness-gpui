@@ -33,7 +33,8 @@ mod tests {
             })
             .as_object()
             .expect("parameters object")
-            .clone(),
+            .clone()
+            .into(),
         };
 
         assert_eq!(
@@ -60,7 +61,8 @@ mod tests {
             parameters: json!({ "type": "object" })
                 .as_object()
                 .expect("parameters object")
-                .clone(),
+                .clone()
+                .into(),
         };
         let wire = dsh_prelude::serde_json::to_value(&schema).expect("serialize schema");
         assert!(

@@ -359,6 +359,7 @@ impl RegistrationSupervisor {
             registration.version = None;
             effects.push(TunnelSupervisionEffect::Emit(
                 TunnelWorkerEvent::ShareError {
+                    reconnect_stopped: false,
                     registration_token: registration.registration_token.clone(),
                     share_id: share_id.clone(),
                     message: message.to_owned(),

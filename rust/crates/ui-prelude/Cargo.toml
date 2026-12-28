@@ -15,4 +15,5 @@ unicode-segmentation = "1"
 woff2-patched = "0.4"
 
 [dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
 ttf-parser = "0.25"

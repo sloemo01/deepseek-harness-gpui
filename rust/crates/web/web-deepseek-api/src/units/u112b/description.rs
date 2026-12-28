@@ -1,5 +1,7 @@
 //! Localized picker descriptions carried by the provider registrations.
 
+use dsh_web_web::units::u109b::LocalizedText;
+
 /// One provider description in every locale the TypeScript providers expose.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LocalizedDescription {
@@ -44,3 +46,22 @@ pub const FETCH_API_DESCRIPTION: LocalizedDescription = LocalizedDescription {
     ru: "Адреса интрасети и локальные адреса недоступны. Услуга платная: оплата идёт с аккаунта или ключа API, выбранного в разделе «Оплата».",
     pt: "Não acessa endereços da intranet nem locais. Gera cobranças, pagas pela conta ou chave de API escolhida em Cobrança.",
 };
+
+impl LocalizedDescription {
+    /// The locale-keyed record the web provider registry lists.
+    pub fn to_localized_text(&self) -> LocalizedText {
+        [
+            ("en", self.en),
+            ("zh", self.zh),
+            ("ja", self.ja),
+            ("es", self.es),
+            ("fr", self.fr),
+            ("de", self.de),
+            ("ru", self.ru),
+            ("pt", self.pt),
+        ]
+        .into_iter()
+        .map(|(locale, text)| (locale.to_owned(), text.to_owned()))
+        .collect()
+    }
+}

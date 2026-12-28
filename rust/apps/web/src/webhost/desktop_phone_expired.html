@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>DSH</title>
+<link rel="manifest" href="/gpui/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="/gpui/apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="/gpui/favicon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DSH">
+<style>
+:root{color-scheme:light dark;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Helvetica Neue',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;background:light-dark(#f5f5f5,#1b1b1c);color:light-dark(#222,#eee)}
+body{margin:0}
+main{display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:100dvh;padding:24px 16px}
+.card{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;box-sizing:border-box;width:100%;max-width:360px;padding:24px;border:.5px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:12px;background:light-dark(#fff,#232324)}
+h1{margin:0;font-size:20px;line-height:1.3;font-weight:500}
+p{margin:0;font-size:14px;line-height:1.5;color:color-mix(in srgb,currentColor 72%,transparent)}
+form{display:flex;gap:8px;margin:8px 0}
+input,button{box-sizing:border-box;height:44px;border-radius:10px;font:inherit;font-size:16px}
+input{flex:1;min-width:0;padding:0 12px;border:1px solid color-mix(in srgb,currentColor 28%,transparent);background:transparent;color:inherit;text-transform:uppercase}
+input::placeholder{color:color-mix(in srgb,currentColor 40%,transparent)}
+button{flex:none;padding:0 16px;border:0;font-weight:500;background:light-dark(#222,#eee);color:light-dark(#fff,#1b1b1c)}
+input:focus-visible,button:focus-visible{outline:2px solid color-mix(in srgb,currentColor 48%,transparent);outline-offset:1px}
+</style>
+</head>
+<body>
+<main><div class="card">
+  <h1>This phone is signed out</h1>
+  <p>In DSH on your Mac, open the menu at the bottom of the sidebar and choose Use on phone. Scan the code with the camera, or type the short one here.</p>
+  <form action="/gpui/phone"><input name="code" aria-label="Short code" placeholder="ABCD-EFGH" maxlength="12" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" required><button>Sign in</button></form>
+  <p>A code works once, and for five minutes.</p>
+</div></main>
+</body>
+</html>

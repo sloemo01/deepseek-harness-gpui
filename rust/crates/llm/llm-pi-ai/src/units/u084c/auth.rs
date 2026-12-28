@@ -17,7 +17,8 @@ use dsh_llm_llm::units::u085a::LlmError;
 use dsh_prelude::futures::future::BoxFuture;
 
 use crate::units::u084a::auth::{PiAiAuthContext, PiAiCredential, PiAiCredentialStore};
-use crate::units::u084a::model::{PiAiModel, catalog_provider};
+use crate::units::u084a::model::{PiAiModel, catalog_descriptor};
+use crate::units::u084b::login::is_claude_sign_in;
 
 const DEFAULT_OAUTH_MINIMUM_VALIDITY_MS: u64 = 5 * 60 * 1000;
 const KIMI_REFRESH_MAX_RETRIES: usize = 3;
@@ -84,7 +85,7 @@ impl PiAiAuthResolver {
         request_api_key: Option<&str>,
         signal: Option<&CancellationToken>,
     ) -> Result<Option<PiAiModelAuth>, LlmError> {
-        let catalog = catalog_provider(&model.provider);
+        let catalog = catalog_descriptor(&model.provider);
         let catalog_api_key = catalog.is_some_and(|provider| provider.api_key_name.is_some());
         let harness_api_key = catalog.is_none() || request_api_key.is_some();
         let api_key_supported = catalog_api_key || harness_api_key;
@@ -147,13 +148,18 @@ impl PiAiAuthResolver {
         {
             return Ok(Some(PiAiModelAuth::api_key(key)));
         }
-        if catalog_provider(&model.provider).is_none() {
+        if catalog_descriptor(&model.provider).is_none() {
             return Ok(Some(PiAiModelAuth::default()));
         }
+        let mut sign_in = None;
         for name in api_key_env_vars(&model.provider) {
             if let Some(value) = self.env_with_credential(credential, name).await?
                 && !value.is_empty()
             {
+                if model.provider == "anthropic" && is_claude_sign_in(&value) {
+                    sign_in = Some(PiAiModelAuth::api_key(value));
+                    continue;
+                }
                 if model.provider == "anthropic" && *name == "ANTHROPIC_AUTH_TOKEN" {
                     return Ok(Some(PiAiModelAuth::authorization(format!(
                         "Bearer {value}"
@@ -162,7 +168,8 @@ impl PiAiAuthResolver {
                 return Ok(Some(PiAiModelAuth::api_key(value)));
             }
         }
-        Ok(None)
+        // Without another key the request reports that this one is not supported.
+        Ok(sign_in)
     }
 
     async fn resolve_stored_oauth(

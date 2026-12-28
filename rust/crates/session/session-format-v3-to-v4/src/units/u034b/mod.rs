@@ -430,7 +430,24 @@ pub fn assert_v4_fork_result(event: &SessionFormatEvent) -> Result<(), SessionFo
 /// V4 physical encoder/decoder retaining the released v2 row framing.
 pub struct ReleasedV4SessionFormatCodec;
 
-fn physical_v2(value: &Value) -> Result<Value, SessionFormatError> {
+// V2 only admits subagent. Preserve V4-only origins across the shared
+// framing codec, leaving any other value in place for V2 to reject.
+fn split_v4_origin(header: &mut SessionFormatHeader) -> Option<Value> {
+    if matches!(header.get("origin").and_then(Value::as_str), Some("side" | "rewind")) {
+        header.remove("origin")
+    } else {
+        None
+    }
+}
+
+fn restore_v4_header(header: &mut SessionFormatHeader, origin: Option<Value>) {
+    header.insert("version".into(), json!(4));
+    if let Some(origin) = origin {
+        header.insert("origin".into(), origin);
+    }
+}
+
+fn physical_v2(value: &Value) -> Result<(Value, Option<Value>), SessionFormatError> {
     let Some(object) = value.as_object() else {
         return Err(format_error("expected format v4 physical header"));
     };
@@ -439,7 +456,8 @@ fn physical_v2(value: &Value) -> Result<Value, SessionFormatError> {
     }
     let mut physical = object.clone();
     physical.insert("version".into(), json!(2));
-    Ok(Value::Object(physical))
+    let origin = split_v4_origin(&mut physical);
+    Ok((Value::Object(physical), origin))
 }
 
 impl SessionFormatCodec for ReleasedV4SessionFormatCodec {
@@ -448,8 +466,9 @@ impl SessionFormatCodec for ReleasedV4SessionFormatCodec {
     }
 
     fn decode_header(&self, value: &Value) -> Result<SessionFormatHeader, SessionFormatError> {
-        let mut header = ReleasedV2SessionFormatCodec.decode_header(&physical_v2(value)?)?;
-        header.insert("version".into(), json!(4));
+        let (physical, origin) = physical_v2(value)?;
+        let mut header = ReleasedV2SessionFormatCodec.decode_header(&physical)?;
+        restore_v4_header(&mut header, origin);
         assert_released_v4_header(&header)?;
         Ok(header)
     }
@@ -459,10 +478,10 @@ impl SessionFormatCodec for ReleasedV4SessionFormatCodec {
         header_value: &Value,
         recovery: SessionFormatRecovery,
     ) -> Result<Box<dyn SessionFormatArtifactDecoder>, SessionFormatError> {
-        let physical = physical_v2(header_value)?;
+        let (physical, origin) = physical_v2(header_value)?;
         let inner = ReleasedV2SessionFormatCodec.create_decoder(&physical, recovery)?;
         let mut header = inner.header().clone();
-        header.insert("version".into(), json!(4));
+        restore_v4_header(&mut header, origin);
         Ok(Box::new(V4Decoder { inner, header }))
     }
 }
@@ -476,8 +495,9 @@ impl SessionFormatCurrentEncoder for ReleasedV4SessionFormatCodec {
         assert_released_v4_header(header)?;
         let mut v2 = header.clone();
         v2.insert("version".into(), json!(2));
+        let origin = split_v4_origin(&mut v2);
         let mut encoded = ReleasedV2SessionFormatCodec.encode_header(&v2, inherited_event_count)?;
-        encoded.insert("version".into(), json!(4));
+        restore_v4_header(&mut encoded, origin);
         Ok(encoded)
     }
 
@@ -628,6 +648,25 @@ mod tests {
         h.insert("isSeeded".into(), json!(false));
         h.insert("delegationDepth".into(), json!(0));
         h
+    }
+
+    #[test]
+    fn v4_origins_survive_header_and_stream_decoding_without_changing_v2() {
+        let codec = ReleasedV4SessionFormatCodec;
+        let mut header = v3_header();
+        header.insert("version".into(), json!(4));
+        for origin in ["side", "rewind", "subagent"] {
+            header.insert("origin".into(), json!(origin));
+            let mut physical = Value::Object(codec.encode_header(&header, 0).unwrap());
+            assert_eq!(codec.decode_header(&physical).unwrap(), header);
+            let decoder = codec.create_decoder(&physical, SessionFormatRecovery::Strict).unwrap();
+            assert_eq!(decoder.header(), &header);
+            physical["version"] = json!(2);
+            assert_eq!(ReleasedV2SessionFormatCodec.decode_header(&physical).is_ok(), origin == "subagent");
+            physical["version"] = json!(4);
+            physical["origin"] = json!("unexpected");
+            assert!(codec.decode_header(&physical).is_err());
+        }
     }
 
     #[test]

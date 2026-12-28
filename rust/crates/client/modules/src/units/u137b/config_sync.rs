@@ -1,11 +1,9 @@
 //! Host-side publication of browser-synced plugin configuration.
 //!
-//! The TypeScript implementation subscribes to Cordis Loader fibers. The Rust
-//! Cordis substrate does not yet expose those fiber hooks, so this type keeps
-//! the exact row/default/value publication state machine behind explicit
-//! snapshot refresh calls. The integration hook is deliberately narrow: feed
-//! one `PluginConfigSnapshot` when a tracked plugin starts, stops, or emits
-//! `loader/volatile-update`.
+//! The TypeScript implementation reads the values from Cordis Loader fibers.
+//! Here the owner of a row's settings hands them over: the plugin worker for
+//! the plugins it runs (`cordis/src/js_bridge/page_config.js`), the Host for
+//! the rows it runs itself. Values may come before their row does.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -51,6 +49,14 @@ struct PublisherState {
     values: BTreeMap<String, Option<SyncedConfigValues>>,
     defaults: BTreeMap<String, Option<SyncedConfigValues>>,
     rows: BTreeMap<String, String>,
+    /// What each Loader entry name's owner handed over last.
+    handed: BTreeMap<String, HandedConfig>,
+}
+
+#[derive(Clone)]
+struct HandedConfig {
+    values: Option<SyncedConfigValues>,
+    defaults: Option<SyncedConfigValues>,
 }
 
 type Listener = Arc<dyn Fn() + Send + Sync>;
@@ -74,6 +80,7 @@ impl SyncedConfigPublisher {
                 values: BTreeMap::new(),
                 defaults: BTreeMap::new(),
                 rows: BTreeMap::new(),
+                handed: BTreeMap::new(),
             }),
             listeners: Arc::new(Mutex::new(Vec::new())),
         }
@@ -106,6 +113,12 @@ impl SyncedConfigPublisher {
         let rows = state.rows.clone();
         state.values.retain(|id, _| rows.contains_key(id));
         state.defaults.retain(|id, _| rows.contains_key(id));
+        for (id, loader_name) in &rows {
+            if let Some(handed) = state.handed.get(loader_name).cloned() {
+                state.values.insert(id.clone(), handed.values);
+                state.defaults.insert(id.clone(), handed.defaults);
+            }
+        }
         entries
             .iter()
             .cloned()
@@ -114,6 +127,38 @@ impl SyncedConfigPublisher {
                 row
             })
             .collect()
+    }
+
+    /// Take the settings of one Loader entry from their owner, secrets already
+    /// removed. `values` are the configured ones, `defaults` those of an empty
+    /// config, which every Peer but the owner gets; `None` for a plugin that
+    /// syncs no field.
+    ///
+    /// Returns whether a row of the graph changed.
+    pub fn publish(
+        &self,
+        loader_name: &str,
+        values: Option<SyncedConfigValues>,
+        defaults: Option<SyncedConfigValues>,
+    ) -> bool {
+        let changed = {
+            let mut state = self.state.lock().expect("synced config publisher poisoned");
+            let ids: Vec<String> =
+                state.rows.iter().filter(|(_, name)| *name == loader_name).map(|(id, _)| id.clone()).collect();
+            let mut changed = false;
+            for id in ids {
+                changed |= state.values.get(&id).cloned().flatten() != values
+                    || state.defaults.get(&id).cloned().flatten() != defaults;
+                state.values.insert(id.clone(), values.clone());
+                state.defaults.insert(id, defaults.clone());
+            }
+            state.handed.insert(loader_name.to_owned(), HandedConfig { values, defaults });
+            changed
+        };
+        if changed {
+            self.notify_changed();
+        }
+        changed
     }
 
     /// The graph one Peer receives: configured values for the owner, schema defaults otherwise.
@@ -242,5 +287,54 @@ impl SyncedConfigPublisher {
         {
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| listener()));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    fn values(greeting: &str) -> Option<SyncedConfigValues> {
+        Some([("greeting".to_owned(), json!(greeting))].into())
+    }
+
+    fn row(id: &str) -> WebBootEntry {
+        WebBootEntry { id: id.to_owned(), ..WebBootEntry::default() }
+    }
+
+    #[test]
+    fn values_wait_for_their_row_and_only_the_owner_gets_the_configured_ones() {
+        let publisher = SyncedConfigPublisher::new();
+        let told = Arc::new(AtomicUsize::new(0));
+        let count = told.clone();
+        let _leave = publisher.subscribe_changed(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+        });
+        assert!(!publisher.publish("plug", values("mine"), values("hello")), "no row yet");
+
+        let records = [("plug", "plug"), ("other", "other")].map(|(id, name)| (id.to_owned(), name.to_owned())).into();
+        let entries = publisher.apply(&[row("plug"), row("other")], &records);
+        assert_eq!(entries[0].config, values("mine"));
+        assert_eq!(entries[1].config, None);
+
+        let graph = WebBootGraph { rev: String::new(), release: None, entries, batches: Vec::new() };
+        let seen = |principal: Option<&str>| {
+            let principal = principal.map(|kind| Principal { kind: kind.to_owned() });
+            publisher.graph_for(&graph, principal.as_ref()).entries[0].config.clone()
+        };
+        assert_eq!(seen(None), values("mine"));
+        assert_eq!(seen(Some("owner")), values("mine"));
+        assert_eq!(seen(Some("guest")), values("hello"));
+
+        assert!(!publisher.publish("plug", values("mine"), values("hello")), "the same again");
+        assert_eq!(told.load(Ordering::Relaxed), 0);
+        assert!(publisher.publish("plug", values("new"), values("hello")));
+        assert_eq!(told.load(Ordering::Relaxed), 1);
+        assert_eq!(publisher.apply(&[row("plug")], &records)[0].config, values("new"));
+        // The plugin's next version syncs nothing.
+        assert!(publisher.publish("plug", None, None));
+        assert_eq!(publisher.apply(&[row("plug")], &records)[0].config, None);
     }
 }

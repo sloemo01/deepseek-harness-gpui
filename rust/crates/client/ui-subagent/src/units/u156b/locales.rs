@@ -9,7 +9,7 @@ pub use crate::units::u156a::copy::{NS, SubagentCopy, interpolate, lookup};
 
 /// Complete key domain of the namespace; zh is the source of truth and every
 /// shipped dictionary is key-identical.
-pub const KEYS: [&str; 46] = [
+pub const KEYS: [&str; 47] = [
     "section.title",
     "indicator.running",
     "progress.completed",
@@ -32,7 +32,8 @@ pub const KEYS: [&str; 46] = [
     "tokens.thousand",
     "tokens.million",
     "tokens.total",
-    "hover.owner",
+    "hover.name",
+    "hover.from",
     "loading.label",
     "load.idle",
     "load.error",

@@ -102,6 +102,7 @@ impl Render for LanguageRow {
                     .min_w(px(144.0))
                     .p(px(4.0))
                     .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+                    .backdrop_filter(px(40.0), 1.5)
                     .bg(palette.menu_surface_fill)
                     .shadow(cx.theme().elevation_prominent(palette.alias_border_l1))
                     .flex()

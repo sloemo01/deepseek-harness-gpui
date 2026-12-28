@@ -9,3 +9,6 @@ publish = false
 dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
 unicode-segmentation = "1"
+
+[dev-dependencies]
+gpui_platform = { workspace = true }

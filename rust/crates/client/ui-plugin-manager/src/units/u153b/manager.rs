@@ -23,6 +23,8 @@ struct Reads {
     rerun: bool,
     has_cache: bool,
     update_versions: Vec<String>,
+    /// Busy keys of answered changes that the next finished read releases.
+    settling: Vec<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -408,6 +410,8 @@ impl Manager {
             return;
         }
         self.reads.active = None;
+        let settled = std::mem::take(&mut self.reads.settling);
+        self.state.busy.retain(|key| !settled.contains(key));
         if let Some(refresh) = &mut self.refresh
             && matches!(refresh.phase, RefreshPhase::Inventory)
         {
@@ -434,6 +438,7 @@ impl Manager {
             return;
         }
         self.state.refresh_status = RefreshStatus::Refreshing;
+        self.state.refresh_progress = Some(RefreshProgress::Loading);
         if self
             .state
             .notice
@@ -462,6 +467,7 @@ impl Manager {
                 return;
             }
             let Some(package) = queue.pop_front() else {
+                self.state.refresh_progress = None;
                 let delay = REFRESH_MIN_MS.saturating_sub(now.saturating_sub(*started));
                 if delay == 0 {
                     self.settle_refresh();
@@ -476,6 +482,11 @@ impl Manager {
                 }
                 return;
             };
+            let current = self.state.refresh_check().map_or(1, |check| check.current + 1);
+            self.state.refresh_progress = Some(RefreshProgress::Checking(RefreshCheck {
+                current,
+                total: current + queue.len(),
+            }));
             if let Some(ticket) = self.check_versions(package) {
                 let Some(Refresh {
                     phase: RefreshPhase::Versions(_, pending),
@@ -635,9 +646,9 @@ impl Manager {
                 _ => {}
             }
         }
-        if let Some(key) = change.busy() {
-            self.state.busy.retain(|candidate| candidate != &key);
-        }
+        // The key stays busy until the read below is shown, so a control never
+        // shows the state from before the change as settled.
+        self.reads.settling.extend(change.busy());
         match change {
             Change::Catalog {
                 package,
@@ -659,19 +670,20 @@ impl Manager {
         package: &str,
         action: FailedAction,
     ) -> bool {
-        let mut failure = |reason, code, incompatible| {
+        let mut failure = |reason, code, incompatible, platforms| {
             self.notice(NoticeKind::Failed {
                 action,
                 package: package.into(),
                 reason,
                 code,
                 incompatible,
+                platforms,
             });
             false
         };
         let result = match result {
             Ok(result) => result,
-            Err(error) => return failure(error.message.clone(), None, Vec::new()),
+            Err(error) => return failure(error.message.clone(), None, Vec::new(), Vec::new()),
         };
         match result.application {
             Application::Failed => {
@@ -680,6 +692,7 @@ impl Manager {
                     error.and_then(|e| e.diagnostic.clone()).unwrap_or_default(),
                     error.map(|e| e.code),
                     error.map(|e| e.incompatible.clone()).unwrap_or_default(),
+                    error.map(|e| e.platforms.clone()).unwrap_or_default(),
                 );
             }
             Application::Cancelled => self.notice(NoticeKind::Cancelled),

@@ -27,6 +27,29 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
         .find_map(|&(name, value)| (name == key).then_some(value))
 }
 
+/// Header count copy of one session's direct children.
+///
+/// The oracle renders `count.total.one|other` for the pill and, while any
+/// direct child runs, a visually hidden `count.running.one|other` description
+/// (`SubagentHeaderLineage.tsx:555-556,737,779-781`).
+pub fn count_copy(total: u64, running: u64, copy: SubagentCopy) -> (String, Option<String>) {
+    let total_key = if total == 1 {
+        "count.total.one"
+    } else {
+        "count.total.other"
+    };
+    let total = copy.text(total_key, &[("count", total.to_string())]);
+    let running = (running > 0).then(|| {
+        let key = if running == 1 {
+            "count.running.one"
+        } else {
+            "count.running.other"
+        };
+        copy.text(key, &[("count", running.to_string())])
+    });
+    (total, running)
+}
+
 /// Replace `{name}` placeholders in one left-to-right pass.
 pub fn interpolate(template: &str, params: &[(&str, &str)]) -> String {
     let mut out = String::with_capacity(template.len());
@@ -94,6 +117,11 @@ impl SubagentCopy {
 }
 
 const ZH: &[(&str, &str)] = &[
+    ("count.total.one", "{count} 个子智能体"),
+    ("count.total.other", "{count} 个子智能体"),
+    ("count.running.one", "{count} 个子智能体，正在运行"),
+    ("count.running.other", "{count} 个子智能体，正在运行"),
+    ("section.empty", "暂无子智能体"),
     ("section.title", "子智能体"),
     ("indicator.running", "{count} 个子智能体运行中"),
     ("progress.completed", "{count} 已完成"),
@@ -119,7 +147,8 @@ const ZH: &[(&str, &str)] = &[
     ("tokens.thousand", "{value}K"),
     ("tokens.million", "{value}M"),
     ("tokens.total", "{value} tok"),
-    ("hover.owner", "负责人：{name}"),
+    ("hover.name", "名称：{name}"),
+    ("hover.from", "来自：{path}"),
     ("loading.label", "正在加载子智能体…"),
     ("load.idle", "尚未加载子智能体"),
     ("load.error", "无法加载子智能体"),
@@ -149,6 +178,11 @@ const ZH: &[(&str, &str)] = &[
 ];
 
 const EN: &[(&str, &str)] = &[
+    ("count.total.one", "{count} subagent"),
+    ("count.total.other", "{count} subagents"),
+    ("count.running.one", "{count} subagent running"),
+    ("count.running.other", "{count} subagents running"),
+    ("section.empty", "No subagents"),
     ("section.title", "Subagents"),
     ("indicator.running", "Subagents running: {count}"),
     ("progress.completed", "{count} completed"),
@@ -174,7 +208,8 @@ const EN: &[(&str, &str)] = &[
     ("tokens.thousand", "{value}K"),
     ("tokens.million", "{value}M"),
     ("tokens.total", "{value} tok"),
-    ("hover.owner", "Owner: {name}"),
+    ("hover.name", "Name: {name}"),
+    ("hover.from", "From: {path}"),
     ("loading.label", "Loading subagents…"),
     ("load.idle", "Subagents not loaded"),
     ("load.error", "Unable to load subagents"),
@@ -207,6 +242,11 @@ const EN: &[(&str, &str)] = &[
 ];
 
 const JA: &[(&str, &str)] = &[
+    ("count.total.one", "サブエージェント{count}件"),
+    ("count.total.other", "サブエージェント{count}件"),
+    ("count.running.one", "実行中のサブエージェント{count}件"),
+    ("count.running.other", "実行中のサブエージェント{count}件"),
+    ("section.empty", "サブエージェントはありません"),
     ("section.title", "サブエージェント"),
     ("indicator.running", "実行中のサブエージェント: {count}"),
     ("progress.completed", "{count}件完了"),
@@ -232,7 +272,8 @@ const JA: &[(&str, &str)] = &[
     ("tokens.thousand", "{value}K"),
     ("tokens.million", "{value}M"),
     ("tokens.total", "{value} tok"),
-    ("hover.owner", "担当：{name}"),
+    ("hover.name", "名前: {name}"),
+    ("hover.from", "作成元: {path}"),
     ("loading.label", "サブエージェントを読み込み中…"),
     ("load.idle", "サブエージェントは未読み込みです"),
     ("load.error", "サブエージェントを読み込めません"),
@@ -268,6 +309,11 @@ const JA: &[(&str, &str)] = &[
 ];
 
 const ES: &[(&str, &str)] = &[
+    ("count.total.one", "Subagente {count}"),
+    ("count.total.other", "Subagentes {count}"),
+    ("count.running.one", "Subagente {count} ejecutándose"),
+    ("count.running.other", "Subagentes {count} ejecutándose"),
+    ("section.empty", "No hay subagentes"),
     ("section.title", "Subagentes"),
     ("indicator.running", "Subagentes en ejecución: {count}"),
     ("progress.completed", "{count} completado"),
@@ -293,7 +339,8 @@ const ES: &[(&str, &str)] = &[
     ("tokens.thousand", "{value}K"),
     ("tokens.million", "{value}M"),
     ("tokens.total", "Tok {value}"),
-    ("hover.owner", "Responsable: {name}"),
+    ("hover.name", "Nombre: {name}"),
+    ("hover.from", "De: {path}"),
     ("loading.label", "Cargando subagentes…"),
     ("load.idle", "Subagentes sin cargar"),
     ("load.error", "No se pueden cargar subagentes"),
@@ -332,6 +379,11 @@ const ES: &[(&str, &str)] = &[
 ];
 
 const FR: &[(&str, &str)] = &[
+    ("count.total.one", "Sous-agent {count}"),
+    ("count.total.other", "Sous-agents {count}"),
+    ("count.running.one", "Sous-agent {count} en cours d'exécution"),
+    ("count.running.other", "Sous-agents {count} en cours d'exécution"),
+    ("section.empty", "Aucun sous-agent"),
     ("section.title", "Sous-agents"),
     ("indicator.running", "Sous-agents en cours : {count}"),
     ("progress.completed", "{count} terminé"),
@@ -357,7 +409,8 @@ const FR: &[(&str, &str)] = &[
     ("tokens.thousand", "{value}K"),
     ("tokens.million", "{value}M"),
     ("tokens.total", "Jeton {value}"),
-    ("hover.owner", "Responsable : {name}"),
+    ("hover.name", "Nom : {name}"),
+    ("hover.from", "De : {path}"),
     ("loading.label", "Chargement des sous-agents…"),
     ("load.idle", "Sous-agents non chargés"),
     ("load.error", "Impossible de charger les sous-agents"),
@@ -396,6 +449,11 @@ const FR: &[(&str, &str)] = &[
 ];
 
 const DE: &[(&str, &str)] = &[
+    ("count.total.one", "{count}-Subagent"),
+    ("count.total.other", "{count}-Subagenten"),
+    ("count.running.one", "{count}-Subagent läuft"),
+    ("count.running.other", "{count} Subagenten laufen"),
+    ("section.empty", "Keine Subagenten"),
     ("section.title", "Subagenten"),
     ("indicator.running", "Laufende Subagenten: {count}"),
     ("progress.completed", "{count} abgeschlossen"),
@@ -421,7 +479,8 @@ const DE: &[(&str, &str)] = &[
     ("tokens.thousand", "{value}K"),
     ("tokens.million", "{value}M"),
     ("tokens.total", "{value}-Token"),
-    ("hover.owner", "Zuständig: {name}"),
+    ("hover.name", "Name: {name}"),
+    ("hover.from", "Von: {path}"),
     ("loading.label", "Subagenten werden geladen…"),
     ("load.idle", "Subagenten nicht geladen"),
     ("load.error", "Subagenten können nicht geladen werden"),
@@ -460,6 +519,11 @@ const DE: &[(&str, &str)] = &[
 ];
 
 const RU: &[(&str, &str)] = &[
+    ("count.total.one", "Субагент {count}"),
+    ("count.total.other", "Субагенты {count}"),
+    ("count.running.one", "Субагент {count} работает"),
+    ("count.running.other", "Субагенты {count} работают"),
+    ("section.empty", "Нет субагентов"),
     ("section.title", "Субагенты"),
     ("indicator.running", "Выполняется субагентов: {count}"),
     ("progress.completed", "{count} завершено"),
@@ -485,7 +549,8 @@ const RU: &[(&str, &str)] = &[
     ("tokens.thousand", "{value}K"),
     ("tokens.million", "{value}M"),
     ("tokens.total", "{value} ток"),
-    ("hover.owner", "Ответственный: {name}"),
+    ("hover.name", "Имя: {name}"),
+    ("hover.from", "От: {path}"),
     ("loading.label", "Загрузка субагентов…"),
     ("load.idle", "Субагенты не загружены"),
     ("load.error", "Невозможно загрузить субагенты"),
@@ -521,6 +586,11 @@ const RU: &[(&str, &str)] = &[
 ];
 
 const PT: &[(&str, &str)] = &[
+    ("count.total.one", "{count} subagente"),
+    ("count.total.other", "{count} subagentes"),
+    ("count.running.one", "{count} subagente em execução"),
+    ("count.running.other", "{count} subagentes em execução"),
+    ("section.empty", "Nenhum subagente"),
     ("section.title", "Subagentes"),
     ("indicator.running", "Subagentes em execução: {count}"),
     ("progress.completed", "{count} concluído"),
@@ -546,7 +616,8 @@ const PT: &[(&str, &str)] = &[
     ("tokens.thousand", "{value}K"),
     ("tokens.million", "{value}M"),
     ("tokens.total", "{value} valor"),
-    ("hover.owner", "Responsável: {name}"),
+    ("hover.name", "Nome: {name}"),
+    ("hover.from", "De: {path}"),
     ("loading.label", "Carregando subagentes…"),
     ("load.idle", "Subagentes não carregados"),
     ("load.error", "Não foi possível carregar subagentes"),

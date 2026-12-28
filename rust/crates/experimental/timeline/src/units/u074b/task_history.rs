@@ -1,5 +1,6 @@
 //! Read-only task revision history state and native presentation.
 
+use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
 use dsh_ui_prelude::gpui::{AnyElement, App, Window, div, px};
@@ -85,6 +86,79 @@ fn status_tag(status: TaskStatus, copy: TimelineCopy<'_>, cx: &App) -> AnyElemen
 
 use dsh_ui_prelude::gpui;
 
+/// One saved state of a task: when, its status, its progress and its texts.
+fn revision_card(
+    revision: &TaskRevision,
+    task_title: &str,
+    decimals: ProgressPrecision,
+    locale: &str,
+    labels: &MarkdownLabels,
+    markdown_controls: &MarkdownControls,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let copy = TimelineCopy::new(locale);
+    let mut item = div()
+        .flex()
+        .flex_col()
+        .gap(px(8.0))
+        .p(px(12.0))
+        .border(px(1.0))
+        .border_color(p.alias_border_l1)
+        .rounded(px(8.0))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(10.0))
+                .text_size(px(11.0))
+                .child(
+                    div()
+                        .flex_1()
+                        .text_color(p.alias_label_secondary)
+                        .child(local_datetime(revision.at, locale)),
+                )
+                .child(status_tag(revision.status, copy, cx)),
+        );
+    if revision.title != task_title {
+        item = item.child(div().child(revision.title.clone()));
+    }
+    item = item.child(
+        div()
+            .flex()
+            .gap(px(16.0))
+            .text_size(px(12.0))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .text_color(p.alias_label_secondary)
+                            .child(copy.t("progress")),
+                    )
+                    .child(revision_progress_text(revision, decimals)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .text_color(p.alias_label_secondary)
+                            .child(copy.t("durationWeight")),
+                    )
+                    .child(format_weight(revision.weight)),
+            ),
+    );
+    for text in [&revision.description, &revision.note, &revision.details] {
+        if !text.is_empty() {
+            item = item.child(render_markdown(text, labels, markdown_controls, None, cx));
+        }
+    }
+    item.into_any_element()
+}
+
 /// Render one folded revision history. Content stays unmounted while `open` is false,
 /// matching the oracle's `<details>` behavior.
 #[allow(clippy::too_many_arguments)]
@@ -148,72 +222,18 @@ pub fn render_task_history(
         } else {
             root = root.child(div().flex().flex_col().gap(px(12.0)).mt(px(12.0)).children(
                 task_history_rows(task).into_iter().map(|row| {
-                    let revision = row.revision;
-                    let mut item = div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(8.0))
-                        .p(px(12.0))
-                        .border(px(1.0))
-                        .border_color(p.alias_border_l1)
-                        .rounded(px(8.0))
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(10.0))
-                                .text_size(px(11.0))
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .text_color(p.alias_label_secondary)
-                                        .child(local_datetime(revision.at, locale)),
-                                )
-                                .child(status_tag(revision.status, copy, cx)),
-                        );
-                    if revision.title != task.title {
-                        item = item.child(div().child(revision.title.clone()));
-                    }
-                    item = item.child(
-                        div()
-                            .flex()
-                            .gap(px(16.0))
-                            .text_size(px(12.0))
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .child(
-                                        div()
-                                            .text_color(p.alias_label_secondary)
-                                            .child(copy.t("progress")),
-                                    )
-                                    .child(revision_progress_text(revision, decimals)),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .child(
-                                        div()
-                                            .text_color(p.alias_label_secondary)
-                                            .child(copy.t("durationWeight")),
-                                    )
-                                    .child(format_weight(revision.weight)),
-                            ),
-                    );
-                    for text in [&revision.description, &revision.note, &revision.details] {
-                        if !text.is_empty() {
-                            item = item.child(render_markdown(
-                                text,
-                                labels,
-                                markdown_controls,
-                                None,
-                                cx,
-                            ));
-                        }
-                    }
-                    item.into_any_element()
+                    let revision = row.revision.clone();
+                    let mut look = std::hash::DefaultHasher::new();
+                    (revision.at.to_bits(), locale, revision.title != task.title).hash(&mut look);
+                    (&revision.title, &revision.description).hash(&mut look);
+                    (&revision.note, &revision.details).hash(&mut look);
+                    let (title, locale) = (task.title.clone(), copy.locale.to_owned());
+                    let (labels, controls) = (labels.clone(), markdown_controls.clone());
+                    let id = ("timeline-revision", row.identity);
+                    // A long history is built where it shows.
+                    gpui::lazy_block(id, look.finish(), px(0.0), move |_, cx| {
+                        revision_card(&revision, &title, decimals, &locale, &labels, &controls, cx)
+                    })
                 }),
             ));
         }
@@ -246,7 +266,7 @@ mod tests {
     #[test]
     fn hides_arrow_when_precision_rounds_values_together() {
         assert_eq!(
-            revision_progress_text(&revision(Some(0.331), 0.333), 2),
+            revision_progress_text(&revision(Some(0.33331), 0.33334), 2),
             "33.33%"
         );
         assert_eq!(

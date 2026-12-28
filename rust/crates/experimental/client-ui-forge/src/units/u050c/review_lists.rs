@@ -423,7 +423,7 @@ pub fn description_markdown(
 /// its `alt` text, mirroring the oracle's `<img\b[^>]*?\bsrc\s*=\s*(["'])([\s\S]*?)\1[^>]*>`
 /// with case-insensitive matching. Brackets in the alternative text strip, so
 /// they cannot end the Markdown label.
-fn replace_html_images(body: &str) -> String {
+pub(crate) fn replace_html_images(body: &str) -> String {
     let mut out = String::with_capacity(body.len());
     let bytes = body.as_bytes();
     let mut at = 0usize;
@@ -458,7 +458,7 @@ fn utf8_len(first: u8) -> usize {
 /// Whether the text at `at` starts `<img` at a word boundary, case-insensitively.
 fn starts_with_img(body: &str, at: usize) -> bool {
     let rest = &body[at..];
-    if rest.len() < 4 || !rest[..4].eq_ignore_ascii_case("<img") {
+    if !rest.get(..4).is_some_and(|start| start.eq_ignore_ascii_case("<img")) {
         return false;
     }
     match rest[4..].chars().next() {
@@ -487,7 +487,8 @@ fn convert_image_tag(body: &str, at: usize) -> Option<(usize, String)> {
 /// Find `name\s*=\s*` followed by a double- or single-quoted value in `tag`,
 /// case-insensitively and at a word boundary, as the oracle's attribute regex reads it.
 fn find_attribute(tag: &str, name: &str) -> Option<(String, usize)> {
-    let lower = tag.to_lowercase();
+    // Keeps every offset, so the value is read from `tag` in its own case.
+    let lower = tag.to_ascii_lowercase();
     let mut search = 0usize;
     while let Some(found) = lower[search..].find(name) {
         let index = search + found;
@@ -499,7 +500,7 @@ fn find_attribute(tag: &str, name: &str) -> Option<(String, usize)> {
         // The name must end at a word boundary too, or be followed by whitespace/equals.
         let after_index = index + name.len();
         if before && after_index <= lower.len() {
-            let rest = &lower[after_index..];
+            let rest = &tag[after_index..];
             let trimmed = rest.trim_start();
             if let Some(eq) = trimmed.strip_prefix('=') {
                 let value_text = eq.trim_start();
@@ -562,6 +563,7 @@ mod tests {
         ]
         .join("\n");
         assert_eq!(description_markdown(&body, &images), expected);
+        assert_eq!(replace_html_images("<im\u{20ac}ge>"), "<im\u{20ac}ge>");
         assert_eq!(
             description_markdown("Plain <b>text</b>", &std::collections::HashMap::new()),
             "Plain <b>text</b>"

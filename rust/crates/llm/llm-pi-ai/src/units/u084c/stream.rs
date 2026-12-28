@@ -119,6 +119,11 @@ fn any_overflow_pattern(message: &str) -> bool {
         .any(|pattern| regex_matches(pattern, message))
 }
 
+/// Whether error text alone says the request outgrew the model's context.
+pub fn context_overflow_text(message: &str) -> bool {
+    !non_overflow_pattern(message) && any_overflow_pattern(message)
+}
+
 fn non_overflow_pattern(message: &str) -> bool {
     regex_matches(r"(?i)^(Throttling error|Service unavailable):", message)
         || regex_matches(r"(?i)rate limit", message)

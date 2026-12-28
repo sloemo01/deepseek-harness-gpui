@@ -3,7 +3,7 @@
 use std::cell::Cell;
 use std::collections::BTreeMap;
 
-use dsh_ui_prelude::components::switch_visual;
+use dsh_ui_prelude::components::{hairline, switch_visual};
 use dsh_ui_prelude::gpui::{AnyElement, App, Div, FontWeight, Window, prelude::*};
 use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, icon, px};
@@ -64,6 +64,7 @@ fn help_button(field: LimitField, cx: &App) -> dsh_ui_prelude::gpui::Stateful<Di
         .id(dsh_ui_prelude::gpui::ElementId::Name(
             format!("{}-help-button", field.input_id()).into(),
         ))
+        .debug_selector(move || format!("{}-help-button", field.input_id()))
         .flex()
         .flex_none()
         .items_center()
@@ -151,7 +152,7 @@ fn render_limit_field(
     dispatch: &Dispatch,
     window: &mut Window,
     cx: &mut App,
-) -> Div {
+) -> (Div, Div) {
     let p = cx.theme().palette;
     let (label_key, help_label_key, invalid_key) = match field {
         LimitField::MaxDepth => (
@@ -172,11 +173,10 @@ fn render_limit_field(
         .flex()
         .items_center()
         .gap(px(4.0))
-        .flex_1()
+        .flex_auto()
         .min_w_0()
         .child(
             div()
-                .flex_shrink()
                 .min_w_0()
                 .text_size(px(13.0))
                 .line_height(px(19.5))
@@ -186,7 +186,14 @@ fn render_limit_field(
         )
         .child(help_button(field, cx));
 
-    let mut head = div().flex().items_center().gap(px(8.0)).child(label_group);
+    // Long labels leave no room beside them in a narrow column.
+    let mut head = div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap_x(px(8.0))
+        .gap_y(px(2.0))
+        .child(label_group);
     if state.overridden {
         let reset_label = copy(locale, "reset");
         let reset_body = div()
@@ -249,11 +256,11 @@ fn render_limit_field(
     );
 
     let mut result = div()
+        .debug_selector(move || field.input_id().into())
         .flex()
         .flex_col()
         .gap(px(6.0))
-        .py(px(12.0))
-        .child(head)
+        .pb(px(12.0))
         .child(control);
     if state.invalid {
         result = result.child(
@@ -267,6 +274,9 @@ fn render_limit_field(
     if help_open(field) {
         result = result.child(
             div()
+                .flex()
+                .flex_col()
+                .debug_selector(move || format!("{}-help", field.input_id()))
                 .pt(px(10.0))
                 .text_size(px(12.0))
                 .line_height(px(19.2))
@@ -274,7 +284,7 @@ fn render_limit_field(
                 .child(field_help_content(field, locale, cx)),
         );
     }
-    result
+    (head.pt(px(12.0)).pb(px(6.0)), result)
 }
 
 fn render_limits_section(
@@ -287,26 +297,45 @@ fn render_limits_section(
     cx: &mut App,
 ) -> Div {
     let p = cx.theme().palette;
-    let mut grid = div().flex().flex_wrap().gap(px(16.0));
-    for (field, state) in [
+    // Beside each other, the fields share a row for their labels, so that both
+    // inputs start at the same height when only one label takes two lines.
+    let columns: i16 = if window.viewport_size().width < px(600.0) { 1 } else { 2 };
+    let mut grid = div().grid().grid_cols(columns as u16).gap_x(px(16.0));
+    for (place, (field, state)) in [
         (LimitField::MaxDepth, &limits.max_depth),
         (LimitField::MaxActiveSubagents, &limits.max_active_subagents),
-    ] {
-        grid = grid.child(div().flex_1().flex_basis(px(220.0)).min_w_0().child(
-            render_limit_field(
-                field,
-                state,
-                limits,
-                shell_saving,
-                locale,
-                input,
-                dispatch,
-                window,
-                cx,
-            ),
-        ));
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (label, control) = render_limit_field(
+            field,
+            state,
+            limits,
+            shell_saving,
+            locale,
+            input,
+            dispatch,
+            window,
+            cx,
+        );
+        let (column, row) = (place as i16 % columns + 1, place as i16 / columns * 2 + 1);
+        grid = grid
+            .child(
+                div()
+                    .col_start(column)
+                    .row_start(row)
+                    .flex()
+                    .flex_col()
+                    .justify_end()
+                    .min_w_0()
+                    .child(label),
+            )
+            .child(control.col_start(column).row_start(row + 1).min_w_0());
     }
     div()
+        .flex()
+        .flex_col()
         .min_w_0()
         .py(px(16.0))
         .child(
@@ -426,7 +455,7 @@ fn render_model_row(
     }
 }
 
-fn candidate_groups<'a>(
+pub(super) fn candidate_groups<'a>(
     candidates: &'a [SubagentModelCandidate],
 ) -> (
     Vec<(String, String, Vec<&'a SubagentModelCandidate>)>,
@@ -502,11 +531,37 @@ fn render_model_group(
     group
 }
 
+/// A setting's name with the line that explains it.
+pub(super) fn setting_text(name: &'static str, hint: &'static str, cx: &App) -> Div {
+    let p = cx.theme().palette;
+    div()
+        .flex()
+        .flex_col()
+        .min_w_0()
+        .gap(px(4.0))
+        .child(
+            div()
+                .text_size(px(13.0))
+                .line_height(px(19.5))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(p.alias_label_primary)
+                .child(name),
+        )
+        .child(
+            div()
+                .text_size(px(12.0))
+                .line_height(px(18.0))
+                .text_color(p.alias_label_tertiary)
+                .child(hint),
+        )
+}
+
 fn render_models_section(
     models: &SubagentModelSelectionCardState,
     shell_saving: bool,
     locale: Locale,
     dispatch: &Dispatch,
+    window: &mut Window,
     cx: &mut App,
 ) -> Div {
     let p = cx.theme().palette;
@@ -526,6 +581,8 @@ fn render_models_section(
     };
 
     let mut section = div()
+        .flex()
+        .flex_col()
         .min_w_0()
         .py(px(16.0))
         .child(
@@ -536,46 +593,33 @@ fn render_models_section(
                 .text_color(p.alias_label_primary)
                 .child(copy(locale, "subagentModelSelectionTitle")),
         )
+        .child(super::default_field::render(models, disabled, locale, dispatch, window, cx));
+    let permission = div()
+        .debug_selector(|| "subagent-model-permission".into())
+        .flex()
+        .items_center()
+        .gap(px(24.0))
+        .py(px(14.0))
+        .border_t(hairline())
+        .border_color(p.alias_border_l2)
         .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(6.0))
-                .py(px(12.0))
-                .child(
-                    div()
-                        .flex()
-                        .items_start()
-                        .justify_between()
-                        .gap(px(16.0))
-                        .text_size(px(13.0))
-                        .line_height(px(19.5))
-                        .text_color(p.alias_label_primary)
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .child(copy(locale, "subagentModelSelectionToggle")),
-                        )
-                        .child(switch_el),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.0))
-                        .line_height(px(18.0))
-                        .text_color(p.alias_label_tertiary)
-                        .child(copy(
-                            locale,
-                            if models.enabled {
-                                "subagentModelSelectionChoose"
-                            } else {
-                                "subagentModelSelectionOff"
-                            },
-                        )),
+            setting_text(
+                copy(locale, "subagentModelSelectionToggle"),
+                copy(
+                    locale,
+                    if models.enabled {
+                        "subagentModelSelectionChoose"
+                    } else {
+                        "subagentModelSelectionOff"
+                    },
                 ),
-        );
+                cx,
+            )
+            .flex_1(),
+        )
+        .child(switch_el);
 
-    if models.enabled {
+    let feedback = {
         let mut selection = div().flex().flex_col().gap(px(10.0));
         if models.catalog_status == CatalogStatus::Loading {
             selection = selection.child(
@@ -626,9 +670,15 @@ fn render_models_section(
                     .child(copy(locale, "subagentModelSelectionPartial")),
             );
         }
+        selection
+    };
+    if models.enabled {
+        section = section.child(permission);
+        let mut selection = feedback;
         if !models.candidates.is_empty() {
             let mut list = div()
                 .id("subagent-model-selection-models")
+                .debug_selector(|| "subagent-model-selection-models".into())
                 .flex()
                 .flex_col()
                 .gap(px(6.0))
@@ -700,6 +750,8 @@ fn render_models_section(
             );
         }
         section = section.child(selection);
+    } else {
+        section = section.child(feedback).child(permission);
     }
     if models.conflicted {
         section = section.child(
@@ -761,6 +813,7 @@ pub(crate) fn render_page(
             shell.saving,
             locale,
             dispatch,
+            window,
             cx,
         ));
     }
@@ -784,9 +837,18 @@ pub(crate) fn render_page(
         .rounded(px(radius::MD))
         .text_size(px(13.0))
         .line_height(px(19.5))
-        .bg(p.alias_label_primary)
+        .border_1()
+        .border_color(dsh_ui_prelude::gpui::rgba(0x00000000))
+        // A disabled button fades as a whole, so its label keeps its color
+        // against the page.
+        .bg(
+            dsh_ui_prelude::gpui::Hsla::from(p.alias_label_primary).opacity(if blocked {
+                0.4
+            } else {
+                1.0
+            }),
+        )
         .text_color(p.alias_bg_layer_3)
-        .when(blocked, |button| button.opacity(0.4))
         .child(copy(locale, if shell.saving { "saving" } else { "save" }));
     let save: AnyElement = if blocked {
         save_body.into_any_element()

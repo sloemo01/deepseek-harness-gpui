@@ -26,10 +26,11 @@ use dsh_client_ui_primitives::units::u129b::terminal::{
 };
 use dsh_client_ui_tool::units::u127a::{
     RunningPhase, RunningToolCall, ToolArgs, ToolCallBlock, ToolCallHead, ToolContentBlock,
-    ToolResultNode, format_tool_body, terminal_card_model, terminal_exit_label, terminal_failed,
+    ToolResultNode, format_tool_body, is_statusless_shell_call, terminal_card_model,
+    terminal_exit_label, terminal_failed,
 };
 use dsh_client_ui_tool::units::u127d::terminal::{
-    is_background_shell_call, is_settled_persistent_shell_call, is_spilled_shell_call,
+    is_background_shell_call, is_settled_persistent_shell_call,
 };
 use serde_json::Value;
 
@@ -318,7 +319,7 @@ pub fn bash_row_view(input: &BashRowInput) -> BashRowView {
     let generic_body = terminal_model.is_none()
         && (state == BashRowState::Error
             || is_settled_persistent_shell_call(&block)
-            || is_spilled_shell_call(&block)
+            || is_statusless_shell_call(&block)
             || background)
         && (!input.arguments.is_empty() || !input.result_text.is_empty());
     let expandable = terminal_model.is_some() || generic_body;

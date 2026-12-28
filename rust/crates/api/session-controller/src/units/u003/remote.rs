@@ -37,10 +37,16 @@ impl CancelToken {
     }
 
     pub async fn cancelled(&self) {
-        if self.is_cancelled() {
-            return;
+        if let Some(waiter) = self.cancellation_waiter() {
+            waiter.await;
         }
-        self.notify.notified().await;
+    }
+
+    fn cancellation_waiter(&self) -> Option<impl std::future::Future<Output = ()> + '_> {
+        // notify_waiters records an edge for futures created before the broadcast,
+        // including ones that have not yet been polled.
+        let waiter = self.notify.notified();
+        (!self.is_cancelled()).then_some(waiter)
     }
 
     pub fn throw_if_cancelled(&self) -> RemoteResult<()> {
@@ -50,6 +56,21 @@ impl CancelToken {
             Ok(())
         }
     }
+}
+
+#[cfg(test)]
+#[tokio::test(flavor = "current_thread")]
+async fn cancellation_between_check_and_first_poll_wakes_every_waiter() {
+    let token = CancelToken::new();
+    let mut first = Box::pin(token.cancellation_waiter().unwrap());
+    let mut second = Box::pin(token.cancellation_waiter().unwrap());
+    let mut blocked = Box::pin(token.cancelled());
+    assert!(futures::poll!(&mut blocked).is_pending());
+    token.cancel();
+    assert!(futures::poll!(&mut first).is_ready());
+    assert!(futures::poll!(&mut second).is_ready());
+    assert!(futures::poll!(&mut blocked).is_ready());
+    assert!(token.cancellation_waiter().is_none());
 }
 
 /// One contiguous journal update already reconciled by the Remote stream.

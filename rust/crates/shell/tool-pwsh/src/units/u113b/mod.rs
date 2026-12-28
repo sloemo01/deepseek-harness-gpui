@@ -32,7 +32,8 @@ fn invalid(message: impl Into<String>) -> ToolArgsError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShellToolArgs {
     pub command: String,
-    pub description: String,
+    /// The schema asks the model for this label; a call without one still runs.
+    pub description: Option<String>,
     pub timeout_ms: Option<u64>,
     pub workdir: Option<PathBuf>,
     pub run_in_background: bool,
@@ -109,7 +110,7 @@ pub fn validate_args(
     if args.command.trim().is_empty() {
         return Err(invalid("invalid command: expected a non-empty string"));
     }
-    if args.description.trim().is_empty() {
+    if args.description.as_deref().is_some_and(|text| text.trim().is_empty()) {
         return Err(invalid("invalid description: expected a non-empty string"));
     }
     if let Some(timeout) = args.timeout_ms {
@@ -465,13 +466,13 @@ pub fn execute_and_render(
 pub enum CallView {
     Terminal {
         title: String,
-        description: String,
+        description: Option<String>,
         cwd: Option<PathBuf>,
     },
     Generic {
         title: String,
         raw_input: String,
-        content: String,
+        content: Option<String>,
     },
 }
 
@@ -542,7 +543,7 @@ mod tests {
     fn args_with(permissions: Option<&str>, justification: Option<&str>) -> ShellToolArgs {
         ShellToolArgs {
             command: "Write-Output ok".into(),
-            description: "Print ok".into(),
+            description: Some("Print ok".into()),
             timeout_ms: None,
             workdir: None,
             run_in_background: false,
@@ -609,7 +610,7 @@ mod tests {
     fn validates_nonempty_command_and_description() {
         let args = ShellToolArgs {
             command: " ".into(),
-            description: "x".into(),
+            description: Some("x".into()),
             timeout_ms: None,
             workdir: None,
             run_in_background: false,
@@ -627,5 +628,14 @@ mod tests {
             )
             .is_err()
         );
+        let advertised = AdvertisedArgs { escalation: false, background: true };
+        for (description, accepted) in [(None, true), (Some(" "), false)] {
+            let args = ShellToolArgs {
+                command: "Get-Process".into(),
+                description: description.map(str::to_owned),
+                ..args.clone()
+            };
+            assert_eq!(validate_args(&args, None, advertised).is_ok(), accepted);
+        }
     }
 }

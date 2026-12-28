@@ -1,7 +1,7 @@
 //! GPUI render adapter for the official home whale.
 
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use dsh_ui_prelude::gpui::Instant;
 
 use dsh_prelude::tracing;
 use dsh_ui_prelude::{

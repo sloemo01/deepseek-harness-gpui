@@ -13,7 +13,8 @@ use dsh_prelude::serde_json::{self, Value};
 use crate::units::u127a::{
     DiffCardModel, ImageCardModel, ReadCardModel, RunningPhase, SearchCardModel, TerminalCardModel,
     TodoBaseline, ToolCallBlock, ToolDetailsModel, ToolRowFileTarget, ToolRowModel, ToolRowState,
-    ToolRowVariant, WebCardModelProps, diff_card_model, image_card_model, parsed_tool_call,
+    ToolRowVariant, WebCardModelProps, diff_card_model, image_card_model,
+    is_statusless_shell_call, parsed_tool_call,
     read_call_line, read_card_model, search_card_model, terminal_card_model, terminal_failed,
     todo_diff_model, tool_row_model, web_card_model, web_fetch_href,
 };
@@ -24,8 +25,8 @@ use super::ask::{
 };
 use super::plan::{PlanItemLike, plan_summary};
 use super::terminal::{
-    is_background_shell_call, is_settled_persistent_shell_call, is_spilled_shell_call,
-    localize_terminal_card_model, terminal_exit_label,
+    is_background_shell_call, is_settled_persistent_shell_call, localize_terminal_card_model,
+    terminal_exit_label,
 };
 
 fn tr(t: &ConversationTranslate, key: &str) -> String {
@@ -783,22 +784,11 @@ pub fn todo_row_spec(
     spec
 }
 
-const AGENT_TOOLS: [&str; 9] = [
-    "subagent",
-    "subagent_fork",
-    "list_subagent_models",
-    "spawn_teammate",
-    "list_agents",
-    "send_message",
-    "session_send_message",
-    "interrupt_agent",
-    "wait_agent",
-];
-
-/// Exact detail-row leading icon selection.
+/// Exact detail-row leading icon selection; the agent family's glyph and its
+/// copy come from the shared [`agent_tool_face`](crate::units::u127a::agent_tool_face).
 pub fn detail_icon(tool_name: &str) -> &'static str {
-    if AGENT_TOOLS.contains(&tool_name) {
-        "users-outline"
+    if crate::units::u127a::is_agent_tool(tool_name) {
+        crate::units::u127a::AGENT_TOOL_ICON
     } else if tool_name.starts_with("schedule_") {
         "clock-outline"
     } else if tool_name.ends_with("_goal") {
@@ -1056,7 +1046,7 @@ pub fn bash_row_model(
     t: &ConversationTranslate,
 ) -> BashRowModel {
     let model = tool_row_model(tool_name, block, None, None, None);
-    let terminal_model = if is_spilled_shell_call(block) {
+    let terminal_model = if is_statusless_shell_call(block) {
         None
     } else {
         terminal_card_model(block, session_cwd)
@@ -1076,7 +1066,7 @@ pub fn bash_row_model(
     let generic_body = terminal.is_none()
         && (model.state == ToolRowState::Error
             || is_settled_persistent_shell_call(block)
-            || is_spilled_shell_call(block)
+            || is_statusless_shell_call(block)
             || background)
         && (model.body_raw.is_some() || model.output.is_some());
     let body = if generic_body {

@@ -14,11 +14,24 @@ use std::path::Path;
 /// Retired header fields that must be refused on read.
 pub const RETIRED_HEADER_FIELDS: &[&str] = &["seedLength", "sandboxMode", "approvalPolicy"];
 
-/// Origin tag for sessions created by a delegated subagent.
+/// Session lineage tag. Only delegated children are subagents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SessionOrigin {
     Subagent,
+    Side,
+    Rewind,
+}
+
+impl SessionOrigin {
+    /// The v4 header spelling, also used by the workspace and query projections.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Subagent => "subagent",
+            Self::Side => "side",
+            Self::Rewind => "rewind",
+        }
+    }
 }
 
 /// Ownership state of events returned from persistence or seed validation.
@@ -312,7 +325,7 @@ mod tests {
             kind: "session/end-seed".into(),
             seq: SessionSeq::try_from(1).unwrap(),
             time: 100,
-            data: json!({"inherited": true}),
+            data: json!({"inherited": true}).into(),
             ignorable: None,
             surface_op: None,
             source_event_seqs: None,
@@ -321,7 +334,7 @@ mod tests {
             kind: "turn/start".into(),
             seq: SessionSeq::try_from(0).unwrap(),
             time: 100,
-            data: json!({"turn": 1}),
+            data: json!({"turn": 1}).into(),
             ignorable: None,
             surface_op: None,
             source_event_seqs: None,

@@ -93,7 +93,7 @@ impl Hero {
                     if let Some(dialog) = hero.feedback.as_mut() {
                         dialog.submitting = false;
                     }
-                    hero.show_warning_toast(cx.t(NS, "error.generic"), window, cx);
+                    hero.show_composer_toast(cx.t(NS, "error.generic"), window, cx);
                 }
             });
         })
@@ -109,7 +109,7 @@ impl Hero {
         let dialog = self.feedback.as_ref()?;
         let theme = cx.theme();
         let p = theme.palette;
-        let shadow = theme.elevation_prominent(p.alias_border_l1);
+        let shadow = theme.elevation_prominent(p.alias_border_l4);
         let submitting = dialog.submitting;
         let focused = dialog.input.read(cx).focus_handle(cx).is_focused(window);
         let chips = CATEGORIES.iter().map(|&category| {
@@ -287,11 +287,11 @@ impl Hero {
                         MouseButton::Left,
                         cx.listener(|hero, _, _, cx| hero.close_feedback(cx)),
                     )
-                    .child(super::motion::modal_enter(
-                        "feedback-mask-motion",
+                    .child(super::motion::mask(
+                        "feedback-mask",
                         div().absolute().inset_0().bg(p.alias_bg_mask_1),
                     ))
-                    .child(super::motion::modal_enter("feedback-dialog-motion", card)),
+                    .child(super::motion::dialog("feedback", card)),
             )
             .with_priority(3)
             .into_any_element(),

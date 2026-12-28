@@ -1795,7 +1795,7 @@ impl X11ClientState {
                             drop(state);
                             window.refresh(RequestFrameOptions {
                                 require_presentation: expose_event_received,
-                                force_render: false,
+                                ..Default::default()
                             });
                         }
                         xcb_connection
@@ -2215,6 +2215,8 @@ fn make_scroll_wheel_event(
         scroll_delta
     };
     crate::ScrollWheelEvent {
+        wheel: true,
+        finger: false,
         position,
         delta: ScrollDelta::Lines(delta),
         modifiers,

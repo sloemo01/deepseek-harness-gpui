@@ -10,7 +10,7 @@ Read the applicable references and check the proposed or existing plugin against
 
 ## Enable a shipped plugin
 
-A shipped bundle can resolve a plugin row and leave it `disabled`. The row id and its reason are in the shipped patch, `packages/bundle/*/cordis.patch.yml` in a source checkout. Write a workspace bundle whose patch overrides that row with `disabled: false` and inserts the Host rows it depends on; a source checkout's `apps/cli/config/examples/<feature>/cordis.yml` lists them for opt-in features. Packages shipped with dsh resolve from the dsh installation, so the bundle declares no dependencies on them. Install it with `install_bundle`.
+A shipped bundle can resolve a plugin row and leave it `disabled`. The row id and its reason are in the patch of the bundle that ships it, such as `cordis.patch.yml` of `@deepseek-ai/dsh-web-app`; `references/locate-docs.md` finds its package directory. Write a workspace bundle whose patch overrides that row with `disabled: false` and inserts the Host rows it depends on. Packages shipped with dsh resolve from the dsh installation, so the bundle declares no dependencies on them. Install it with `install_bundle`.
 
 ## Deliver a working plugin first
 

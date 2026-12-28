@@ -100,7 +100,7 @@ mod tests {
             kind: "user/message".into(),
             seq: SessionSeq::try_from(0).unwrap(),
             time: 1000,
-            data,
+            data: data.into(),
             ignorable: None,
             surface_op: None,
             source_event_seqs: None,

@@ -735,4 +735,26 @@ mod tests {
             );
         }
     }
+
+    #[tokio::test]
+    async fn plugin_publishes_the_config_editor_service() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("cordis.patch.yml");
+        fs::write(&path, "[]\n").unwrap();
+        let mut runtime = dsh_cordis::Runtime::new();
+        runtime
+            .mount(&ConfigEditorPlugin {
+                document: path.clone(),
+                profile: Arc::new(ConfigurationProfile { entries: Vec::new() }),
+                gate: Arc::new(Mutex::new(())),
+            })
+            .await
+            .unwrap();
+        let editor = runtime
+            .get::<Editor>(SERVICE)
+            .expect("configEditor service is published");
+        assert_eq!(editor.document_path(), path);
+        assert!(editor.entries().is_empty());
+        runtime.shutdown().await;
+    }
 }

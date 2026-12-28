@@ -26,6 +26,7 @@ pub fn share_action_dialog(
 /// Construct the manage-shares surface and mirror the platform-neutral model's rows.
 pub fn manage_shares_dialog(
     model: &ManageSharesModel,
+    owner: std::sync::Arc<dyn super::owner_shares::OwnerShares>,
     session_id: impl Into<String>,
     session_title: impl Into<String>,
     cx: &mut Context<ShareDialogView>,
@@ -33,6 +34,9 @@ pub fn manage_shares_dialog(
     let mut view = ShareDialogView::new(cx, session_id, session_title);
     view.set_mode(ShareDialogMode::Manage, cx);
     view.shares = model.shares.clone();
+    view.owner = Some(owner);
+    view.reconnects = model.reconnects.clone();
+    view.schedule_expiry(cx);
     view.stop_confirmation = model.confirm_stop.clone();
     view
 }

@@ -6,31 +6,45 @@ use dsh_sandbox_sandbox::units::u110b::{Policy, SandboxMode};
 use std::path::Path;
 use std::sync::Arc;
 
-pub struct SandboxedFileSystem {
-    pub provider: Arc<dyn FileSystem>,
-    pub policy: Policy,
+/// The fence's policy source.
+///
+/// The oracle's backend reads `ctx.sandboxPolicy.resolve()` per mutation, so the
+/// policy is a per-call input, never a construction-time snapshot. A fixed
+/// [`Policy`] implements this for compositions and tests that stamp one policy.
+pub trait PolicyProvider: Send + Sync {
+    /// The policy this mutation must obey.
+    fn policy(&self) -> FsResult<Policy>;
 }
 
-impl SandboxedFileSystem {
+impl PolicyProvider for Policy {
+    fn policy(&self) -> FsResult<Policy> {
+        Ok(self.clone())
+    }
+}
+
+/// Sandbox-enforcing filesystem backend over any local provider.
+pub struct SandboxedFileSystem<P: PolicyProvider> {
+    pub provider: Arc<dyn FileSystem>,
+    pub policy: P,
+}
+
+impl<P: PolicyProvider> SandboxedFileSystem<P> {
     fn checked_target(&self, target: &FsTarget) -> FsResult<FsTarget> {
+        let policy = self.policy.policy()?;
         let denied = || {
             FsError::at(
                 FsErrorCode::SandboxDenied,
                 "write",
                 &target.display_path,
-                &format!(
-                    "file access denied under {} mode",
-                    self.policy.mode.as_str()
-                ),
+                &format!("file access denied under {} mode", policy.mode.as_str()),
             )
         };
-        match self.policy.mode {
+        match policy.mode {
             SandboxMode::DangerFullAccess => Ok(target.clone()),
             SandboxMode::ReadOnly => Err(denied()),
             SandboxMode::WorkspaceWrite => {
                 let fresh = self.provider.resolve(&target.display_path)?;
-                let roots = self
-                    .policy
+                let roots = policy
                     .writable_roots()
                     .map_err(|error| FsError::new(FsErrorCode::SandboxDenied, error.to_string()))?;
                 if roots.iter().any(|root| fresh.key.starts_with(root)) {
@@ -43,7 +57,7 @@ impl SandboxedFileSystem {
     }
 }
 
-impl FileSystem for SandboxedFileSystem {
+impl<P: PolicyProvider> FileSystem for SandboxedFileSystem<P> {
     fn resolve(&self, path: &Path) -> FsResult<FsTarget> {
         self.provider.resolve(path)
     }

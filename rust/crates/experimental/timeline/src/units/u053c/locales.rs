@@ -1234,7 +1234,7 @@ pub static EN: [&str; KEY_COUNT] = [
     // taskControls
     "Work controls",
     // taskControlsHint
-    "Posts a request to the conversation; the agent handles it after its current step. To stop right away, use the Stop button on the composer.",
+    "Handled after the current step.",
     // pausePending
     "Pause requested",
     // resumePending
@@ -1244,7 +1244,7 @@ pub static EN: [&str; KEY_COUNT] = [
     // retryResume
     "Request continue again",
     // controlWaitingHint
-    "Request saved. Awaiting a recorded plan update.",
+    "Awaiting plan update.",
     // controlUnconfirmedHint
     "State is not confirmed. Check the conversation and saved reply before sending another request.",
     // controlDeliveryUnknown
@@ -1644,7 +1644,7 @@ pub static ZH: [&str; KEY_COUNT] = [
     // taskControls
     "工作控制",
     // taskControlsHint
-    "会在对话里发一条请求，智能体做完手头这一步后处理。要马上停下，请用输入框上的停止按钮",
+    "智能体完成当前步骤后处理",
     // pausePending
     "等待暂停确认",
     // resumePending
@@ -1654,7 +1654,7 @@ pub static ZH: [&str; KEY_COUNT] = [
     // retryResume
     "再次请求继续",
     // controlWaitingHint
-    "请求已发出，等智能体处理",
+    "等待计划更新",
     // controlUnconfirmedHint
     "尚未确认状态。再次请求前，请检查对话与已保存的回复",
     // controlDeliveryUnknown
@@ -2054,7 +2054,7 @@ pub static JA: [&str; KEY_COUNT] = [
     // taskControls
     "作業の操作",
     // taskControlsHint
-    "安全な区切りで計画の変更を依頼します。実行の停止には Harness の停止を使います。",
+    "現在のステップの後に反映されます。",
     // pausePending
     "一時停止の確認待ち",
     // resumePending
@@ -2064,7 +2064,7 @@ pub static JA: [&str; KEY_COUNT] = [
     // retryResume
     "続行を再依頼",
     // controlWaitingHint
-    "依頼を保存しました。計画の更新を待っています。",
+    "計画の更新を待っています。",
     // controlUnconfirmedHint
     "状態は未確認です。再依頼する前に会話と保存済みの返信を確認してください。",
     // controlDeliveryUnknown
@@ -2464,7 +2464,7 @@ pub static ES: [&str; KEY_COUNT] = [
     // taskControls
     "Controles de trabajo",
     // taskControlsHint
-    "Solicita cambiar el plan en un punto seguro. Usa Detener en Harness para detener la sesión.",
+    "Se aplica tras el paso actual.",
     // pausePending
     "Pausa solicitada",
     // resumePending
@@ -2474,7 +2474,7 @@ pub static ES: [&str; KEY_COUNT] = [
     // retryResume
     "Solicitar continuar otra vez",
     // controlWaitingHint
-    "Solicitud guardada. Esperando un cambio registrado en el plan.",
+    "Esperando actualización del plan.",
     // controlUnconfirmedHint
     "Estado sin confirmar. Revisa la conversación y la respuesta guardada antes de volver a solicitar.",
     // controlDeliveryUnknown
@@ -2874,7 +2874,7 @@ pub static FR: [&str; KEY_COUNT] = [
     // taskControls
     "Commandes de travail",
     // taskControlsHint
-    "Demande un changement du plan à un point sûr. Utilisez Arrêter dans Harness pour arrêter la session.",
+    "Pris en compte après l’étape en cours.",
     // pausePending
     "Pause demandée",
     // resumePending
@@ -2884,7 +2884,7 @@ pub static FR: [&str; KEY_COUNT] = [
     // retryResume
     "Redemander la reprise",
     // controlWaitingHint
-    "Demande enregistrée. En attente de mise à jour du plan.",
+    "En attente de mise à jour du plan.",
     // controlUnconfirmedHint
     "État non confirmé. Vérifiez la conversation et la réponse enregistrée avant une nouvelle demande.",
     // controlDeliveryUnknown
@@ -3284,7 +3284,7 @@ pub static DE: [&str; KEY_COUNT] = [
     // taskControls
     "Arbeitssteuerung",
     // taskControlsHint
-    "Fordert eine Planänderung an einem sicheren Punkt an. Mit Stopp in Harness beenden Sie die Sitzungsausführung.",
+    "Wird nach dem aktuellen Schritt ausgeführt.",
     // pausePending
     "Pause angefragt",
     // resumePending
@@ -3294,7 +3294,7 @@ pub static DE: [&str; KEY_COUNT] = [
     // retryResume
     "Fortsetzen erneut anfragen",
     // controlWaitingHint
-    "Anfrage gespeichert. Planänderung wird noch erwartet.",
+    "Warte auf Planaktualisierung.",
     // controlUnconfirmedHint
     "Status nicht bestätigt. Prüfen Sie vor einer neuen Anfrage das Gespräch und die gespeicherte Antwort.",
     // controlDeliveryUnknown
@@ -3694,7 +3694,7 @@ pub static RU: [&str; KEY_COUNT] = [
     // taskControls
     "Управление работой",
     // taskControlsHint
-    "Запрашивает изменение плана в безопасной точке. Для остановки сеанса используйте кнопку остановки Harness.",
+    "Выполняется после текущего шага.",
     // pausePending
     "Ожидание паузы",
     // resumePending
@@ -3704,7 +3704,7 @@ pub static RU: [&str; KEY_COUNT] = [
     // retryResume
     "Повторить запрос продолжения",
     // controlWaitingHint
-    "Запрос сохранён. Ожидается обновление плана.",
+    "Ожидается обновление плана.",
     // controlUnconfirmedHint
     "Состояние не подтверждено. Перед повтором проверьте беседу и сохранённый ответ.",
     // controlDeliveryUnknown
@@ -4104,7 +4104,7 @@ pub static PT: [&str; KEY_COUNT] = [
     // taskControls
     "Controles de trabalho",
     // taskControlsHint
-    "Solicita uma mudança de plano num ponto seguro. Use Parar no Harness para parar a execução da sessão.",
+    "Aplicado após a etapa atual.",
     // pausePending
     "Pausa solicitada",
     // resumePending
@@ -4114,7 +4114,7 @@ pub static PT: [&str; KEY_COUNT] = [
     // retryResume
     "Solicitar continuação novamente",
     // controlWaitingHint
-    "Pedido guardado. A aguardar uma atualização do plano.",
+    "Aguardando atualização do plano.",
     // controlUnconfirmedHint
     "Estado não confirmado. Verifique a conversa e a resposta guardada antes de repetir o pedido.",
     // controlDeliveryUnknown

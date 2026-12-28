@@ -66,6 +66,8 @@ pub fn core_header_to_wire(header: &CoreSessionHeader) -> SessionWireHeader {
         is_seeded: header.is_seeded,
         origin: header.origin.map(|origin| match origin {
             CoreSessionOrigin::Subagent => SessionOrigin::Subagent,
+            CoreSessionOrigin::Side => SessionOrigin::Side,
+            CoreSessionOrigin::Rewind => SessionOrigin::Rewind,
         }),
         delegation_depth: header.delegation_depth.map(|depth| depth as i64),
         agent_preset: header.agent_preset.clone(),
@@ -173,18 +175,8 @@ impl CommandAgentFacade for LiveAgentFacade {
             model: selection.model.clone(),
             reasoning_effort: selection.reasoning_effort.clone(),
         };
-        if !self.agent.model_selection_record_needed(&core_selection) {
-            return Ok(());
-        }
-        let mut data = dsh_prelude::serde_json::Map::new();
-        data.insert("provider".into(), selection.provider.clone().into());
-        data.insert("model".into(), selection.model.clone().into());
-        if let Some(effort) = &selection.reasoning_effort {
-            data.insert("reasoningEffort".into(), effort.clone().into());
-        }
         self.agent
-            .append_event("model/selection", Value::Object(data))
-            .map(|_| ())
+            .select_model(&core_selection)
             .map_err(|error| error.to_string())
     }
 
@@ -449,9 +441,9 @@ fn append_constructor_end_seed(
         seq,
         time: now_ms(),
         data: if inherited {
-            json!({ "inherited": true })
+            json!({ "inherited": true }).into()
         } else {
-            json!({})
+            json!({}).into()
         },
         ignorable: None,
         surface_op: None,
@@ -567,16 +559,16 @@ impl SessionView for LiveSessionProjectionView {
 
     fn event_at(&self, seq: u64) -> Option<ProjectionEvent> {
         self.session
-            .events()
-            .get(usize::try_from(seq).ok()?)
+            .events_from(usize::try_from(seq).ok()?, 1)
+            .first()
             .map(projection_event)
     }
 
     fn snapshot_events(&self, start: u64, end: u64) -> Vec<ProjectionEvent> {
         let start = usize::try_from(start).unwrap_or(usize::MAX);
         let end = usize::try_from(end).unwrap_or(usize::MAX);
-        let events = self.session.events();
-        events[start.min(events.len())..end.min(events.len())]
+        self.session
+            .events_from(start, end.saturating_sub(start))
             .iter()
             .map(projection_event)
             .collect()
@@ -645,6 +637,23 @@ pub struct LiveAgentHost {
     composers: Arc<Mutex<HashMap<CoreSessionId, Arc<AgentTurnComposer>>>>,
     assistant_streams: Arc<SessionAssistantStreamsListener>,
     title_backend: Option<Arc<crate::units::u002::titles::SessionTitleBackend>>,
+    resuming: ResumeLocks,
+}
+
+/// One lock per Session being resumed. Clients open a chat with several
+/// requests at once, and more than one of them can find it stored.
+type ResumeLocks = Arc<Mutex<HashMap<CoreSessionId, Weak<dsh_prelude::tokio::sync::Mutex<()>>>>>;
+
+/// The lock of `id`; it goes away with the last resume that holds it.
+fn resume_lock(locks: &ResumeLocks, id: &CoreSessionId) -> Arc<dsh_prelude::tokio::sync::Mutex<()>> {
+    let mut locks = locks.lock().expect("resume locks poisoned");
+    locks.retain(|_, lock| lock.strong_count() > 0);
+    if let Some(lock) = locks.get(id).and_then(Weak::upgrade) {
+        return lock;
+    }
+    let lock = Arc::new(dsh_prelude::tokio::sync::Mutex::new(()));
+    locks.insert(id.clone(), Arc::downgrade(&lock));
+    lock
 }
 
 impl LiveAgentHost {
@@ -729,6 +738,7 @@ impl LiveAgentHost {
             composers,
             assistant_streams,
             title_backend: None,
+            resuming: ResumeLocks::default(),
         }
     }
 
@@ -751,6 +761,18 @@ impl LiveAgentHost {
                 services.model.clone(),
             ));
         }
+        let tools = Arc::downgrade(&services.tool_registry);
+        self.registry.observe_lifecycle(move |agent, edge| {
+            if edge == AgentLifecycleEdge::Disposed
+                && let Some(tools) = tools.upgrade()
+            {
+                tools.forget_step_visible(agent.scope_key());
+            }
+        });
+        // Keep the writer on the host side of the lifecycle graph. Engines
+        // reachable from registry observers retain only a weak reference.
+        let mut services = services;
+        services.compaction_persistence = self.persistence.clone().map(Arc::new);
         self.turn_composition = Some(services);
         self
     }
@@ -1119,10 +1141,15 @@ impl AgentHostFacade for LiveAgentHost {
         request: AgentCompositionRequest,
     ) -> Result<Arc<dyn AgentFacade>, AgentServiceFailure> {
         let id = CoreSessionId::from(request.session_id.as_str());
+        // A second resume waits for the first, then reports the Agent as
+        // owned; its caller finds that Agent in the registry.
+        let lock = resume_lock(&self.resuming, &id);
+        let _resuming = lock.lock().await;
         if self.registry.get(&id).is_some() {
             return Err(writer_held(&request.session_id));
         }
         if let Some(persistence) = &self.persistence {
+            persistence.wait_for_closes(&id).await;
             let session = match persistence.materialized_session(&id) {
                 Some(session) => session,
                 None => persistence
@@ -1218,21 +1245,35 @@ impl CommandAgentResolver for LiveAgentHost {
                 ObserveFailure::NotFound(_) => RemoteError::session_not_found(session_id),
                 ObserveFailure::Internal(message) => RemoteError::internal(message),
             })?;
+        // The preset the Session was switched to, not the one it was created with.
+        let agent_preset = observation
+            .projections
+            .as_ref()
+            .and_then(|projections| projections.values.get("agentPreset"))
+            .and_then(Value::as_str)
+            .map(str::to_owned);
         let request = AgentCompositionRequest {
             session_id: session_id.to_owned(),
             cwd: observation.header.cwd,
             seed_events: None,
             parent_source: None,
             inherited_event_count: None,
-            agent_preset: observation.header.agent_preset,
+            agent_preset,
             model: self.default_model.current_model(),
             is_seeded: observation.header.is_seeded,
         };
-        <Self as AgentHostFacade>::resume_agent(self, request)
-            .await
-            .map_err(|error| match error {
+        let resumed = <Self as AgentHostFacade>::resume_agent(self, request).await;
+        if let Some(agent) = CommandAgentResolver::live_agent(self, session_id) {
+            return Ok(agent);
+        }
+        resumed.map_err(|error| match error {
                 AgentServiceFailure::NotFound(message) => RemoteError::new(
                     "session/not-found",
+                    message,
+                    json!({ "sessionId": session_id }),
+                ),
+                AgentServiceFailure::AlreadyOwned(message) => RemoteError::new(
+                    "session/writer-held",
                     message,
                     json!({ "sessionId": session_id }),
                 ),
@@ -1617,10 +1658,112 @@ mod tests {
             .resume_agent(composition("durable"))
             .await
             .unwrap();
-        assert_eq!(resumed.events().len(), 70);
+        // Resuming closes the stored history with its marker.
+        assert_eq!(resumed.events().len(), 71);
+        assert_eq!(resumed.events()[70].event_type, "session/end-seed");
         let live = AgentHostFacade::live_agent(&verify_host, "durable").unwrap();
         assert!(Arc::ptr_eq(&resumed, &live));
         verify_runtime.close_all().await.unwrap();
+    }
+
+    /// Stored Sessions read events with the projections of their store, both
+    /// when they are created and when they are opened again.
+    #[tokio::test]
+    async fn a_stored_session_offloads_an_image_and_opens_again() {
+        let root = tempdir("image-offload");
+        let open = || {
+            let backend = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+            let sessions = SessionStore::new();
+            let projection = sessions
+                .register_message_projection(Arc::new(
+                    dsh_compaction_compaction_image_offload::units::u034a::ImageOffloadMessageProjection,
+                ))
+                .unwrap();
+            let runtime = SessionPersistenceRuntime::with_stores(
+                Arc::new(backend),
+                sessions,
+                LiveAgentRegistry::new(),
+            );
+            (runtime, projection)
+        };
+        let offloaded = |session: &LiveSession| {
+            let messages = session.derive_messages().unwrap();
+            messages[0]["content"][0]["offloaded"].clone()
+        };
+        let input = |kind: &str, data, surface_op| SessionEventInput {
+            kind: kind.into(),
+            data,
+            surface_op,
+            source_event_seqs: None,
+            ignorable: None,
+            time: None,
+        };
+
+        let (runtime, _projection) = open();
+        let session = runtime.create_session(core_header("pictures")).await.unwrap();
+        let image = json!({ "type": "image", "attachment": {
+            "attachmentId": format!("sha256:{}", "a".repeat(64)),
+            "width": 1, "height": 1, "bytes": 1, "mediaType": "image/png",
+        }});
+        let message = json!({
+            "id": "u0", "role": "user", "source": { "kind": "user" }, "content": [image],
+        });
+        session
+            .append(input("user/message", message, Some(json!("append"))))
+            .unwrap();
+        assert_eq!(offloaded(&session), Value::Null);
+        let targets = json!({ "targets": [{ "seq": 0, "imageIndexes": [0] }] });
+        session.append(input("image/offload", targets, None)).unwrap();
+        assert_ne!(offloaded(&session), Value::Null);
+        runtime.close_all().await.unwrap();
+
+        let (runtime, _projection) = open();
+        let resumed = runtime
+            .resume_session(&CoreSessionId::from("pictures"))
+            .await
+            .unwrap();
+        assert_ne!(offloaded(&resumed), Value::Null);
+        runtime.close_all().await.unwrap();
+    }
+
+    /// Opening a stored chat asks for its Agent from several places at once.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn requests_that_open_a_stored_session_at_once_share_its_agent() {
+        let root = tempdir("together");
+        let (host, runtime, _) = persistence_harness(&root);
+        let names: Vec<String> = (0..6).map(|index| format!("together-{index}")).collect();
+        for name in &names {
+            let created = host.create_agent(composition(name)).await.unwrap();
+            created.append_event("turn/start", json!({ "turn": 1 })).await.unwrap();
+        }
+        runtime.flush_all().await.unwrap();
+        runtime.close_all().await.unwrap();
+
+        let backend = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let runtime = SessionPersistenceRuntime::new(Arc::new(backend));
+        let host = Arc::new(LiveAgentHost::with_persistence_runtime(
+            runtime.clone(),
+            Arc::new(StaticDefaultModel(model())),
+            None,
+        ));
+        let controller = Arc::new(ApiSessionAgentController::new(host.clone(), None));
+        for name in &names {
+            let mut opened = tokio::task::JoinSet::new();
+            for index in 0..8 {
+                let (host, controller, name) = (host.clone(), controller.clone(), name.clone());
+                opened.spawn(async move {
+                    if index % 2 == 0 {
+                        controller.resolve_agent(&name).await.map(|_| ())
+                    } else {
+                        CommandAgentResolver::resolve_agent(&*host, &name).await.map(|_| ())
+                    }
+                });
+            }
+            while let Some(result) = opened.join_next().await {
+                result.unwrap().unwrap_or_else(|error| panic!("{name}: {} {}", error.code, error.message));
+            }
+        }
+        runtime.close_all().await.unwrap();
     }
 
     #[tokio::test]
@@ -1651,9 +1794,10 @@ mod tests {
             .await
             .unwrap();
         let events = resumed.events();
-        assert_eq!(events.len(), 2);
+        assert_eq!(events.len(), 3);
         assert_eq!(events[1].event_type, "turn/end");
         assert_eq!(events[1].data["reason"]["kind"], "interrupted");
+        assert_eq!(events[2].event_type, "session/end-seed");
         verify_runtime.close_all().await.unwrap();
     }
 
@@ -1816,6 +1960,107 @@ mod tests {
                 .unwrap();
         }
         (registry, runtime)
+    }
+
+    #[tokio::test]
+    async fn preset_actions_read_live_composition_and_allow_uncommitted_history() {
+        use dsh_api_gateway::units::u001::{
+            gateway::TypertGatewayDispatcher,
+            types::{InvokeRemoteRequest, PeerScope},
+        };
+        use crate::units::u002::presets::register_desktop_preset_actions;
+        let (presets, runtime) = preset_registry().await;
+        let agents = LiveAgentRegistry::new();
+        let facade = LiveAgentPresetRegistryFacade::new(presets.clone(), &agents);
+        let host = LiveAgentHost::new(
+            agents.clone(),
+            Arc::new(MaterializedSessionMap::new()),
+            Arc::new(StaticDefaultModel(model())),
+            None,
+        ).with_presets(facade);
+        let mut dispatcher = TypertGatewayDispatcher::new();
+        register_desktop_preset_actions(&mut dispatcher, presets, &agents);
+        let request = |method: &str, args: Value| InvokeRemoteRequest {
+            namespace: "agentPresets".into(),
+            method: method.into(),
+            args: args.as_object().unwrap().clone(),
+            uplink_window: None,
+            peer: PeerScope::owner(),
+            signal: None,
+        };
+        let roster = dispatcher.invoke(request("list", json!({}))).await.unwrap();
+        assert!(roster["presets"].as_array().unwrap().iter().any(|preset| preset["id"] == "other"));
+        assert_eq!(
+            dispatcher.invoke(request("read", json!({"agentPreset":"none"}))).await.unwrap_err().code,
+            "agent-preset/not-found"
+        );
+        let read = || request("composed", json!({"agentId":"imported"}));
+        let select = |id: &str| request("select", json!({"agentId":"imported","agentPreset":id}));
+        assert_eq!(dispatcher.invoke(read()).await.unwrap_err().code, "gateway/lookup-not-found");
+        let agent = host.create_agent(composition("imported")).await.unwrap();
+        assert_eq!(dispatcher.invoke(read()).await.unwrap(), "standard");
+        assert!(agent.events().is_empty());
+        agent.append_event("turn/start", json!({"turn":1})).await.unwrap();
+        assert_eq!(dispatcher.invoke(select("other")).await.unwrap_err().code, "agent-preset/locked");
+        agent.append_event("turn/end", json!({"turn":1,"reason":{"kind":"completed"}})).await.unwrap();
+        assert_eq!(dispatcher.invoke(select("other")).await.unwrap(), "other");
+        assert_eq!(dispatcher.invoke(read()).await.unwrap(), "other");
+        assert_eq!(dispatcher.invoke(select("standard")).await.unwrap(), "standard");
+        agent.append_event("turn/start", json!({"turn":2})).await.unwrap();
+        agent.append_event("turn/end", json!({"turn":2,"reason":{"kind":"completed"}})).await.unwrap();
+        assert_eq!(dispatcher.invoke(select("other")).await.unwrap_err().code, "agent-preset/locked");
+        agents.dispose(&CoreSessionId::from("imported"));
+
+        let fresh = host.create_agent(composition("no-roster-record")).await.unwrap();
+        let id = CoreSessionId::from("no-roster-record");
+        let live = agents.get(&id).unwrap();
+        let _signal = live.begin_driver_turn(1).unwrap();
+        assert_eq!(fresh.events()[0].event_type, "agent-preset/selected");
+        assert_eq!(fresh.events()[0].data["agentPreset"], "standard");
+        live.end_driver_turn(1);
+        let _signal = live.begin_driver_turn(2).unwrap();
+        assert_eq!(fresh.events().len(), 1);
+        live.end_driver_turn(2);
+        agents.dispose(&id);
+        runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn a_session_opened_again_keeps_the_preset_it_was_switched_to() {
+        let (presets, runtime) = preset_registry().await;
+        for command in [false, true] {
+            let agents = LiveAgentRegistry::new();
+            let (facade, _) =
+                crate::units::u002::presets::live_agent_preset_integration(presets.clone(), &agents);
+            let mut header = core_header("asleep");
+            header.agent_preset = Some("standard".into());
+            let session = LiveSession::new(header, vec![]).unwrap();
+            let before = Agent::compose(session.clone(), AgentOptions::default()).unwrap();
+            before.append_event("agent-preset/selected", json!({ "agentPreset": "other" })).unwrap();
+            before.append_event("turn/start", json!({ "turn": 1 })).unwrap();
+            before.append_event("turn/end", json!({ "turn": 1, "reason": { "kind": "completed" } })).unwrap();
+            drop(before);
+            let sessions = Arc::new(MaterializedSessionMap::new());
+            sessions.insert(session);
+            let host = Arc::new(
+                LiveAgentHost::new(agents.clone(), sessions, Arc::new(StaticDefaultModel(model())), None)
+                    .with_presets(facade.clone()),
+            );
+            if command {
+                CommandAgentResolver::resolve_agent(&*host, "asleep").await.unwrap();
+            } else {
+                let controller = ApiSessionAgentController::new(host.clone(), Some(facade));
+                controller.resolve_agent("asleep").await.unwrap();
+            }
+            let agent = AgentHostFacade::live_agent(&*host, "asleep").unwrap();
+            assert_eq!(
+                presets.composed_preset_for_scope(agent.preset_scope_key().unwrap()).as_deref(),
+                Some("other"),
+                "opened by a command: {command}"
+            );
+            agents.dispose(&CoreSessionId::from("asleep"));
+        }
+        runtime.shutdown().await;
     }
 
     #[tokio::test]

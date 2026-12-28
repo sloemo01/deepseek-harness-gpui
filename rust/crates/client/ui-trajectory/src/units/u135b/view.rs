@@ -8,7 +8,7 @@ use dsh_ui_prelude::gpui::{
     AnyElement, App, ClickEvent, Context, FontWeight, KeyDownEvent, Render, Rgba, ScrollHandle,
     Window, div, prelude::*, px,
 };
-use dsh_ui_prelude::{ActiveTheme, icon};
+use dsh_ui_prelude::{ActiveTheme, components::hairline, icon};
 
 use crate::units::u132a::types::{
     TrajectoryCellKind, format_elapsed_seconds, trajectory_record_id,
@@ -315,7 +315,7 @@ impl TrajectoryTableView {
             .items_center()
             .justify_center()
             .gap(px(6.0))
-            .border_b(px(0.5))
+            .border_b(hairline())
             .border_color(p.alias_border_l1)
             .bg(p.alias_bg_layer_1)
             .text_size(px(12.0))
@@ -1093,7 +1093,7 @@ impl TrajectoryTableView {
             .flex_none()
             .px(px(8.0))
             .gap(px(1.0))
-            .border_b(px(0.5))
+            .border_b(hairline())
             .border_color(p.alias_border_l2)
             .overflow_hidden();
         for tab in tabs {
@@ -1206,7 +1206,7 @@ impl TrajectoryTableView {
                                 div()
                                     .flex()
                                     .flex_col()
-                                    .border_b(px(0.5))
+                                    .border_b(hairline())
                                     .border_color(p.alias_border_l1)
                                     .child(
                                         div()
@@ -1266,7 +1266,7 @@ impl TrajectoryTableView {
                 .max_w(px(720.0))
                 .min_h_0()
                 .h_full()
-                .border_l(px(0.5))
+                .border_l(hairline())
                 .border_color(p.alias_border_l2)
                 .bg(p.alias_bg_layer_1)
                 .child(
@@ -1278,7 +1278,7 @@ impl TrajectoryTableView {
                         .justify_between()
                         .pl(px(12.0))
                         .pr(px(8.0))
-                        .border_b(px(0.5))
+                        .border_b(hairline())
                         .border_color(p.alias_border_l2)
                         .child(
                             div()
@@ -1372,7 +1372,7 @@ impl Render for TrajectoryTableView {
                     .items_center()
                     .justify_center()
                     .gap(px(6.0))
-                    .border_b(px(0.5))
+                    .border_b(hairline())
                     .border_color(p.alias_border_l2)
                     .text_size(px(12.0))
                     .line_height(px(16.0))

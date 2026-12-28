@@ -34,6 +34,16 @@ pub const ORIGINAL_QUESTION_MAX_CHARS: usize = 128;
 /// Read the user question that triggered the search; `None` or blank sends none.
 pub type OriginalQuestion = Arc<dyn Fn() -> Option<String> + Send + Sync>;
 
+/// Whether a search for the given model route would have a credential to send;
+/// the plugin supplies the DeepSeek credential ordering behind it.
+pub type ReadyCheck = Arc<
+    dyn Fn(
+            Option<String>,
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send>>
+        + Send
+        + Sync,
+>;
+
 /// Authentication, endpoint, and result settings snapshotted for one search.
 pub struct DeepSeekSearchApiOptions {
     /// Ordered authentication sources of the search, each bound to the Search endpoint its credential is sent to.
@@ -56,6 +66,8 @@ pub struct DeepSeekSearchApiProvider {
     client: Client,
     /// Monotonic start times of requests inside the current window, oldest first.
     starts: Mutex<VecDeque<Instant>>,
+    /// Credential readiness of the next search; absent means ready.
+    ready: Option<ReadyCheck>,
 }
 
 impl DeepSeekSearchApiProvider {
@@ -72,7 +84,15 @@ impl DeepSeekSearchApiProvider {
             resolve_options: Box::new(resolve_options),
             client: deepseek_web_client()?,
             starts: Mutex::new(VecDeque::new()),
+            ready: None,
         })
+    }
+
+    /// Attach the readiness check the registry asks before selecting this
+    /// provider for a model request.
+    pub fn with_ready(mut self, ready: ReadyCheck) -> Self {
+        self.ready = Some(ready);
+        self
     }
 
     /// Stable provider id.
@@ -167,6 +187,21 @@ impl DeepSeekSearchApiProvider {
 impl SearchProvider for DeepSeekSearchApiProvider {
     fn id(&self) -> &str {
         DEEPSEEK_SEARCH_API_PROVIDER_ID
+    }
+
+    fn description(&self) -> Option<dsh_web_web::units::u109b::LocalizedText> {
+        Some(Self::DESCRIPTION.to_localized_text())
+    }
+
+    fn available(&self) -> bool {
+        DeepSeekSearchApiProvider::available(self)
+    }
+
+    async fn ready(&self, llm_provider: Option<&str>) -> bool {
+        match &self.ready {
+            Some(ready) => ready(llm_provider.map(str::to_owned)).await,
+            None => true,
+        }
     }
 
     async fn search(

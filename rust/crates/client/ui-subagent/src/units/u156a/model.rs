@@ -195,7 +195,7 @@ pub fn derive_catalogs(
             let state = match snapshot.state {
                 ProjectionState::Idle if projected.is_none() => ProjectionState::Idle,
                 ProjectionState::Idle => ProjectionState::Ready,
-                ProjectionState::MigrationRequired if projected.is_some() => ProjectionState::Ready,
+                // Retain the migration boundary even when stale entries are still held.
                 state => state,
             };
             let entries = projected
@@ -493,7 +493,7 @@ pub fn section_order(entries: &[CatalogRow], summaries: &Summaries) -> Vec<Catal
         .enumerate()
         .map(|(index, entry)| {
             let summary = summaries.get(&entry.id);
-            let running = entry.activity == Activity::Running;
+            let running = !entry.mode.is_external() && entry.activity == Activity::Running;
             let at = if running {
                 summary
                     .and_then(|summary| summary.projection_values.subagent_timing)
@@ -631,6 +631,135 @@ mod tests {
             catalog_progress(&entries, &Summaries::new(), copy()),
             "1 in progress\u{2002}·\u{2002}1 not running\u{2002}·\u{2002}1 external"
         );
+    }
+
+    #[test]
+    fn header_count_copy_follows_the_oracle_plural_keys() {
+        use super::super::copy::count_copy;
+        let copy = copy();
+        assert_eq!(count_copy(1, 0, copy), ("1 subagent".to_string(), None));
+        assert_eq!(count_copy(3, 0, copy), ("3 subagents".to_string(), None));
+        assert_eq!(
+            count_copy(1, 1, copy),
+            ("1 subagent".to_string(), Some("1 subagent running".to_string()))
+        );
+        assert_eq!(
+            count_copy(4, 2, copy),
+            ("4 subagents".to_string(), Some("2 subagents running".to_string()))
+        );
+        assert_eq!(count_copy(0, 0, copy), ("0 subagents".to_string(), None));
+    }
+
+    #[test]
+    fn lineage_parent_prefers_the_address_then_the_catalog_then_the_summary() {
+        use std::collections::BTreeMap;
+        let projections: BTreeMap<SessionId, ProjectionSnapshot> = BTreeMap::new();
+        let mut summaries: Summaries = BTreeMap::new();
+        // 1. An address that names this child wins outright.
+        let address = SubagentAddress {
+            parent_session_id: "parent-address".into(),
+            child_session_id: "child".into(),
+            mode: SubagentMode::Continuable,
+        };
+        assert_eq!(
+            lineage_parent("child", Some(&address), &projections, &summaries),
+            Some("parent-address".to_string())
+        );
+        // An address for another child is ignored.
+        assert_eq!(
+            lineage_parent("other", Some(&address), &projections, &summaries),
+            None
+        );
+        // 2. Otherwise the parent whose projected catalog lists this child.
+        let listed = ProjectionSnapshot {
+            state: ProjectionState::Ready,
+            error: None,
+            values: ProjectionValues {
+                subagent_catalog: Some(vec![CatalogEntry {
+                    id: "child".into(),
+                    created_at: 1,
+                    mode: SubagentMode::Continuable,
+                    label: None,
+                    name: None,
+                }]),
+                ..ProjectionValues::default()
+            },
+        };
+        let mut catalogs = projections.clone();
+        catalogs.insert("parent-catalog".into(), listed);
+        assert_eq!(
+            lineage_parent("child", None, &catalogs, &summaries),
+            Some("parent-catalog".to_string())
+        );
+        // 3. Last, a listed subagent summary's own parent.
+        summaries.insert(
+            "child".into(),
+            SessionSummary {
+                id: "child".into(),
+                origin: Some(SessionOrigin::Subagent),
+                parent_id: Some("parent-summary".into()),
+                ..SessionSummary::default()
+            },
+        );
+        assert_eq!(
+            lineage_parent("child", None, &projections, &summaries),
+            Some("parent-summary".to_string())
+        );
+        // A root Session has no parent through any path.
+        summaries.insert(
+            "root".into(),
+            SessionSummary {
+                id: "root".into(),
+                origin: None,
+                parent_id: None,
+                ..SessionSummary::default()
+            },
+        );
+        assert_eq!(lineage_parent("root", None, &projections, &summaries), None);
+        assert_eq!(lineage_parent("missing", None, &projections, &summaries), None);
+    }
+
+    #[test]
+    fn only_a_continuable_child_with_a_known_catalog_expands() {
+        use std::collections::BTreeMap;
+        let mut catalogs: Catalogs = BTreeMap::new();
+        let summaries: Summaries = BTreeMap::new();
+        let leaf = row("leaf", SubagentMode::Continuable, Activity::Inactive, 1);
+        assert!(!can_expand_catalog(&leaf, &catalogs, &summaries));
+        catalogs.insert(
+            "leaf".into(),
+            SubagentCatalogSnapshot {
+                state: ProjectionState::Ready,
+                error: None,
+                entries: vec![row("grandchild", SubagentMode::Continuable, Activity::Inactive, 1)],
+            },
+        );
+        assert!(can_expand_catalog(&leaf, &catalogs, &summaries));
+        // An external child never expands, and neither does one whose migration
+        // is pending.
+        let external = row("leaf", SubagentMode::External, Activity::Inactive, 1);
+        assert!(!can_expand_catalog(&external, &catalogs, &summaries));
+        let mut migrating: Catalogs = BTreeMap::new();
+        migrating.insert(
+            "leaf".into(),
+            SubagentCatalogSnapshot {
+                state: ProjectionState::MigrationRequired,
+                error: None,
+                entries: vec![row("grandchild", SubagentMode::Continuable, Activity::Inactive, 1)],
+            },
+        );
+        assert!(!can_expand_catalog(&leaf, &migrating, &summaries));
+        // An empty child catalog reserves no disclosure.
+        let mut empty: Catalogs = BTreeMap::new();
+        empty.insert(
+            "leaf".into(),
+            SubagentCatalogSnapshot {
+                state: ProjectionState::Ready,
+                error: None,
+                entries: Vec::new(),
+            },
+        );
+        assert!(!can_expand_catalog(&leaf, &empty, &summaries));
     }
 
     #[test]

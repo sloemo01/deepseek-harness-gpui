@@ -359,13 +359,16 @@ fn starts_with_sequence(words: &[String], sequence: &[String]) -> bool {
 /// Compiled immutable view of one registered rule set.
 pub struct CommandRules {
     pub version: u64,
-    rules: Vec<ForgeCommandRule>,
+    rules: Vec<std::sync::Arc<ForgeCommandRule>>,
 }
 
 impl CommandRules {
-    pub fn compile(rules: Vec<ForgeCommandRule>) -> Result<Self, String> {
+    /// Compile the registered rules; each registration retains its rule so a
+    /// later set change can rebuild this view without re-owning the selection
+    /// closures.
+    pub fn compile(rules: Vec<std::sync::Arc<ForgeCommandRule>>) -> Result<Self, String> {
         for rule in &rules {
-            validate_rule(rule)?;
+            validate_rule(rule.as_ref())?;
         }
         let mut identities = rules
             .iter()
@@ -379,6 +382,16 @@ impl CommandRules {
                 .wrapping_add(hash),
             rules,
         })
+    }
+
+    /// The state version the native projection registry persists.
+    ///
+    /// The TypeScript projection registers `FORGE_CHANGE_REQUESTS_VERSION * 2^32
+    /// + hash` as a JavaScript number; the native registry stores a `u32`, so the
+    /// format version keeps the top three bits and the rule hash the rest. Both
+    /// a format bump and any rule-set change still refold every Session.
+    pub fn state_version(&self) -> u32 {
+        (FORGE_CHANGE_REQUESTS_VERSION as u32) << 29 | (self.version as u32 & 0x1FFF_FFFF)
     }
 
     /// A cheap raw-arguments gate equivalent to the TypeScript regexp hint.
@@ -560,6 +573,11 @@ fn is_git_push(words: &[String]) -> bool {
 
 /// Find branches that `git push` output reports as created, updated, forced,
 /// or already up to date. Each ref line belongs to the nearest preceding `To`.
+///
+/// The accepted line grammar is the TypeScript `PUSH_REF_LINE`:
+/// one space, one status character (` `, `+`, `*`, `=`), one space, then a
+/// summary that is either `[...]` or a space-free token, then the source, an
+/// arrow, and the destination.
 pub fn pushed_branches(text: &str) -> Vec<PushedRef> {
     let mut pushed = Vec::new();
     let mut remote: Option<&str> = None;
@@ -569,14 +587,7 @@ pub fn pushed_branches(text: &str) -> Vec<PushedRef> {
             continue;
         }
         let Some(remote) = remote else { continue };
-        let Some(rest) = line.strip_prefix(' ') else {
-            continue;
-        };
-        if !rest.starts_with([' ', '+', '*', '=']) {
-            continue;
-        }
-        let rest = rest[1..].trim_start();
-        let Some((summary, refs)) = rest.split_once(' ') else {
+        let Some((summary, refs)) = push_ref_line(line) else {
             continue;
         };
         if summary == "[new tag]" {
@@ -601,6 +612,32 @@ pub fn pushed_branches(text: &str) -> Vec<PushedRef> {
         }
     }
     pushed
+}
+
+/// Split one `git push` ref line into its summary token and the remainder after
+/// the fixed status prefix; `None` for any line the grammar does not accept.
+fn push_ref_line(line: &str) -> Option<(&str, &str)> {
+    let rest = line.strip_prefix(' ')?;
+    let mut chars = rest.chars();
+    let status = chars.next()?;
+    if !matches!(status, ' ' | '+' | '*' | '=') {
+        return None;
+    }
+    let rest = chars.as_str().strip_prefix(' ')?;
+    let (summary, rest) = if let Some(inner) = rest.strip_prefix('[') {
+        let end = inner.find(']')?;
+        (&rest[..end + 2], &rest[end + 2..])
+    } else {
+        let end = rest.find(' ')?;
+        (&rest[..end], &rest[end..])
+    };
+    let rest = rest.trim_start_matches(' ');
+    // A source token, then the arrow and the destination the caller splits.
+    let source_end = rest.find(' ')?;
+    if source_end == 0 {
+        return None;
+    }
+    Some((summary, rest))
 }
 
 pub fn same_change_request_url(left: &str, right: &str) -> bool {

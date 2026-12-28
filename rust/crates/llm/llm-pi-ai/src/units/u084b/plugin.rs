@@ -1,6 +1,7 @@
 //! Cordis composition for the pi-ai provider plugin.
 
-use std::sync::{Arc, RwLock};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -22,7 +23,7 @@ use crate::units::u084c::openai_completions::NativeOpenAiPiAiRuntime;
 use crate::units::u084c::pi::PiMessage;
 use crate::units::u084c::prefix_binding::PrefixBoundContext;
 
-use super::config::{Config, InstalledCatalog, PiAiCatalogSource, resolve_profiles};
+use super::config::{Config, InstalledCatalog, PiAiCatalogSource, PiAiProviderProfile, resolve_profiles};
 use super::discovery::{
     ApiKeyResolver, LlmModelDiscoveryOperation, StoredModelDiscoveryProfile,
     discover_models_with_catalog,
@@ -275,26 +276,152 @@ impl PiAiRuntime for OpenAiCompletionsPiAiRuntime {
     }
 }
 
+/// Service key of [`PiAiProviderRows`].
+pub const PI_AI_PROVIDERS_SERVICE_KEY: &str = "piAiProviders";
+
+/// One provider route that a plugin adds beside the adapter's own.
+#[derive(Clone, Debug)]
+pub struct PiAiProviderRow {
+    pub provider: String,
+    pub profile: PiAiProviderProfile,
+    /// Entry id of the plugin's row, where the route is configured.
+    pub entry: Option<String>,
+}
+
+/// Why the adapter refused a set of routes.
+#[derive(Debug)]
+pub enum RowsError {
+    /// A field of a profile is invalid.
+    Profile(String),
+    /// The model service refused, such as a route of another adapter.
+    Route(LlmError),
+}
+
+impl std::fmt::Display for RowsError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Profile(message) => f.write_str(message),
+            Self::Route(error) => error.fmt(f),
+        }
+    }
+}
+
+/// The routes in effect, in each form a request or a listing needs.
+struct ServedRoutes {
+    configured: IndexMap<String, PiAiProviderProfile>,
+    resolved: IndexMap<String, super::config::ResolvedPiAiProviderProfile>,
+    adapter: Arc<IndexMap<String, crate::units::u084a::adapter::ResolvedPiAiProviderProfile>>,
+    rows: HashMap<String, String>,
+}
+
+impl ServedRoutes {
+    /// Lay `rows` over the adapter's own routes; the last to name a route wins.
+    fn new(own: &IndexMap<String, PiAiProviderProfile>, rows: &[PiAiProviderRow]) -> Result<Self, String> {
+        let mut configured = own.clone();
+        let mut entries = HashMap::new();
+        for row in rows {
+            configured.insert(row.provider.clone(), row.profile.clone());
+            match &row.entry {
+                Some(entry) => entries.insert(row.provider.clone(), entry.clone()),
+                None => entries.remove(&row.provider),
+            };
+        }
+        let resolved = resolve_profiles(&configured, "deferred")?;
+        let adapter = Arc::new(adapter_profiles_from_config(&resolved)?);
+        Ok(Self { configured, resolved, adapter, rows: entries })
+    }
+}
+
+type SharedRoutes = Arc<RwLock<Arc<ServedRoutes>>>;
+
+fn served(routes: &SharedRoutes) -> Arc<ServedRoutes> {
+    routes.read().expect("pi-ai routes poisoned").clone()
+}
+
+/// The original's `piAiProviders`: the routes that plugins add to the mounted
+/// adapter. It holds no registrations itself, so their owner offers them again
+/// to an adapter that is mounted anew.
+pub struct PiAiProviderRows {
+    own: IndexMap<String, PiAiProviderProfile>,
+    routes: SharedRoutes,
+    /// Empty once the adapter is unmounted.
+    lifecycle: Mutex<Option<PiAiLifecycle>>,
+}
+
+impl PiAiProviderRows {
+    /// Serve exactly `rows` beside the adapter's own routes. If they cannot be
+    /// served, such as for a route of another adapter, everything stays as it
+    /// was.
+    pub fn serve(&self, rows: &[PiAiProviderRow]) -> Result<(), RowsError> {
+        let lifecycle = self.lifecycle.lock().expect("pi-ai lifecycle poisoned");
+        let Some(lifecycle) = lifecycle.as_ref() else {
+            return Ok(());
+        };
+        let next = Arc::new(ServedRoutes::new(&self.own, rows).map_err(RowsError::Profile)?);
+        let previous = std::mem::replace(
+            &mut *self.routes.write().expect("pi-ai routes poisoned"),
+            next.clone(),
+        );
+        if let Err(error) = refresh(lifecycle, &next) {
+            *self.routes.write().expect("pi-ai routes poisoned") = previous.clone();
+            if let Err(error) = refresh(lifecycle, &previous) {
+                tracing::error!("llm-pi-ai: the previous provider routes could not be restored: {error}");
+            }
+            return Err(RowsError::Route(error));
+        }
+        Ok(())
+    }
+}
+
+fn refresh(lifecycle: &PiAiLifecycle, routes: &ServedRoutes) -> Result<(), LlmError> {
+    let provider_ids = crate::units::u084a::model::catalog_provider_ids();
+    let lookup = |route: &str| {
+        crate::units::u084a::model::catalog_descriptor(route)
+            .map(crate::units::u084c::provider::pi_provider_descriptor_from_catalog)
+    };
+    lifecycle.refresh_with_rows(
+        &routes.resolved,
+        &routes.rows,
+        &PiAiCatalogMembership { provider_ids: &provider_ids, provider: &lookup },
+    )
+}
+
 /// Native pi-ai provider plugin. Configuration is the loader-composed row
 /// configuration; changing it remounts the plugin through the Loader exactly
 /// as the oracle does for non-volatile settings generations.
 pub struct PiAiPlugin {
     config: RwLock<Config>,
+    images: Option<Box<MountImages>>,
 }
+
+/// Stored images as one mounted plugin reaches them.
+pub struct PiAiImages {
+    /// The attachment store, resolved for each request with an image.
+    pub attachments: Box<crate::units::u084a::adapter::ResolveAttachmentsFn>,
+    /// Path at which the model's tools can read an image.
+    pub access: crate::units::u084b::context::ImageAccessResolver,
+}
+
+/// Builds [`PiAiImages`] from the context the plugin is applied to.
+pub type MountImages = dyn Fn(&dsh_cordis::Context) -> PiAiImages + Send + Sync;
 
 impl PiAiPlugin {
     pub fn new(config: Config) -> Result<Self, String> {
         resolve_profiles(&config.providers, "strict")?;
         Ok(Self {
             config: RwLock::new(config),
+            images: None,
         })
     }
 
-    fn resolved(
-        &self,
-    ) -> Result<IndexMap<String, super::config::ResolvedPiAiProviderProfile>, String> {
-        let config = self.config.read().expect("pi-ai config poisoned");
-        resolve_profiles(&config.providers, "deferred")
+    /// Accept image input, reading stored images through `mount`. Without it a
+    /// request containing an image fails as unsupported.
+    pub fn with_images(
+        mut self,
+        mount: impl Fn(&dsh_cordis::Context) -> PiAiImages + Send + Sync + 'static,
+    ) -> Self {
+        self.images = Some(Box::new(mount));
+        self
     }
 }
 
@@ -308,32 +435,25 @@ impl dsh_cordis::Plugin for PiAiPlugin {
         let runtime: Arc<LlmRuntime> = ctx
             .get(dsh_llm_llm::units::u085c::runtime::LLM_RUNTIME_SERVICE_KEY)
             .ok_or_else(|| anyhow::anyhow!("llm-pi-ai: missing required service llm"))?;
-        let resolved = self.resolved().map_err(anyhow::Error::msg)?;
-        let adapter_profiles =
-            adapter_profiles_from_config(&resolved).map_err(anyhow::Error::msg)?;
-        let shared = Arc::new(RwLock::new(Arc::new(adapter_profiles)));
-        let profiles_snapshot = shared.clone();
-        let profiles = Box::new(move || {
-            profiles_snapshot
-                .read()
-                .expect("pi-ai profiles poisoned")
-                .clone()
-        });
-        let configured = Arc::new(
-            self.config
-                .read()
-                .expect("pi-ai config poisoned")
-                .providers
-                .clone(),
-        );
+        let own = self
+            .config
+            .read()
+            .expect("pi-ai config poisoned")
+            .providers
+            .clone();
+        let first = Arc::new(ServedRoutes::new(&own, &[]).map_err(anyhow::Error::msg)?);
+        let routes: SharedRoutes = Arc::new(RwLock::new(first.clone()));
+        let profile_routes = routes.clone();
+        let profiles = Box::new(move || served(&profile_routes).adapter.clone());
         let credential_store = crate::units::u084a::auth::credential_store_from(ctx);
         let auth_context = crate::units::u084a::auth::auth_context_from(ctx);
         let request_auth = PiAiAuthResolver::new(credential_store, auth_context.clone());
-        let configured_for_adapter = configured.clone();
+        let key_routes = routes.clone();
         let adapter_auth_context = auth_context.clone();
         let resolve_api_key: Box<crate::units::u084a::adapter::ResolveApiKeyFn> = Box::new(
             move |provider, _profile| -> BoxFuture<'_, Result<Option<String>, LlmError>> {
-                let reference = configured_for_adapter
+                let reference = served(&key_routes)
+                    .configured
                     .get(provider)
                     .and_then(|profile| profile.api_key_env.clone());
                 let auth_context = adapter_auth_context.clone();
@@ -366,31 +486,39 @@ impl dsh_cordis::Plugin for PiAiPlugin {
                 })
             },
         );
+        let (resolve_attachments, resolve_image_access) = match &self.images {
+            Some(mount) => {
+                let images = mount(ctx);
+                (Some(images.attachments), Some(images.access))
+            }
+            None => (None, None),
+        };
         let adapter = Arc::new(PiAiAdapter::new(PiAiAdapterOptions {
             configurable_providers: Vec::new(),
             profiles,
             resolve_api_key,
             runtime: Arc::new(NativeOpenAiPiAiRuntime::with_auth(request_auth)),
-            prepare_headers: None,
-            resolve_attachments: None,
-            resolve_image_access: None,
+            prepare_headers: Some(super::request_headers::from_plugins(ctx)),
+            resolve_attachments,
+            resolve_image_access,
             on_replay_degrade: None,
             on_thinking_omitted: None,
         }));
         let canonical = Arc::new(CanonicalPiAiAdapter::new(adapter));
-        let discovery_profiles = resolved.clone();
+        let discovery_routes = routes.clone();
         let discovery_auth_context = auth_context.clone();
         let discovery = Arc::new(
             move |request: dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest,
                   signal: Option<tokio_util::sync::CancellationToken>| {
-                let profiles = discovery_profiles.clone();
+                let routes = served(&discovery_routes);
                 let discovery_auth_context = discovery_auth_context.clone();
                 Box::pin(async move {
                     let provider = request.provider.clone();
                     let stored = provider
                         .as_deref()
                         .and_then(|route| {
-                            profiles
+                            routes
+                                .resolved
                                 .get(route)
                                 .map(|profile| (route.to_owned(), profile.clone()))
                         })
@@ -476,27 +604,14 @@ impl dsh_cordis::Plugin for PiAiPlugin {
             Box::new(|message| tracing::error!("{message}")),
         )
         .map_err(|error| anyhow::anyhow!(error.to_string()))?;
-        let provider_ids = crate::units::u084a::model::catalog_provider_ids();
-        let lookup = |route: &str| {
-            crate::units::u084a::model::catalog_provider(route)
-                .map(crate::units::u084c::provider::pi_provider_descriptor_from_catalog)
-        };
-        lifecycle
-            .refresh(
-                &resolved,
-                &PiAiCatalogMembership {
-                    provider_ids: &provider_ids,
-                    provider: &lookup,
-                },
-            )
-            .map_err(|error| anyhow::anyhow!(error.to_string()))?;
+        refresh(&lifecycle, &first).map_err(|error| anyhow::anyhow!(error.to_string()))?;
         // The oracle makes this injection optional: a composition without the
         // authorization seam has no sign-in surface, while model routing and
         // environment credentials continue to work. Flows bind whenever the
         // seam appears, whatever the mount order.
         let registrations = Arc::new(std::sync::Mutex::new(Vec::new()));
         let bound = registrations.clone();
-        let flow_provider_ids = provider_ids.clone();
+        let flow_provider_ids = crate::units::u084a::model::catalog_provider_ids();
         ctx.on_service::<dsh_credentials_authorization::units::u005b::AuthorizationService>(
             "authorization",
             move |authorization| {
@@ -504,7 +619,7 @@ impl dsh_cordis::Plugin for PiAiPlugin {
                     crate::units::u084b::login_executor::NativePiLoginExecutor::new(),
                 );
                 let lookup = |route: &str| {
-                    crate::units::u084a::model::catalog_provider(route)
+                    crate::units::u084a::model::catalog_descriptor(route)
                         .map(crate::units::u084c::provider::pi_provider_descriptor_from_catalog)
                 };
                 match crate::units::u084b::login::register_pi_ai_flows(
@@ -520,11 +635,14 @@ impl dsh_cordis::Plugin for PiAiPlugin {
             },
         )
         .map_err(|error| anyhow::anyhow!(error.to_string()))?;
+        let rows = Arc::new(PiAiProviderRows { own, routes, lifecycle: Mutex::new(Some(lifecycle)) });
+        let mounted = rows.clone();
         ctx.effect(move || async move {
             registrations.lock().expect("pi-ai flows poisoned").clear();
-            drop(lifecycle);
+            mounted.lifecycle.lock().expect("pi-ai lifecycle poisoned").take();
         })
         .map_err(|error| anyhow::anyhow!(error.to_string()))?;
+        ctx.provide(PI_AI_PROVIDERS_SERVICE_KEY, rows)?;
         Ok(())
     }
 }

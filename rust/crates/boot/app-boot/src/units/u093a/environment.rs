@@ -86,7 +86,14 @@ const BOOTSTRAP: &[&str] = &[
     "CURL_CA_BUNDLE",
     "NODE_TLS_REJECT_UNAUTHORIZED",
 ];
-const PREFIXES: &[&str] = &["DSH_", "XDG_", "DYLD_", "BASH_FUNC_"];
+const PREFIXES: &[&str] = &[
+    "DSH_",
+    "XDG_",
+    "DYLD_",
+    "BASH_FUNC_",
+    "GIT_CONFIG_KEY_",
+    "GIT_CONFIG_VALUE_",
+];
 const PROXIES: &[&str] = &["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"];
 const ENDPOINTS: &[&str] = &["DEEPSEEK_BASE_URL", "DEEPSEEK_SEARCH_BASE_URL"];
 

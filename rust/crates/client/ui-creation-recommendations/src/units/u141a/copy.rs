@@ -19,7 +19,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Añadir a",
             "Ajouter à",
             "Hinzufügen zu",
-            "Добавить в",
+            "Размещение",
             "Adicionar a",
         ],
         "creationInfo" => [
@@ -29,7 +29,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Cómo funciona la creación y el uso de tokens",
             "Fonctionnement de la création et consommation de jetons",
             "So funktionieren die Erstellung und der Token-Verbrauch",
-            "Как работает создание и расход токенов",
+            "Способ создания и расход токенов",
             "Como funciona a criação e o uso de tokens",
         ],
         "creationMethod" => [
@@ -39,7 +39,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "El modo creador crea una página nueva que puedes eliminar en cualquier momento.",
             "Le mode Créateur crée une nouvelle page que vous pouvez supprimer à tout moment.",
             "Der Erstellermodus erstellt eine neue Seite, die Sie jederzeit entfernen können.",
-            "Режим автора создает новую страницу, которую можно удалить в любой момент.",
+            "Режим создателя собирает новую страницу, которую можно удалить в любой момент.",
             "O modo criador cria uma nova página que você pode remover a qualquer momento.",
         ],
         "creationCost" => [
@@ -79,7 +79,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Ver todo el contenido",
             "Afficher tout le contenu",
             "Gesamten Inhalt anzeigen",
-            "Показать все содержимое",
+            "Показать всё содержимое",
             "Ver todo o conteúdo",
         ],
         "collapseContent" => [
@@ -109,7 +109,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Pestaña de la sesión",
             "Onglet de la session",
             "Sitzungs-Tab",
-            "Вкладка сеанса",
+            "Вкладка сессии",
             "Guia da sessão",
         ],
         "sidebar-left" => [
@@ -139,7 +139,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Ver junto a esta conversación",
             "Afficher à côté de cette conversation",
             "Neben diesem Gespräch anzeigen",
-            "Просмотр рядом с этим разговором",
+            "Отображается рядом с этим диалогом",
             "Ver ao lado desta conversa",
         ],
         "pageHint" => [
@@ -149,7 +149,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Abrir junto a Chat y Trayectoria",
             "Ouvrir à côté de Discussion et Trajectoire",
             "Neben Chat und Ausführungsverlauf öffnen",
-            "Открыть рядом с «Чатом» и «Траекторией»",
+            "Открывается рядом с представлениями «Чат» и «Траектория»",
             "Abrir ao lado de Chat e Trajetória",
         ],
         "sidebar-leftHint" => [
@@ -159,7 +159,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Abrir desde la barra lateral izquierda",
             "Ouvrir depuis la barre latérale gauche",
             "Über die linke Seitenleiste öffnen",
-            "Открыть с левой боковой панели",
+            "Открывается с левой боковой панели",
             "Abrir pela barra lateral esquerda",
         ],
         "customHint" => [
@@ -389,7 +389,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Elige una ubicación o descríbela en un máximo de 1000 caracteres.",
             "Choisissez un emplacement ou décrivez-le en 1 000 caractères maximum.",
             "Wählen Sie einen Ort oder beschreiben Sie ihn in höchstens 1.000 Zeichen.",
-            "Выберите место или опишите его не более чем в 1000 символах.",
+            "Выберите место или опишите его не более чем в 1000 символов.",
             "Escolha um local ou descreva-o em até 1.000 caracteres.",
         ],
         "restart-required" => [
@@ -489,7 +489,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Abre la conversación original para usar esta tarjeta.",
             "Ouvrez la conversation d’origine pour utiliser cette carte.",
             "Öffnen Sie das ursprüngliche Gespräch, um diese Karte zu verwenden.",
-            "Откройте исходный разговор, чтобы использовать эту карточку.",
+            "Откройте исходный диалог, чтобы использовать эту карточку.",
             "Abra a conversa original para usar este cartão.",
         ],
         "closing" => [
@@ -509,7 +509,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Esta sesión es de solo lectura. Cambia el ajuste preestablecido de permisos para crear páginas.",
             "Cette session est en lecture seule. Changez le préréglage d’autorisation pour créer des pages.",
             "Diese Sitzung ist schreibgeschützt. Wechseln Sie die Berechtigungsvoreinstellung, um Seiten zu erstellen.",
-            "Этот сеанс доступен только для чтения. Смените настройки разрешений, чтобы создавать страницы.",
+            "Эта сессия доступна только для чтения. Смените пресет разрешений, чтобы создавать страницы.",
             "Esta sessão é somente leitura. Mude a predefinição de permissão para criar páginas.",
         ],
         "source-missing" => [
@@ -519,7 +519,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Los archivos de la página ya no existen. Pide una nueva propuesta.",
             "Les fichiers de la page ont disparu. Demandez une nouvelle proposition.",
             "Die Seitendateien sind nicht mehr vorhanden. Fordern Sie einen neuen Vorschlag an.",
-            "Файлы страницы удалены. Запросите новое предложение.",
+            "Файлов страницы больше нет. Запросите новое предложение.",
             "Os arquivos da página não existem mais. Peça uma nova proposta.",
         ],
         _ => return "",

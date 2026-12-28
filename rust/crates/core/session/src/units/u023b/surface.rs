@@ -119,7 +119,7 @@ pub fn derive_event_message(
         return (!projected.is_null()).then(|| projected.clone());
     }
     match event.kind.as_str() {
-        "user/message" => (!event.data.is_null()).then(|| event.data.clone()),
+        "user/message" => (!event.data.is_null()).then(|| event.data.clone().into()),
         "system/message" | "developer/message" | "assistant/message" => {
             let message = event.data.get("message")?.clone();
             if message.is_null()
@@ -1155,9 +1155,21 @@ impl SurfaceManager {
 
     /// Fold events appended since the previous access.
     fn process_delta(&mut self) -> Result<(), String> {
-        let events = self.read_log()?;
+        // A prompt lookup can project many messages from the same log. Only
+        // snapshot it when there is something to fold, and release the read
+        // lock before invoking projections.
+        let (events, tail_seq) = {
+            let log = self
+                .log
+                .read()
+                .map_err(|_| "session surface log lock poisoned".to_owned())?;
+            let tail_seq = self.base_seq.get() as i64 + log.len() as i64 - 1;
+            if tail_seq == self.last_processed_seq {
+                return Ok(());
+            }
+            (log.clone(), tail_seq)
+        };
         let registered = self.registered_projections()?;
-        let tail_seq = self.base_seq.get() as i64 + events.len() as i64 - 1;
         let mut seq = self.last_processed_seq + 1;
         while seq <= tail_seq {
             let absolute = seq as u64;
@@ -1268,7 +1280,7 @@ mod tests {
             kind: kind.into(),
             seq: SessionSeq::try_from(seq).unwrap(),
             time: seq as i64,
-            data,
+            data: data.into(),
             surface_op: op,
             source_event_seqs: sources,
             ignorable: None,
@@ -1283,6 +1295,31 @@ mod tests {
             Some(json!("append")),
             None,
         )
+    }
+
+    #[test]
+    fn repeated_reads_observe_the_next_commit_in_an_offset_window() {
+        let log = shared_session_log();
+        let mut manager = SurfaceManager::new(
+            log.clone(),
+            SessionLogOffset::try_from(7_u64).unwrap(),
+            Vec::<SharedMessageProjection>::new(),
+        );
+        assert!(manager.nodes().unwrap().is_empty());
+        let first = user(7, "first");
+        log.write().unwrap().push(first.clone());
+        let next = user(8, "next");
+        manager.validate_next(&next).unwrap();
+        for _ in 0..3 {
+            assert_eq!(manager.nodes().unwrap(), vec![first.seq]);
+            assert_eq!(
+                manager.derive_event_message(&first).unwrap(),
+                Some(first.data.clone().into())
+            );
+        }
+        log.write().unwrap().push(next.clone());
+        assert_eq!(manager.nodes().unwrap(), vec![first.seq, next.seq]);
+        assert_eq!(manager.nodes().unwrap(), vec![first.seq, next.seq]);
     }
 
     #[test]
@@ -1316,7 +1353,7 @@ mod tests {
         let replacement = ev(
             "tool/result",
             1,
-            changed,
+            changed.into(),
             Some(json!({"op":"replace","startSeq":0,"endSeq":0})),
             Some(json!([0])),
         );
@@ -1341,7 +1378,7 @@ mod tests {
         let replacement = ev(
             "tool/result",
             1,
-            changed,
+            changed.into(),
             Some(json!({"op":"replace","startSeq":0,"endSeq":0})),
             Some(json!([0])),
         );
@@ -1453,7 +1490,7 @@ mod tests {
         registry.write().unwrap().clear();
         assert_eq!(
             manager.derive_event_message(&source).unwrap(),
-            Some(source.data.clone())
+            Some(source.data.clone().into())
         );
         log.write().unwrap().push(candidate);
         assert!(

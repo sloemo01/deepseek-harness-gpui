@@ -108,6 +108,7 @@ pub struct PresetDisplayText {
 fn built_in_keys(id: &str) -> Option<(&'static str, &'static str)> {
     match id {
         "standard" => Some(("presetStandardName", "presetStandardDescription")),
+        "chat" => Some(("presetChatName", "presetChatDescription")),
         "ptc" => Some(("presetPtcName", "presetPtcDescription")),
         "minimal" => Some(("presetMinimalName", "presetMinimalDescription")),
         "cordis" => Some(("presetCordisName", "presetCordisDescription")),
@@ -150,6 +151,7 @@ pub fn requires_coding_tools(id: &str, name: Option<&str>) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnalyticsMode {
     Creator,
+    Chat,
     Ptc,
     Minimal,
     Standard,
@@ -160,6 +162,7 @@ impl AnalyticsMode {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Creator => "creator",
+            Self::Chat => "chat",
             Self::Ptc => "ptc",
             Self::Minimal => "minimal",
             Self::Standard => "standard",
@@ -173,6 +176,7 @@ pub fn analytics_mode(id: &str) -> Option<AnalyticsMode> {
     Some(match id {
         "" => return None,
         "cordis" => AnalyticsMode::Creator,
+        "chat" => AnalyticsMode::Chat,
         "ptc" => AnalyticsMode::Ptc,
         "minimal" => AnalyticsMode::Minimal,
         "standard" => AnalyticsMode::Standard,
@@ -431,6 +435,12 @@ pub fn preset_guide(id: &str, trust: &str) -> Option<PresetGuide> {
             "guideStandardExplanation",
             "guideStandardUsage",
         ),
+        "chat" => g(
+            "presetChatName",
+            "guideChatIntro",
+            "guideChatExplanation",
+            "guideChatUsage",
+        ),
         "ptc" => g(
             "presetPtcName",
             "guidePtcIntro",
@@ -664,6 +674,23 @@ mod tests {
     }
 
     #[test]
+    fn chat_guide_and_picker_are_localized_without_coding_tools() {
+        assert!(!requires_coding_tools("chat", None));
+        assert_eq!(analytics_mode("chat"), Some(AnalyticsMode::Chat));
+        assert!(preset_guide("chat", "user").is_none());
+        let guide = preset_guide("chat", "system").unwrap();
+        for locale in Locale::ALL {
+            let copy = AgentPresetCopy::new(locale);
+            let text = preset_display_text("chat", None, None, &copy);
+            assert_eq!(text.name, copy.t(guide.name).to_string());
+            assert_eq!(guide_examples(&copy.t(guide.usage)).len(), 2);
+            assert!(copy.t(guide.explanation).contains("/compact"));
+            assert!(copy.t_with("composerSeatLabel", &[("name", &text.name)]).contains(&text.name));
+            assert_eq!(preset_display_text("chat", Some("Mine"), None, &copy).name, "Mine");
+        }
+    }
+
+    #[test]
     fn guide_usage_split_and_tab_trap() {
         let ex = guide_examples("### A\n\n> one\n### B\nbody");
         assert_eq!(
@@ -679,7 +706,7 @@ mod tests {
         assert_eq!(trap_tab(Some(2), 3, false), Some(0));
         assert_eq!(trap_tab(Some(1), 3, false), None);
         let copy = AgentPresetCopy::new(Locale::En);
-        for id in ["standard", "ptc", "minimal", "cordis"] {
+        for id in ["standard", "chat", "ptc", "minimal", "cordis"] {
             let g = preset_guide(id, "system").unwrap();
             assert!(
                 guide_examples(&copy.t(g.usage))

@@ -98,11 +98,23 @@ pub struct WebTerminalInfo {
     pub error: Option<String>,
     /// Party that created the terminal.
     pub origin: TerminalParty,
-    /// Input owner; an agent terminal passes to the user on first typed input and never returns.
+    /// Input owner; typing takes over an agent terminal until explicitly returned.
     pub control: TerminalParty,
+    /// A released terminal stays with the person for the rest of its lifetime.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_released: Option<bool>,
     /// Sandbox mode an agent terminal started under; user terminals omit it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sandbox_mode: Option<TerminalSandboxMode>,
+}
+
+/// Outcome of returning a taken-over terminal to its agent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "dsh_prelude::serde", rename_all = "kebab-case")]
+pub enum TerminalHandBackOutcome {
+    Returned,
+    NeedsConfirmation,
+    Unavailable,
 }
 
 /// Lifecycle state published by the terminal owner.

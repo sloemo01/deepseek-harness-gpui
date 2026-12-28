@@ -144,9 +144,9 @@ fn tone_color(tone: ChangeRequestTone, tinted: bool, cx: &App) -> gpui::Hsla {
     }
     match tone {
         ChangeRequestTone::Open => p.alias_state_success_primary.into(),
-        ChangeRequestTone::Blocked | ChangeRequestTone::Closed => {
-            p.alias_state_error_primary.into()
-        }
+        // Orange, because the closed glyph already takes red.
+        ChangeRequestTone::Blocked => p.alias_state_warn_primary.into(),
+        ChangeRequestTone::Closed => p.alias_state_error_primary.into(),
         ChangeRequestTone::Merged => p.alias_label_primary_bluish.into(),
         ChangeRequestTone::Draft | ChangeRequestTone::Unknown => p.alias_label_tertiary.into(),
     }
@@ -157,6 +157,7 @@ fn checks_color(checks: ChecksRollup, cx: &App) -> gpui::Hsla {
     match checks {
         ChecksRollup::Success => p.alias_state_success_primary,
         ChecksRollup::Failure => p.alias_state_error_primary,
+        ChecksRollup::Pending => p.alias_state_warn_primary,
         _ => p.alias_label_tertiary,
     }
     .into()
@@ -195,8 +196,17 @@ pub fn change_request_glyph(
     size: f32,
     cx: &App,
 ) -> impl IntoElement {
-    let color = tone_color(tone, tinted, cx);
     let mark = checks.map(|checks| checks_color(checks, cx));
+    change_request_mark(tone, tone_color(tone, tinted, cx), mark, size)
+}
+
+/// [`change_request_glyph`] in a colour of the caller's choice.
+pub fn change_request_mark(
+    tone: ChangeRequestTone,
+    color: gpui::Hsla,
+    mark: Option<gpui::Hsla>,
+    size: f32,
+) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |bounds, (), window, _| {

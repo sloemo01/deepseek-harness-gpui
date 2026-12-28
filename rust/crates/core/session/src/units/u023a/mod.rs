@@ -10,8 +10,8 @@ use std::thread::{self, ThreadId};
 
 use dsh_cordis::EventPlane;
 use dsh_core::events::{
-    EventEnvelope, EventError, SESSION_FORMAT_VERSION, is_experimental_plugin_event_type,
-    is_surface_event_type, validate_event_sequence,
+    EventData, EventEnvelope, EventError, SESSION_FORMAT_VERSION,
+    is_experimental_plugin_event_type, is_surface_event_type, validate_event_sequence,
 };
 use dsh_core::ids::{SessionId, SessionLogOffset, SessionSeq};
 use dsh_core::session_header::{SessionHeader, find_inherited_event_count};
@@ -253,7 +253,7 @@ pub fn plugin_record_of(event: &EventEnvelope) -> Option<PluginRecord> {
         kind: event.kind.clone(),
         seq: event.seq,
         time: event.time,
-        data: event.data.clone(),
+        data: event.data.clone().into(),
     })
 }
 
@@ -373,7 +373,7 @@ pub fn build_open_turn_repair_events(
         .into_iter()
         .map(|event| SessionEventInput {
             kind: event.kind,
-            data: event.data,
+            data: event.data.into(),
             surface_op: event.surface_op,
             source_event_seqs: event.source_event_seqs,
             ignorable: event.ignorable,
@@ -403,7 +403,7 @@ pub fn build_fork_seed_events(
         seq: SessionSeq::try_from(boundary + 1)
             .map_err(|err| SessionRuntimeError::Validation(err.to_owned()))?,
         time: events[index].time,
-        data: json!({ "inherited": true }),
+        data: json!({ "inherited": true }).into(),
         surface_op: None,
         source_event_seqs: None,
         ignorable: None,
@@ -434,7 +434,7 @@ pub fn build_fork_seed(
                 kind: "session/end-seed".into(),
                 seq: SessionSeq::try_from(0).expect("0 is valid seq"),
                 time: now_ms,
-                data: json!({ "inherited": true }),
+                data: json!({ "inherited": true }).into(),
                 surface_op: None,
                 source_event_seqs: None,
                 ignorable: None,
@@ -470,6 +470,8 @@ struct SessionInner {
     derived_generation: u64,
     tool_history_projection: ToolHistoryProjection,
     tool_history_seq: usize,
+    first_live_seq: usize,
+    first_lifecycle_seq: usize,
     header_fold: Option<EpochHeader>,
     header_fold_seq: usize,
     context_fold: Option<RequestContext>,
@@ -571,6 +573,8 @@ impl LiveSession {
                 derived_generation: 0,
                 tool_history_projection,
                 tool_history_seq: event_count,
+                first_live_seq: event_count,
+                first_lifecycle_seq: event_count,
                 header_fold: None,
                 header_fold_seq: 0,
                 context_fold: None,
@@ -628,6 +632,27 @@ impl LiveSession {
             .len()
     }
 
+    /// The log's length when this object was made: everything before it came
+    /// from storage or a fork.
+    pub fn first_live_seq(&self) -> usize {
+        self.inner.read().expect("session lock poisoned").first_live_seq
+    }
+
+    /// The first event of this object's own life. A new fork's begins at the
+    /// marker after the copied events; a stored Session's after its whole log.
+    pub fn first_lifecycle_seq(&self) -> usize {
+        self.inner.read().expect("session lock poisoned").first_lifecycle_seq
+    }
+
+    /// Mark a Session that was just forked, not opened from storage.
+    pub fn mark_new_fork(&self) {
+        let inherited = self.inherited_event_count().get() as usize;
+        let mut inner = self.inner.write().expect("session lock poisoned");
+        if inner.header.is_seeded {
+            inner.first_lifecycle_seq = inherited;
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
@@ -640,6 +665,38 @@ impl LiveSession {
             .read()
             .expect("session events lock poisoned")
             .clone()
+    }
+
+    /// Read the committed events in place. `read` must not use this Session.
+    pub fn read_events<R>(&self, read: impl FnOnce(&[EventEnvelope]) -> R) -> R {
+        let inner = self.inner.read().expect("session lock poisoned");
+        let events = inner.events.read().expect("session events lock poisoned");
+        read(&events)
+    }
+
+    /// The directory the Session works in: that of its last root move, else its
+    /// original project. `None` when neither is recorded.
+    pub fn working_directory(&self) -> Option<String> {
+        let inner = self.inner.read().expect("session lock poisoned");
+        let events = inner.events.read().expect("session events lock poisoned");
+        events
+            .iter()
+            .rev()
+            .filter(|event| event.kind == "workspace-root/change")
+            .find_map(|event| event.data.get("cwd")?.as_str().map(str::to_owned))
+            .or_else(|| inner.header.cwd.clone())
+    }
+
+    /// Copy the committed event at the zero-based `index`, or `None` past the end.
+    pub fn event_at(&self, index: usize) -> Option<EventEnvelope> {
+        self.inner
+            .read()
+            .expect("session lock poisoned")
+            .events
+            .read()
+            .expect("session events lock poisoned")
+            .get(index)
+            .cloned()
     }
 
     /// Copy at most `limit` committed events starting at the zero-based event
@@ -675,6 +732,12 @@ impl LiveSession {
     pub fn unobserve(&self, observer_id: u64) {
         let mut guard = self.inner.write().expect("session lock poisoned");
         guard.observers.retain(|(id, _)| *id != observer_id);
+    }
+
+    /// Whether the calling thread is notifying this Session's observers, where
+    /// [`Self::append_many`] returns [`SessionRuntimeError::ReentrantAppend`].
+    pub fn is_publishing_here(&self) -> bool {
+        self.inner.read().expect("session lock poisoned").publisher == Some(thread::current().id())
     }
 
     /// Validate all inputs, append atomically, and notify observers in commit order.
@@ -738,13 +801,17 @@ impl LiveSession {
                 }
                 let seq = SessionSeq::try_from(base_seq + idx as u64)
                     .map_err(|e| SessionRuntimeError::Validation(e.to_owned()))?;
+                let mut data = EventData::from(input.data.clone());
+                if input.kind == "request/header" {
+                    data = data.shared();
+                }
                 staged.push(EventEnvelope {
                     kind: input.kind.clone(),
                     seq,
                     // Append inputs do not carry time in the oracle; seq/time are
                     // assigned by the Session when each candidate is constructed.
                     time: dsh_prelude::chrono::Utc::now().timestamp_millis(),
-                    data: input.data.clone(),
+                    data,
                     surface_op: input.surface_op.clone(),
                     source_event_seqs: input.source_event_seqs.clone(),
                     ignorable: input.ignorable,
@@ -914,7 +981,7 @@ impl LiveSession {
             let Some(event) = next else { break };
             if event.kind == "request/context" {
                 let context: RequestContext =
-                    dsh_prelude::serde_json::from_value(event.data.clone()).map_err(|error| {
+                    dsh_prelude::serde_json::from_value(event.data.clone().into()).map_err(|error| {
                         SessionRuntimeError::Validation(format!(
                             "invalid request/context payload at seq {}: {error}",
                             event.seq.get()
@@ -955,7 +1022,9 @@ impl LiveSession {
         };
         let (child_header, child_events) =
             build_fork_seed(&header, &events, boundary, child_id, now_ms)?;
-        LiveSession::new_with_projections(child_header, child_events, projections)
+        let child = LiveSession::new_with_projections(child_header, child_events, projections)?;
+        child.mark_new_fork();
+        Ok(child)
     }
 }
 
@@ -992,6 +1061,7 @@ pub struct SessionStore {
     sessions: Arc<RwLock<HashMap<SessionId, LiveSession>>>,
     projections: SharedMessageProjectionRegistry,
     event_plane: Arc<RwLock<Option<Arc<EventPlane>>>>,
+    lifecycle_observers: Arc<RwLock<Vec<Box<dyn Fn(&LiveSession) + Send + Sync + 'static>>>>,
 }
 
 impl Default for SessionStore {
@@ -1000,6 +1070,7 @@ impl Default for SessionStore {
             sessions: Arc::new(RwLock::new(HashMap::new())),
             projections: shared_message_projections(Vec::new()),
             event_plane: Arc::new(RwLock::new(None)),
+            lifecycle_observers: Arc::new(RwLock::new(Vec::new())),
         }
     }
 }
@@ -1044,6 +1115,16 @@ impl SessionStore {
             .clone()
     }
 
+    /// Build a Session that reads events with this store's message projections.
+    /// The caller passes it to [`Self::register`] when it is ready to publish.
+    pub fn prepare(
+        &self,
+        header: SessionHeader,
+        seed_events: Vec<EventEnvelope>,
+    ) -> Result<LiveSession, SessionRuntimeError> {
+        LiveSession::new_with_projections(header, seed_events, self.projections.clone())
+    }
+
     /// Create, validate, and register a live Session with this store's projection registry.
     pub fn create(
         &self,
@@ -1054,10 +1135,29 @@ impl SessionStore {
         if self.get(&id).is_some() {
             return Err(SessionRuntimeError::SessionAlreadyExists(id.0));
         }
-        let session =
-            LiveSession::new_with_projections(header, seed_events, self.projections.clone())?;
+        let session = self.prepare(header, seed_events)?;
         self.register(session.clone())?;
         Ok(session)
+    }
+
+    /// Observe every live Session registration before activation consumers run.
+    /// Persistence uses this ordering to attach host forwarding before it commits
+    /// constructor-boundary repair events.
+    pub fn observe_lifecycle(&self, observer: impl Fn(&LiveSession) + Send + Sync + 'static) {
+        self.lifecycle_observers
+            .write()
+            .expect("session lifecycle observer lock poisoned")
+            .push(Box::new(observer));
+    }
+
+    fn publish_created(&self, session: &LiveSession) {
+        let observers = self
+            .lifecycle_observers
+            .read()
+            .expect("session lifecycle observer lock poisoned");
+        for observer in observers.iter() {
+            observer(session);
+        }
     }
 
     /// Install the profile-owned native event plane before the store is published.
@@ -1084,6 +1184,7 @@ impl SessionStore {
         guard.insert(id, session.clone());
         drop(guard);
         let Some(plane) = self.event_plane() else {
+            self.publish_created(&session);
             return Ok(());
         };
         let event_plane = plane.clone();
@@ -1103,7 +1204,9 @@ impl SessionStore {
         plane
             .event::<LiveSession>("session/created")
             .emit(&session)
-            .map_err(|error| SessionRuntimeError::Validation(error.to_string()))
+            .map_err(|error| SessionRuntimeError::Validation(error.to_string()))?;
+        self.publish_created(&session);
+        Ok(())
     }
 
     pub fn get(&self, id: &SessionId) -> Option<LiveSession> {
@@ -1124,6 +1227,22 @@ impl SessionStore {
             let _ = plane.event::<LiveSession>("session/disposed").emit(session);
         }
         removed
+    }
+
+    /// Remove only this exact generation, even if the id has since been reused.
+    pub fn remove_if_same(&self, expected: &LiveSession) -> bool {
+        let id = expected.id();
+        {
+            let mut sessions = self.sessions.write().expect("session store lock poisoned");
+            if !sessions.get(&id).is_some_and(|current| current.object_id() == expected.object_id()) {
+                return false;
+            }
+            sessions.remove(&id);
+        }
+        if let Some(plane) = self.event_plane() {
+            let _ = plane.event::<LiveSession>("session/disposed").emit(expected);
+        }
+        true
     }
 
     /// Emit the oracle `session/flush` lifecycle notification and report
@@ -1346,6 +1465,11 @@ mod tests {
         let msgs = sess.derive_messages().unwrap();
         assert_eq!(msgs.len(), 1);
         assert_eq!(msgs[0]["content"][0]["text"], "summary");
+
+        let events = sess.events();
+        assert_eq!(sess.event_at(1).as_ref(), events.get(1));
+        assert_eq!(sess.event_at(2), None);
+        assert!(std::ptr::eq(&*events[0].data, &*sess.event_at(0).unwrap().data));
     }
 
     #[test]
@@ -1424,6 +1548,10 @@ mod tests {
         let forked = sess.fork(None, SessionId::from("child")).unwrap();
         assert!(forked.header().is_seeded);
         assert_eq!(forked.inherited_event_count().get(), 7);
+        // A plugin tells the new fork from the same chat opened again later.
+        assert_eq!((forked.first_lifecycle_seq(), forked.first_live_seq()), (7, 8));
+        let reopened = LiveSession::new(forked.header().clone(), forked.events()).unwrap();
+        assert_eq!((reopened.first_lifecycle_seq(), reopened.first_live_seq()), (8, 8));
         assert_eq!(forked.header().parent_session, None);
     }
 
@@ -1516,7 +1644,7 @@ mod tests {
             kind: "turn/start".into(),
             seq: SessionSeq::try_from(0).unwrap(),
             time: 1,
-            data: json!({ "turn": 1 }),
+            data: json!({ "turn": 1 }).into(),
             surface_op: None,
             source_event_seqs: None,
             ignorable: Some(true),

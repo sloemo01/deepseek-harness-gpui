@@ -462,7 +462,7 @@ impl CoordinatorInner {
             attributes: identity_of(session.as_ref(), &event),
             // `serde_json::Value` cloning is a deep copy, preserving the exact
             // mutable-copy isolation of TypeScript `structuredClone(data)`.
-            body: event.data.clone(),
+            body: event.data.clone().into(),
         };
         let redacted = self.redaction.redact(&candidate)?;
         self.deliver(session, redacted, Some(event.seq))
@@ -1198,7 +1198,7 @@ mod tests {
             kind: kind.to_owned(),
             seq: seq(sequence),
             time: 1_000 + sequence as i64,
-            data,
+            data: data.into(),
             ignorable: None,
             surface_op: Some(json!("append")),
             source_event_seqs: None,

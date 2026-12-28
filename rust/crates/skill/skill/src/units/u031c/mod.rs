@@ -26,7 +26,8 @@ pub use error::SkillErrorCode::{
     SkillInvalidDefinition, SkillNotFound, SkillNotModelInvocable, SkillReadFailed,
 };
 
-const DEFAULT_COLLECT_CACHE_ENTRIES: usize = 128;
+/// Default maximum number of completed cwd/provider catalogs kept in memory.
+pub const DEFAULT_COLLECT_CACHE_ENTRIES: usize = 128;
 const MAX_COLLECT_ATTEMPTS: u32 = 2;
 const RUNTIME_PROVIDER: &str = "runtime";
 const RUNTIME_RANK: i64 = 250;

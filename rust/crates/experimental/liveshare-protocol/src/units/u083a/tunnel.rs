@@ -381,6 +381,8 @@ pub enum TunnelWorkerEvent {
     },
     #[serde(rename = "share-error", rename_all = "camelCase")]
     ShareError {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        reconnect_stopped: bool,
         registration_token: TunnelRegistrationToken,
         share_id: String,
         message: String,
@@ -811,10 +813,12 @@ pub fn parse_tunnel_worker_event(value: &Value) -> Option<TunnelWorkerEvent> {
         "share-error" => {
             if !tunnel_registration_identity(value)
                 || !value.get("message").is_some_and(Value::is_string)
+                || !matches!(value.get("reconnectStopped"), None | Some(Value::Bool(true)))
             {
                 return None;
             }
             Some(TunnelWorkerEvent::ShareError {
+                reconnect_stopped: value.get("reconnectStopped").is_some(),
                 registration_token: value.get("registrationToken")?.as_str()?.to_owned(),
                 share_id: value.get("shareId")?.as_str()?.to_owned(),
                 message: value.get("message")?.as_str()?.to_owned(),
@@ -929,6 +933,20 @@ pub fn viewer_request_fields(body: &Value) -> (String, String) {
 mod tests {
     use super::*;
     use dsh_prelude::serde_json::json;
+
+    #[test]
+    fn share_error_round_trips_the_optional_retry_stop_flag() {
+        let mut wire = json!({"type":"share-error","registrationToken":"00000000-0000-4000-8000-000000000001","shareId":"row","message":"offline"});
+        let legacy = parse_tunnel_worker_event(&wire).unwrap();
+        assert_eq!(dsh_prelude::serde_json::to_value(legacy).unwrap(), wire);
+        for malformed in [json!(false), json!(null), json!("yes")] {
+            wire["reconnectStopped"] = malformed;
+            assert!(parse_tunnel_worker_event(&wire).is_none());
+        }
+        wire["reconnectStopped"] = json!(true);
+        let stopped = parse_tunnel_worker_event(&wire).unwrap();
+        assert_eq!(dsh_prelude::serde_json::to_value(stopped).unwrap(), wire);
+    }
 
     #[test]
     fn relay_rpc_requires_actor_and_positive_id() {

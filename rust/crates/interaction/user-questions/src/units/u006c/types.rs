@@ -59,6 +59,19 @@ pub struct ApprovalDisplay {
     pub approve: Option<LocalizedText>,
 }
 
+/// A pending blocking request's opaque handle, scoped to its live owner.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuestionTimeout {
+    pub id: String,
+}
+
+/// Both persistent decisions must be offered together, using provider option labels.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RememberChoice {
+    pub approve: String,
+    pub reject: String,
+}
+
 /// Caller-declared presentation intent. It changes presentation only, never answer encoding.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind")]
@@ -82,6 +95,8 @@ pub enum AskUserQuestionIntent {
         /// Optional persistent grant offered only when the caller supports it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         always: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        remember: Option<RememberChoice>,
         /// Human-recognition metadata.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         subject: Option<ApprovalSubject>,
@@ -100,10 +115,13 @@ impl AskUserQuestionIntent {
                 approve,
                 reject,
                 always,
+                remember,
                 ..
             } => {
                 let mut labels = vec![approve.as_str(), reject.as_str()];
-                if let Some(always) = always {
+                if let Some(remember) = remember {
+                    labels.extend([remember.approve.as_str(), remember.reject.as_str()]);
+                } else if let Some(always) = always {
                     labels.push(always);
                 }
                 labels

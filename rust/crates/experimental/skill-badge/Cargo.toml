@@ -7,3 +7,6 @@ publish = false
 
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
+dsh-cordis = { path = "../../cordis" }
+dsh-skill-skill = { path = "../../skill/skill" }
+tokio = { workspace = true }

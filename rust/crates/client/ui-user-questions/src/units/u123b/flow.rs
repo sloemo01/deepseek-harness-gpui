@@ -412,7 +412,9 @@ fn compact_inline(text: String) -> String {
 fn markdown_inline_text(node: &dsh_ui_prelude::markdown::MarkdownNode) -> String {
     use dsh_ui_prelude::markdown::MarkdownKind;
     match &node.kind {
-        MarkdownKind::Text(text) | MarkdownKind::InlineCode(text) => text.clone(),
+        MarkdownKind::Text(text)
+| MarkdownKind::InlineCode(text)
+| MarkdownKind::Math { tex: text, .. } => text.clone(),
         MarkdownKind::CodeBlock { text, .. } => text.clone(),
         MarkdownKind::SoftBreak | MarkdownKind::HardBreak => "\n".to_owned(),
         MarkdownKind::Rule | MarkdownKind::FootnoteReference(_) | MarkdownKind::TaskMarker(_) => {

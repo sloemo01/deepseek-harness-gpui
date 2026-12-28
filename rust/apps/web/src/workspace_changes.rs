@@ -92,7 +92,7 @@ pub(crate) fn observe_session(
     let id = header.id;
     let facts = SessionHeaderFacts {
         cwd: header.cwd,
-        origin: header.origin.map(|_| "subagent".to_owned()),
+        origin: header.origin.map(|origin| origin.as_str().to_owned()),
         delegation_depth: header.delegation_depth,
     };
     let emitter = Arc::new(SessionEmitter(Arc::downgrade(agent)));

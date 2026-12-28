@@ -36,6 +36,7 @@ pub use crate::units::u049d::relay::requester_still_admitted as requester_still_
 #[derive(Clone, Debug, PartialEq)]
 pub enum RelayAuthorityRead {
     Ok { access_state: ShareAccessStateFrame },
+    Missing,
     Failed,
 }
 
@@ -400,7 +401,7 @@ impl RelayAuthority {
         match answer {
             RelayAuthorityAnswer::Missing => {
                 self.invalidate_relay_access(&share.share_id, None);
-                RelayAuthorityRead::Failed
+                RelayAuthorityRead::Missing
             }
             RelayAuthorityAnswer::Refused => {
                 // A refusal ends admission while the owner's turn keeps running. Calls and streams
@@ -431,7 +432,7 @@ impl RelayAuthority {
         }
         if matches!(
             self.read_relay_authority(&share).await,
-            RelayAuthorityRead::Failed
+            RelayAuthorityRead::Failed | RelayAuthorityRead::Missing
         ) {
             return Err("Relay access state is unavailable".to_owned());
         }
@@ -512,6 +513,7 @@ mod tests {
             viewer_plugins: None,
             viewer_plugin_access: None,
             online: true,
+            reconnect_stopped: false,
         }
     }
 
@@ -647,7 +649,7 @@ mod tests {
         let authority = RelayAuthority::new(host.clone(), fetch);
         authority.apply_relay_access("share-1", frame(1));
         let read = authority.read_relay_authority(&share()).await;
-        assert!(matches!(read, RelayAuthorityRead::Failed));
+        assert!(matches!(read, RelayAuthorityRead::Missing));
         assert!(authority.held_state("share-1").is_none());
     }
 

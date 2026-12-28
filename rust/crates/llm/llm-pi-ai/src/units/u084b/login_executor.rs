@@ -357,7 +357,10 @@ fn credential_from_token_json(
     Ok(oauth_credential(
         access,
         refresh,
-        now_ms() + expires_in * 1000 - skew_ms,
+        now_ms()
+            .checked_add(expires_in.checked_mul(1000).ok_or("Invalid expiry")?)
+            .and_then(|expiry| expiry.checked_sub(skew_ms))
+            .ok_or("Invalid expiry")?,
     ))
 }
 
@@ -539,7 +542,7 @@ async fn login_github_copilot(
 
 struct CallbackServer {
     redirect_uri: String,
-    receiver: tokio::sync::oneshot::Receiver<Result<(String, Option<String>), String>>,
+    receiver: tokio::sync::oneshot::Receiver<CallbackOutcome>,
     task: tokio::task::JoinHandle<()>,
 }
 
@@ -549,88 +552,167 @@ impl Drop for CallbackServer {
     }
 }
 
+/// Bind the loopback callback port. A sign-in that was just replaced may still
+/// be closing it, so a busy port is retried briefly.
+async fn callback_listener(port: u16) -> Result<tokio::net::TcpListener, String> {
+    let mut attempts = 0;
+    loop {
+        match tokio::net::TcpListener::bind(("127.0.0.1", port)).await {
+            Ok(listener) => return Ok(listener),
+            Err(error) if error.kind() == std::io::ErrorKind::AddrInUse && attempts < 10 => {
+                attempts += 1;
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+}
+
+/// Read one request up to the end of its headers and return its target.
+async fn callback_request(
+    mut socket: tokio::net::TcpStream,
+) -> Option<(tokio::net::TcpStream, String)> {
+    let mut bytes = Vec::new();
+    while !bytes.windows(4).any(|end| end == b"\r\n\r\n") {
+        if bytes.len() > 64 * 1024 || socket.read_buf(&mut bytes).await.ok()? == 0 {
+            return None;
+        }
+    }
+    let request = String::from_utf8_lossy(&bytes);
+    let target = request.strip_prefix("GET ")?.split(' ').next()?.to_owned();
+    Some((socket, target))
+}
+
+type CallbackOutcome = Result<(String, Option<String>), String>;
+
+/// The page a browser sign-in ends on (pi-ai utils/oauth-page.js).
+fn oauth_page(success: bool, message: &str, details: Option<&str>) -> String {
+    // Error details come from the callback URL.
+    let escape = |text: &str| {
+        text.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+            .replace('"', "&quot;")
+            .replace('\'', "&#39;")
+    };
+    let heading = if success { "Authentication successful" } else { "Authentication failed" };
+    let details = details
+        .map(|text| format!("<div class=\"details\">{}</div>", escape(text)))
+        .unwrap_or_default();
+    // Details go last: they are the only text that could name a placeholder.
+    include_str!("oauth_page.html")
+        .replace("{{heading}}", heading)
+        .replace("{{message}}", &escape(message))
+        .replace("{{details}}", &details)
+}
+
+struct CallbackReply {
+    status: &'static str,
+    message: String,
+    details: Option<String>,
+    /// Set only by a request that settles this sign-in.
+    outcome: Option<CallbackOutcome>,
+}
+
+impl CallbackReply {
+    fn page(&self) -> String {
+        let body = oauth_page(self.status == "200 OK", &self.message, self.details.as_deref());
+        format!(
+            "HTTP/1.1 {}\r\ncontent-type: text/html; charset=utf-8\r\ncache-control: no-store\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+            self.status,
+            body.len()
+        )
+    }
+}
+
+/// Answer one request to the callback server (pi-ai callback-server.js). Only
+/// the redirect that carries this attempt's state settles the sign-in; any
+/// other request is answered and the server keeps waiting.
+fn callback_reply(
+    provider: &str,
+    path: &str,
+    state: Option<&str>,
+    target: &str,
+) -> CallbackReply {
+    let reply = |status, message: String, outcome| CallbackReply {
+        status,
+        message,
+        details: None,
+        outcome,
+    };
+    let url = reqwest::Url::parse(&format!("http://localhost{target}"));
+    let Some(url) = url.ok().filter(|url| url.path() == path) else {
+        return reply("404 Not Found", "Callback route not found.".into(), None);
+    };
+    let query = |name: &str| {
+        url.query_pairs()
+            .find_map(|(key, value)| (key == name).then(|| value.into_owned()))
+    };
+    let received = query("state");
+    if state.is_some() && received.as_deref() != state {
+        return reply("400 Bad Request", "State mismatch.".into(), None);
+    }
+    if let Some(error) = query("error") {
+        let description = query("error_description").unwrap_or(error);
+        let failure = format!("{provider} authorization failed: {description}");
+        return CallbackReply {
+            details: Some(description),
+            ..reply(
+                "400 Bad Request",
+                format!("{provider} authorization failed."),
+                Some(Err(failure)),
+            )
+        };
+    }
+    match query("code").filter(|code| !code.is_empty()) {
+        Some(code) => reply(
+            "200 OK",
+            format!("Signed in to {provider}. You may now close this page."),
+            Some(Ok((code, received))),
+        ),
+        None => reply("400 Bad Request", "Missing authorization code.".into(), None),
+    }
+}
+
 async fn callback_server(
     provider: &str,
     port: u16,
     path: &str,
     state: Option<String>,
 ) -> Result<CallbackServer, String> {
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
-        .await
-        .map_err(|error| error.to_string())?;
+    let listener = callback_listener(port).await?;
     let address = listener.local_addr().map_err(|error| error.to_string())?;
     let redirect_uri = format!("http://localhost:{}{path}", address.port());
     let (sender, receiver) = tokio::sync::oneshot::channel();
     let path = path.to_owned();
     let provider = provider.to_owned();
     let task = tokio::spawn(async move {
-        let mut sender = Some(sender);
-        loop {
-            let Ok((mut socket, _)) = listener.accept().await else {
-                break;
-            };
-            let mut bytes = vec![0_u8; 8192];
-            let Ok(count) = socket.read(&mut bytes).await else {
-                continue;
-            };
-            let request = String::from_utf8_lossy(&bytes[..count]).to_string();
-            let target = request.split_whitespace().nth(1).unwrap_or("/");
-            let parsed = reqwest::Url::parse(&format!("http://localhost{target}"));
-            let mut outcome = Err("Malformed OAuth callback".to_owned());
-            let mut success = false;
-            if let Ok(url) = parsed {
-                if url.path() == path {
-                    let mut code = None;
-                    let mut got_state = None;
-                    let mut oauth_error = None;
-                    for (key, value) in url.query_pairs() {
-                        match key.as_ref() {
-                            "code" => code = Some(value.into_owned()),
-                            "state" => got_state = Some(value.into_owned()),
-                            "error" => oauth_error = Some(value.into_owned()),
-                            _ => {}
-                        }
-                    }
-                    outcome = if let Some(error) = oauth_error {
-                        Err(format!("{provider} authorization failed: {error}"))
-                    } else if state
-                        .as_deref()
-                        .is_some_and(|expected| got_state.as_deref() != Some(expected))
-                    {
-                        Err("OAuth state mismatch".into())
-                    } else if let Some(code) = code {
-                        success = true;
-                        Ok((code, got_state))
-                    } else {
-                        Err("Missing authorization code".into())
-                    };
+        // A browser may hold idle connections open beside the one that carries
+        // the callback, so requests are read concurrently.
+        let mut requests = tokio::task::JoinSet::new();
+        let (mut socket, reply) = loop {
+            let (mut socket, target) = tokio::select! {
+                accepted = listener.accept() => {
+                    let Ok((socket, _)) = accepted else { return };
+                    requests.spawn(callback_request(socket));
+                    continue;
                 }
-            }
-            let message = if success {
-                format!("Signed in to {provider}. You may now close this page.")
-            } else {
-                format!("{provider} authorization failed.")
+                Some(request) = requests.join_next() => match request {
+                    Ok(Some(request)) => request,
+                    _ => continue,
+                },
             };
-            let body = format!("<!doctype html><title>{provider} sign-in</title><p>{message}</p>");
-            let status = if success { "200 OK" } else { "400 Bad Request" };
-            let response = format!(
-                "HTTP/1.1 {status}\r\ncontent-type: text/html; charset=utf-8\r\ncache-control: no-store\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
-                body.len()
-            );
-            let _ = socket.write_all(response.as_bytes()).await;
-            if let Some(sender) = sender.take() {
-                let terminal = outcome.is_ok()
-                    || outcome
-                        .as_ref()
-                        .err()
-                        .is_some_and(|error| error != "Malformed OAuth callback");
-                if terminal {
-                    let _ = sender.send(outcome);
-                    if success {
-                        break;
-                    }
-                }
+            let reply = callback_reply(&provider, &path, state.as_deref(), &target);
+            if reply.outcome.is_some() {
+                break (socket, reply);
             }
+            let _ = socket.write_all(reply.page().as_bytes()).await;
+        };
+        let page = reply.page();
+        if let Some(outcome) = reply.outcome {
+            let _ = socket.write_all(page.as_bytes()).await;
+            let _ = socket.shutdown().await;
+            let _ = sender.send(outcome);
         }
     });
     Ok(CallbackServer {
@@ -753,7 +835,7 @@ fn openai_credential_from_token(token: &Value) -> Result<PiAiCredential, String>
     let access = token
         .get("access_token")
         .and_then(Value::as_str)
-        .expect("credential_from_token_json validated access");
+        .ok_or_else(|| "Missing access token".to_owned())?;
     let payload = access
         .split('.')
         .nth(1)
@@ -771,6 +853,62 @@ fn openai_credential_from_token(token: &Value) -> Result<PiAiCredential, String>
         .ok_or_else(|| "Failed to extract accountId from token".to_owned())?;
     credential["accountId"] = json!(account_id);
     Ok(credential)
+}
+
+/// A local sign-in or account handle, independent of provider account claims.
+pub fn codex_handle() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
+
+fn codex_client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(30))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| "network".to_owned())
+}
+
+/// Return a pending grant. The subscription coordinator owns the final
+/// cancellation check and the atomic choice of which saved account to update.
+pub async fn pending_codex_login(
+    interaction: &dyn PiLoginInteraction,
+) -> Result<PiAiCredential, String> {
+    login_openai_codex(&codex_client()?, None, interaction).await
+}
+
+#[derive(Debug)]
+pub enum CodexRefreshError {
+    Rejected,
+    Transport,
+    Malformed,
+}
+
+/// Same issuer, client and account-claim validation as the original login.
+pub async fn refresh_codex(refresh: &str) -> Result<PiAiCredential, CodexRefreshError> {
+    use CodexRefreshError::*;
+    let response = codex_client()
+        .map_err(|_| Transport)?
+        .post("https://auth.openai.com/oauth/token")
+        .form(&[
+            ("grant_type", "refresh_token"),
+            ("client_id", "app_EMoamEEZ73f0CkXaXp7hrann"),
+            ("refresh_token", refresh),
+        ])
+        .send()
+        .await
+        .map_err(|_| Transport)?;
+    match response.status().as_u16() {
+        200..=299 => (),
+        400 | 401 => return Err(Rejected),
+        _ => return Err(Transport),
+    }
+    let mut token: Value = response.json().await.map_err(|_| Malformed)?;
+    if let Some(fields) = token.as_object_mut() {
+        fields
+            .entry("refresh_token")
+            .or_insert_with(|| json!(refresh));
+    }
+    openai_credential_from_token(&token).map_err(|_| Malformed)
 }
 
 async fn openai_token_exchange(
@@ -1214,7 +1352,7 @@ impl PiLoginExecutor for NativePiLoginExecutor {
         interaction: &dyn PiLoginInteraction,
     ) -> Result<(), String> {
         cancelled(interaction)?;
-        let provider = crate::units::u084a::model::catalog_provider(provider_id)
+        let provider = crate::units::u084a::model::catalog_descriptor(provider_id)
             .ok_or_else(|| format!("Unknown provider: {provider_id}"))?;
         let credential = match auth_type {
             "api_key" => {
@@ -1591,8 +1729,12 @@ mod tests {
             format!("{}{path}", self.base_url)
         }
 
+        /// The requests of the sign-in. Other programs on the machine look at new
+        /// local ports with a `GET /`, which no sign-in sends.
         fn captured(&self) -> Vec<CapturedHttpRequest> {
-            self.requests.lock().expect("requests").clone()
+            let mut requests = self.requests.lock().expect("requests").clone();
+            requests.retain(|request| request.method != "GET" || request.path != "/");
+            requests
         }
     }
 
@@ -1929,7 +2071,7 @@ mod tests {
         let executor = Arc::new(NativePiLoginExecutor::new());
         let ids = vec!["deepseek".to_owned()];
         let lookup = |id: &str| {
-            crate::units::u084a::model::catalog_provider(id)
+            crate::units::u084a::model::catalog_descriptor(id)
                 .map(pi_provider_descriptor_from_catalog)
         };
         let registrations = register_pi_ai_flows(&service, executor, &ids, &lookup, |_| {})
@@ -2140,6 +2282,73 @@ mod tests {
 
         assert_eq!(error, "Kimi Code device authorization expired.");
         assert!(interaction.commits.lock().expect("commits").is_empty());
+    }
+
+    /// Browsers open idle connections and ask for icons, and an abandoned tab
+    /// may return with an old state. None of them may end the sign-in.
+    #[tokio::test]
+    async fn unrelated_requests_leave_the_callback_waiting() {
+        let mut server = callback_server("OpenAI", 0, "/auth/callback", Some("mine".into()))
+            .await
+            .unwrap();
+        let address = server
+            .redirect_uri
+            .trim_start_matches("http://localhost:")
+            .split('/')
+            .next()
+            .map(|port| format!("127.0.0.1:{port}"))
+            .unwrap();
+        let ask = async |target: &str| {
+            let mut socket = tokio::net::TcpStream::connect(&address).await.unwrap();
+            let request = format!("GET {target} HTTP/1.1\r\nhost: localhost\r\n\r\n");
+            socket.write_all(request.as_bytes()).await.unwrap();
+            let mut answer = String::new();
+            socket.read_to_string(&mut answer).await.unwrap();
+            answer
+        };
+        let _idle = tokio::net::TcpStream::connect(&address).await.unwrap();
+        drop(tokio::net::TcpStream::connect(&address).await.unwrap());
+        assert!(ask("/favicon.ico").await.starts_with("HTTP/1.1 404"));
+        for target in [
+            "/auth/callback?code=old&state=theirs",
+            "/auth/callback?error=access_denied",
+            "/auth/callback?state=mine",
+        ] {
+            assert!(ask(target).await.starts_with("HTTP/1.1 400"), "{target}");
+        }
+        let answer = ask("/auth/callback?code=new&scope=openid&state=mine").await;
+        assert!(answer.starts_with("HTTP/1.1 200"));
+        assert!(answer.contains("<h1>Authentication successful</h1>"));
+        assert!(answer.contains("<p>Signed in to OpenAI. You may now close this page.</p>"));
+        assert_eq!(
+            (&mut server.receiver).await.unwrap(),
+            Ok(("new".into(), Some("mine".into())))
+        );
+    }
+
+    #[test]
+    fn a_refused_sign_in_shows_the_escaped_reason() {
+        let target = "/cb?state=s&error=access_denied&error_description=%3Cb%3Eno%3C%2Fb%3E";
+        let reply = callback_reply("OpenAI", "/cb", Some("s"), target);
+        let page = reply.page();
+        assert!(page.contains("<title>Authentication failed</title>"));
+        assert!(page.contains("<div class=\"details\">&lt;b&gt;no&lt;/b&gt;</div>"));
+        assert!(!page.contains("{{"));
+        assert_eq!(
+            reply.outcome,
+            Some(Err("OpenAI authorization failed: <b>no</b>".into()))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_new_attempt_waits_for_the_replaced_one_to_release_its_port() {
+        let first = callback_listener(0).await.unwrap();
+        let port = first.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(120)).await;
+            drop(first);
+        });
+        assert!(callback_listener(port).await.is_ok());
     }
 
     #[tokio::test]

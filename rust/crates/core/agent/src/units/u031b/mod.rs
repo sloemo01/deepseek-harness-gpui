@@ -716,7 +716,7 @@ mod tests {
             kind: kind.into(),
             seq: SessionSeq::try_from(seq).unwrap(),
             time: seq as i64,
-            data,
+            data: data.into(),
             surface_op: None,
             source_event_seqs: None,
             ignorable: None,

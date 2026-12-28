@@ -16,6 +16,7 @@ pub const MAX_TIMER_DELAY_MS: f64 = 2_147_483_647.0;
 pub const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 pub const DEFAULT_RETRYABLE_CODES: &[&str] = &[
     "EMPTY_RESPONSE",
+    "MALFORMED_RESPONSE",
     "RATE_LIMIT",
     "SERVER",
     "TIMEOUT",
@@ -523,6 +524,7 @@ mod tests {
                 max_retries: 5.0,
                 retryable_codes: vec![
                     "EMPTY_RESPONSE".into(),
+                    "MALFORMED_RESPONSE".into(),
                     "RATE_LIMIT".into(),
                     "SERVER".into(),
                     "TIMEOUT".into(),

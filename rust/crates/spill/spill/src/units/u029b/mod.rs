@@ -162,6 +162,14 @@ pub trait SpillStore: Send + Sync {
     /// Persist the complete content verbatim and return its model-facing
     /// locator, exact byte length, and retrieval guidance.
     async fn save_text(&self, input: SaveTextSpill) -> std::io::Result<SpillRef>;
+
+    /// Delete everything this store holds for `session_id`. Called when the
+    /// Session is permanently deleted; other Sessions' spill files stay. The
+    /// default keeps nothing per Session and does nothing.
+    async fn purge_session(&self, session_id: &str) -> std::io::Result<()> {
+        let _ = session_id;
+        Ok(())
+    }
 }
 
 /// Sized service cell for the trait-object provider. The native Cordis service

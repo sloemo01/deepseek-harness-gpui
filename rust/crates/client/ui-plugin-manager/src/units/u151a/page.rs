@@ -262,10 +262,9 @@ pub fn plugin_manager_page(props: &PageProps, _window: &mut Window, cx: &mut App
                 );
             if let Some(description) = &text.description {
                 row = row.child(
-                    div()
+                    dsh_ui_prelude::components::truncated(SharedString::from(description.clone()))
                         .text_xs()
-                        .text_color(palette.alias_label_dimmed)
-                        .child(SharedString::from(description.clone())),
+                        .text_color(palette.alias_label_dimmed),
                 );
             }
             // Enable toggle: the oracle row carries a switch trailing the

@@ -8,22 +8,23 @@ use std::{
 };
 
 use dsh_ui_prelude::{
-    ActiveTheme, div,
+    ActiveTheme, Elevation, div,
     gpui::prelude::*,
     gpui::{
         self, App, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent,
-        MouseButton, Render, Subscription, Window,
+        MouseButton, Render, ScrollHandle, Subscription, Window,
     },
     icon,
     metrics::radius,
     px,
+    scrollbar::Scrollbar,
     serde_json::json,
 };
 
 use super::{
     CatalogChange, CatalogOptions, FetchAction, InputField, ModelDraft, ModelRowsEditor,
     ModelsCopy,
-    controls::{button, check, control, error, label, tooltip},
+    controls::{button, control, error, label, tooltip},
     copy::js_trim,
 };
 use crate::units::u155c::{DiscoveredModel, ModelDiscoveryRequest};
@@ -192,11 +193,12 @@ fn adopt_candidate(candidate: &DiscoveredModel) -> ModelDraft {
     let mut model = ModelDraft::default();
     model.set("id", Some(json!(candidate.id)));
     model.set("name", candidate.name.as_ref().map(|name| json!(name)));
+    // Discovery reports capacities as floats; the schema wants integers.
     model.set(
         "contextWindow",
-        candidate.context_window.map(|value| json!(value)),
+        candidate.context_window.map(super::copy::json_number),
     );
-    model.set("maxTokens", candidate.max_tokens.map(|value| json!(value)));
+    model.set("maxTokens", candidate.max_tokens.map(super::copy::json_number));
     model.set(
         "input",
         candidate
@@ -232,6 +234,8 @@ pub struct ModelListEditor {
     inherited_catalog: Option<(String, Vec<DiscoveredModel>)>,
     catalog_generation: u64,
     picker: Option<Picker>,
+    candidate_scroll: ScrollHandle,
+    candidate_bar: Scrollbar,
     window_handle: gpui::AnyWindowHandle,
     focuses: [FocusHandle; 4],
     _subscriptions: Vec<Subscription>,
@@ -300,6 +304,8 @@ impl ModelListEditor {
             inherited_catalog: None,
             catalog_generation: 0,
             picker: None,
+            candidate_scroll: ScrollHandle::new(),
+            candidate_bar: Scrollbar::default(),
             window_handle: window.window_handle(),
             focuses: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
             _subscriptions: subscriptions,
@@ -435,19 +441,21 @@ impl ModelListEditor {
                             view.failure = Some(message);
                             false
                         }
-                        DiscoveryOutcome::Found(found) if found.is_empty() => {
-                            view.failure = Some(ModelsCopy::current(cx).text("fetchEmpty"));
-                            false
-                        }
                         DiscoveryOutcome::Found(found) => {
                             if let Some(provider) = view.options.catalog_provider.clone() {
                                 view.inherited_catalog = Some((provider, found.clone()));
+                            }
+                            if found.is_empty() {
+                                view.failure = Some(ModelsCopy::current(cx).text("fetchEmpty"));
+                                return false;
                             }
                             let candidates = dedupe_candidates(found);
                             let focuses = (0..candidates.len())
                                 .map(|_| cx.focus_handle().tab_stop(true))
                                 .collect();
                             view.query.update(cx, |query, cx| query.set_value("", cx));
+                            view.candidate_scroll
+                                .set_offset(gpui::point(px(0.), px(0.)));
                             view.picker = Some(Picker {
                                 candidates,
                                 flipped: HashSet::new(),
@@ -541,10 +549,12 @@ impl ModelListEditor {
                     });
                 },
             ));
+        // `.candidateList`: a 320px scroller of 2px-spaced rows with the dialog's L2 thumb.
         let mut list = div()
             .id("models-discovery-list")
             .max_h(px(320.))
             .overflow_y_scroll()
+            .track_scroll(&self.candidate_scroll)
             .flex()
             .flex_col()
             .gap(px(2.));
@@ -565,11 +575,10 @@ impl ModelListEditor {
             let picked = picker.picked(&id, &configured);
             let weak = cx.weak_entity();
             list = list.child(tooltip(
-                check(
+                candidate_row(
                     id.clone(),
                     &picker.focuses[index],
                     picked,
-                    false,
                     cx,
                     move |_, cx| {
                         let _ = weak.update(cx, |view, cx| {
@@ -581,16 +590,20 @@ impl ModelListEditor {
                             cx.notify();
                         });
                     },
-                )
-                .px(px(8.))
-                .py(px(6.))
-                .truncate()
-                .rounded(px(radius::MD))
-                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                .font_family(dsh_ui_prelude::theme::CODE_FAMILY_STACK[0]),
+                ),
                 hint,
             ));
         }
+        let theme = cx.theme();
+        let bar = self
+            .candidate_bar
+            .always(
+                &self.candidate_scroll,
+                theme.scrollbar_thumb(Elevation::L2, false),
+                theme.scrollbar_thumb(Elevation::L2, true),
+            )
+            .right(px(0.));
+        let list = div().relative().child(list).child(bar);
         let (keep, append) = picker.plan(rows);
         let empties_list = !rows.is_empty() && !keep.iter().any(|keep| *keep) && append.is_empty();
         let weak = cx.weak_entity();
@@ -620,22 +633,89 @@ impl ModelListEditor {
                 });
             },
         );
+        // Modal chrome: a 14px description, then the body and footer each
+        // 20px below what precedes them.
         div()
             .flex()
             .flex_col()
-            .gap(px(8.))
-            .child(label(copy.text("fetchDescription"), cx))
-            .child(toolbar)
-            .child(list)
+            .child(
+                label(copy.text("fetchDescription"), cx)
+                    .text_size(px(14.))
+                    .line_height(px(22.))
+                    .text_color(p.alias_label_primary),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .mt(px(20.))
+                    .child(toolbar)
+                    .child(list),
+            )
             .child(
                 div()
                     .flex()
                     .justify_end()
                     .gap(px(8.))
+                    .mt(px(20.))
                     .child(cancel)
                     .child(adopt),
             )
     }
+}
+
+/// `.candidateLabel`: an unstyled platform checkbox beside the code-font id, 6px/8px padded.
+fn candidate_row(
+    id: String,
+    focus: &FocusHandle,
+    checked: bool,
+    cx: &App,
+    toggle: impl Fn(&mut Window, &mut App) + 'static,
+) -> gpui::Stateful<Div> {
+    let p = cx.theme().palette;
+    // Oracle ui-primitives Checkbox.module.css: 16x16, hairline border, xs
+    // radius, layer-1 fill, and the primary button fill once checked.
+    let mark = div()
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(16.))
+        .rounded(px(radius::XS))
+        .border(dsh_ui_prelude::components::hairline())
+        .map(|mark| {
+            if checked {
+                mark.border_color(p.alias_button_primary_fill)
+                    .bg(p.alias_button_primary_fill)
+                    .child(
+                        icon("check-outline")
+                            .size(12.)
+                            .color(p.alias_label_primary_foreground),
+                    )
+            } else {
+                mark.border_color(p.alias_border_l4).bg(p.alias_bg_layer_1)
+            }
+        });
+    control(id.clone(), focus, false, cx, toggle)
+        // Rows overflow and scroll rather than shrink to fit the list.
+        .flex_none()
+        .justify_start()
+        .gap(px(8.))
+        .px(px(8.))
+        .py(px(6.))
+        .rounded(px(radius::MD))
+        .text_size(px(13.))
+        .line_height(px(20.))
+        .text_color(p.alias_label_primary)
+        .font_family(cx.theme().typography.code_family.clone())
+        .child(mark)
+        .child(div().flex_1().min_w(px(0.)).truncate().child(id))
+}
+
+/// Panel width for a Models dialog: its own width, capped by the viewport
+/// clearance the modal keeps on each side (24px).
+fn dialog_width(width: f32, viewport_width: f32) -> f32 {
+    width.min((viewport_width - 48.).max(0.))
 }
 
 /// Blocking modal chrome matching the Models dialogs. The shell keeps the
@@ -653,7 +733,7 @@ fn dialog_layer(
     let backdrop = close.clone();
     let panel = div()
         .id("models-fetch-dialog-panel")
-        .w(px(width).min((viewport.width - px(48.)).max(px(0.))))
+        .w(px(dialog_width(width, viewport.width.into())))
         .max_h((viewport.height - px(48.)).max(px(0.)))
         .overflow_hidden()
         .rounded(px(radius::PANEL))
@@ -786,7 +866,8 @@ impl Render for ModelListEditor {
                 )
                 .child(self.picker_body(picker, &rows, cx));
             let weak = cx.weak_entity();
-            root = root.child(dialog_layer(body, 380., window, cx, move |window, cx| {
+            // Oracle `.fetchDialog { max-width: 520px }` (ModelsSection.module.css).
+            root = root.child(dialog_layer(body, 520., window, cx, move |window, cx| {
                 let _ = weak.update(cx, |view, cx| view.close_picker(window, cx));
             }));
         }
@@ -825,6 +906,16 @@ mod tests {
     }
 
     #[test]
+    fn fetch_dialog_width_keeps_a_24px_clearance_on_each_side() {
+        // Oracle `.fetchDialog { max-width: 520px }` inside a modal that keeps
+        // the panel off the viewport edges.
+        assert_eq!(dialog_width(520., 1280.), 520.);
+        assert_eq!(dialog_width(520., 400.), 352.);
+        assert_eq!(dialog_width(520., 48.), 0.);
+        assert_eq!(dialog_width(520., 20.), 0.);
+    }
+
+    #[test]
     fn picker_plan_keeps_unlisted_rows_and_adopts_only_new_checked_candidates() {
         let mut configured = ModelDraft::default();
         configured.set("id", Some(json!("keep")));
@@ -853,5 +944,24 @@ mod tests {
         assert_eq!(deduped.len(), 2);
         assert_eq!(deduped[0].name.as_deref(), Some("second"));
         assert_eq!(deduped[1].id, "two");
+    }
+}
+
+#[cfg(test)]
+mod adopt_candidate_tests {
+    use super::*;
+
+    #[test]
+    fn adopted_integral_capacities_stay_integers() {
+        let candidate = DiscoveredModel {
+            id: "m".into(),
+            name: None,
+            context_window: Some(1_000_000.0),
+            max_tokens: Some(8192.0),
+            input_modalities: None,
+        };
+        let model = adopt_candidate(&candidate);
+        assert!(model.fields["contextWindow"].is_u64());
+        assert!(model.fields["maxTokens"].is_u64());
     }
 }

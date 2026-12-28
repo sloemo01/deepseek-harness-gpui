@@ -16,6 +16,13 @@ use crate::transport::{Mux, call};
 pub(super) struct Jobs {
     session: String,
     view: Entity<JobsSectionView>,
+    /// The roster and observation state the view renders, so the header
+    /// activity bar reads the same snapshot without a second stream.
+    snapshot: Rc<RefCell<JobsSnapshot>>,
+    /// `useAccess('job/kill')` as the view received it.
+    may_kill: bool,
+    /// Repaints the header pills on every roster/observation frame.
+    _frames: gpui::Subscription,
 }
 
 #[derive(Deserialize)]
@@ -24,9 +31,10 @@ enum Roster {
     Rows { jobs: Vec<JobView> },
 }
 
+/// One `job/follow` frame.
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
-enum Follow {
+pub(super) enum Follow {
     Opened {
         from: u64,
     },
@@ -46,7 +54,8 @@ struct Chunk {
     gap_before: bool,
 }
 
-fn apply_follow(job: &mut ObservedJob, frame: Follow) {
+/// Fold one observation frame into `job` (the oracle's `ClientJobsModel`).
+pub(super) fn apply_follow(job: &mut ObservedJob, frame: Follow) {
     match frame {
         Follow::Opened { from } => {
             job.text.clear();
@@ -89,9 +98,12 @@ impl Hero {
         let locale = cx.global::<Catalog>().locale();
         let session = session.clone();
         let target = window.to_async(cx);
+        let snapshot = Rc::new(RefCell::new(JobsSnapshot::default()));
+        // `useAccess('job/kill')`: the native host is the owner.
+        let may_kill = true;
         let view = cx.new(|cx: &mut Context<JobsSectionView>| {
             let owner = cx.weak_entity();
-            let snapshot = Rc::new(RefCell::new(JobsSnapshot::default()));
+            let snapshot = snapshot.clone();
             let watch_rows = Rc::new({
                 let owner = owner.clone();
                 let target = target.clone();
@@ -190,13 +202,21 @@ impl Hero {
                 watch_rows: Some(watch_rows),
                 observe: Some(observe),
                 kill_job: Some(kill_job),
-                may_kill: true,
+                may_kill,
             };
             let mut view = JobsSectionView::new(&session, JobsCopy::new(locale), actions, cx);
             view.set_reduced_motion(super::motion::reduced);
             view
         });
-        self.jobs = Some(Jobs { session, view });
+        // The header pills read the same roster; a frame must repaint them.
+        let frames = cx.observe(&view, |_, _, cx| cx.notify());
+        self.jobs = Some(Jobs {
+            session,
+            view,
+            snapshot,
+            may_kill,
+            _frames: frames,
+        });
     }
 
     pub(super) fn jobs_section(&self) -> Option<Entity<JobsSectionView>> {
@@ -204,6 +224,28 @@ impl Hero {
     }
 }
 
+impl Jobs {
+    /// The session the roster belongs to.
+    pub(super) fn session(&self) -> &str {
+        &self.session
+    }
+
+    /// The published roster and observations.
+    pub(super) fn snapshot(&self) -> &Rc<RefCell<JobsSnapshot>> {
+        &self.snapshot
+    }
+
+    /// The Session-panel section, for the kill verdict.
+    pub(super) fn view(&self) -> &Entity<JobsSectionView> {
+        &self.view
+    }
+
+    /// Whether this reader may stop a job.
+    pub(super) fn may_kill(&self) -> bool {
+        self.may_kill
+    }
+}
+
 fn report_error(error: String) {
-    web_sys::console::warn_1(&error.into());
+    log::warn!("{error}");
 }

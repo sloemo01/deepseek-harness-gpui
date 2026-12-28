@@ -543,6 +543,18 @@ impl RunningProcess for ClassifiedProcess {
             })
     }
 
+    fn spill_path(&self, stream: OutputStream) -> Option<PathBuf> {
+        self.inner.as_ref().and_then(|inner| inner.spill_path(stream))
+    }
+
+    fn output_handle(&self) -> Option<Arc<dyn ProcessOutputHandle>> {
+        self.inner.as_ref().and_then(|inner| inner.output_handle())
+    }
+
+    fn kill_handle(&self) -> Option<Arc<dyn Fn() + Send + Sync>> {
+        self.inner.as_ref().and_then(|inner| inner.kill_handle())
+    }
+
     fn take_events(
         &mut self,
     ) -> Option<dsh_prelude::tokio::sync::broadcast::Receiver<dsh_subprocess_subprocess::OutputChunk>>
@@ -665,6 +677,8 @@ impl BashExecSpec {
 pub struct CollectedOutput {
     pub text: String,
     pub truncated: bool,
+    /// The file with the complete stream, once it outgrew the output limit.
+    pub spill_path: Option<PathBuf>,
 }
 
 /// Settled foreground result.
@@ -700,6 +714,7 @@ pub struct SandboxBashExecutor {
     default_policy: SandboxExecutionPolicy,
     sandbox: Arc<dyn AsyncBashSandboxProvider>,
     subprocess: Arc<dyn ExecutionProvider>,
+    spill_limit: Option<u64>,
 }
 
 impl SandboxBashExecutor {
@@ -728,7 +743,14 @@ impl SandboxBashExecutor {
             default_policy,
             sandbox,
             subprocess,
+            spill_limit: None,
         }
+    }
+
+    /// Save streams that outgrow the output limit in a private file, up to `bytes`.
+    pub fn with_spill_limit(mut self, bytes: u64) -> Self {
+        self.spill_limit = Some(bytes);
+        self
     }
 
     /// The configured default mode — the capability fact read by tool layers.
@@ -883,6 +905,7 @@ impl SandboxBashExecutor {
         if preparation_timed_out {
             return Ok(SandboxedBashExecution {
                 process: Arc::new(Mutex::new(None)),
+                kill_handle: None,
                 output_handle: Arc::new(Mutex::new(None)),
                 spawn_error: Arc::new(Mutex::new(None)),
                 provider_failure_note: None,
@@ -916,6 +939,7 @@ impl SandboxBashExecutor {
             stdin: spec.stdin.clone(),
             stdout_limit: spec.stdout_max_bytes,
             stderr_limit: self.config.output_limit,
+            spill_limit: self.spill_limit,
             drain_grace: self.config.drain_grace,
             cancellation: spec.cancellation.clone(),
             deadline,
@@ -962,6 +986,7 @@ impl SandboxBashExecutor {
             };
         Ok(SandboxedBashExecution {
             output_handle: Arc::new(Mutex::new(process.output_handle())),
+            kill_handle: process.kill_handle(),
             process: Arc::new(Mutex::new(Some(process))),
             spawn_error: Arc::new(Mutex::new(spawn_error)),
             provider_failure_note,
@@ -1045,6 +1070,8 @@ fn read_final_output(read: &OutputRead, offset: u64) -> OutputRead {
 /// available while one clone settles the foreground projection [`Self::result`].
 pub struct SandboxedBashExecution {
     process: Arc<Mutex<Option<Box<dyn RunningProcess>>>>,
+    /// Stops the process after `result` has taken it from `process`.
+    kill_handle: Option<Arc<dyn Fn() + Send + Sync>>,
     output_handle: Arc<Mutex<Option<Arc<dyn ProcessOutputHandle>>>>,
     spawn_error: Arc<Mutex<Option<io::Error>>>,
     provider_failure_note: Option<String>,
@@ -1064,6 +1091,7 @@ impl Clone for SandboxedBashExecution {
     fn clone(&self) -> Self {
         Self {
             process: self.process.clone(),
+            kill_handle: self.kill_handle.clone(),
             output_handle: self.output_handle.clone(),
             spawn_error: self.spawn_error.clone(),
             provider_failure_note: self.provider_failure_note.clone(),
@@ -1104,11 +1132,27 @@ impl SandboxedBashExecution {
             .process
             .lock()
             .expect("shell execution process poisoned");
-        let Some(process) = process.as_ref() else {
+        if let Some(process) = process.as_ref() {
+            process.kill();
+            return true;
+        }
+        drop(process);
+        if self
+            .final_output
+            .lock()
+            .expect("shell execution final output poisoned")
+            .stdout
+            .is_some()
+        {
             return false;
-        };
-        process.kill();
-        true
+        }
+        match &self.kill_handle {
+            Some(kill) => {
+                kill();
+                true
+            }
+            None => false,
+        }
     }
 
     /// Non-consuming stream read at an explicit byte offset.
@@ -1159,6 +1203,14 @@ impl SandboxedBashExecution {
             };
         }
         OutputRead::default()
+    }
+
+    /// The file with the complete stream, once it outgrew the output limit.
+    pub fn spill_path(&self, stream: OutputStream) -> Option<PathBuf> {
+        if let Some(process) = self.process.lock().expect("shell execution process poisoned").as_ref() {
+            return process.spill_path(stream);
+        }
+        self.output_handle.lock().expect("shell output handle poisoned").as_ref()?.spill_path(stream)
     }
 
     /// Consuming incremental read, with stderr in the exact marked section.
@@ -1263,14 +1315,16 @@ impl SandboxedBashExecution {
             && (outcome.stopped == Some(StopReason::Cancelled)
                 || self.cancellation.cancelled_at().is_some());
         let sandbox = self.sandbox();
+        let stdout_spill = self.spill_path(OutputStream::Stdout);
+        let stderr_spill = self.spill_path(OutputStream::Stderr);
         Ok(BashRunResult {
             exit_code: outcome.exit_code,
             signal: outcome.signal,
             timed_out,
             aborted,
             timeout: self.timeout,
-            stdout: collected(outcome.stdout),
-            stderr: collected(outcome.stderr),
+            stdout: collected(outcome.stdout, stdout_spill),
+            stderr: collected(outcome.stderr, stderr_spill),
             sandbox: sandbox.or_else(|| {
                 if self.mode == SandboxMode::DangerFullAccess {
                     Some(ShellSandboxInfo {
@@ -1292,10 +1346,11 @@ impl SandboxedBashExecution {
     }
 }
 
-fn collected(read: OutputRead) -> CollectedOutput {
+fn collected(read: OutputRead, spill_path: Option<PathBuf>) -> CollectedOutput {
     CollectedOutput {
         text: String::from_utf8_lossy(&read.bytes).into_owned(),
         truncated: read.lossy,
+        spill_path,
     }
 }
 
@@ -1445,6 +1500,7 @@ mod tests {
             stderr: CollectedOutput {
                 text: stderr.into(),
                 truncated: false,
+                spill_path: None,
             },
             sandbox: None,
         }
@@ -1622,7 +1678,7 @@ mod tests {
             Self {
                 specs: StdMutex::new(Vec::new()),
                 outcome,
-                spawn_error: Arc::new(Mutex::new(None)),
+                spawn_error: None,
             }
         }
 

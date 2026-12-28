@@ -134,6 +134,8 @@ pub fn remote_event_rejection_args(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ApprovalDecision {
     AllowedOnce,
+    /// Only for a request that offers it.
+    AllowedSession,
     Rejected,
 }
 
@@ -141,6 +143,7 @@ impl ApprovalDecision {
     pub fn wire_value(self) -> &'static str {
         match self {
             Self::AllowedOnce => "allowed-once",
+            Self::AllowedSession => "allowed-session",
             Self::Rejected => "rejected",
         }
     }
@@ -152,6 +155,17 @@ pub struct ApprovalRequest {
     pub call_id: Option<String>,
     pub reason: Option<String>,
     pub display_reason: Option<Value>,
+    /// The person can also allow the session's further calls of this kind.
+    pub offers_session: bool,
+    pub subagent: Option<AskingSubagent>,
+}
+
+/// The subagent that asks, for the chat that started it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AskingSubagent {
+    pub parent: String,
+    pub title: String,
+    pub command: Option<String>,
 }
 
 pub fn parse_approval_request(request: &Value) -> Option<ApprovalRequest> {
@@ -170,6 +184,15 @@ pub fn parse_approval_request(request: &Value) -> Option<ApprovalRequest> {
             .get("displayReason")
             .filter(|value| value.is_object())
             .cloned(),
+        offers_session: request.get("offersSession") == Some(&Value::Bool(true)),
+        subagent: request.get("subagent").and_then(|subagent| {
+            let text = |field: &str| Some(subagent.get(field)?.as_str()?.to_owned());
+            Some(AskingSubagent {
+                parent: text("parent")?,
+                title: text("title")?,
+                command: text("command"),
+            })
+        }),
     })
 }
 
@@ -367,9 +390,16 @@ pub fn plan_review_of(questions: &[QuestionItem]) -> Option<PlanReview> {
 
 /// The approval intent carried by user-questions. Unlike plan review the oracle
 /// leaves unrecognized or unhandled intents in the generic flow; this narrow
-/// projection is used only to expose the declared approve/reject/always facts.
+/// projection is used only to expose actions the provider actually offered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RememberChoice {
+    pub approve: String,
+    pub reject: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct QuestionApprovalIntent {
+    pub remember: Option<RememberChoice>,
     pub approve: String,
     pub reject: String,
     pub always: Option<String>,
@@ -384,9 +414,27 @@ pub fn question_approval_intent(question: &QuestionItem) -> Option<QuestionAppro
         return None;
     }
     let subject = object(intent.get("subject").unwrap_or(&Value::Null));
+    let approve = intent.get("approve")?.as_str()?;
+    let reject = intent.get("reject")?.as_str()?;
+    // Never turn a partial, duplicated or unoffered action into a persistent choice.
+    let remember = intent.get("remember").and_then(|pair| {
+        let yes = pair.get("approve")?.as_str()?;
+        let no = pair.get("reject")?.as_str()?;
+        let labels = [approve, reject, yes, no];
+        if question.multi_select || question.options.len() != labels.len()
+            || labels.iter().enumerate().any(|(index, label)| {
+                label.is_empty() || labels[..index].contains(label)
+                    || !question.options.iter().any(|option| option.label == *label)
+            })
+        {
+            return None;
+        }
+        Some(RememberChoice { approve: yes.to_owned(), reject: no.to_owned() })
+    });
     Some(QuestionApprovalIntent {
-        approve: intent.get("approve").and_then(Value::as_str)?.to_owned(),
-        reject: intent.get("reject").and_then(Value::as_str)?.to_owned(),
+        remember,
+        approve: approve.to_owned(),
+        reject: reject.to_owned(),
         always: intent
             .get("always")
             .and_then(Value::as_str)

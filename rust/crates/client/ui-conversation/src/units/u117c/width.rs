@@ -49,11 +49,7 @@ pub fn read_width_preference(raw: Option<&str>) -> Option<f32> {
 
 /// Resolve the width displayed for one measured Conversation column.
 pub fn resolve_content_width(column_width: f32, preference: Option<f32>) -> f32 {
-    let max = CONTENT_MIN.max(column_width - CONTENT_EDGE_BUDGET);
-    if let Some(preference) = preference {
-        return preference.max(CONTENT_MIN).min(max);
-    }
-    (column_width * 0.64).min(880.0).max(680.0)
+    dsh_ui_prelude::metrics::conversation::resolve_content_width(column_width, preference)
 }
 
 /// Width change per outward pointer pixel: 1 while the scrollport has an end reserve, otherwise 2.
@@ -254,7 +250,7 @@ mod tests {
 
     #[test]
     fn adaptive_width_and_preference_clamp_match_the_oracle() {
-        assert_eq!(resolve_content_width(1600.0, None), 880.0);
+        assert_eq!(resolve_content_width(1600.0, None), 920.0);
         assert_eq!(resolve_content_width(1600.0, Some(930.0)), 930.0);
         assert_eq!(resolve_content_width(900.0, Some(930.0)), 724.0);
         assert_eq!(resolve_content_width(500.0, Some(10.0)), 640.0);

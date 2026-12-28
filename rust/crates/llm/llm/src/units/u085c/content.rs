@@ -84,7 +84,8 @@ pub fn text_only_image_text(reference: &ImageAttachmentRef) -> String {
     )
 }
 
-/// Stable model-facing handle for one exact request image.
+/// Stable model-facing handle for one exact request image, with the conversion
+/// of positions when the picture names them in other units than its pixels.
 pub fn request_image_handle_text(
     reference: &ImageAttachmentRef,
     width: u32,
@@ -97,11 +98,19 @@ pub fn request_image_handle_text(
         width,
         height
     );
-    match readonly_path {
+    let handle = match readonly_path {
         None => format!(
             "{preview} It may be resized or re-encoded; source dimensions, format, and byte size may differ."
         ),
         Some(path) => preview + &normalized_access_text(reference, path),
+    };
+    match reference.coordinate_space {
+        Some(space) if (space.width, space.height) != (width, height) => format!(
+            "{handle}\n<image_resize_notice>Coordinate space {w}x{h}. Convert preview pixels once using x = imageX * {w} / {width}, y = imageY * {h} / {height}.</image_resize_notice>",
+            w = space.width,
+            h = space.height,
+        ),
+        _ => handle,
     }
 }
 
@@ -478,3 +487,28 @@ pub use crate::units::u085b::request_images::{
     offloaded_image_prefix_count, request_image_budget_failure, required_image_offload,
     unique_request_image_refs,
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{from_value, json, to_value};
+
+    #[test]
+    fn a_picture_with_its_own_units_says_how_to_convert_positions() {
+        let stored = json!({
+            "attachmentId": "sha256:0123456789abcdef", "mediaType": "image/png", "bytes": 9,
+            "width": 1600, "height": 1000, "coordinateSpace": { "width": 1280, "height": 800 },
+        });
+        let mut reference: ImageAttachmentRef = from_value(stored.clone()).unwrap();
+        assert_eq!(to_value(&reference).unwrap(), stored);
+        let text = |reference: &ImageAttachmentRef, width, height| request_image_handle_text(reference, width, height, None);
+        let plain = text(&reference, 1280, 800);
+        assert!(!plain.contains("Coordinate space"), "{plain}");
+        let resized = text(&reference, 640, 400);
+        let notice = "\n<image_resize_notice>Coordinate space 1280x800. Convert preview pixels once using x = imageX * 1280 / 640, y = imageY * 800 / 400.</image_resize_notice>";
+        assert!(resized.ends_with(notice), "{resized}");
+        reference.coordinate_space = None;
+        assert_eq!(text(&reference, 640, 400) + notice, resized);
+        assert!(to_value(&reference).unwrap().get("coordinateSpace").is_none());
+    }
+}

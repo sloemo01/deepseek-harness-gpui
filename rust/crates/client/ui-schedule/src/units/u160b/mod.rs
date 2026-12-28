@@ -67,7 +67,6 @@ pub use views::{
     new_session_interval_label, new_session_interval_parts, reconciled_current_task,
     render_catalog_feedback, render_delete_toast, render_rule_stepper, render_rule_weekday_row,
     render_schedule_create_card, render_schedule_empty_illustration,
-    render_schedule_recommendations, render_schedule_recommendations_for_width,
-    render_session_schedule_hover, render_session_schedule_mark, stepper_input_value,
-    task_manager_icon, turn_records_after_baseline,
+    render_schedule_recommendations, render_session_schedule_hover, render_session_schedule_mark,
+    stepper_input_value, task_manager_icon, turn_records_after_baseline,
 };

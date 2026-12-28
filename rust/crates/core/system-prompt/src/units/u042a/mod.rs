@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use dsh_prelude::serde::{Deserialize, Serialize};
+use dsh_prelude::serde::{Deserialize, Serialize, Serializer};
 
 pub mod registry;
 pub mod render;
@@ -100,12 +100,62 @@ impl std::fmt::Display for SystemPromptError {
 
 impl std::error::Error for SystemPromptError {}
 
+/// Place of a section in the system prompt. The app uses whole numbers; a
+/// plugin may pick any number, such as `10193.5`, to sit between two of them.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(crate = "dsh_prelude::serde", transparent)]
+pub struct SectionOrder(f64);
+
+impl From<i64> for SectionOrder {
+    fn from(order: i64) -> Self {
+        Self(order as f64)
+    }
+}
+
+impl Ord for SectionOrder {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        // Adding zero turns -0 into 0, which are the same place.
+        (self.0 + 0.0).total_cmp(&(other.0 + 0.0))
+    }
+}
+
+impl PartialOrd for SectionOrder {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl PartialEq for SectionOrder {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other).is_eq()
+    }
+}
+
+impl Eq for SectionOrder {}
+
+impl PartialEq<i64> for SectionOrder {
+    fn eq(&self, other: &i64) -> bool {
+        *self == Self::from(*other)
+    }
+}
+
+impl Serialize for SectionOrder {
+    /// Writes a whole number without a fraction, as the original does in the Session log.
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.0.fract() == 0.0 && self.0.abs() < 9_007_199_254_740_992.0 {
+            serializer.serialize_i64(self.0 as i64)
+        } else {
+            serializer.serialize_f64(self.0)
+        }
+    }
+}
+
 /// Effective instructions contributed by one source.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "dsh_prelude::serde")]
 pub struct CommittedSection {
     pub name: String,
-    pub order: i64,
+    pub order: SectionOrder,
     pub text: String,
 }
 
@@ -124,7 +174,7 @@ pub struct SectionAdmissions {
 pub enum SystemPromptSectionState {
     Active {
         name: String,
-        order: i64,
+        order: SectionOrder,
         #[serde(rename = "contentIndex")]
         content_index: usize,
         #[serde(
@@ -156,14 +206,14 @@ pub struct SystemMessageDraft {
 pub enum RenderedSection {
     Active {
         name: String,
-        order: i64,
+        order: SectionOrder,
         text: String,
         replacement: Option<String>,
         complete: bool,
     },
     Retired {
         name: String,
-        order: i64,
+        order: SectionOrder,
         notice: String,
         complete: bool,
     },
@@ -176,7 +226,7 @@ impl RenderedSection {
         }
     }
 
-    pub fn order(&self) -> i64 {
+    pub fn order(&self) -> SectionOrder {
         match self {
             Self::Active { order, .. } | Self::Retired { order, .. } => *order,
         }
@@ -268,64 +318,78 @@ pub fn sort_sections(sections: &mut [RenderedSection]) {
     });
 }
 
-fn push_text(content: &mut Vec<String>, text: &str) -> usize {
-    let idx = content.len();
-    content.push(text.trim().to_owned());
-    idx
+#[derive(Default)]
+struct DraftParts {
+    content: Vec<String>,
+    sections: Vec<SystemPromptSectionState>,
 }
 
-fn build_draft(
-    sections: &[RenderedSection],
-    complete: bool,
-    reset: bool,
-    leading_notice: Option<&str>,
-) -> SystemMessageDraft {
-    let mut content = Vec::new();
-    let mut states = Vec::new();
-    if let Some(notice) = leading_notice {
-        push_text(&mut content, notice);
+impl DraftParts {
+    /// Each contribution occupies one trimmed text block.
+    fn text(&mut self, text: &str) -> usize {
+        self.content.push(text.trim().to_owned());
+        self.content.len() - 1
     }
-    for section in sections {
-        match section {
+
+    /// Add `section`, after `notice` when it is an active section and the notice is not blank.
+    fn section(&mut self, section: &RenderedSection, notice: Option<&str>) {
+        let state = match section {
             RenderedSection::Active {
-                name,
-                order,
-                text,
-                replacement,
-                ..
+                name, order, text, ..
             } => {
-                let trimmed = text.trim();
-                if trimmed.is_empty() && !complete {
-                    continue;
-                }
-                let notice_index = replacement
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(|notice| vec![push_text(&mut content, notice)]);
-                let content_index = push_text(&mut content, trimmed);
-                states.push(SystemPromptSectionState::Active {
+                let notice_index = notice
+                    .filter(|notice| !notice.trim().is_empty())
+                    .map(|notice| vec![self.text(notice)]);
+                SystemPromptSectionState::Active {
                     name: name.clone(),
                     order: *order,
-                    content_index,
+                    content_index: self.text(text),
                     notice_index,
-                });
+                }
             }
-            RenderedSection::Retired { name, notice, .. } => {
-                let idx = push_text(&mut content, notice);
-                states.push(SystemPromptSectionState::Retired {
-                    name: name.clone(),
-                    notice_index: vec![idx],
-                });
-            }
+            RenderedSection::Retired { name, notice, .. } => SystemPromptSectionState::Retired {
+                name: name.clone(),
+                notice_index: vec![self.text(notice)],
+            },
+        };
+        self.sections.push(state);
+    }
+
+    fn draft(self, complete: bool, reset: bool) -> SystemMessageDraft {
+        SystemMessageDraft {
+            content: self.content,
+            sections: self.sections,
+            complete,
+            reset,
         }
     }
-    SystemMessageDraft {
-        content,
-        sections: states,
-        complete,
-        reset,
+}
+
+fn has_text(section: &RenderedSection) -> bool {
+    matches!(section, RenderedSection::Active { text, .. } if !text.trim().is_empty())
+}
+
+/// A whole-prompt replacement; the full presentation decides its supersession notice.
+fn replace_system_prompt(
+    state: &SectionAdmissions,
+    presentation: &[RenderedSection],
+    contributions: &[&RenderedSection],
+    complete: bool,
+) -> SystemMessageDraft {
+    let mut parts = DraftParts::default();
+    if !state.sections.is_empty() {
+        parts.text(supersession_notice(
+            complete,
+            presentation.iter().any(has_text),
+        ));
     }
+    for section in contributions {
+        let retired = matches!(section, RenderedSection::Retired { .. });
+        if retired || complete || has_text(section) {
+            parts.section(section, None);
+        }
+    }
+    parts.draft(complete, true)
 }
 
 /// Compare captured source values with committed state to produce append deltas or a rebuild.
@@ -339,84 +403,79 @@ pub fn assemble_system_admission(
         .iter()
         .map(|s| (s.name.as_str(), s))
         .collect();
-    let eligible: Vec<RenderedSection> = sections
+    let eligible: Vec<&RenderedSection> = sections
         .iter()
         .filter(|s| {
             !matches!(s, RenderedSection::Retired { .. }) || previous.contains_key(s.name())
         })
-        .cloned()
         .collect();
 
     let complete = sections.iter().any(RenderedSection::is_complete);
     if state.needs_rebuild {
-        let active: Vec<RenderedSection> = eligible
-            .into_iter()
-            .filter(
-                |s| matches!(s, RenderedSection::Active { text, .. } if !text.trim().is_empty()),
-            )
-            .collect();
-        return Ok(SystemAdmission::Rebuild(build_draft(
-            &active, complete, true, None,
-        )));
+        // Prior notices disappear with the old system nodes.
+        let mut parts = DraftParts::default();
+        for section in eligible {
+            if matches!(section, RenderedSection::Active { .. })
+                && (complete || has_text(section) || previous.contains_key(section.name()))
+            {
+                parts.section(section, None);
+            }
+        }
+        return Ok(SystemAdmission::Rebuild(parts.draft(complete, true)));
     }
-
     if complete != state.complete {
-        let has_instructions = eligible
-            .iter()
-            .any(|s| matches!(s, RenderedSection::Active { text, .. } if !text.trim().is_empty()));
-        let notice = supersession_notice(complete, has_instructions);
-        return Ok(SystemAdmission::Append(vec![build_draft(
-            &eligible,
-            complete,
-            true,
-            Some(notice),
+        return Ok(SystemAdmission::Append(vec![replace_system_prompt(
+            state, sections, &eligible, complete,
         )]));
     }
 
-    let mut updates = Vec::new();
-    for section in &eligible {
-        match section {
-            RenderedSection::Retired { .. } => updates.push(section.clone()),
+    let updates: Vec<&RenderedSection> = eligible
+        .into_iter()
+        .filter(|section| match section {
+            RenderedSection::Retired { .. } => true,
             RenderedSection::Active {
                 name, order, text, ..
-            } => {
-                let trimmed = text.trim();
-                match previous.get(name.as_str()) {
-                    None => {
-                        if complete || !trimmed.is_empty() {
-                            updates.push(section.clone());
-                        }
-                    }
-                    Some(committed) => {
-                        if committed.text != trimmed || committed.order != *order {
-                            updates.push(section.clone());
-                        }
-                    }
-                }
-            }
-        }
-    }
-
+            } => match previous.get(name.as_str()) {
+                None => complete || has_text(section),
+                Some(committed) => committed.text != text.trim() || committed.order != *order,
+            },
+        })
+        .collect();
     if updates.is_empty() {
         return Ok(SystemAdmission::Append(Vec::new()));
     }
-
     if complete {
-        let has_instructions = updates
-            .iter()
-            .any(|s| matches!(s, RenderedSection::Active { text, .. } if !text.trim().is_empty()));
-        let notice = supersession_notice(true, has_instructions);
-        return Ok(SystemAdmission::Append(vec![build_draft(
-            &updates,
-            true,
-            true,
-            Some(notice),
+        return Ok(SystemAdmission::Append(vec![replace_system_prompt(
+            state, sections, &updates, true,
         )]));
     }
 
-    Ok(SystemAdmission::Append(vec![build_draft(
-        &updates, false, false, None,
-    )]))
+    let mut parts = DraftParts::default();
+    for section in updates {
+        let notice = match section {
+            RenderedSection::Active {
+                name,
+                text,
+                replacement,
+                ..
+            } if previous
+                .get(name.as_str())
+                .is_some_and(|committed| committed.text != text.trim()) =>
+            {
+                Some(replacement.clone().unwrap_or_else(|| {
+                    if has_text(section) {
+                        format!("The following replaces the earlier instructions from {name}.")
+                    } else {
+                        format!("The earlier instructions from {name} no longer apply.")
+                    }
+                }))
+            }
+            // New sections and order-only updates need no replacement notice.
+            _ => None,
+        };
+        parts.section(section, notice.as_deref());
+    }
+    Ok(SystemAdmission::Append(vec![parts.draft(false, false)]))
 }
 
 /// Fold a `compaction/summary` or `system/message` event into `SectionAdmissions`.
@@ -496,12 +555,28 @@ pub fn fold_section_admissions(
 mod tests {
     use super::*;
 
+    /// dsh-deep-ptc-mode puts a section at `10193.5`.
+    #[test]
+    fn a_section_can_sit_between_two_whole_numbers() {
+        use dsh_prelude::serde_json::{from_value, json, to_value};
+
+        let section = |name: &str, order| json!({"name": name, "order": order, "text": name});
+        let raw = [section("after", json!(10194)), section("between", json!(10193.5)), section("before", json!(10193))];
+        let mut sections: Vec<AssembledSection> = raw.iter().map(|value| from_value(value.clone()).unwrap()).collect();
+        sort_sections_keyed(&mut sections);
+        let names: Vec<_> = sections.iter().map(|section| section.name.as_str()).collect();
+        assert_eq!(names, ["before", "between", "after"]);
+        let orders: Vec<_> = sections.iter().map(|section| to_value(section.order).unwrap().to_string()).collect();
+        assert_eq!(orders, ["10193", "10193.5", "10194"]);
+        assert_eq!(from_value::<SectionOrder>(json!(-0.0)).unwrap(), 0);
+    }
+
     #[test]
     fn admission_append_noop_and_compaction_rebuild() {
         let s0 = SectionAdmissions::default();
         let sections = vec![RenderedSection::Active {
             name: "base".into(),
-            order: 10,
+            order: 10.into(),
             text: "  Hello {{user}}  ".into(),
             replacement: None,
             complete: false,
@@ -510,7 +585,7 @@ mod tests {
         vars.insert("user".into(), "Nehal".into());
         let interpolated = vec![RenderedSection::Active {
             name: "base".into(),
-            order: 10,
+            order: 10.into(),
             text: interpolate_variables("  Hello {{user}}  ", &vars),
             replacement: None,
             complete: false,
@@ -541,5 +616,105 @@ mod tests {
         assert!(rebuilt.reset);
         let s3 = fold_section_admissions(&s2, "system/message", Some(&rebuilt));
         assert!(!s3.needs_rebuild);
+    }
+
+    fn active(name: &str, text: &str, replacement: Option<&str>) -> RenderedSection {
+        RenderedSection::Active {
+            name: name.into(),
+            order: 10.into(),
+            text: text.into(),
+            replacement: replacement.map(str::to_owned),
+            complete: false,
+        }
+    }
+
+    /// The one appended draft and the state after it.
+    fn append(
+        state: &SectionAdmissions,
+        sections: &[RenderedSection],
+    ) -> (SystemMessageDraft, SectionAdmissions) {
+        let SystemAdmission::Append(mut drafts) =
+            assemble_system_admission(state, sections).unwrap()
+        else {
+            panic!("expected append");
+        };
+        assert_eq!(drafts.len(), 1);
+        let draft = drafts.remove(0);
+        let next = fold_section_admissions(state, "system/message", Some(&draft));
+        (draft, next)
+    }
+
+    #[test]
+    fn a_changed_section_says_what_it_replaces() {
+        let (first, state) = append(
+            &SectionAdmissions::default(),
+            &[
+                active("tools:sdk", "one", None),
+                active("plan:status", "on", Some("")),
+            ],
+        );
+        assert_eq!(first.content, ["one", "on"]);
+        let (second, state) = append(
+            &state,
+            &[
+                active("tools:sdk", "two", None),
+                active("plan:status", "off", Some("")),
+            ],
+        );
+        assert_eq!(
+            second.content,
+            [
+                "The following replaces the earlier instructions from tools:sdk.",
+                "two",
+                "off"
+            ]
+        );
+        let (third, _) = append(
+            &state,
+            &[
+                active("tools:sdk", "two", None),
+                active("plan:status", "off", Some("")),
+                active("mcp:docs", "new", Some("unused for a new section")),
+            ],
+        );
+        assert_eq!(third.content, ["new"]);
+    }
+
+    #[test]
+    fn a_cleared_section_is_recorded_once() {
+        let (_, state) = append(
+            &SectionAdmissions::default(),
+            &[active("tools:sdk", "one", None)],
+        );
+        let cleared = [active("tools:sdk", "  ", None)];
+        let (draft, state) = append(&state, &cleared);
+        assert_eq!(
+            draft.content,
+            [
+                "The earlier instructions from tools:sdk no longer apply.",
+                ""
+            ]
+        );
+        assert_eq!(state.sections[0].text, "");
+        assert_eq!(
+            assemble_system_admission(&state, &cleared).unwrap(),
+            SystemAdmission::Append(Vec::new())
+        );
+    }
+
+    #[test]
+    fn a_first_complete_prompt_supersedes_nothing() {
+        let whole = |text: &str| RenderedSection::Active {
+            name: "persona".into(),
+            order: 0.into(),
+            text: text.into(),
+            replacement: None,
+            complete: true,
+        };
+        let (first, state) = append(&SectionAdmissions::default(), &[whole("one")]);
+        assert_eq!(first.content, ["one"]);
+        let (second, _) = append(&state, &[whole("two")]);
+        assert_eq!(second.content.len(), 2);
+        assert!(second.content[0].contains("complete system prompt replaces"));
     }
 }

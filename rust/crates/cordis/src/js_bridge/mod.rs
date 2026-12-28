@@ -4,10 +4,25 @@
 //! while isolating legacy `cordis.yml` `!!js` evaluation and existing JS plugin
 //! execution behind the replaceable [`JsBridge`] trait.
 
+mod late_registrations;
 mod node_worker;
+#[cfg(test)]
+mod page_config;
+mod remote_endpoints;
+mod settings_forms;
+#[cfg(unix)]
+mod sync_channel;
+mod worker_idle;
+mod preset_text;
 mod yaml_dialect;
 
-pub use node_worker::{NodeJsBridge, NodeJsBridgeConfig};
+pub use late_registrations::{LateRegistrations, is_worker_change, repeat_worker_change};
+pub use node_worker::{HostProgram, NodeJsBridge, NodeJsBridgeConfig};
+pub use remote_endpoints::{PageBytes, PageFailure, PageReply, PluginEndpoint};
+pub use worker_idle::{
+    JsIdleEligibility, JsIdleRow, in_exclusive_call, signals as worker_idle_signals, within_worker_service_call,
+};
+pub use preset_text::stringify_preset_yaml;
 pub use yaml_dialect::{
     JS_EXPR_KEY, contains_js_expr, is_js_expr, js_expr_node, parse_entry_yaml,
     stringify_entry_yaml, validate_entry_options,
@@ -53,6 +68,156 @@ pub const JS_BRIDGE_SERVICE_KEY: &str = "cordis.jsBridge";
 /// activation, exactly where the oracle's `ctx.tools.register` commits.
 pub const JS_TOOL_MIRROR_SERVICE_KEY: &str = "cordis.jsToolMirror";
 
+/// Proves from source alone that importing and applying a Host module does
+/// nothing, so a Loader row can mount without importing it.
+pub trait JsActivationPolicy: Send + Sync {
+    /// `Some(name)` when `entry_file` is provably inert; `name` is the module's
+    /// exported `name`, if it has one.
+    fn inert(&self, entry_file: &std::path::Path) -> Option<Option<String>>;
+
+    /// Whether `specifier` may be inert or deferrable at all. `false` skips the
+    /// entry resolution round trip for rows already known to load eagerly.
+    fn may_defer(&self, _specifier: &str) -> bool {
+        true
+    }
+
+    /// The snapshot key of a row whose entry is re-proved a lazy candidate:
+    /// it covers the package's reachable Host code, the row, the specifier
+    /// and the config. `None` keeps the row eager.
+    fn lazy_key(
+        &self,
+        _entry_file: &std::path::Path,
+        _row: &str,
+        _specifier: &str,
+        _config: &Value,
+    ) -> Option<String> {
+        None
+    }
+
+    /// Whether `row` has a recorded snapshot at all: rows without one skip
+    /// the entry resolution and the key digest entirely.
+    fn has_snapshot(&self, _row: &str) -> bool {
+        true
+    }
+
+    /// The recorded snapshot for `key`, unless it was promoted to eager.
+    fn load_snapshot(&self, _key: &str) -> Option<JsLazySnapshot> {
+        None
+    }
+
+    /// Persist a snapshot; ignored for a promoted key.
+    fn store_snapshot(&self, _key: &str, _snapshot: &JsLazySnapshot) {}
+
+    /// Load this key eagerly from now on and never record it again.
+    fn promote(&self, _key: &str) {}
+}
+
+/// What a deferred row registers, recorded from an eager activation that
+/// registered nothing else, replayed as stand-ins on later boots.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JsLazySnapshot {
+    pub resolved_name: String,
+    pub declared_inject: Vec<String>,
+    pub tools: Vec<JsToolCapture>,
+    pub commands: Vec<JsCommandCapture>,
+}
+
+/// A row the Loader mounts from its snapshot instead of importing it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct JsLazyModule {
+    pub key: String,
+    pub snapshot: JsLazySnapshot,
+}
+
+/// Activates a deferred row on first use and names the live callback that
+/// replaces one stand-in placeholder.
+#[async_trait]
+pub trait JsLazyTarget: Send + Sync {
+    /// `placeholder` is `tool<US>name` or `command<US>name`.
+    async fn live_callback(&self, placeholder: &str) -> Result<String, JsBridgeError>;
+
+    /// The worker every live activation ran in is gone: forget the stale
+    /// activation id and callback map so the next use wakes into the fresh
+    /// worker instead of translating to dead callback ids. Default no-op
+    /// keeps non-row targets implementable.
+    async fn reset_for_worker_exit(&self) {}
+
+    /// One activity sample for host recycling decisions — see
+    /// [`NodeJsBridge::lazy_target_activity`]. Default: unknown.
+    fn activity(&self) -> JsLazyTargetActivity {
+        JsLazyTargetActivity::default()
+    }
+}
+
+/// What the host needs to decide whether a lazy row may cool or its worker
+/// may recycle: whether a live activation exists, its id, and the last use
+/// time (unix millis) of any stand-in belonging to the target.
+#[derive(Debug, Clone, Default)]
+pub struct JsLazyTargetActivity {
+    pub live_activation_id: Option<String>,
+    pub last_use_unix_ms: Option<u64>,
+}
+
+/// The stand-in callback id of `name` on lazy target `target`.
+pub fn lazy_callback_id(target: &str, kind: &str, name: &str) -> String {
+    format!("lazy\u{1f}{target}\u{1f}{kind}\u{1f}{name}")
+}
+
+/// `(target, "kind<US>name")` of a stand-in callback id.
+pub fn parse_lazy_callback_id(callback_id: &str) -> Option<(&str, &str)> {
+    callback_id.strip_prefix("lazy\u{1f}")?.split_once('\u{1f}')
+}
+
+/// The snapshot an eager activation can be replayed from: only tools and
+/// commands without routing scopes or availability predicates, no services,
+/// no other captures and no other effects.
+pub fn lazy_snapshot_of(activation: &JsActivation) -> Option<JsLazySnapshot> {
+    let replayable = activation.other_effects == Some(0)
+        && activation.provided_services.is_empty()
+        && activation.prompt_section_captures.is_empty()
+        && activation.web_route_captures.is_empty()
+        && activation.web_index_tap_captures.is_empty()
+        && activation.web_upgrade_captures.is_empty()
+        && activation.llm_adapter_captures.is_empty()
+        && activation.llm_directory_captures.is_empty()
+        && activation.agent_preset_captures.is_empty()
+        && !(activation.tool_captures.is_empty() && activation.command_captures.is_empty())
+        && activation
+            .tool_captures
+            .iter()
+            // The worker writes a tool's guidance into the prompt, so a row
+            // that is not loaded there would lose it.
+            .all(|tool| tool.routing_key.is_none() && !tool.has_when && tool.guidance.is_none())
+        && activation
+            .command_captures
+            .iter()
+            .all(|command| command.routing_key.is_none());
+    replayable.then(|| JsLazySnapshot {
+        resolved_name: activation.resolved_name.clone(),
+        declared_inject: activation.declared_inject.clone(),
+        tools: activation.tool_captures.clone(),
+        commands: activation.command_captures.clone(),
+    })
+}
+
+/// Whether two snapshots describe the same registrations, ignoring the
+/// callback ids each activation assigns.
+pub fn same_registrations(a: &JsLazySnapshot, b: &JsLazySnapshot) -> bool {
+    let tools = |s: &JsLazySnapshot| {
+        s.tools
+            .iter()
+            .map(|t| JsToolCapture { callback_id: String::new(), ..t.clone() })
+            .collect::<Vec<_>>()
+    };
+    let commands = |s: &JsLazySnapshot| {
+        s.commands
+            .iter()
+            .map(|c| JsCommandCapture { callback_id: String::new(), ..c.clone() })
+            .collect::<Vec<_>>()
+    };
+    a.declared_inject == b.declared_inject && tools(a) == tools(b) && commands(a) == commands(b)
+}
+
 /// Native mirror sink for captured JS tool registrations.
 ///
 /// Implemented by the canonical tool-registry owner (see
@@ -60,6 +225,10 @@ pub const JS_TOOL_MIRROR_SERVICE_KEY: &str = "cordis.jsToolMirror";
 /// depends on none of the tool wire types, so the registry side implements
 /// this object-safe seam.
 pub trait JsToolMirror: Send + Sync {
+    /// Ask plugins about every tool call from now on, also those of plugins
+    /// that never register a tool.
+    fn attach_hooks(&self, _bridge: &Arc<dyn JsBridge>) {}
+
     /// Mirror one capture and return the activating fiber's removal effect.
     fn mirror_tool(
         &self,
@@ -85,6 +254,24 @@ pub trait JsCommandMirror: Send + Sync {
 /// Sized service wrapper publishing one [`JsCommandMirror`] on a native
 /// [`crate::Context`] (trait objects cannot be provided directly).
 pub struct JsCommandMirrorService(pub Arc<dyn JsCommandMirror>);
+
+/// Registers agent preset definitions captured from a JS activation on the
+/// native preset registry, owned by the activating plugin's context.
+#[async_trait]
+pub trait JsAgentPresetMirror: Send + Sync {
+    /// Register `definition` as an effect of `ctx`.
+    ///
+    /// @param ctx - the activating plugin's context, which owns the preset.
+    /// @param definition - the JSON preset definition the plugin passed.
+    /// @returns an error when the definition is invalid or duplicates a preset.
+    async fn mirror_preset(&self, ctx: &Context, definition: &Value) -> anyhow::Result<()>;
+}
+
+/// Sized service wrapper publishing one [`JsAgentPresetMirror`].
+pub struct JsAgentPresetMirrorService(pub Arc<dyn JsAgentPresetMirror>);
+
+/// Canonical Cordis service key of the [`JsAgentPresetMirror`].
+pub const JS_AGENT_PRESET_MIRROR_SERVICE_KEY: &str = "cordis.jsAgentPresetMirror";
 
 /// Canonical Cordis service key under which the native commands composition
 /// mounts its [`JsCommandMirror`].
@@ -120,6 +307,16 @@ pub trait JsApprovalHandler: Send + Sync {
     fn cancel(&self, _request_id: &str) {}
 }
 
+/// What the worker hears of a call no handler owns. The log names each such
+/// service once: a plugin often hides the failure and goes on without it.
+fn unknown_service_call(service: &str) -> String {
+    static NAMED: std::sync::Mutex<std::collections::BTreeSet<String>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+    if NAMED.lock().is_ok_and(|mut named| named.insert(service.to_owned())) {
+        dsh_prelude::tracing::warn!(service, "a plugin called a service of the app that nothing here answers");
+    }
+    format!("unknown worker service call {service}")
+}
+
 /// Native owner answering worker-originated oracle service operations outside
 /// mirrored tool executions.
 ///
@@ -135,6 +332,42 @@ pub trait JsHostServiceHandler: Send + Sync {
     /// Invoke one projection operation, or return `Ok(None)` when this handler
     /// does not own the named operation.
     async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String>;
+
+    /// Answer an operation whose rc.3 member returns its value directly, or
+    /// return `None` when this handler does not own it. The worker is blocked
+    /// until this returns, so it must not wait for the worker (see
+    /// `sync_channel`).
+    fn call_sync(&self, _service: &str, _params: &Value) -> Option<Result<Value, String>> {
+        None
+    }
+
+    /// The worker process exited or was shut down. Every worker-side owner of
+    /// what this handler holds for the worker (session handles, credential
+    /// flows, attempts) is gone, so release it now instead of at process exit.
+    fn worker_exited(&self) {}
+
+    /// The worker was stopped while idle and is replayed on the next demand
+    /// (`NodeJsBridge::suspend_if_idle`). Registrations made through this
+    /// handler stay valid across the stop; release only per-run leftovers
+    /// such as open streams or handles.
+    fn worker_suspended(&self) {}
+
+    /// Why the worker must not be stopped while idle, or `None`.
+    fn idle_pin(&self) -> Option<String> {
+        None
+    }
+}
+
+/// One edited row of a running profile.
+#[derive(Debug, Clone, Copy)]
+pub struct JsRowConfigEdit<'a> {
+    pub id: &'a str,
+    /// The composed config the row runs with, expressions unevaluated.
+    pub previous: &'a Value,
+    /// The composed config it is to run with.
+    pub config: &'a Value,
+    /// `config` with its expressions evaluated.
+    pub resolved: &'a Value,
 }
 
 /// Sized service wrapper publishing one [`JsToolMirror`] on a native
@@ -239,8 +472,21 @@ pub enum JsBridgeError {
     #[error(transparent)]
     Context(#[from] ContextError),
 
-    #[error("JS bridge transport error: {message}")]
+    #[error("Plugins: {message}")]
     RuntimeTransport { message: String },
+
+    /// A session mirror suffix was computed for worker generation `expected`
+    /// but `current` would serve it; the caller resends the full history.
+    #[error("plugin worker restarted (generation {expected} -> {current}); resend the session mirror")]
+    WorkerRestarted { expected: u64, current: u64 },
+
+    /// The failure of a tool or command itself. `identity` is the `(name, code)` of a thrown
+    /// `HarnessError` and absent for any other error.
+    #[error("{message}")]
+    CallbackFailed {
+        message: String,
+        identity: Option<(String, String)>,
+    },
 }
 
 /// Result of evaluating a `!!js` expression, preserving JS `undefined`.
@@ -275,6 +521,10 @@ impl EvalValue {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct JsServiceValue(pub Value);
 
+/// A native service whose JSON value is read again for every plugin that
+/// activates, for facts that still change while plugins load.
+pub struct JsServiceSource(pub Box<dyn Fn() -> Value + Send + Sync>);
+
 /// Evaluation scope supplied to `!!js` expressions and JS plugin `apply`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct EvalScope {
@@ -294,7 +544,7 @@ impl EvalScope {
 
     /// Snapshot all currently registered services on a native Rust [`Context`].
     ///
-    /// Services published as [`JsServiceValue`] expose their JSON value; other
+    /// Services published as [`JsServiceValue`] or [`JsServiceSource`] expose their JSON value; other
     /// native Rust services record their presence in `service_names` so
     /// expressions like `!!js "!ctx.get('profileContext')"` observe them.
     pub fn from_context(ctx: &Context) -> Self {
@@ -309,7 +559,9 @@ impl EvalScope {
             if !self.service_names.contains(&name) {
                 self.service_names.push(name.clone());
             }
-            if let Some(js_val) = ctx.get_str::<JsServiceValue>(&name) {
+            if let Some(source) = ctx.get_str::<JsServiceSource>(&name) {
+                self.services.insert(name, (source.0)());
+            } else if let Some(js_val) = ctx.get_str::<JsServiceValue>(&name) {
                 self.services.insert(name, js_val.0.clone());
             }
         }
@@ -367,6 +619,10 @@ pub struct JsPluginSpec {
     pub config: Value,
     pub disabled: Option<Value>,
     pub inject: Vec<String>,
+    /// Keep the plugin when its start fails and say so in
+    /// [`JsActivation::failure`]. Otherwise the failure is the result.
+    #[serde(default)]
+    pub keep_failed: bool,
 }
 
 impl JsPluginSpec {
@@ -378,6 +634,7 @@ impl JsPluginSpec {
             config: Value::Object(Map::new()),
             disabled: None,
             inject: Vec::new(),
+            keep_failed: false,
         }
     }
 
@@ -441,6 +698,35 @@ pub struct JsToolCapture {
     pub has_render: bool,
     #[serde(default)]
     pub has_presentation_meta: bool,
+    /// Which of [`JsBridge::ask_tool`]'s questions the tool answers itself.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<String>,
+    /// Registered with an availability predicate (`options.when`), which
+    /// lives in the worker; such tools cannot be replayed as stand-ins.
+    #[serde(default)]
+    pub has_when: bool,
+    /// The prompt section the tool brings along.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guidance: Option<JsToolGuidance>,
+    /// An entry of the root registry one agent selected.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub root: bool,
+}
+
+/// `ToolDefinition.guidance` (0.3.0-rc.4): instructions shown while the tool is
+/// registered for the chat.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsToolGuidance {
+    #[serde(default)]
+    pub section: Option<String>,
+    /// Key of the section order table, such as `TOOL_READ`.
+    pub order: String,
+    /// Absent for a function text, which only the worker can evaluate.
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub retirement: Option<String>,
 }
 
 /// One human-command registration captured from a JS plugin's
@@ -453,6 +739,9 @@ pub struct JsToolCapture {
 #[serde(rename_all = "camelCase")]
 pub struct JsCommandCapture {
     pub callback_id: String,
+    /// The agent whose `agent.ctx` registered it: a variant for it alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_id: Option<String>,
     #[serde(default)]
     pub routing_key: Option<u64>,
     #[serde(default)]
@@ -519,6 +808,9 @@ pub struct JsToolExecFacts {
     pub parent: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub token: Option<u64>,
+    /// Whether a model step made this call.
+    #[serde(default)]
+    pub in_step: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -571,16 +863,21 @@ pub struct JsWebRouteCapture {
 /// Serializable facts of the admitted Peer passed to one captured web route.
 ///
 /// The oracle passes the live Peer object across the same process. The native
-/// webserver facade deliberately exposes only identity and liveness to route
-/// owners, so exactly those facts cross here; the worker rehydrates them into
-/// the oracle-shaped `id`/`signal.aborted` projection rather than inventing
-/// principal or interaction state it does not own.
+/// webserver facade exposes identity, liveness and the admitted principal's
+/// kind to route owners; the worker rehydrates them into the oracle-shaped
+/// `id`/`signal.aborted`/`principal.kind` projection. Interaction and
+/// disposal authority stay host-owned.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JsWebPeer {
     pub id: String,
     #[serde(default)]
     pub signal_aborted: bool,
+    /// Kind of the admitted Peer's principal (such as `owner`), as its
+    /// protocol owner recorded it; absent when unknown.
+    /// Oracle route fences such as `peer.principal?.kind === 'owner'` read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub principal_kind: Option<String>,
 }
 
 /// One HTTP request projected into the bridge backend for a captured route.
@@ -604,6 +901,10 @@ pub struct JsWebRouteRequest {
     pub remote_addr: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub local_addr: Option<String>,
+    /// The attached socket that takes the body of an answer still being
+    /// written. Without one the answer comes back whole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stream_id: Option<String>,
 }
 
 /// One HTTP response produced by a captured route inside the bridge backend.
@@ -611,12 +912,91 @@ pub struct JsWebRouteRequest {
 #[serde(rename_all = "camelCase")]
 pub struct JsWebRouteResponse {
     pub status: u16,
+    /// No listener of `webserver/request` answered: the host's routes do.
+    #[serde(default)]
+    pub passed: bool,
     #[serde(default)]
     pub status_text: Option<String>,
     #[serde(default)]
     pub headers: Vec<(String, String)>,
     #[serde(default)]
     pub body_base64: Option<String>,
+    /// A large body, as a file the receiver removes.
+    #[serde(default)]
+    pub body_file: Option<String>,
+    /// The body comes through the request's `stream_id`.
+    #[serde(default)]
+    pub streamed: bool,
+}
+
+/// How the worker resolves one positional Remote argument before the call.
+/// `Agent` and `Session` mirror the oracle `TypertLookupMap` entries: the wire
+/// carries the Session id and the Gateway hands the method the live object.
+/// `Optional` is a JSON value whose absence, sent as `null`, reaches the
+/// method as `undefined`, for a trailing `name?:` parameter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum JsRemoteParameter {
+    Json,
+    Agent,
+    Session,
+    Optional,
+}
+
+/// One Remote method invocation on a `TypertRemoteService` living in the
+/// bridge backend, addressed by its exact Cordis service key.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsRemoteCall {
+    pub service_key: String,
+    pub namespace: String,
+    pub method: String,
+    /// Positional wire values, one per entry of `parameters`.
+    pub args: Vec<Value>,
+    pub parameters: Vec<JsRemoteParameter>,
+    /// Whether the method declares a trailing `signal: AbortSignal`.
+    pub cancellation: bool,
+    /// Correlates `abort_invocation` with this call's signal.
+    pub invocation_id: String,
+}
+
+/// One operation of the JS-worker Remote proxy. Streams are pull based: the
+/// worker keeps the async iterator under `stream_id` until it finishes or is
+/// closed, and closing aborts the call's signal before `return()`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "operation", rename_all = "camelCase")]
+pub enum JsRemoteRequest {
+    Call(JsRemoteCall),
+    StreamStart(JsRemoteCall),
+    #[serde(rename_all = "camelCase")]
+    StreamNext { stream_id: String },
+    #[serde(rename_all = "camelCase")]
+    StreamClose { stream_id: String },
+}
+
+/// The worker's answer to one [`JsRemoteRequest`]. Failures thrown as
+/// `RemoteError` keep their code and details; other throws fold to
+/// `gateway/internal` like the oracle Gateway.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum JsRemoteReply {
+    /// A unary result or one stream item.
+    Ok {
+        #[serde(default)]
+        value: Value,
+    },
+    #[serde(rename_all = "camelCase")]
+    Opened { stream_id: String },
+    Done,
+    Failure {
+        code: String,
+        message: String,
+        #[serde(default)]
+        details: serde_json::Map<String, Value>,
+    },
+    /// The service (or method) is not live in the backend, e.g. its plugin is
+    /// disabled. `reason` is `service`, `method`, or `binding`.
+    Unavailable { reason: String, message: String },
 }
 
 /// One `webServer.tapIndex` call captured from a JS plugin.
@@ -671,14 +1051,15 @@ pub trait JsLlmMirror: Send + Sync {
         bridge: Arc<dyn JsBridge>,
     ) -> Result<(), String>;
 
-    /// Mirror one captured configurable-provider directory registration.
+    /// Mirror one captured configurable-provider directory registration and
+    /// return the activating fiber's removal effect.
     fn mirror_directory(
         &self,
         capture: &JsLlmDirectoryCapture,
         bridge: Arc<dyn JsBridge>,
-    ) -> Result<(), String> {
+    ) -> Result<Box<dyn FnOnce() + Send>, String> {
         let _ = (capture, bridge);
-        Ok(())
+        Ok(Box::new(|| {}))
     }
 }
 
@@ -689,6 +1070,10 @@ pub trait JsLlmMirror: Send + Sync {
 pub trait JsLlmTopologyHandler: Send + Sync {
     fn replace_adapter(&self, capture: &JsLlmAdapterCapture) -> Result<(), String>;
     fn dispose_adapter(&self, callback_id: &str) -> Result<(), String>;
+
+    /// The worker ended: drop every mirrored adapter. They ran in it, and it
+    /// can no longer ask for their disposal.
+    fn worker_exited(&self) {}
 }
 
 /// Sized service wrapper publishing one [`JsLlmMirror`] on a native
@@ -737,6 +1122,9 @@ pub struct JsWebUpgradeRequest {
     /// Admitted Peer facts, present exactly when upgrade admission selected one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub peer: Option<JsWebPeer>,
+    /// The caller's socket address, `ip:port`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote_addr: Option<String>,
 }
 
 /// Native write-side owner of one upgraded byte stream.
@@ -796,6 +1184,10 @@ pub trait JsWebRouteMirror: Send + Sync {
         let _ = callback_id;
         Err("web route topology disposal is unsupported".to_owned())
     }
+
+    /// The worker ended: drop every mirrored registration. Their handlers ran
+    /// in it, and it can no longer ask for their disposal.
+    fn worker_exited(&self) {}
 }
 
 /// Sized service wrapper publishing one [`JsWebRouteMirror`] on a native
@@ -809,11 +1201,39 @@ pub struct JsWebRouteMirrorService(pub Arc<dyn JsWebRouteMirror>);
 /// commits.
 pub const JS_WEB_ROUTE_MIRROR_SERVICE_KEY: &str = "cordis.jsWebRouteMirror";
 
+/// Why a plugin's start failed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JsStartFailure {
+    pub message: String,
+    #[serde(default)]
+    pub stack: Option<String>,
+}
+
+/// What the start of a [`JsBridgePlugin`] that is kept all the same failed
+/// with, once it is mounted.
+#[derive(Default)]
+pub struct FailedStart(std::sync::Mutex<Option<JsBridgeError>>);
+
+impl FailedStart {
+    pub fn take(&self) -> Option<JsBridgeError> {
+        self.0.lock().expect("failed start poisoned").take()
+    }
+}
+
 /// Result of activating one JS plugin inside the bridge backend.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct JsActivation {
+    /// Disposers `apply` registered beyond tool and command registrations and
+    /// loader bookkeeping: listeners, effects, injections. `None` from a
+    /// worker that does not count them.
+    #[serde(default)]
+    pub other_effects: Option<usize>,
     pub activation_id: String,
     pub resolved_name: String,
+    /// The start failed and what it registered is undone, but the plugin stays
+    /// until it is disposed: it may still add listeners and plugins.
+    #[serde(default)]
+    pub failure: Option<JsStartFailure>,
     pub declared_inject: Vec<String>,
     pub provided_services: BTreeMap<String, Value>,
     pub effect_count: usize,
@@ -834,6 +1254,63 @@ pub struct JsActivation {
     pub llm_directory_captures: Vec<JsLlmDirectoryCapture>,
     #[serde(default)]
     pub web_upgrade_captures: Vec<JsWebUpgradeCapture>,
+    /// Preset definitions passed to `ctx.agentPresets.register` during apply.
+    #[serde(default)]
+    pub agent_preset_captures: Vec<Value>,
+    /// Cross-kind registration order stamped at capture time. Ordering
+    /// decides precedence when names overlap, and callback ids only exist for
+    /// invocable captures, so the worker streams one ordered list instead.
+    #[serde(default)]
+    pub capture_order: Vec<JsCaptureOrderEntry>,
+    /// Runtime-guard verdict for the on-demand loader: resident plugins must
+    /// never start asleep; violations name the apply-time effects that
+    /// pinned the plugin resident.
+    #[serde(default)]
+    pub guard_verdict: Option<JsGuardVerdict>,
+    /// Apply-time listener registrations kept through settle, in ordinal
+    /// order — the session-lazy slot machinery's replay data.
+    #[serde(default)]
+    pub listener_records: Vec<JsListenerRecord>,
+}
+
+/// One apply-time listener registration, recorded for slot replay.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsListenerRecord {
+    pub event: Option<String>,
+    #[serde(default)]
+    pub symbol_event: bool,
+    #[serde(default)]
+    pub prepend: bool,
+    #[serde(default)]
+    pub global: bool,
+    #[serde(default)]
+    pub once: bool,
+    /// Whether the registration happened in apply's synchronous part —
+    /// slot replay ordering is exact only for these.
+    #[serde(default)]
+    pub sync: bool,
+    pub ordinal: usize,
+    pub context_kind: String,
+}
+
+/// One capture in the cross-kind registration stream the worker stamps at
+/// push time; `sequence` is monotonic within an activation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsCaptureOrderEntry {
+    pub kind: String,
+    #[serde(default)]
+    pub name: String,
+    pub sequence: u64,
+}
+
+/// Worker runtime-guard verdict for one activation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JsGuardVerdict {
+    pub resident: bool,
+    #[serde(default)]
+    pub violations: Vec<String>,
 }
 
 /// Outcome of disposing one JS plugin activation.
@@ -885,6 +1362,103 @@ pub trait JsBridge: Send + Sync {
         base_url: Option<&str>,
     ) -> Result<JsPluginMetadata, JsBridgeError>;
 
+    /// Give a running row an edited config without starting it again. `false`
+    /// when that cannot be done and the row has to be mounted again.
+    async fn commit_row_config(&self, _edit: JsRowConfigEdit<'_>) -> bool {
+        false
+    }
+
+    /// Call one of the plugin worker's own named functions, starting a worker
+    /// that stopped while idle.
+    async fn call_worker_by_name(&self, _name: &str, _args: Value) -> Result<Value, String> {
+        Err("no plugin worker runs".to_owned())
+    }
+
+    /// The settings of a row the Host runs, after the plugins' `internal/config`
+    /// listeners. `None` when they leave them as they are.
+    async fn resolve_row_config(&self, _id: &str, _name: &str, _config: &Value) -> Result<Option<Value>, String> {
+        Ok(None)
+    }
+
+    /// Pass a preset of the app through the plugins' `internal/config`
+    /// listeners and the `agentPresets.register` that a plugin put in place.
+    /// `None` when none changed it; null when it keeps the preset out.
+    async fn rewrite_preset(&self, _definition: &Value) -> Result<Option<Value>, String> {
+        Ok(None)
+    }
+
+    /// Answer a page's `create` or `fork` with what a plugin put in place of
+    /// that method of `sessionController`: `{ value }`, or `{ failure }` with
+    /// its code, message and details. `None` when no plugin replaced it.
+    async fn call_replaced_session_method(&self, _method: &str, _request: &Value) -> Result<Option<Value>, String> {
+        Ok(None)
+    }
+
+    /// Metadata for a module proven inert at the exact file `activate_plugin`
+    /// would import, found without importing it. `None` means import as usual.
+    async fn inert_module(
+        &self,
+        _specifier: &str,
+        _base_url: Option<&str>,
+    ) -> Option<JsPluginMetadata> {
+        None
+    }
+
+    /// The recorded snapshot of a deferrable row, re-proved at the exact file
+    /// `activate_plugin` would import. `None` means activate as usual.
+    async fn lazy_module(
+        &self,
+        _row: &str,
+        _specifier: &str,
+        _base_url: Option<&str>,
+        _config: &Value,
+    ) -> Option<JsLazyModule> {
+        None
+    }
+
+    /// Record a snapshot from an eager activation when it qualifies.
+    async fn record_lazy(
+        &self,
+        _row: &str,
+        _specifier: &str,
+        _base_url: Option<&str>,
+        _config: &Value,
+        _activation: &JsActivation,
+    ) {
+    }
+
+    /// Load the row behind `key` eagerly from now on.
+    fn promote_lazy(&self, _key: &str) {}
+
+    /// Push one mirror-maintenance event into a running backend.
+    async fn push_event(&self, _name: &str, _args: Value) {}
+
+    /// The rows of a worker that ended are about to be activated again. Live
+    /// agents are announced to them only at [`Self::finish_remount`], so a row
+    /// activated late still sees every one.
+    async fn begin_remount(&self) {}
+
+    /// Every row that could be activated again is: announce the live agents
+    /// and give each its pending messages back.
+    async fn finish_remount(&self) {}
+
+    /// Generation of the worker that serves the next call. It changes
+    /// whenever a worker process ends, so per-worker mirrors (the session
+    /// event cursor) restart from zero.
+    fn worker_generation(&self) -> u64 {
+        0
+    }
+
+    /// Route stand-in callback ids of `target` to it until unregistered.
+    fn register_lazy_target(&self, _target: &str, _handler: Arc<dyn JsLazyTarget>) {}
+
+    /// Add a prefix-scoped owner for worker service calls, answered ahead of
+    /// the primary handler. Backends without worker service mediation do not
+    /// host owner projections at all.
+    fn add_host_service_handler(&self, _handler: Arc<dyn JsHostServiceHandler>) {}
+
+    fn unregister_lazy_target(&self, _target: &str) {}
+
     /// Load and run a JS plugin's `apply(ctx, config)` (or default service class).
     ///
     /// On failure, the implementation must roll back any JS-side effects
@@ -904,6 +1478,8 @@ pub trait JsBridge: Send + Sync {
         _agent_id: &str,
         _routing_key: Option<u64>,
         _model_selection: Value,
+        _native_tools: Value,
+        _session: JsSessionSuffix,
     ) -> Result<Vec<String>, JsBridgeError> {
         Ok(Vec::new())
     }
@@ -932,6 +1508,47 @@ pub trait JsBridge: Send + Sync {
             operation: "set_web_app_url",
             reason: format!(
                 "{} backend does not project Web startup",
+                self.backend_name()
+            ),
+        })
+    }
+
+    /// Whether a plugin listens to the Host event `name`. Events the Host
+    /// sends only on demand (`agent/status`, `tools/execute`, …) check this
+    /// first. A stopped worker answers for the plugins it will restore.
+    fn listens_to(&self, _name: &str) -> bool {
+        false
+    }
+
+    /// Whether a plugin listened to `name` in a worker run that ended, and none
+    /// has since: what it guarded must not go on without it.
+    fn lost_listener(&self, _name: &str) -> bool {
+        false
+    }
+
+    /// Emit one named waterfall on the worker's own event plane and return its
+    /// outcome. `input` is the serializable waterfall payload (for
+    /// `tools/pre-execute`, the execution facts); the worker chains its local
+    /// listeners exactly as the oracle's in-process plane does and the return
+    /// value is the chain's final output. `fallback` is the oracle emitter's
+    /// default for the event — the chain settles on it when no listener
+    /// decides — so `tools/pre-execute` passes `{kind: "allow"}`. `host`
+    /// answers what the hook asks of the Host meanwhile (`tools/execute` runs
+    /// the tool body through it); such a hook has no time limit. Backends
+    /// without a worker event plane fail loud.
+    async fn invoke_waterfall(
+        &self,
+        invocation_id: &str,
+        name: &str,
+        input: Value,
+        fallback: Value,
+        host: Option<Arc<dyn JsToolInvocationHost>>,
+    ) -> Result<Value, JsBridgeError> {
+        let _ = (invocation_id, name, input, fallback, host);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_waterfall",
+            reason: format!(
+                "{} backend does not emit worker event waterfalls",
                 self.backend_name()
             ),
         })
@@ -1073,6 +1690,17 @@ pub trait JsBridge: Send + Sync {
         Ok(())
     }
 
+    /// Let the running worker's plugins add to the page's `rows`, as listeners
+    /// of `webserver/index-inject`; the whole table comes back.
+    async fn collect_desktop_index_injections(
+        &self,
+        peer_id: &str,
+        rows: Vec<Value>,
+    ) -> Result<Vec<Value>, JsBridgeError> {
+        let _ = peer_id;
+        Ok(rows)
+    }
+
     /// Invoke one captured raw index transform inside the bridge backend.
     /// The oracle function is a pure synchronous html-to-html transform; the
     /// future represents only cross-process transport, not a widened plugin
@@ -1127,6 +1755,26 @@ pub trait JsBridge: Send + Sync {
         })
     }
 
+    /// Ask a captured tool's own `projectContent`, `finalizeContent` or
+    /// `isConcurrencySafe`. `input` holds the member's arguments: `args` for the
+    /// last one, the call (`exec`) and its `result` for the others. Null when
+    /// the tool leaves the result as it is.
+    async fn ask_tool(
+        &self,
+        callback_id: &str,
+        question: &str,
+        input: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let _ = (callback_id, question, input);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "ask_tool",
+            reason: format!(
+                "{} backend does not capture tool callbacks",
+                self.backend_name()
+            ),
+        })
+    }
+
     /// Invoke one operation on a captured JS LLM adapter. `operation` is the
     /// bridge wire verb (`listModels`, `resolveModel`, `streamStart`,
     /// `streamNext`, or `streamClose`); payload and result use the exact
@@ -1147,10 +1795,47 @@ pub trait JsBridge: Send + Sync {
         })
     }
 
+    /// Serve one Remote endpoint from a `TypertRemoteService` registered in the
+    /// bridge backend. Backends that host no JS services report the service
+    /// as unavailable, exactly like a disabled plugin.
+    async fn invoke_remote(&self, request: JsRemoteRequest) -> Result<JsRemoteReply, JsBridgeError> {
+        let _ = request;
+        Ok(JsRemoteReply::Unavailable {
+            reason: "service".to_owned(),
+            message: format!("{} backend hosts no Remote services", self.backend_name()),
+        })
+    }
+
+    /// Run one native model request through JS `llm/stream` listeners.
+    /// `operation` is `begin` (payload `{ options }`; returns `{ scopeId }`, or
+    /// `{ passthrough: true }` when no listener exists or no worker runs),
+    /// `send` (`{ scopeId, request: { url, method, headers, bodyBase64 } }`;
+    /// returns `{ status, headers }`), `next` (`{ scopeId }`; returns
+    /// `{ done, chunkBase64 }`), or `close` (`{ scopeId }`).
+    async fn invoke_model_fetch(
+        &self,
+        operation: &str,
+        payload: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let _ = payload;
+        if operation == "begin" {
+            return Ok(serde_json::json!({ "passthrough": true }));
+        }
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_model_fetch",
+            reason: format!("{} backend does not run llm/stream listeners", self.backend_name()),
+        })
+    }
+
     /// Install the native topology owner for post-activation LLM registration
     /// updates. Backends without worker-originated service calls may leave this
     /// as a no-op; the node backend implements it.
     fn set_llm_topology_handler(&self, _handler: Option<Arc<dyn JsLlmTopologyHandler>>) {}
+
+    /// The registrations plugins make and end while they run, where supported.
+    fn late_registrations(&self) -> Option<&LateRegistrations> {
+        None
+    }
 
     /// Install the native web-route mirror for post-activation registrations.
     /// The bridge clone is supplied alongside the mirror so the mirror can
@@ -1328,6 +2013,22 @@ impl JsCompatFacade {
     }
 }
 
+/// Session facts and committed events the worker has not mirrored yet.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsSessionSuffix {
+    pub session_cwd: Option<String>,
+    pub parent_session_id: Option<String>,
+    pub delegation_depth: Option<u64>,
+    pub session_events: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inherited_event_count: Option<u64>,
+    /// Worker generation `session_events` was cut for; a backend serving a
+    /// different generation answers [`JsBridgeError::WorkerRestarted`].
+    #[serde(skip)]
+    pub worker_generation: Option<u64>,
+}
+
 /// Serializable request facts for one native `agent/pre-step` waterfall.
 ///
 /// The oracle listeners run inside the JavaScript compatibility worker. The
@@ -1365,6 +2066,40 @@ pub struct JsPreStepInvocation {
     /// decision carrying the fallback messages plus any new snapshot.
     #[serde(default)]
     pub runtime_context_only: bool,
+    /// The Host's own prompt contributions, so that plugins assemble one
+    /// prompt with them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub native_prompt: Option<JsNativePrompt>,
+    /// Worker generation `session_events` was cut for (see [`JsSessionSuffix`]).
+    #[serde(skip)]
+    pub worker_generation: Option<u64>,
+}
+
+/// Rendered Host prompt contributions: `sections` in the plugin API's
+/// assembled-section form, and every runtime context by name, with empty text
+/// for one that currently says nothing.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsNativePrompt {
+    pub sections: Vec<Value>,
+    pub contexts: Vec<JsPromptContext>,
+    /// The chat's mode or a Host plugin keeps every optional context out.
+    #[serde(default)]
+    pub runtime_context_suppressed: bool,
+}
+
+/// One rendered runtime context.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsPromptContext {
+    pub name: String,
+    pub text: String,
+    /// Rendered text is never interpolated again.
+    #[serde(default)]
+    pub interpolate: bool,
+    /// Stays when optional contexts are suppressed.
+    #[serde(default)]
+    pub required: bool,
 }
 
 /// The serializable decision returned by the worker-mediated pre-step waterfall.
@@ -1373,17 +2108,15 @@ pub struct JsPreStepInvocation {
 pub struct JsPreStepOutcome {
     pub decision: Value,
     #[serde(default)]
-    pub inbox_edits: Vec<JsPreStepInboxEdit>,
-    #[serde(default)]
     pub prompt_sections: Vec<Value>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub enum JsPreStepInboxEdit {
-    Prepend { message: Value },
-    Replace { id: String, message: Value },
-    Remove { id: String },
+    /// The nonempty runtime contexts of the prompt assembled from
+    /// `native_prompt`; `prompt_sections` then holds all of its sections.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime_contexts: Option<Vec<JsPromptContext>>,
+    /// `runtime_contexts` holds required contexts only: a Host context missing
+    /// from it was left out, not unchanged.
+    #[serde(default)]
+    pub runtime_context_suppressed: bool,
 }
 
 /// Native Cordis plugin that mounts a [`JsCompatFacade`] service onto a [`crate::Runtime`].
@@ -1447,6 +2180,10 @@ pub struct JsBridgePlugin {
     spec: JsPluginSpec,
     scope_overrides: EvalScope,
     explicit_facade: Option<Arc<JsCompatFacade>>,
+    metadata: Option<JsPluginMetadata>,
+    inert: bool,
+    lazy: Option<JsLazyModule>,
+    failed_start: Option<Arc<FailedStart>>,
 }
 
 impl JsBridgePlugin {
@@ -1455,7 +2192,32 @@ impl JsBridgePlugin {
             spec,
             scope_overrides: EvalScope::default(),
             explicit_facade: None,
+            metadata: None,
+            inert: false,
+            lazy: None,
+            failed_start: None,
         }
+    }
+
+    /// Mount the plugin even if its start fails, as the original does, and
+    /// leave the failure in `failed_start`. Unmounting it ends what it does.
+    pub fn keep_failed(mut self, failed_start: Arc<FailedStart>) -> Self {
+        self.spec.keep_failed = true;
+        self.failed_start = Some(failed_start);
+        self
+    }
+
+    /// Mount from a recorded snapshot: stand-ins now, the module on first use.
+    pub fn with_lazy(mut self, lazy: Option<JsLazyModule>) -> Self {
+        self.lazy = lazy;
+        self
+    }
+
+    /// The module was proven inert ([`JsBridge::inert_module`]): the row
+    /// mounts after its `disabled` and injection checks without importing it.
+    pub fn with_inert(mut self, inert: bool) -> Self {
+        self.inert = inert;
+        self
     }
 
     pub fn with_scope(mut self, scope: EvalScope) -> Self {
@@ -1465,6 +2227,14 @@ impl JsBridgePlugin {
 
     pub fn with_facade(mut self, facade: Arc<JsCompatFacade>) -> Self {
         self.explicit_facade = Some(facade);
+        self
+    }
+
+    /// Reuse metadata already inspected for this exact module resolution.
+    /// Loader resolution inspects before dependency scheduling; importing the
+    /// same cached module a second time only repeats bridge traffic.
+    pub fn with_metadata(mut self, metadata: JsPluginMetadata) -> Self {
+        self.metadata = Some(metadata);
         self
     }
 
@@ -1517,10 +2287,15 @@ impl Plugin for JsBridgePlugin {
         }
 
         // 3. Inspect module metadata to verify module-declared injections before apply.
-        let metadata = facade
-            .bridge()
-            .inspect_plugin(&self.spec.specifier, self.spec.base_url.as_deref())
-            .await?;
+        let metadata = match &self.metadata {
+            Some(metadata) => metadata.clone(),
+            None => {
+                facade
+                    .bridge()
+                    .inspect_plugin(&self.spec.specifier, self.spec.base_url.as_deref())
+                    .await?
+            }
+        };
         for dep in &metadata.declared_inject {
             if !ctx.has(&scope.service_key(dep)) {
                 return Err(JsBridgeError::MissingDependency {
@@ -1529,6 +2304,21 @@ impl Plugin for JsBridgePlugin {
                 }
                 .into());
             }
+        }
+
+        // 3b. A proven-inert module has nothing to import, apply or mirror.
+        if self.inert {
+            return Ok(());
+        }
+
+        let late = facade.bridge().clone();
+        if let Some(late) = late.late_registrations() {
+            late.arm(&self.spec.id, ctx, facade.bridge())?;
+        }
+
+        // 3c. A deferred row mounts its recorded registrations as stand-ins.
+        if let Some(lazy) = &self.lazy {
+            return mount_lazy_row(ctx, &facade, &scope, &self.spec, lazy);
         }
 
         // 4. Interpolate `!!js` expressions inside plugin config after injections are verified.
@@ -1542,6 +2332,15 @@ impl Plugin for JsBridgePlugin {
             .activate_plugin(&resolved_spec, &scope)
             .await?;
 
+        if let Some(verdict) = &activation.guard_verdict {
+            tracing::info!(
+                row = %self.spec.id,
+                resident = verdict.resident,
+                violations = ?verdict.violations,
+                "guard verdict for activation"
+            );
+        }
+
         // 6. Register JS disposal immediately as a native Cordis effect BEFORE any fallible
         //    service publication, so collisions or later errors roll back the JS activation LIFO.
         let dispose_bridge = facade.bridge().clone();
@@ -1551,6 +2350,17 @@ impl Plugin for JsBridgePlugin {
                 tracing::error!(%err, "failed to dispose JS plugin activation");
             }
         })?;
+        if let Some(failure) = activation.failure {
+            let error = JsBridgeError::PluginApply {
+                plugin_id: self.spec.id.clone(),
+                specifier: self.spec.specifier.clone(),
+                message: failure.message,
+                stack: failure.stack,
+            };
+            let Some(kept) = &self.failed_start else { return Err(error.into()) };
+            *kept.0.lock().expect("failed start poisoned") = Some(error);
+            return Ok(());
+        }
 
         // 7. Mirror captured native-service registrations. In the oracle the
         //    registration commits inside `apply` itself, so a mirror failure
@@ -1562,11 +2372,9 @@ impl Plugin for JsBridgePlugin {
             && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
         {
             for capture in &activation.tool_captures {
-                let dispose = mirror
-                    .0
-                    .mirror_tool(capture, facade.bridge().clone())
-                    .map_err(anyhow::Error::msg)?;
-                ctx.effect(move || async move { dispose() })?;
+                own_registration(ctx, facade.bridge(), &capture.callback_id, || {
+                    mirror.0.mirror_tool(capture, facade.bridge().clone())
+                })?;
             }
         }
         if !activation.command_captures.is_empty()
@@ -1574,11 +2382,9 @@ impl Plugin for JsBridgePlugin {
                 ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
         {
             for capture in &activation.command_captures {
-                let dispose = mirror
-                    .0
-                    .mirror_command(capture, facade.bridge().clone())
-                    .map_err(anyhow::Error::msg)?;
-                ctx.effect(move || async move { dispose() })?;
+                own_registration(ctx, facade.bridge(), &capture.callback_id, || {
+                    mirror.0.mirror_command(capture, facade.bridge().clone())
+                })?;
             }
         }
         if let Some(mirror) =
@@ -1622,14 +2428,33 @@ impl Plugin for JsBridgePlugin {
                     .map_err(anyhow::Error::msg)?;
             }
             for capture in &activation.llm_directory_captures {
-                mirror
+                let dispose = mirror
                     .0
                     .mirror_directory(capture, facade.bridge().clone())
                     .map_err(anyhow::Error::msg)?;
+                ctx.effect(move || async move { dispose() })?;
+            }
+        }
+
+        for definition in &activation.agent_preset_captures {
+            match facade.bridge().late_registrations() {
+                Some(late) => late.add_preset(&self.spec.id, definition).await?,
+                None => preset_mirror(ctx)?.0.mirror_preset(ctx, definition).await?,
             }
         }
 
         // 8. Publish JS-provided services onto the native Rust Context (rolls back on collision).
+        facade
+            .bridge()
+            .record_lazy(
+                &self.spec.id,
+                &self.spec.specifier,
+                self.spec.base_url.as_deref(),
+                &self.spec.config,
+                &activation,
+            )
+            .await;
+
         for (service_key, value) in activation.provided_services {
             ctx.provide_dynamic(
                 scope.service_key(&service_key).into_owned(),
@@ -1638,6 +2463,194 @@ impl Plugin for JsBridgePlugin {
         }
 
         Ok(())
+    }
+}
+
+static NEXT_LAZY_TARGET: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn preset_mirror(ctx: &Context) -> anyhow::Result<Arc<JsAgentPresetMirrorService>> {
+    ctx.get_str::<JsAgentPresetMirrorService>(JS_AGENT_PRESET_MIRROR_SERVICE_KEY)
+        .ok_or_else(|| anyhow::anyhow!("agentPresets.register needs the native agentPresets registry"))
+}
+
+/// Mirror a registration and end it with its row, or before when the plugin does.
+fn own_registration(
+    ctx: &crate::Context,
+    bridge: &Arc<dyn JsBridge>,
+    callback_id: &str,
+    mirror: impl FnOnce() -> Result<Box<dyn FnOnce() + Send>, String>,
+) -> anyhow::Result<()> {
+    let Some(late) = bridge.late_registrations() else {
+        let removal = mirror().map_err(anyhow::Error::msg)?;
+        ctx.effect(move || async move { removal() })?;
+        return Ok(());
+    };
+    late.mirror(callback_id, mirror).map_err(anyhow::Error::msg)?;
+    let (bridge, callback_id) = (bridge.clone(), callback_id.to_owned());
+    ctx.effect(move || async move {
+        if let Some(late) = bridge.late_registrations() {
+            late.release(&callback_id);
+        }
+    })?;
+    Ok(())
+}
+
+/// Mirror a snapshot's registrations as stand-ins routed to a [`LazyRow`].
+fn mount_lazy_row(
+    ctx: &Context,
+    facade: &Arc<JsCompatFacade>,
+    scope: &EvalScope,
+    spec: &JsPluginSpec,
+    lazy: &JsLazyModule,
+) -> anyhow::Result<()> {
+    let target = format!(
+        "{}#{}",
+        spec.id,
+        NEXT_LAZY_TARGET.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
+    let row = Arc::new(LazyRow {
+        facade: facade.clone(),
+        scope: scope.clone(),
+        spec: spec.clone(),
+        lazy: lazy.clone(),
+        live: tokio::sync::Mutex::new(None),
+        last_use_unix_ms: std::sync::atomic::AtomicU64::new(0),
+    });
+    let bridge = facade.bridge().clone();
+    bridge.register_lazy_target(&target, row.clone());
+    {
+        let bridge = bridge.clone();
+        let target = target.clone();
+        ctx.effect(move || async move {
+            bridge.unregister_lazy_target(&target);
+            let live = row.live.lock().await.take();
+            if let Some(live) = live
+                && let Err(err) = bridge.dispose_plugin(&live.activation_id).await
+            {
+                tracing::error!(%err, "failed to dispose deferred JS plugin activation");
+            }
+        })?;
+    }
+    if let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY) {
+        for tool in &lazy.snapshot.tools {
+            let stand_in = JsToolCapture {
+                callback_id: lazy_callback_id(&target, "tool", &tool.name),
+                ..tool.clone()
+            };
+            let dispose = mirror
+                .0
+                .mirror_tool(&stand_in, bridge.clone())
+                .map_err(anyhow::Error::msg)?;
+            ctx.effect(move || async move { dispose() })?;
+        }
+    }
+    if let Some(mirror) = ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY) {
+        for command in &lazy.snapshot.commands {
+            let stand_in = JsCommandCapture {
+                callback_id: lazy_callback_id(&target, "command", &command.name),
+                ..command.clone()
+            };
+            let dispose = mirror
+                .0
+                .mirror_command(&stand_in, bridge.clone())
+                .map_err(anyhow::Error::msg)?;
+            ctx.effect(move || async move { dispose() })?;
+        }
+    }
+    tracing::info!(row = %spec.id, specifier = %spec.specifier, tools = lazy.snapshot.tools.len(), commands = lazy.snapshot.commands.len(), "row deferred: stand-ins mounted from its snapshot");
+    Ok(())
+}
+
+struct LiveRow {
+    activation_id: String,
+    callbacks: std::collections::HashMap<String, String>,
+}
+
+/// A deferred row: activated once, on the first stand-in call.
+struct LazyRow {
+    facade: Arc<JsCompatFacade>,
+    scope: EvalScope,
+    spec: JsPluginSpec,
+    lazy: JsLazyModule,
+    live: tokio::sync::Mutex<Option<LiveRow>>,
+    last_use_unix_ms: std::sync::atomic::AtomicU64,
+}
+
+#[async_trait]
+impl JsLazyTarget for LazyRow {
+    async fn live_callback(&self, placeholder: &str) -> Result<String, JsBridgeError> {
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_millis() as u64)
+            .unwrap_or(0);
+        self.last_use_unix_ms.store(now_ms, std::sync::atomic::Ordering::Relaxed);
+        let mut live = self.live.lock().await;
+        if live.is_none() {
+            let bridge = self.facade.bridge().clone();
+            let mut spec = self.spec.clone();
+            let activated = match self.facade.interpolate_value(&self.spec.config, &self.scope).await {
+                Ok(config) => {
+                    spec.config = config;
+                    bridge.activate_plugin(&spec, &self.scope).await
+                }
+                Err(err) => Err(err),
+            };
+            let activation = match activated {
+                Ok(activation) => activation,
+                Err(err) => {
+                    bridge.promote_lazy(&self.lazy.key);
+                    return Err(err);
+                }
+            };
+            let matches = lazy_snapshot_of(&activation)
+                .is_some_and(|live| same_registrations(&live, &self.lazy.snapshot));
+            if !matches {
+                tracing::warn!(row = %self.spec.id, "deferred row registered differently when loaded late; promoted to eager");
+                bridge.promote_lazy(&self.lazy.key);
+            }
+            tracing::info!(row = %self.spec.id, "deferred row activated on first use");
+            let callbacks = activation
+                .tool_captures
+                .iter()
+                .map(|tool| (format!("tool\u{1f}{}", tool.name), tool.callback_id.clone()))
+                .chain(activation.command_captures.iter().map(|command| {
+                    (format!("command\u{1f}{}", command.name), command.callback_id.clone())
+                }))
+                .collect();
+            *live = Some(LiveRow {
+                activation_id: activation.activation_id,
+                callbacks,
+            });
+        }
+        live.as_ref()
+            .and_then(|live| live.callbacks.get(placeholder).cloned())
+            .ok_or_else(|| JsBridgeError::RuntimeTransport {
+                message: format!(
+                    "deferred row {} no longer registers {}",
+                    self.spec.id,
+                    placeholder.replace('\u{1f}', " ")
+                ),
+            })
+    }
+
+    async fn reset_for_worker_exit(&self) {
+        // Every live activation died with the worker; the stand-ins are the
+        // correct surface again. A wake in flight at the moment of the exit
+        // errors out through the dead transport and retries into the fresh
+        // worker on the next invoke.
+        *self.live.lock().await = None;
+    }
+
+    fn activity(&self) -> JsLazyTargetActivity {
+        let last_use = self.last_use_unix_ms.load(std::sync::atomic::Ordering::Relaxed);
+        JsLazyTargetActivity {
+            live_activation_id: self
+                .live
+                .try_lock()
+                .ok()
+                .and_then(|live| live.as_ref().map(|live| live.activation_id.clone())),
+            last_use_unix_ms: (last_use > 0).then_some(last_use),
+        }
     }
 }
 
@@ -1843,6 +2856,87 @@ mod tests {
         bridge.shutdown().await.unwrap();
     }
 
+    struct RecordingPolicy(std::sync::Mutex<Vec<PathBuf>>);
+
+    impl JsActivationPolicy for RecordingPolicy {
+        fn inert(&self, entry_file: &std::path::Path) -> Option<Option<String>> {
+            self.0.lock().unwrap().push(entry_file.to_owned());
+            Some(Some("proven".into()))
+        }
+    }
+
+    #[tokio::test]
+    async fn inert_module_resolves_the_imported_file_without_importing_it() {
+        let dir = temp_dir("inert-resolve");
+        let marker = dir.join("imported");
+        let marker_text = serde_json::to_string(&marker.to_string_lossy()).unwrap();
+        fs::write(
+            dir.join("row.mjs"),
+            format!("import {{ writeFileSync }} from 'node:fs';\nwriteFileSync({marker_text}, 'x');\nexport function apply() {{}}\n"),
+        )
+        .unwrap();
+        let base_url = dir.to_string_lossy().into_owned();
+        let bridge = NodeJsBridge::default();
+        assert!(bridge.inert_module("./row.mjs", Some(&base_url)).await.is_none());
+        let policy = Arc::new(RecordingPolicy(std::sync::Mutex::new(Vec::new())));
+        bridge.set_activation_policy(policy.clone());
+        let metadata = bridge.inert_module("./row.mjs", Some(&base_url)).await.unwrap();
+        assert_eq!(metadata.resolved_name, "proven");
+        assert!(metadata.declared_inject.is_empty());
+        assert_eq!(
+            fs::canonicalize(&policy.0.lock().unwrap()[0]).unwrap(),
+            fs::canonicalize(dir.join("row.mjs")).unwrap()
+        );
+        assert!(!marker.exists(), "resolving must not import the module");
+        bridge.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn only_pure_registrations_qualify_for_a_snapshot() {
+        let dir = temp_dir("lazy-qualify");
+        let tool = "ctx.tools.register({ name: 'echo_x', description: 'd', parameters: { type: 'object' }, output: { schema: {}, render: () => [] }, execute: async () => 'x' });";
+        for (file, body, qualifies) in [
+            ("pure.mjs", format!("export const inject = ['tools'];\nexport function apply(ctx) {{ {tool} }}"), true),
+            ("hook.mjs", format!("export const inject = ['tools'];\nexport function apply(ctx) {{ {tool} ctx.on('agent/pre-step', () => {{}}); }}"), false),
+            ("effect.mjs", format!("export const inject = ['tools'];\nexport function apply(ctx) {{ {tool} ctx.effect(() => () => {{}}); }}"), false),
+            ("when.mjs", "export const inject = ['tools'];\nexport function apply(ctx) { ctx.tools.register({ name: 'echo_w', description: 'd', parameters: {}, output: { schema: {}, render: () => [] }, execute: async () => 'x' }, { when: () => true }); }".to_owned(), true),
+            ("nothing.mjs", "export const inject = ['tools'];\nexport function apply(ctx) {}".to_owned(), false),
+        ] {
+            fs::write(dir.join(file), body).unwrap();
+            let bridge = NodeJsBridge::default();
+            let spec = JsPluginSpec::new(file, format!("./{file}")).with_base_url(dir.to_string_lossy().into_owned());
+            let mut scope = EvalScope::new();
+            scope.service_names.push("tools".into());
+            let activation = bridge.activate_plugin(&spec, &scope).await.unwrap();
+            assert_eq!(lazy_snapshot_of(&activation).is_some(), qualifies, "{file}: {:?}", activation.other_effects);
+            bridge.shutdown().await.unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn an_inert_row_mounts_without_importing_its_module() {
+        let dir = temp_dir("inert-row");
+        fs::write(dir.join("throws.mjs"), "throw new Error('imported');\n").unwrap();
+        let mut runtime = Runtime::new();
+        runtime
+            .mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default())))
+            .await
+            .unwrap();
+        let base_url = dir.to_string_lossy().into_owned();
+        let metadata = JsPluginMetadata {
+            specifier: "./throws.mjs".into(),
+            resolved_name: "throws".into(),
+            declared_inject: Vec::new(),
+            has_default_export: false,
+        };
+        let row = || JsPluginSpec::new("throws", "./throws.mjs").with_base_url(base_url.clone());
+        runtime
+            .mount(&JsBridgePlugin::new(row()).with_metadata(metadata.clone()).with_inert(true))
+            .await
+            .unwrap();
+        assert!(runtime.mount(&JsBridgePlugin::new(row()).with_metadata(metadata)).await.is_err());
+    }
+
     #[tokio::test]
     async fn js_inject_waits_for_worker_service_instead_of_native_name_placeholder() {
         let dir = temp_dir("late-inject");
@@ -1955,6 +3049,14 @@ export function apply(ctx, config) {
     metaHasFiber: Boolean(named.meta?.fiber),
     hasLevel: Object.prototype.hasOwnProperty.call(named, 'level'),
   };
+  // A plugin that wraps its Context binds every function it reads.
+  const bound = ctx.logger.bind(ctx);
+  facts.bound = ['error', 'info', 'warn', 'debug', 'exporter'].map((name) => typeof bound[name]);
+  const heard = [];
+  const stopHearing = bound.exporter({ export: (message) => { heard.push([message.name, message.type, message.args.map(String)]); } });
+  bound.info('through a bound logger');
+  stopHearing();
+  facts.heard = heard;
 
   named.debug('manual-debug');
   ctx.logger('other').debug('hidden-debug');
@@ -2013,6 +3115,8 @@ export default class LoggerClassProbe {
               "metaType": "object",
               "metaHasFiber": true,
               "hasLevel": true,
+              "bound": ["function", "function", "function", "function", "function"],
+              "heard": [["deep-logger-probe", "info", ["through a bound logger"]]],
             })
         );
         let leveled = report["leveled"].as_array().unwrap();
@@ -2322,6 +3426,7 @@ export function apply(ctx) {
                     peer: None,
                     remote_addr: None,
                     local_addr: None,
+                    stream_id: None,
                 },
             )
             .await
@@ -2354,6 +3459,7 @@ export function apply(ctx) {
                     peer: None,
                     remote_addr: None,
                     local_addr: None,
+                    stream_id: None,
                 },
             )
             .await
@@ -2369,6 +3475,52 @@ export function apply(ctx) {
 
         bridge.shutdown().await.unwrap();
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// One login keeps one Peer object: plugins compare it between requests
+    /// and wait for its signal.
+    #[tokio::test]
+    async fn a_login_keeps_its_peer_from_request_to_request() {
+        let dir = temp_dir("web-peer");
+        fs::write(
+            dir.join("peer.mjs"),
+            r#"
+export const inject = ['webServer'];
+export function apply(ctx) {
+  const seen = []; let gone = 0;
+  ctx.webServer.register({
+    kind: 'exact', path: '/peer', auth: 'required',
+    handler(req, res, peer) {
+      if (!seen.includes(peer)) { seen.push(peer); peer.signal.addEventListener('abort', () => { gone += 1; }); }
+      res.end(JSON.stringify([seen.indexOf(peer), peer.principal?.kind, peer.interactions, peer.signal.aborted, gone]));
+    },
+  });
+}
+"#,
+        )
+        .unwrap();
+        let bridge = NodeJsBridge::default();
+        let spec = JsPluginSpec::new("peer", "./peer.mjs").with_base_url(dir.to_string_lossy().into_owned());
+        let activation = bridge.activate_plugin(&spec, &EvalScope::new().with_service("webServer", json!({}))).await.unwrap();
+        for (id, signal_aborted, answer) in [
+            ("one", false, json!([0, "owner", "answer", false, 0])),
+            ("two", false, json!([1, "owner", "answer", false, 0])),
+            ("one", false, json!([0, "owner", "answer", false, 0])),
+            ("one", true, json!([0, "owner", "answer", true, 1])),
+            ("one", false, json!([2, "owner", "answer", false, 1])),
+        ] {
+            let request = JsWebRouteRequest {
+                method: "GET".into(),
+                url: "/peer".into(),
+                peer: Some(JsWebPeer { id: id.into(), signal_aborted, principal_kind: Some("owner".into()) }),
+                ..Default::default()
+            };
+            let response = bridge.invoke_web_route(&activation.web_route_captures[0].callback_id, request).await.unwrap();
+            let body = base64::engine::general_purpose::STANDARD.decode(response.body_base64.unwrap()).unwrap();
+            assert_eq!(serde_json::from_slice::<Value>(&body).unwrap(), answer, "{id} aborted {signal_aborted}");
+        }
+        bridge.shutdown().await.unwrap();
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -2508,6 +3660,177 @@ export default class DemoService {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    /// A plugin may wait for the app's plain values while it runs, as for a service.
+    #[tokio::test]
+    async fn a_running_plugin_can_wait_for_the_startup_values() {
+        let dir = temp_dir("startup-values");
+        fs::write(
+            dir.join("waits.mjs"),
+            r#"
+export const name = 'waits';
+export async function apply(ctx) {
+  const seen = [];
+  const soon = (scope, names) => Promise.race([
+    scope.inject(names, (inner) => { seen.push(names.map((name) => inner[name])); }),
+    new Promise((resolve) => setTimeout(resolve, 2000)),
+  ]);
+  void ctx.inject(['notThere'], () => { seen.push('notThere'); });
+  await soon(ctx, ['webStartup', 'profileContext']);
+  let own;
+  await ctx.plugin({ name: 'child', apply(child) { own = soon(child, ['webStartup']); } });
+  await own;
+  ctx.provide('seen', seen);
+}
+"#,
+        )
+        .unwrap();
+        struct Values;
+        #[async_trait]
+        impl Plugin for Values {
+            fn name(&self) -> &'static str {
+                "values"
+            }
+            async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+                ctx.provide("webStartup", Arc::new(JsServiceValue(json!({ "trustedHosts": ["app.test"] }))))?;
+                ctx.provide("profileContext", Arc::new(JsServiceValue(json!({ "name": "desktop" }))))?;
+                Ok(())
+            }
+        }
+        let mut runtime = Runtime::new();
+        runtime.mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default()))).await.unwrap();
+        runtime.mount(&Values).await.unwrap();
+        let spec = JsPluginSpec::new("waits", "./waits.mjs").with_base_url(dir.to_string_lossy().into_owned());
+        runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
+        assert_eq!(
+            runtime.get_str::<JsServiceValue>("seen").unwrap().0,
+            json!([[{ "trustedHosts": ["app.test"] }, { "name": "desktop" }], [{ "trustedHosts": ["app.test"] }]])
+        );
+        runtime.shutdown().await;
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A plugin that connects other plugins makes, changes and removes their
+    /// entries while it runs.
+    #[tokio::test]
+    async fn a_plugin_starts_changes_and_removes_another_plugin() {
+        let dir = temp_dir("created-entries");
+        fs::write(
+            dir.join("made.mjs"),
+            r#"
+export const name = 'made';
+export function apply(ctx, config) {
+  if (config.port === 0) throw new Error('no port');
+  globalThis.told.push(['on', config.port]);
+  ctx.on('dispose', () => { globalThis.told.push(['off', config.port]); });
+}
+"#,
+        )
+        .unwrap();
+        fs::write(
+            dir.join("maker.mjs"),
+            r#"
+export const name = 'maker';
+export const inject = ['loader'];
+export async function apply(ctx) {
+  const told = globalThis.told = [];
+  const known = (id) => { try { return ctx.loader.resolve(id).id; } catch (error) { return error.message; } };
+  told.push(known('one'));
+  told.push(await ctx.loader.create({ id: 'one', name: './made.mjs', config: { port: 1 } }));
+  await ctx.loader.resolve('one').fiber.await();
+  told.push(ctx.loader.locate(ctx.loader.resolve('one').fiber), [...ctx.loader.entries()].some((entry) => entry.id === 'one'));
+  await ctx.loader.update('one', { config: { port: 2 } });
+  await ctx.loader.update('one', { config: { port: 2 } });
+  told.push(await ctx.loader.update('one', { config: { port: 0 } }).catch((error) => error.message));
+  await ctx.loader.update('one', { config: { port: 3 } });
+  await ctx.loader.update('one', { disabled: true });
+  told.push(ctx.loader.resolve('one').disabled);
+  await ctx.loader.update('one', { disabled: false });
+  await ctx.loader.resolve('one').fiber.await();
+  await ctx.loader.remove('one');
+  told.push(known('one'));
+  const lost = await ctx.loader.create({ name: './missing.mjs' });
+  told.push(typeof lost, ctx.loader.resolve(lost).fiber === undefined);
+  ctx.provide('told', told);
+}
+"#,
+        )
+        .unwrap();
+        struct Rows;
+        #[async_trait]
+        impl Plugin for Rows {
+            fn name(&self) -> &'static str {
+                "rows"
+            }
+            async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+                ctx.provide("loader", Arc::new(JsServiceValue(json!({ "entries": [] }))))?;
+                Ok(())
+            }
+        }
+        let mut runtime = Runtime::new();
+        runtime.mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default()))).await.unwrap();
+        runtime.mount(&Rows).await.unwrap();
+        let spec = JsPluginSpec::new("maker", "./maker.mjs").with_base_url(dir.to_string_lossy().into_owned());
+        runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
+        assert_eq!(
+            runtime.get_str::<JsServiceValue>("told").unwrap().0,
+            json!([
+                "cannot resolve entry one", ["on", 1], "one", "one", true, ["off", 1], ["on", 2], ["off", 2], "no port",
+                ["on", 3], ["off", 3], true, ["on", 3], ["off", 3], "cannot resolve entry one", "string", true
+            ])
+        );
+        runtime.shutdown().await;
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// dsh-acp-resume restarts the part with its tools when its settings change.
+    #[tokio::test]
+    async fn a_plugin_restarts_a_plugin_of_its_own() {
+        let dir = temp_dir("restarted-child");
+        fs::write(
+            dir.join("owner.mjs"),
+            r#"
+export const name = 'owner';
+export async function apply(ctx) {
+  const told = [];
+  const part = ctx.plugin((inner, config) => {
+    if (config.port === 0) throw new Error('no port');
+    told.push(['on', config.port]);
+    inner.effect(() => () => told.push(['off', config.port]));
+  }, { port: 1 });
+  await part;
+  const first = part.uid;
+  await part.restart();
+  told.push(part.uid !== first, part.state);
+  await part.update({ port: 2 });
+  await part.restart();
+  told.push(part.config.port);
+  told.push(await part.update({ port: 0 }).catch((error) => error.message));
+  told.push(await part.restart().catch((error) => error.code));
+  const last = ctx.plugin((inner) => { inner.effect(() => () => told.push('ended')); });
+  await last;
+  await last.restart();
+  await last.dispose();
+  told.push(last.uid, await last.restart().catch((error) => error.code));
+  ctx.provide('told', told);
+}
+"#,
+        )
+        .unwrap();
+        let mut runtime = Runtime::new();
+        runtime.mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default()))).await.unwrap();
+        let spec = JsPluginSpec::new("owner", "./owner.mjs").with_base_url(dir.to_string_lossy().into_owned());
+        runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
+        assert_eq!(
+            runtime.get_str::<JsServiceValue>("told").unwrap().0,
+            json!([
+                ["on", 1], ["off", 1], ["on", 1], true, 2, ["off", 1], ["on", 2], ["off", 2], ["on", 2], 2,
+                ["off", 2], "no port", "INACTIVE_EFFECT", "ended", "ended", null, "INACTIVE_EFFECT"
+            ])
+        );
+        runtime.shutdown().await;
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[tokio::test]
     async fn js_plugin_context_exposes_scoping_reflection_registry_and_internal_hooks() {
         let dir = temp_dir("ctx-api-surface");
@@ -2521,7 +3844,7 @@ async function auditPlugin(ctx) {
   const extended = ctx.extend({ marker: 'owned' });
   out.extendOwn = extended.marker;
   out.extendInherited = typeof extended.provide;
-  out.parentMarker = ctx.marker ?? null;
+  out.parentMarker = ctx.get('marker') ?? null;
 
   ctx.provide('isolatedService', 'parent');
   const isolateMap = ctx[Symbol.for('cordis.isolate')];
@@ -2549,6 +3872,12 @@ async function auditPlugin(ctx) {
   out.mixin = `${ctx.echo()}:${ctx.field}`;
   out.reflectSurface = ['get', 'set', 'provide', 'accessor', 'mixin', 'notify', 'trace', 'bind']
     .map((key) => typeof ctx.reflect[key]).join(',');
+
+  const impl = ctx.reflect._getImpl('isolatedService');
+  const inherited = extended.reflect._getImpl('isolatedService');
+  const child = isolated.reflect._getImpl('isolatedService');
+  out.impl = [impl.value, impl === inherited, impl.ctx.fiber === ctx.fiber, child.value, child === impl,
+    ctx.reflect._getImpl('nobodyProvidesThis') === undefined].join(',');
 
   out.registrySurface = ['resolve', 'get', 'has', 'delete', 'keys', 'values', 'entries', 'forEach', 'inject', 'plugin']
     .map((key) => typeof ctx.registry[key]).join(',');
@@ -2602,6 +3931,7 @@ export default auditPlugin;
                 "accessor": "changed",
                 "mixin": "mixed:value",
                 "reflectSurface": "function,function,function,function,function,function,function,function",
+                "impl": "parent,true,true,child,false,true",
                 "registrySurface": "function,function,function,function,function,function,function,function,function,function",
                 "registryHasSelf": true,
                 "registrySize": 1,
@@ -2734,6 +4064,7 @@ export function apply(ctx) {
                     peer: None,
                     remote_addr: None,
                     local_addr: None,
+                    stream_id: None,
                 },
             )
             .await
@@ -2873,5 +4204,280 @@ export function apply(ctx) {
 
         runtime.shutdown().await;
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn legacy_plugins_look_up_sessions_through_the_bridge() {
+        let dir = temp_dir("sessions-view");
+        std::fs::write(
+            dir.join("sessions.mjs"),
+            r#"
+export const name = 'sessions-fixture';
+export const inject = ['sessions'];
+export function apply(ctx) {
+  const sessions = ctx.get('sessions');
+  if (typeof sessions.get !== 'function' || typeof sessions.list !== 'function') {
+    throw new Error('sessions view lacks get/list');
+  }
+  if (sessions.get('unknown-session') !== undefined) throw new Error('unknown Session resolved');
+  if (!Array.isArray(sessions.list())) throw new Error('list is not an array');
+}
+"#,
+        )
+        .unwrap();
+
+        struct Sessions;
+        #[async_trait]
+        impl Plugin for Sessions {
+            fn name(&self) -> &'static str {
+                "sessions"
+            }
+            async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+                ctx.provide("sessions", Arc::new(0_u8))?;
+                Ok(())
+            }
+        }
+
+        let mut runtime = Runtime::new();
+        runtime
+            .mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default())))
+            .await
+            .unwrap();
+        runtime.mount(&Sessions).await.unwrap();
+        runtime
+            .mount(&JsBridgePlugin::new(
+                JsPluginSpec::new("sessions-fixture", "./sessions.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+            ))
+            .await
+            .unwrap();
+    }
+
+    /// A preset may come while the plugin starts or later, and goes when the
+    /// plugin gives it up or ends.
+    #[tokio::test]
+    async fn agent_presets_register_reaches_the_native_mirror() {
+        let dir = temp_dir("agent-presets");
+        std::fs::write(
+            dir.join("presets.mjs"),
+            r#"
+export const name = 'preset-fixture';
+export const inject = ['agentPresets'];
+export async function apply(ctx) {
+  const preset = (id) => ctx.agentPresets.register({ id, plugins: [] });
+  const giveUp = await preset('unwanted');
+  await giveUp();
+  const early = await preset('early');
+  new Promise((resolve) => { globalThis.go = resolve; }).then(async () => {
+    const late = await preset('late');
+    const refused = await preset('late').catch((error) => error.message);
+    await early();
+    await late();
+    await preset('late');
+    globalThis.refused = refused;
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        #[derive(Default)]
+        struct Recording(Arc<std::sync::Mutex<Vec<String>>>);
+        #[async_trait]
+        impl JsAgentPresetMirror for Recording {
+            async fn mirror_preset(&self, ctx: &Context, definition: &Value) -> anyhow::Result<()> {
+                let id = definition["id"].as_str().unwrap().to_owned();
+                {
+                    let mut log = self.0.lock().unwrap();
+                    let last = log.iter().rfind(|entry| entry[1..] == id);
+                    anyhow::ensure!(last.is_none_or(|entry| entry.starts_with('-')), "Duplicate agent preset: {id}");
+                    log.push(format!("+{id}"));
+                }
+                let log = self.0.clone();
+                ctx.effect(move || async move { log.lock().unwrap().push(format!("-{id}")) })?;
+                Ok(())
+            }
+        }
+        struct Registry(Arc<Recording>);
+        #[async_trait]
+        impl Plugin for Registry {
+            fn name(&self) -> &'static str {
+                "agent-presets"
+            }
+            async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+                ctx.provide("agentPresets", Arc::new(0_u8))?;
+                ctx.provide(
+                    JS_AGENT_PRESET_MIRROR_SERVICE_KEY,
+                    Arc::new(JsAgentPresetMirrorService(self.0.clone())),
+                )?;
+                Ok(())
+            }
+        }
+
+        let recording = Arc::new(Recording::default());
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime.mount(&JsBridgeProvider::new(bridge.clone())).await.unwrap();
+        runtime.mount(&Registry(recording.clone())).await.unwrap();
+        runtime
+            .mount(&JsBridgePlugin::new(
+                JsPluginSpec::new("preset-fixture", "./presets.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(*recording.0.lock().unwrap(), ["+early"]);
+
+        let read = |text: &'static str| {
+            let bridge = bridge.clone();
+            async move { bridge.eval_expression(text, &EvalScope::default()).await.unwrap().into_json() }
+        };
+        read("(globalThis.go(), 1)").await;
+        let refused = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            loop {
+                match read("globalThis.refused ?? null").await {
+                    Value::Null => tokio::time::sleep(std::time::Duration::from_millis(10)).await,
+                    refused => break refused,
+                }
+            }
+        })
+        .await
+        .expect("late presets");
+        assert_eq!(refused, json!("Duplicate agent preset: late"));
+        assert_eq!(*recording.0.lock().unwrap(), ["+early", "+late", "-early", "-late", "+late"]);
+        runtime.shutdown().await;
+        assert_eq!(recording.0.lock().unwrap().last().unwrap(), "-late", "the row ended");
+    }
+
+    /// dsh-compaction-weave puts its engine into the presets from here, and
+    /// dsh-codex-subscription another provider into the subagent tool.
+    #[tokio::test]
+    async fn a_plugin_changes_the_settings_of_rows() {
+        let dir = std::env::temp_dir().join(format!("dsh-row-config-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("changes.mjs"),
+            r#"
+export const Config = { '~standard': { validate: (value) => value.wrong
+  ? { issues: [{ message: 'wrong is not allowed' }] }
+  : { value: { size: 1, ...value } } } };
+globalThis.seen = [];
+export function apply(ctx, config) {
+  globalThis.seen.push(['apply', config]);
+  ctx.on('internal/config', (fiber, next) => {
+    const config = next();
+    if (fiber.entry.options.name === 'broken') throw new Error('not this one');
+    if (fiber === ctx.fiber) globalThis.seen.push(['raw', config]);
+    if (config?.plugins) return { ...config, plugins: config.plugins.map((row) => ({ ...row, name: 'mine' })) };
+    if (fiber.entry.options.id === 'tool') config.provider = 'mine';
+    return config;
+  }, { global: true });
+  ctx.on('internal/config', (fiber, next) => {
+    const config = next();
+    if (fiber === ctx.fiber) globalThis.seen.push(['checked', config]);
+    return config;
+  }, { prepend: true });
+  ctx.fiber.resolveConfig({ name: 'x' });
+  try { ctx.fiber.resolveConfig({ wrong: true }); } catch (error) { globalThis.seen.push(error.message); }
+}
+"#,
+        )
+        .unwrap();
+        let bridge = Arc::new(NodeJsBridge::default());
+        let script = json!({ "__jsExpr": "false" });
+        let tool = json!({ "provider": "spawn", "off": script });
+        assert_eq!(bridge.resolve_row_config("tool", "app", &tool).await, Ok(None), "no worker runs");
+        let mut runtime = Runtime::new();
+        runtime.mount(&JsBridgeProvider::new(bridge.clone())).await.unwrap();
+        let plugin = JsPluginSpec::new("changes", "./changes.mjs").with_base_url(dir.to_string_lossy().into_owned()).with_config(json!({ "a": 2 }));
+        runtime.mount(&JsBridgePlugin::new(plugin)).await.unwrap();
+        assert_eq!(bridge.resolve_row_config("tool", "app", &tool).await, Ok(Some(json!({ "provider": "mine", "off": script }))));
+        assert_eq!(bridge.resolve_row_config("other", "app", &tool).await, Ok(None));
+        assert_eq!(bridge.resolve_row_config("other", "broken", &tool).await, Err("not this one".to_owned()));
+        let preset = json!({ "id": "standard", "plugins": [{ "name": "first", "disabled": script }] });
+        let changed = json!({ "id": "standard", "plugins": [{ "name": "mine", "disabled": script }] });
+        assert_eq!(bridge.rewrite_preset(&preset).await, Ok(Some(changed)));
+        let seen = bridge.eval_expression("globalThis.seen", &EvalScope::default()).await.unwrap().into_json();
+        assert_eq!(seen[0], json!(["apply", { "size": 1, "a": 2 }]));
+        assert_eq!(seen[1], json!(["raw", { "name": "x" }]));
+        assert_eq!(seen[2], json!(["checked", { "size": 1, "name": "x" }]));
+        assert_eq!(seen[4], json!("invalid config for ./changes.mjs: wrong is not allowed"));
+        runtime.shutdown().await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// dsh-context-compression-improved adds its rows to each preset the app
+    /// registers, from a `register` it puts in place of the service's own.
+    #[tokio::test]
+    async fn a_plugin_changes_the_presets_of_the_app() {
+        let dir = std::env::temp_dir().join(format!("dsh-preset-rewrite-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("wraps.mjs"),
+            r#"
+export const inject = ['agentPresets'];
+export function apply(ctx) {
+  const service = ctx.agentPresets[Symbol.for('cordis.original')] ?? ctx.agentPresets;
+  const original = ctx.agentPresets.register;
+  const wrapped = async (definition) => {
+    if (definition.id === 'secret') return () => {};
+    if (definition.id === 'broken') throw new Error('not this one');
+    definition.plugins.push({ name: 'of-the-plugin' });
+    return await Reflect.apply(original, service, [definition]);
+  };
+  Object.defineProperty(service, 'register', { configurable: true, writable: true, value: wrapped });
+  globalThis.sees = ctx.agentPresets.register !== original;
+  ctx.effect(() => () => Reflect.deleteProperty(service, 'register'));
+}
+"#,
+        )
+        .unwrap();
+
+        struct Presets;
+        #[async_trait]
+        impl Plugin for Presets {
+            fn name(&self) -> &'static str {
+                "agent-presets"
+            }
+            async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+                Ok(ctx.provide("agentPresets", Arc::new(0_u8))?)
+            }
+        }
+
+        let bridge = Arc::new(NodeJsBridge::default());
+        let preset = |id: &str| json!({ "id": id, "plugins": [{ "name": "first", "disabled": { "__jsExpr": "false" } }] });
+        assert_eq!(bridge.rewrite_preset(&preset("standard")).await, Ok(None), "no worker runs");
+        let mut runtime = Runtime::new();
+        runtime.mount(&JsBridgeProvider::new(bridge.clone())).await.unwrap();
+        runtime.mount(&Presets).await.unwrap();
+        let plugin = JsPluginSpec::new("wraps", "./wraps.mjs").with_base_url(dir.to_string_lossy().into_owned());
+        runtime.mount(&JsBridgePlugin::new(plugin)).await.unwrap();
+        let mut changed = preset("standard");
+        changed["plugins"].as_array_mut().unwrap().push(json!({ "name": "of-the-plugin" }));
+        assert_eq!(bridge.rewrite_preset(&preset("standard")).await, Ok(Some(changed)));
+        assert_eq!(bridge.rewrite_preset(&preset("secret")).await, Ok(Some(Value::Null)));
+        assert_eq!(bridge.rewrite_preset(&preset("broken")).await, Err("not this one".to_owned()));
+        let sees = bridge.eval_expression("globalThis.sees", &EvalScope::default()).await.unwrap();
+        assert_eq!(sees.into_json(), json!(true), "the plugin reads the member it replaced");
+        runtime.shutdown().await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Plugins resolve the host's packages and find its command line from the
+    /// program that runs them.
+    #[tokio::test]
+    async fn the_worker_names_the_hosts_program() {
+        let entry = "/app/node_modules/@deepseek-ai/dsh-desktop-host/lib/index.js";
+        let program = node_worker::HostProgram {
+            arguments: vec![entry.into(), "/app".into(), "/profiles/desktop".into()],
+            resources: Some("/app".into()),
+        };
+        let bridge = NodeJsBridge::new(node_worker::NodeJsBridgeConfig { host_program: Some(program), ..Default::default() });
+        let seen = bridge
+            .eval_expression("[...process.argv.slice(1), process.resourcesPath, process.env.DSH_BRIDGE_HOST_PROGRAM ?? null]", &EvalScope::default())
+            .await
+            .unwrap();
+        assert_eq!(seen.into_json(), json!([entry, "/app", "/profiles/desktop", "/app", null]));
+        bridge.shutdown().await.unwrap();
     }
 }

@@ -8,6 +8,16 @@
 //! cards (Subagent, Web search, Agent loop, Shell) read `settings/describe`
 //! and write `settings/mutate` themselves.
 
+#[path = "cot_translation/settings.rs"]
+mod translation;
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+mod cast;
+mod forge;
+mod inspector;
+mod scroll_places;
+mod timeline;
+
+use super::connector_accounts::{Accounts, Target as AccountTarget};
 use std::collections::{BTreeSet, HashMap};
 use std::future::Future;
 use std::pin::Pin;
@@ -17,12 +27,13 @@ use std::time::Duration;
 
 use dsh_client_ui_plugin_manager::units::{
     u151a::{
-        Dispatch, PageGesture, PageInput, SlotContent, page_model::toast_hold_ms,
-        render_plugin_manager_page,
+        Dispatch, PageGesture, PageInput, SlotContent, item_enable_switch,
+        page_model::toast_hold_ms, render_plugin_manager_page,
     },
+    u151b::logic::{EnableGuidance, enable_guidance},
     u153a::{
         config_ledger::{ConfigLedger, OfficialItem},
-        detail::DetailKey,
+        detail::{DetailFailure, DetailKey},
         view::RefreshToast,
     },
     u153b::{
@@ -30,8 +41,10 @@ use dsh_client_ui_plugin_manager::units::{
         manager::Manager,
         navigation::{Navigation, Origin, View},
         presentation::{notice_text, translate},
-        protocol::{Availability, FiberPhase, RequestId, TransportError},
-        state::{ConfirmedSpec, Notice, NoticeKind, RegistryChoice},
+        protocol::{Availability, EntryId, FiberPhase, RequestId, TransportError, UpdateKind},
+        state::{
+            ConfirmedSpec, Notice, NoticeKind, PackageView, RegistryChoice, row_key,
+        },
         wire,
     },
     u153c::{slots::Tab, versions::Disclosure},
@@ -45,21 +58,36 @@ use dsh_client_ui_settings_shell::units::u159b as shell_card;
 use dsh_client_ui_settings_subagent::units::u159b as subagent_card;
 use dsh_client_ui_settings_web_search::units::u160c as web_search_card;
 use dsh_ui_prelude::{
-    ActiveTheme, Locale,
+    ActiveTheme, Elevation, Locale,
     composer::{ComposerInput, ComposerInputEvent, Draft},
     gpui::{
-        AnyElement, App, AsyncApp, Context, Entity, Render, Rgba, Subscription, WeakEntity, Window,
-        prelude::*,
+        AnyElement, App, AsyncApp, Context, Entity, Render, Rgba, SharedString, Subscription,
+        WeakEntity, Window, prelude::*,
     },
     icon,
     metrics::radius,
     px,
+    scrollbar::Scrollbar,
 };
 use serde_json::{Value, json};
 
+use dsh_client_ui_agent_preset::units::u154a::{
+    AgentPresetCopy, AgentPresetOption, AgentPresetSettingsState, RosterStatus,
+    create_plugin_menu_item,
+};
+
+use super::plugin_bridge::PluginsTarget;
 use super::plugin_document::PluginDocument;
+use super::shared_preferences;
 use super::plugin_market::{MarketProbe, MarketRemote, MarketView, locale_seams};
 use crate::transport;
+
+fn native_compatibility_key(name: &str, installed: bool, enabled: bool) -> Option<&'static str> {
+    match (name, installed, enabled) {
+        ("dsh-status-rotator", true, true) => Some("nativeWebComposerRequired"),
+        _ => None,
+    }
+}
 
 /// A failed Host call; the browser transport reports only a message.
 struct HostRpcError {
@@ -89,9 +117,15 @@ fn settings_mutate_args(ns: &str, ops: Value, expected_revision: Option<u64>) ->
     args
 }
 
+/// Object args matching the oracle positional projection of
+/// `pluginManager.setPluginEnabled(id, enabled)`.
+fn set_plugin_enabled_args(id: &str, enabled: bool) -> Value {
+    json!({ "id": id, "enabled": enabled })
+}
+
 /// Browser clock in milliseconds; `std::time` has no clock on wasm32.
 fn clock_ms() -> f64 {
-    js_sys::Date::now()
+    crate::platform::date_now()
 }
 
 fn now_ms() -> u64 {
@@ -148,15 +182,8 @@ async fn settle_settings_write(
     }
 }
 
-/// Browser storage key of the remembered install registry.
-const REGISTRY_KEY: &str = "dsh.pluginManager.registry";
-
-fn storage() -> Option<web_sys::Storage> {
-    web_sys::window()?.local_storage().ok()?
-}
-
 fn read_registry_choice() -> Option<RegistryChoice> {
-    let value = storage()?.get_item(REGISTRY_KEY).ok()??;
+    let value = shared_preferences::get(shared_preferences::PLUGIN_REGISTRY)?;
     let value = serde_json::from_str::<Value>(&value).ok()?;
     match value.get("kind").and_then(Value::as_str) {
         Some("offered") => Some(RegistryChoice::Offered(
@@ -180,12 +207,11 @@ fn read_registry_choice() -> Option<RegistryChoice> {
 }
 
 fn write_registry_choice(choice: &RegistryChoice) {
-    let Some(storage) = storage() else { return };
     let value = match choice {
         RegistryChoice::Offered(registry) => json!({ "kind": "offered", "registry": registry }),
         RegistryChoice::Custom(url) => json!({ "kind": "custom", "url": url }),
     };
-    let _ = storage.set_item(REGISTRY_KEY, &value.to_string());
+    shared_preferences::set(shared_preferences::PLUGIN_REGISTRY, value.to_string());
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -264,8 +290,20 @@ impl SettingsInputSeat {
         border: Rgba,
         fill: Rgba,
         ink: Rgba,
+        window: &Window,
         cx: &mut App,
     ) -> AnyElement {
+        // The focused field takes the accent border; an invalid one keeps
+        // its error border while focused.
+        let focused = writable
+            && self.inputs.get(id).is_some_and(|editor| {
+                gpui::Focusable::focus_handle(editor.read(cx), cx).is_focused(window)
+            });
+        let border = if focused && !invalid {
+            cx.theme().palette.alias_state_business_primary
+        } else {
+            border
+        };
         let content: AnyElement = if writable {
             let Some(editor) = self.inputs.get(id) else {
                 return dsh_ui_prelude::div().into_any_element();
@@ -311,7 +349,7 @@ impl agent_loop_card::Input for SettingsInputSeat {
         &self,
         spec: agent_loop_card::InputSpec<'_>,
         _dispatch: &agent_loop_card::Dispatch,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
         self.render_native(
@@ -319,15 +357,17 @@ impl agent_loop_card::Input for SettingsInputSeat {
             spec.text,
             spec.writable,
             spec.invalid,
-            spec.height,
+            // SettingsValueField's shared geometry, as for the subagent seat.
+            36.0,
             spec.padding_x,
             spec.radius,
             spec.font_size,
             spec.line_height,
-            spec.border_width,
+            1.0,
             spec.border,
             spec.fill,
             spec.ink,
+            window,
             cx,
         )
     }
@@ -338,7 +378,7 @@ impl shell_card::Input for SettingsInputSeat {
         &self,
         spec: shell_card::InputSpec<'_>,
         _dispatch: &shell_card::Dispatch,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
         self.render_native(
@@ -346,15 +386,17 @@ impl shell_card::Input for SettingsInputSeat {
             spec.text,
             spec.writable,
             spec.invalid,
-            spec.height,
+            // SettingsValueField's shared geometry, as for the subagent seat.
+            36.0,
             spec.padding_x,
             spec.radius,
             spec.font_size,
             spec.line_height,
-            spec.border_width,
+            1.0,
             spec.border,
             spec.fill,
             spec.ink,
+            window,
             cx,
         )
     }
@@ -365,7 +407,7 @@ impl subagent_card::Input for SettingsInputSeat {
         &self,
         spec: subagent_card::InputSpec<'_>,
         _dispatch: &subagent_card::Dispatch,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
         // SettingsValueField's shared geometry: the oracle's subagent CSS sizes
@@ -375,15 +417,16 @@ impl subagent_card::Input for SettingsInputSeat {
             spec.text,
             spec.writable,
             spec.invalid,
-            34.0,
+            36.0,
             12.0,
             12.0,
             13.0,
             19.5,
-            0.5,
+            1.0,
             spec.border,
             spec.fill,
             spec.ink,
+            window,
             cx,
         )
     }
@@ -394,7 +437,7 @@ impl web_search_card::Input for SettingsInputSeat {
         &self,
         spec: web_search_card::InputSpec<'_>,
         _dispatch: &web_search_card::Dispatch,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
         self.render_native(
@@ -402,15 +445,16 @@ impl web_search_card::Input for SettingsInputSeat {
             spec.text,
             spec.writable,
             spec.invalid,
-            34.0,
+            36.0,
             12.0,
             12.0,
             13.0,
             19.5,
-            0.5,
+            1.0,
             spec.border,
             spec.fill,
             spec.ink,
+            window,
             cx,
         )
     }
@@ -450,22 +494,149 @@ fn object_availability(value: Option<&Value>) -> bool {
 pub enum SurfaceEvent {
     /// The voice-input bundle was enabled or disabled without a restart.
     VoiceBundleApplied(bool),
+    ForgeCommandCopied,
+    /// An account operation started on the page ended, also after the page closed.
+    AccountNotice(super::connector_accounts::Notice),
+    /// Start a Creator draft.
+    CreatePlugin,
+}
+
+/// Detail documents kept decoded at once; each bundle preview is one image.
+const CACHED_DOCUMENTS: usize = 8;
+
+/// One settled detail read.
+enum DocumentRead {
+    /// The bundle's document.
+    Found(PluginDocument),
+    /// The bundle has no document; the page shows no section for it.
+    Absent,
+    /// The Host's read failed; the page shows the reason beside a retry.
+    Failed(DetailFailure),
+}
+
+/// Settled detail reads keyed as the Host reads them, so a revisited page reuses
+/// its document and its decoded previews.
+#[derive(Default)]
+struct DocumentCache {
+    entries: HashMap<DetailKey, DocumentRead>,
+    /// Least recently used first.
+    order: Vec<DetailKey>,
+}
+
+impl DocumentCache {
+    fn contains(&self, key: &DetailKey) -> bool {
+        self.entries.contains_key(key)
+    }
+
+    fn get(&mut self, key: &DetailKey) -> Option<&DocumentRead> {
+        if !self.entries.contains_key(key) {
+            return None;
+        }
+        self.order.retain(|seen| seen != key);
+        self.order.push(key.clone());
+        self.entries.get(key)
+    }
+
+    fn insert(&mut self, key: DetailKey, read: DocumentRead) {
+        self.order.retain(|seen| seen != &key);
+        self.order.push(key.clone());
+        self.entries.insert(key, read);
+        while self.order.len() > CACHED_DOCUMENTS {
+            let evicted = self.order.remove(0);
+            self.entries.remove(&evicted);
+        }
+    }
+
+    fn remove(&mut self, key: &DetailKey) {
+        self.entries.remove(key);
+        self.order.retain(|seen| seen != key);
+    }
+
+    fn clear(&mut self) {
+        self.entries.clear();
+        self.order.clear();
+    }
+}
+
+/// Oracle `DetailDocument` failure state: the localized reason beside a retry.
+fn document_failure(
+    failure: DetailFailure,
+    locale: Locale,
+    retry: Rc<dyn Fn(&mut Window, &mut App)>,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let again = retry.clone();
+    dsh_ui_prelude::div()
+        .flex()
+        .items_center()
+        .gap(px(10.0))
+        .child(
+            dsh_ui_prelude::div()
+                .text_size(px(13.0))
+                .line_height(px(20.0))
+                .text_color(p.alias_state_error_primary)
+                .child(translate(locale.code(), failure.locale_key(), &[])),
+        )
+        .child(
+            dsh_ui_prelude::div()
+                .id(SharedString::from("plugin-detail-document-retry"))
+                .flex_none()
+                .cursor_pointer()
+                .rounded(px(radius::SM))
+                .border(px(0.5))
+                .border_color(p.alias_border_l3)
+                .px(px(10.0))
+                .py(px(4.0))
+                .text_size(px(12.0))
+                .line_height(px(16.0))
+                .text_color(p.alias_label_primary)
+                .child(translate(locale.code(), "retry", &[]))
+                .on_click(move |_, window, cx| again(window, cx)),
+        )
+        .into_any_element()
 }
 
 impl gpui::EventEmitter<SurfaceEvent> for PluginManagerSurface {}
 
+/// Builds the Computer Use activation entry from its dismiss and
+/// open-details actions.
+pub(super) type CuaSetupFactory = Rc<
+    dyn Fn(
+        Rc<dyn Fn(&mut Window, &mut gpui::App)>,
+        Rc<dyn Fn(&mut Window, &mut gpui::App)>,
+        &mut gpui::App,
+    ) -> gpui::AnyView,
+>;
+
 pub struct PluginManagerSurface {
+    translation: translation::Settings,
+    timeline: timeline::Settings,
     voice_card: Option<Entity<super::voice_settings::VoiceSettingsCard>>,
+    read_aloud_card: Option<Entity<super::read_aloud::ReadAloudSettings>>,
+    /// The Computer Use permission panel, set by the Hero that owns its state.
+    pub(super) cua_card: Option<gpui::AnyView>,
+    /// Builds the Computer Use activation entry from the page's dismiss and
+    /// open-details actions; set by the Hero that owns the permission state.
+    pub(super) cua_setup_factory: Option<CuaSetupFactory>,
+    /// The Computer Use activation entry while the page shows it.
+    cua_setup: Option<gpui::AnyView>,
     document_key: Option<DetailKey>,
     document_read: Option<gpui::Task<()>>,
-    document: Option<PluginDocument>,
+    /// Settled detail reads keyed as the Host reads them; a revisited page reuses
+    /// its read, as the source's detail store does.
+    documents: DocumentCache,
     manager: Manager,
     navigation: Navigation,
     ledger: ConfigLedger,
     tabs: Vec<Tab>,
     discover: Option<Entity<MarketView>>,
+    connectors: Option<Entity<super::connectors::Controller>>,
+    pub(super) accounts: Accounts,
     locale: Locale,
     dispatch: Dispatch,
+    forge: forge::Settings,
+    inspector: inspector::Settings,
     settings_writable: bool,
     settings_served: BTreeSet<String>,
     agent_loop: agent_loop_card::Controller,
@@ -491,10 +662,68 @@ pub struct PluginManagerSurface {
     row_filters: HashMap<String, String>,
     version_disclosures: HashMap<String, Disclosure>,
     install_guide_open: bool,
+    /// The package field was created and takes focus on the next frame.
+    install_spec_focus_pending: bool,
     notice_started: Option<(u64, f64)>,
     refresh_toast: RefreshToast,
     activated: Option<String>,
     viewport_width: f32,
+    scroll: gpui::ScrollHandle,
+    scroll_places: scroll_places::ScrollPlaces,
+    scrollbar: Scrollbar,
+    presets: AgentPresetSettingsState,
+}
+
+/// Render one third-party slot surface at its measured content size. A
+/// zero-height entry still reserves one pixel while its runtime decides
+/// whether the owner subject applies to it. Inline seats also use their
+/// measured width; block seats span the detail column.
+fn plugin_slot_surface(
+    id: String,
+    content: Value,
+    fallback_height: f32,
+    inline: bool,
+) -> AnyElement {
+    let measured = super::plugin_bridge::measure(&id);
+    let height = measured.map_or(fallback_height, |(_, height)| height.max(1.0));
+    let width = measured.map_or(120.0, |(width, _)| width.max(1.0));
+    gpui::div()
+        .when(inline, |element| element.w(gpui::px(width)))
+        .when(!inline, |element| element.w_full())
+        .h(gpui::px(height))
+        .flex_shrink_0()
+        .flex()
+        .flex_col()
+        .child(super::plugin_bridge::surface(id, content.to_string()))
+        .into_any_element()
+}
+
+fn plugin_list_surfaces(
+    entries: &[super::plugin_bridge::SlotEntry],
+    slot: &str,
+    subject: &Value,
+    id_prefix: &str,
+    fallback_height: f32,
+) -> Vec<AnyElement> {
+    entries
+        .iter()
+        .filter(|entry| entry.slot == slot)
+        .filter_map(|entry| {
+            let entry_id = entry.id.as_ref()?;
+            let content = json!({
+                "kind": "slot",
+                "slot": slot,
+                "only": entry_id,
+                "owner": { "subject": subject },
+            });
+            Some(plugin_slot_surface(
+                format!("{id_prefix}-{entry_id}"),
+                content,
+                fallback_height,
+                matches!(slot, "plugins.detail.actions" | "plugins.detail.badge"),
+            ))
+        })
+        .collect()
 }
 
 impl PluginManagerSurface {
@@ -519,17 +748,27 @@ impl PluginManagerSurface {
             let _ = entity.update(cx, |surface, cx| surface.gesture(gesture, cx));
         });
         let mut this = Self {
+            translation: translation::Settings::default(),
+            timeline: timeline::Settings::default(),
             voice_card: None,
+            read_aloud_card: None,
+            cua_card: None,
+            cua_setup_factory: None,
+            cua_setup: None,
             document_key: None,
             document_read: None,
-            document: None,
+            documents: DocumentCache::default(),
             manager,
             navigation: Navigation::default(),
             ledger: ConfigLedger::default(),
             tabs: Vec::new(),
             discover: None,
+            connectors: None,
+            accounts: Accounts::default(),
             locale,
             dispatch,
+            forge: forge::Settings::default(),
+            inspector: inspector::Settings::default(),
             settings_writable: false,
             settings_served: BTreeSet::new(),
             agent_loop: agent_loop_card::Controller::default(),
@@ -555,15 +794,30 @@ impl PluginManagerSurface {
             row_filters: HashMap::new(),
             version_disclosures: HashMap::new(),
             install_guide_open: false,
+            install_spec_focus_pending: false,
             notice_started: None,
             refresh_toast: RefreshToast::default(),
             activated: None,
             viewport_width,
+            scroll: Default::default(),
+            scroll_places: Default::default(),
+            scrollbar: Scrollbar::default(),
+            presets: Default::default(),
         };
         let effects = this.manager.act(Action::Load, now_ms());
         this.run_effects(effects, cx);
         this.load_settings_directory(cx);
         this
+    }
+
+    /// Adopt the loaded preset roster, which decides whether Creator is offered.
+    pub(super) fn set_presets(&mut self, options: Vec<AgentPresetOption>, cx: &mut Context<Self>) {
+        self.presets = AgentPresetSettingsState {
+            status: RosterStatus::Ready,
+            options,
+            error: None,
+        };
+        cx.notify();
     }
 
     /// Open the Plugins main list, as the oracle `pluginNavigation.openList`.
@@ -572,10 +826,30 @@ impl PluginManagerSurface {
         cx.notify();
     }
 
+    /// Open the Computer use item on the installed tab, not its package or
+    /// its activation flow. Navigation is independent of the pending notice.
+    pub(super) fn show_computer_use(&mut self, cx: &mut Context<Self>) {
+        self.show_item(super::cua_authorize::ITEM, cx);
+    }
+
+    /// Open one of the app's own items there; without such an item the list shows.
+    fn show_item(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.activated = None;
+        self.navigation = Navigation {
+            view: View::Item { id: id.into() },
+            ..Navigation::default()
+        };
+        cx.notify();
+    }
+
     pub(super) fn show_voice_bundle(&mut self, cx: &mut Context<Self>) {
+        self.show_named_bundle(super::voice_settings::BUNDLE, cx);
+    }
+
+    pub(super) fn show_named_bundle(&mut self, name: &str, cx: &mut Context<Self>) {
         self.navigation = Navigation {
             view: View::Package {
-                name: super::voice_settings::BUNDLE.into(),
+                name: name.into(),
                 origin: Default::default(),
             },
             ..Navigation::default()
@@ -626,6 +900,8 @@ impl PluginManagerSurface {
             .filter_map(|view| view.get("ns").and_then(Value::as_str).map(str::to_owned))
             .collect();
         for ns in [
+            forge::GITHUB, forge::GITLAB, forge::WORKTREE,
+            inspector::NS,
             agent_loop_card::NAMESPACE,
             shell_card::BASH_NS,
             shell_card::PWSH_NS,
@@ -634,6 +910,8 @@ impl PluginManagerSurface {
             web_search_card::WEB_NS,
             web_search_card::WEB_API_NS,
             web_search_card::WEB_SEARCH_NS,
+            translation::NS,
+            timeline::NS,
         ] {
             let view = namespaces
                 .iter()
@@ -662,6 +940,8 @@ impl PluginManagerSurface {
     fn publish_settings_namespace(&mut self, ns: &str, view: Option<&Value>) {
         let writable = self.settings_writable;
         match ns {
+            forge::GITHUB | forge::GITLAB | forge::WORKTREE => self.forge.publish(ns, view),
+            inspector::NS => self.inspector.publish(view),
             agent_loop_card::NAMESPACE => {
                 let snapshot = view.map_or_else(agent_loop_card::Snapshot::default, |view| {
                     let (value, base, user, revision) = namespace_parts(view);
@@ -736,21 +1016,23 @@ impl PluginManagerSurface {
                 let snapshot =
                     view.map_or_else(subagent_card::ModelSelectionSnapshot::default, |view| {
                         let (value, _base, _user, revision) = namespace_parts(view);
+                        let route = |item: &Value| {
+                            let provider = item.get("provider")?.as_str()?;
+                            let model = item.get("model")?.as_str()?;
+                            (!provider.is_empty() && !model.is_empty()).then(|| {
+                                subagent_card::AllowedSubagentModel {
+                                    provider: provider.to_owned(),
+                                    model: model.to_owned(),
+                                }
+                            })
+                        };
+                        let default_model = value.and_then(|v| v.get("defaultModel")).and_then(route);
                         let allowed_models = value
                             .and_then(|value| value.get("allowedModels"))
                             .and_then(Value::as_array)
                             .into_iter()
                             .flatten()
-                            .take(256)
-                            .filter_map(|route| {
-                                Some(subagent_card::AllowedSubagentModel {
-                                    provider: route
-                                        .get("provider")
-                                        .and_then(Value::as_str)?
-                                        .to_owned(),
-                                    model: route.get("model").and_then(Value::as_str)?.to_owned(),
-                                })
-                            })
+                            .filter_map(route)
                             .collect();
                         subagent_card::ModelSelectionSnapshot {
                             availability: if object_availability(value) {
@@ -765,10 +1047,13 @@ impl PluginManagerSurface {
                                 .and_then(Value::as_bool)
                                 .unwrap_or(false),
                             allowed_models,
+                            default_model,
                         }
                     });
                 self.subagent_models.publish_accepted(snapshot);
             }
+            translation::NS => self.translation.publish(view),
+            timeline::NS => self.timeline.publish(view),
             web_search_card::WEB_NS => {
                 let snapshot =
                     view.map_or_else(web_search_card::WebNamespaceSnapshot::default, |view| {
@@ -855,13 +1140,35 @@ impl PluginManagerSurface {
                 self.web_search.publish_legacy(snapshot);
                 if ref_name != self.web_credential_ref {
                     self.web_credential_ref = ref_name;
-                    self.web_credential_read = self.web_credential_read.saturating_add(1);
+                    // Unread: the next pass reads this key. An answer for the
+                    // key before it is told apart by its name.
+                    self.web_credential_read = 0;
+                    self.web_credential_loading = false;
                     self.web_search
                         .publish_credential(web_search_card::CredentialStatus::default());
                 }
             }
             _ => {}
         }
+    }
+
+    /// The Computer Use row (`ui-cua`): its entry, whether it is on, whether a
+    /// change to it is running, and whether the page may change it.
+    fn cua_row(&self) -> Option<(EntryId, bool, bool, bool)> {
+        let snapshot = self.manager.snapshot();
+        snapshot
+            .packages
+            .iter()
+            .flat_map(|pkg| pkg.rows.iter())
+            .find(|row| {
+                row.declared.row_id == super::cua_authorize::ITEM
+                    && row.declared.module_name == super::cua_authorize::ROW_MODULE
+            })
+            .and_then(|row| {
+                let entry = row.declared.entry_id.clone()?;
+                let busy = snapshot.busy.contains(&row_key(&entry));
+                Some((entry, row.enabled, busy, row.read_only_reason.is_none()))
+            })
     }
 
     fn rebuild_official_items(&mut self) {
@@ -880,6 +1187,7 @@ impl PluginManagerSurface {
                 OfficialItem {
                     id: subagent_card::ENTRY_ID.into(),
                     label: label(subagent_card::locales::lookup, "subagentTitle"),
+                    icon: None,
                 },
             ));
         }
@@ -889,6 +1197,7 @@ impl PluginManagerSurface {
                 OfficialItem {
                     id: web_search_card::ENTRY_ID.into(),
                     label: label(web_search_card::locales::lookup, "title"),
+                    icon: None,
                 },
             ));
         }
@@ -898,6 +1207,7 @@ impl PluginManagerSurface {
                 OfficialItem {
                     id: agent_loop_card::NAMESPACE.into(),
                     label: label(agent_loop_card::locales::lookup, "title"),
+                    icon: None,
                 },
             ));
         }
@@ -909,6 +1219,7 @@ impl PluginManagerSurface {
                 OfficialItem {
                     id: shell_card::ENTRY_ID.into(),
                     label: label(shell_card::locales::lookup, "title"),
+                    icon: None,
                 },
             ));
         }
@@ -1022,7 +1333,6 @@ impl PluginManagerSurface {
         }
         let models = self.subagent_models.state();
         if models.available
-            && models.enabled
             && models.catalog_status == subagent_card::CatalogStatus::Idle
             && !self.subagent_catalog_loading
         {
@@ -1149,13 +1459,19 @@ impl PluginManagerSurface {
         self.subagent_catalog_loading = false;
         self.subagent_models.reset_connection();
         let state = self.subagent_models.state();
-        if state.enabled {
+        if state.available {
             self.load_subagent_catalog(cx);
         }
         cx.notify();
     }
 
     pub fn host_event(&mut self, name: &str, args: &Value, cx: &mut Context<Self>) {
+        if name == "connection/reset" {
+            self.restart_forge_hosts(cx);
+        }
+        if matches!(name, "connection/reset" | "plugin-manager/changed") {
+            self.refresh_forge_directory(None, cx);
+        }
         if let Some(view) = &self.discover {
             match name {
                 market_events::PLUGIN_MARKET_CHANGED => view.read(cx).controller.sources_changed(),
@@ -1294,16 +1610,26 @@ impl PluginManagerSurface {
         let routes: Vec<Value> = mutation
             .allowed_models
             .iter()
-            .take(256)
             .map(|route| json!({ "provider": route.provider, "model": route.model }))
             .collect();
-        let ops = json!([
-            { "op": "set", "path": ["enabled"], "value": mutation.enabled },
-            { "op": "set", "path": ["allowedModels"], "value": routes },
-        ]);
+        let mut ops = vec![
+            json!({ "op": "set", "path": ["enabled"], "value": mutation.enabled }),
+            json!({ "op": "set", "path": ["allowedModels"], "value": routes }),
+        ];
+        if let Some(change) = mutation.default_change {
+            ops.push(match change {
+                subagent_card::DefaultModelChange::Unset => json!({
+                    "op": "unset", "path": ["defaultModel"]
+                }),
+                subagent_card::DefaultModelChange::Set(route) => json!({
+                    "op": "set", "path": ["defaultModel"],
+                    "value": { "provider": route.provider, "model": route.model }
+                }),
+            });
+        }
         let args = settings_mutate_args(
             subagent_card::SUBAGENT_MODEL_SELECTION_NS,
-            ops,
+            Value::Array(ops),
             mutation.expected_revision,
         );
         cx.spawn(async move |entity, cx| {
@@ -1439,7 +1765,7 @@ impl PluginManagerSurface {
             }
             if accepted {
                 for (reference, secret) in credentials {
-                    let write = rpc(
+                    let write = transport::call(
                         "credentials/set",
                         json!({ "ref": reference, "value": secret }),
                     )
@@ -1490,6 +1816,21 @@ impl PluginManagerSurface {
     /// feature-isolated: it receives elements, never the cards' controllers.
     fn render_config_slots(&mut self, window: &mut Window, cx: &mut Context<Self>) -> SlotContent {
         let mut slots = SlotContent::default();
+        self.forge_slots(&mut slots, window, cx);
+        self.inspector_slots(&mut slots, window, cx);
+        let dismiss = self.dispatch.clone();
+        let surface = cx.weak_entity();
+        slots.add_actions.push(create_plugin_menu_item(
+            &self.presets,
+            &AgentPresetCopy::new(self.locale),
+            Rc::new(move |window, cx| {
+                dismiss(PageGesture::Manager(Action::CloseAddMenu), window, cx);
+            }),
+            Rc::new(move |_, cx| {
+                let _ = surface.update(cx, |_, cx| cx.emit(SurfaceEvent::CreatePlugin));
+            }),
+            cx,
+        ));
         let input = self.settings_input_seat();
         let locale = self.locale;
         let summary =
@@ -1586,6 +1927,33 @@ impl PluginManagerSurface {
                         ],
                     );
                 }
+                super::cua_authorize::ITEM => {
+                    use super::cua_authorize::locales::{get, keys};
+                    let Some((entry, enabled, busy, writable)) = self.cua_row() else {
+                        continue;
+                    };
+                    slots.item_summaries.insert(
+                        item.id.clone(),
+                        summary(get(locale, keys::COMPUTER_USE_DESCRIPTION)),
+                    );
+                    let surface = entity.clone();
+                    let dispatch: Dispatch = Rc::new(move |gesture, _window, cx| {
+                        let _ = surface.update(cx, |surface, cx| surface.gesture(gesture, cx));
+                    });
+                    slots.item_controls.insert(
+                        item.id.clone(),
+                        vec![item_enable_switch(
+                            &item.id, entry, enabled, busy, writable, dispatch, cx,
+                        )],
+                    );
+                    // The original's page: its preview picture, then the
+                    // permission panel while Computer Use is on.
+                    let mut page = vec![super::cua_authorize::preview(matches!(locale, Locale::Zh))];
+                    if enabled && let Some(card) = &self.cua_card {
+                        page.push(card.clone().into_any_element());
+                    }
+                    slots.item_pages.insert(item.id.clone(), page);
+                }
                 _ => {}
             }
         }
@@ -1601,6 +1969,42 @@ impl PluginManagerSurface {
                 .insert(super::voice_settings::BUNDLE.to_owned());
         } else {
             self.ledger.bundles.remove(super::voice_settings::BUNDLE);
+        }
+        // Computer use is an official item (oracle `plugins.item` id `ui-cua`,
+        // order 50, after every built-in item) while its row is composed.
+        self.ledger
+            .items
+            .retain(|item| item.id != super::cua_authorize::ITEM);
+        if self.cua_card.is_some() && self.cua_row().is_some() {
+            self.ledger.items.push(OfficialItem {
+                id: super::cua_authorize::ITEM.into(),
+                label: super::cua_authorize::locales::get(
+                    self.locale,
+                    super::cua_authorize::locales::keys::COMPUTER_USE,
+                )
+                .into(),
+                icon: Some(cua_icon_source().to_owned()),
+            });
+        }
+        let read_aloud_enabled = self
+            .manager
+            .snapshot()
+            .packages
+            .iter()
+            .any(|pkg| pkg.name == super::read_aloud::BUNDLE && pkg.enabled);
+        if read_aloud_enabled {
+            self.ledger
+                .bundles
+                .insert(super::read_aloud::BUNDLE.to_owned());
+        } else {
+            self.ledger.bundles.remove(super::read_aloud::BUNDLE);
+        }
+        let read_aloud_detail = matches!(&self.navigation.view, View::Package { name, .. }
+            if name == super::read_aloud::BUNDLE);
+        if !read_aloud_enabled || !read_aloud_detail {
+            self.read_aloud_card = None;
+        } else if self.read_aloud_card.is_none() {
+            self.read_aloud_card = super::read_aloud::ReadAloudSettings::open(cx);
         }
         let voice_detail = matches!(&self.navigation.view, View::Package { name, .. }
             if name == super::voice_settings::BUNDLE);
@@ -1622,9 +2026,430 @@ impl PluginManagerSurface {
             self.voice_card =
                 Some(cx.new(|cx| super::voice_settings::VoiceSettingsCard::new(window, cx)));
         }
+        let slot_entries = super::plugin_bridge::catalog_of(&[
+            "plugins.bundle.activation",
+            "plugins.bundle.config",
+            "plugins.detail.actions",
+            "plugins.detail.badge",
+            "plugins.detail.section",
+            "plugins.item",
+            "plugins.row.config",
+        ]);
+        // Row configuration registration alone adds the row's configure affordance;
+        // the surface itself is mounted only when that row's detail paints.
+        for entry in slot_entries
+            .iter()
+            .filter(|entry| entry.slot == "plugins.row.config")
+        {
+            if let Some(key) = &entry.key {
+                self.ledger.rows.insert(key.clone());
+            }
+        }
+
+        let package_ref = |pkg: &dsh_client_ui_plugin_manager::units::u153b::state::PackageView| {
+            json!({
+                "name": pkg.name,
+                "version": pkg.version,
+                "installed": pkg.installed,
+                "availability": match pkg.availability {
+                    Availability::Installation => "installation",
+                    Availability::Profile => "profile",
+                    Availability::Missing => "missing",
+                },
+                "official": pkg.official,
+                "enabled": pkg.enabled,
+                "rows": pkg.rows.iter().map(|row| json!({
+                    "rowId": row.declared.row_id,
+                    "moduleName": row.declared.module_name,
+                    "enabled": row.enabled,
+                })).collect::<Vec<_>>(),
+            })
+        };
+
+        // Third-party detail contributions and configuration surfaces. List
+        // contributions are mounted one at a time through `only` so one
+        // plugin cannot hide or reorder another plugin's entry.
+        match &self.navigation.view {
+            View::Package { name, .. } => {
+                if let Some(pkg) = self
+                    .manager
+                    .snapshot()
+                    .packages
+                    .iter()
+                    .find(|pkg| &pkg.name == name)
+                {
+                    let pkg_ref = package_ref(pkg);
+                    let subject = json!({ "kind": "bundle", "pkg": pkg_ref });
+                    slots.detail_actions.insert(
+                        name.clone(),
+                        plugin_list_surfaces(
+                            &slot_entries,
+                            "plugins.detail.actions",
+                            &subject,
+                            &format!("detail-actions-{name}"),
+                            32.0,
+                        ),
+                    );
+                    slots.detail_badges.insert(
+                        name.clone(),
+                        plugin_list_surfaces(
+                            &slot_entries,
+                            "plugins.detail.badge",
+                            &subject,
+                            &format!("detail-badge-{name}"),
+                            20.0,
+                        ),
+                    );
+                    let sections = slots.detail_sections.entry(name.clone()).or_default();
+                    if let Some(key) = native_compatibility_key(name, pkg.installed, pkg.enabled) {
+                        sections.push(
+                            gpui::div()
+                                .text_color(cx.theme().palette.alias_label_secondary)
+                                .child(translate(locale.code(), key, &[]))
+                                .into_any_element(),
+                        );
+                    }
+                    if pkg.enabled && !pkg.official {
+                        sections.extend(super::full_page::plugin_setting(name, cx));
+                        sections.extend(super::full_page::approval_setting(name, cx));
+                    }
+                    sections.extend(plugin_list_surfaces(
+                        &slot_entries,
+                        "plugins.detail.section",
+                        &subject,
+                        &format!("detail-section-{name}"),
+                        80.0,
+                    ));
+                    if !pkg.official && pkg.availability != Availability::Missing {
+                        let unsupported =
+                            super::plugin_mechanisms::installed(&pkg.name, pkg.version.as_deref());
+                        let unsupported = if super::full_page::gets_original(name) { Vec::new() } else { unsupported };
+                        if !unsupported.is_empty() {
+                            let p = cx.theme().palette;
+                            let tone = p.alias_state_error_primary;
+                            slots.detail_badges.entry(name.clone()).or_default().insert(
+                                0,
+                                dsh_ui_prelude::div()
+                                    .flex()
+                                    .flex_none()
+                                    .items_center()
+                                    .h(px(18.0))
+                                    .px(px(7.0))
+                                    .rounded_full()
+                                    .bg(dsh_ui_prelude::gpui::Hsla::from(tone).opacity(0.1))
+                                    .text_size(px(10.0))
+                                    .line_height(px(10.0))
+                                    .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+                                    .text_color(tone)
+                                    .child(super::plugin_mechanisms::badge(self.locale))
+                                    .into_any_element(),
+                            );
+                            let reasons = unsupported.into_iter().map(|mechanism| {
+                                dsh_ui_prelude::div()
+                                    .text_size(px(12.0))
+                                    .line_height(px(18.0))
+                                    .text_color(tone)
+                                    .whitespace_normal()
+                                    .child(super::plugin_mechanisms::reason(self.locale, mechanism))
+                                    .into_any_element()
+                            });
+                            // Last, so that nothing moves as the setting above turns them on.
+                            slots.detail_sections.entry(name.clone()).or_default().extend(reasons);
+                        }
+                    }
+                }
+                let registered = slot_entries.iter().any(|entry| {
+                    entry.slot == "plugins.bundle.config"
+                        && entry.key.as_deref() == Some(name.as_str())
+                });
+                if registered {
+                    // The detail page shows bundle configs only for ledger bundles.
+                    self.ledger.bundles.insert(name.clone());
+                    let content = json!({
+                        "kind": "slot",
+                        "slot": "plugins.bundle.config",
+                        "key": name,
+                        "owner": { "view": "page" },
+                    });
+                    slots.bundle_configs.insert(
+                        name.clone(),
+                        vec![plugin_slot_surface(
+                            format!("bundle-config-{name}"),
+                            content,
+                            40.0,
+                            false,
+                        )],
+                    );
+                }
+            }
+            View::Row { name, row_id, .. } => {
+                if let Some(pkg) = self
+                    .manager
+                    .snapshot()
+                    .packages
+                    .iter()
+                    .find(|pkg| &pkg.name == name)
+                    && let Some(row) = pkg.rows.iter().find(|row| row.declared.row_id == *row_id)
+                {
+                    let pkg_ref = package_ref(pkg);
+                    let row_ref = json!({
+                        "rowId": row.declared.row_id,
+                        "moduleName": row.declared.module_name,
+                        "enabled": row.enabled,
+                    });
+                    let subject = json!({ "kind": "row", "pkg": pkg_ref, "row": row_ref });
+                    let key = format!("{name}#{row_id}");
+                    let detail_key = format!("row:{key}");
+                    slots.detail_actions.insert(
+                        detail_key.clone(),
+                        plugin_list_surfaces(
+                            &slot_entries,
+                            "plugins.detail.actions",
+                            &subject,
+                            &format!("detail-actions-{key}"),
+                            32.0,
+                        ),
+                    );
+                    slots.detail_badges.insert(
+                        detail_key.clone(),
+                        plugin_list_surfaces(
+                            &slot_entries,
+                            "plugins.detail.badge",
+                            &subject,
+                            &format!("detail-badge-{key}"),
+                            20.0,
+                        ),
+                    );
+                    slots.detail_sections.insert(
+                        detail_key,
+                        plugin_list_surfaces(
+                            &slot_entries,
+                            "plugins.detail.section",
+                            &subject,
+                            &format!("detail-section-{key}"),
+                            80.0,
+                        ),
+                    );
+                    if slot_entries.iter().any(|entry| {
+                        entry.slot == "plugins.row.config"
+                            && entry.key.as_deref() == Some(key.as_str())
+                    }) {
+                        for (view, target) in [("page", true), ("summary", false)] {
+                            let content = json!({
+                                "kind": "slot",
+                                "slot": "plugins.row.config",
+                                "key": key,
+                                "owner": { "view": view },
+                            });
+                            let element = plugin_slot_surface(
+                                format!("row-config-{view}-{key}"),
+                                content,
+                                if view == "page" { 80.0 } else { 20.0 },
+                                false,
+                            );
+                            if target {
+                                slots.row_pages.insert(key.clone(), vec![element]);
+                            } else {
+                                slots.row_summaries.insert(key.clone(), vec![element]);
+                            }
+                        }
+                    }
+                }
+            }
+            View::Item { id } => {
+                let subject = json!({ "kind": "item", "id": id });
+                let detail_key = format!("item:{id}");
+                slots.detail_actions.insert(
+                    detail_key.clone(),
+                    plugin_list_surfaces(
+                        &slot_entries,
+                        "plugins.detail.actions",
+                        &subject,
+                        &format!("detail-actions-item-{id}"),
+                        32.0,
+                    ),
+                );
+                slots.detail_badges.insert(
+                    detail_key.clone(),
+                    plugin_list_surfaces(
+                        &slot_entries,
+                        "plugins.detail.badge",
+                        &subject,
+                        &format!("detail-badge-item-{id}"),
+                        20.0,
+                    ),
+                );
+                slots.detail_sections.insert(
+                    detail_key,
+                    plugin_list_surfaces(
+                        &slot_entries,
+                        "plugins.detail.section",
+                        &subject,
+                        &format!("detail-section-item-{id}"),
+                        80.0,
+                    ),
+                );
+                for entry in slot_entries
+                    .iter()
+                    .filter(|entry| entry.slot == "plugins.item")
+                {
+                    let Some(entry_id) = &entry.id else { continue };
+                    for (view, summary) in [("page", false), ("summary", true)] {
+                        let content = json!({
+                            "kind": "slot",
+                            "slot": "plugins.item",
+                            "only": entry_id,
+                            "owner": { "view": view },
+                        });
+                        let element = plugin_slot_surface(
+                            format!("plugin-item-{view}-{id}-{entry_id}"),
+                            content,
+                            if summary { 20.0 } else { 80.0 },
+                            false,
+                        );
+                        if summary {
+                            slots
+                                .item_summaries
+                                .entry(id.clone())
+                                .or_default()
+                                .push(element);
+                        } else {
+                            slots
+                                .item_pages
+                                .entry(id.clone())
+                                .or_default()
+                                .push(element);
+                        }
+                    }
+                }
+            }
+            View::List | View::More | View::TabPage { .. } => {}
+        }
+        // A plugin's activation entry for the bundle just enabled, while that
+        // bundle stays enabled and settled; the renderer seats it below the
+        // Installed list.
+        let snapshot = self.manager.snapshot();
+        let mut registered: Vec<&str> = slot_entries
+            .iter()
+            .filter(|entry| entry.slot == "plugins.bundle.activation")
+            .filter_map(|entry| entry.key.as_deref())
+            .collect();
+        // The native Computer Use client registers its activation entry here,
+        // as the oracle's mount registers `PermissionSetup`.
+        let cua_native = self.cua_setup_factory.is_some();
+        if cua_native {
+            registered.push(super::cua_authorize::ITEM);
+        }
+        if self.activated.as_deref() != Some(super::cua_authorize::ITEM) {
+            self.cua_setup = None;
+        }
+        let cua_row = self.cua_row();
+        if let Some(name) = self.activated.clone()
+            && cua_native
+            && name == super::cua_authorize::ITEM
+            && let Some((_, cua_enabled, cua_busy, _)) = cua_row
+            && enable_guidance(
+                &name,
+                cua_enabled,
+                cua_busy,
+                snapshot.install.open,
+                &registered,
+            ) == EnableGuidance::ActivationEntry
+        {
+            if self.cua_setup.is_none()
+                && let Some(factory) = self.cua_setup_factory.clone()
+            {
+                let page = cx.weak_entity();
+                let close = |open_details: bool| -> Rc<dyn Fn(&mut Window, &mut gpui::App)> {
+                    let page = page.clone();
+                    let name = name.clone();
+                    Rc::new(move |_, cx| {
+                        let _ = page.update(cx, |page, cx| {
+                            page.activated = None;
+                            page.cua_setup = None;
+                            if open_details {
+                                page.navigation.set_view(View::Item { id: name.clone() });
+                                page.ensure_inputs(cx);
+                            }
+                            cx.notify();
+                        });
+                    })
+                };
+                self.cua_setup = Some(factory(close(false), close(true), cx));
+            }
+            if let Some(card) = &self.cua_setup {
+                slots
+                    .bundle_activations
+                    .insert(name, vec![card.clone().into_any_element()]);
+            }
+        } else if let Some(name) = self.activated.clone()
+            && enable_guidance(
+                &name,
+                snapshot
+                    .packages
+                    .iter()
+                    .any(|pkg| pkg.name == name && pkg.enabled),
+                snapshot.busy.contains(&name),
+                snapshot.install.open,
+                &registered,
+            ) == EnableGuidance::ActivationEntry
+        {
+            let content = json!({
+                "kind": "slot",
+                "slot": "plugins.bundle.activation",
+                "key": name,
+                "owner": {
+                    "packageName": name,
+                    "onDismiss": { "$callback": "dismiss" },
+                    "onOpenDetails": { "$callback": "openDetails" },
+                },
+            });
+            let page = cx.weak_entity();
+            let from_more = matches!(self.navigation.view, View::More);
+            let handler: super::plugin_bridge::CallbackHandler = {
+                let name = name.clone();
+                Rc::new(move |callback, _, cx| {
+                    let _ = page.update(cx, |page, cx| {
+                        page.activated = None;
+                        if callback == "openDetails" {
+                            page.navigation.set_view(View::Package {
+                                name: name.clone(),
+                                origin: Origin { from_more, return_tab: None },
+                            });
+                            page.ensure_inputs(cx);
+                        }
+                        cx.notify();
+                    });
+                })
+            };
+            let id = format!("bundle-activation-{name}");
+            let measured = super::plugin_bridge::measure(&id);
+            // Content-height plugin seats use a control-height seed until
+            // measurement; 1px would circularly measure its own clip.
+            let height = measured.map_or(40.0, |(_, height)| height.max(1.0));
+            slots.bundle_activations.insert(
+                name,
+                vec![gpui::div()
+                    .w_full()
+                    .h(gpui::px(height))
+                    .flex_shrink_0()
+                    .flex()
+                    .flex_col()
+                    .child(super::plugin_bridge::surface_with_callbacks(id, content.to_string(), handler))
+                    .into_any_element()],
+            );
+        }
+        self.translation_slot(&mut slots, window, cx);
+        self.timeline_slot(&mut slots, cx);
         if let Some(card) = &self.voice_card {
             slots.bundle_configs.insert(
                 super::voice_settings::BUNDLE.to_owned(),
+                vec![card.clone().into_any_element()],
+            );
+        }
+        if let Some(card) = &self.read_aloud_card {
+            slots.bundle_configs.insert(
+                super::read_aloud::BUNDLE.to_owned(),
                 vec![card.clone().into_any_element()],
             );
         }
@@ -1634,12 +2459,33 @@ impl PluginManagerSurface {
     fn clear_document(&mut self) {
         self.document_key = None;
         self.document_read = None;
-        self.document = None;
+        self.documents.clear();
     }
 
     pub(super) fn leave_page(&mut self) {
+        self.accounts.leave();
+        self.connectors = None;
+        self.forge.unmount();
+        self.inspector.unmount();
+        self.translation.unmount();
+        self.timeline.unmount();
         self.voice_card = None;
+        self.read_aloud_card = None;
         self.clear_document();
+    }
+
+    /// An open registry package checks its versions once, as the original's
+    /// Versions section does when it mounts. Without a check the section shows
+    /// "Checking for updates".
+    fn ensure_versions(&mut self, cx: &mut Context<Self>) {
+        let View::Package { name, .. } = &self.navigation.view else {
+            return;
+        };
+        let snapshot = self.manager.snapshot();
+        let lists = |pkg: &PackageView| pkg.name == *name && pkg.update == Some(UpdateKind::Registry);
+        if !snapshot.versions.contains_key(name) && snapshot.packages.iter().any(lists) {
+            self.act(Action::EnsureVersions(name.clone()), cx);
+        }
     }
 
     fn render_bundle_document(
@@ -1649,38 +2495,74 @@ impl PluginManagerSurface {
         cx: &mut Context<Self>,
     ) {
         let key = match &self.navigation.view {
-            View::Package { name, .. } => self.manager.snapshot().packages.iter()
+            View::Package { name, .. } => self
+                .manager
+                .snapshot()
+                .packages
+                .iter()
                 .find(|pkg| pkg.name == *name && pkg.availability != Availability::Missing)
                 .map(|pkg| DetailKey::new(name, pkg.version.as_deref(), self.locale.code())),
             _ => None,
         };
-        if self.document_key != key {
-            self.clear_document();
-            self.document_key = key.clone();
-            if let Some(key) = key.as_ref().cloned() {
-                self.document_read = Some(cx.spawn(async move |this, cx| {
-                    let document = PluginDocument::load(key.clone()).await;
-                    let _ = this.update(cx, |surface, cx| {
-                        if surface.document_key.as_ref() == Some(&key) {
-                            surface.document_read = None;
-                            surface.document = document;
-                            cx.notify();
-                        }
-                    });
-                }));
-            }
+        let Some(key) = key else {
+            // Leaving a package page keeps its settled reads for the next visit;
+            // only the page's own read identity goes.
+            self.document_key = None;
+            self.document_read = None;
+            return;
+        };
+        if self.document_key.as_ref() != Some(&key) {
+            self.document_key = Some(key.clone());
+            self.document_read = None;
         }
-        if let Some(key) = key {
-            let element = if self.document_read.is_some() {
-                Some(PluginDocument::loading(&key, cx))
-            } else {
-                self.document
-                    .as_ref()
-                    .map(|document| document.render(self.locale, window.viewport_size().height.into(), cx))
-            };
-            if let Some(element) = element {
-                slots.bundle_documents.insert(key.name, vec![element]);
+        if !self.documents.contains(&key) && self.document_read.is_none() {
+            let loading = key.clone();
+            self.document_read = Some(cx.spawn(async move |this, cx| {
+                let read = match PluginDocument::load(loading.clone()).await {
+                    Ok(Some(document)) => DocumentRead::Found(document),
+                    Ok(None) => DocumentRead::Absent,
+                    Err(failure) => DocumentRead::Failed(failure),
+                };
+                let _ = this.update(cx, |surface, cx| {
+                    surface.documents.insert(loading.clone(), read);
+                    if surface.document_key.as_ref() == Some(&loading) {
+                        surface.document_read = None;
+                        cx.notify();
+                    }
+                });
+            }));
+        }
+        let element = match self.documents.get(&key) {
+            Some(DocumentRead::Found(document)) => Some(document.render(
+                self.locale,
+                window.viewport_size().height.into(),
+                cx,
+            )),
+            Some(DocumentRead::Absent) => None,
+            Some(DocumentRead::Failed(failure)) => {
+                let failure = *failure;
+                let entity = cx.entity().downgrade();
+                let retry_key = key.clone();
+                Some(document_failure(
+                    failure,
+                    self.locale,
+                    Rc::new(move |window: &mut Window, cx: &mut App| {
+                        let _ = entity.update(cx, |surface: &mut PluginManagerSurface, cx| {
+                            surface.documents.remove(&retry_key);
+                            if surface.document_key.as_ref() == Some(&retry_key) {
+                                surface.document_read = None;
+                            }
+                            cx.notify();
+                        });
+                        window.refresh();
+                    }),
+                    cx,
+                ))
             }
+            None => Some(PluginDocument::loading(&key, cx)),
+        };
+        if let Some(element) = element {
+            slots.bundle_documents.insert(key.name.clone(), vec![element]);
         }
     }
 
@@ -1689,7 +2571,12 @@ impl PluginManagerSurface {
             if self.settings_inputs.contains_key(id) {
                 continue;
             }
-            let editor = cx.new(|cx| ComposerInput::new(Draft::new(""), "", cx));
+            let editor = cx.new(|cx| {
+                let mut input = ComposerInput::new(Draft::new(""), "", cx);
+                input.inherit_text_size();
+                input.set_secret(id == "plugin-config-web-search-key");
+                input
+            });
             let Some(target) = settings_input_target(id) else {
                 continue;
             };
@@ -1789,6 +2676,9 @@ impl PluginManagerSurface {
             subagent_card::Gesture::ResetLimit(field) => self.subagent_limits.reset_field(field),
             subagent_card::Gesture::ToggleEnabled => self.subagent_models.toggle_enabled(),
             subagent_card::Gesture::ToggleModel(key) => self.subagent_models.toggle_model(&key),
+            subagent_card::Gesture::SelectDefault(route) => {
+                self.subagent_models.select_default(route.as_deref())
+            }
             subagent_card::Gesture::RetryCatalog => self.load_subagent_catalog(cx),
             subagent_card::Gesture::Save => self.save_subagent(cx),
             subagent_card::Gesture::Discard => {
@@ -1800,8 +2690,8 @@ impl PluginManagerSurface {
                 }
             }
         }
-        if self.subagent_models.state().enabled
-            && self.subagent_models.state().catalog_status == subagent_card::CatalogStatus::Idle
+        let models = self.subagent_models.state();
+        if models.available && models.catalog_status == subagent_card::CatalogStatus::Idle
         {
             self.load_subagent_catalog(cx);
         }
@@ -1829,8 +2719,36 @@ impl PluginManagerSurface {
 
     fn gesture(&mut self, gesture: PageGesture, cx: &mut Context<Self>) {
         match gesture {
-            PageGesture::Manager(action) => self.act(action, cx),
+            PageGesture::Manager(action) => {
+                // The oracle offers a bundle's activation entry right after
+                // enabling it, from its switch or from the install dialog.
+                match &action {
+                    Action::SetEnabled { package, enabled } => {
+                        self.activated = enabled.then(|| package.clone());
+                    }
+                    Action::EnableInstalled => {
+                        self.activated = self.manager.snapshot().install.installed.clone();
+                    }
+                    // rc.3's Computer use switch shows its setup after turning
+                    // the feature on.
+                    Action::SetRowEnabled { entry, enabled } => {
+                        let cua = self
+                            .cua_row()
+                            .is_some_and(|(cua_entry, ..)| &cua_entry == entry);
+                        if cua {
+                            self.activated =
+                                enabled.then(|| super::cua_authorize::ITEM.to_owned());
+                        }
+                    }
+                    _ => {}
+                }
+                self.act(action, cx)
+            }
             PageGesture::Navigate(view) => {
+                // Opening a package card dismisses a pending activation entry.
+                if matches!(view, View::Package { .. }) {
+                    self.activated = None;
+                }
                 self.navigation.set_view(view);
                 cx.notify();
                 self.ensure_inputs(cx);
@@ -1897,12 +2815,17 @@ impl PluginManagerSurface {
                     && row.phase == Some(FiberPhase::Active)
             })
         });
+        self.update_connectors_tab();
         let index = self.tabs.iter().position(|tab| tab.id == DISCOVER_ID);
         if active && index.is_none() {
-            self.tabs.push(Tab {
-                id: DISCOVER_ID.into(),
-                label: locales::message(self.locale.code(), "title", &[]),
-            });
+            // Discover stands before Connectors, as rc.3 registers them.
+            self.tabs.insert(
+                0,
+                Tab {
+                    id: DISCOVER_ID.into(),
+                    label: locales::message(self.locale.code(), "title", &[]),
+                },
+            );
         } else if !active && let Some(index) = index {
             self.tabs.remove(index);
             if let Some(view) = self.discover.take() {
@@ -1912,6 +2835,117 @@ impl PluginManagerSurface {
                 self.navigation = Navigation::default();
             }
         }
+    }
+
+    fn account_service(&self) -> bool {
+        let snapshot = self.manager.snapshot();
+        snapshot.status == dsh_client_ui_plugin_manager::units::u153b::state::Status::Ready
+            && snapshot.packages.iter().any(|bundle| bundle.enabled && bundle.rows.iter().any(|row| {
+                row.declared.module_name == super::connector_accounts::BUNDLE
+                    && row.phase == Some(FiberPhase::Active)
+            }))
+    }
+
+    fn account_target(&self, cx: &App) -> Option<AccountTarget> {
+        if !self.account_service() { return None; }
+        let snapshot = self.manager.snapshot();
+        let enabled = |name: &str| snapshot.packages.iter().any(|p| p.name == name && p.enabled)
+            && !snapshot.busy.iter().any(|p| p == name);
+        match &self.navigation.view {
+            View::TabPage { tab, page } if tab == super::connectors::TAB && self.navigation.tab == *tab => {
+                self.connectors.as_ref()?.read(cx).account_target(page)
+            }
+            View::Package { name, .. } if enabled(name) => Some(AccountTarget::Bundle(name.clone())),
+            View::List | View::More if !snapshot.install.open => self.activated.as_ref()
+                .filter(|name| enabled(name)).cloned().map(AccountTarget::Activate),
+            _ => None,
+        }
+    }
+
+    pub(super) fn account_locale(&self) -> Locale { self.locale }
+
+    pub(super) fn notify_account(&self, notice: super::connector_accounts::Notice, cx: &mut Context<Self>) {
+        cx.emit(SurfaceEvent::AccountNotice(notice));
+    }
+
+    pub(super) fn finish_account_activation(&mut self, open: bool, cx: &mut Context<Self>) {
+        if let Some(name) = self.activated.take() && open {
+            let from_more = matches!(self.navigation.view, View::More);
+            self.navigation.set_view(View::Package { name, origin: Origin { from_more, return_tab: None } });
+            self.ensure_inputs(cx);
+        }
+    }
+
+    /// rc.3's Connectors tab follows its bundle's client row.
+    fn update_connectors_tab(&mut self) {
+        let active = self.manager.snapshot().packages.iter().any(|bundle| {
+            bundle.enabled
+                && bundle.rows.iter().any(|row| {
+                    row.declared.module_name == super::connectors::BUNDLE
+                        && row.phase == Some(FiberPhase::Active)
+                })
+        });
+        let index = self.tabs.iter().position(|tab| tab.id == super::connectors::TAB);
+        if active && index.is_none() {
+            self.tabs.push(Tab {
+                id: super::connectors::TAB.into(),
+                label: super::connectors::title(self.locale.code()),
+            });
+        } else if !active && let Some(index) = index {
+            self.tabs.remove(index);
+            if self.navigation.tab == super::connectors::TAB {
+                self.navigation = Navigation::default();
+            }
+        }
+    }
+
+    /// The Connectors tab's requests: its own page, a bundle page, or a plugin manager action.
+    fn ensure_connectors(&mut self, cx: &mut Context<Self>) {
+        if self.connectors.is_some() { return; }
+        let language = self.locale.code();
+        let controller = cx.new(|cx| super::connectors::Controller::new(language, cx));
+        cx.observe(&controller, |_, _, cx| cx.notify()).detach();
+        cx.subscribe(&controller, |this, sender, event: &super::connectors::Navigate, cx| {
+            if this.connectors.as_ref() != Some(&sender) || this.navigation.tab != super::connectors::TAB {
+                return;
+            }
+            this.navigation.set_view(match &event.0 {
+                Some(page) => View::TabPage { tab: super::connectors::TAB.into(), page: page.clone() },
+                None => View::List,
+            });
+            cx.notify();
+        }).detach();
+        self.connectors = Some(controller);
+    }
+
+    fn connectors_dispatch(&self, cx: &mut Context<Self>) -> super::connectors::Dispatch {
+        let surface = cx.weak_entity();
+        Rc::new(move |intent, _, cx| {
+            let _ = surface.update(cx, |surface, cx| {
+                match intent {
+                    super::connectors::Intent::OpenPage(page) => {
+                        surface.navigation = Navigation {
+                            tab: super::connectors::TAB.into(),
+                            view: View::TabPage { tab: super::connectors::TAB.into(), page },
+                        };
+                    }
+                    super::connectors::Intent::OpenPackage(name) => {
+                        surface.navigation = Navigation {
+                            tab: "installed".into(),
+                            view: View::Package {
+                                name,
+                                origin: Origin {
+                                    from_more: false,
+                                    return_tab: Some(super::connectors::TAB.into()),
+                                },
+                            },
+                        };
+                    }
+                    super::connectors::Intent::Act(action) => surface.act(action, cx),
+                }
+                cx.notify();
+            });
+        })
     }
 
     fn ensure_discover(&mut self, cx: &mut Context<Self>) {
@@ -1972,14 +3006,17 @@ impl PluginManagerSurface {
             let controller = DiscoverController::new(
                 MarketRemote,
                 MarketProbe,
-                || {
-                    web_sys::window()
-                        .and_then(|window| window.location().origin().ok())
-                        .unwrap_or_default()
-                },
-                Rc::new(|future| wasm_bindgen_futures::spawn_local(future)),
+                crate::platform::page_origin,
+                Rc::new(|future| {
+                    crate::platform::spawn_local(future);
+                }),
+                // Deferred: a click handler that changes the store still
+                // holds the App borrow, so a synchronous update would panic.
                 move || {
-                    let _ = app.update(|cx| cx.notify(id));
+                    let app = app.clone();
+                    crate::platform::spawn_local(async move {
+                        let _ = app.update(|cx| cx.notify(id));
+                    });
                 },
             );
             MarketView::new(controller, actions, seams, cx)
@@ -2151,6 +3188,9 @@ impl PluginManagerSurface {
                         if applied && package == super::voice_settings::BUNDLE {
                             cx.emit(SurfaceEvent::VoiceBundleApplied(enabled));
                         }
+                        if applied && package == super::read_aloud::BUNDLE {
+                            super::read_aloud::bundle_changed(cx);
+                        }
                         surface.receive(Event::Changed(ticket, answer), cx)
                     });
                 })
@@ -2163,7 +3203,7 @@ impl PluginManagerSurface {
             } => {
                 let call = rpc(
                     "pluginManager/setPluginEnabled",
-                    json!({ "entryId": entry.0, "enabled": enabled }),
+                    set_plugin_enabled_args(&entry.0, enabled),
                 );
                 Self::settle(cx, call, wire::change, move |answer| {
                     Event::Changed(ticket, answer)
@@ -2329,13 +3369,25 @@ impl PluginManagerSurface {
         if install.open {
             if self.install_spec_editor.is_none() {
                 let editor = self.input(&install.spec, cx);
+                let placeholder = translate(self.locale.code(), "installSpecPlaceholder", &[]);
+                editor.update(cx, |editor, cx| {
+                    editor.inherit_text_size();
+                    // The browser's own placeholder gray, as the oracle input leaves it.
+                    editor.placeholder_color(|palette| palette.alias_label_tertiary);
+                    editor.set_placeholder(placeholder, cx);
+                });
+                // Oracle `data-modal-autofocus`: the field takes focus as the dialog opens.
+                self.install_spec_focus_pending = true;
                 let subscription = cx.subscribe(&editor, |this, editor, event, cx| {
-                    if matches!(
-                        event,
-                        dsh_ui_prelude::composer::ComposerInputEvent::DraftChanged
-                    ) {
-                        let text = editor.read(cx).draft().text().to_owned();
-                        this.act(Action::EditInstall(text), cx);
+                    match event {
+                        dsh_ui_prelude::composer::ComposerInputEvent::DraftChanged => {
+                            let text = editor.read(cx).draft().text().to_owned();
+                            this.act(Action::EditInstall(text), cx);
+                        }
+                        // Oracle: Enter runs the install of a non-empty spec.
+                        dsh_ui_prelude::composer::ComposerInputEvent::Submit { .. } => {
+                            this.act(Action::RunInstall, cx);
+                        }
                     }
                 });
                 self.install_spec_subscription = Some(subscription);
@@ -2347,6 +3399,12 @@ impl PluginManagerSurface {
                     RegistryChoice::Offered(_) => String::new(),
                 };
                 let editor = self.input(&initial, cx);
+                let placeholder = translate(self.locale.code(), "registryCustomPlaceholder", &[]);
+                editor.update(cx, |editor, cx| {
+                    editor.inherit_text_size();
+                    editor.placeholder_color(|palette| palette.alias_label_tertiary);
+                    editor.set_placeholder(placeholder, cx);
+                });
                 let subscription = cx.subscribe(&editor, |this, editor, event, cx| {
                     if matches!(
                         event,
@@ -2432,13 +3490,212 @@ impl PluginManagerSurface {
     }
 }
 
+
+/// The Computer use item's icon as a data URL, which item artwork reads.
+fn cua_icon_source() -> &'static str {
+    static SOURCE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    SOURCE.get_or_init(|| {
+        use base64::Engine as _;
+        format!(
+            "data:image/svg+xml;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(super::cua_authorize::ICON_SVG)
+        )
+    })
+}
+
+impl super::Hero {
+    /// Opens the page of an official connector, installed or not.
+    pub(super) fn open_connector(&mut self, package: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(connector) = super::connectors::page_of(package) else { return };
+        self.open_panel(super::pages::Panel::Plugins, window, cx);
+        let Some(page) = self.pages.plugins() else { return };
+        page.update(cx, |page, cx| {
+            let tab: String = super::connectors::TAB.into();
+            page.navigation = Navigation { tab: tab.clone(), view: View::TabPage { tab, page: connector } };
+            cx.notify();
+        });
+    }
+
+    /// A plugin's `pluginNavigation` call. The Settings dialog, if open, stays, as in the original.
+    pub(super) fn open_plugins_at(&mut self, target: PluginsTarget, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_panel(super::pages::Panel::Plugins, window, cx);
+        let Some(page) = self.pages.plugins() else { return };
+        page.update(cx, |page, cx| match target {
+            PluginsTarget::List => page.navigation = Navigation::default(),
+            PluginsTarget::Bundle(name) => page.show_named_bundle(&name, cx),
+            PluginsTarget::Item(id) => page.show_item(&id, cx),
+        });
+    }
+}
+
+#[cfg(test)]
+mod host_payload_tests {
+    use super::*;
+
+    #[gpui::test]
+    fn a_plugin_opens_the_part_of_the_page_it_names(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (hero, cx) = cx.add_window_view(|window, cx| crate::app::Hero::new(window, cx));
+        let mut open = |target| {
+            cx.update(|window, cx| hero.update(cx, |hero, cx| hero.open_plugins_at(target, window, cx)));
+            hero.read_with(cx, |hero, cx| {
+                assert_eq!(hero.pages.active, Some(crate::app::pages::Panel::Plugins));
+                hero.pages.plugins().expect("the page").read(cx).navigation.view.clone()
+            })
+        };
+        assert!(matches!(open(PluginsTarget::Bundle("dsh-a".into())), View::Package { name, .. } if name == "dsh-a"));
+        assert!(matches!(open(PluginsTarget::Item("ui-cua".into())), View::Item { id } if id == "ui-cua"));
+        assert!(matches!(open(PluginsTarget::List), View::List));
+    }
+
+    #[gpui::test]
+    fn the_subagent_page_keeps_to_its_column(cx: &mut gpui::TestAppContext) {
+        keeps_to_its_column(dsh_ui_prelude::Locale::En, cx);
+    }
+
+    #[gpui::test]
+    fn the_subagent_page_keeps_to_its_column_in_german(cx: &mut gpui::TestAppContext) {
+        keeps_to_its_column(dsh_ui_prelude::Locale::De, cx);
+    }
+
+    /// Some texts of the page are wider than the column, which has a widest size.
+    fn keeps_to_its_column(locale: dsh_ui_prelude::Locale, cx: &mut gpui::TestAppContext) {
+        const DEPTH: &str = "plugin-config-subagent-depth";
+        const CAPACITY: &str = "plugin-config-subagent-capacity";
+        let settings = [
+            json!({ "ns": subagent_card::SUBAGENT_NS, "revision": 1,
+                "value": { "maxDepth": 1, "maxActiveSubagents": 5000 },
+                "base": { "maxDepth": 1, "maxActiveSubagents": 8 },
+                "user": { "maxActiveSubagents": 5000 } }),
+            json!({ "ns": subagent_card::SUBAGENT_MODEL_SELECTION_NS, "revision": 1,
+                "value": { "enabled": true, "allowedModels": [{ "provider": "a", "model": "b" }] },
+                "base": {}, "user": {} }),
+        ];
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, locale);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (hero, cx) = cx.add_window_view(|window, cx| crate::app::Hero::new(window, cx));
+        let target = PluginsTarget::Item(subagent_card::ENTRY_ID.into());
+        cx.update(|window, cx| hero.update(cx, |hero, cx| hero.open_plugins_at(target, window, cx)));
+        let page = hero.read_with(cx, |hero, _| hero.pages.plugins().expect("the page").clone());
+        page.update(cx, |page, cx| {
+            page.manager = Manager::new(None, || RequestId("1".into()), str::cmp);
+            let started = page.manager.act(Action::Load, 0);
+            let [Effect::ReadInventory(ticket)] = started.as_slice() else { panic!("{started:?}") };
+            page.manager.receive(Event::Inventory(*ticket, Ok(true)), 1);
+            page.manager.receive(Event::Packages(*ticket, Ok(Default::default())), 2);
+            page.apply_settings_directory(&settings, true, cx);
+        });
+        for width in [390., 900., 1280., 1500., 1806.] {
+            cx.simulate_resize(gpui::size(px(width), px(1400.)));
+            cx.run_until_parked();
+            let mut at = |name: &'static str| cx.debug_bounds(name).unwrap_or_else(|| panic!("no {name}"));
+            let column = at("plugin-page-column");
+            assert!(column.size.width <= px(960.));
+            let (depth, capacity) = (at(DEPTH), at(CAPACITY));
+            assert_eq!((depth.left(), capacity.right()), (column.left(), column.right()), "{locale:?} {width}");
+            if width < 600. {
+                assert!(depth.bottom() <= capacity.top(), "{locale:?} {width}");
+            } else {
+                assert_eq!(depth.top(), capacity.top(), "{locale:?} {width}");
+            }
+            let switch = at("subagent-model-permission");
+            for part in [switch, at("subagent-model-selection-models")] {
+                assert_eq!((part.left(), part.right()), (column.left(), column.right()), "{locale:?} {width}");
+            }
+            let hint = at("subagent-default-text");
+            assert!(hint.bottom() <= switch.top(), "{locale:?} {width}: {hint:?} runs into {switch:?}");
+            for (button, help) in [
+                ("plugin-config-subagent-depth-help-button", "plugin-config-subagent-depth-help"),
+                ("plugin-config-subagent-capacity-help-button", "plugin-config-subagent-capacity-help"),
+            ] {
+                let button = cx.debug_bounds(button).expect("the button").center();
+                cx.simulate_click(button, gpui::Modifiers::default());
+                let (help, hint) = (cx.debug_bounds(help).expect("the help"), cx.debug_bounds("subagent-default-text"));
+                assert!(help.bottom() <= hint.expect("the text below").top(), "{locale:?} {width}: {help:?}");
+                cx.simulate_click(button, gpui::Modifiers::default());
+            }
+            let limit = page.read_with(cx, |page, _| page.subagent_limits.state().max_active_subagents);
+            assert_eq!((limit.text.as_str(), limit.overridden), ("5000", true));
+        }
+    }
+
+    #[test]
+    fn set_plugin_enabled_args_uses_oracle_id_key() {
+        assert_eq!(
+            set_plugin_enabled_args("include:1", false),
+            json!({ "id": "include:1", "enabled": false }),
+        );
+    }
+}
+
+#[cfg(test)]
+mod native_compatibility_tests {
+    use super::*;
+
+    #[test]
+    fn reports_verified_web_composer_dependency_only_when_enabled() {
+        let key = native_compatibility_key("dsh-status-rotator", true, true).unwrap();
+        assert_eq!(
+            translate("en", key, &[]),
+            "This plugin modifies the Web composer DOM. The native conversation does not have that DOM.",
+        );
+        assert_eq!(native_compatibility_key("dsh-status-rotator", true, false), None);
+        assert_eq!(native_compatibility_key("dsh-status-rotator", false, true), None);
+        assert_eq!(native_compatibility_key("dsh-theme-holo", true, true), None);
+    }
+}
+
 impl Render for PluginManagerSurface {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.viewport_width = f32::from(window.viewport_size().width);
+        let viewport_height = f32::from(window.viewport_size().height);
         super::pages::set_plugin_packages(self.manager.snapshot().packages.len());
+        self.scroll_places.follow(&self.navigation, &self.scroll);
         self.ensure_inputs(cx);
+        if std::mem::take(&mut self.install_spec_focus_pending)
+            && let Some(editor) = &self.install_spec_editor
+        {
+            window.focus(&gpui::Focusable::focus_handle(editor.read(cx), cx));
+        }
         self.ensure_settings_inputs(cx);
+        let account_service = self.account_service();
+        self.accounts.sync(account_service, cx);
+        if let View::TabPage { tab, page } = &self.navigation.view
+            && tab == super::connectors::TAB
+            && let Some(controller) = &self.connectors
+        {
+            controller.update(cx, |controller, _| controller.select_page(Some(page)));
+        }
+        if self.activated.as_deref().is_some_and(|name| self.accounts.activation_done(name)) {
+            self.activated = None;
+        }
         let mut slots = self.render_config_slots(window, cx);
+        let target = self.account_target(cx);
+        let (mut account_section, account_modal) = self.accounts.surfaces(target, self.locale, window, cx);
+        if let View::Package { name, .. } = &self.navigation.view
+            && let Some(section) = account_section.take()
+        {
+            self.ledger.bundles.insert(name.clone());
+            slots.bundle_configs.entry(name.clone()).or_default().push(section);
+        }
+        let subject = match &self.navigation.view {
+            View::Package { name, .. } => Some((name, name.clone())),
+            View::Row { name, row_id, .. } => Some((name, format!("row:{name}#{row_id}"))),
+            _ => None,
+        };
+        if let Some((name, seat)) = subject
+            && self.manager.snapshot().packages.iter().any(|pkg| pkg.enabled && &pkg.name == name)
+            && let Some(badge) = self.accounts.badge(name, self.locale, cx)
+        {
+            slots.detail_badges.entry(seat).or_default().push(badge);
+        }
         if self.navigation.tab == DISCOVER_ID
             && let Some(view) = &self.discover
         {
@@ -2446,7 +3703,48 @@ impl Render for PluginManagerSurface {
                 .tabs
                 .insert(DISCOVER_ID.into(), vec![view.clone().into_any_element()]);
         }
+        let mut connector_modal = None;
+        if self.navigation.tab == super::connectors::TAB {
+            let page = match &self.navigation.view {
+                View::TabPage { tab, page } if tab == super::connectors::TAB => Some(page.clone()),
+                _ => None,
+            };
+            let mut custom = if super::connectors::official_page(page.as_deref()) {
+                self.connectors = None;
+                Default::default()
+            } else {
+                self.ensure_connectors(cx);
+                self.connectors.as_ref().unwrap().update(cx, |controller, cx| {
+                    controller.account_slots(&self.accounts, account_section, self.locale, cx);
+                    controller.panels(page.as_deref(), self.locale.code(), window, cx)
+                })
+            };
+            connector_modal = custom.modal.take();
+            let dispatch = self.connectors_dispatch(cx);
+            let element = super::connectors::render(
+                page.as_deref(),
+                self.manager.snapshot(),
+                self.locale.code(),
+                dispatch,
+                custom,
+                cx,
+            );
+            slots.tabs.insert(super::connectors::TAB.into(), vec![element]);
+        } else {
+            self.connectors = None;
+        }
+        self.ensure_versions(cx);
         self.render_bundle_document(&mut slots, window, cx);
+        let theme = cx.theme();
+        let body_scrollbar = self
+            .scrollbar
+            .always(
+                &self.scroll,
+                theme.scrollbar_thumb(Elevation::L1, false),
+                theme.scrollbar_thumb(Elevation::L1, true),
+            )
+            .right(px(2.0))
+            .into_any_element();
         let input = PageInput {
             snapshot: self.manager.snapshot(),
             navigation: &self.navigation,
@@ -2455,6 +3753,12 @@ impl Render for PluginManagerSurface {
             locale: self.locale,
             animate_loading: !super::motion::reduced(),
             viewport_width: self.viewport_width,
+            viewport_height,
+            install_spec_focused: self.install_spec_editor.as_ref().is_some_and(|editor| {
+                gpui::Focusable::focus_handle(editor.read(cx), cx).is_focused(window)
+            }),
+            scroll: self.scroll.clone(),
+            body_scrollbar: Some(body_scrollbar),
             slots,
             row_filters: &self.row_filters,
             version_disclosures: &self.version_disclosures,
@@ -2491,6 +3795,22 @@ impl Render for PluginManagerSurface {
         if let Some(toast) = refresh_toast {
             root = root.child(toast);
         }
-        root
+        // The sheet must not be clipped by the tab scroll container.
+        if account_modal.is_some() {
+            super::plugin_bridge::set_modal(true);
+        }
+        root.children(connector_modal.map(|modal| over_window(modal, window)))
+            .children(account_modal.map(|modal| over_window(modal, window)))
     }
+}
+
+/// A dialog of this page with its mask over the whole window, the sidebar included.
+fn over_window(modal: AnyElement, window: &Window) -> impl IntoElement {
+    let size = window.viewport_size();
+    gpui::deferred(
+        gpui::anchored()
+            .position(gpui::point(px(0.0), px(0.0)))
+            .child(gpui::div().relative().w(size.width).h(size.height).child(modal)),
+    )
+    .with_priority(3)
 }

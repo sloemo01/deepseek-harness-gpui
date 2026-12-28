@@ -4,6 +4,7 @@
 pub mod install_failure;
 pub mod install_spec;
 pub mod manager;
+mod operation_log;
 pub mod official_install_target;
 
 pub use crate::units::u094c::types;

@@ -187,6 +187,21 @@ impl dsh_core_scope::units::u041a::ScopeLayer for PromptLayer {
 struct SystemPromptInner {
     layers: ScopedLayers<PromptLayer>,
     retirement_clock: u64,
+    changes: ChangeListeners,
+}
+
+/// Told of every registration and withdrawal. A layered registry shares its
+/// base's list.
+#[derive(Clone, Default)]
+struct ChangeListeners(Arc<Mutex<Vec<Arc<dyn Fn() + Send + Sync>>>>);
+
+/// Tell the listeners of a change, once the registry can be read again.
+fn announce_change(state: &Arc<Mutex<SystemPromptInner>>) {
+    let changes = SystemPromptInner::lock(state).changes.clone();
+    let listeners = changes.0.lock().expect("prompt change listeners poisoned").clone();
+    for listener in listeners {
+        listener();
+    }
 }
 
 impl SystemPromptInner {
@@ -245,6 +260,8 @@ fn dispose_section_registration(
         layer.sections.remove(&name);
     }
     inner.layers.prune_if_empty(scope);
+    drop(inner);
+    announce_change(state);
     true
 }
 
@@ -266,6 +283,7 @@ fn valid_variable_name(name: &str) -> bool {
 pub struct SystemPrompt {
     state: Arc<Mutex<SystemPromptInner>>,
     graph: ScopeGraph,
+    base: Option<Arc<SystemPrompt>>,
 }
 
 impl Default for SystemPrompt {
@@ -277,14 +295,38 @@ impl Default for SystemPrompt {
 impl SystemPrompt {
     /// An empty registry with its own scope graph.
     pub fn new() -> Self {
-        let graph = ScopeGraph::new();
+        Self::with_graph(ScopeGraph::new(), None)
+    }
+
+    /// An empty registry whose assemblies also carry everything registered on
+    /// `base`, now and later. A global entry of this registry replaces the
+    /// global entry of `base` with the same name, and a scoped entry of either
+    /// replaces both. The two share one scope graph.
+    pub fn layered_on(base: Arc<SystemPrompt>) -> Self {
+        Self::with_graph(base.scope_graph(), Some(base))
+    }
+
+    /// Hear of every registered and withdrawn prompt input, in any scope: the
+    /// original's `system-prompt/change`. The listener lives as long as the
+    /// registry.
+    pub fn on_change(&self, listener: Arc<dyn Fn() + Send + Sync>) {
+        let changes = SystemPromptInner::lock(&self.state).changes.clone();
+        changes.0.lock().expect("prompt change listeners poisoned").push(listener);
+    }
+
+    fn with_graph(graph: ScopeGraph, base: Option<Arc<SystemPrompt>>) -> Self {
+        let changes = base.as_ref().map_or_else(ChangeListeners::default, |base| {
+            SystemPromptInner::lock(&base.state).changes.clone()
+        });
         Self {
             state: Arc::new(Mutex::new(SystemPromptInner {
+                changes,
                 layers: ScopedLayers::new(graph.clone(), |_| PromptLayer::new()),
                 // 0 is reserved as the live flag; disposal orders start at 1.
                 retirement_clock: 1,
             })),
             graph,
+            base,
         }
     }
 
@@ -317,6 +359,22 @@ impl SystemPrompt {
         scope: Option<ScopeKey>,
         section: PromptSection,
     ) -> Result<RegistrationDisposer, SystemPromptError> {
+        let disposer = self.section_until_disposed(scope, section)?;
+        let effect = disposer.clone();
+        ctx.effect(move || async move {
+            effect.dispose();
+        })
+        .map_err(|error| SystemPromptError::EffectRegistration(error.to_string()))?;
+        Ok(disposer)
+    }
+
+    /// Register a section that only its returned handle withdraws, for an owner
+    /// that is not a plugin context.
+    pub fn section_until_disposed(
+        &self,
+        scope: Option<ScopeKey>,
+        section: PromptSection,
+    ) -> Result<RegistrationDisposer, SystemPromptError> {
         if let Some(retirement) = &section.retirement
             && retirement.trim().is_empty()
         {
@@ -335,17 +393,12 @@ impl SystemPrompt {
                 .or_default()
                 .push(registration.clone());
         }
-        let disposer = RegistrationDisposer {
+        announce_change(&self.state);
+        Ok(RegistrationDisposer {
             state: self.state.clone(),
             registration,
             scope,
-        };
-        let effect = disposer.clone();
-        ctx.effect(move || async move {
-            effect.dispose();
         })
-        .map_err(|error| SystemPromptError::EffectRegistration(error.to_string()))?;
-        Ok(disposer)
     }
 
     /// Register ordered dynamic context in the given scope. Scoped entries
@@ -371,11 +424,15 @@ impl SystemPrompt {
                 .insert(name.clone(), context)
                 .map_err(|_| SystemPromptError::DuplicateContext(name.clone()))?;
         }
+        announce_change(&self.state);
         let state = self.state.clone();
         ctx.effect(move || async move {
-            let mut inner = SystemPromptInner::lock(&state);
-            inner.layers.layer_mut(scope).contexts.remove(&name);
-            inner.layers.prune_if_empty(scope);
+            {
+                let mut inner = SystemPromptInner::lock(&state);
+                inner.layers.layer_mut(scope).contexts.remove(&name);
+                inner.layers.prune_if_empty(scope);
+            }
+            announce_change(&state);
         })
         .map_err(|error| SystemPromptError::EffectRegistration(error.to_string()))?;
         Ok(())
@@ -396,15 +453,19 @@ impl SystemPrompt {
                 .runtime_context_suppressors
                 .append(())
         };
+        announce_change(&self.state);
         let state = self.state.clone();
         ctx.effect(move || async move {
-            let mut inner = SystemPromptInner::lock(&state);
-            inner
-                .layers
-                .layer_mut(scope)
-                .runtime_context_suppressors
-                .remove(id);
-            inner.layers.prune_if_empty(scope);
+            {
+                let mut inner = SystemPromptInner::lock(&state);
+                inner
+                    .layers
+                    .layer_mut(scope)
+                    .runtime_context_suppressors
+                    .remove(id);
+                inner.layers.prune_if_empty(scope);
+            }
+            announce_change(&state);
         })
         .map_err(|error| SystemPromptError::EffectRegistration(error.to_string()))?;
         Ok(())
@@ -436,12 +497,16 @@ impl SystemPrompt {
                 .insert(name, provider)
                 .map_err(|_| SystemPromptError::InvalidVariableName(name.to_owned()))?;
         }
+        announce_change(&self.state);
         let state = self.state.clone();
         let name = name.to_owned();
         ctx.effect(move || async move {
-            let mut inner = SystemPromptInner::lock(&state);
-            inner.layers.layer_mut(scope).variables.remove(&name);
-            inner.layers.prune_if_empty(scope);
+            {
+                let mut inner = SystemPromptInner::lock(&state);
+                inner.layers.layer_mut(scope).variables.remove(&name);
+                inner.layers.prune_if_empty(scope);
+            }
+            announce_change(&state);
         })
         .map_err(|error| SystemPromptError::EffectRegistration(error.to_string()))?;
         Ok(())
@@ -463,9 +528,17 @@ impl SystemPrompt {
         }
 
         let (section_definitions, context_entries, variable_entries, suppressed) = {
-            let inner = SystemPromptInner::lock(&self.state);
-            let mut visible: Vec<&PromptLayer> = vec![&inner.layers.global];
-            visible.extend(inner.layers.chain_layers(scope));
+            let mut registries = Vec::new();
+            let mut registry = Some(self);
+            while let Some(current) = registry {
+                registries.insert(0, SystemPromptInner::lock(&current.state));
+                registry = current.base.as_deref();
+            }
+            let mut visible: Vec<&PromptLayer> =
+                registries.iter().map(|inner| &inner.layers.global).collect();
+            for inner in &registries {
+                visible.extend(inner.layers.chain_layers(scope));
+            }
 
             // Outer scopes are visited first; later registrations replace the
             // effective definition. Disposed registrations stay withdrawn.
@@ -537,7 +610,7 @@ impl SystemPrompt {
             .map(|section| {
                 Ok(AssembledSection {
                     name: section.name.clone(),
-                    order: section.order,
+                    order: section.order.into(),
                     text: section.text.resolve(&context)?,
                     interpolate: section.interpolate,
                     complete: section.complete,
@@ -558,7 +631,7 @@ impl SystemPrompt {
             sections = vec![complete];
         }
 
-        let mut contexts: Vec<(i64, AssembledContext, bool)> = context_entries
+        let mut contexts: Vec<(i64, AssembledContext)> = context_entries
             .iter()
             .map(|ContextProvider::Entry(entry)| {
                 Ok((
@@ -567,17 +640,17 @@ impl SystemPrompt {
                         name: entry.name.clone(),
                         text: entry.text.resolve(&context)?,
                         interpolate: entry.interpolate,
+                        required: entry.required,
                     },
-                    entry.required == Some(true),
                 ))
             })
-            .collect::<Result<Vec<(i64, AssembledContext, bool)>, String>>()
+            .collect::<Result<Vec<(i64, AssembledContext)>, String>>()
             .map_err(SystemPromptError::ProviderFailed)?;
-        contexts.sort_by_key(|(order, _, _)| *order);
+        contexts.sort_by_key(|(order, _)| *order);
         let contexts: Vec<AssembledContext> = contexts
             .into_iter()
-            .filter(|(_, _, required)| !suppressed || *required)
-            .map(|(_, context, _)| context)
+            .map(|(_, context)| context)
+            .filter(|context| !suppressed || context.required == Some(true))
             .collect();
 
         let variables: std::collections::BTreeMap<String, Option<String>> = variable_entries
@@ -589,6 +662,7 @@ impl SystemPrompt {
             sections,
             contexts,
             variables,
+            runtime_context_suppressed: suppressed,
         })
     }
 }
@@ -698,6 +772,27 @@ mod tests {
     }
 
     #[test]
+    fn a_layered_registry_reads_its_base() {
+        let (_runtime, base, ctx) = booted();
+        let scope = ScopeKey::new();
+        let host = SystemPrompt::layered_on(Arc::new(base.clone()));
+        let add = |registry: &SystemPrompt, scope, name: &str, order, text: &str| {
+            registry
+                .section(&ctx, scope, PromptSection::static_text(name, order, text))
+                .unwrap()
+        };
+        add(&host, None, "identity", 1, "host");
+        add(&base, None, "identity", 1, "profile");
+        add(&base, Some(scope), "plan", 2, "plan");
+        let persona = add(&base, Some(scope), "identity", 1, "persona");
+        let text = |scope| render_prompt(&host.assemble(scope).unwrap()).unwrap();
+        assert_eq!(text(None), "host");
+        assert_eq!(text(Some(scope)), "persona\n\nplan");
+        persona.dispose();
+        assert_eq!(text(Some(scope)), "host\n\nplan");
+    }
+
+    #[test]
     fn scoped_sections_shadow_globals() {
         let (_runtime, service, ctx) = booted();
         let scope = ScopeKey::new();
@@ -801,7 +896,9 @@ mod tests {
             render_context_snapshot(&service.assemble(None).unwrap()).unwrap(),
             "Current runtime context. This snapshot supersedes earlier runtime-context snapshots.\n\nrequired\n\noptional"
         );
+        assert!(!service.assemble(None).unwrap().runtime_context_suppressed);
         service.suppress_runtime_context(&ctx, None).unwrap();
+        assert!(service.assemble(None).unwrap().runtime_context_suppressed);
         assert_eq!(
             render_context_snapshot(&service.assemble(None).unwrap()).unwrap(),
             "Current runtime context. This snapshot supersedes earlier runtime-context snapshots.\n\nrequired"
@@ -859,5 +956,31 @@ mod tests {
             render_prompt(&service.assemble(None).unwrap()).unwrap(),
             "render 1"
         );
+    }
+
+    #[test]
+    fn every_registration_and_withdrawal_is_told() {
+        let (_runtime, base, ctx) = booted();
+        let told = Arc::new(AtomicU64::new(0));
+        let (counted, read) = (told.clone(), base.clone());
+        base.on_change(Arc::new(move || {
+            // The registry can be read while its listeners run.
+            read.assemble(None).unwrap();
+            counted.fetch_add(1, AtomicOrdering::SeqCst);
+        }));
+        let count = || told.load(AtomicOrdering::SeqCst);
+        let section = base.section(&ctx, None, PromptSection::static_text("a", 1, "a")).unwrap();
+        assert_eq!(count(), 1);
+        assert!(section.dispose());
+        assert!(!section.dispose());
+        assert_eq!(count(), 2, "a second disposal changes nothing");
+        base.variable(&ctx, None, "name", Arc::new(|_| None)).unwrap();
+        assert!(base.variable(&ctx, None, "name", Arc::new(|_| None)).is_err());
+        base.suppress_runtime_context(&ctx, Some(ScopeKey::new())).unwrap();
+        assert_eq!(count(), 4, "a refused registration changes nothing");
+        // One listener hears of the registries layered on this one too.
+        let host = SystemPrompt::layered_on(Arc::new(base.clone()));
+        host.section(&ctx, None, PromptSection::static_text("b", 1, "b")).unwrap();
+        assert_eq!(count(), 5);
     }
 }

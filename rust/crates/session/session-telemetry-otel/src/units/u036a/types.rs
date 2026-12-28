@@ -135,7 +135,8 @@ impl From<f64> for TelemetryAttributeValue {
 
 /// Canonical event identity without its payload. The redacted payload travels
 /// in `SessionTelemetryRecord.body`, matching the TypeScript seam exactly.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SessionTelemetrySourceEvent {
     pub session_id: SessionId,
     /// Complete serialized event envelope except `data`.
@@ -143,7 +144,8 @@ pub struct SessionTelemetrySourceEvent {
 }
 
 /// One logical record handed to a backend after capture-time redaction.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SessionTelemetryRecord {
     pub source_event: Option<SessionTelemetrySourceEvent>,
     pub channel: SessionTelemetryChannel,

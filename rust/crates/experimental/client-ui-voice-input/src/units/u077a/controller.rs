@@ -23,23 +23,43 @@ pub enum VoiceUiPhase {
     Feedback,
 }
 
-/// Whether the selected provider can accept a recording. `waking` is usable:
-/// verified idle local resources wake automatically while capture proceeds.
-pub fn speech_usable(readiness: &SpeechReadiness) -> bool {
-    if !readiness.connected {
-        return false;
-    }
-    let Some(catalog) = &readiness.catalog else {
-        return false;
+/// Guidance derived from one complete Host snapshot. None means a recording
+/// can start; disconnected and missing selections are never recordable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VoiceGuidance {
+    Install,
+    InstallOrSignIn,
+    SignIn,
+    Unavailable,
+}
+
+pub fn voice_guidance(readiness: &SpeechReadiness) -> Option<VoiceGuidance> {
+    use crate::units::u077a::types::{SpeechProviderLocation as Location, SpeechSelectionMode};
+    use SpeechPreparationPhase as Phase;
+    use VoiceGuidance::*;
+
+    let Some(catalog) = readiness.catalog.as_ref().filter(|_| readiness.connected) else {
+        return Some(Unavailable);
     };
-    catalog.selected_provider().is_some_and(|provider| {
-        matches!(
-            provider.preparation.phase,
-            SpeechPreparationPhase::Ready
-                | SpeechPreparationPhase::Standby
-                | SpeechPreparationPhase::Waking
-        )
-    })
+    let Some(provider) = catalog.selected_provider() else {
+        return Some(Unavailable);
+    };
+    match (provider.location, provider.preparation.phase) {
+        (_, Phase::Ready | Phase::Standby | Phase::Waking) => None,
+        (Location::Cloud, Phase::Unavailable) => Some(SignIn),
+        (Location::HostLocal, Phase::Unprepared) => {
+            let choice = catalog.selection.mode == SpeechSelectionMode::Auto
+                && catalog.providers.iter().any(|other| {
+                    other.location == Location::Cloud && other.preparation.phase == Phase::Unavailable
+                });
+            Some(if choice { InstallOrSignIn } else { Install })
+        }
+        _ => Some(Unavailable),
+    }
+}
+
+pub fn speech_usable(readiness: &SpeechReadiness) -> bool {
+    voice_guidance(readiness).is_none()
 }
 
 /// Immutable facts captured when the user starts recording. Provider/language
@@ -49,6 +69,7 @@ pub struct ActiveVoiceCapture {
     pub generation: u64,
     pub span: TokenSpan,
     pub selection: SpeechSelection,
+    pub cloud: bool,
     pub max_duration_seconds: f64,
     pub max_audio_bytes: usize,
 }
@@ -131,6 +152,9 @@ impl VoiceInputController {
             generation: self.generation,
             span,
             selection: catalog.selection.clone(),
+            cloud: catalog.selected_provider().is_some_and(|provider| {
+                provider.location == crate::units::u077a::types::SpeechProviderLocation::Cloud
+            }),
             max_duration_seconds: catalog.max_duration_seconds,
             max_audio_bytes: catalog.max_audio_bytes,
         };
@@ -376,21 +400,12 @@ pub enum VoiceTriggerAction {
     OpenSetup,
 }
 
-/// Whether activation guidance should be visible for the selected provider.
+/// An automatic local fallback may also offer sign-in.
 pub fn setup_needs_installation(readiness: &SpeechReadiness) -> bool {
-    readiness.connected
-        && readiness
-            .catalog
-            .as_ref()
-            .and_then(|catalog| catalog.selected_provider())
-            .is_some_and(|provider| {
-                provider.location == crate::units::u077a::types::SpeechProviderLocation::HostLocal
-                    && provider.preparation.phase == SpeechPreparationPhase::Unprepared
-            })
+    matches!(voice_guidance(readiness), Some(VoiceGuidance::Install | VoiceGuidance::InstallOrSignIn))
 }
 
-/// Setup-prompt dismissal rule: unknown/checking state waits; every other state
-/// except required local installation dismisses the activation guidance.
+/// Activation waits while checking, and stays open for actionable guidance.
 pub fn setup_prompt_should_dismiss(readiness: &SpeechReadiness) -> bool {
     if !readiness.connected {
         return false;
@@ -403,7 +418,7 @@ pub fn setup_prompt_should_dismiss(readiness: &SpeechReadiness) -> bool {
         return false;
     };
     provider.preparation.phase != SpeechPreparationPhase::Checking
-        && !setup_needs_installation(readiness)
+        && matches!(voice_guidance(readiness), None | Some(VoiceGuidance::Unavailable))
 }
 
 #[cfg(test)]
@@ -425,6 +440,7 @@ mod tests {
                 preparation: SpeechPreparationState::simple(phase),
             }],
             selection: SpeechSelection {
+                mode: crate::units::u077a::types::SpeechSelectionMode::Explicit,
                 provider_id: SpeechProviderId::from("local"),
                 language: "auto".into(),
             },

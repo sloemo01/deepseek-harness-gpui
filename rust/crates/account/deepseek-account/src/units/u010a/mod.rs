@@ -9,6 +9,18 @@ use std::sync::Mutex;
 
 use dsh_prelude::serde::{Deserialize, Serialize};
 use dsh_prelude::serde_json::Value;
+mod config;
+
+pub use config::{
+    ConfigError, DEFAULT_ATTEMPT_TIMEOUT_MS, DEFAULT_BALANCE_TIMEOUT_MS,
+    DEFAULT_HARNESS_ORIGIN, DEFAULT_INFERENCE_ORIGIN, DEFAULT_LOGOUT_MAX_RETRIES,
+    DEFAULT_LOGOUT_RETRY_DELAY_MS, DEFAULT_PLATFORM_ORIGIN, DEFAULT_REQUEST_TIMEOUT_MS,
+    DesktopPlatform, DeviceRecord, GrantRecord, ResolvedConfig, StoredRecord, WireConfig,
+    account_view, inference_origin, read_current_grant, resolve_inference_token,
+    resolve_platform_origin,
+    retain_stored_grant,
+};
+
 use tokio_util::sync::CancellationToken;
 
 pub const ACCOUNT_TOKEN_HEADER: &str = "x-dsh-auth-token";
@@ -174,6 +186,10 @@ impl PlatformAuthError {
     pub fn protocol() -> Self {
         Self { kind: "protocol" }
     }
+    /// A stored credential record that cannot be trusted.
+    pub fn storage() -> Self {
+        Self { kind: "storage" }
+    }
     pub fn unauthorized() -> Self {
         Self {
             kind: "unauthorized",
@@ -317,7 +333,12 @@ pub fn project_profile(value: &Value) -> Result<AccountProfile, PlatformAuthErro
         id: value.get("id").and_then(Value::as_str).map(str::to_string),
         avatar_url: avatar,
         name,
-        contact: mobile.or(mobile_number).or(email).map(str::to_string),
+        // JavaScript `||`: an empty contact falls through to the next one.
+        contact: [mobile, mobile_number, email]
+            .into_iter()
+            .flatten()
+            .find(|contact| !contact.is_empty())
+            .map(str::to_string),
     })
 }
 
@@ -518,6 +539,17 @@ impl AccountRequestCredential {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empty_contacts_fall_through_like_javascript_or() {
+        let profile = project_profile(&serde_json::json!({
+            "email": "user@example.com", "mobile": "", "mobile_number": "",
+        }))
+        .unwrap();
+        assert_eq!(profile.contact.as_deref(), Some("user@example.com"));
+        let profile = project_profile(&serde_json::json!({ "email": "" })).unwrap();
+        assert_eq!(profile.contact, None);
+    }
     #[test]
     fn cookies_merge_case_sensitively() {
         assert_eq!(

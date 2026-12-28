@@ -32,6 +32,7 @@
 
 pub mod applications;
 #[cfg(target_arch = "wasm32")]
+#[path = "platform/browser.rs"]
 pub mod browser;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod controller;

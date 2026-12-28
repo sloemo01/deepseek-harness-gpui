@@ -188,6 +188,62 @@ fn gpui_directory_url_serves_the_gpui_index_as_a_dist_asset() {
 }
 
 #[test]
+fn plugin_runtime_is_an_authenticated_injected_document_without_a_second_base() {
+    let dist = Dist::new();
+    let resource = dist.resource();
+    fs::create_dir(dist.root.join("gpui")).unwrap();
+    fs::write(
+        dist.root.join("gpui/plugin-runtime.html"),
+        "<head><base href=\"/\"></head><body>plugins</body>",
+    )
+    .unwrap();
+
+    let route = request("/gpui/plugin-runtime.html");
+    assert_eq!(
+        resource.authorization(&route.url).unwrap(),
+        AuthRequirement::Required
+    );
+    let response = serve(&resource, &route).unwrap();
+    assert_eq!(response.status, 200);
+    assert_eq!(response.header("content-type"), Some(HTML_MIME));
+    assert_eq!(response.header("cache-control"), Some("no-cache"));
+    assert_eq!(response.header("etag"), None);
+    let html = String::from_utf8(response.body).expect("utf8");
+    assert!(html.contains("window.__T__=1"));
+    assert!(html.contains("plugins"));
+    assert_eq!(html.matches("<base").count(), 1);
+    // The base leads the head, so the injected scripts resolve from the root.
+    assert!(html.starts_with("<head><base href=\"/\"><script>window.__T__=1</script>"), "{html}");
+
+    let surface = request("/gpui/plugin-runtime.html?standaloneSurface=1");
+    assert_eq!(
+        resource.authorization(&surface.url).unwrap(),
+        AuthRequirement::Required
+    );
+    let surface = serve(&resource, &surface).unwrap();
+    let surface = String::from_utf8(surface.body).expect("utf8");
+    assert!(surface.contains("plugins"));
+    assert!(!surface.contains("window.__T__=1"));
+
+    // In the browser version's iframe one script comes before the injected ones.
+    let frame = request("/gpui/plugin-runtime.html?client=full&embedded=1");
+    assert_eq!(
+        resource.authorization(&frame.url).unwrap(),
+        AuthRequirement::Required
+    );
+    let frame = serve(&resource, &frame).unwrap();
+    let frame = String::from_utf8(frame.body).expect("utf8");
+    let first = "<head><base href=\"/\"><script src=\"/gpui/plugin-frame.js\"></script><script>window.__T__=1</script>";
+    assert!(frame.starts_with(first), "{frame}");
+
+    let missing = request("/gpui/plugin-surface.html");
+    assert_eq!(
+        resource.authorization(&missing.url).unwrap(),
+        AuthRequirement::Anonymous
+    );
+}
+
+#[test]
 fn files_above_inline_cap_are_streamed_after_chunked_etag_validation() {
     let dist = Dist::new();
     let resource = dist.resource();

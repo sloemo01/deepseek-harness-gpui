@@ -454,7 +454,7 @@ impl SubagentManager {
                 SubagentErrorCode::Unauthorized,
             ));
         }
-        if caller.session_header.origin.is_some() {
+        if caller.session_header.origin == Some(dsh_core::session_header::SessionOrigin::Subagent) {
             return Err(SubagentError::new(
                 "agent has no active runtime owner",
                 SubagentErrorCode::Unauthorized,

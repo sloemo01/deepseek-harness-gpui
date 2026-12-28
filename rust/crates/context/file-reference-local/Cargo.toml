@@ -6,6 +6,13 @@ license = "MIT"
 publish = false
 
 [dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-context-file-reference = { path = "../file-reference" }
+dsh-core-agent = { path = "../../core/agent" }
+dsh-core-system-prompt = { path = "../../core/system-prompt" }
+dsh-core-tools = { path = "../../core/tools" }
+dsh-core-scope = { path = "../../core/scope" }
+dsh-session-working-directory = { path = "../../session/working-directory" }
 dsh-prelude = { path = "../../prelude" }
 tokio = { workspace = true }
 async-trait = { workspace = true }

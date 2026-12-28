@@ -78,6 +78,7 @@ pub struct ManagementError {
     pub code: ErrorCode,
     pub diagnostic: Option<String>,
     pub incompatible: Vec<IncompatiblePlugin>,
+    pub platforms: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

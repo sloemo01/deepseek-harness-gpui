@@ -691,6 +691,7 @@ mod tests {
             bytes: 30,
             media_type: dsh_llm_llm::units::u085a::ImageMediaType::Png,
             name: None,
+            coordinate_space: None,
             original_dimensions: None,
         };
         let history = vec![durable(

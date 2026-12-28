@@ -6,6 +6,8 @@ license = "MIT"
 publish = false
 
 [dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-core-system-prompt = { path = "../../core/system-prompt" }
 dsh-prelude = { path = "../../prelude" }
 dsh-subprocess-subprocess = { path = "../../subprocess/subprocess" }
 serde = { workspace = true }

@@ -445,6 +445,7 @@ mod tests {
                 ),
             }],
             selection: SpeechSelection {
+                mode: crate::units::u077a::types::SpeechSelectionMode::Explicit,
                 provider_id: SpeechProviderId::from("local"),
                 language: language.into(),
             },

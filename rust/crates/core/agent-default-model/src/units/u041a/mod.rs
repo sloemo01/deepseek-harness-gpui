@@ -6,7 +6,7 @@ use std::sync::{Arc, RwLock};
 
 use dsh_prelude::async_trait;
 use dsh_prelude::serde::{Deserialize, Serialize};
-use dsh_prelude::tokio::sync::Mutex;
+use dsh_prelude::tokio::sync::{Mutex, watch};
 
 /// Resolved model selection projected onto the Agent-facing contract.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,6 +50,7 @@ pub struct AgentDefaultModelConfig {
     current: Arc<RwLock<ModelSelection>>,
     editor: Option<Arc<dyn ConfigEditorFacade>>,
     save_lock: Arc<Mutex<()>>,
+    changes: Arc<watch::Sender<ModelSelection>>,
 }
 
 impl AgentDefaultModelConfig {
@@ -67,12 +68,14 @@ impl AgentDefaultModelConfig {
         if model.is_empty() {
             return Err(DefaultModelError::EmptyModel);
         }
+        let selection = ModelSelection {
+            provider,
+            model,
+            reasoning_effort,
+        };
         Ok(Self {
-            current: Arc::new(RwLock::new(ModelSelection {
-                provider,
-                model,
-                reasoning_effort,
-            })),
+            changes: Arc::new(watch::Sender::new(selection.clone())),
+            current: Arc::new(RwLock::new(selection)),
             editor,
             save_lock: Arc::new(Mutex::new(())),
         })
@@ -86,6 +89,17 @@ impl AgentDefaultModelConfig {
             .clone()
     }
 
+    /// Follow the selection: the receiver holds the current value and sees
+    /// every later volatile update or completed save.
+    pub fn subscribe(&self) -> watch::Receiver<ModelSelection> {
+        self.changes.subscribe()
+    }
+
+    fn publish(&self, next: ModelSelection) {
+        *self.current.write().expect("default model lock poisoned") = next.clone();
+        self.changes.send_replace(next);
+    }
+
     /// Update in-memory volatile configuration (e.g. after config reload).
     pub fn apply_volatile(&self, next: ModelSelection) -> Result<(), DefaultModelError> {
         if next.provider.is_empty() {
@@ -94,7 +108,7 @@ impl AgentDefaultModelConfig {
         if next.model.is_empty() {
             return Err(DefaultModelError::EmptyModel);
         }
-        *self.current.write().expect("default model lock poisoned") = next;
+        self.publish(next);
         Ok(())
     }
 
@@ -116,7 +130,7 @@ impl AgentDefaultModelConfig {
                 .await
                 .map_err(DefaultModelError::SaveFailed)?;
         }
-        *self.current.write().expect("default model lock poisoned") = next;
+        self.publish(next);
         Ok(())
     }
 }

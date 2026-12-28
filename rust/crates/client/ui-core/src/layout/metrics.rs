@@ -66,6 +66,9 @@ pub mod sidebar {
     pub const ROW_PADDING: f32 = 12.0;
     pub const LABEL_GAP: f32 = 6.0;
     pub const PAINT_INSET: f32 = 3.0;
+    /// Corner of the painted row: the oracle's 12px radius loses its 3px
+    /// transparent inline border on one axis, so this averages 9px and 12px.
+    pub const ROW_RADIUS: f32 = 10.5;
     /// macOS traffic-light strip holding the panel toggle.
     pub const TOP_STRIP_HEIGHT: f32 = 52.0;
     /// `.topStrip + .logoRow` overlap.
@@ -101,7 +104,15 @@ pub mod conversation {
     pub const TAB_HIT_BOX: f32 = 35.0;
     pub const TAB_INDICATOR: f32 = 2.0;
     pub const CHAT_CONTENT_MIN: f32 = 680.0;
-    pub const CHAT_CONTENT_MAX: f32 = 880.0;
+    pub const CHAT_CONTENT_MAX: f32 = 920.0;
+    /// Least width the reader may drag the transcript to (`CONTENT_MIN`).
+    pub const CHAT_CONTENT_USER_MIN: f32 = 640.0;
+    /// Column width kept outside a dragged transcript (`CONTENT_EDGE_BUDGET`).
+    pub const CHAT_CONTENT_EDGE_BUDGET: f32 = 176.0;
+    /// Gap between the transcript edge and its width handle.
+    pub const WIDTH_HANDLE_GAP: f32 = 24.0;
+    /// Widest hit area of a width handle.
+    pub const WIDTH_HANDLE_MAX: f32 = 10.0;
     pub const CHAT_CONTENT_RATIO: f32 = 0.64;
     pub const HERO_PADDING_X: f32 = 24.0;
     pub const HERO_STACK_GAP: f32 = 12.0;
@@ -111,16 +122,63 @@ pub mod conversation {
     pub const HERO_HEADLINE_GAP: f32 = 10.0;
     pub const HERO_TITLE_GAP: f32 = 7.0;
 
-    /// `--dsh-chat-content-width-resolved`:
-    /// `clamp(680px, column * 0.64, 880px)`. The oracle applies it as the
-    /// transcript column's `max-width` with `width: 100%` (ChatView `.column`),
-    /// so the used width is the clamp capped by the column itself — never a
-    /// column-minus-gutters reduction; narrow columns run the transcript
-    /// edge-to-edge while the composer's own side clearance insets its card.
+    /// The reader's dragged transcript width, as `f32` bits; `0` means none.
+    static USER_WIDTH: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+    /// The reader's chosen transcript width (`dsh.conversation.contentWidth`).
+    pub fn user_content_width() -> Option<f32> {
+        let bits = USER_WIDTH.load(std::sync::atomic::Ordering::Relaxed);
+        (bits != 0).then(|| f32::from_bits(bits))
+    }
+
+    /// Replace the reader's transcript width; `None` returns to the default.
+    pub fn set_user_content_width(width: Option<f32>) {
+        let bits = width
+            .filter(|width| width.is_finite() && *width > 0.0)
+            .map_or(0, f32::to_bits);
+        USER_WIDTH.store(bits, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// `resolveContentWidth`: a preference is kept within
+    /// `[640, max(640, column - 176)]`; without one the width is
+    /// `clamp(680px, column * 0.64, 920px)`.
+    pub fn resolve_content_width(column: f32, preference: Option<f32>) -> f32 {
+        match preference {
+            Some(preference) => {
+                let max = CHAT_CONTENT_USER_MIN.max(column - CHAT_CONTENT_EDGE_BUDGET);
+                preference.max(CHAT_CONTENT_USER_MIN).min(max)
+            }
+            None => (column * CHAT_CONTENT_RATIO).clamp(CHAT_CONTENT_MIN, CHAT_CONTENT_MAX),
+        }
+    }
+
+    /// `--dsh-chat-content-width`: the reader's width or the default clamp.
+    /// The oracle applies it as the transcript column's `max-width` with
+    /// `width: 100%` (ChatView `.column`), so the used width is capped by the
+    /// column itself; narrow columns run the transcript edge-to-edge while the
+    /// composer's own side clearance insets its card.
     pub fn chat_content_width(column: f32) -> f32 {
-        (column * CHAT_CONTENT_RATIO)
-            .clamp(CHAT_CONTENT_MIN, CHAT_CONTENT_MAX)
-            .min(column.max(0.0))
+        resolve_content_width(column, user_content_width()).min(column.max(0.0))
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn default_width_follows_the_column() {
+            assert_eq!(resolve_content_width(800.0, None), 680.0);
+            assert_eq!(resolve_content_width(1250.0, None), 800.0);
+            assert_eq!(resolve_content_width(2000.0, None), 920.0);
+        }
+
+        #[test]
+        fn a_preference_stays_between_the_minimum_and_the_edge_budget() {
+            assert_eq!(resolve_content_width(1400.0, Some(300.0)), 640.0);
+            assert_eq!(resolve_content_width(1400.0, Some(1000.0)), 1000.0);
+            assert_eq!(resolve_content_width(1000.0, Some(1000.0)), 824.0);
+            assert_eq!(resolve_content_width(700.0, Some(1000.0)), 640.0);
+        }
     }
 }
 
@@ -158,6 +216,25 @@ pub mod states {
     pub const SKELETON_OPACITY_LOW: f32 = 0.6;
     pub const SKELETON_LOW_AT: f32 = 0.4;
     pub const SKELETON_RECOVERY_AT: f32 = 0.8;
+
+    /// Opacity of the shared skeleton pulse at `progress` in `[0, 1]`:
+    /// 1 → 0.6 at 40% → 1 at 80–100%, each segment eased by
+    /// [`SKELETON_PULSE_EASE`].
+    ///
+    /// @param progress Linear progress through one pulse period.
+    /// @returns The opacity for that progress.
+    pub fn skeleton_opacity(progress: f32) -> f32 {
+        let ease = |t: f32| super::motion::cubic_bezier(SKELETON_PULSE_EASE, t.clamp(0.0, 1.0));
+        let depth = 1.0 - SKELETON_OPACITY_LOW;
+        if progress < SKELETON_LOW_AT {
+            1.0 - depth * ease(progress / SKELETON_LOW_AT)
+        } else if progress < SKELETON_RECOVERY_AT {
+            SKELETON_OPACITY_LOW
+                + depth * ease((progress - SKELETON_LOW_AT) / (SKELETON_RECOVERY_AT - SKELETON_LOW_AT))
+        } else {
+            1.0
+        }
+    }
 
     /// Input-trigger menu pending rows.
     pub const MENU_SKELETON_ROW_MIN_HEIGHT: f32 = 34.0;
@@ -289,7 +366,7 @@ mod tests {
     #[test]
     fn chat_width_clamps() {
         assert_eq!(super::conversation::chat_content_width(1000.0), 680.0);
-        assert_eq!(super::conversation::chat_content_width(2000.0), 880.0);
+        assert_eq!(super::conversation::chat_content_width(2000.0), 920.0);
         assert_eq!(super::conversation::chat_content_width(500.0), 500.0);
     }
 }

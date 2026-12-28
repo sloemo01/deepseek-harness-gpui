@@ -1,13 +1,15 @@
 ---
 name: dsh-doc
-description: Use when a task needs facts about DeepSeek Harness (DSH) itself, such as how a feature, setting, plugin, agent preset, tool, or Cordis API of the running installation works; when the user asks to design, review, build, install, enable, or debug a DSH plugin, bundle, MCP connection, agent preset, plugin icon or detail page, or a DSH tool definition or skill; and when upgrading a plugin or profile to a newer DSH release. Loading it grants no permission to change files or the profile.
+description: Use when a task needs facts about DSH, the native Rust app this session runs in, such as how a feature, setting, plugin, agent preset, tool, or Cordis API works; when the user asks to design, review, build, install, enable, or debug a DSH plugin, bundle, MCP connection, agent preset, plugin icon or detail page, or a DSH tool definition or skill; and when upgrading a plugin or profile to a newer DSH release. Loading it grants no permission to change files or the profile.
 ---
 
-# DeepSeek Harness documentation
+# DSH documentation
+
+DSH is a native Rust rewrite of DeepSeek Harness, a TypeScript and Electron application. It keeps that application's plugin system, so plugins, bundles, presets and their packages are JavaScript and YAML, while the application and its interface are Rust. Read `references/native-app.md` before answering anything about the application itself or choosing where a plugin appears.
 
 Answer questions about DSH from the documentation and source of the installed version, not from memory, and extend DSH through bundles installed in the current profile.
 
-Loading this skill does not authorize changes. Write bundle files, run mutating `plugin_manager` actions such as installing, enabling, disabling, or removing, or change a preset only when the user asks to change DSH or its profile. For a question, design, or review, read-only lookups, including `list_plugins` and `list_bundles` within your tool permissions, remain available; report findings and leave files and the profile unchanged. A request for an image, widget, or decoration that does not target DSH, such as its Web UI or profile, is not a request for a DSH plugin; deliver the ordinary artifact the task asks for.
+Loading this skill does not authorize changes. Write bundle files, run mutating `plugin_manager` actions such as installing, enabling, disabling, or removing, or change a preset only when the user asks to change DSH or its profile. For a question, design, or review, read-only lookups, including `list_plugins` and `list_bundles` within your tool permissions, remain available; report findings and leave files and the profile unchanged. A request for an image, widget, or decoration that does not target DSH, such as its interface or profile, is not a request for a DSH plugin; deliver the ordinary artifact the task asks for.
 
 ## Find facts in this order
 
@@ -17,17 +19,18 @@ Loading this skill does not authorize changes. Write bundle files, run mutating 
 
 ## Read next
 
-The files below live in this skill's base directory, which the `skill` tool reported, and the table is the complete list: do not enumerate that directory. Read them with the file-read tool, write copies into the workspace with the file-write tool, and verify a copy by reading it back. In Desktop the directory sits inside `app.asar`, which the file-read tool and the runtime that `references/locate-docs.md` describes can open; native utilities such as `ls`, `cat`, `cp`, and `cmp`, the glob and search tools, a `node` from `PATH`, and pnpm fail on it. Never install or syntax-check a template in place; copy its contents into the workspace first.
+The files below live in this skill's base directory, which the `skill` tool reported, and the table is the complete list: do not enumerate that directory. Read them with the file-read tool, write copies into the workspace with the file-write tool, and verify a copy by reading it back. Never install or syntax-check a template in place; copy its contents into the workspace first.
 
 | Task | File |
 |---|---|
+| What DSH is built with, its files, and the slots where a plugin can appear | `references/native-app.md` |
 | Find the installed version's documentation and package sources | `references/locate-docs.md` |
 | Build, install, enable, or debug a plugin or bundle | `references/plugin-development.md` |
 | Bundle manifest, locale resources, detail document, icons, installation, Host exports and Config | `references/host-plugin.md` |
 | Read the running DSH version; declare `engines.dsh` | `references/dsh-version.md` |
 | Bundle descriptions, optional single-image details, locale paths and preview verification | `references/plugin-details.md` |
 | Save plugin configuration or credentials | `references/configuration.md` |
-| Web UI: Client manifest, module loader, slot registration | `references/ui-plugin.md` |
+| Plugin UI: Client manifest, module loader, slot registration | `references/ui-plugin.md` |
 | Connect an MCP server through a configuration-only bundle | `references/mcp-bundle.md` |
 | Choose extension points, contexts, and state mechanisms | `references/practices.md` |
 | Share application operations between UI actions and agent tools | `references/user-actions.md` |

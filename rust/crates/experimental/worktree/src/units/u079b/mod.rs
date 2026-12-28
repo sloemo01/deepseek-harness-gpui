@@ -14,7 +14,7 @@ use std::{
 
 use dsh_prelude::{
     serde::{Deserialize, Serialize},
-    thiserror, tokio,
+    serde_json, thiserror, tokio,
     uuid::Uuid,
 };
 
@@ -72,12 +72,16 @@ pub type WorktreeResult<T> = Result<T, WorktreeError>;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CreateWorktreeRequest {
+    #[serde(default)]
     pub name: Option<String>,
+    #[serde(default)]
     pub from: Option<String>,
+    #[serde(default)]
     pub fetch: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CreatedWorktree {
     pub path: String,
     pub branch: String,
@@ -91,8 +95,10 @@ pub struct EnterWorktreeRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EnteredWorktree {
     pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
     pub repository_root: String,
 }
@@ -106,6 +112,7 @@ pub enum CreateWorktreePhase {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RestoreWorktreeRequest {
     pub path: String,
     pub branch: String,
@@ -120,9 +127,119 @@ pub struct RestoredWorktree {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct WorktreeCreation {
     pub worktree: CreatedWorktree,
     pub owned: bool,
+}
+
+/// Plugin record type of a checkout this service created for the Session, written
+/// after the Session entered it.
+pub const CREATED_RECORD: &str = "plugin:worktree/created";
+
+/// Plugin record type of an existing checkout the Session entered, written after
+/// the Session entered it.
+pub const ENTERED_RECORD: &str = "plugin:worktree/entered";
+
+/// Folded `worktree` projection state: records in log order, the fork boundary that
+/// decides ownership, and one entry per entered directory.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorktreeProjectionState {
+    pub created: Vec<WorktreeCreation>,
+    pub entered: Vec<EnteredWorktree>,
+    pub inherited_event_count: u64,
+}
+
+impl WorktreeProjectionState {
+    /// Fold one `plugin:worktree/*` record. A payload that does not validate is
+    /// skipped, exactly as a restored historical record is.
+    pub fn apply(&mut self, kind: &str, seq: u64, data: &serde_json::Value) {
+        if kind == ENTERED_RECORD {
+            let Ok(entered) = serde_json::from_value::<EnteredWorktree>(data.clone()) else {
+                return;
+            };
+            self.entered
+                .retain(|existing| existing.path != entered.path);
+            self.entered.push(entered);
+            return;
+        }
+        if kind != CREATED_RECORD {
+            return;
+        }
+        let Ok(worktree) = serde_json::from_value::<CreatedWorktree>(data.clone()) else {
+            return;
+        };
+        self.created.push(WorktreeCreation {
+            worktree,
+            owned: seq >= self.inherited_event_count,
+        });
+    }
+
+    /// The recorded worktree containing `cwd` that `exit` leaves, preferring a
+    /// creation over an entry of one directory.
+    pub fn left_of(&self, cwd: &Path) -> Option<LeftWorktree> {
+        let cwd = cwd.to_string_lossy();
+        let mut left: Option<LeftWorktree> = None;
+        let candidates = self
+            .entered
+            .iter()
+            .map(|entered| LeftWorktree::Entered(entered.clone()))
+            .chain(
+                self.created
+                    .iter()
+                    .map(|creation| LeftWorktree::Created(creation.worktree.clone())),
+            );
+        for candidate in candidates {
+            let path = candidate.path();
+            if within(path, &cwd)
+                && left
+                    .as_ref()
+                    .is_none_or(|current| path.len() >= current.path().len())
+            {
+                left = Some(candidate);
+            }
+        }
+        left
+    }
+}
+
+/// Worktree `exit` returns the Session from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LeftWorktree {
+    Created(CreatedWorktree),
+    Entered(EnteredWorktree),
+}
+
+impl LeftWorktree {
+    pub fn path(&self) -> &str {
+        match self {
+            Self::Created(created) => &created.path,
+            Self::Entered(entered) => &entered.path,
+        }
+    }
+
+    pub fn repository_root(&self) -> &str {
+        match self {
+            Self::Created(created) => &created.repository_root,
+            Self::Entered(entered) => &entered.repository_root,
+        }
+    }
+
+    pub fn branch(&self) -> Option<&str> {
+        match self {
+            Self::Created(created) => Some(&created.branch),
+            Self::Entered(entered) => entered.branch.as_deref(),
+        }
+    }
+}
+
+/// Whether `path` is `root` or lies inside it, on a path-separator boundary.
+pub fn within(root: &str, path: &str) -> bool {
+    path == root
+        || path
+            .strip_prefix(root)
+            .is_some_and(|rest| rest.starts_with(std::path::MAIN_SEPARATOR))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -553,7 +670,22 @@ impl WorktreeService {
         let repository_root =
             canonicalize(Path::new(root_output.stdout.trim_end_matches(['\r', '\n'])))?;
         let pool = repository_root.join(&self.config.directory);
-        let target = canonicalize(&pool.join(&request.name))?;
+        // A missing pool or name is "no such worktree" rather than a failed command,
+        // matching the oracle's filesystem resolution and registration miss.
+        let target = match std::fs::canonicalize(pool.join(&request.name)) {
+            Ok(target) => target,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Err(WorktreeError::new(
+                    format!(
+                        "cannot enter worktree {:?}: {} holds no registered worktree of that name",
+                        request.name,
+                        pool.display()
+                    ),
+                    WorktreeErrorCode::WorktreeNotFound,
+                ));
+            }
+            Err(error) => return Err(io_error(error)),
+        };
         if !target.starts_with(&pool) {
             return Err(WorktreeError::invalid(
                 "worktree name must be a relative path inside the worktree pool",
@@ -770,6 +902,9 @@ impl WorktreeService {
     }
 
     /// Read the NUL-terminated `git worktree list --porcelain -z` registration for a target.
+    ///
+    /// Each entry starts with its `worktree ` line and ends with an empty field, exactly
+    /// as the oracle's scan groups them.
     pub async fn registration(
         &self,
         repository_root: &Path,
@@ -783,40 +918,20 @@ impl WorktreeService {
                 HashMap::new(),
             )
             .await?;
-        let target_text = target.to_string_lossy();
-        for record in output.stdout.split('\0') {
-            if record.starts_with(&format!("worktree {target_text}"))
-                || record.contains(&format!("\nworktree {target_text}"))
-            {
-                return Ok(Some(record.split('\n').map(str::to_owned).collect()));
-            }
-        }
-        // Porcelain records are separated by blank lines but fields themselves are NUL-terminated.
-        let fields: Vec<&str> = output
-            .stdout
-            .split('\0')
-            .filter(|field| !field.is_empty())
-            .collect();
-        let mut current: Vec<&str> = Vec::new();
-        for field in fields {
-            if field.starts_with("worktree ") && !current.is_empty() {
-                if current
-                    .iter()
-                    .any(|f| *f == format!("worktree {target_text}"))
-                {
-                    return Ok(Some(current.iter().map(|s| s.to_string()).collect()));
+        let wanted = format!("worktree {}", target.to_string_lossy());
+        let mut entries: Vec<Vec<String>> = Vec::new();
+        for field in output.stdout.split('\0') {
+            if field.starts_with("worktree ") {
+                entries.push(vec![field.to_owned()]);
+            } else if !field.is_empty() {
+                if let Some(entry) = entries.last_mut() {
+                    entry.push(field.to_owned());
                 }
-                current.clear();
             }
-            current.push(field);
         }
-        if current
-            .iter()
-            .any(|f| *f == format!("worktree {target_text}"))
-        {
-            return Ok(Some(current.iter().map(|s| s.to_string()).collect()));
-        }
-        Ok(None)
+        Ok(entries
+            .into_iter()
+            .find(|entry| entry.first() == Some(&wanted)))
     }
 
     /// Environment overriding every configured clean/smudge/process filter without changing Git config.

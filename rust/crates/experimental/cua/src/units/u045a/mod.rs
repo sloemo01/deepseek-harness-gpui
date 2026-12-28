@@ -21,6 +21,9 @@ pub struct CuaStartupCapabilities {
     pub keyboard: Vec<String>,
     pub browser: bool,
     pub coordinate_space: CoordinateSpace,
+    /// Whether the provider accepts the explicit system-input option.
+    #[serde(default)]
+    pub system_input: bool,
 }
 impl CuaStartupCapabilities {
     pub fn validate(&self) -> Result<(), String> {

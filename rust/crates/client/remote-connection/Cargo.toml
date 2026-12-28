@@ -10,6 +10,7 @@ default = ["client"]
 client = ["dep:dsh-ui-prelude", "dep:dsh-client-store"]
 
 [dependencies]
+web-time = "1"
 dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude", optional = true }
 dsh-client-store = { path = "../store", optional = true }

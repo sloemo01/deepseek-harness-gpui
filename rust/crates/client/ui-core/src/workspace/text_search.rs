@@ -59,6 +59,67 @@ pub fn fold(value: &str) -> String {
     strip(value).to_lowercase()
 }
 
+/// Characters other than those of words that may stand between the words of a phrase.
+const PHRASE_GAP: usize = 3;
+
+/// How closely the keys of a match hold the search text, closest first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Closeness {
+    /// Its terms in order, next to each other.
+    Phrase,
+    /// Every term as a whole word.
+    Words,
+    /// Every term, some of them inside longer words.
+    Parts,
+    /// Some term only by its letters in order.
+    Loose,
+}
+
+/// How closely `keys`, which match `query`, hold its terms.
+pub fn closeness(keys: &[String], query: &str) -> Closeness {
+    let terms: Vec<String> = query.split_whitespace().map(fold).filter(|term| !term.is_empty()).collect();
+    let keys: Vec<String> = keys.iter().map(|key| fold(key)).collect();
+    if terms.is_empty() || !terms.iter().all(|term| keys.iter().any(|key| key.contains(term.as_str()))) {
+        Closeness::Loose
+    } else if terms.len() > 1 && keys.iter().any(|key| holds_phrase(key, &terms)) {
+        Closeness::Phrase
+    } else if terms.iter().all(|term| keys.iter().any(|key| holds_word(key, term))) {
+        Closeness::Words
+    } else {
+        Closeness::Parts
+    }
+}
+
+fn joins(left: Option<char>, right: Option<char>) -> bool {
+    let word = |c: Option<char>| c.is_some_and(|c| is_word_char(c) || c == '_');
+    word(left) && word(right)
+}
+
+fn holds_word(key: &str, term: &str) -> bool {
+    key.match_indices(term).any(|(at, _)| {
+        !joins(key[..at].chars().next_back(), term.chars().next())
+            && !joins(term.chars().next_back(), key[at + term.len()..].chars().next())
+    })
+}
+
+fn holds_phrase(key: &str, terms: &[String]) -> bool {
+    let after = |end: usize, term: &str| {
+        let mut gaps = key[end..].char_indices();
+        for _ in 0..=PHRASE_GAP {
+            let (at, c) = gaps.next()?;
+            if key[end + at..].starts_with(term) {
+                return Some(end + at + term.len());
+            }
+            if is_word_char(c) || c == '_' {
+                return None;
+            }
+        }
+        None
+    };
+    key.match_indices(terms[0].as_str())
+        .any(|(at, _)| terms[1..].iter().try_fold(at + terms[0].len(), |end, term| after(end, term)).is_some())
+}
+
 fn is_word_char(c: char) -> bool {
     c.is_alphanumeric()
 }
@@ -248,5 +309,17 @@ mod tests {
         assert_eq!(index.search("cpt"), vec!["compact", "Copy transcript"]);
         assert!(index.search("fab").is_empty());
         assert_eq!(index.search("comp")[0], "compact");
+    }
+
+    #[test]
+    fn a_match_is_as_close_as_its_words_are_whole() {
+        let of = |key: &str, query: &str| closeness(&[key.to_owned(), "/work".to_owned()], query);
+        assert_eq!(of("npm: missing script", "Missing SCRIPT"), Closeness::Phrase);
+        assert_eq!(of("the missing - script", "missing script"), Closeness::Phrase);
+        assert_eq!(of("script is missing", "missing script"), Closeness::Words);
+        assert_eq!(of("missing", "missing work"), Closeness::Words);
+        assert_eq!(of("missingDescription scripts", "missing script"), Closeness::Parts);
+        assert_eq!(of("missing", "missing"), Closeness::Words);
+        assert_eq!(of("make it so", "mis"), Closeness::Loose);
     }
 }

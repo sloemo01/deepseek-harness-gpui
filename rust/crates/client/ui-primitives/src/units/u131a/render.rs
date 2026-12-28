@@ -11,6 +11,7 @@ use dsh_ui_prelude::{
     icon,
     metrics::radius,
     px,
+    surface::{From, surface},
 };
 
 use super::behavior::{
@@ -18,7 +19,7 @@ use super::behavior::{
     ReferenceIconKind, brand_wordmark_size, file_type_color_role, reference_icon_glyph,
     supports_highlighting,
 };
-use crate::units::u129a::{ButtonKind, ButtonSize, button, checkbox};
+use crate::units::u129a::{ButtonKind, ButtonSize, button, risk_checkbox};
 
 pub type UiAction = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -504,7 +505,7 @@ pub fn image_lightbox(
                 .max_h_full()
                 .object_fit(dsh_ui_prelude::gpui::ObjectFit::Contain)
                 .rounded(px(radius::LG))
-                .shadow(cx.theme().elevation_prominent(p.alias_border_l3)),
+                .shadow(cx.theme().elevation_prominent(p.alias_border_l4)),
         )
         .child(
             div()
@@ -757,6 +758,9 @@ pub struct ModalProps {
     pub close_label: Option<String>,
     pub headless: bool,
     pub width: Option<f32>,
+    /// Greatest height of the card. The content, which scrolls by itself, gives
+    /// up what does not fit; the footer stays in view.
+    pub max_height: Option<f32>,
     pub backdrop_blur: bool,
     pub shortcut_modal: Option<String>,
 }
@@ -774,17 +778,20 @@ pub fn modal(
     let p = cx.theme().palette;
     let close = on_close.clone();
     let key_close = on_close.clone();
+    // Occluding keeps a click on the panel from also landing on the mask and closing it.
     let mut dialog = div()
+        .occlude()
         .flex()
         .flex_col()
         .w(px(props.width.unwrap_or(380.0)))
         .max_w_full()
         .max_h_full()
+        .when_some(props.max_height, |dialog, height| dialog.max_h(px(height)))
         .gap(px(20.0))
         .pb(px(24.0))
         .rounded(px(radius::PANEL))
         .bg(p.alias_bg_layer_2)
-        .shadow(cx.theme().elevation_prominent(p.alias_border_l3))
+        .shadow(cx.theme().elevation_prominent(p.alias_border_l4))
         .text_color(p.alias_label_primary);
     if props.headless {
         if let Some(children) = children {
@@ -838,12 +845,23 @@ pub fn modal(
                     .child(icon("close-outline").size(14.0)),
             );
         }
-        let mut content = div().flex().flex_col().w_full().child(header);
+        let fitted = props.max_height.is_some();
+        let mut content = div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .when(fitted, |content| content.min_h_0())
+            .child(header.flex_none());
+        let has_description = props
+            .description
+            .as_ref()
+            .is_some_and(|description| !description.is_empty());
         if let Some(description) = &props.description
             && !description.is_empty()
         {
             content = content.child(
                 div()
+                    .flex_none()
                     .px(px(24.0))
                     .text_size(px(14.0))
                     .line_height(px(22.0))
@@ -857,10 +875,13 @@ pub fn modal(
                     .flex()
                     .flex_col()
                     .min_w_0()
-                    .mt(px(if props.tone == ModalTone::Warning {
-                        0.0
-                    } else {
-                        8.0
+                    .when(fitted, |body| body.min_h_0())
+                    // Oracle `.body` keeps 20px under a description and 8px right
+                    // under the header, none in the warning tone.
+                    .mt(px(match (props.tone, has_description) {
+                        (_, true) => 20.0,
+                        (ModalTone::Warning, false) => 0.0,
+                        (ModalTone::Normal, false) => 8.0,
                     }))
                     .px(px(24.0))
                     .child(children),
@@ -870,6 +891,7 @@ pub fn modal(
         if let Some(footer) = footer {
             dialog = dialog.child(
                 div()
+                    .flex_none()
                     .flex()
                     .flex_row()
                     .justify_end()
@@ -888,15 +910,18 @@ pub fn modal(
         .items_center()
         .justify_center()
         .p(px(24.0))
-        .child(
+        .child(surface(
+            "modal-mask",
+            From::Fade,
             div()
                 .id("modal-mask")
+                .occlude()
                 .absolute()
                 .inset_0()
                 .bg(p.alias_bg_mask_1)
                 .on_click(click_action(on_close)),
-        )
-        .child(dialog)
+        ))
+        .child(surface("modal", From::Center, dialog))
 }
 
 #[derive(Clone, Debug, Default)]
@@ -921,25 +946,16 @@ pub fn risk_confirmation(
     cx: &App,
 ) -> Stateful<Div> {
     let p = cx.theme().palette;
-    let acknowledge = div()
-        .flex()
-        .flex_row()
-        .items_start()
-        .gap(px(6.0))
-        .mt(px(16.0))
-        .text_size(px(14.0))
-        .line_height(px(20.0))
-        .text_color(p.alias_label_secondary)
-        .child(checkbox(
-            "risk-acknowledge",
-            props.acknowledged,
-            props.acknowledge_label.clone(),
-            (!props.disabled).then_some(move |next: bool, window: &mut Window, cx: &mut App| {
-                on_acknowledged_change(next, window, cx);
-            }),
-            cx,
-        ))
-        .into_any_element();
+    let acknowledge = risk_checkbox(
+        "risk-acknowledge",
+        props.acknowledged,
+        props.acknowledge_label.clone(),
+        (!props.disabled).then_some(move |next: bool, window: &mut Window, cx: &mut App| {
+            on_acknowledged_change(next, window, cx);
+        }),
+        cx,
+    )
+    .mt(px(16.0));
     let body = div()
         .flex()
         .flex_col()
@@ -957,22 +973,28 @@ pub fn risk_confirmation(
         .flex_row()
         .justify_end()
         .gap(px(8.0))
-        .child(button(
-            "risk-cancel",
-            ButtonKind::Outline,
-            ButtonSize::Medium,
-            props.cancel_label.clone(),
-            Some(click_action(on_cancel.clone())),
-            cx,
-        ))
-        .child(button(
-            "risk-confirm",
-            ButtonKind::Primary,
-            ButtonSize::Medium,
-            props.confirm_label.clone(),
-            (props.acknowledged && !props.disabled).then(|| click_action(on_confirm)),
-            cx,
-        ))
+        .child(
+            button(
+                "risk-cancel",
+                ButtonKind::Outline,
+                ButtonSize::Medium,
+                props.cancel_label.clone(),
+                Some(click_action(on_cancel.clone())),
+                cx,
+            )
+            .min_w(px(72.0)),
+        )
+        .child(
+            button(
+                "risk-confirm",
+                ButtonKind::Primary,
+                ButtonSize::Medium,
+                props.confirm_label.clone(),
+                (props.acknowledged && !props.disabled).then(|| click_action(on_confirm)),
+                cx,
+            )
+            .min_w(px(136.0)),
+        )
         .into_any_element();
     modal(
         &ModalProps {

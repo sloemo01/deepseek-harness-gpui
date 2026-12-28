@@ -5,8 +5,8 @@ mod keystroke;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 mod linux;
 
-#[cfg(target_os = "macos")]
-mod mac;
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod browser;
 
 #[cfg(any(
     all(
@@ -58,6 +58,7 @@ use std::hash::{Hash, Hasher};
 use std::io::Cursor;
 use std::ops;
 use crate::Instant;
+use crate::scrollers::{Scroller, bring_into_view};
 use std::time::Duration;
 use std::{
     fmt::{self, Debug},
@@ -75,17 +76,11 @@ pub use keystroke::*;
 
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 pub(crate) use linux::*;
-#[cfg(target_os = "macos")]
-pub(crate) use mac::*;
 pub use semantic_version::SemanticVersion;
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use test::*;
 #[cfg(target_os = "windows")]
 pub(crate) use windows::*;
-#[cfg(target_arch = "wasm32")]
-pub(crate) mod web;
-#[cfg(target_arch = "wasm32")]
-pub(crate) use web::*;
 
 #[cfg(any(test, feature = "test-support"))]
 pub use test::{TestDispatcher, TestScreenCaptureSource, TestScreenCaptureStream};
@@ -95,14 +90,44 @@ pub fn background_executor() -> BackgroundExecutor {
     current_platform(true).background_executor()
 }
 
+/// A frame of video captured from a screen.
+#[cfg(target_os = "macos")]
+type PlatformScreenCaptureFrame = core_video::image_buffer::CVImageBuffer;
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn current_platform(_headless: bool) -> Rc<dyn Platform> {
-    Rc::new(WebPlatform::new())
+type PlatformScreenCaptureFrame = ();
+
+/// Creates the platform of this process; the argument asks for one without a
+/// display.
+#[doc(hidden)]
+pub type PlatformFactory = fn(headless: bool) -> Rc<dyn Platform>;
+
+#[cfg(any(target_arch = "wasm32", target_os = "macos"))]
+static PLATFORM_FACTORY: std::sync::OnceLock<PlatformFactory> = std::sync::OnceLock::new();
+
+/// Set the platform [`Application`](crate::Application) runs on. The macOS and
+/// browser platforms are in `gpui_platform`, whose `install` calls this; a
+/// second call does nothing.
+#[cfg(any(target_arch = "wasm32", target_os = "macos"))]
+#[doc(hidden)]
+pub fn set_platform_factory(factory: PlatformFactory) {
+    let _ = PLATFORM_FACTORY.set(factory);
 }
 
-#[cfg(target_os = "macos")]
+/// Whether the app runs on macOS, where Command is the shortcut modifier. A
+/// browser build learns this from the browser rather than from its target.
+pub fn is_macos() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    return browser::is_mac();
+    #[cfg(not(target_arch = "wasm32"))]
+    return cfg!(target_os = "macos");
+}
+
+#[cfg(any(target_arch = "wasm32", target_os = "macos"))]
 pub(crate) fn current_platform(headless: bool) -> Rc<dyn Platform> {
-    Rc::new(MacPlatform::new(headless))
+    let factory = PLATFORM_FACTORY
+        .get()
+        .expect("`gpui_platform::install` runs before an application is created");
+    factory(headless)
 }
 
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
@@ -170,7 +195,8 @@ pub(crate) fn current_platform(_headless: bool) -> Rc<dyn Platform> {
     )
 }
 
-pub(crate) trait Platform: 'static {
+#[doc(hidden)]
+pub trait Platform: 'static {
     fn background_executor(&self) -> BackgroundExecutor;
     fn foreground_executor(&self) -> ForegroundExecutor;
     fn text_system(&self) -> Arc<dyn PlatformTextSystem>;
@@ -275,6 +301,19 @@ pub(crate) trait Platform: 'static {
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     fn read_from_primary(&self) -> Option<ClipboardItem>;
     fn read_from_clipboard(&self) -> Option<ClipboardItem>;
+    /// Paths of files on the clipboard, such as files copied in a file manager.
+    fn read_paths_from_clipboard(&self) -> Option<Vec<PathBuf>> {
+        None
+    }
+    /// The picture on the clipboard, also when text accompanies it.
+    fn read_image_from_clipboard(&self) -> Option<Image> {
+        self.read_from_clipboard()?
+            .into_entries()
+            .find_map(|entry| match entry {
+                ClipboardEntry::Image(image) => Some(image),
+                ClipboardEntry::String(_) => None,
+            })
+    }
 
     fn write_credentials(&self, url: &str, username: &str, password: &[u8]) -> Task<Result<()>>;
     fn read_credentials(&self, url: &str) -> Task<Result<Option<(String, Vec<u8>)>>>;
@@ -347,7 +386,7 @@ pub struct ScreenCaptureFrame(pub PlatformScreenCaptureFrame);
 
 /// An opaque identifier for a hardware display
 #[derive(PartialEq, Eq, Hash, Copy, Clone)]
-pub struct DisplayId(pub(crate) u32);
+pub struct DisplayId(pub u32);
 
 impl From<DisplayId> for u32 {
     fn from(id: DisplayId) -> Self {
@@ -461,13 +500,42 @@ impl Tiling {
 }
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Default)]
-pub(crate) struct RequestFrameOptions {
-    pub(crate) require_presentation: bool,
+#[doc(hidden)]
+pub struct RequestFrameOptions {
+    pub require_presentation: bool,
     /// Force refresh of all rendering states when true
-    pub(crate) force_render: bool,
+    pub force_render: bool,
+    /// Instead of a frame: lay out what the last event changed, unseen, for the
+    /// next event to find.
+    pub lay_out: Option<LayOut>,
 }
 
-pub(crate) trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+/// What a finger on the screen is on.
+#[derive(Debug, Copy, Clone, Default, Eq, PartialEq)]
+#[doc(hidden)]
+pub enum UnderFinger {
+    #[default]
+    Nothing,
+    /// Something to tap.
+    Control,
+    /// Something that goes with the finger as soon as it moves.
+    Grip,
+    /// Text that a resting finger selects.
+    Text,
+}
+
+/// When [`RequestFrameOptions::lay_out`] has something to do.
+#[derive(Debug, Copy, Clone, Eq, PartialEq)]
+#[doc(hidden)]
+pub enum LayOut {
+    /// A view changed, or the focus moved.
+    Changed,
+    /// The focus moved.
+    Focused,
+}
+
+#[doc(hidden)]
+pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn bounds(&self) -> Bounds<Pixels>;
     fn is_maximized(&self) -> bool;
     fn window_bounds(&self) -> WindowBounds;
@@ -480,6 +548,9 @@ pub(crate) trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn modifiers(&self) -> Modifiers;
     fn capslock(&self) -> Capslock;
     fn set_input_handler(&mut self, input_handler: PlatformInputHandler);
+    /// The app's word about a touch keyboard during a tap: `open` it for a
+    /// button whose purpose is typing, else leave it as it is.
+    fn soft_keyboard(&self, _open: bool) {}
     fn take_input_handler(&mut self) -> Option<PlatformInputHandler>;
     fn prompt(
         &self,
@@ -493,11 +564,19 @@ pub(crate) trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn is_hovered(&self) -> bool;
     fn set_title(&mut self, title: &str);
     fn set_background_appearance(&self, background_appearance: WindowBackgroundAppearance);
+    fn set_background_effect_rect(&self, _rect: Option<Bounds<Pixels>>, _corner_radius: Pixels) {}
     fn minimize(&self);
     fn zoom(&self);
     fn toggle_fullscreen(&self);
     fn is_fullscreen(&self) -> bool;
     fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>);
+    /// Ask for no more frames until [`Self::frame_waker`] is called.
+    fn rest_frames(&self) {}
+    /// Asks for frames again, the first one at once. `None` where frames never
+    /// rest. It may be called while the window is being updated.
+    fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
+        None
+    }
     fn on_input(&self, callback: Box<dyn FnMut(PlatformInput) -> DispatchEventResult>);
     fn on_active_status_change(&self, callback: Box<dyn FnMut(bool)>);
     fn on_hover_status_change(&self, callback: Box<dyn FnMut(bool)>);
@@ -505,11 +584,22 @@ pub(crate) trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn on_moved(&self, callback: Box<dyn FnMut()>);
     fn on_should_close(&self, callback: Box<dyn FnMut() -> bool>);
     fn on_hit_test_window_control(&self, callback: Box<dyn FnMut() -> Option<WindowControlArea>>);
+    /// `callback` tells what a finger at a place in the window is on.
+    fn on_hit_test_finger(&self, _callback: Box<dyn FnMut(Point<Pixels>) -> UnderFinger>) {}
     fn on_close(&self, callback: Box<dyn FnOnce()>);
     fn on_appearance_changed(&self, callback: Box<dyn FnMut()>);
     fn draw(&self, scene: &Scene);
+    #[cfg(target_os = "macos")]
+    fn capture_frame_png(&self, _scene: &Scene, _path: &std::path::Path) -> anyhow::Result<()> {
+        anyhow::bail!("frame capture is unavailable on this platform window")
+    }
     fn completed_frame(&self) {}
     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas>;
+    /// Whether the renderer draws the scene fields beyond the Metal set: smooth
+    /// corners, inset shadows, backdrop-filter quads and glyph highlight/fade.
+    fn draws_scene_effects(&self) -> bool {
+        false
+    }
 
     // macOS specific methods
     fn get_title(&self) -> String {
@@ -584,7 +674,8 @@ pub trait PlatformDispatcher: Send + Sync {
     }
 }
 
-pub(crate) trait PlatformTextSystem: Send + Sync {
+#[doc(hidden)]
+pub trait PlatformTextSystem: Send + Sync {
     fn add_fonts(&self, fonts: Vec<Cow<'static, [u8]>>) -> Result<()>;
     fn all_font_names(&self) -> Vec<String>;
     fn font_id(&self, descriptor: &Font) -> Result<FontId>;
@@ -601,7 +692,8 @@ pub(crate) trait PlatformTextSystem: Send + Sync {
     fn layout_line(&self, text: &str, font_size: Pixels, runs: &[FontRun]) -> LineLayout;
 }
 
-pub(crate) struct NoopTextSystem;
+#[doc(hidden)]
+pub struct NoopTextSystem;
 
 impl NoopTextSystem {
     #[allow(dead_code)]
@@ -722,7 +814,8 @@ impl PlatformTextSystem for NoopTextSystem {
 }
 
 #[derive(PartialEq, Eq, Hash, Clone)]
-pub(crate) enum AtlasKey {
+#[doc(hidden)]
+pub enum AtlasKey {
     Glyph(RenderGlyphParams),
     Svg(RenderSvgParams),
     Image(RenderImageParams),
@@ -736,7 +829,8 @@ impl AtlasKey {
         ),
         allow(dead_code)
     )]
-    pub(crate) fn texture_kind(&self) -> AtlasTextureKind {
+    #[doc(hidden)]
+    pub fn texture_kind(&self) -> AtlasTextureKind {
         match self {
             AtlasKey::Glyph(params) => {
                 if params.is_emoji {
@@ -769,12 +863,26 @@ impl From<RenderImageParams> for AtlasKey {
     }
 }
 
-pub(crate) trait PlatformAtlas: Send + Sync {
+#[doc(hidden)]
+pub trait PlatformAtlas: Send + Sync {
     fn get_or_insert_with<'a>(
         &self,
         key: &AtlasKey,
         build: &mut dyn FnMut() -> Result<Option<(Size<DevicePixels>, Cow<'a, [u8]>)>>,
     ) -> Result<Option<AtlasTile>>;
+    /// [`Self::get_or_insert_with`] for a picture that is drawn at any size. It
+    /// gets a texture of its own with mip levels where the platform has them.
+    fn get_or_insert_picture<'a>(
+        &self,
+        key: &AtlasKey,
+        build: &mut dyn FnMut() -> Result<Option<(Size<DevicePixels>, Cow<'a, [u8]>)>>,
+    ) -> Result<Option<AtlasTile>> {
+        self.get_or_insert_with(key, build)
+    }
+    /// Longest side of a picture drawn with [`crate::Window::paint_picture`].
+    fn picture_limit(&self) -> i32 {
+        1024
+    }
     fn remove(&self, key: &AtlasKey);
 }
 
@@ -815,19 +923,21 @@ impl<T> AtlasTextureList<T> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[repr(C)]
-pub(crate) struct AtlasTile {
-    pub(crate) texture_id: AtlasTextureId,
-    pub(crate) tile_id: TileId,
-    pub(crate) padding: u32,
-    pub(crate) bounds: Bounds<DevicePixels>,
+#[doc(hidden)]
+pub struct AtlasTile {
+    pub texture_id: AtlasTextureId,
+    pub tile_id: TileId,
+    pub padding: u32,
+    pub bounds: Bounds<DevicePixels>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(C)]
-pub(crate) struct AtlasTextureId {
+#[doc(hidden)]
+pub struct AtlasTextureId {
     // We use u32 instead of usize for Metal Shader Language compatibility
-    pub(crate) index: u32,
-    pub(crate) kind: AtlasTextureKind,
+    pub index: u32,
+    pub kind: AtlasTextureKind,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -839,14 +949,16 @@ pub(crate) struct AtlasTextureId {
     ),
     allow(dead_code)
 )]
-pub(crate) enum AtlasTextureKind {
+#[doc(hidden)]
+pub enum AtlasTextureKind {
     Monochrome = 0,
     Polychrome = 1,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(C)]
-pub(crate) struct TileId(pub(crate) u32);
+#[doc(hidden)]
+pub struct TileId(pub u32);
 
 impl From<etagere::AllocId> for TileId {
     fn from(id: etagere::AllocId) -> Self {
@@ -860,9 +972,39 @@ impl From<TileId> for etagere::AllocId {
     }
 }
 
-pub(crate) struct PlatformInputHandler {
+/// What the focused text field shows of its text, for a platform whose keyboard
+/// works on a field of its own. Offsets are in UTF-16 units.
+#[doc(hidden)]
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShownField {
+    /// The top left corner of the first of `rows`.
+    pub origin: Point<Pixels>,
+    pub width: Pixels,
+    pub row_height: Pixels,
+    pub rows: Vec<ShownRow>,
+    pub selection: Range<usize>,
+    /// Where the selection, or the caret, is drawn.
+    pub selection_bounds: Bounds<Pixels>,
+}
+
+/// One drawn row of a [`ShownField`].
+#[doc(hidden)]
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShownRow {
+    pub range: Range<usize>,
+    pub text: String,
+    /// How far the text reaches from the field's left edge.
+    pub width: Pixels,
+}
+
+#[doc(hidden)]
+pub struct PlatformInputHandler {
     cx: AsyncWindowContext,
     handler: Box<dyn InputHandler>,
+    /// The part of the window the field can be seen in.
+    visible: Option<Bounds<Pixels>>,
+    /// The scrolling areas around the field, the innermost last.
+    scrollers: Vec<Scroller>,
 }
 
 #[cfg_attr(
@@ -873,11 +1015,61 @@ pub(crate) struct PlatformInputHandler {
     allow(dead_code)
 )]
 impl PlatformInputHandler {
-    pub fn new(cx: AsyncWindowContext, handler: Box<dyn InputHandler>) -> Self {
-        Self { cx, handler }
+    /// [`InputHandler::element_bounds`] of the focused field.
+    pub fn element_bounds(&self) -> Option<Bounds<Pixels>> {
+        self.handler.element_bounds()
     }
 
-    fn selected_text_range(&mut self, ignore_disabled_input: bool) -> Option<UTF16Selection> {
+    pub fn new(cx: AsyncWindowContext, handler: Box<dyn InputHandler>) -> Self {
+        Self { cx, handler, visible: None, scrollers: Vec::new() }
+    }
+
+    /// Notes which part of the window the field can be seen in.
+    pub fn seen_in(mut self, visible: Bounds<Pixels>) -> Self {
+        self.visible = Some(visible);
+        self
+    }
+
+    pub(crate) fn scrolled_by(mut self, scrollers: Vec<Scroller>) -> Self {
+        self.scrollers = scrollers;
+        self
+    }
+
+    /// Scrolls what is around the field as far as its caret is out of view.
+    pub fn reveal_caret(&mut self) {
+        let (handler, scrollers) = (&mut self.handler, &self.scrollers);
+        self.cx
+            .update(|window, cx| {
+                let selected = handler.selected_text_range(true, window, cx)?;
+                let at = if selected.reversed { selected.range.start } else { selected.range.end };
+                let caret = handler.bounds_for_range(at..at, window, cx)?;
+                for view in bring_into_view(caret, scrollers) {
+                    cx.notify(view);
+                }
+                Some(())
+            })
+            .ok();
+    }
+
+    /// [`InputHandler::select_range`].
+    pub fn select_range(&mut self, range_utf16: Range<usize>) -> bool {
+        self.cx
+            .update(|window, cx| self.handler.select_range(range_utf16, window, cx))
+            .unwrap_or(false)
+    }
+
+    /// The visible rows of the field, with one more above and below. `None` for
+    /// a field that does not tell its text, such as a terminal.
+    pub fn shown_field(&mut self) -> Option<ShownField> {
+        let element = self.handler.element_bounds()?;
+        let visible = self.visible.map_or(element, |visible| element.intersect(&visible));
+        self.cx
+            .update(|window, cx| shown_field(&mut *self.handler, element, visible, window, cx))
+            .ok()
+            .flatten()
+    }
+
+    pub fn selected_text_range(&mut self, ignore_disabled_input: bool) -> Option<UTF16Selection> {
         self.cx
             .update(|window, cx| {
                 self.handler
@@ -888,7 +1080,7 @@ impl PlatformInputHandler {
     }
 
     #[cfg_attr(target_os = "windows", allow(dead_code))]
-    fn marked_text_range(&mut self) -> Option<Range<usize>> {
+    pub fn marked_text_range(&mut self) -> Option<Range<usize>> {
         self.cx
             .update(|window, cx| self.handler.marked_text_range(window, cx))
             .ok()
@@ -899,7 +1091,7 @@ impl PlatformInputHandler {
         any(target_os = "linux", target_os = "freebsd", target_os = "windows"),
         allow(dead_code)
     )]
-    fn text_for_range(
+    pub fn text_for_range(
         &mut self,
         range_utf16: Range<usize>,
         adjusted: &mut Option<Range<usize>>,
@@ -913,7 +1105,7 @@ impl PlatformInputHandler {
             .flatten()
     }
 
-    fn replace_text_in_range(&mut self, replacement_range: Option<Range<usize>>, text: &str) {
+    pub fn replace_text_in_range(&mut self, replacement_range: Option<Range<usize>>, text: &str) {
         self.cx
             .update(|window, cx| {
                 self.handler
@@ -942,13 +1134,13 @@ impl PlatformInputHandler {
     }
 
     #[cfg_attr(target_os = "windows", allow(dead_code))]
-    fn unmark_text(&mut self) {
+    pub fn unmark_text(&mut self) {
         self.cx
             .update(|window, cx| self.handler.unmark_text(window, cx))
             .ok();
     }
 
-    fn bounds_for_range(&mut self, range_utf16: Range<usize>) -> Option<Bounds<Pixels>> {
+    pub fn bounds_for_range(&mut self, range_utf16: Range<usize>) -> Option<Bounds<Pixels>> {
         self.cx
             .update(|window, cx| self.handler.bounds_for_range(range_utf16, window, cx))
             .ok()
@@ -956,11 +1148,12 @@ impl PlatformInputHandler {
     }
 
     #[allow(dead_code)]
-    fn apple_press_and_hold_enabled(&mut self) -> bool {
+    pub fn apple_press_and_hold_enabled(&mut self) -> bool {
         self.handler.apple_press_and_hold_enabled()
     }
 
-    pub(crate) fn dispatch_input(&mut self, input: &str, window: &mut Window, cx: &mut App) {
+    #[doc(hidden)]
+    pub fn dispatch_input(&mut self, input: &str, window: &mut Window, cx: &mut App) {
         self.handler.replace_text_in_range(None, input, window, cx);
     }
 
@@ -985,6 +1178,61 @@ impl PlatformInputHandler {
             .flatten()
     }
 }
+
+fn shown_field(
+    handler: &mut dyn InputHandler,
+    element: Bounds<Pixels>,
+    visible: Bounds<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<ShownField> {
+    let selection = handler.selected_text_range(true, window, cx)?.range;
+    // A field without text to tell says so here.
+    handler.text_for_range(0..0, &mut None, window, cx)?;
+    let start = handler.bounds_for_range(selection.start..selection.start, window, cx)?;
+    let end = handler.bounds_for_range(selection.end..selection.end, window, cx)?;
+    let row_height = start.size.height;
+    if row_height < px(1.) || visible.size.height < px(1.) {
+        return None;
+    }
+    let row_at = |y: Pixels| (y - element.top()) / row_height;
+    let count = (element.size.height / row_height).round().max(1.) as usize;
+    let first = (row_at(visible.top()).floor().max(0.) as usize).saturating_sub(1);
+    let last = (row_at(visible.bottom()).ceil().max(0.) as usize + 1).clamp(1, count);
+    let mut rows = Vec::new();
+    for row in first.min(last - 1)..last {
+        let middle = element.top() + row_height * (row as f32 + 0.5);
+        let mut at = |x| handler.character_index_for_point(point(x, middle), window, cx);
+        let start = at(element.left())?;
+        let end = at(element.right() - px(0.5))?.max(start);
+        // What is scrolled out on the left still stands before the caret.
+        let start = if count == 1 { start.saturating_sub(SHOWN_BEFORE) } else { start };
+        let mut told = None;
+        let text = handler.text_for_range(start..end, &mut told, window, cx)?;
+        let range = told.unwrap_or(start..end);
+        let reach = handler.bounds_for_range(range.end..range.end, window, cx)?;
+        let on_row = reach.top() <= middle && middle < reach.bottom();
+        let width = if on_row { reach.left() - element.left() } else { px(0.) };
+        rows.push(ShownRow { range, text: text.replace('\n', " "), width });
+    }
+    Some(ShownField {
+        origin: point(element.left(), element.top() + row_height * first.min(last - 1) as f32),
+        width: element.size.width,
+        row_height,
+        rows,
+        selection,
+        selection_bounds: within(start.union(&end), visible),
+    })
+}
+
+/// The part of `bounds` in `visible`, or the edge it lies beyond.
+fn within(bounds: Bounds<Pixels>, visible: Bounds<Pixels>) -> Bounds<Pixels> {
+    let inside = |at: Point<Pixels>| at.max(&visible.origin).min(&visible.bottom_right());
+    Bounds::from_corners(inside(bounds.origin), inside(bounds.bottom_right()))
+}
+
+/// How much text before a scrolled single row [`ShownField`] tells.
+const SHOWN_BEFORE: usize = 8;
 
 /// A struct representing a selection in a text buffer, in UTF16 characters.
 /// This is different from a range because the head may be before the tail.
@@ -1092,6 +1340,18 @@ pub trait InputHandler: 'static {
     fn apple_press_and_hold_enabled(&mut self) -> bool {
         true
     }
+
+    /// Select a range of the text, in UTF-16 characters, as a touch keyboard
+    /// does when it moves the caret. Returns false if the field cannot.
+    fn select_range(&mut self, _range_utf16: Range<usize>, _window: &mut Window, _cx: &mut App) -> bool {
+        false
+    }
+
+    /// Where the text field is in the window, for a platform that opens a
+    /// keyboard only when the field itself is tapped.
+    fn element_bounds(&self) -> Option<Bounds<Pixels>> {
+        None
+    }
 }
 
 /// The variables that can be configured when creating a new window
@@ -1153,7 +1413,8 @@ pub struct WindowOptions {
     ),
     allow(dead_code)
 )]
-pub(crate) struct WindowParams {
+#[doc(hidden)]
+pub struct WindowParams {
     pub bounds: Bounds<Pixels>,
 
     /// The titlebar configuration of the window
@@ -1389,7 +1650,8 @@ impl PromptButton {
     }
 
     #[allow(dead_code)]
-    pub(crate) fn is_cancel(&self) -> bool {
+    #[doc(hidden)]
+    pub fn is_cancel(&self) -> bool {
         matches!(self, PromptButton::Cancel(_))
     }
 
@@ -1499,6 +1761,9 @@ pub enum CursorStyle {
     /// corresponds to the CSS cursor value `context-menu`
     ContextualMenu,
 
+    /// A magnifier cursor, corresponds to the CSS cursor value `zoom-in`
+    ZoomIn,
+
     /// Hide the cursor
     None,
 }
@@ -1512,7 +1777,8 @@ impl Default for CursorStyle {
 /// A clipboard item that should be copied to the clipboard
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ClipboardItem {
-    entries: Vec<ClipboardEntry>,
+    #[doc(hidden)]
+    pub entries: Vec<ClipboardEntry>,
 }
 
 /// Either a ClipboardString or a ClipboardImage
@@ -1685,6 +1951,17 @@ impl ImageFormat {
     }
 }
 
+/// A drawn SVG as image frames: sprite shaders sample straight alpha in BGRA order.
+fn svg_frames(pixmap: resvg::tiny_skia::Pixmap) -> SmallVec<[Frame; 1]> {
+    let (width, height) = (pixmap.width(), pixmap.height());
+    let mut pixels = pixmap.take();
+    for pixel in pixels.chunks_exact_mut(4) {
+        crate::swap_rgba_pa_to_bgra(pixel);
+    }
+    let buffer = image::ImageBuffer::from_raw(width, height, pixels).unwrap();
+    SmallVec::from_elem(Frame::new(buffer), 1)
+}
+
 /// An image, with a format and certain bytes
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Image {
@@ -1787,21 +2064,23 @@ impl Image {
             ImageFormat::Bmp => frames_for_image(&self.bytes, image::ImageFormat::Bmp)?,
             ImageFormat::Tiff => frames_for_image(&self.bytes, image::ImageFormat::Tiff)?,
             ImageFormat::Svg => {
-                let pixmap = svg_renderer.render_pixmap(&self.bytes, SvgSize::ScaleFactor(1.0))?;
-
-                let (width, height) = (pixmap.width(), pixmap.height());
-                let mut pixels = pixmap.take();
-                // Convert from RGBA to BGRA, the byte order sprite shaders sample.
-                for pixel in pixels.chunks_exact_mut(4) {
-                    pixel.swap(0, 2);
-                }
-                let buffer = image::ImageBuffer::from_raw(width, height, pixels).unwrap();
-
-                SmallVec::from_elem(Frame::new(buffer), 1)
+                svg_frames(svg_renderer.render_pixmap(&self.bytes, SvgSize::ScaleFactor(1.0))?)
             }
         };
 
         Ok(Arc::new(RenderImage::new(frames)))
+    }
+
+    /// Draws this SVG `width` device pixels wide, keeping its proportions.
+    #[doc(hidden)]
+    pub fn rasterize_svg(
+        &self,
+        svg_renderer: SvgRenderer,
+        width: u32,
+    ) -> Result<Arc<RenderImage>> {
+        let size = Size::new(DevicePixels(width as i32), DevicePixels(0));
+        let pixmap = svg_renderer.render_pixmap(&self.bytes, SvgSize::Size(size))?;
+        Ok(Arc::new(RenderImage::new(svg_frames(pixmap))))
     }
 
     /// Get the format of the clipboard image
@@ -1818,8 +2097,10 @@ impl Image {
 /// A clipboard item that should be copied to the clipboard
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ClipboardString {
-    pub(crate) text: String,
-    pub(crate) metadata: Option<String>,
+    #[doc(hidden)]
+    pub text: String,
+    #[doc(hidden)]
+    pub metadata: Option<String>,
 }
 
 impl ClipboardString {
@@ -1859,7 +2140,8 @@ impl ClipboardString {
     }
 
     #[cfg_attr(any(target_os = "linux", target_os = "freebsd"), allow(dead_code))]
-    pub(crate) fn text_hash(text: &str) -> u64 {
+    #[doc(hidden)]
+    pub fn text_hash(text: &str) -> u64 {
         let mut hasher = SeaHasher::new();
         text.hash(&mut hasher);
         hasher.finish()

@@ -810,6 +810,7 @@ impl Manager {
                 reason: error.and_then(|e| e.diagnostic.clone()).unwrap_or_default(),
                 code: error.map(|e| e.code),
                 incompatible: error.map(|e| e.incompatible.clone()).unwrap_or_default(),
+                platforms: error.map(|e| e.platforms.clone()).unwrap_or_default(),
                 kind: package_result.and_then(|packages| packages.kind),
                 stage: Some(result.stage),
                 enabled: result.enabled,

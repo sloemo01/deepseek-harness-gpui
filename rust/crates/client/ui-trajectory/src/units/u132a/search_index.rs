@@ -88,6 +88,7 @@ fn record_sources(turn: Option<u32>, group: &str, cell: &TrajectoryCellProps) ->
     sources.push(searchable_json(&cell.message_source));
     sources.push(searchable_json(&cell.prompt_detail));
     sources.push(searchable_json(&cell.previous_prompt_detail));
+    sources.push(searchable_json(&cell.prompt_message_detail));
     sources
 }
 

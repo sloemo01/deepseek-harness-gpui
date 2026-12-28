@@ -2,9 +2,9 @@
 
 pub mod locales;
 
+use web_time::{Duration, Instant};
 use std::{
     rc::Rc,
-    time::{Duration, Instant},
 };
 
 use dsh_prelude::futures::future::LocalBoxFuture;

@@ -10,13 +10,15 @@
 
 pub mod config;
 pub mod engine;
+pub mod output_cap;
 pub mod region;
 pub mod session;
 pub mod summarizer;
 pub mod types;
 
 pub use config::{
-    ConfigError, DEFAULT_HEADROOM_TOKENS, DEFAULT_RETAIN_RATIO, DEFAULT_THRESHOLD_RATIO,
+    ConfigError, DEFAULT_HEADROOM_TOKENS, DEFAULT_RETAIN_RATIO, DEFAULT_SUMMARY_TOKENS,
+    DEFAULT_THRESHOLD_RATIO,
     TargetPressureConfigError, resolve_compact_spec, resolve_config, resolve_config_value,
     resolve_target_policy,
 };
@@ -25,10 +27,11 @@ pub use engine::{
     BasicCompactionEngine, CompactionTrigger, ModelContextInfo, ModelInfoProvider,
     StaticModelInfoProvider, ToolResultPruner,
 };
+pub use output_cap::{fitted_output_cap, input_budget};
 pub use region::{
     CompactionError, CompactionResult, CompactionStability, CompactionSummarizer,
     CompactionTransactionOptions, CompactionTransactionResult, ManualCompactionError,
-    ManualCompactionErrorCode, RegionDependencies, ShadowedRange, SummaryRecovery,
+    ManualCompactionErrorCode, RegionDependencies, ShadowedRange, SummaryRecovery, ToolResultShortener,
     answered_route_apply, assert_no_active_compaction, compact_surface_region,
     select_compactable_range,
 };
@@ -41,10 +44,12 @@ pub use session::{
 pub use summarizer::{
     BlockAssembler, CHECKPOINT_PREAMBLE, COMPACTION_INSTRUCTION, CancellationToken, ContentBlock,
     FinishReason, GenerateOptions, HarnessError, LlmStreamProvider, Message, SUMMARY_CLOSE_TAG,
-    SUMMARY_OPEN_TAG, StreamChunk, SummarizationInput, SummaryResult, SummaryRoute, TokenUsage,
-    frame_summary, summarize_with_llm, summary_text,
+    SUMMARY_OPEN_TAG, SUMMARY_TOO_LARGE_CODE, StreamChunk, SummarizationInput, SummaryResult,
+    SummaryRoute, TokenUsage, fit_summary_cap, frame_summary, omission_note, summarize_with_llm,
+    summary_route, summary_text,
 };
 pub use types::{
     BasicCompactionConfig, CompactionPolicyConfig, ModelCompactPolicyConfig, ResolvedCompactSpec,
-    ResolvedConfig, ResolvedRetention, ResolvedTargetPolicy, RouteTarget,
+    ResolvedConfig, ResolvedRetention, ResolvedTargetPolicy, RouteTarget, ToolResultLimits,
+    ToolResultLimitsConfig,
 };

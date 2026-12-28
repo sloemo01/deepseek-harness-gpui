@@ -4,7 +4,7 @@
 //! row, and the stats pills below the docked composer.
 
 use std::{
-    cell::{OnceCell, RefCell},
+    cell::RefCell,
     collections::{HashMap, HashSet},
     io::Cursor,
     rc::Rc,
@@ -20,12 +20,15 @@ use dsh_client_ui_core::conversation::browser::{
     TranscriptRow, TranscriptRowContent, TranscriptRowKind,
 };
 use dsh_client_ui_core::conversation::{CommandCompaction, ConversationNode};
+use dsh_client_ui_core::interaction::question_reply_values;
 use dsh_client_ui_goal::units::u141a::{GoalCommandInputGeometry, goal_command_input_view};
 use dsh_client_ui_primitives::units::u129a::{FileTypeIcon, FileTypeKind};
+use dsh_ui_prelude::morph::morph;
 use dsh_ui_prelude::{
     ActiveTheme, Catalog, Locale, Localize,
     components::{tooltip_entrance, truncated},
     icons::icon,
+    locale::ns,
     metrics::{conversation as conv, radius},
 };
 use gpui::{
@@ -34,13 +37,25 @@ use gpui::{
 };
 use image::AnimationDecoder as _;
 use serde::Deserialize;
-use wasm_bindgen::JsCast;
 
+use super::claude_context::{ClaudeContext, Sizes};
+use super::flight;
 use super::Hero;
+use super::live_mark::{Moves, live_mark};
 use super::activity::{
-    self, Activity, ChangedFile, PresentedFile, Step, StepKind, SubmittedPlan, Trigger, TurnUsage,
+    self, Activity, ChangedFile, LiveTitle, PresentedFile, Step, StepKind, SubmittedPlan, Trigger,
+    TurnUsage,
+};
+use super::message_images::{Attached, from_blocks};
+use super::program_call;
+use super::steps::{Member, Seat};
+use dsh_client_ui_conversation::units::u117c::PopoverViewport;
+use dsh_client_ui_conversation::units::u117c::context_meter::{
+    ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
+    ContextPressureProjection, context_ring, render_context_meter_with,
 };
 use dsh_client_ui_settings_general::units::u158b::general_controls::TranscriptViewMode;
+use dsh_ui_prelude::hint::{Side, hint};
 
 /// Conversation-facing General settings.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -68,6 +83,19 @@ impl Default for ChatPrefs {
 }
 
 impl ChatPrefs {
+    /// A finished turn folds its work behind "Completed in".
+    fn folds_turns(self) -> bool {
+        self.detail != TranscriptViewMode::Verbose
+    }
+
+    /// Running group titles name the command, path or thought.
+    fn live_detail(self) -> bool {
+        matches!(
+            self.detail,
+            TranscriptViewMode::Standard | TranscriptViewMode::Detailed
+        )
+    }
+
     fn group_steps(self, closed: bool, latest: bool) -> bool {
         match self.detail {
             TranscriptViewMode::Compact | TranscriptViewMode::Standard => true,
@@ -75,19 +103,19 @@ impl ChatPrefs {
             TranscriptViewMode::Verbose => false,
         }
     }
-
-    fn shows(self, step: &Step) -> bool {
-        match self.detail {
-            TranscriptViewMode::Compact => false,
-            TranscriptViewMode::Standard => step.kind != StepKind::Context,
-            TranscriptViewMode::Detailed | TranscriptViewMode::Verbose => true,
-        }
-    }
 }
 
 /// Oracle `.header` height: 10px top padding, a 30px title row, and the tabs.
 pub(super) const HEADER_HEIGHT: f32 = 76.0;
 const ACTION_BUTTON: f32 = 28.0;
+const ACTION_MARK: f32 = 16.0;
+
+/// The width of a button in the rows below a message, whose marks stand
+/// `(width - ACTION_MARK) / 2` from its sides.
+fn action_width() -> f32 {
+    dsh_ui_prelude::touch::pick(ACTION_BUTTON, 34.0)
+}
+const SHORT_FIGURES_BELOW: f32 = 600.0;
 
 /// One rendered transcript item. Each variant is one `ListState` row, so a
 /// streamed reply re-measures only its own row.
@@ -102,28 +130,41 @@ pub(super) enum ChatLine {
     Compact {
         marker: CommandCompaction,
         fallback: Option<String>,
+        expanded: bool,
     },
     User {
         key: String,
         text: SharedString,
+        attached: Rc<[Attached]>,
         time: Option<i64>,
         /// A later user message exists: the actions reveal on hover only.
         earlier: bool,
         steering: Option<activity::Steering>,
+        /// Steered, but not read by the agent yet.
+        waiting: bool,
+        /// Gap above, where the row before it decides.
+        gap: Option<f32>,
     },
     Disclosure {
         key: String,
+        /// `expanded` entry a click flips.
+        toggle: String,
         duration_ms: u64,
         expanded: bool,
+        /// Folding changes what is shown; otherwise the row is a plain label.
+        foldable: bool,
         /// The turn ended in an error: "Failed", always open, no chevron.
         failed: bool,
         stopped: bool,
     },
-    /// Latest `llm/retry` of the turn (`ModelRetryItem`).
+    /// One `llm/retry` chain (`ModelRetryItem`).
     Retry {
         key: String,
+        top: f32,
         notice: activity::Notice,
         expanded: bool,
+        /// Beside step-group headers, whose type size the row uses.
+        grouped: bool,
     },
     /// Persistent failure row of a turn that ended in an error.
     TurnError {
@@ -137,17 +178,22 @@ pub(super) enum ChatLine {
     },
     /// One process step (Think, Bash, Read, …) from the turn activity.
     Step {
+        top: f32,
+        member: Member,
+    },
+    /// Questions the user answered, with each answer.
+    Answers {
         key: String,
-        step: Step,
-        expanded: bool,
-        /// Nesting under dispatching tool calls.
-        depth: usize,
+        top: f32,
+        answers: activity::Answers,
     },
     /// Recorded non-human message that began the turn.
     Trigger {
         key: String,
         trigger: Trigger,
         expanded: bool,
+        /// Set on the first row, and after a closed turn's empty tail.
+        gap: f32,
     },
     /// Divider after the history a forked session inherited.
     Inherited {
@@ -165,30 +211,42 @@ pub(super) enum ChatLine {
     Plans {
         plans: Vec<SubmittedPlan>,
     },
-    /// Completed-turn summary ("Ran commands, read files, edited files").
+    /// Consecutive steps under one title ("Ran commands, read files").
     Summary {
         key: String,
+        top: f32,
         kinds: Vec<StepKind>,
-        glyph: &'static str,
+        /// Present while the group may still grow.
+        live: Option<LiveTitle>,
         expanded: bool,
+        /// Rows of an open group.
+        members: Vec<Member>,
     },
     /// Running-turn indicator ("Deep diving for 3s ···").
     Live {
         key: String,
         started_at: i64,
-        after_steering: bool,
+        /// Something other than a user message stands above it.
+        divider: bool,
     },
     Assistant {
         key: String,
+        top: f32,
         text: SharedString,
+        live: bool,
         stopped: bool,
         /// Produced paths whose inline-code mentions render as file chips.
         files: Vec<SharedString>,
     },
     Actions {
         key: String,
+        /// Follows the turn's changed or presented files card, whose group
+        /// adds 4px above the row.
+        after_card: bool,
         /// Reply rows whose text Copy joins when clicked.
         copy_text: SharedString,
+        /// The `message.id` of the closing reply, which read aloud reads.
+        message_id: Option<String>,
         total_tokens: u64,
         time: Option<i64>,
         seq: Option<i64>,
@@ -202,6 +260,17 @@ pub(super) enum ChatLine {
         key: String,
         text: SharedString,
     },
+    /// The pictures a finished turn generated. They stay in view while the
+    /// steps that made them are folded (image-conversation-node.js:27–43).
+    Pictures {
+        key: String,
+        pictures: Rc<[Attached]>,
+    },
+    /// The card the model offered in its answer, by the card's id.
+    ActionCard {
+        key: String,
+        card: String,
+    },
     /// The turn's `workspace/changes` card ("Edited math.py +3 -0").
     Changes {
         key: String,
@@ -210,6 +279,8 @@ pub(super) enum ChatLine {
         unfolded: bool,
         /// `workspace/changes` event sequence, for the diff route.
         seq: i64,
+        /// The summarized turn, for the review tab's title.
+        turn: u64,
     },
 }
 
@@ -227,6 +298,52 @@ struct CommandOutcome {
 }
 
 impl ChatLine {
+    /// The name its row keeps while its content changes.
+    pub(super) fn key(&self) -> Option<&str> {
+        match self {
+            Self::Command { key, .. }
+            | Self::User { key, .. }
+            | Self::Disclosure { key, .. }
+            | Self::Retry { key, .. }
+            | Self::TurnError { key, .. }
+            | Self::MaxTokens { key }
+            | Self::Answers { key, .. }
+            | Self::Trigger { key, .. }
+            | Self::Inherited { key }
+            | Self::Presented { key, .. }
+            | Self::Summary { key, .. }
+            | Self::Live { key, .. }
+            | Self::Assistant { key, .. }
+            | Self::Actions { key, .. }
+            | Self::Error { key, .. }
+            | Self::Pictures { key, .. }
+            | Self::ActionCard { key, .. }
+            | Self::Changes { key, .. } => Some(key),
+            Self::Step { member, .. } => Some(&member.key),
+            Self::GoalCommandInput(_) | Self::Compact { .. } | Self::Plans { .. } => None,
+        }
+    }
+
+    /// Whether this is the sent message that is on its way to its place.
+    pub(super) fn flying(&self) -> bool {
+        matches!(self, Self::User { key, text, time, .. }
+            if flight::part(key, text, *time) == flight::Part::Flying)
+    }
+
+    /// A closed turn ending in this row shows no actions, but its empty tail
+    /// still takes the 4px flow gap.
+    fn ends_without_tail(&self) -> bool {
+        matches!(
+            self,
+            Self::Disclosure { .. }
+                | Self::Step { .. }
+                | Self::Summary { .. }
+                | Self::Retry { .. }
+                | Self::TurnError { .. }
+                | Self::MaxTokens { .. }
+        )
+    }
+
     pub(super) fn assistant_bytes(&self) -> usize {
         match self {
             Self::Assistant { text, .. } => text.len(),
@@ -241,12 +358,51 @@ struct Group<'a> {
     steering: Vec<(&'a TranscriptRow, activity::Steering)>,
     turn: Option<u64>,
     replies: Vec<&'a TranscriptRow>,
-    live_reasoning: Vec<(&'a str, &'a str)>,
+    /// Streaming reasoning and call rows, in block order.
+    live_steps: Vec<&'a TranscriptRow>,
     errors: Vec<(&'a str, SharedString)>,
     end: Option<&'a TranscriptRow>,
     finished: Option<&'a TranscriptRow>,
     commands: Vec<(&'a TranscriptRow, CommandNode)>,
     compactions: Vec<(&'a CommandCompaction, Option<&'a str>)>,
+}
+
+impl Group<'_> {
+    /// So far the turn has only read messages steered before it began.
+    fn only_opening_steering(&self) -> bool {
+        self.user.is_none()
+            && !self.steering.is_empty()
+            && self.steering.iter().all(|(_, row)| !row.after_process)
+            && self.replies.is_empty()
+            && self.live_steps.is_empty()
+            && self.finished.is_none()
+    }
+}
+
+/// A sent message shown from the Host's acceptance until the Session log holds it.
+pub(super) struct Echo {
+    pub(super) request: String,
+    pub(super) text: SharedString,
+    pub(super) attached: Rc<[Attached]>,
+    pub(super) time: i64,
+    /// Shown in the queue strip instead of the transcript.
+    pub(super) queued: bool,
+    pub(super) accepted: bool,
+}
+
+impl Echo {
+    fn line(&self) -> ChatLine {
+        ChatLine::User {
+            key: format!("echo:{}", self.request),
+            text: self.text.clone(),
+            attached: self.attached.clone(),
+            time: Some(self.time),
+            earlier: false,
+            steering: None,
+            waiting: true,
+            gap: None,
+        }
+    }
 }
 
 /// Fold projection rows into oracle turn order: the user bubble, then (once
@@ -262,7 +418,9 @@ pub(super) fn derive_lines(
     prefs: ChatPrefs,
     session: Option<&str>,
     presented: &super::presented::PresentedUi,
-) -> Vec<ChatLine> {
+    cards: Option<&super::action_cards::View>,
+    echoes: &[&Echo],
+) -> (Vec<ChatLine>, Vec<super::turn_rail::LoadedTurn>) {
     // Reuse the shared text of an unchanged row instead of copying the whole
     // transcript on every streamed chunk; keep only rows still projected.
     let mut kept: HashMap<String, SharedString> = HashMap::with_capacity(texts.len());
@@ -366,6 +524,11 @@ pub(super) fn derive_lines(
                         .expect("one group exists")
                         .steering
                         .push((row, steering));
+                } else if let Some(group) = groups
+                    .last_mut()
+                    .filter(|group| group.only_opening_steering())
+                {
+                    group.user = Some(row);
                 } else {
                     groups.push(Group {
                         user: Some(row),
@@ -381,12 +544,15 @@ pub(super) fn derive_lines(
                     group.end = Some(row);
                 }
             }
-            (TranscriptRowKind::Reasoning, TranscriptRowContent::Raw(text)) if row.streaming => {
+            (TranscriptRowKind::Reasoning, TranscriptRowContent::Raw(_))
+            | (TranscriptRowKind::Process, TranscriptRowContent::ToolCalling { .. })
+                if row.streaming =>
+            {
                 groups
                     .last_mut()
                     .expect("one group exists")
-                    .live_reasoning
-                    .push((&row.key, text));
+                    .live_steps
+                    .push(row);
             }
             (TranscriptRowKind::Error, TranscriptRowContent::AgentError { message }) => {
                 if let Some(message) = message {
@@ -400,12 +566,18 @@ pub(super) fn derive_lines(
                     group.turn.get_or_insert(previous);
                 }
                 let started = row.seq.and_then(|seq| activity.turn_of_start(seq));
-                // A trigger-started turn has no user message to claim it.
+                // No user message claims a turn that a trigger started, or
+                // that ended before it read its message.
                 match started {
-                    Some(turn) if activity.trigger(turn).is_some() => groups.push(Group {
-                        turn: Some(turn),
-                        ..Group::default()
-                    }),
+                    Some(turn)
+                        if activity.trigger(turn).is_some()
+                            || !activity.unread(turn).is_empty() =>
+                    {
+                        groups.push(Group {
+                            turn: Some(turn),
+                            ..Group::default()
+                        });
+                    }
                     _ => pending_turn = started,
                 }
             }
@@ -426,85 +598,43 @@ pub(super) fn derive_lines(
         .extend(markers);
 
     if let Some(turn) = pending_turn {
-        groups
-            .last_mut()
-            .expect("one group exists")
-            .turn
-            .get_or_insert(turn);
+        let group = groups.last_mut().expect("one group exists");
+        if group.finished.is_some() {
+            groups.push(Group {
+                turn: Some(turn),
+                ..Group::default()
+            });
+        } else {
+            group.turn.get_or_insert(turn);
+        }
     }
+    let mut echoes = echoes.iter();
     let mut lines = Vec::new();
+    let mut turns: Vec<super::turn_rail::LoadedTurn> = Vec::new();
     let mut divider_done = false;
     let last = groups.len() - 1;
+    let mut plugin_calls = Vec::new();
     for (ix, group) in groups.into_iter().enumerate() {
         let steps = group.turn.map_or(&[][..], |turn| activity.steps(turn));
+        let unread = group.turn.map_or(&[][..], |turn| activity.unread(turn));
         let visible_step = |step: &Step| {
-            (prefs.shows(step)
-                || (step.kind == StepKind::Context && prefs.detail != TranscriptViewMode::Compact))
-                && !group
-                    .turn
-                    .is_some_and(|turn| activity.is_trigger_step(turn, step))
-                && !matches!(step.notice, Some(activity::Notice::Retry { .. }))
-        };
-        let step_lines = |turn_key: &str| {
-            let mut lines = Vec::new();
-            let mut context_key = None;
-            for (ordinal, step) in steps
-                .iter()
-                .enumerate()
-                .filter(|(_, step)| visible_step(step))
-            {
-                if step.kind == StepKind::Context && prefs.group_steps(false, ix == last) {
-                    let key = context_key.get_or_insert_with(|| {
-                        let key = format!("{turn_key}:context:{}", step.seq);
-                        lines.push(ChatLine::Summary {
-                            key: key.clone(),
-                            kinds: vec![StepKind::Context],
-                            glyph: StepKind::Context.glyph(),
-                            expanded: expanded.contains(&key),
-                        });
-                        key
-                    });
-                    if !expanded.contains(key) {
-                        continue;
-                    }
-                } else {
-                    context_key = None;
-                }
-                let key = format!("{turn_key}:step:{ordinal}");
-                lines.push(ChatLine::Step {
-                    expanded: expanded.contains(&key),
-                    key,
-                    depth: step_depth(step, steps),
-                    step: step.clone(),
-                });
-            }
-            lines
-        };
-        let retry_line = |turn_key: &str| -> Option<ChatLine> {
-            let turn = group.turn?;
-            let notice = activity
-                .steps(turn)
-                .iter()
-                .rev()
-                .find_map(|step| match &step.notice {
-                    Some(notice @ activity::Notice::Retry { .. }) => Some(notice.clone()),
-                    _ => None,
-                })?;
-            let key = format!("{turn_key}:retry");
-            Some(ChatLine::Retry {
-                expanded: expanded.contains(&key),
-                key,
-                notice,
-            })
+            !group
+                .turn
+                .is_some_and(|turn| activity.is_trigger_step(turn, step))
         };
         let turn_key = match (group.user, group.turn) {
             (Some(user), _) => user.key.clone(),
             (None, Some(turn)) => format!("turn:{turn}"),
             (None, None) => "turn:head".to_owned(),
         };
-        if !divider_done
-            && let Some(marker) = activity.inherited_seq()
-        {
+        for (ordinal, step) in steps.iter().enumerate() {
+            if let Some(call) = &step.call
+                && super::plugin_bridge::may_draw_tool(call.name())
+            {
+                plugin_calls.push(call.for_plugin(&format!("{turn_key}:step:{ordinal}")));
+            }
+        }
+        if !divider_done && let Some(marker) = activity.inherited_seq() {
             let first_seq = group
                 .user
                 .and_then(|user| user.seq)
@@ -516,37 +646,115 @@ pub(super) fn derive_lines(
                 });
             }
         }
-        if let Some(user) = group.user
-            && let TranscriptRowContent::UserMessage { text, .. } = &user.content
+        if let Some(turn) = group.turn.and_then(|turn| u32::try_from(turn).ok())
+            && turns.last().is_none_or(|last| last.turn != turn)
         {
-            lines.push(ChatLine::User {
-                key: user.key.clone(),
-                text: shared(&user.key, text),
-                time: user.time,
-                earlier: false,
-                steering: None,
+            let prompt = group.user.and_then(|user| match &user.content {
+                TranscriptRowContent::UserMessage { text, .. } => Some(text.as_str()),
+                _ => None,
             });
+            let prompt = prompt.or_else(|| unread.first().map(|row| row.text.as_ref()));
+            let response = group
+                .replies
+                .iter()
+                .rev()
+                .find_map(|reply| match &reply.content {
+                    TranscriptRowContent::Raw(text) if !text.trim().is_empty() => {
+                        Some(text.as_str())
+                    }
+                    _ => None,
+                });
+            turns.push(super::turn_rail::LoadedTurn::new(
+                turn,
+                lines.len(),
+                prompt,
+                response,
+            ));
         }
         let steering_line =
             |row: &TranscriptRow, steering, shared: &mut dyn FnMut(&str, &str) -> SharedString| {
-                let TranscriptRowContent::UserMessage { text, .. } = &row.content else {
+                let TranscriptRowContent::UserMessage { text, attachments } = &row.content else {
                     unreachable!()
                 };
                 ChatLine::User {
                     key: row.key.clone(),
                     text: shared(&row.key, text),
+                    attached: from_blocks(attachments),
                     time: row.time,
                     earlier: false,
                     steering: Some(steering),
+                    waiting: false,
+                    gap: None,
                 }
             };
+        let opening = |before: bool| {
+            group.steering.iter().filter(move |(row, steering)| {
+                !steering.after_process
+                    && before == group.user.is_some_and(|user| row.seq < user.seq)
+            })
+        };
+        for (row, steering) in opening(true) {
+            lines.push(steering_line(row, *steering, &mut shared));
+        }
+        if let Some(user) = group.user
+            && let TranscriptRowContent::UserMessage { text, attachments } = &user.content
+        {
+            lines.push(ChatLine::User {
+                key: user.key.clone(),
+                text: shared(&user.key, text),
+                attached: from_blocks(attachments),
+                time: user.time,
+                earlier: false,
+                steering: None,
+                waiting: false,
+                gap: None,
+            });
+        }
+        for (row, steering) in opening(false) {
+            lines.push(steering_line(row, *steering, &mut shared));
+        }
+        lines.extend(unread.iter().map(|row| ChatLine::User {
+            key: format!("unread:{}", row.id),
+            text: row.text.clone(),
+            attached: row.attached(),
+            time: group.turn.and_then(|turn| activity.began(turn)),
+            earlier: false,
+            steering: None,
+            waiting: false,
+            gap: None,
+        }));
+        let answers = group
+            .turn
+            .map(|turn| activity.answers(turn))
+            .unwrap_or_default();
+        let answers_line = |answers: &activity::Answers| ChatLine::Answers {
+            key: format!("{turn_key}:answers:{}", answers.call_id),
+            top: if answers.place == activity::AnswerPlace::Opening && ix == 0 {
+                16.0
+            } else {
+                4.0
+            },
+            answers: answers.clone(),
+        };
         lines.extend(
-            group
-                .steering
+            answers
                 .iter()
-                .filter(|(_, steering)| !steering.after_process)
-                .map(|(row, steering)| steering_line(row, *steering, &mut shared)),
+                .filter(|answers| answers.place == activity::AnswerPlace::Opening)
+                .map(answers_line),
         );
+        let later_answers = || {
+            answers
+                .iter()
+                .filter(|answers| answers.place != activity::AnswerPlace::Opening)
+        };
+        // The started turn has not logged the message that opened it.
+        if ix == last
+            && group.turn.is_some_and(|turn| activity.outcome(turn).is_none())
+            && group.user.is_none()
+            && group.finished.is_none()
+        {
+            lines.extend(echoes.by_ref().map(|echo| echo.line()));
+        }
         if let Some(turn) = group.turn
             && let Some(trigger) = activity.trigger(turn)
         {
@@ -555,212 +763,373 @@ pub(super) fn derive_lines(
                 expanded: expanded.contains(&key),
                 key,
                 trigger: trigger.clone(),
+                gap: if lines.is_empty() { 16.0 } else { 4.0 },
             });
         }
         let stats = group.end.and_then(|row| row.stats.as_ref());
         let stopped = group.turn.is_some_and(|turn| {
             matches!(activity.outcome(turn), Some(activity::TurnOutcome::Stopped))
         });
-        let failed_turn = group.end.is_none()
-            && group.turn.is_some_and(|turn| {
-                matches!(activity.outcome(turn), Some(activity::TurnOutcome::Error { .. }))
-            });
-        let mut interleaved = false;
-        if let Some(duration_ms) = stats
-            .and_then(|stats| stats.duration_ms)
-            .or((failed_turn || stopped).then_some(0))
-            .or_else(|| group.turn.and_then(|turn| activity.plan_turn_duration(turn)))
-        {
-            // "On next message" keeps the newest finished turn open; a click
-            // then toggles against that default.
-            let auto_open = prefs.collapse_on_next_input && ix == last;
-            let open = failed_turn || stopped || expanded.contains(&turn_key) != auto_open;
-            lines.push(ChatLine::Disclosure {
-                key: format!("{turn_key}:process"),
-                duration_ms,
-                expanded: open,
-                failed: failed_turn,
-                stopped,
-            });
-            if open {
-                interleaved = true;
-                let shown: Vec<&Step> = steps.iter().filter(|step| visible_step(step)).collect();
-                let mut events: Vec<(i64, u8, Option<&TranscriptRow>, Option<&Step>)> = shown
-                    .iter()
-                    .map(|step| (step.seq, step.rank, None, Some(*step)))
-                    .collect();
-                let shown_replies = if prefs.final_reply_only {
-                    &group.replies[group.replies.len().saturating_sub(1)..]
-                } else {
-                    &group.replies[..]
-                };
-                events.extend(
-                    shown_replies
-                        .iter()
-                        .map(|reply| (reply.seq.unwrap_or(i64::MAX), 1, Some(*reply), None)),
-                );
-                events.extend(
-                    group
-                        .steering
-                        .iter()
-                        .filter(|(_, steering)| steering.after_process)
-                        .map(|(row, _)| (row.seq.unwrap_or(i64::MAX), 1, Some(*row), None)),
-                );
-                events.sort_by_key(|(seq, rank, ..)| (*seq, *rank));
-                let files = group
-                    .turn
-                    .map(|turn| activity.produced(turn))
-                    .unwrap_or_default();
-                let mut members: Vec<&Step> = Vec::new();
-                let flush = |members: &mut Vec<&Step>, lines: &mut Vec<ChatLine>| {
-                    if members.is_empty() {
-                        return;
-                    }
-                    if !prefs.group_steps(true, ix == last) {
-                        let seq = members[0].seq;
-                        let rank = members[0].rank;
-                        for (ordinal, step) in members.drain(..).enumerate() {
-                            let key = format!("{turn_key}:flat:{seq}:{rank}:{ordinal}");
-                            lines.push(ChatLine::Step {
-                                expanded: expanded.contains(&key),
-                                key,
-                                depth: step_depth(step, steps),
-                                step: step.clone(),
-                            });
-                        }
-                        return;
-                    }
-                    let kinds = activity::group_kinds(members);
-                    let key = if kinds == [StepKind::Context] {
-                        format!("{turn_key}:context:{}", members[0].seq)
-                    } else {
-                        format!("{turn_key}:steps:{}", members[0].seq)
-                    };
-                    let is_open = expanded.contains(&key);
-                    let glyph = members
-                        .iter()
-                        .find(|step| !matches!(step.kind, StepKind::Thinking | StepKind::Context))
-                        .or(members.first())
-                        .map_or("sparkle", |step| step.kind.glyph());
-                    lines.push(ChatLine::Summary {
-                        key: key.clone(),
-                        kinds,
-                        glyph,
-                        expanded: is_open,
-                    });
-                    if is_open {
-                        for (ordinal, step) in members.iter().enumerate() {
-                            let step_key = format!("{key}:{ordinal}");
-                            lines.push(ChatLine::Step {
-                                expanded: expanded.contains(&step_key),
-                                key: step_key,
-                                depth: step_depth(step, steps),
-                                step: (*step).clone(),
-                            });
-                        }
-                    }
-                    members.clear();
-                };
-                for (_, _, reply, step) in events {
-                    if let Some(step) = step {
-                        members.push(step);
-                    } else if let Some(reply) = reply {
-                        flush(&mut members, &mut lines);
-                        if let TranscriptRowContent::Raw(text) = &reply.content {
-                            lines.push(ChatLine::Assistant {
-                                key: reply.key.clone(),
-                                text: shared(&reply.key, text),
-                                stopped: stopped
-                                    && group
-                                        .replies
-                                        .last()
-                                        .is_some_and(|last| last.key == reply.key),
-                                files: files.clone(),
-                            });
-                        } else if let Some(steering) =
-                            reply.seq.and_then(|seq| activity.steering(seq))
-                        {
-                            lines.push(steering_line(reply, steering, &mut shared));
-                        }
-                    }
-                }
-                flush(&mut members, &mut lines);
-                lines.extend(retry_line(&turn_key));
-            }
-        } else if running
+        let failed_turn = group.turn.is_some_and(|turn| {
+            matches!(
+                activity.outcome(turn),
+                Some(activity::TurnOutcome::Error { .. })
+            )
+        });
+        let latest = ix == last;
+        let running_turn = running
             && group.finished.is_none()
-            && ix == last
-            && (group.user.is_some() || group.turn.is_some())
-        {
-            lines.extend(step_lines(&turn_key));
-            for (key, text) in &group.live_reasoning {
-                if let Some(step) = Step::live_reasoning(text).filter(visible_step) {
-                    lines.push(ChatLine::Step {
-                        key: (*key).to_owned(),
-                        expanded: expanded.contains(*key),
-                        depth: 0,
-                        step,
-                    });
-                }
-            }
-            lines.extend(retry_line(&turn_key));
-        }
-        let collapsed = group.end.is_some()
-            && !(expanded.contains(&turn_key) != (prefs.collapse_on_next_input && ix == last));
-        let shown_replies = if collapsed && prefs.final_reply_only {
-            &group.replies[group.replies.len().saturating_sub(1)..]
-        } else {
-            &group.replies[..]
-        };
+            && latest
+            && (group.user.is_some() || group.turn.is_some());
+        let duration_ms = group
+            .turn
+            .and_then(|turn| activity.duration(turn))
+            .or_else(|| stats.and_then(|stats| stats.duration_ms))
+            .or((failed_turn || stopped).then_some(0))
+            .filter(|_| !running_turn);
         let files = group
             .turn
             .map(|turn| activity.produced(turn))
             .unwrap_or_default();
-        let mut visible_messages: Vec<_> = shown_replies.iter().copied().collect();
-        visible_messages.extend(
-            group
-                .steering
-                .iter()
-                .filter(|(_, steering)| steering.after_process)
-                .map(|(row, _)| *row),
-        );
-        visible_messages.sort_by_key(|row| row.seq.unwrap_or(i64::MAX));
-        for reply in visible_messages.into_iter().filter(|_| !interleaved) {
-            if let TranscriptRowContent::Raw(text) = &reply.content {
-                lines.push(ChatLine::Assistant {
+        let final_reply = group.replies.last().map(|reply| reply.key.as_str());
+        let mut reply_line =
+            |reply: &TranscriptRow, shared: &mut dyn FnMut(&str, &str) -> SharedString| {
+                let TranscriptRowContent::Raw(text) = &reply.content else {
+                    unreachable!()
+                };
+                ChatLine::Assistant {
                     key: reply.key.clone(),
+                    top: 0.0,
                     text: shared(&reply.key, text),
-                    stopped: stopped
-                        && group
-                            .replies
-                            .last()
-                            .is_some_and(|last| last.key == reply.key),
+                    live: reply.streaming,
+                    stopped: stopped && final_reply == Some(reply.key.as_str()),
                     files: files.clone(),
-                });
-            } else if let Some(steering) = reply.seq.and_then(|seq| activity.steering(seq)) {
-                lines.push(steering_line(reply, steering, &mut shared));
+                }
+            };
+        // Input the model took mid-turn keeps the whole turn open.
+        let interleaved_input = group
+            .steering
+            .iter()
+            .any(|(_, steering)| steering.after_process)
+            || later_answers().any(|answers| answers.place == activity::AnswerPlace::Interleaved);
+        let always_open = running_turn
+            || interleaved_input
+            || stopped
+            || failed_turn
+            || !prefs.folds_turns()
+            || duration_ms.is_none();
+        // "On next message" keeps the newest finished turn open; a click there
+        // records a collapse, which outlives the next message.
+        let closed_key = format!("{turn_key}:closed");
+        let auto_open = prefs.collapse_on_next_input && latest;
+        let stored_closed = expanded.contains(&closed_key);
+        let stored_open = expanded.contains(&turn_key);
+        let open = always_open || !stored_closed && (auto_open || stored_open);
+        let foldable = !always_open
+            && (steps.iter().any(visible_step)
+                || (prefs.final_reply_only && group.replies.len() > 1));
+        let disclosure = duration_ms.map(|duration_ms| ChatLine::Disclosure {
+            key: format!("{turn_key}:process"),
+            toggle: if open && !stored_open || stored_closed {
+                closed_key
+            } else {
+                turn_key.clone()
+            },
+            duration_ms,
+            expanded: open,
+            foldable,
+            failed: failed_turn,
+            stopped,
+        });
+        let flow_start = lines.len();
+        lines.extend(disclosure);
+        if open {
+            enum Row<'a> {
+                Step(String, Step),
+                Reply(&'a TranscriptRow),
+                Steering(&'a TranscriptRow, activity::Steering),
+                Answers(&'a activity::Answers),
             }
-        }
-        if running
-            && group.finished.is_none()
-            && ix == last
-            && let Some(turn) = group.turn
-            && let Some(started_at) = activity.started_at(turn)
-        {
-            let after_steering = matches!(
-                lines.last(),
-                Some(ChatLine::User {
-                    steering: Some(steering),
-                    ..
-                }) if steering.turn == turn
+            let live_index = |row: &TranscriptRow| {
+                row.key
+                    .rsplit(':')
+                    .next()
+                    .and_then(|index| index.parse::<u32>().ok())
+                    .unwrap_or_default()
+            };
+            let mut rows: Vec<((i64, u32), Row<'_>)> = Vec::new();
+            for (ordinal, step) in steps
+                .iter()
+                .enumerate()
+                .filter(|(_, step)| visible_step(step))
+            {
+                let mut step = step.clone();
+                if step.kind == StepKind::Thinking && prefs.detail == TranscriptViewMode::Compact {
+                    step.summary = SharedString::default();
+                }
+                rows.push((
+                    (step.seq, u32::from(step.rank)),
+                    Row::Step(format!("{turn_key}:step:{ordinal}"), step),
+                ));
+            }
+            if running_turn {
+                // A settled message pushes its steps in block order, so a live
+                // row keeps its key, and its open state, when it settles.
+                let mut ordinal = steps.len();
+                // Only the message's last block is still being written.
+                let tail = group
+                    .live_steps
+                    .iter()
+                    .chain(group.replies.iter().filter(|reply| reply.seq.is_none()))
+                    .map(|row| live_index(row))
+                    .max();
+                for row in &group.live_steps {
+                    let step = match &row.content {
+                        TranscriptRowContent::Raw(text) if Some(live_index(row)) == tail => {
+                            Step::live_reasoning(text)
+                        }
+                        TranscriptRowContent::Raw(text) => {
+                            Step::live_reasoning(text).map(|step| {
+                                step.written(prefs.detail != TranscriptViewMode::Compact)
+                            })
+                        }
+                        TranscriptRowContent::ToolCalling { name, arguments } => {
+                            Some(activity.preparing(name, arguments))
+                        }
+                        _ => None,
+                    };
+                    if let Some(step) = step {
+                        rows.push((
+                            (i64::MAX, live_index(row)),
+                            Row::Step(format!("{turn_key}:step:{ordinal}"), step),
+                        ));
+                        ordinal += 1;
+                    }
+                }
+            }
+            rows.extend(group.replies.iter().map(|reply| {
+                let at = match reply.seq {
+                    Some(seq) => (seq, 1),
+                    None => (i64::MAX, live_index(reply)),
+                };
+                (at, Row::Reply(reply))
+            }));
+            rows.extend(
+                group
+                    .steering
+                    .iter()
+                    .filter(|(_, steering)| steering.after_process)
+                    .map(|(row, steering)| {
+                        (
+                            (row.seq.unwrap_or(i64::MAX), 1),
+                            Row::Steering(row, *steering),
+                        )
+                    }),
             );
-            if group.end.is_none() || after_steering {
-                lines.push(ChatLine::Live {
-                    key: format!("{turn_key}:live"),
-                    started_at,
-                    after_steering,
-                });
+            rows.extend(later_answers().map(|answers| ((answers.seq, 1), Row::Answers(answers))));
+            rows.sort_by_key(|(at, _)| *at);
+            // Sub-calls follow the program that dispatched them.
+            let order = {
+                let calls: Vec<_> = rows
+                    .iter()
+                    .map(|(_, row)| match row {
+                        Row::Step(_, step) => (step.call_id(), step.parent.as_deref()),
+                        _ => (None, None),
+                    })
+                    .collect();
+                program_call::nest_order(&calls)
+            };
+            let mut slots: Vec<_> = rows.into_iter().map(Some).collect();
+            let rows: Vec<_> = order
+                .into_iter()
+                .filter_map(|ix| slots[ix].take())
+                .collect();
+            let mut sub_calls: HashMap<String, Vec<String>> = HashMap::new();
+            for (_, row) in &rows {
+                if let Row::Step(_, step) = row
+                    && let (Some(parent), Some(call)) = (&step.parent, &step.call)
+                {
+                    sub_calls
+                        .entry(parent.clone())
+                        .or_default()
+                        .push(call.name().to_owned());
+                }
             }
+            let mut tree: HashMap<String, Branch> = HashMap::new();
+            // Verbose work details shows program rows open without a toggle.
+            let programs_open = prefs.detail == TranscriptViewMode::Verbose;
+            let grouped = prefs.group_steps(!running_turn, latest);
+            let mut members: Vec<Member> = Vec::new();
+            let flush = |members: &mut Vec<Member>, closed: bool, lines: &mut Vec<ChatLine>| {
+                if members.is_empty() {
+                    return;
+                }
+                if !grouped {
+                    lines.extend(
+                        members
+                            .drain(..)
+                            .map(|member| ChatLine::Step { top: 0.0, member }),
+                    );
+                    return;
+                }
+                // Only root calls name the group; sub-calls live inside their program.
+                let group_steps: Vec<&Step> = members
+                    .iter()
+                    .filter(|member| {
+                        matches!(member.seat, Seat::Row | Seat::Program { .. })
+                            && member.step.parent.is_none()
+                    })
+                    .map(|member| &member.step)
+                    .collect();
+                let kinds = activity::group_kinds(&group_steps);
+                let live = (!closed).then(|| {
+                    let mut title = activity::live_title(&group_steps);
+                    if !prefs.live_detail() {
+                        title.detail = SharedString::default();
+                    }
+                    title
+                });
+                let key = format!("{}:group", members[0].key);
+                let is_open = expanded.contains(&key);
+                let mut members = std::mem::take(members);
+                if !is_open {
+                    members.clear();
+                }
+                lines.push(ChatLine::Summary {
+                    key,
+                    top: 0.0,
+                    kinds,
+                    live,
+                    expanded: is_open,
+                    members,
+                });
+            };
+            for (_, row) in rows {
+                match row {
+                    Row::Step(key, step) => {
+                        if let Some(notice @ activity::Notice::Retry { .. }) = step.notice {
+                            flush(&mut members, true, &mut lines);
+                            let key = format!("{key}:retry");
+                            lines.push(ChatLine::Retry {
+                                expanded: expanded.contains(&key),
+                                key,
+                                top: 0.0,
+                                notice,
+                                grouped,
+                            });
+                        } else {
+                            let depth = step_depth(&step, steps);
+                            match place(&mut tree, &sub_calls, expanded, programs_open, &key, &step) {
+                                Place::Hidden => {}
+                                Place::Omitted {
+                                    program,
+                                    hidden,
+                                    total,
+                                } => members.push(Member {
+                                    key: format!("{program}:omitted"),
+                                    step: Step::new(StepKind::Tools),
+                                    expanded: false,
+                                    depth,
+                                    seat: Seat::Omitted {
+                                        program,
+                                        hidden,
+                                        total,
+                                    },
+                                }),
+                                Place::Shown => {
+                                    let open = expanded.contains(&key);
+                                    let program = step
+                                        .call
+                                        .as_ref()
+                                        .filter(|call| program_call::is_program(call.name()))
+                                        .map(|call| {
+                                            sub_calls.get(call.call_id()).cloned().unwrap_or_default()
+                                        });
+                                    let open = open || programs_open && program.is_some();
+                                    let own = program.is_some() && open;
+                                    let own_member = own.then(|| {
+                                        let own_key = format!("{key}:own");
+                                        Member {
+                                            expanded: expanded.contains(&own_key),
+                                            key: own_key,
+                                            depth: depth + 1,
+                                            step: step.clone(),
+                                            seat: Seat::Own,
+                                        }
+                                    });
+                                    members.push(Member {
+                                        expanded: open,
+                                        key,
+                                        depth,
+                                        step,
+                                        seat: match program {
+                                            Some(sub_calls) => Seat::Program {
+                                                sub_calls,
+                                                collapsible: !programs_open,
+                                            },
+                                            None => Seat::Row,
+                                        },
+                                    });
+                                    members.extend(own_member);
+                                }
+                            }
+                        }
+                    }
+                    Row::Reply(reply) => {
+                        flush(&mut members, true, &mut lines);
+                        lines.push(reply_line(reply, &mut shared));
+                    }
+                    Row::Steering(row, steering) => {
+                        flush(&mut members, true, &mut lines);
+                        lines.push(steering_line(row, steering, &mut shared));
+                    }
+                    Row::Answers(answers) => {
+                        flush(&mut members, true, &mut lines);
+                        lines.push(answers_line(answers));
+                    }
+                }
+            }
+            flush(&mut members, !running_turn, &mut lines);
+            // Oracle marks only the response part: text a later step follows
+            // belongs to the process and keeps no Stopped badge.
+            let mut followed = false;
+            for line in lines[flow_start..].iter_mut().rev() {
+                match line {
+                    ChatLine::Step { .. } | ChatLine::Summary { .. } => followed = true,
+                    ChatLine::Assistant { stopped, .. } if followed => *stopped = false,
+                    _ => {}
+                }
+            }
+        } else {
+            let first = if prefs.final_reply_only {
+                group.replies.len().saturating_sub(1)
+            } else {
+                0
+            };
+            let mut answers = later_answers().peekable();
+            for reply in &group.replies[first..] {
+                while let Some(answers) =
+                    answers.next_if(|answers| reply.seq.is_none_or(|seq| answers.seq < seq))
+                {
+                    lines.push(answers_line(answers));
+                }
+                lines.push(reply_line(reply, &mut shared));
+            }
+            lines.extend(answers.map(answers_line));
+        }
+        set_flow_gaps(&mut lines, flow_start);
+        if running_turn
+            && let Some(turn) = group.turn
+            && let Some(started_at) = activity.asked_at(turn)
+        {
+            lines.push(ChatLine::Live {
+                key: format!("{turn_key}:live"),
+                started_at,
+                divider: !matches!(
+                    lines.last(),
+                    None | Some(ChatLine::User { .. } | ChatLine::Trigger { .. })
+                ),
+            });
         }
         let outcome = group.turn.and_then(|turn| activity.outcome(turn));
         match outcome {
@@ -780,9 +1149,21 @@ pub(super) fn derive_lines(
                 text,
             })),
         }
-        let footer_hover_only = ix != last || !matches!(lines.last(), Some(ChatLine::Assistant { .. }));
+        let footer_hover_only =
+            ix != last || !matches!(lines.last(), Some(ChatLine::Assistant { .. }));
+        // An answer without usage numbers is no `end`; its turn still finishes.
+        let ended = group.end.is_some() || group.finished.is_some();
+        if ended {
+            let pictures = take_pictures(&mut lines[flow_start..], steps);
+            if !pictures.is_empty() {
+                lines.push(ChatLine::Pictures {
+                    key: format!("{turn_key}:pictures"),
+                    pictures,
+                });
+            }
+        }
         if let Some(turn) = group.turn
-            && group.end.is_some()
+            && ended
             && !activity.changes(turn).is_empty()
         {
             lines.push(ChatLine::Changes {
@@ -790,10 +1171,11 @@ pub(super) fn derive_lines(
                 files: activity.changes(turn).to_vec(),
                 unfolded: expanded.contains(&format!("{turn_key}:changes")),
                 seq: activity.changes_seq(turn).unwrap_or_default(),
+                turn,
             });
         }
         if let Some(turn) = group.turn
-            && group.end.is_some()
+            && ended
             && !activity.presented(turn).is_empty()
         {
             let key = format!("{turn_key}:presented");
@@ -827,7 +1209,10 @@ pub(super) fn derive_lines(
             .end
             .filter(|_| stats.is_some_and(|stats| stats.duration_ms.is_some())))
             && let Some((closing, text)) = group.replies.iter().rev().find_map(|reply| {
-                let text = reply.content.raw_text().filter(|text| !text.trim().is_empty())?;
+                let text = reply
+                    .content
+                    .raw_text()
+                    .filter(|text| !text.trim().is_empty())?;
                 (!reply.streaming && reply.seq.is_some()).then_some((*reply, text))
             })
         {
@@ -844,9 +1229,23 @@ pub(super) fn derive_lines(
                 .filter(|_| !prefs.compact_usage);
             let total = usage.map_or(0, |usage| usage.total_tokens);
             crate::diagnostics::set_turn_usage_tokens(total);
+            if let Some(turn) = group.turn
+                && let Some(card) = super::action_cards::offered(cards, turn)
+            {
+                lines.push(ChatLine::ActionCard {
+                    key: format!("{turn_key}:card"),
+                    card: card.to_owned(),
+                });
+            }
+            let after_card = matches!(
+                lines.last(),
+                Some(ChatLine::Changes { .. } | ChatLine::Presented { .. } | ChatLine::ActionCard { .. })
+            );
             lines.push(ChatLine::Actions {
+                after_card,
                 key: format!("{}:actions", closing.key),
                 copy_text: shared(&closing.key, text),
+                message_id: closing.message_id.clone(),
                 total_tokens: total,
                 time: finished.time,
                 seq: group
@@ -870,6 +1269,7 @@ pub(super) fn derive_lines(
             }) {
                 if let Some((marker, fallback)) = markers.next() {
                     lines.push(ChatLine::Compact {
+                        expanded: expanded.contains(&format!("compact-{}", marker.seq)),
                         marker: marker.clone(),
                         fallback: fallback.map(str::to_owned),
                     });
@@ -892,6 +1292,7 @@ pub(super) fn derive_lines(
             });
         }
         lines.extend(markers.map(|(marker, fallback)| ChatLine::Compact {
+            expanded: expanded.contains(&format!("compact-{}", marker.seq)),
             marker: marker.clone(),
             fallback: fallback.map(str::to_owned),
         }));
@@ -901,16 +1302,213 @@ pub(super) fn derive_lines(
             key: "inherited-history".to_owned(),
         });
     }
+    // A message the running turn has not read yet stands where it will be once
+    // the turn did, above the running line, so nothing moves when that happens.
+    let running_line = lines.iter().rposition(|line| matches!(line, ChatLine::Live { .. }));
+    let below = lines.split_off(running_line.unwrap_or(lines.len()));
+    let unread = activity.waiting_steering().map(|(id, message)| ChatLine::User {
+        key: format!("waiting:{id}"),
+        text: message.text.clone(),
+        attached: message.attached.clone(),
+        time: message.time,
+        earlier: false,
+        steering: None,
+        waiting: true,
+        gap: None,
+    });
+    for mut line in unread.chain(echoes.map(|echo| echo.line())) {
+        if let ChatLine::User { gap, .. } = &mut line {
+            *gap = match lines.last() {
+                None => None,
+                Some(ChatLine::User { .. } | ChatLine::Trigger { .. }) => Some(4.0),
+                Some(_) if running_line.is_some() => Some(steering_gap(prefs.font_size)),
+                Some(line) => Some(if line.ends_without_tail() { 8.0 } else { 4.0 }),
+            };
+        }
+        lines.push(line);
+    }
+    let after_message = matches!(lines.last(), Some(ChatLine::User { .. }));
+    lines.extend(below);
+    if after_message
+        && let Some(ChatLine::Live { divider, .. }) = running_line.and_then(|_| {
+            lines.iter_mut().rev().find(|line| matches!(line, ChatLine::Live { .. }))
+        })
+    {
+        *divider = false;
+    }
     let last_user = lines
         .iter()
-        .rposition(|line| matches!(line, ChatLine::User { .. }));
+        .rposition(|line| matches!(line, ChatLine::User { waiting: false, .. }));
+    let mut after_process = false;
     for (ix, line) in lines.iter_mut().enumerate() {
-        if let ChatLine::User { earlier, .. } = line {
+        let follows = std::mem::replace(&mut after_process, line.ends_without_tail());
+        if let ChatLine::User {
+            earlier,
+            steering,
+            waiting: false,
+            gap,
+            ..
+        } = line
+        {
+            if follows && steering.is_none_or(|row| !row.after_process) {
+                *gap = Some(8.0);
+            }
             *earlier = Some(ix) != last_user;
+        } else if let ChatLine::Trigger { gap, .. } = line
+            && follows
+        {
+            *gap = 8.0;
         }
     }
     *texts = kept;
-    lines
+    // A Turn whose group rendered no row has no anchor of its own.
+    let ends: Vec<usize> = turns
+        .iter()
+        .skip(1)
+        .map(|next| next.line)
+        .chain(std::iter::once(lines.len()))
+        .collect();
+    let turns = turns
+        .into_iter()
+        .zip(ends)
+        .filter(|(turn, end)| turn.line < *end)
+        .map(|(turn, _)| turn)
+        .collect();
+    super::plugin_bridge::tool_calls(session, plugin_calls);
+    (lines, turns)
+}
+
+/// A count with the `en-US` digit grouping.
+pub(super) fn grouped(count: u64) -> String {
+    let digits = count.to_string();
+    let mut text = String::with_capacity(digits.len() + digits.len() / 3);
+    for (at, digit) in digits.chars().enumerate() {
+        if at > 0 && (digits.len() - at).is_multiple_of(3) {
+            text.push(',');
+        }
+        text.push(digit);
+    }
+    text
+}
+
+/// The pictures a finished turn made, taken out of the rows of `lines`: each
+/// is drawn once, after the reply.
+fn take_pictures(lines: &mut [ChatLine], steps: &[Step]) -> Rc<[Attached]> {
+    for line in lines {
+        let members = match line {
+            ChatLine::Step { member, .. } => std::slice::from_mut(member),
+            ChatLine::Summary { members, .. } => members.as_mut_slice(),
+            _ => continue,
+        };
+        for member in members {
+            member.step.generated = Rc::default();
+        }
+    }
+    steps.iter().flat_map(|step| step.generated.iter().cloned()).collect()
+}
+
+/// Vertical gaps of one turn's process rows (`--dsh-chat-flow-gap`): 16px
+/// around the process control, 12px around replies, 4px elsewhere.
+fn set_flow_gaps(lines: &mut [ChatLine], start: usize) {
+    for ix in start..lines.len() {
+        // A folded control keeps its hidden rows between itself and the reply.
+        let after_control = ix == start
+            || ix > 0
+                && matches!(
+                    lines[ix - 1],
+                    ChatLine::Disclosure {
+                        expanded,
+                        foldable,
+                        ..
+                    } if expanded || !foldable
+                );
+        let reply = |line: &ChatLine| matches!(line, ChatLine::Assistant { .. });
+        let gap = if ix == 0 || after_control {
+            16.0
+        } else if reply(&lines[ix]) || reply(&lines[ix - 1]) {
+            12.0
+        } else {
+            4.0
+        };
+        match &mut lines[ix] {
+            ChatLine::Step { top, member } => *top = if member.depth > 0 { 0.0 } else { gap },
+            ChatLine::Summary { top, .. }
+            | ChatLine::Retry { top, .. }
+            | ChatLine::Answers { top, .. }
+            | ChatLine::Assistant { top, .. } => *top = gap,
+            _ => {}
+        }
+    }
+}
+
+/// What the transcript knows of one shown or hidden tool call while laying
+/// out its turn.
+struct Branch {
+    key: String,
+    hidden: bool,
+    /// Sub-calls show: always under a plain call, while open under a program.
+    open: bool,
+    /// Sub-calls met so far.
+    seen: usize,
+}
+
+enum Place {
+    Shown,
+    Hidden,
+    /// The first sub-call past the program's listed count.
+    Omitted {
+        program: String,
+        hidden: usize,
+        total: usize,
+    },
+}
+
+/// Whether `step` shows under the calls that dispatched it (`ToolCallTree`):
+/// only while every program above it is open, and only within its program's
+/// listed sub-calls.
+fn place(
+    tree: &mut HashMap<String, Branch>,
+    sub_calls: &HashMap<String, Vec<String>>,
+    expanded: &HashSet<String>,
+    programs_open: bool,
+    key: &str,
+    step: &Step,
+) -> Place {
+    let mut place = Place::Shown;
+    if let Some(parent) = step.parent.as_deref()
+        && let Some(branch) = tree.get_mut(parent)
+    {
+        let total = sub_calls.get(parent).map_or(0, Vec::len);
+        let index = branch.seen;
+        branch.seen += 1;
+        let limit = program_call::limit(&branch.key, total);
+        place = if branch.hidden || !branch.open {
+            Place::Hidden
+        } else if index == limit {
+            Place::Omitted {
+                program: branch.key.clone(),
+                hidden: total - limit,
+                total,
+            }
+        } else if index > limit {
+            Place::Hidden
+        } else {
+            Place::Shown
+        };
+    }
+    if let Some(call) = &step.call {
+        let program = program_call::is_program(call.name());
+        tree.insert(
+            call.call_id().to_owned(),
+            Branch {
+                key: key.to_owned(),
+                hidden: !matches!(place, Place::Shown),
+                open: !program || programs_open || expanded.contains(key),
+                seen: 0,
+            },
+        );
+    }
+    place
 }
 
 /// Nesting depth of `step` under the tool calls that dispatched it.
@@ -929,28 +1527,39 @@ fn step_depth(step: &Step, steps: &[Step]) -> usize {
     depth
 }
 
-fn format_bytes(bytes: usize) -> String {
-    if bytes < 1024 {
-        format!("{bytes} B")
-    } else {
-        format!("{:.1} KB", bytes as f64 / 1024.0)
+/// `color-mix(in srgb, l1 75%, l2)`, which weighs each colour by its alpha.
+fn running_divider(l1: gpui::Rgba, l2: gpui::Rgba) -> gpui::Rgba {
+    let a = l1.a * 0.75 + l2.a * 0.25;
+    let mix = |x: f32, y: f32| (x * l1.a * 0.75 + y * l2.a * 0.25) / a.max(f32::EPSILON);
+    gpui::Rgba {
+        r: mix(l1.r, l2.r),
+        g: mix(l1.g, l2.g),
+        b: mix(l1.b, l2.b),
+        a,
     }
 }
 
 fn now_ms() -> i64 {
-    js_sys::Date::now() as i64
+    crate::platform::date_now() as i64
 }
 
 fn clock(time: Option<i64>) -> Option<SharedString> {
     time.map(|time| format_message_clock(time, now_ms(), Locale::En).into())
 }
 
-fn duration_label(ms: u64) -> SharedString {
+/// A run time with its digits in the code font.
+fn duration_parts(ms: u64, cx: &App) -> Vec<gpui::Div> {
+    let digits = cx.theme().typography.code_family.clone();
     format_run_duration(ms.try_into().unwrap_or(i64::MAX), Locale::En)
         .into_iter()
-        .map(|part| part.text)
-        .collect::<String>()
-        .into()
+        .map(|part| {
+            div()
+                .flex_none()
+                .whitespace_nowrap()
+                .when(part.numeric, |run| run.font_family(digits.clone()))
+                .child(part.text)
+        })
+        .collect()
 }
 
 fn action_button(
@@ -959,37 +1568,57 @@ fn action_button(
     color: impl Into<Hsla>,
     hover: impl Into<Hsla>,
 ) -> gpui::Stateful<gpui::Div> {
+    let moves = Moves::on_press(&id);
     let color: Hsla = color.into();
     let hover: Hsla = hover.into();
     div()
-        .id(id)
+        .id(id.clone())
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
-        .size(px(ACTION_BUTTON))
+        .w(px(action_width()))
+        .h(px(dsh_ui_prelude::touch::row(ACTION_BUTTON)))
         .rounded(px(8.0))
         .cursor_pointer()
         .hover(move |style| style.bg(hover))
-        .child(icon(glyph).size(16.0).color(color))
+        .child(live_mark(&id, glyph, moves, ACTION_MARK, color))
 }
 
-fn running_slot_frame(slot: f32, t: f32) -> (f32, f32) {
-    let curve = (0.2, 0.8, 0.2, 1.0);
-    let bezier = dsh_client_ui_core::layout::metrics::motion::cubic_bezier;
-    (-slot * (1.0 - bezier(curve, t)), bezier(curve, t / 0.4))
+/// Copy control with the oracle's one-second "Copied" state.
+fn copy_button(
+    key: String,
+    text: impl Into<SharedString>,
+    color: impl Into<Hsla>,
+    hover: impl Into<Hsla>,
+    cx: &App,
+) -> gpui::Stateful<gpui::Div> {
+    let text = text.into();
+    let label = cx.t(
+        "common",
+        if super::clip::copied(&key) {
+            "copied"
+        } else {
+            "copy"
+        },
+    );
+    action_button(key.clone().into(), super::clip::glyph(&key), color, hover)
+        .relative()
+        .child(hint(key.clone(), label, Side::Bottom).live())
+        .on_click(move |_, window, cx| super::clip::copy(&key, text.to_string(), window, cx))
 }
 
-#[test]
-fn running_slot_reaches_full_opacity_before_finishing_its_translation() {
-    assert_eq!(running_slot_frame(44.0, 0.0), (-44.0, 0.0));
-    let (offset, opacity) = running_slot_frame(44.0, 0.25);
-    assert!((offset - -10.2395).abs() < 0.001);
-    assert!((opacity - 0.975803).abs() < 0.00001);
-    let (offset, opacity) = running_slot_frame(44.0, 0.4);
-    assert!(offset < 0.0);
-    assert_eq!(opacity, 1.0);
-    assert_eq!(running_slot_frame(44.0, 1.0), (0.0, 1.0));
+/// Space above the first message that a turn reads between two of its steps.
+fn steering_gap(font_size: f32) -> f32 {
+    dsh_ui_prelude::touch::pick(44.0, 20.0) + font_size - ChatPrefs::default().font_size
+}
+
+/// What the looks of the transcript's rows depend on besides the chat itself:
+/// a column that leaves the text its width only moves them.
+pub(super) fn rows_stamp(content_width: f32, column: f32, font_size: f32) -> u64 {
+    let side = super::composer::text_side();
+    let room = (column - 2.0 * side - super::composer::scroll_gutter()).min(content_width);
+    super::stamp([content_width, room, font_size].map(f32::to_bits))
 }
 
 /// Render one transcript row inside the centred chat column.
@@ -997,28 +1626,48 @@ pub(super) fn render_line(
     line: &ChatLine,
     first: bool,
     last: bool,
-    after_step: bool,
+    viewport_height: gpui::Pixels,
     content_width: f32,
     column: f32,
     font_size: f32,
+    ground: Option<gpui::Hsla>,
     session: Option<&str>,
     hero: WeakEntity<Hero>,
     cx: &App,
 ) -> AnyElement {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        crate::mark("content.live");
+        static ACTIVATION_REQUESTED: AtomicBool = AtomicBool::new(false);
+        if !ACTIVATION_REQUESTED.swap(true, Ordering::AcqRel) {
+            let spawned = crate::transport::spawn_background(async {
+                if let Err(error) =
+                    crate::transport::call("desktop/activate", serde_json::json!({})).await
+                {
+                    log::debug!("desktop profile activation signal failed: {error}");
+                }
+            });
+            if !spawned {
+                ACTIVATION_REQUESTED.store(false, Ordering::Release);
+            }
+        }
+    }
     let p = cx.theme().palette;
     // Oracle content type: 14/22 bubbles and 14/24 replies, scaled by size.
     let bubble_line = font_size + 8.0;
-    let reply_line = font_size + 10.0;
+    let reply_line = font_size + dsh_ui_prelude::touch::pick(10.0, 8.0);
     let tertiary = p.alias_label_tertiary;
     let hover = p.alias_interactive_bg_hover;
     // Oracle ChatView scroller sides: composer clearance + 16px.
-    let side = dsh_ui_prelude::metrics::composer::SIDE_CLEARANCE + 16.0;
+    let side = super::composer::text_side();
     let row = content_width.min((column - 2.0 * side).max(0.0));
     // Oracle `.userStack`: min(chat width * 0.702, 82% of the row).
     let stack_max = (content_width * 0.702).min(row * 0.82);
     let (top, body): (f32, AnyElement) = match line {
         ChatLine::GoalCommandInput(text) => (
-            if first { 16.0 } else { 24.0 },
+            if first { 16.0 } else { 4.0 },
             goal_command_input_view(
                 text,
                 cx.global::<Catalog>().locale(),
@@ -1032,13 +1681,28 @@ pub(super) fn render_line(
                     command_font.weight = FontWeight::MEDIUM;
                     let end = input.facts.commands[0].end;
                     let run = |len, font, color| gpui::TextRun {
-                        len, font, color, background_color: None, underline: None, strikethrough: None,
+                        len,
+                        font,
+                        color,
+                        background_color: None,
+                        underline: None,
+                        strikethrough: None,
                     };
-                    let mut runs = vec![run(end, command_font, p.alias_state_business_primary.into())];
+                    let mut runs = vec![run(
+                        end,
+                        command_font,
+                        p.alias_state_business_primary.into(),
+                    )];
                     if input.text.len() > end {
-                        runs.push(run(input.text.len() - end, gpui::font(typography.text_family.clone()), p.alias_label_primary.into()));
+                        runs.push(run(
+                            input.text.len() - end,
+                            gpui::font(typography.text_family.clone()),
+                            p.alias_label_primary.into(),
+                        ));
                     }
-                    gpui::StyledText::new(input.text).with_runs(runs).into_any_element()
+                    gpui::StyledText::new(input.text)
+                        .with_runs(runs)
+                        .into_any_element()
                 },
                 cx,
             )
@@ -1090,7 +1754,19 @@ pub(super) fn render_line(
                 .h(px(font_size + 10.0))
                 .text_size(px(font_size - 1.0))
                 .text_color(tertiary)
-                .child(icon(if *expanded { "chevron-up-outline" } else { "api-outline" }).size(14.0).color(tertiary))
+                .child(
+                    live_mark(
+                        key,
+                        if *expanded {
+                            "chevron-up-outline"
+                        } else {
+                            "api-outline"
+                        },
+                        node.outcome.is_none(),
+                        14.0,
+                        tertiary.into(),
+                    ),
+                )
                 .child(div().flex_none().ml(px(8.0)).child(title))
                 .child(
                     div()
@@ -1123,13 +1799,8 @@ pub(super) fn render_line(
                 |root, details| {
                     root.child(
                         div()
-                            .id("command-details")
-                            .max_h(px(260.0))
-                            .overflow_y_scroll()
                             .my(px(4.0))
                             .ml(px(4.0))
-                            .px(px(16.0))
-                            .py(px(12.0))
                             .border(px(0.5))
                             .border_color(p.alias_border_l1)
                             .rounded(px(radius::LG))
@@ -1138,23 +1809,30 @@ pub(super) fn render_line(
                             .text_size(px(cx.theme().typography.code_font_size))
                             .line_height(px(cx.theme().typography.code_font_size + 5.0))
                             .text_color(if error { color } else { p.alias_label_primary })
-                            .child(details.to_owned()),
+                            .child(super::tool_cards::capped(
+                                format!("{key}:details"),
+                                260.0,
+                                div().px(px(16.0)).py(px(12.0)).child(details.to_owned()),
+                                cx,
+                            )),
                     )
                 },
             );
             (if first { 16.0 } else { 4.0 }, body.into_any_element())
         }
-        ChatLine::Compact { marker, fallback } => {
+        ChatLine::Compact {
+            marker,
+            fallback,
+            expanded,
+        } => {
             let summary = match (marker.shadowed_item_count, marker.shadowed_token_count) {
                 (Some(items), Some(tokens)) => cx.t_with(
                     "chat",
                     "message.compaction.completed",
                     &[
                         ("items", &items.to_string()),
-                        (
-                            "tokens",
-                            &format_tokens(tokens, cx.global::<Catalog>().locale()),
-                        ),
+                        // Oracle `CompactionItem` interpolates the raw count.
+                        ("tokens", &tokens.to_string()),
                     ],
                 ),
                 _ => fallback
@@ -1163,12 +1841,14 @@ pub(super) fn render_line(
                     .unwrap_or_else(|| cx.t("chat", "message.compaction.landed")),
             };
             let key = format!("compact-{}", marker.seq);
+            let open = *expanded;
             let owner = hero.upgrade();
             let state = owner
                 .as_ref()
                 .and_then(|entity| entity.read(cx).panels.compaction_state(marker.seq));
-            let height = font_size + 10.0;
-            let glyph = font_size;
+            let typ = super::steps::Type { body: font_size, session };
+            let height = 24.0 + typ.delta();
+            let hot = super::steps::hot(&key);
             let mut control = div()
                 .id(SharedString::from(key.clone()))
                 .group(SharedString::from(key.clone()))
@@ -1181,37 +1861,21 @@ pub(super) fn render_line(
                 .rounded(px(radius::SM))
                 .text_size(px(font_size - 1.0))
                 .line_height(px(height))
-                .text_color(tertiary)
-                .child(
-                    div()
-                        .relative()
-                        .flex_none()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(glyph + 2.0))
-                        .mr(px(6.0))
-                        .child(
-                            div()
-                                .when(marker.summary_event_seq.is_some(), |icon| {
-                                    icon.group_hover(key.clone(), |s| s.opacity(0.0))
-                                })
-                                .child(icon("api-outline").size(glyph)),
-                        )
-                        .when(marker.summary_event_seq.is_some(), |leading| {
-                            leading.child(
-                                div()
-                                    .absolute()
-                                    .inset_0()
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .opacity(0.0)
-                                    .group_hover(key, |s| s.opacity(1.0))
-                                    .child(icon("chevron-right-outline").size(glyph)),
-                            )
-                        }),
-                )
+                .text_color(if hot {
+                    p.alias_label_secondary
+                } else {
+                    tertiary
+                })
+                .on_hover(super::steps::track_hover(&key))
+                .child(super::steps::leading(
+                    &key,
+                    "api-outline",
+                    open,
+                    hot,
+                    true,
+                    tertiary.into(),
+                    typ,
+                ))
                 .child(
                     div()
                         .flex_none()
@@ -1225,7 +1889,7 @@ pub(super) fn render_line(
                         .rounded_full()
                         .bg(p.alias_label_caption),
                 )
-                .child(truncated(summary))
+                .child(truncated(summary).flex_1())
                 .child(
                     gpui::canvas(
                         |bounds, _, _| bounds,
@@ -1234,117 +1898,299 @@ pub(super) fn render_line(
                     .absolute()
                     .inset_0(),
                 );
-            if let Some(summary_seq) = marker.summary_event_seq
-                && state.is_none_or(|state| !state.opening)
-            {
-                let seq = marker.seq;
-                let action = cx.t("chat", "message.compaction.open");
-                control = control
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(hover).text_color(p.alias_label_secondary))
-                    .tooltip(move |_, cx| cx.new(|_| CompactTooltip(action.clone())).into())
-                    .on_click(move |_, window, cx| {
-                        let _ = hero.update(cx, |hero, cx| {
-                            hero.open_compaction_summary(seq, summary_seq, window, cx)
-                        });
+            let action = cx.t("chat", "message.compaction.open");
+            let seq = marker.seq;
+            let summary_event_seq = marker.summary_event_seq;
+            let toggle_key = key.clone();
+            control = control
+                .cursor_pointer()
+                .hover(move |style| style.bg(hover))
+                .when_some(summary_event_seq, |control, summary_seq| {
+                    let sidebar = hero.clone();
+                    control.child(
+                        div()
+                            .id(SharedString::from(format!("compact-sidebar-{seq}")))
+                            .relative()
+                            .ml_auto()
+                            .mr(px(4.0))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .size(px(22.0))
+                            .hit_slop(dsh_ui_prelude::touch::slop(22.0), dsh_ui_prelude::touch::slop(22.0))
+                            .rounded(px(radius::SM))
+                            .cursor_pointer()
+                            .hover(move |style| style.bg(hover))
+                            .on_click(move |_, window, cx| {
+                                cx.stop_propagation();
+                                let _ = sidebar.update(cx, |hero, cx| {
+                                    hero.open_compaction_summary(seq, summary_seq, window, cx)
+                                });
+                            })
+                            .child(icon("panel-right-outline").size(14.0))
+                            .child(
+                                hint(format!("compact-hint-{seq}"), action, Side::Top).delay(200),
+                            ),
+                    )
+                })
+                .on_click(move |_, window, cx| {
+                    let _ = hero.update(cx, |hero, cx| {
+                        hero.toggle_turn(toggle_key.clone(), cx);
+                        if !open && let Some(summary_seq) = summary_event_seq {
+                            hero.load_compaction_summary(seq, summary_seq, false, window, cx);
+                        }
                     });
-            }
+                });
+            let detail = open.then(|| {
+                let content = if state.is_some_and(|state| state.opening) {
+                    div()
+                        .text_color(p.alias_label_tertiary)
+                        .child(cx.t("chat", "message.compaction.running"))
+                        .into_any_element()
+                } else if let Some(text) = state.and_then(|state| state.text.as_ref()) {
+                    super::md::render_compact(text, &key, true, None, cx)
+                } else {
+                    div()
+                        .text_color(p.alias_state_error_primary)
+                        .child(
+                            state
+                                .and_then(|state| state.failure.clone())
+                                .unwrap_or_else(|| cx.t("chat", "message.compaction.notFound")),
+                        )
+                        .into_any_element()
+                };
+                div()
+                    .pl(px(22.0 + typ.delta()))
+                    .py(px(4.0))
+                    .min_w_0()
+                    .whitespace_normal()
+                    .text_size(px(typ.secondary()))
+                    .line_height(px(typ.secondary() + 7.0))
+                    .text_color(p.alias_label_tertiary)
+                    .child(content)
+                    .into_any_element()
+            });
             let body = div()
                 .flex()
                 .flex_col()
                 .py(px(2.0))
                 .child(control)
-                .when_some(
-                    state.and_then(|state| state.failure.clone()),
-                    |root, text| root.child(div().pt(px(4.0)).text_size(px(12.0)).child(text)),
-                );
+                .children(detail);
             (if first { 16.0 } else { 2.0 }, body.into_any_element())
         }
         ChatLine::User {
             key,
             text,
+            attached,
             time,
             earlier,
             steering,
+            waiting,
+            gap,
         } => {
             let copy = text.clone();
             let group = SharedString::from(format!("{key}:user"));
-            let reveal_group = group.clone();
+            let part = flight::part(key, text, *time);
+            let flying = part == flight::Part::Flying;
+            let shown = !flying && (!*earlier || super::motion::over_area(&group));
+            let actions_key = format!("{group}:actions");
             let body = div()
-                .group(group)
+                .id(group.clone())
+                .on_hover(super::motion::track_area(group))
                 .flex()
                 .flex_col()
                 .items_end()
                 .child(
                     // Oracle `.userStack`: min(chat width * 0.702, 82% of the row).
-                    div().flex().flex_col().items_end().min_w_0().child(
-                        div()
-                            .max_w(px(stack_max))
-                            .px(px(16.0))
-                            .py(px(10.0))
-                            .rounded(px(20.0))
-                            .bg(p.specific_bubble)
-                            .text_size(px(font_size))
-                            .line_height(px(bubble_line))
-                            .text_color(p.alias_label_primary)
-                            .whitespace_normal()
-                            .child(text.clone()),
-                    ),
+                    div()
+                        .flex()
+                        .flex_col()
+                        .items_end()
+                        .gap(px(8.0))
+                        .min_w_0()
+                        .children(super::message_images::row(
+                            key, attached, session, stack_max, flying, &hero, cx,
+                        ))
+                        .children((!text.is_empty()).then(|| {
+                            let bubble = div()
+                                .max_w(px(stack_max))
+                                .px(px(flight::BUBBLE_PAD.0))
+                                .py(px(flight::BUBBLE_PAD.1))
+                                .rounded(px(flight::BUBBLE_RADIUS))
+                                .when(!flying, |bubble| bubble.bg(p.specific_bubble))
+                                .text_size(px(font_size))
+                                .line_height(px(bubble_line))
+                                .text_color(p.alias_label_primary)
+                                .whitespace_normal()
+                                .child({
+                                    let hero = hero.clone();
+                                    super::quotes::render_user(
+                                        text,
+                                        session,
+                                        key,
+                                        std::rc::Rc::new(move |file, window, cx| {
+                                            let _ = hero.update(cx, |hero, cx| {
+                                                hero.open_workspace_file(file.path, file.line, window, cx);
+                                            });
+                                        }),
+                                        cx,
+                                    )
+                                })
+                                .into_any_element();
+                            if flying { flight::fly(bubble, p.specific_bubble.into()) } else { bubble }
+                        })),
                 )
-                .child(
+                .child(super::motion::fading(
+                    &actions_key,
+                    shown,
+                    80,
+                    super::motion::EASE,
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(8.0))
-                        .mt(px(7.0))
-                        .when(*earlier, |row| {
-                            row.invisible().group_hover(reveal_group, |mut style| {
-                                style.visibility = Some(gpui::Visibility::Visible);
-                                style
-                            })
-                        })
+                        .gap(px(dsh_ui_prelude::touch::gap(8.0)))
+                        .h(px(dsh_ui_prelude::touch::row(ACTION_BUTTON)))
+                        .mt(px(dsh_ui_prelude::touch::gap(7.0)))
+                        // A finger's wider button leaves the mark in line with the bubble.
+                        .mr(px(dsh_ui_prelude::touch::pick(0.0, (ACTION_MARK - action_width()) / 2.0)))
                         .when_some(clock(*time), |row, time| {
                             row.child(
                                 div()
-                                    .pr(px(12.0))
-                                    .text_size(px(13.0))
+                                    .pr(px(dsh_ui_prelude::touch::gap(12.0)))
+                                    .text_size(px(dsh_ui_prelude::touch::pick(13.0, 12.0)))
                                     .line_height(px(24.0))
                                     .text_color(tertiary)
                                     .child(time),
                             )
                         })
-                        .child(
-                            action_button(
-                                format!("{key}-copy").into(),
-                                "copy-outline",
-                                tertiary,
-                                hover,
-                            )
-                            .on_click(move |_, _, cx| {
-                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(
-                                    copy.to_string(),
-                                ));
-                            }),
-                        ),
-                )
+                        .child(copy_button(
+                            format!("{key}-copy"),
+                            copy,
+                            tertiary,
+                            hover,
+                            cx,
+                        )),
+                ))
                 .into_any_element();
-            let top = if steering.is_some_and(|row| row.batch_start) {
-                44.0 + font_size - ChatPrefs::default().font_size
-            } else if steering.is_some_and(|row| row.after_process) {
-                4.0
+            let top = if let Some(gap) = gap {
+                *gap
+            } else if steering.is_some_and(|row| row.batch_start) {
+                steering_gap(font_size)
             } else if first {
                 16.0
             } else {
-                24.0
+                4.0
+            };
+            // Rows still waiting on their turn are the locally echoed
+            // just-sent messages: those spring in; history rows mount still.
+            let body = if *waiting && part == flight::Part::None {
+                super::motion::message_enter(
+                    gpui::SharedString::from(format!("{key}:send")),
+                    div().child(body),
+                )
+            } else {
+                body
             };
             (top, body)
+        }
+        ChatLine::Answers { key, top, answers } => {
+            let bubble = div()
+                .max_w(px(stack_max))
+                .px(px(16.0))
+                .py(px(10.0))
+                .rounded(px(radius::XL))
+                .bg(p.specific_bubble)
+                .text_size(px(font_size))
+                .line_height(px(bubble_line))
+                .text_color(p.alias_label_primary)
+                .whitespace_normal();
+            let questions = &answers.pairs.questions;
+            let mut copy = Vec::with_capacity(questions.len());
+            let bubble = if questions.is_empty() {
+                copy.push(answers.text.to_string());
+                bubble.child(answers.text.clone())
+            } else {
+                bubble
+                    .flex()
+                    .flex_col()
+                    .gap(px(12.0))
+                    .children(questions.iter().map(|question| {
+                        let header = question
+                            .header
+                            .clone()
+                            .filter(|header| !header.is_empty() && *header != question.question);
+                        let values = question_reply_values(&answers.pairs, &question.id).join(", ");
+                        let heading = match &header {
+                            Some(header) => format!("{header} — {}", question.question),
+                            None => question.question.clone(),
+                        };
+                        let (answer, copied) = if values.is_empty() {
+                            let skipped = cx.t("question", "reply.skipped").to_string();
+                            (skipped.clone(), skipped)
+                        } else {
+                            let label = cx.t("question", "reply.answerLabel");
+                            (values.clone(), format!("{label}{values}"))
+                        };
+                        copy.push(format!("{heading}\n{copied}"));
+                        div()
+                            .flex()
+                            .flex_col()
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(3.0))
+                                    .text_color(p.alias_label_secondary)
+                                    .children(header.map(|text| {
+                                        div().text_size(px(font_size - 1.0)).child(text)
+                                    }))
+                                    .child(div().child(question.question.clone())),
+                            )
+                            .child(div().mt(px(4.0)).child(answer))
+                    }))
+            };
+            let body = div()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(6.0))
+                .child(bubble)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .h(px(28.0))
+                        .pr(px(4.0))
+                        .children(clock(answers.time).map(|time| {
+                            div()
+                                .pr(px(4.0))
+                                .text_size(px(13.0))
+                                .line_height(px(24.0))
+                                .text_color(tertiary)
+                                .child(time)
+                        }))
+                        .child(copy_button(
+                            format!("{key}-copy"),
+                            copy.join("\n\n"),
+                            tertiary,
+                            hover,
+                            cx,
+                        )),
+                )
+                .into_any_element();
+            (*top, body)
         }
         ChatLine::Trigger {
             key,
             trigger,
             expanded,
+            gap,
         } => {
             let title = cx.t("chat", trigger.title);
+            let moves = super::steps::on_arrival(key, &hero, cx);
+            let mark = |color: gpui::Rgba| live_mark(key, trigger.glyph, moves, 14.0, color.into());
             let body = if trigger.compact {
                 div()
                     .flex()
@@ -1354,12 +2200,17 @@ pub(super) fn render_line(
                     .text_size(px(13.0))
                     .line_height(px(20.0))
                     .text_color(tertiary)
-                    .child(icon(trigger.glyph).size(14.0).color(tertiary))
+                    .child(mark(tertiary))
                     .child(title)
                     .into_any_element()
             } else {
                 let toggle = key.clone();
                 let hover_fill = p.alias_turn_trigger_bg_hover;
+                let tone = if super::steps::hot(key) {
+                    p.alias_label_secondary
+                } else {
+                    tertiary
+                };
                 div()
                     .flex()
                     .flex_col()
@@ -1378,12 +2229,13 @@ pub(super) fn render_line(
                             .px(px(16.0))
                             .py(px(12.0))
                             .cursor_pointer()
-                            .text_color(tertiary)
+                            .text_color(tone)
+                            .on_hover(super::steps::track_hover(key))
                             .on_click(move |_, _, cx| {
                                 let toggle = toggle.clone();
                                 let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
                             })
-                            .child(icon(trigger.glyph).size(14.0).color(tertiary))
+                            .child(mark(tone))
                             .child(
                                 div()
                                     .flex_1()
@@ -1392,17 +2244,12 @@ pub(super) fn render_line(
                                     .line_height(px(18.0))
                                     .child(title),
                             )
-                            .children(clock(trigger.time).map(|time| {
-                                div().flex_none().text_size(px(12.0)).child(time)
-                            }))
+                            .children(
+                                clock(trigger.time)
+                                    .map(|time| div().flex_none().text_size(px(12.0)).line_height(px(18.0)).child(time)),
+                            )
                             .child(
-                                icon(if *expanded {
-                                    "chevron-up-outline"
-                                } else {
-                                    "chevron-down-outline"
-                                })
-                                .size(12.0)
-                                .color(tertiary),
+                                super::motion::turning_chevron(&key, *expanded, 180, 12.0, tone),
                             ),
                     )
                     .when(*expanded, |card| {
@@ -1419,19 +2266,20 @@ pub(super) fn render_line(
                                         .text_color(p.alias_label_secondary)
                                         .child(cx.t("chat", "message.trigger.explanation")),
                                 )
-                                .child(
+                                .child(super::tool_cards::capped(
+                                    format!("{key}:text"),
+                                    240.0,
                                     div()
-                                        .max_h(px(240.0))
-                                        .overflow_hidden()
                                         .whitespace_normal()
                                         .text_color(p.alias_label_secondary)
                                         .child(trigger.text.clone()),
-                                ),
+                                    cx,
+                                )),
                         )
                     })
                     .into_any_element()
             };
-            (if trigger.compact { 16.0 } else { 4.0 }, body)
+            (*gap, body)
         }
         ChatLine::Inherited { .. } => {
             let label = cx.t("chat", "message.inheritedHistory");
@@ -1441,7 +2289,13 @@ pub(super) fn render_line(
                 .gap(px(12.0))
                 .pt(px(2.0))
                 .pb(px(20.0))
-                .child(div().flex_1().min_w(px(16.0)).h(px(0.5)).bg(p.alias_border_l2))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(16.0))
+                        .h(px(0.5))
+                        .bg(p.alias_border_l2),
+                )
                 .child(
                     div()
                         .flex()
@@ -1450,13 +2304,15 @@ pub(super) fn render_line(
                         .min_w_0()
                         .text_color(tertiary)
                         .child(icon("branch-outline").size(14.0).color(tertiary))
-                        .child(
-                            truncated(label)
-                                .text_size(px(13.0))
-                                .line_height(px(24.0)),
-                        ),
+                        .child(truncated(label).text_size(px(13.0)).line_height(px(24.0))),
                 )
-                .child(div().flex_1().min_w(px(16.0)).h(px(0.5)).bg(p.alias_border_l2))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(16.0))
+                        .h(px(0.5))
+                        .bg(p.alias_border_l2),
+                )
                 .into_any_element();
             (16.0, body)
         }
@@ -1500,7 +2356,9 @@ pub(super) fn render_line(
                                 .border_color(p.alias_border_l1)
                                 .bg(p.alias_card_tile_fill)
                                 .child(
-                                    FileTypeIcon::kind(FileTypeKind::Markdown).size(20.0).render(cx),
+                                    FileTypeIcon::kind(FileTypeKind::Markdown)
+                                        .size(20.0)
+                                        .render(cx),
                                 ),
                         )
                         .child(
@@ -1603,7 +2461,10 @@ pub(super) fn render_line(
                 let open_hero = hero.clone();
                 let menu_hero = hero.clone();
                 let context_hero = hero.clone();
-                let context_url = view.as_ref().map(|view| view.url.clone()).unwrap_or_default();
+                let context_url = view
+                    .as_ref()
+                    .map(|view| view.url.clone())
+                    .unwrap_or_default();
                 let context_path = path.clone();
                 let path_for_menu = path.clone();
                 div()
@@ -1635,11 +2496,12 @@ pub(super) fn render_line(
                         let menu = super::presented::MenuState {
                             url: context_url.clone(),
                             path: context_path.clone(),
-                            point: event.position,
+                            point: event.position
+                                + gpui::point(px(0.0), px(super::object_menu::CLEARANCE)),
                             context: true,
                         };
                         let _ = context_hero.update(cx, |hero, cx| {
-                            hero.open_present_menu(menu, window, cx);
+                            hero.open_present_menu(menu, cx);
                         });
                     })
                     .child(
@@ -1661,7 +2523,11 @@ pub(super) fn render_line(
                             .border(dsh_ui_prelude::components::hairline())
                             .border_color(p.alias_border_l1)
                             .bg(p.alias_card_tile_fill)
-                            .child(FileTypeIcon::path(file.path.to_string()).size(20.0).render(cx)),
+                            .child(
+                                FileTypeIcon::path(file.path.to_string())
+                                    .size(20.0)
+                                    .render(cx),
+                            ),
                     )
                     .child(
                         div()
@@ -1691,44 +2557,54 @@ pub(super) fn render_line(
                                         div()
                                             .absolute()
                                             .inset_0()
-                                            .when(phase.is_none(), |layer| layer.group_hover(
-                                                SharedString::from(format!("{key}:{ix}:card")),
-                                                |style| style.invisible(),
-                                            ))
+                                            .when(phase.is_none(), |layer| {
+                                                layer.group_hover(
+                                                    SharedString::from(format!("{key}:{ix}:card")),
+                                                    |style| style.invisible(),
+                                                )
+                                            })
                                             .child(truncated(status)),
                                     )
-                                    .when(phase.is_none(), |status_row| status_row.child(
-                                        div()
-                                            .absolute()
-                                            .inset_0()
-                                            .invisible()
-                                            .group_hover(
-                                                SharedString::from(format!("{key}:{ix}:card")),
-                                                |mut style| {
-                                                    style.visibility =
-                                                        Some(gpui::Visibility::Visible);
-                                                    style
-                                                },
-                                            )
-                                            .child(truncated(hover_status)),
-                                    )),
+                                    .when(phase.is_none(), |status_row| {
+                                        status_row.child(
+                                            div()
+                                                .absolute()
+                                                .inset_0()
+                                                .invisible()
+                                                .group_hover(
+                                                    SharedString::from(format!("{key}:{ix}:card")),
+                                                    |mut style| {
+                                                        style.visibility =
+                                                            Some(gpui::Visibility::Visible);
+                                                        style
+                                                    },
+                                                )
+                                                .child(truncated(hover_status)),
+                                        )
+                                    }),
                             ),
                     )
                     .when(host_usable, |card| {
-                        let url = view.as_ref().map(|view| view.url.clone()).unwrap_or_default();
+                        let url = view
+                            .as_ref()
+                            .map(|view| view.url.clone())
+                            .unwrap_or_default();
                         let apps = view.as_ref().and_then(|view| view.apps.clone());
-                        card.child(file_actions(
-                            ix,
-                            &url,
-                            &path_for_menu,
-                            apps,
-                            phase.is_some_and(|phase| {
-                                matches!(
-                                    phase,
-                                    super::presented::Phase::Opening
-                                        | super::presented::Phase::Revealing
-                                )
-                            }),
+                        card.child(super::open_target::open_target(
+                            super::open_target::OpenTarget {
+                                key: format!("present-{ix}"),
+                                target: &url,
+                                path: &path_for_menu,
+                                apps: apps.as_ref(),
+                                busy: phase.is_some_and(|phase| {
+                                    matches!(
+                                        phase,
+                                        super::presented::Phase::Opening
+                                            | super::presented::Phase::Revealing
+                                    )
+                                }),
+                                large: false,
+                            },
                             menu_hero.clone(),
                             cx,
                         ))
@@ -1770,9 +2646,8 @@ pub(super) fn render_line(
                                 .cursor_pointer()
                                 .hover(move |style| style.bg(hover))
                                 .on_click(move |_, window, cx| {
-                                    let _ = retry_hero.update(cx, |hero, cx| {
-                                        hero.retry_present_host(window, cx)
-                                    });
+                                    let _ = retry_hero
+                                        .update(cx, |hero, cx| hero.retry_present_host(cx));
                                 })
                                 .child(cx.t("deliverables", "presented.retry")),
                         )
@@ -1830,13 +2705,7 @@ pub(super) fn render_line(
                                 })
                                 .child(toggle_label)
                                 .child(
-                                    icon(if *all {
-                                        "chevron-up-outline"
-                                    } else {
-                                        "chevron-down-outline"
-                                    })
-                                    .size(14.0)
-                                    .color(tertiary),
+                                    super::motion::turning_chevron(&format!("{key}:all"), *all, 180, 14.0, tertiary),
                                 ),
                         ),
                     )
@@ -1848,11 +2717,15 @@ pub(super) fn render_line(
             let body = div()
                 .flex()
                 .items_center()
-                .pb(px(11.0))
-                .border_b_1()
+                .h(px(font_size + 19.0))
+                .pb(px(8.0))
+                .border(dsh_ui_prelude::components::hairline())
+                .border_t_0()
+                .border_l_0()
+                .border_r_0()
                 .border_color(p.alias_border_l2)
-                .text_size(px(14.0))
-                .line_height(px(24.0))
+                .text_size(px(font_size))
+                .line_height(px(font_size + 10.0))
                 .text_color(tertiary)
                 .child(cx.t("chat", "message.turnProcess.failed"))
                 .into_any_element();
@@ -1860,135 +2733,41 @@ pub(super) fn render_line(
         }
         ChatLine::Retry {
             key,
+            top,
             notice,
             expanded,
+            grouped,
         } => {
             let activity::Notice::Retry {
-                retry,
-                max,
                 delay_ms,
                 message,
                 code,
-                deadline_ms,
-                started,
-                cancelled,
                 ..
             } = notice
             else {
                 return div().into_any_element();
             };
-            let active = !*started && !*cancelled;
-            let scheduled = ((delay_ms / 1000.0).ceil() as i64).max(1);
-            let seconds = if active {
-                (((*deadline_ms - now_ms()) as f64 / 1000.0).ceil() as i64).max(1)
-            } else {
-                scheduled
-            };
-            let label = cx.t(
-                "chat",
-                if active {
-                    "message.retry.active"
-                } else if *cancelled {
-                    "message.retry.cancelled"
-                } else {
-                    "message.retry.started"
-                },
-            );
-            let status = cx.t_with(
-                "chat",
-                "message.retry.status",
-                &[
-                    ("label", label.as_ref()),
-                    ("retry", &retry.to_string()),
-                    (
-                        "maximum",
-                        &max.map_or_else(|| "∞".to_owned(), |max| max.to_string()),
-                    ),
-                    ("seconds", &seconds.to_string()),
-                ],
-            );
-            let toggle = key.clone();
-            let secondary = p.alias_label_secondary;
-            let body = div()
-                .flex()
-                .flex_col()
-                .text_size(px(13.0))
-                .line_height(px(20.0))
-                .text_color(tertiary)
-                .child(
-                    div()
-                        .id(SharedString::from(key.clone()))
-                        .flex()
-                        .items_center()
-                        .gap(px(7.0))
-                        .py(px(2.0))
-                        .w_auto()
-                        .cursor_pointer()
-                        .hover(move |style| style.text_color(secondary))
-                        .on_click(move |_, _, cx| {
-                            let toggle = toggle.clone();
-                            let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
-                        })
-                        .child(if active {
-                            div()
-                                .min_w_0()
-                                .child(shimmer_text(
-                                    status.clone(),
-                                    p.alias_label_shimmer.into(),
-                                    SharedString::from(format!("{key}-shimmer")),
-                                    false,
-                                ))
-                                .into_any_element()
-                        } else {
-                            div().min_w_0().child(status).into_any_element()
-                        })
-                        .child(
-                            icon(if *expanded {
-                                "chevron-down-outline"
-                            } else {
-                                "chevron-right-outline"
-                            })
-                            .size(10.0)
-                            .color(tertiary),
-                        ),
-                )
-                .when(*expanded, |column| {
-                    column.child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(2.0))
-                            .mt(px(3.0))
-                            .pl(px(14.0))
-                            .line_height(px(18.0))
-                            .child(
-                                div()
-                                    .flex()
-                                    .child(
-                                        div()
-                                            .text_color(secondary)
-                                            .child(cx.t("chat", "message.retry.delay")),
-                                    )
-                                    .child(cx.t_with(
-                                        "chat",
-                                        "duration.milliseconds",
-                                        &[("milliseconds", &delay_ms.round().to_string())],
-                                    )),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .child(
-                                        div()
-                                            .text_color(secondary)
-                                            .child(cx.t("chat", "message.retry.failure")),
-                                    )
-                                    .child(failure_text(Some(code.as_str()), message, cx)),
-                            ),
+            let failure = [
+                (
+                    "message.retry.delay",
+                    cx.t_with(
+                        "chat",
+                        "duration.milliseconds",
+                        &[("milliseconds", &delay_ms.round().to_string())],
                     )
-                })
-                .into_any_element();
-            (if first { 16.0 } else { 4.0 }, body)
+                    .to_string(),
+                ),
+                (
+                    "message.retry.failure",
+                    failure_text(Some(code.as_str()), message, cx).to_string(),
+                ),
+            ]
+            .map(|(label, text)| {
+                labelled(&cx.t("chat", label), p.alias_label_secondary.into(), &text)
+            });
+            let typ = super::steps::Type { body: font_size, session };
+            let row = super::steps::retry(key, notice, *expanded, *grouped, failure, typ, &hero, cx);
+            (*top, row)
         }
         ChatLine::TurnError { code, message, .. } => {
             let stopped = matches!(code.as_deref(), Some("ACCOUNT_SIGNED_OUT" | "INTERRUPTED"));
@@ -2004,7 +2783,7 @@ pub(super) fn render_line(
                         .flex_none()
                         .mt(px(5.0))
                         .size(px(10.0))
-                        .p(px(1.0))
+                        .p(px(2.0))
                         .child(
                             div()
                                 .size_full()
@@ -2032,7 +2811,8 @@ pub(super) fn render_line(
                             div()
                                 .flex_none()
                                 .font_family(cx.theme().typography.code_family.clone())
-                                .text_size(px(12.0))
+                                .text_size(px(11.0))
+                                .line_height(px(16.0))
                                 .text_color(tertiary)
                                 .child(code)
                         }),
@@ -2054,7 +2834,12 @@ pub(super) fn render_line(
                         .mt(px(5.0))
                         .size(px(10.0))
                         .p(px(1.0))
-                        .child(div().size_full().rounded_full().bg(p.alias_state_warn_primary)),
+                        .child(
+                            div()
+                                .size_full()
+                                .rounded_full()
+                                .bg(p.alias_state_warn_primary),
+                        ),
                 )
                 .child(div().flex_1().min_w_0().child(inline_title_message(
                     &cx.t("chat", "message.maxTokens"),
@@ -2067,12 +2852,19 @@ pub(super) fn render_line(
         }
         ChatLine::Disclosure {
             key,
+            toggle,
             duration_ms,
             expanded,
+            foldable,
             stopped,
             ..
         } => {
-            let toggle = key.trim_end_matches(":process").to_owned();
+            let toggle = toggle.clone();
+            let tone = if super::steps::hot(key) && *foldable {
+                p.alias_label_secondary
+            } else {
+                tertiary
+            };
             let body = div()
                 .id(SharedString::from(key.clone()))
                 .flex()
@@ -2081,320 +2873,78 @@ pub(super) fn render_line(
                 .pb(px(8.0))
                 .text_size(px(font_size))
                 .line_height(px(font_size + 10.0))
-                .text_color(tertiary)
+                .text_color(tone)
                 .border(dsh_ui_prelude::components::hairline())
                 .border_t_0()
                 .border_l_0()
                 .border_r_0()
                 .border_color(p.alias_border_l2)
                 .when(!stopped, |row| {
+                    row.child(cx.t("chat", "message.turnProcess.took"))
+                        .children(duration_parts(*duration_ms, cx))
+                })
+                .when(!stopped && *foldable, |row| {
                     row.cursor_pointer()
+                        .on_hover(super::steps::track_hover(key))
                         .on_click(move |_, _, cx| {
                             let toggle = toggle.clone();
                             let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
                         })
-                        .child(cx.t("chat", "message.turnProcess.took"))
-                        .child(duration_label(*duration_ms))
                         .child(
-                            div().ml(px(4.0)).child(
-                                icon(if *expanded {
-                                    "chevron-up-outline"
-                                } else {
-                                    "chevron-down-outline"
-                                })
-                                .size(14.0)
-                                .color(tertiary),
-                            ),
+                            div()
+                                .ml(px(4.0))
+                                .child(super::motion::turning_chevron(key, *expanded, 100, 14.0, tone)),
                         )
                 })
                 .when(*stopped, |row| row.child(cx.t("chat", "message.stopped")))
                 .into_any_element();
             (if *stopped { 14.0 } else { 15.0 }, body)
         }
-        ChatLine::Step {
-            key,
-            step,
-            expanded,
-            depth,
-        } => {
-            let title = match activity::row_title(step) {
-                Some((ns, tkey)) => cx.t(ns, tkey),
-                None => step.tool.clone().unwrap_or_default(),
-            };
-            let (glyph, summary) = match &step.notice {
-                Some(notice) => (notice.glyph(), notice_summary(notice, cx)),
-                None if step.kind == StepKind::Questions && step.awaiting_result => (
-                    step.kind.glyph(),
-                    cx.t("conversation", "ask.waiting"),
-                ),
-                None => (step.kind.glyph(), step.summary.clone()),
-            };
-            let indent = *depth;
-            let expandable = step.detail.is_some();
-            let toggle = key.clone();
-            let thinking = step.kind == StepKind::Thinking;
-            let live_thinking = thinking && key.starts_with("live:");
-            let hover_group = SharedString::from(format!("{key}:think"));
-            let row = div()
-                .id(SharedString::from(key.clone()))
-                .flex()
-                .items_center()
-                .gap(px(if live_thinking { 0.0 } else { 6.0 }))
-                .h(px(24.0))
-                .text_size(px(13.0))
-                .line_height(px(24.0))
-                .text_color(tertiary)
-                .when(live_thinking, |row| row.group(hover_group.clone()))
-                .when(expandable, |row| {
-                    row.cursor_pointer().on_click(move |_, _, cx| {
-                        let toggle = toggle.clone();
-                        let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
-                    })
-                })
-                .child(if live_thinking {
-                    let leading = |name| {
-                        div()
-                            .absolute()
-                            .inset_0()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(icon(name).size(14.0).color(tertiary))
-                    };
-                    div()
-                        .relative()
-                        .flex_none()
-                        .size(px(16.0))
-                        .mr(px(6.0))
-                        .child(if *expanded {
-                            leading("chevron-up-outline")
-                        } else {
-                            leading(glyph).group_hover(hover_group.clone(), |s| s.opacity(0.0))
-                        })
-                        .when(!*expanded, |leading_box| {
-                            leading_box.child(
-                                leading("chevron-down-outline")
-                                    .opacity(0.0)
-                                    .group_hover(hover_group, |s| s.opacity(1.0)),
-                            )
-                        })
-                        .into_any_element()
-                } else {
-                    icon(glyph).size(14.0).color(tertiary).into_any_element()
-                })
-                .child(div().flex_none().child(if live_thinking {
-                    shimmer_text(
-                        title,
-                        p.alias_label_shimmer.into(),
-                        SharedString::from(format!("{key}:title")),
-                        false,
-                    )
-                    .into_any_element()
-                } else {
-                    title.into_any_element()
-                }))
-                .when(!summary.is_empty() && !(live_thinking && *expanded), |row| {
-                    row.child(
-                        div()
-                            .flex_none()
-                            .size(px(2.0))
-                            .rounded_full()
-                            .when(live_thinking, |dot| dot.mx(px(8.0)))
-                            .bg(if live_thinking {
-                                p.alias_label_caption.into()
-                            } else {
-                                gpui::rgb(0x00AD_B2B8)
-                            }),
-                    )
-                })
-                .child(if live_thinking {
-                    let preview = (!*expanded && !summary.is_empty()).then(|| {
-                        let background = Hsla::from(p.alias_bg_base);
-                        div()
-                            .relative()
-                            .flex()
-                            .min_w_0()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .child(div().flex_none().child(shimmer_text(
-                                summary,
-                                p.alias_label_shimmer.into(),
-                                SharedString::from(format!("{key}:summary")),
-                                false,
-                            )))
-                            .child(
-                                div()
-                                    .absolute()
-                                    .right_0()
-                                    .top_0()
-                                    .bottom_0()
-                                    .w(px(48.0))
-                                    .bg(gpui::linear_gradient(
-                                        90.0,
-                                        gpui::linear_color_stop(background.alpha(0.0), 0.0),
-                                        gpui::linear_color_stop(background, 1.0),
-                                    )),
-                            )
-                    });
-                    div().flex_1().min_w_0().children(preview).into_any_element()
-                } else {
-                    truncated(summary)
-                        .flex_1()
-                        .text_size(px(13.0))
-                        .line_height(px(24.0))
-                        .when(
-                            matches!(step.kind, StepKind::Read | StepKind::Edit | StepKind::Write),
-                            |summary| summary.underline(),
-                        )
-                        .when(step.error, |summary| {
-                            summary.text_color(p.alias_state_error_primary)
-                        })
-                        .into_any_element()
-                })
-                .when_some(step.diff, |row, diff| {
-                    row.child(
-                        div()
-                            .flex_none()
-                            .text_size(px(13.0))
-                            .text_color(p.alias_label_caption)
-                            .child(format!(
-                                "{}  +{} -{}",
-                                format_bytes(diff.bytes),
-                                diff.added,
-                                diff.deleted
-                            )),
-                    )
-                })
-                .when(expandable && !live_thinking, |row| {
-                    row.child(
-                        icon(if *expanded {
-                            "chevron-up-outline"
-                        } else {
-                            "chevron-down-outline"
-                        })
-                        .size(14.0)
-                        .color(tertiary),
-                    )
-                });
-            let body = div()
-                .flex()
-                .flex_col()
-                .child(row)
-                .when(*expanded, |col| {
-                    col.when_some(step.detail.clone(), |col, detail| {
-                        col.child(
-                            div()
-                                .pl(px(21.0))
-                                .py(px(4.0))
-                                .text_size(px(if thinking { 13.0 } else { 12.0 }))
-                                .line_height(px(if thinking { 20.0 } else { 18.0 }))
-                                .when(!thinking, |body| body.font_family("monospace"))
-                                .text_color(if step.error {
-                                    p.alias_state_error_primary
-                                } else {
-                                    p.alias_label_secondary
-                                })
-                                .whitespace_normal()
-                                .child(detail),
-                        )
-                    })
-                })
-                .into_any_element();
-            // Nested rows carry their 4px gap inside the guide border so the
-            // line stays continuous across the separate list rows.
-            let body = div()
-                .when(indent > 0, |nested| {
-                    nested
-                        .ml(px(22.0 * indent as f32))
-                        .pl(px(8.0))
-                        .pt(px(4.0))
-                        .border_l(dsh_ui_prelude::components::hairline())
-                        .border_color(p.alias_border_l2)
-                })
-                .child(body)
-                .into_any_element();
-            (
-                if indent > 0 {
-                    0.0
-                } else if first || key.ends_with(":step:0") {
-                    // The running turn's first activity row sits 16px under the
-                    // user message's time row.
-                    16.0
-                } else {
-                    4.0
-                },
-                body,
-            )
-        }
+        ChatLine::Step { top, member } => (
+            *top,
+            {
+                let header = super::steps::row(member, super::steps::Type { body: font_size, session }, &hero, cx);
+                match super::codex::original::preview(member, session, &hero, cx) {
+                    Some(images) => div().flex().flex_col().child(header).child(images).into_any_element(),
+                    None => header,
+                }
+            },
+        ),
         ChatLine::Summary {
             key,
+            top,
             kinds,
-            glyph,
+            live,
             expanded,
-        } => {
-            let labels: Vec<String> = kinds
-                .iter()
-                .map(|kind| cx.t("chat", &kind.done_label_key()).to_string())
-                .collect();
-            let label = activity::compose_labels(&labels, |key, args| {
-                cx.t_with("chat", key, args).to_string()
-            });
-            let toggle = key.clone();
-            (
-                16.0,
-                div()
-                    .id(SharedString::from(key.clone()))
-                    .group("process-group")
-                    .relative()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .when(*expanded, |row| row.pb(px(8.0)))
-                    .text_size(px(14.0))
-                    .line_height(px(24.0))
-                    .text_color(tertiary)
-                    .cursor_pointer()
-                    .on_click(move |_, _, cx| {
-                        let toggle = toggle.clone();
-                        let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
-                    })
-                    .child(
-                        div()
-                            .flex_none()
-                            .size(px(16.0))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(
-                                icon(if *expanded {
-                                    "chevron-up-outline"
-                                } else {
-                                    glyph
-                                })
-                                .size(14.0)
-                                .color(tertiary),
-                            ),
-                    )
-                    .child(label)
-                    .when(kinds == &[StepKind::Context], |row| {
-                        row.child(
-                            gpui::canvas(
-                                |bounds, _, _| bounds,
-                                |_, bounds, _, _| {
-                                    crate::diagnostics::set_injected_context_bounds(bounds);
-                                },
-                            )
-                            .absolute()
-                            .inset_0(),
-                        )
-                    })
-                    .into_any_element(),
-            )
-        }
+            members,
+        } => (
+            *top,
+            {
+                let summary = super::steps::group(
+                &super::steps::Group {
+                    key,
+                    kinds,
+                    live: live.as_ref(),
+                    expanded: *expanded,
+                    members,
+                },
+                super::steps::Type { body: font_size, session },
+                viewport_height,
+                &hero,
+                cx,
+                );
+                if members.iter().any(|m| !m.step.generated.is_empty()) {
+                    div().flex().flex_col().child(summary)
+                        .children(members.iter().filter(|m| !m.step.generated.is_empty()).filter_map(|m| {
+                            super::codex::original::preview(m, session, &hero, cx)
+                        })).into_any_element()
+                } else { summary }
+            },
+        ),
         ChatLine::Live {
             key,
             started_at,
-            after_steering,
+            divider,
         } => {
             let label = dsh_client_ui_core::chat::browser_transcript::browser_running_status_label(
                 Some(*started_at),
@@ -2407,44 +2957,71 @@ pub(super) fn render_line(
                 .flex()
                 .items_center()
                 .gap(px(6.0))
-                .pt(px(11.0))
-                .when(!*after_steering, |row| {
-                    row.border_t_1().border_color(p.alias_border_l2)
-                })
+                .relative()
+                .h(px(32.0 + font_size - ChatPrefs::default().font_size))
+                .pt(px(4.0))
+                .child(super::motion::fading(
+                    &format!("{key}:divider"),
+                    *divider,
+                    160,
+                    super::motion::EASE,
+                    div()
+                        .absolute()
+                        .top(px(-4.0))
+                        .left_0()
+                        .right_0()
+                        .h(dsh_ui_prelude::components::hairline())
+                        .bg(running_divider(p.alias_border_l1, p.alias_border_l2)),
+                ))
                 .text_size(px(font_size - 2.0))
                 .line_height(px(bubble_line))
                 .text_color(color)
                 .child(whale_tail(color, font_size, key))
-                .child(shimmer_text(
+                .child(morph(format!("{key}:label"), label.clone()).at_rest(shimmer_text(
                     label.into(),
                     p.alias_label_deep_diving_shimmer.into(),
                     SharedString::from(key.clone()),
                     true,
-                ));
-            let row = if *after_steering && !super::motion::reduced() {
-                let slot = 44.0 + font_size - ChatPrefs::default().font_size;
-                row.with_animation(
-                    SharedString::from(format!("{key}:steering-entrance")),
-                    gpui::Animation::new(Duration::from_millis(140)),
-                    move |row, t| {
-                        let (offset, opacity) = running_slot_frame(slot, t);
-                        row.relative().top(px(offset)).opacity(opacity)
-                    },
-                )
-                .into_any_element()
-            } else {
-                row.into_any_element()
-            };
-            (8.0, row)
+                )));
+            (12.0, flight::pushed(row.into_any_element()))
         }
         ChatLine::Assistant {
             key,
+            top,
             text,
+            live,
             files,
             stopped,
         } => {
+            let pace = super::stream::of(&hero, cx).and_then(|rows| rows.document(key, "", text, *live));
+            let image_hero = hero.clone();
+            // The width the row's padding leaves the reply text.
+            let image_column = content_width
+                .min((column - 2.0 * side - super::composer::scroll_gutter()).max(0.0));
+            let image_session = session.map(str::to_owned);
             let mentions = super::md::Mentions {
                 paths: files.clone(),
+                omit_html: false,
+                plugins: super::plugin_bridge::takes_code_blocks(session),
+                // Oracle `pathImages`: a workspace path draws its file; other
+                // URL goes through the Host's image proxy; other destinations keep
+                // their alt text.
+                image: Some(std::rc::Rc::new(move |dest, alt, cx| {
+                    let session = image_session.as_deref()?;
+                    let picture = if dest.contains("://") {
+                        super::message_images::Picture::remote(dest)?
+                    } else {
+                        super::message_images::Picture::workspace(session, dest)?
+                    };
+                    Some(super::message_images::markdown_image(
+                        &picture,
+                        alt,
+                        Some(session),
+                        &image_hero,
+                        image_column,
+                        cx,
+                    ))
+                })),
                 open: Some(std::rc::Rc::new(move |file, window, cx| {
                     let _ = hero.update(cx, |hero, cx| {
                         hero.open_workspace_file(file.path, file.line, window, cx);
@@ -2452,14 +3029,13 @@ pub(super) fn render_line(
                 })),
             };
             (
-                // Oracle: a reply directly under an activity row sits 1px closer.
-                if after_step { 11.0 } else { 12.0 },
+                *top,
                 div()
                     .text_size(px(font_size))
                     .line_height(px(reply_line))
                     .text_color(p.alias_label_primary)
                     .whitespace_normal()
-                    .child(super::md::render(text, key, &mentions, cx))
+                    .child(super::md::render_reply(text, key, &mentions, !*live, pace.as_ref(), ground, cx))
                     .when(*stopped, |reply| {
                         reply.child(
                             div().mt(px(16.0)).flex().child(
@@ -2477,17 +3053,26 @@ pub(super) fn render_line(
                     .into_any_element(),
             )
         }
+        ChatLine::Pictures { key, pictures } => (
+            12.0,
+            super::message_images::gallery(key, pictures, session, &hero, cx),
+        ),
+        ChatLine::ActionCard { card, .. } => super::action_cards::draw(card, &hero, cx),
         ChatLine::Changes {
             key,
             files,
             unfolded,
             seq,
+            turn,
         } => {
             let title = match files.as_slice() {
                 [one] => cx.t_with(
                     "deliverables",
                     "changes.singleTitle",
-                    &[("name", &one.display)],
+                    &[(
+                        "name",
+                        dsh_client_ui_deliverables::units::u167a::wire::basename(&one.path),
+                    )],
                 ),
                 many => cx.t_with(
                     "deliverables",
@@ -2495,31 +3080,35 @@ pub(super) fn render_line(
                     &[("count", &many.len().to_string())],
                 ),
             };
-            let counts = |added: u64, deleted: u64, size: f32| {
-                div()
-                    .flex()
-                    .flex_none()
-                    .gap(px(6.0))
-                    .text_size(px(size))
-                    .child(
-                        div()
-                            .text_color(p.alias_file_diff_added_marker)
-                            .child(cx.t_with(
-                                "deliverables",
-                                "changes.added",
-                                &[("count", &added.to_string())],
-                            )),
-                    )
-                    .child(
-                        div()
-                            .text_color(p.alias_file_diff_deleted_marker)
-                            .child(cx.t_with(
-                                "deliverables",
-                                "changes.deleted",
-                                &[("count", &deleted.to_string())],
-                            )),
-                    )
-            };
+            let code_family = cx.theme().typography.code_family.clone();
+            let counts =
+                |added: u64, deleted: u64, uncounted: Option<&'static str>, size: f32| {
+                    div()
+                        .flex()
+                        .flex_none()
+                        .gap(px(6.0))
+                        .text_size(px(size))
+                        .font_family(code_family.clone())
+                        .text_color(p.alias_label_tertiary)
+                        .map(|row| match uncounted {
+                            Some(key) => row.child(cx.t("deliverables", key)),
+                            None => row
+                                .child(div().text_color(p.alias_state_success_primary).child(
+                                    cx.t_with(
+                                        "deliverables",
+                                        "changes.added",
+                                        &[("count", &grouped(added))],
+                                    ),
+                                ))
+                                .child(div().text_color(p.alias_state_error_primary).child(
+                                    cx.t_with(
+                                        "deliverables",
+                                        "changes.deleted",
+                                        &[("count", &grouped(deleted))],
+                                    ),
+                                )),
+                        })
+                };
             let added: u64 = files.iter().map(|file| file.added).sum();
             let deleted: u64 = files.iter().map(|file| file.deleted).sum();
             let single = files.len() == 1;
@@ -2528,19 +3117,22 @@ pub(super) fn render_line(
                 .map(|file| file.display.to_string())
                 .unwrap_or_default();
             const FOLD: usize = 4;
+            /// The card's 16px radius inside its hairline.
+            const CARD_INNER_RADIUS: f32 = 15.5;
             let foldable = files.len() > FOLD;
             let shown = if foldable && !*unfolded {
                 FOLD
             } else {
                 files.len()
             };
-            let open_diff = |id: String, index: usize, name: SharedString| {
+            let listed = std::rc::Rc::new(files.clone());
+            let open_diff = |id: String, index: usize, _name: SharedString| {
                 let hero = hero.clone();
-                let seq = *seq;
+                let (seq, turn, listed) = (*seq, *turn, listed.clone());
                 move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-                    let name = name.clone();
+                    let listed = listed.clone();
                     let _ = hero.update(cx, |hero, cx| {
-                        hero.open_changes_diff(seq, index, name, window, cx)
+                        hero.open_changes_review(seq, turn, index, listed, window, cx)
                     });
                     let _ = &id;
                 }
@@ -2597,6 +3189,14 @@ pub(super) fn render_line(
                 )
                 .relative()
                 .cursor_pointer()
+                // Overflow clips to a rectangle, so each edge fill is rounded.
+                .map(|header| {
+                    if single {
+                        header.rounded(px(CARD_INNER_RADIUS))
+                    } else {
+                        header.rounded_t(px(CARD_INNER_RADIUS))
+                    }
+                })
                 .bg(p.alias_card_fill)
                 .hover(move |style| style.bg(p.alias_card_fill_hover))
                 .on_click(open_diff(
@@ -2653,9 +3253,13 @@ pub(super) fn render_line(
                                 .line_height(px(16.0))
                                 .text_size(px(10.0))
                                 .child(
-                                    counts(added, deleted, 10.0)
-                                        .font_family(cx.theme().typography.code_family.clone())
-                                        .group_hover("changes-header", |style| style.invisible()),
+                                    counts(
+                                        added,
+                                        deleted,
+                                        files.first().filter(|_| single).and_then(|f| f.uncounted),
+                                        10.0,
+                                    )
+                                    .group_hover("changes-header", |style| style.invisible()),
                                 )
                                 .child(
                                     div()
@@ -2676,8 +3280,14 @@ pub(super) fn render_line(
                 .children(files.iter().enumerate().take(shown).map(|(ix, file)| {
                     div()
                         .id(SharedString::from(format!("changes-row-{ix}")))
+                        .when(!foldable && ix + 1 == shown, |row| {
+                            row.rounded_b(px(CARD_INNER_RADIUS))
+                        })
                         .when(session.is_some(), |row| {
-                            row.anchored_hoverable_tooltip(hover_diff(ix, file.path.clone()), diff_anchor)
+                            row.anchored_hoverable_tooltip(
+                                hover_diff(ix, file.path.clone()),
+                                diff_anchor,
+                            )
                         })
                         .cursor_pointer()
                         .hover(move |style| style.bg(hover))
@@ -2693,7 +3303,7 @@ pub(super) fn render_line(
                         .text_color(p.alias_label_tertiary)
                         .line_height(px(18.0))
                         .child(truncated(file.display.clone()).text_size(px(12.0)))
-                        .child(counts(file.added, file.deleted, 11.0))
+                        .child(counts(file.added, file.deleted, file.uncounted, 11.0))
                 }));
             let fold = foldable.then(|| {
                 let toggle = key.clone();
@@ -2709,6 +3319,7 @@ pub(super) fn render_line(
                 };
                 div()
                     .id("changes-fold")
+                    .rounded_b(px(CARD_INNER_RADIUS))
                     .flex()
                     .items_center()
                     .gap(px(4.0))
@@ -2726,13 +3337,7 @@ pub(super) fn render_line(
                     })
                     .child(label)
                     .child(
-                        icon(if *unfolded {
-                            "chevron-up-outline"
-                        } else {
-                            "chevron-down-outline"
-                        })
-                        .size(14.0)
-                        .color(tertiary),
+                        super::motion::turning_chevron(&format!("{key}:fold"), *unfolded, 180, 14.0, tertiary),
                     )
             });
             (
@@ -2765,8 +3370,10 @@ pub(super) fn render_line(
                 .into_any_element(),
         ),
         ChatLine::Actions {
+            after_card,
             key,
             copy_text,
+            message_id,
             total_tokens,
             time,
             seq,
@@ -2775,7 +3382,7 @@ pub(super) fn render_line(
             usage_open,
             hover_only,
         } => {
-            let usage_key = format!("{}:usage", key.trim_end_matches(":actions"));
+            let usage_key = format!("{}{USAGE_KEY_SUFFIX}", key.trim_end_matches(":actions"));
             let usage_hero = hero.clone();
             let panel_hero = hero.clone();
             let copy_text = copy_text.clone();
@@ -2787,50 +3394,57 @@ pub(super) fn render_line(
             let mut usage_font = gpui::font(cx.theme().typography.text_family.clone());
             usage_font.features = gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
             let content_delta = font_size - ChatPrefs::default().font_size;
-            let usage = cx.t_with(
-                "chat",
-                "message.turnUsage.consumed",
-                &[(
-                    "total",
-                    &cx.t_with(
-                        "chat",
-                        "message.turnUsage.count",
-                        &[("count", &format_tokens(*total_tokens, Locale::En))],
-                    ),
-                )],
-            );
+            let tokens = [("count", format_tokens(*total_tokens, Locale::En))];
+            let tokens = cx.t_with("chat", "message.turnUsage.count", &tokens.each_ref().map(|(name, count)| (*name, count.as_str())));
+            // A phone has room for the figure alone.
+            let usage = if dsh_ui_prelude::touch::is() {
+                tokens
+            } else {
+                cx.t_with("chat", "message.turnUsage.consumed", &[("total", &tokens)])
+            };
             let reveal_group = SharedString::from(format!("{key}:reveal"));
+            let finger = dsh_ui_prelude::touch::is();
+            let buttons = dsh_ui_prelude::touch::row(ACTION_BUTTON);
             let actions = div()
                 .flex()
                 .items_center()
-                .ml(px(-6.0))
-                .gap(px(8.0))
-                .h(px(ACTION_BUTTON + content_delta))
-                .when(*hover_only, |row| {
-                    row.invisible().group_hover(reveal_group.clone(), |mut style| {
-                        style.visibility = Some(gpui::Visibility::Visible);
-                        style
-                    })
+                // The first mark stands in line with the text above it.
+                .ml(px((ACTION_MARK - action_width()) / 2.0))
+                .gap(px(dsh_ui_prelude::touch::gap(8.0)))
+                .map(|row| {
+                    // On a phone the figures go below the buttons where the
+                    // row is too narrow for both.
+                    if finger { row.flex_wrap().min_h(px(buttons)) } else { row.h(px(ACTION_BUTTON + content_delta)) }
                 })
                 .child(
-                    action_button(
-                        format!("{key}-copy").into(),
-                        "copy-outline",
-                        tertiary,
-                        hover,
-                    )
-                    .relative()
-                    .child(
-                        gpui::canvas(|_, _, _| (), |bounds, (), _, _| {
-                            crate::diagnostics::set_footer_copy_bounds(bounds);
-                        })
+                    copy_button(format!("{key}-copy"), copy_text, tertiary, hover, cx).child(
+                        gpui::canvas(
+                            |_, _, _| (),
+                            |bounds, (), _, _| {
+                                crate::diagnostics::set_footer_copy_bounds(bounds);
+                            },
+                        )
                         .absolute()
                         .inset_0(),
-                    )
-                    .on_click(move |_, _, cx| {
-                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy_text.to_string()));
-                    }),
+                    ),
                 )
+                // rc.3 `MessageIconActions` places slot actions right after Copy.
+                .children(super::read_aloud::reply_action(
+                    key,
+                    session,
+                    message_id.as_deref(),
+                    content_delta,
+                    cx,
+                ))
+                .children(message_id.as_ref().and_then(|message_id| {
+                    super::plugin_bridge::row_place(
+                        "conversation.chat.assistant-actions",
+                        &serde_json::json!({ "messageId": message_id }),
+                        ACTION_BUTTON + content_delta,
+                        8.0,
+                        !*hover_only || super::motion::over_area(&reveal_group),
+                    )
+                }))
                 .child(
                     action_button(
                         format!("{key}-like").into(),
@@ -2844,6 +3458,7 @@ pub(super) fn render_line(
                     )
                     .on_click(move |_, _, cx| {
                         let key = like_key.clone();
+                        super::live_mark::press(&format!("{key}:actions-like"));
                         let _ = like_hero.update(cx, |hero, cx| hero.set_feedback(key, true, cx));
                     }),
                 )
@@ -2860,6 +3475,7 @@ pub(super) fn render_line(
                     )
                     .on_click(move |_, _, cx| {
                         let key = dislike_key.clone();
+                        super::live_mark::press(&format!("{key}:actions-dislike"));
                         let _ =
                             dislike_hero.update(cx, |hero, cx| hero.set_feedback(key, false, cx));
                     }),
@@ -2875,6 +3491,19 @@ pub(super) fn render_line(
                             gpui::transparent_black()
                         },
                     )
+                    .relative()
+                    .child(hint(
+                        format!("{key}-branch"),
+                        cx.t(
+                            "chat",
+                            if fork_seq.is_some() {
+                                "message.branch"
+                            } else {
+                                "message.branchUnavailable"
+                            },
+                        ),
+                        Side::Bottom,
+                    ))
                     .when_some(fork_seq, |button, fork_seq| {
                         button
                             .relative()
@@ -2895,77 +3524,102 @@ pub(super) fn render_line(
                             })
                     }),
                 )
-                .children(turn_usage.as_ref().map(|_| {
+                .child(
                     div()
-                        .relative()
-                        .ml(px(8.0))
-                        .child(
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(px(dsh_ui_prelude::touch::pick(8.0, 2.0)))
+                        .children(turn_usage.as_ref().map(|_| {
                             div()
-                                .id(SharedString::from(usage_key.clone()))
-                                .flex()
-                                .items_center()
-                                .gap(px(4.0))
-                                .h(px(ACTION_BUTTON + content_delta))
-                                .px(px(8.0))
-                                .rounded(px(radius::SM))
-                                .font(usage_font)
-                                .text_size(px(12.0 + content_delta))
-                                .line_height(px(24.0 + content_delta))
-                                .text_color(tertiary)
-                                .when(turn_usage.is_some(), |pill| {
-                                    let toggle_key = usage_key.clone();
-                                    pill.cursor_pointer()
-                                        .hover(move |style| style.bg(hover))
-                                        .when(*usage_open, |pill| pill.bg(hover))
-                                        .on_click(move |_, _, cx| {
-                                            let toggle_key = toggle_key.clone();
-                                            let _ = usage_hero.update(cx, |hero, cx| {
-                                                hero.toggle_turn(toggle_key, cx)
-                                            });
-                                        })
-                                })
-                                .child(icon("database-outline").size(15.0 + content_delta).color(tertiary))
-                                .child(usage),
-                        )
-                        .when_some(
-                            turn_usage.as_ref().filter(|_| *usage_open),
-                            |anchor, usage| {
-                                anchor.child(
+                                .relative()
+                                .ml(px(dsh_ui_prelude::touch::gap(8.0)))
+                                .child(
                                     div()
-                                        .absolute()
-                                        .top(px(-8.0))
-                                        .left_0()
-                                        .child(
-                                            gpui::deferred(
-                                                gpui::anchored()
-                                                    .anchor(gpui::Corner::BottomLeft)
-                                                    .snap_to_window_with_margin(px(12.0))
-                                                    .child(usage_panel(
-                                                        usage,
-                                                        usage_key.clone(),
-                                                        panel_hero.clone(),
-                                                        cx,
-                                                    )),
-                                            )
-                                            .with_priority(2),
-                                        ),
+                                        .id(SharedString::from(usage_key.clone()))
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(4.0))
+                                        .h(px(ACTION_BUTTON + content_delta))
+                                        .px(px(8.0))
+                                        .rounded(px(radius::SM))
+                                        .font(usage_font)
+                                        .text_size(px(12.0 + content_delta))
+                                        .line_height(px(24.0 + content_delta))
+                                        .text_color(tertiary)
+                                        .when(turn_usage.is_some(), |pill| {
+                                            let toggle_key = usage_key.clone();
+                                            pill.cursor_pointer()
+                                                .hover(move |style| style.bg(hover))
+                                                .when(*usage_open, |pill| pill.bg(hover))
+                                                .on_click(move |event, _, cx| {
+                                                    if super::press::closed_by(TURN_USAGE, event) {
+                                                        return;
+                                                    }
+                                                    let toggle_key = toggle_key.clone();
+                                                    let _ = usage_hero.update(cx, |hero, cx| {
+                                                        hero.toggle_turn(toggle_key, cx)
+                                                    });
+                                                })
+                                        })
+                                        .child(live_mark(
+                                            &usage_key,
+                                            "database-outline",
+                                            super::steps::on_arrival(key, &panel_hero, cx),
+                                            15.0 + content_delta,
+                                            tertiary.into(),
+                                        ))
+                                        .child(usage),
                                 )
-                            },
-                        )
-                }))
-                .when_some(clock(*time), |row, time| {
-                    row.child(
-                        div()
-                            .text_size(px(12.0))
-                            .line_height(px(24.0))
-                            .text_color(tertiary)
-                            .when(turn_usage.is_none(), |clock| clock.ml(px(8.0)))
-                            .child(time),
-                    )
-                });
+                                .when_some(
+                                    turn_usage.as_ref().filter(|_| *usage_open),
+                                    |anchor, usage| {
+                                        anchor.child(
+                                            div().absolute().top(px(-8.0)).left_0().child(
+                                                gpui::deferred(
+                                                    gpui::anchored()
+                                                        .anchor(gpui::Corner::BottomLeft)
+                                                        .snap_to_window_with_margin(px(12.0))
+                                                        .child(super::motion::menu("turn-usage", usage_panel(
+                                                            usage,
+                                                            usage_key.clone(),
+                                                            panel_hero.clone(),
+                                                            cx,
+                                                        ))),
+                                                )
+                                                .with_priority(2),
+                                            ),
+                                        )
+                                    },
+                                )
+                        }))
+                        .children(clock(*time).map(|time| {
+                            div()
+                                .text_size(px(12.0))
+                                .line_height(px(24.0))
+                                .text_color(tertiary)
+                                .when(turn_usage.is_none(), |clock| clock.ml(px(8.0)))
+                                .child(time)
+                        })),
+                );
             (
-                16.0,
-                div().group(reveal_group).child(actions).into_any_element(),
+                match (*after_card, finger) {
+                    (true, false) => 20.0,
+                    (false, false) => 16.0,
+                    (true, true) => 8.0,
+                    (false, true) => 4.0,
+                },
+                div()
+                    .id(reveal_group.clone())
+                    .on_hover(super::motion::track_area(reveal_group.clone()))
+                    .child(super::motion::fading(
+                        &format!("{reveal_group}:actions"),
+                        !*hover_only || super::motion::over_area(&reveal_group),
+                        80,
+                        super::motion::EASE,
+                        actions,
+                    ))
+                    .into_any_element(),
             )
         }
     };
@@ -2974,28 +3628,11 @@ pub(super) fn render_line(
         .flex()
         .justify_center()
         .pl(px(side))
-        .pr(px(side + super::composer::SCROLL_GUTTER))
+        .pr(px(side + super::composer::scroll_gutter()))
         .pt(px(top))
-        .pb(px(if last { 32.0 } else { 0.0 }))
+        .pb(px(if last { 16.0 } else { 0.0 }))
         .child(div().w(px(content_width)).max_w_full().child(body))
         .into_any_element()
-}
-
-struct CompactTooltip(SharedString);
-
-impl gpui::Render for CompactTooltip {
-    fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
-        let p = cx.theme().palette;
-        let bubble = div()
-            .rounded(px(radius::SM))
-            .px(px(8.0))
-            .py(px(4.0))
-            .text_size(px(12.0))
-            .bg(p.alias_tooltip_bg)
-            .text_color(p.alias_tooltip_label)
-            .child(self.0.clone());
-        tooltip_entrance(bubble, super::motion::reduced())
-    }
 }
 
 #[derive(Clone, Default, Deserialize)]
@@ -3034,17 +3671,6 @@ pub(super) struct TokenUsage {
 
 #[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct ContextPressure {
-    #[serde(default)]
-    context_window: Option<u64>,
-    #[serde(default)]
-    pressure_tokens: Option<u64>,
-    #[serde(default)]
-    projected_tokens: Option<u64>,
-}
-
-#[derive(Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub(super) struct ModelRef {
     pub(super) provider: String,
     pub(super) model: String,
@@ -3079,19 +3705,45 @@ pub(super) struct ProjectionValues {
     #[serde(default)]
     token_usage: Option<TokenUsage>,
     #[serde(default)]
-    context_pressure: Option<ContextPressure>,
+    context_pressure: Option<ContextPressureProjection>,
+    #[serde(default)]
+    context_breakdown: Option<ContextBreakdown>,
+    /// What Claude Code counts in a chat with Claude, asked for on its own.
+    #[serde(skip)]
+    pub(super) claude_context: Option<std::rc::Rc<ClaudeContext>>,
     #[serde(default)]
     pub(super) model_selection: Option<ModelSelection>,
     #[serde(default)]
     pub(super) permissions: Option<Permissions>,
     #[serde(default)]
+    pub(super) image_limits: Option<super::image_limits::ImageLimits>,
+    #[serde(default)]
+    pub(super) agent_team: Option<super::team::TeamProjection>,
+    /// `None` in a chat where nobody chose.
+    #[serde(default)]
+    pub(super) claude_ultracode: Option<bool>,
+    #[serde(default)]
     pub(super) agent_preset: Option<String>,
+    #[serde(default)]
+    pub(super) agent_preset_selectable: Option<bool>,
+    #[serde(default)]
+    pub(super) session_list_metadata: Option<serde_json::Value>,
     #[serde(default)]
     pub(super) todos: Option<Vec<super::dock::TodoItem>>,
     #[serde(default)]
     pub(super) plan: Option<super::dock::PlanProjection>,
     #[serde(default)]
     pub(super) goal: Option<super::dock::GoalProjection>,
+    /// Cards the model offered. A value this version cannot read counts as none.
+    #[serde(default, deserialize_with = "super::action_cards::read_view")]
+    pub(super) action_cards: Option<std::rc::Rc<super::action_cards::View>>,
+    /// Every Turn of the session, as wire data the rail validates.
+    #[serde(default)]
+    pub(super) turn_outline: Option<serde_json::Value>,
+    /// The `timeline` face, read on its own from the wire values: its view
+    /// rejects unknown fields, and a mismatch must not drop the other values.
+    #[serde(skip)]
+    pub(super) timeline: Option<std::rc::Rc<dsh_experimental_timeline::units::u053b::records::TimelineView>>,
 }
 
 impl ProjectionValues {
@@ -3105,6 +3757,101 @@ impl ProjectionValues {
 pub(super) enum ComposerStat {
     Activity,
     Usage,
+    Context,
+    /// The context panel with its list of sizes.
+    ContextSizes,
+}
+
+const CONTEXT_METER: &str = "composer-context";
+const STAT_ITEMS: [&str; 3] = ["activity", "usage", "context"];
+
+/// Room between the figures below the message box. The narrowest phones need
+/// it for the figures themselves.
+fn stat_gap() -> f32 {
+    dsh_ui_prelude::touch::pick(12.0, 2.0)
+}
+
+thread_local! {
+    /// The figures each chat showed last, for those that are on their way out.
+    static LAST_STATS: std::cell::RefCell<HashMap<gpui::EntityId, ProjectionValues>> =
+        std::cell::RefCell::default();
+}
+
+fn stat_item(hero: &WeakEntity<Hero>, name: &str) -> SharedString {
+    format!("{}:stat-{name}", hero.entity_id()).into()
+}
+
+/// The page shows no chat, so the figures of the next one come in anew.
+pub(super) fn forget_stats(hero: &WeakEntity<Hero>) {
+    if LAST_STATS.with_borrow_mut(|all| all.remove(&hero.entity_id())).is_some() {
+        for name in STAT_ITEMS.into_iter().chain(["ring"]) {
+            super::motion::forget(&stat_item(hero, name));
+        }
+    }
+}
+
+/// The figures below the message box.
+#[derive(Default)]
+struct Stats {
+    items: [Option<AnyElement>; 3],
+    activity_dialog: bool,
+    usage_dialog: bool,
+}
+
+/// The shared occupancy ring and its click-open breakdown panel.
+fn context_meter(
+    values: &ProjectionValues,
+    open: bool,
+    sizes: Sizes,
+    viewport: PopoverViewport,
+    hero: &WeakEntity<Hero>,
+    cx: &App,
+) -> Option<AnyElement> {
+    let claude = values.claude_context.as_ref();
+    let pressure = claude
+        .map(|context| context.pressure())
+        .or(values.context_pressure)
+        .filter(|pressure| pressure.context_window.is_some_and(|window| window > 0))?;
+    let state = ContextMeterState {
+        pressure: Some(pressure),
+        breakdown: values.context_breakdown,
+        open,
+    };
+    let owner = hero.clone();
+    let dispatch: ContextMeterDispatch = std::rc::Rc::new(move |gesture, window, cx| {
+        let at = window.mouse_position();
+        let next = match gesture {
+            ContextMeterGesture::Close => {
+                super::press::dismissed(CONTEXT_METER, at);
+                None
+            }
+            ContextMeterGesture::Toggle if super::press::closed_at(CONTEXT_METER, at) => return,
+            ContextMeterGesture::Toggle => (!open).then_some(ComposerStat::Context),
+        };
+        let _ = owner.update(cx, |hero, cx| {
+            let shown = [ComposerStat::Context, ComposerStat::ContextSizes].map(Some);
+            if next.is_some() || shown.contains(&hero.turn.composer_stat) {
+                hero.set_composer_stat(next, window, cx);
+            }
+        });
+    });
+    let locale = cx.global::<dsh_ui_prelude::locale::Catalog>().locale();
+    let percent = state.occupancy()?.percent as f32;
+    let palette = cx.theme().palette;
+    let (track, fill) = (palette.alias_border_l3.into(), palette.alias_label_tertiary.into());
+    let ring = super::motion::sprung(stat_item(hero, "ring"), percent, 0.4, move |percent| {
+        context_ring(percent, track, fill)
+    });
+    let detail = claude.filter(|_| open).map(|context| context.detail(sizes, hero, cx));
+    render_context_meter_with(&state, detail, ring, locale.as_tag(), &dispatch, viewport, cx)
+}
+
+fn stat_key(stat: ComposerStat) -> &'static str {
+    match stat {
+        ComposerStat::Activity => "composer-stat-activity",
+        ComposerStat::Usage => "composer-stat-usage",
+        ComposerStat::Context | ComposerStat::ContextSizes => CONTEXT_METER,
+    }
 }
 
 fn pill(
@@ -3120,10 +3867,22 @@ fn pill(
     hero: &WeakEntity<Hero>,
     cx: &App,
 ) -> AnyElement {
-    let tertiary = cx.theme().palette.alias_label_tertiary;
-    let hover = cx.theme().palette.alias_interactive_bg_hover;
+    let p = cx.theme().palette;
+    let hover = p.alias_interactive_bg_hover;
+    let name = format!("stat-{}", glyph.unwrap_or("text"));
+    let key = dialog.as_ref().map(|(stat, ..)| stat_key(*stat));
+    let active = dialog
+        .as_ref()
+        .is_some_and(|(stat, ..)| open == Some(*stat))
+        || key.is_some_and(super::steps::hot);
+    let ink = if active {
+        p.alias_label_secondary
+    } else {
+        p.alias_label_tertiary
+    };
     let pill = div()
         .flex()
+        .min_w_0()
         .items_center()
         .gap(px(6.0))
         .h(px(22.0))
@@ -3132,19 +3891,25 @@ fn pill(
         .max_w_full()
         .text_size(px(12.0))
         .line_height(px(20.0))
-        .text_color(tertiary)
+        .text_color(ink)
         .whitespace_nowrap()
-        .map(|pill| match glyph {
-            Some(glyph) => pill.child(icon(glyph).size(14.0).color(tertiary)),
-            None => pill.child(
-                div()
-                    .size(px(12.0))
-                    .rounded_full()
-                    .border(px(1.5))
-                    .border_color(tertiary),
-            ),
+        .when_some(glyph, |pill, glyph| {
+            pill.child(icon(glyph).size(14.0).color(ink))
         })
-        .child(truncated(label));
+        .child(match label.split_once(" · ") {
+            Some((first, second)) => div()
+                .flex()
+                .min_w_0()
+                .child(truncated(morph(format!("{name}-first"), first.to_owned())))
+                .child({
+                    // The second figure gives way before the first does.
+                    let mut rest = div().flex().min_w_0().overflow_hidden();
+                    rest.style().flex_shrink = Some(1000.0);
+                    rest.child(div().flex_none().mx(px(6.0)).child("·"))
+                        .child(truncated(morph(format!("{name}-second"), second.to_owned())))
+                }),
+            None => truncated(morph(name.clone(), label)),
+        });
     let Some((stat, title, value, rows)) = dialog else {
         return pill.into_any_element();
     };
@@ -3153,10 +3918,8 @@ fn pill(
     let trigger_bounds = std::rc::Rc::new(std::cell::Cell::new(None));
     let bounds = trigger_bounds.clone();
     let pill = pill
-        .id(match stat {
-            ComposerStat::Activity => "composer-stat-activity",
-            ComposerStat::Usage => "composer-stat-usage",
-        })
+        .id(stat_key(stat))
+        .on_hover(super::steps::track_hover(stat_key(stat)))
         .focusable()
         .tab_index(0)
         .relative()
@@ -3172,6 +3935,7 @@ fn pill(
             .inset_0(),
         )
         .cursor_pointer()
+        .hit_slop(px(0.0), dsh_ui_prelude::touch::slop(22.0))
         .hover(move |style| style.bg(hover))
         .when(opened, |pill| pill.bg(hover))
         .on_click(move |_, window, cx| {
@@ -3190,14 +3954,14 @@ fn pill(
                     .absolute()
                     .bottom(gpui::relative(1.0))
                     .left_0()
-                    .mb(px(10.0))
+                    .mb(px(8.0))
                     .child(
                         gpui::deferred(
                             gpui::anchored()
                                 .anchor(gpui::Corner::BottomLeft)
                                 .snap_to_window_with_margin(px(12.0))
                                 .child(
-                                    stat_dialog(glyph, title, value, rows, cx).on_mouse_down_out(
+                                    super::motion::menu("composer-stat", stat_dialog(glyph, title, value, rows, cx).on_mouse_down_out(
                                         move |_, window, cx| {
                                             if trigger_bounds.get().is_some_and(|bounds| {
                                                 bounds.contains(&window.mouse_position())
@@ -3210,7 +3974,7 @@ fn pill(
                                                 }
                                             });
                                         },
-                                    ),
+                                    )),
                                 ),
                         )
                         .with_priority(2),
@@ -3220,20 +3984,24 @@ fn pill(
         .into_any_element()
 }
 
-/// The oracle `StatsPills` row: activity, usage, and context occupancy.
-pub(super) fn stats_pills(
+fn stats(
     values: &ProjectionValues,
     compact: bool,
-    voice_expanded: bool,
     open: Option<ComposerStat>,
+    sizes: Sizes,
+    viewport: PopoverViewport,
     hero: &WeakEntity<Hero>,
     cx: &App,
-) -> Option<AnyElement> {
+) -> Stats {
     let locale = cx.global::<dsh_ui_prelude::locale::Catalog>().locale();
-    crate::diagnostics::clear_composer_stat_bounds();
-    let mut pills = Vec::new();
-    let mut activity_dialog = false;
-    let mut usage_dialog = false;
+    let mut stats = Stats::default();
+    let [activity, usage_item, context] = &mut stats.items;
+    let (activity_dialog, usage_dialog) = (&mut stats.activity_dialog, &mut stats.usage_dialog);
+    // The short figures open nothing, as in the original, but on a phone they
+    // look like buttons.
+    let details = !compact || dsh_ui_prelude::touch::is();
+    // A phone is too narrow for the long ones.
+    let compact = compact || dsh_ui_prelude::touch::is() && viewport.width < SHORT_FIGURES_BELOW;
     if let Some(stats) = &values.session_stats {
         let speed = (stats.decode_ms > 0).then(|| {
             let tps = stats.decode_tokens as f64 / (stats.decode_ms as f64 / 1000.0);
@@ -3243,18 +4011,7 @@ pub(super) fn stats_pills(
                 &[("tps", &format_tokens_per_second(tps))],
             )
         });
-        if compact {
-            if let Some(speed) = speed {
-                pills.push(pill(
-                    Some("gauge-outline"),
-                    speed.to_string(),
-                    None,
-                    open,
-                    hero,
-                    cx,
-                ));
-            }
-        } else if stats.steps > 0 {
+        if stats.steps > 0 && (details || speed.is_some()) {
             let counts = cx
                 .t_with(
                     "chat",
@@ -3284,13 +4041,15 @@ pub(super) fn stats_pills(
                     rows.push((cx.t("chat", key), compact_duration(ms, cx)));
                 }
             }
-            let label = speed
-                .as_ref()
-                .map_or_else(|| counts.clone(), |speed| format!("{counts} · {speed}"));
+            let label = match &speed {
+                Some(speed) if compact => speed.to_string(),
+                Some(speed) => format!("{counts} · {speed}"),
+                None => counts.clone(),
+            };
             if let Some(speed) = speed {
                 rows.push((cx.t("chat", "stats.dialog.speed"), speed.to_string()));
             }
-            let dialog = (!rows.is_empty()).then(|| {
+            let dialog = (!rows.is_empty() && details).then(|| {
                 (
                     ComposerStat::Activity,
                     cx.t("chat", "stats.dialog.title"),
@@ -3298,8 +4057,8 @@ pub(super) fn stats_pills(
                     rows,
                 )
             });
-            activity_dialog = dialog.is_some();
-            pills.push(pill(Some("gauge-outline"), label, dialog, open, hero, cx));
+            *activity_dialog = dialog.is_some();
+            *activity = Some(pill(Some("gauge-outline"), label, dialog, open, hero, cx));
         }
     }
     if let Some(usage) = &values.token_usage {
@@ -3312,28 +4071,18 @@ pub(super) fn stats_pills(
             let cache_label = hit
                 .as_ref()
                 .map(|percent| cx.t_with("chat", "stats.cacheHit", &[("percent", percent)]));
-            if compact {
-                if let Some(label) = cache_label {
-                    pills.push(pill(
-                        Some("database-outline"),
-                        label.to_string(),
-                        None,
-                        open,
-                        hero,
-                        cx,
-                    ));
-                }
-            } else {
+            if details || cache_label.is_some() {
                 let total = billed.saturating_add(usage.output_tokens);
                 let total_label = cx.t_with(
                     "chat",
                     "message.turnUsage.count",
                     &[("count", &format_tokens(total, locale))],
                 );
-                let label = cache_label.map_or_else(
-                    || total_label.to_string(),
-                    |cache| format!("{total_label} · {cache}"),
-                );
+                let label = match cache_label {
+                    Some(cache) if compact => cache.to_string(),
+                    Some(cache) => format!("{total_label} · {cache}"),
+                    None => total_label.to_string(),
+                };
                 let mut rows = Vec::new();
                 if let Some(hit) = hit {
                     rows.push((
@@ -3357,52 +4106,102 @@ pub(super) fn stats_pills(
                     exact_count(total, cx),
                     rows,
                 );
-                pills.push(pill(
+                *usage_dialog = details;
+                *usage_item = Some(pill(
                     Some("database-outline"),
                     label,
-                    Some(dialog),
+                    details.then_some(dialog),
                     open,
                     hero,
                     cx,
                 ));
-                usage_dialog = true;
             }
         }
     }
-    let stat_count = pills.len();
-    let context = if !voice_expanded
-        && let Some(pressure) = &values.context_pressure
-        && let Some(window) = pressure.context_window.filter(|window| *window > 0)
-        && let Some(used) = pressure.projected_tokens.or(pressure.pressure_tokens)
-    {
-        let percent = (used as f64 / window as f64 * 100.0).round().min(100.0);
-        pills.push(pill(None, format!("{percent}%"), None, open, hero, cx));
-        1
-    } else {
-        0
+    *context = {
+        let shown = matches!(open, Some(ComposerStat::Context | ComposerStat::ContextSizes));
+        context_meter(values, shown, sizes, viewport, hero, cx)
     };
+    stats
+}
+
+/// The oracle `StatsPills` row: activity, usage, and context occupancy.
+pub(super) fn stats_pills(
+    values: &ProjectionValues,
+    compact: bool,
+    open: Option<ComposerStat>,
+    sizes: Sizes,
+    viewport: PopoverViewport,
+    hero: &WeakEntity<Hero>,
+    cx: &App,
+) -> Option<AnyElement> {
+    crate::diagnostics::clear_composer_stat_bounds();
+    let now = stats(values, compact, open, sizes, viewport, hero, cx);
+    let shown = now.items.each_ref().map(Option::is_some);
+    let stat_count = shown[..2].iter().filter(|shown| **shown).count();
     crate::diagnostics::set_card_count("composerStats", stat_count);
-    crate::diagnostics::set_card_count("composerContext", context);
+    crate::diagnostics::set_card_count("composerContext", usize::from(shown[2]));
     crate::diagnostics::set_card_count(
         "composerStatDialogs",
-        usize::from(activity_dialog) + usize::from(usage_dialog),
+        usize::from(now.activity_dialog) + usize::from(now.usage_dialog),
     );
     crate::diagnostics::set_card_count(
         "composerStatOpen",
         usize::from(
-            open == Some(ComposerStat::Activity) && activity_dialog
-                || open == Some(ComposerStat::Usage) && usage_dialog,
+            open == Some(ComposerStat::Activity) && now.activity_dialog
+                || open == Some(ComposerStat::Usage) && now.usage_dialog,
         ),
     );
-    (!pills.is_empty()).then(|| {
+    let last = LAST_STATS.with_borrow_mut(|all| {
+        if !shown.contains(&true) && !all.contains_key(&hero.entity_id()) {
+            return None;
+        }
+        let last = all.entry(hero.entity_id()).or_default();
+        if shown[0] {
+            last.session_stats = values.session_stats.clone();
+        }
+        if shown[1] {
+            last.token_usage = values.token_usage.clone();
+        }
+        if shown[2] {
+            last.context_pressure = values.context_pressure;
+            last.context_breakdown = values.context_breakdown;
+            last.claude_context = values.claude_context.clone();
+        }
+        Some(last.clone())
+    });
+    let mut place = super::plugin_bridge::row_place(
+        "conversation.composer.dock",
+        &serde_json::Value::Null,
+        22.0,
+        stat_gap(),
+        true,
+    );
+    let Some(last) = last else {
+        for name in STAT_ITEMS {
+            super::motion::begin(stat_item(hero, name), 0.0, 0.3);
+        }
+        return place;
+    };
+    // A figure the chat does not have goes out with the value it had.
+    let going = shown.contains(&false).then(|| stats(&last, compact, None, Sizes::Hidden, viewport, hero, cx));
+    let going = going.unwrap_or_default().items;
+    let items = now.items.into_iter().zip(going).zip(STAT_ITEMS).enumerate();
+    let items = items.flat_map(|(at, ((now, going), name))| {
+        let item = now.or(going).unwrap_or_else(|| div().into_any_element());
+        let item = super::motion::row_item(stat_item(hero, name), shown[at], stat_gap(), at < 2, item);
+        // Plugins' entries follow the figures; the context ring comes last.
+        (at == 2).then(|| place.take()).flatten().into_iter().chain([item])
+    });
+    Some(
         div()
             .flex()
             .min_w_0()
             .items_center()
-            .gap(px(12.0))
-            .children(pills)
-            .into_any_element()
-    })
+            .gap(px(stat_gap()))
+            .children(items)
+            .into_any_element(),
+    )
 }
 
 fn compact_duration(ms: f64, cx: &App) -> String {
@@ -3430,28 +4229,55 @@ fn compact_duration(ms: f64, cx: &App) -> String {
 
 /// Oracle conversation header: session title crumb, preset label, panel
 /// actions, and the Chat / Trajectory view tabs.
+/// Whether the session panel (its header toggle and its docked or overlay
+/// pane) is shown. rc.3's Web app composes `ui-session-panel`.
+pub(super) const SESSION_PANEL_TOGGLE: bool = true;
+
 pub(super) fn header(
+    title_key: SharedString,
     title: SharedString,
+    crumbs: Option<AnyElement>,
+    island: Vec<dsh_client_ui_session_panel::units::u126b::activities::IslandPart>,
+    narrow: bool,
     preset: SharedString,
+    activity: Option<AnyElement>,
     right_open: bool,
     header_width: f32,
     trajectory: bool,
+    plugin_view: Option<String>,
+    panel_open: bool,
+    drawer: bool,
+    leading: f32,
     hero: WeakEntity<Hero>,
     cx: &App,
 ) -> impl IntoElement {
     use super::header_menus::HeaderMenu;
+    let title_menu = hero.clone();
     let menu_owner = hero.clone();
     let open_menu = move |menu: HeaderMenu| {
         let owner = menu_owner.clone();
         move |_: &gpui::ClickEvent, window: &mut gpui::Window, cx: &mut App| {
-            let _ = owner.update(cx, |hero, cx| hero.toggle_header_menu(menu.clone(), window, cx));
+            let _ = owner.update(cx, |hero, cx| {
+                hero.toggle_header_menu(menu.clone(), window, cx)
+            });
         }
     };
+    const VIEWS: &str = "conversation.view";
+    let plugin_views: Vec<(String, String)> = super::plugin_bridge::catalog_of(&[VIEWS])
+        .into_iter()
+        .filter(|entry| entry.slot == VIEWS)
+        .filter_map(|entry| {
+            let id = entry.id?;
+            Some((id.clone(), entry.label.unwrap_or(id)))
+        })
+        .collect();
+    let view_owner = hero.clone();
     let tab_owner = hero.clone();
     let select_tab = move |to_trajectory: bool| {
         let owner = tab_owner.clone();
         move |_: &gpui::ClickEvent, window: &mut gpui::Window, cx: &mut App| {
             let _ = owner.update(cx, |hero, cx| {
+                hero.plugin_view = None;
                 if to_trajectory {
                     hero.open_trajectory(window, cx);
                 } else {
@@ -3461,30 +4287,44 @@ pub(super) fn header(
             });
         }
     };
-    // Title row = header minus its 20px/12px insets.
-    let show_preset = header_width - 32.0 > PRESET_LABEL_MIN_ROW;
+    // Title row = header minus its 20px/12px insets. In the drawer the row is
+    // too narrow for the preset chip no matter what the width math says.
+    let start = dsh_ui_prelude::touch::pick(20.0, 16.0);
+    let show_preset = !drawer && header_width - 32.0 - (leading - start).max(0.0) > PRESET_LABEL_MIN_ROW;
     let p = cx.theme().palette;
     let tertiary = p.alias_label_tertiary;
     let secondary = p.alias_label_secondary;
     let hover = p.alias_interactive_bg_hover;
     let menu_trigger_bounds = |index| {
-        gpui::canvas(|_, _, _| (), move |bounds, (), _, _| {
-            crate::diagnostics::set_header_menu_trigger_bounds(index, bounds);
-        })
+        gpui::canvas(
+            |_, _, _| (),
+            move |bounds, (), _, _| {
+                crate::diagnostics::set_header_menu_trigger_bounds(index, bounds);
+            },
+        )
         .absolute()
         .inset_0()
     };
-    let header_button = |id: &'static str, glyph: &'static str| {
+    let lit = p.alias_interactive_bg_active;
+    let header_button = |id: &'static str, glyph: &'static str, size: f32, open: bool| {
         div()
             .id(id)
+            .debug_selector(move || id.into())
+            .relative()
             .flex()
+            .flex_none()
             .items_center()
             .justify_center()
-            .size(px(28.0))
+            .size(px(crate::platform::touch_size(28.0)))
             .rounded(px(8.0))
             .cursor_pointer()
-            .hover(move |style| style.bg(hover))
-            .child(icon(glyph).size(15.0).color(secondary))
+            .when(open, |button| button.bg(lit))
+            .hover(move |style| style.bg(if open { lit } else { hover }))
+            .child(icon(glyph).size(size).color(if open {
+                p.alias_label_primary
+            } else {
+                secondary
+            }))
     };
     let tab = |id: &'static str, label: SharedString, active: bool| {
         div()
@@ -3497,7 +4337,7 @@ pub(super) fn header(
             // Oracle: label ink 3px higher, underline on the header divider.
             .mb(px(-1.0))
             .pb(px(8.0))
-            .px(px(8.0))
+            .px(px(10.0))
             .text_size(px(13.0))
             .line_height(px(16.0))
             .font_weight(FontWeight::MEDIUM)
@@ -3512,21 +4352,61 @@ pub(super) fn header(
                     div()
                         .absolute()
                         .bottom(px(0.0))
-                        .left(px(0.0))
-                        .right(px(0.0))
+                        .left(px(10.0))
+                        .right(px(10.0))
                         .h(px(conv::TAB_INDICATOR))
+                        .rounded(px(2.0))
                         .bg(p.alias_state_business_primary),
                 )
             })
     };
+    // Room at the row's left for the window's buttons, `leading` from the
+    // column's edge, or for the drawer's opener where the window has none.
+    let own_new_session = drawer && !super::shell::leads();
+    let opener_inset = if own_new_session { 22.0 } else { (leading - start).max(0.0) };
+    // Long titles truncate. The cap shrinks with the row so narrow windows
+    // still ellipsize instead of overflowing into the header buttons.
+    let title_max = (header_width - 32.0 - opener_inset - dsh_ui_prelude::touch::pick(150.0, 104.0) - if own_new_session { 38.0 } else { 0.0 })
+        .max(64.0)
+        .min(236.0);
+    // In the drawer a new-session button sits between the sidebar opener and
+    // the title, since the rail's own button is gone with the sidebar.
+    let drawer_new_session = own_new_session.then(|| {
+        let owner = hero.clone();
+        div()
+            .id("header-new-session")
+            .hit_slop(px(dsh_ui_prelude::touch::pick(0.0, 6.0)), dsh_ui_prelude::touch::slop(28.0))
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(px(28.0))
+            .rounded(px(8.0))
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover))
+            .on_click(move |_: &ClickEvent, window, cx| {
+                let _ = owner.update(cx, |hero, cx| hero.open_session(None, window, cx));
+            })
+            .child(
+                hint(
+                    "header-new-session-hint",
+                    cx.t(ns::SIDEBAR, "session.new.label"),
+                    Side::Bottom,
+                )
+                .keys(super::shortcuts_web::keys("session.new"))
+                .delay(500),
+            )
+            .child(icon("new-chat-outline").size(16.0).color(secondary))
+            .into_any_element()
+    });
     div()
         .flex()
         .flex_col()
         .flex_none()
         .h(px(HEADER_HEIGHT))
-        .pt(px(10.0))
-        .pl(px(20.0))
-        .pr(px(12.0))
+        .pt(px(11.0))
+        .pl(px(start))
+        .pr(px(dsh_ui_prelude::touch::pick(12.0, 6.0)))
         .border_b_1()
         .border_color(p.alias_border_l3)
         .child(
@@ -3534,22 +4414,44 @@ pub(super) fn header(
                 .flex()
                 .items_center()
                 .h(px(28.0))
-                .gap(px(10.0))
-                .child(
-                    truncated(title)
+                .gap(px(dsh_ui_prelude::touch::pick(10.0, 2.0)))
+                .when(opener_inset > 0.0, |row| row.pl(px(opener_inset)))
+                .when_some(drawer_new_session, |row, button| row.child(button))
+                .child(crumbs.unwrap_or_else(|| {
+                    truncated(morph(title_key, title))
+                        .debug_selector(|| "conversation-title".into())
+                        .on_mouse_down(gpui::MouseButton::Right, move |event, window, cx| {
+                            cx.stop_propagation();
+                            let position = event.position + gpui::point(px(0.0), px(4.0));
+                            let _ = title_menu.update(cx, |hero, cx| {
+                                let Some(session) = hero.turn.session.clone() else {
+                                    return;
+                                };
+                                hero.open_row_menu(
+                                    HeaderMenu::Session(session.into(), position),
+                                    window,
+                                );
+                                cx.notify();
+                            });
+                        })
                         .text_ellipsis()
-                        .max_w(px(236.0))
-                        .px(px(8.0))
+                        .max_w(px(title_max))
+                        // The drawer's tighter cluster keeps the title close
+                        // to the new-session button instead of a padded gap.
+                        .px(px(if drawer { 2.0 } else { 8.0 }))
                         .text_size(px(14.0))
                         .line_height(px(20.0))
                         .font_weight(FontWeight::MEDIUM)
-                        .text_color(p.alias_label_primary),
-                )
+                        .text_color(p.alias_label_primary)
+                        .into_any_element()
+                }))
                 .when(show_preset, |row| {
+                    // The original lays the label 2px after the title's 10px gap.
                     row.child(
                         div()
                             .flex()
                             .items_center()
+                            .ml(px(2.0))
                             .gap(px(4.0))
                             .text_size(px(12.0))
                             .line_height(px(22.0))
@@ -3558,10 +4460,34 @@ pub(super) fn header(
                             .child(preset),
                     )
                 })
-                .child(div().flex_1())
-                .child(
-                    header_button("session-panel", "flat-list-outline")
-                        .relative()
+                // The activity pills follow the preset chip.
+                .when_some(activity, |row, pills| row.child(pills))
+                .children(super::plugin_bridge::row_place(
+                    "conversation.session.header.actions",
+                    &serde_json::Value::Null,
+                    28.0,
+                    10.0,
+                    true,
+                ))
+                // Empty header space moves the window and zooms it on a double click.
+                .child(div().flex_1().h_full().window_control_area(gpui::WindowControlArea::Drag))
+                .when(SESSION_PANEL_TOGGLE, |row| row.child(
+                    super::session_island::session_panel_toggle(&island, panel_open, narrow, cx)
+                        .child(
+                            hint(
+                                "session-panel-hint",
+                                cx.t(
+                                    "sessionPanel",
+                                    if panel_open {
+                                        "toggle.hide"
+                                    } else {
+                                        "toggle.show"
+                                    },
+                                ),
+                                Side::Bottom,
+                            )
+                            .delay(500),
+                        )
                         .child(
                             gpui::canvas(
                                 |_, _, _| (),
@@ -3573,10 +4499,26 @@ pub(super) fn header(
                             .inset_0(),
                         )
                         .on_click(open_menu(HeaderMenu::Panel)),
-                )
+                ))
+                // Buttons of plugins follow the window's own, as in the original.
+                .when(super::plugin_bridge::has_slot("conversation.session.header.utilities"), |row| {
+                    let width = super::plugin_bridge::measure("header-utilities").map_or(28.0, |(w, _)| w.max(1.0));
+                    row.child(div().flex_none().w(px(width)).h(px(28.0)).child(super::plugin_bridge::surface(
+                        "header-utilities".to_owned(),
+                        serde_json::json!({ "kind": "slot", "slot": "conversation.session.header.utilities" }).to_string(),
+                    )))
+                })
                 .child(
-                    header_button("conversation-more", "ellipsis-outline")
-                        .relative()
+                    header_button("conversation-more", "ellipsis-outline", 15.0, false)
+                        .ml(px(-2.0))
+                        .child(
+                            hint(
+                                "conversation-more-hint",
+                                cx.t("conversation", "header.more"),
+                                Side::Bottom,
+                            )
+                            .align_end(),
+                        )
                         .child(menu_trigger_bounds(0))
                         .on_click(open_menu(HeaderMenu::More)),
                 )
@@ -3584,11 +4526,20 @@ pub(super) fn header(
                 // sidebar is open; the sidebar's own Collapse button replaces it.
                 .when(!right_open, |row| {
                     row.child(
-                        header_button("toggle-right-sidebar", "panel-left-outline").on_click(
-                            move |_, window, cx| {
+                        header_button("toggle-right-sidebar", "panel-right-outline", 15.0, false)
+                            .ml(px(-2.0))
+                            .child(
+                                hint(
+                                    "toggle-right-sidebar-hint",
+                                    cx.t("sidebarRight", "chrome.expand"),
+                                    Side::Bottom,
+                                )
+                                .keys(super::shortcuts_web::keys("sidebar.right.toggle"))
+                                .delay(500),
+                            )
+                            .on_click(move |_, window, cx| {
                                 let _ = hero.update(cx, |hero, cx| hero.toggle_right(window, cx));
-                            },
-                        ),
+                            }),
                     )
                 }),
         )
@@ -3597,9 +4548,11 @@ pub(super) fn header(
                 .flex()
                 .items_end()
                 .flex_1()
-                .gap(px(16.0))
+                // Oracle `.tabs` drops its 8px left padding below 768px.
+                .ml(px(if drawer { -10.0 } else { -2.0 }))
+                .gap(px(dsh_ui_prelude::touch::gap(12.0)))
                 .child(
-                    tab("view-chat", cx.t("chat", "view.chat"), !trajectory)
+                    tab("view-chat", cx.t("chat", "view.chat"), !trajectory && plugin_view.is_none())
                         .on_click(select_tab(false)),
                 )
                 .child(
@@ -3610,21 +4563,42 @@ pub(super) fn header(
                     )
                     .on_click(select_tab(true)),
                 )
+                .children(plugin_views.into_iter().map(|(id, label)| {
+                    let owner = view_owner.clone();
+                    let active = !trajectory && plugin_view.as_deref() == Some(id.as_str());
+                    let target = id.clone();
+                    tab(super::plugin_bridge::intern(&format!("view-plugin-{id}")), label.into(), active)
+                        .on_click(move |_, _, cx| {
+                            let target = target.clone();
+                            let _ = owner.update(cx, |hero, cx| {
+                                hero.close_trajectory();
+                                hero.plugin_view = Some(target);
+                                cx.notify();
+                            });
+                        })
+                }))
                 .child(
                     div()
                         .id("more-views")
+                        .hit_slop(dsh_ui_prelude::touch::slop(22.0), dsh_ui_prelude::touch::slop(22.0))
                         .relative()
                         .flex()
                         .items_center()
                         .justify_center()
                         .size(px(22.0))
+                        .ml(px(-2.0))
                         .mb(px(6.0))
                         .rounded(px(6.0))
                         .cursor_pointer()
                         .hover(move |style| style.bg(hover))
                         .on_click(open_menu(HeaderMenu::Views))
                         .child(menu_trigger_bounds(1))
-                        .child(icon("ellipsis-outline").size(14.0).color(tertiary)),
+                        .child(icon("ellipsis-outline").size(13.0).color(secondary))
+                        .child(hint(
+                            "more-views-hint",
+                            cx.t("conversation", "session.moreViews"),
+                            Side::Right,
+                        )),
                 ),
         )
 }
@@ -3656,416 +4630,14 @@ pub(super) fn relative_time(at_ms: i64, cx: &App) -> SharedString {
 pub(super) const PERMISSION_LABEL_MIN_ROW: f32 = 460.0;
 /// Oracle `AgentPresetLabel` container query on the header title row.
 pub(super) const PRESET_LABEL_MIN_ROW: f32 = 540.0;
+/// The narrowest chat whose title row names the one activity on the Session
+/// panel's button; below it the button shows the count alone.
+pub(super) const PANEL_LABEL_MIN_COLUMN: f32 = 560.0;
 
-fn permission_label_width(text: &str) -> Option<gpui::Pixels> {
-    thread_local! {
-        static CONTEXT: OnceCell<Option<web_sys::OffscreenCanvasRenderingContext2d>> =
-            const { OnceCell::new() };
-    }
-    CONTEXT.with(|context| {
-        let context = context.get_or_init(|| {
-            let canvas = web_sys::OffscreenCanvas::new(1, 1).ok()?;
-            let context = canvas
-                .get_context("2d")
-                .ok()??
-                .dyn_into::<web_sys::OffscreenCanvasRenderingContext2d>()
-                .ok()?;
-            context.set_font(
-                "500 13px -apple-system, system-ui, 'Segoe UI', 'PingFang SC', \
-                 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif",
-            );
-            Some(context)
-        });
-        Some(px(context.as_ref()?.measure_text(text).ok()?.width() as f32))
-    })
-}
-
-/// Composer `Permission` slot: the session's current access preset.
-pub(super) fn permission_chip(
-    values: &ProjectionValues,
-    compact: bool,
-    fallback: Option<&str>,
-    picker: &super::permission::Picker,
-    locked: bool,
-    owner: WeakEntity<Hero>,
-    cx: &App,
-) -> Option<AnyElement> {
-    let p = cx.theme().palette;
-    let value = values
-        .permissions
-        .as_ref()
-        .and_then(|permissions| permissions.current_value.as_deref())
-        .or(fallback)
-        .unwrap_or("workspace-write");
-    let value = picker.saving.as_deref().unwrap_or(value);
-    let glyph = super::permission::presentation(value).0;
-    let toggle = owner.clone();
-    let anchor = picker.anchor.clone();
-    let locked = locked || picker.saving.is_some();
-    Some(
-        div()
-            .id("composer-permission")
-            .relative()
-            .flex()
-            .items_center()
-            .gap(px(4.0))
-            .h(px(28.0))
-            .pl(px(12.0))
-            .pr(px(4.0))
-            .rounded(px(8.0))
-            .text_size(px(13.0))
-            .line_height(px(20.0))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(if locked {
-                p.alias_label_dimmed
-            } else {
-                p.alias_label_secondary
-            })
-            .when(!locked, |chip| {
-                chip.cursor_pointer()
-                    .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                    .on_click(move |_, window, cx| {
-                        let _ = toggle.update(cx, |hero, cx| hero.toggle_permission(window, cx));
-                    })
-            })
-            .when_some(glyph, |chip, glyph| chip.child(icon(glyph).size(16.0)))
-            .when(!compact || glyph.is_none(), |chip| {
-                let label = super::permission::label(picker, value, cx);
-                chip.child(
-                    div()
-                        .whitespace_nowrap()
-                        .when_some(permission_label_width(&label), |seat, width| seat.w(width))
-                        .child(label),
-                )
-            })
-            .child(
-                gpui::svg()
-                    .path(dsh_ui_prelude::icons::icon_asset_path(
-                        "chevron-down-outline",
-                        dsh_ui_prelude::IconWeight::Regular,
-                    ))
-                    .size(px(14.0))
-                    .text_color(p.alias_label_caption)
-                    .when(picker.open && !locked, |chevron| {
-                        chevron.with_transformation(gpui::Transformation::rotate(gpui::radians(
-                            std::f32::consts::PI,
-                        )))
-                    }),
-            )
-            .child(
-                gpui::canvas(|_, _, _| (), move |bounds, (), _, _| anchor.set(bounds))
-                    .absolute()
-                    .inset_0(),
-            )
-            .when_some(
-                (!locked).then(|| super::permission::menu(picker, value, owner, cx)).flatten(),
-                |chip, menu| chip.child(menu),
-            )
-            .into_any_element(),
-    )
-}
-
-#[derive(Deserialize)]
-pub(super) struct ModelCatalog {
-    default: ModelRef,
-    groups: Vec<ModelProvider>,
-}
-
-#[derive(Deserialize)]
-struct ModelProvider {
-    id: String,
-    name: String,
-    models: Vec<ModelOption>,
-}
-
-#[derive(Deserialize)]
-struct ModelOption {
-    id: String,
-    name: String,
-    reasoning: Option<ModelReasoning>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ModelReasoning {
-    default_effort: Option<String>,
-    efforts: Vec<ModelEffort>,
-}
-
-#[derive(Deserialize)]
-struct ModelEffort {
-    id: String,
-    name: String,
-}
-
-fn model_copy(key: &str, cx: &App) -> SharedString {
-    use dsh_client_ui_model_selection::units::u142b::{model_locale_copy, model_locale_dictionary};
-    let locale = cx.global::<Catalog>().locale().code();
-    model_locale_dictionary(locale)
-        .and_then(|dictionary| model_locale_copy(dictionary, key))
-        .or_else(|| {
-            model_locale_dictionary("en").and_then(|dictionary| model_locale_copy(dictionary, key))
-        })
-        .unwrap_or_default()
-        .into()
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum ModelMenuPane {
-    Root,
-    Models,
-    Effort,
-}
-
-/// Composer `Model` slot: catalog display name, reasoning effort, and the
-/// oracle model menu grouped by provider.
-pub(super) fn model_chip(
-    values: &ProjectionValues,
-    catalog: Option<&ModelCatalog>,
-    pane: Option<ModelMenuPane>,
-    hero: WeakEntity<Hero>,
-    cx: &App,
-) -> Option<AnyElement> {
-    let p = cx.theme().palette;
-    let open = pane.is_some();
-    let model = values
-        .model()
-        .or_else(|| catalog.map(|catalog| &catalog.default))?;
-    let groups = catalog.map_or(&[][..], |catalog| catalog.groups.as_slice());
-    let option = groups
-        .iter()
-        .find(|group| group.id == model.provider)
-        .and_then(|group| group.models.iter().find(|option| option.id == model.model));
-    let name = option.map_or(&model.model, |option| &option.name);
-    let reasoning = option.and_then(|option| option.reasoning.as_ref());
-    let effort = model
-        .reasoning_effort
-        .as_deref()
-        .or_else(|| reasoning.and_then(|info| info.default_effort.as_deref()));
-    let effort_label = effort
-        .map(|id| {
-            reasoning
-                .and_then(|info| info.efforts.iter().find(|effort| effort.id == id))
-                .map_or(id, |effort| effort.name.as_str())
-                .to_owned()
-                .into()
-        })
-        .or_else(|| reasoning.map(|_| model_copy("effort.providerDefault", cx)));
-    let toggle = hero.clone();
-    let mut chip = div()
-        .id("composer-model")
-        .relative()
-        .flex()
-        .items_center()
-        .gap(px(4.0))
-        .h(px(28.0))
-        .pl(px(8.0))
-        .pr(px(4.0))
-        .rounded(px(8.0))
-        .cursor_pointer()
-        .text_size(px(13.0))
-        .line_height(px(20.0))
-        .text_color(p.alias_label_secondary)
-        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-        .when(open, |chip| chip.bg(p.alias_interactive_bg_hover))
-        .on_click(move |_, window, cx| {
-            let _ = toggle.update(cx, |hero, cx| {
-                hero.set_model_menu((!open).then_some(ModelMenuPane::Root), window, cx);
-            });
-        })
-        .child(truncated(name.clone()))
-        .when_some(effort_label.clone(), |chip, label| {
-            chip.child(
-                div()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .text_color(p.alias_label_caption)
-                    .child(label),
-            )
-        })
-        .child(
-            gpui::svg()
-                .path(dsh_ui_prelude::icons::icon_asset_path(
-                    "chevron-down-outline",
-                    dsh_ui_prelude::IconWeight::Regular,
-                ))
-                .flex_none()
-                .size(px(14.0))
-                .text_color(p.alias_label_caption)
-                .when(open, |chevron| {
-                    chevron.with_transformation(gpui::Transformation::rotate(gpui::radians(
-                        std::f32::consts::PI,
-                    )))
-                }),
-        );
-    if let Some(pane) = pane.filter(|_| !groups.is_empty()) {
-        let mut menu = div()
-            .id("composer-model-menu")
-            .occlude()
-            .w(px(260.0))
-            .max_h(px(360.0))
-            .overflow_y_scroll()
-            .p(px(4.0))
-            .rounded(px(16.0))
-            .bg(p.alias_bg_base)
-            .shadow_lg()
-            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation());
-        if pane == ModelMenuPane::Root {
-            let items = [(ModelMenuPane::Models, "menu.model", Some(name.clone().into())),
-                         (ModelMenuPane::Effort, "menu.effort", effort_label)];
-            for (target, title, value) in items {
-                let Some(value) = value else { continue };
-                let owner = hero.clone();
-                menu = menu.child(
-                    div().id(title).flex().items_center().gap(px(8.0)).h(px(36.0))
-                        .px(px(8.0)).rounded(px(8.0)).cursor_pointer().text_size(px(13.0))
-                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                        .child(div().flex_1().child(model_copy(title, cx)))
-                        .child(truncated(value).text_color(p.alias_label_tertiary))
-                        .child(icon("chevron-right-outline").size(14.0).color(p.alias_label_caption))
-                        .on_click(move |_, window, cx| {
-                            cx.stop_propagation();
-                            let _ = owner.update(cx, |hero, cx| hero.set_model_menu(Some(target), window, cx));
-                        }),
-                );
-            }
-        }
-        for group in groups.iter().filter(|_| pane == ModelMenuPane::Models) {
-            menu = menu.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .px(px(8.0))
-                    .pt(px(6.0))
-                    .pb(px(2.0))
-                    .text_size(px(12.0))
-                    .line_height(px(18.0))
-                    .text_color(p.alias_label_tertiary)
-                    .when_some(dsh_ui_prelude::assets::provider_logo(&group.id, &group.name), |row, path| {
-                        row.child(
-                            gpui::svg()
-                                .path(path)
-                                .flex_none()
-                                .size(px(14.0))
-                                .text_color(p.alias_label_secondary),
-                        )
-                    })
-                    .child(group.name.clone()),
-            );
-            for option in &group.models {
-                let selected = group.id == model.provider && option.id == model.model;
-                let pick = hero.clone();
-                let (provider, id) = (group.id.clone(), option.id.clone());
-                menu = menu.child(
-                    div()
-                        .id(SharedString::from(format!(
-                            "model-{}-{}",
-                            group.id, option.id
-                        )))
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(12.0))
-                        .h(px(34.0))
-                        .px(px(8.0))
-                        .rounded(px(12.0))
-                        .text_size(px(13.0))
-                        .text_color(p.alias_label_primary)
-                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                        .on_click(move |_, window, cx| {
-                            let (provider, id) = (provider.clone(), id.clone());
-                            let _ = pick.update(cx, |hero, cx| {
-                                hero.select_model(provider, id, None, window, cx)
-                            });
-                        })
-                        .child(truncated(option.name.clone()))
-                        .when(selected, |row| {
-                            row.child(
-                                icon("check-outline")
-                                    .size(14.0)
-                                    .color(p.alias_label_primary),
-                            )
-                        }),
-                );
-            }
-        }
-        if let Some(reasoning) = reasoning.filter(|_| pane == ModelMenuPane::Effort) {
-            let choices = reasoning
-                .default_effort
-                .is_none()
-                .then(|| (None, model_copy("effort.providerDefault", cx)))
-                .into_iter()
-                .chain(
-                    reasoning
-                        .efforts
-                        .iter()
-                        .map(|level| (Some(level.id.clone()), level.name.clone().into())),
-                );
-            for (id, label) in choices {
-                let selected = effort == id.as_deref();
-                let pick = hero.clone();
-                let (provider, model) = (model.provider.clone(), model.model.clone());
-                menu = menu.child(
-                    div()
-                        .id(SharedString::from(format!(
-                            "model-effort-{}",
-                            id.as_deref().unwrap_or("default")
-                        )))
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .h(px(34.0))
-                        .px(px(8.0))
-                        .rounded(px(12.0))
-                        .cursor_pointer()
-                        .text_size(px(13.0))
-                        .text_color(p.alias_label_primary)
-                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                        .child(label)
-                        .when(selected, |row| {
-                            row.child(
-                                icon("check-outline")
-                                    .size(14.0)
-                                    .color(p.alias_label_primary),
-                            )
-                        })
-                        .on_click(move |_, window, cx| {
-                            cx.stop_propagation();
-                            let _ = pick.update(cx, |hero, cx| {
-                                if selected {
-                                    return hero.set_model_menu(None, window, cx);
-                                }
-                                hero.select_model(
-                                    provider.clone(),
-                                    model.clone(),
-                                    id.clone(),
-                                    window,
-                                    cx,
-                                )
-                            });
-                        }),
-                );
-            }
-        }
-        // Anchor at the chip's top-right so the menu opens above, right-aligned.
-        chip = chip.child(
-            div().absolute().top(px(0.0)).right(px(0.0)).child(
-                gpui::deferred(
-                    gpui::anchored()
-                        .anchor(gpui::Corner::BottomRight)
-                        .snap_to_window_with_margin(px(8.0))
-                        .child(div().mb(px(8.0)).child(super::motion::menu_enter(
-                            "model-menu-motion",
-                            div().child(menu),
-                        ))),
-                )
-                .with_priority(2),
-            ),
-        );
-    }
-    Some(chip.into_any_element())
-}
+/// Press-guard id of the turn usage dialog.
+const TURN_USAGE: &str = "turn-usage";
+/// Suffix of the expansion key that opens a turn's usage dialog.
+pub(super) const USAGE_KEY_SUFFIX: &str = ":usage";
 
 /// Localized summary text of a lifecycle notice row.
 /// `cardDescription`: drops one trailing parenthetical from a declared description.
@@ -4082,7 +4654,7 @@ fn strip_trailing_parenthetical(text: &str) -> &str {
     trimmed.trim()
 }
 
-fn notice_summary(notice: &activity::Notice, cx: &App) -> SharedString {
+pub(super) fn notice_summary(notice: &activity::Notice, cx: &App) -> SharedString {
     use activity::Notice;
     match notice {
         Notice::CompactionRunning => cx.t("chat", "message.compaction.running"),
@@ -4094,7 +4666,7 @@ fn notice_summary(notice: &activity::Notice, cx: &App) -> SharedString {
             "message.compaction.completed",
             &[
                 ("items", &items.to_string()),
-                ("tokens", &format_tokens(*tokens, Locale::En)),
+                ("tokens", &tokens.to_string()),
             ],
         ),
         Notice::Compacted { items: None, .. } => cx.t("chat", "message.compaction.landed"),
@@ -4103,14 +4675,6 @@ fn notice_summary(notice: &activity::Notice, cx: &App) -> SharedString {
         }
         Notice::CompactionFailed(text) => text.clone().into(),
         Notice::Retry { message, .. } => message.clone().into(),
-        Notice::JobStarted(label) => label.clone().into(),
-        Notice::JobSettled { status, label, .. } => {
-            let status = match status.as_str() {
-                "completed" | "running" | "stopping" => cx.t("job", &format!("status.{status}")),
-                other => other.to_owned().into(),
-            };
-            format!("{status} · {label}").into()
-        }
     }
 }
 
@@ -4144,7 +4708,10 @@ fn usage_panel(usage: &TurnUsage, key: String, hero: WeakEntity<Hero>, cx: &App)
         && let Some(percent) =
             format_cache_hit_percent(read, usage.total_tokens - usage.output_tokens, 1)
     {
-        rows.push((cx.t("chat", "message.turnUsage.cacheHit"), format!("{percent}%")));
+        rows.push((
+            cx.t("chat", "message.turnUsage.cacheHit"),
+            format!("{percent}%"),
+        ));
     }
     rows.push((
         cx.t("chat", "message.turnUsage.input"),
@@ -4179,7 +4746,8 @@ fn usage_panel(usage: &TurnUsage, key: String, hero: WeakEntity<Hero>, cx: &App)
         rows,
         cx,
     )
-    .on_mouse_down_out(move |_, _, cx| {
+    .on_mouse_down_out(move |event, _, cx| {
+        super::press::dismissed(TURN_USAGE, event.position);
         let key = key.clone();
         let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
     })
@@ -4194,15 +4762,10 @@ fn stat_dialog(
     cx: &App,
 ) -> gpui::Div {
     let p = cx.theme().palette;
-    div()
-        .flex()
-        .flex_col()
+    super::menu::card(cx)
         .min_w(px(300.0))
         .max_w(px(440.0))
         .p(px(16.0))
-        .rounded(px(radius::LG))
-        .bg(super::more_menu::flattened_menu_fill(&p))
-        .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
         .text_size(px(12.0))
         .line_height(px(18.0))
         .text_color(p.alias_label_secondary)
@@ -4251,143 +4814,19 @@ fn stat_dialog(
                         .flex_1()
                         .min_w_0()
                         .gap(px(6.0))
-                        .text_color(p.alias_label_tertiary)
+                        .text_right()
+                        .text_color(p.alias_label_secondary)
                         .whitespace_nowrap()
                         .children(values),
                 )
         })
 }
 
-/// Split Open button of one presented card (`OpenTargetButton`, compact): the
-/// default action beside a chevron that lists the registered handlers.
-fn file_actions(
-    ix: usize,
-    url: &str,
-    path: &str,
-    apps: Option<super::presented::Apps>,
-    busy: bool,
-    hero: WeakEntity<Hero>,
-    cx: &App,
-) -> AnyElement {
-    use super::presented::Apps;
-    let p = cx.theme().palette;
-    let loading = matches!(apps, Some(Apps::Loading) | None);
-    let list: Vec<&super::presented::App> = match &apps {
-        Some(Apps::Loaded(list)) => list.iter().collect(),
-        _ => Vec::new(),
-    };
-    let preferred = list
-        .iter()
-        .find(|app| app.default)
-        .or_else(|| list.first())
-        .map(|app| app.id.clone());
-    let preferred_icon = list
-        .iter()
-        .find(|app| app.default)
-        .or_else(|| list.first())
-        .and_then(|app| app.icon.clone());
-    let reveal_default = preferred.is_none() && !loading;
-    let has_menu = loading || matches!(apps, Some(Apps::Failed)) || list.len() + 1 > 1;
-    let main_label = match &preferred {
-        Some(id) => {
-            let name = list
-                .iter()
-                .find(|app| &app.id == id)
-                .map(|app| app.name.clone())
-                .unwrap_or_default();
-            cx.t_with("open-in-app", "open.title", &[("app", name.as_str())])
-        }
-        None => cx.t("open-in-app", "path.reveal"),
-    };
-    let _ = main_label;
-    let main_url = url.to_owned();
-    let main_hero = hero.clone();
-    let menu_url = url.to_owned();
-    let menu_path = path.to_owned();
-    let hover = p.alias_interactive_bg_hover;
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .relative()
-        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .when(busy, |split| split.opacity(0.5))
-        .when(preferred_icon.is_some(), |split| {
-            split
-                .border_1()
-                .border_color(p.alias_border_l2)
-                .rounded(px(radius::SM))
-                .overflow_hidden()
-        })
-        .child(
-            div()
-                .id(SharedString::from(format!("present-main-{ix}")))
-                .flex()
-                .items_center()
-                .justify_center()
-                .h(px(24.0))
-                .px(px(6.0))
-                .when(preferred_icon.is_some() && has_menu, |button| {
-                    button.border_r_1().border_color(p.alias_border_l2)
-                })
-                .cursor_pointer()
-                .hover(move |style| style.bg(hover))
-                .on_click(move |_, window, cx| {
-                    let url = main_url.clone();
-                    let application = preferred.clone();
-                    let _ = main_hero.update(cx, |hero, cx| {
-                        hero.present_action(url, reveal_default, application, window, cx)
-                    });
-                })
-                .child(match preferred_icon.clone() {
-                    Some(image) => gpui::img(image.into_image())
-                        .size(px(13.0))
-                        .flex_none()
-                        .into_any_element(),
-                    None => icon(if reveal_default {
-                        "folder-open-outline"
-                    } else {
-                        "right-up-outline"
-                    })
-                    .size(13.0)
-                    .color(p.alias_label_secondary)
-                    .into_any_element(),
-                }),
-        )
-        .when(has_menu, |split| {
-            split.child(
-                div()
-                    .id(SharedString::from(format!("present-more-{ix}")))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .h(px(24.0))
-                    .px(px(4.0))
-                    .rounded(px(radius::SM))
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(hover))
-                    .on_click(move |event, window, cx| {
-                        let menu = super::presented::MenuState {
-                            url: menu_url.clone(),
-                            path: menu_path.clone(),
-                            point: event.position(),
-                            context: false,
-                        };
-                        let _ = hero.update(cx, |hero, cx| hero.open_present_menu(menu, window, cx));
-                    })
-                    .child(
-                        icon("chevron-down-outline")
-                            .size(10.0)
-                            .color(p.alias_label_secondary),
-                    ),
-            )
-        })
-        .into_any_element()
-}
-
-/// `failureMessage`: sign-in and quota codes read as their own copy.
+/// `failureMessage`: sign-in and quota codes read as their own copy. That copy is
+/// about API keys; a ChatGPT subscription says itself what is wrong and for how long.
 fn failure_text(code: Option<&str>, message: &str, cx: &App) -> SharedString {
     match code {
+        Some("QUOTA" | "AUTH") if message.contains("ChatGPT") => message.to_owned().into(),
         Some("ACCOUNT_SIGNED_OUT") => cx.t("chat", "message.failure.accountSignedOut"),
         Some("INTERRUPTED") => cx.t("chat", "message.failure.interrupted"),
         Some("ACCOUNT_SIGN_IN_REQUIRED") => cx.t("chat", "message.failure.accountSignInRequired"),
@@ -4438,9 +4877,7 @@ fn load_whale_frames(color: [u8; 4]) -> image::ImageResult<WhaleFrames> {
 
 fn whale_tail(color: gpui::Rgba, font_size: f32, key: &str) -> AnyElement {
     let size = px(font_size);
-    let forced_colors = web_sys::window()
-        .and_then(|window| window.match_media("(forced-colors: active)").ok().flatten())
-        .is_some_and(|query| query.matches());
+    let forced_colors = crate::platform::forced_colors();
     if !super::motion::reduced() && !forced_colors {
         thread_local! {
             static WHALE: RefCell<HashMap<[u8; 4], Option<Rc<WhaleFrames>>>> = RefCell::default();
@@ -4455,42 +4892,33 @@ fn whale_tail(color: gpui::Rgba, font_size: f32, key: &str) -> AnyElement {
         if let Some(frames) = frames
             && let Some(&duration) = frames.ends.last()
         {
-            return div()
-                .flex_none()
-                .size(size)
-                .overflow_hidden()
-                .with_animation(
-                    SharedString::from(format!("{key}-whale")),
-                    gpui::Animation::new(duration).repeat(),
-                    move |seat, progress| {
-                        let frame = frames
-                            .ends
-                            .partition_point(|end| *end <= duration.mul_f32(progress))
-                            .min(frames.ends.len() - 1);
-                        let image = frames.image.clone();
-                        seat.child(
-                            gpui::canvas(
-                                |_, _, _| (),
-                                move |bounds, (), window, _| {
-                                    if window
-                                        .paint_image(
-                                            bounds,
-                                            gpui::Corners::default(),
-                                            image,
-                                            frame,
-                                            false,
-                                        )
-                                        .is_ok()
-                                    {
-                                        crate::diagnostics::set_running_whale_frame(frame);
-                                    }
-                                },
-                            )
-                            .size(size),
-                        )
+            let cycle = duration;
+            let shown = move |frames: &WhaleFrames, at: f32| {
+                frames
+                    .ends
+                    .partition_point(|end| *end <= cycle.mul_f32(at))
+                    .min(frames.ends.len() - 1)
+            };
+            let timing = frames.clone();
+            return gpui::live(SharedString::from(format!("{key}-whale")), cycle, move |at| {
+                let frame = shown(&frames, at);
+                let image = frames.image.clone();
+                gpui::canvas(
+                    |_, _, _| (),
+                    move |bounds, (), window, _| {
+                        let corners = gpui::Corners::default();
+                        if window.paint_image(bounds, corners, image, frame, false).is_ok() {
+                            crate::diagnostics::set_running_whale_frame(frame);
+                        }
                     },
                 )
-                .into_any_element();
+                .flex_none()
+                .size(size)
+            })
+            .changing_at(move |at| {
+                timing.ends[shown(&timing, at)].as_secs_f32() / cycle.as_secs_f32()
+            })
+            .into_any_element();
         }
     }
     let svg = format!(
@@ -4534,6 +4962,17 @@ fn running_whale_uses_embedded_alpha_and_frame_timing() {
 
 /// A semibold title followed by a message in one wrapping text flow, so wrapped
 /// lines return to the title's left edge like the oracle's inline spans.
+/// `label` in its own colour with `text` wrapping after it.
+fn labelled(label: &str, label_color: gpui::Hsla, text: &str) -> gpui::StyledText {
+    gpui::StyledText::new(format!("{label}{text}")).with_highlights([(
+        0..label.len(),
+        gpui::HighlightStyle {
+            color: Some(label_color),
+            ..Default::default()
+        },
+    )])
+}
+
 fn inline_title_message(
     title: &str,
     title_color: gpui::Hsla,
@@ -4562,7 +5001,7 @@ fn inline_title_message(
     ])
 }
 
-fn shimmer_text(
+pub(super) fn shimmer_text(
     text: SharedString,
     tint: gpui::Hsla,
     id: SharedString,
@@ -4571,23 +5010,378 @@ fn shimmer_text(
     if super::motion::reduced() {
         return div().child(text).into_any_element();
     }
-    gpui::StyledText::new(text)
-        .with_animation(
-            id,
-            gpui::Animation::new(Duration::from_millis(1500)).repeat(),
-            move |text, delta| {
-                const SWEEP_END: f32 = 0.666_667;
-                let step = (delta / SWEEP_END * 48.0).floor().min(48.0);
-                if report_phase {
-                    crate::diagnostics::set_running_shimmer_step(step as u8);
-                }
-                if step > 0.0 && step < 48.0 {
-                    text.with_glyph_highlight(tint, -1.0 + step / 24.0)
-                } else {
-                    text
-                }
-            },
-        )
-        .with_delay(Duration::from_millis(300))
-        .into_any_element()
+    /// The part of the cycle in which the light passes over the text.
+    const SWEEP_END: f32 = 0.666_667;
+    /// The steps [`crate::diagnostics`] tells apart.
+    const STEPS: f32 = 48.0;
+    gpui::live(id, Duration::from_millis(1500), move |at| {
+        let passed = (at / SWEEP_END).min(1.0);
+        if report_phase {
+            crate::diagnostics::set_running_shimmer_step((passed * STEPS) as u8);
+        }
+        let text = gpui::StyledText::new(text.clone());
+        if passed > 0.0 && passed < 1.0 {
+            return text.with_glyph_highlight(tint, -1.0 + 2.0 * passed);
+        }
+        text
+    })
+    .with_delay(Duration::from_millis(300))
+    // It passes in every step and rests until the next cycle.
+    .changing_at(|at| if at < SWEEP_END { at } else { 1.0 })
+    .into_any_element()
+}
+
+#[cfg(test)]
+#[test]
+fn sub_calls_show_only_under_an_open_program() {
+    use super::tool_call::ToolCall;
+    let step = |id: &str, name: &str, parent: Option<&str>| {
+        let mut step = Step::new(StepKind::of_tool(name));
+        step.call = Some(ToolCall::started(id, name, "{}", parent, None));
+        step.parent = parent.map(str::to_owned);
+        step
+    };
+    let program = step("p", "run_code", None);
+    let reads: Vec<Step> = (0..26)
+        .map(|ix| step(&format!("r{ix}"), "read", Some("p")))
+        .collect();
+    let sub_calls = HashMap::from([("p".to_owned(), vec!["read".to_owned(); 26])]);
+    let lay_out = |expanded: &HashSet<String>| {
+        let mut tree = HashMap::new();
+        let mut placed = vec![place(&mut tree, &sub_calls, expanded, false, "k:p", &program)];
+        placed.extend(
+            reads
+                .iter()
+                .enumerate()
+                .map(|(ix, read)| place(&mut tree, &sub_calls, expanded, false, &format!("k:{ix}"), read)),
+        );
+        placed
+    };
+    let closed = lay_out(&HashSet::new());
+    assert!(matches!(closed[0], Place::Shown));
+    assert!(closed[1..].iter().all(|place| matches!(place, Place::Hidden)));
+
+    let open = lay_out(&HashSet::from(["k:p".to_owned()]));
+    assert!(open[..21].iter().all(|place| matches!(place, Place::Shown)));
+    assert!(matches!(
+        &open[21],
+        Place::Omitted { program, hidden: 6, total: 26 } if program == "k:p"
+    ));
+    assert!(open[22..].iter().all(|place| matches!(place, Place::Hidden)));
+}
+
+#[cfg(test)]
+#[test]
+fn a_finished_turn_draws_a_picture_once() {
+    let mut step = Step::new(StepKind::of_tool("codex_image_generate"));
+    let message = serde_json::json!({ "content": [{ "type": "image", "attachment": { "attachmentId": "elephant" } }] });
+    step.generated = super::activity::generated_images("codex_image_generate", &message, &message, false);
+    let member = || Member { key: "k".into(), step: step.clone(), expanded: false, depth: 0, seat: Seat::Row };
+    let mut lines = vec![
+        ChatLine::Step { top: 0.0, member: member() },
+        ChatLine::Summary {
+            key: "g".into(),
+            top: 0.0,
+            kinds: Default::default(),
+            live: None,
+            expanded: true,
+            members: vec![member()],
+        },
+    ];
+    assert_eq!(take_pictures(&mut lines, std::slice::from_ref(&step)).len(), 1);
+    for line in &lines {
+        let members = match line {
+            ChatLine::Step { member, .. } => std::slice::from_ref(member),
+            ChatLine::Summary { members, .. } => members.as_slice(),
+            _ => unreachable!(),
+        };
+        assert!(members.iter().all(|member| member.step.generated.is_empty()));
+    }
+}
+
+/// The rows of a chat, one word each, after `events`.
+#[cfg(test)]
+fn rows_after(events: &[(&str, serde_json::Value)], echoes: &[&Echo]) -> Vec<String> {
+    rows_while(false, events, echoes)
+}
+
+/// [`rows_after`] of a chat whose turn is `running`.
+#[cfg(test)]
+fn rows_while(running: bool, events: &[(&str, serde_json::Value)], echoes: &[&Echo]) -> Vec<String> {
+    rows_offering(None, running, events, echoes)
+}
+
+/// [`rows_while`] of a chat whose model offered `cards`.
+#[cfg(test)]
+fn rows_offering(
+    cards: Option<&super::action_cards::View>,
+    running: bool,
+    events: &[(&str, serde_json::Value)],
+    echoes: &[&Echo],
+) -> Vec<String> {
+    use serde_json::json;
+
+    let mut activity = Activity::default();
+    let records: Vec<_> = (1..)
+        .zip(events)
+        .map(|(seq, (kind, data))| {
+            let time = 1_000 * seq;
+            let event = json!({"type": kind, "seq": seq, "time": time, "data": data, "surfaceOp": "append"});
+            activity.apply(&event);
+            json!({"type": "event", "seq": seq, "time": time, "event": event})
+        })
+        .collect();
+    let frame = json!({"type": "snapshot", "cursor": records.len(), "hasMore": false,
+        "records": records, "projections": {}});
+    let mut transcript = dsh_client_ui_core::conversation::browser::TranscriptProjection::default();
+    transcript.apply_frame(serde_json::from_value(frame).unwrap());
+    let echoes: Vec<_> =
+        echoes.iter().copied().filter(|echo| !activity.observed(&echo.request)).collect();
+    let (lines, _) = derive_lines(
+        &transcript.rows,
+        &HashSet::new(),
+        &HashMap::new(),
+        &activity,
+        running,
+        &mut HashMap::new(),
+        ChatPrefs::default(),
+        None,
+        &Default::default(),
+        cards,
+        &echoes,
+    );
+    let word = |line: &ChatLine| match line {
+        ChatLine::User { text, waiting: true, .. } => Some(format!("sending {text}")),
+        ChatLine::User { text, .. } => Some(format!("asked {text}")),
+        ChatLine::Trigger { .. } => Some("noticed".to_owned()),
+        ChatLine::Assistant { .. } => Some("answered".to_owned()),
+        ChatLine::ActionCard { card, .. } => Some(format!("offered {card}")),
+        ChatLine::Presented { files, .. } => Some(format!("presented {}", files.len())),
+        ChatLine::TurnError { message, .. } => Some(format!("failed {message}")),
+        ChatLine::Error { text, .. } => Some(format!("error {text}")),
+        ChatLine::Live { .. } => Some("running".to_owned()),
+        _ => None,
+    };
+    lines.iter().filter_map(word).collect()
+}
+
+/// The report of a subagent opens a turn as a notice, never as a message of
+/// the person, whether or not the turn got to read it.
+#[cfg(test)]
+#[test]
+fn a_report_that_opens_a_turn_is_not_a_message_of_the_person() {
+    use serde_json::json;
+
+    let report = json!({"id": "r", "role": "user", "content": [{"type": "text", "text": "report"}],
+        "source": {"kind": "subagent-settled", "form": "notice", "stopReason": "completed"}});
+    let taken = [
+        ("agent/inbox/spliced", json!({"target": "next-turn", "start": 0, "inserted": [report.clone()]})),
+        ("turn/start", json!({"turn": 1})),
+        ("agent/inbox/spliced", json!({"target": "next-turn", "start": 0, "removedCount": 1, "inserted": []})),
+    ];
+    let mut read = taken.to_vec();
+    read.extend([
+        ("step/start", json!({"turn": 1, "step": 1})),
+        ("user/message", report),
+        ("assistant/message", json!({"turn": 1, "step": 1, "message": {
+            "source": {"provider": "p", "model": "m"}, "content": [{"type": "text", "text": "yes"}]}})),
+        ("step/end", json!({"turn": 1, "step": 1})),
+        ("turn/end", json!({"turn": 1, "reason": {"kind": "completed"}})),
+    ]);
+    assert_eq!(rows_after(&read, &[]), ["noticed", "answered"]);
+    let mut unread = taken.to_vec();
+    unread.push(("turn/end", json!({"turn": 1, "reason": {"kind": "aborted"}})));
+    assert!(rows_after(&unread, &[]).is_empty());
+}
+
+/// `/plan <message>` puts its notice and the message into one batch.
+#[cfg(test)]
+#[test]
+fn a_notice_beside_a_message_of_the_person_does_not_open_the_turn() {
+    use serde_json::json;
+
+    let message = |id: &str, kind: &str| {
+        json!({"id": id, "role": "user", "content": [{"type": "text", "text": id}], "source": {"kind": kind}})
+    };
+    let rows = |batch: &[serde_json::Value]| {
+        let mut events = vec![
+            ("agent/inbox/spliced", json!({"target": "next-step", "start": 0, "inserted": batch})),
+            ("turn/start", json!({"turn": 1})),
+            ("agent/inbox/spliced",
+                json!({"target": "next-step", "start": 0, "removedCount": batch.len(), "inserted": []})),
+            ("step/start", json!({"turn": 1, "step": 1})),
+        ];
+        events.extend(batch.iter().map(|message| ("user/message", message.clone())));
+        events.push(("step/end", json!({"turn": 1, "step": 1})));
+        events.push(("turn/end", json!({"turn": 1, "reason": {"kind": "completed"}})));
+        rows_after(&events, &[])
+    };
+    let notice = message("notice", "plan-mode");
+    assert_eq!(rows(&[notice.clone(), message("plan it", "user")]), ["asked plan it"]);
+    assert_eq!(rows(&[notice]), ["noticed"]);
+}
+
+/// An offered card comes below the answer of its turn once the turn ended.
+#[cfg(test)]
+#[test]
+fn an_offered_card_comes_below_the_finished_answer() {
+    use serde_json::json;
+
+    let answer = |turn: u64, id: &str| {
+        [
+            ("turn/start", json!({"turn": turn})),
+            ("step/start", json!({"turn": turn, "step": 1})),
+            ("user/message", json!({"id": id, "role": "user", "content": [{"type": "text", "text": id}],
+                "source": {"kind": "user", "rpcId": id}})),
+            ("assistant/message", json!({"turn": turn, "step": 1, "message": {
+                "source": {"provider": "p", "model": "m"}, "content": [{"type": "text", "text": "yes"}]}})),
+            ("step/end", json!({"turn": turn, "step": 1})),
+        ]
+    };
+    let end = |turn: u64| ("turn/end", json!({"turn": turn, "reason": {"kind": "completed"}}));
+    let card = json!({"cardId": "c", "turn": 1, "action": "x", "title": "T", "brief": "B", "details": {}});
+    let cards = serde_json::from_value(json!({"proposals": {"c": card}, "decisions": {}})).unwrap();
+
+    let mut events = answer(1, "one").to_vec();
+    assert_eq!(rows_offering(Some(&cards), true, &events, &[]), ["asked one", "answered", "running"]);
+    events.push(end(1));
+    assert_eq!(rows_offering(Some(&cards), false, &events, &[]), ["asked one", "answered", "offered c"]);
+    events.extend(answer(2, "two"));
+    events.push(end(2));
+    let rows = ["asked one", "answered", "offered c", "asked two", "answered"];
+    assert_eq!(rows_offering(Some(&cards), false, &events, &[]), rows);
+}
+
+/// A provider may report no usage; the files of the turn are listed all the same.
+#[cfg(test)]
+#[test]
+fn the_files_of_a_turn_are_listed_without_usage_numbers() {
+    use serde_json::json;
+
+    let mut answer = json!({"turn": 1, "step": 1, "message": {
+        "source": {"provider": "p", "model": "m"}, "content": [{"type": "text", "text": "yes"}]}});
+    for usage in [None, Some(json!({"inputTokens": 1, "outputTokens": 1, "totalTokens": 2}))] {
+        if let Some(usage) = usage {
+            answer["usage"] = usage;
+        }
+        let events = [
+            ("turn/start", json!({"turn": 1})),
+            ("step/start", json!({"turn": 1, "step": 1})),
+            ("deliverables/presented", json!({"turn": 1, "files": [{"path": "/w/a.md"}]})),
+            ("assistant/message", answer.clone()),
+            ("step/end", json!({"turn": 1, "step": 1})),
+            ("turn/end", json!({"turn": 1, "reason": {"kind": "completed"}})),
+        ];
+        assert_eq!(rows_after(&events, &[]), ["answered", "presented 1"]);
+    }
+}
+
+/// The running line stays below a message that is sent into its turn, and the
+/// turn reading that message moves neither of them.
+#[cfg(test)]
+#[test]
+fn a_message_sent_into_a_turn_keeps_its_place_when_the_turn_reads_it() {
+    use serde_json::json;
+
+    let message = |id: &str| {
+        json!({"id": id, "role": "user", "content": [{"type": "text", "text": id}],
+            "source": {"kind": "user", "rpcId": format!("request-{id}")}})
+    };
+    let echo = Echo {
+        request: "request-two".to_owned(),
+        text: "two".into(),
+        attached: Rc::new([]),
+        time: 0,
+        queued: false,
+        accepted: true,
+    };
+    let splice = |removed: u64, inserted: serde_json::Value| {
+        ("agent/inbox/spliced", json!({"target": "next-step", "start": 0, "removedCount": removed, "inserted": inserted}))
+    };
+    let mut events = vec![
+        ("agent/inbox/spliced", json!({"target": "next-turn", "start": 0, "inserted": [message("one")]})),
+        ("turn/start", json!({"turn": 1})),
+        ("agent/inbox/spliced", json!({"target": "next-turn", "start": 0, "removedCount": 1, "inserted": []})),
+        ("step/start", json!({"turn": 1, "step": 1})),
+        ("user/message", message("one")),
+        ("assistant/message", json!({"turn": 1, "step": 1, "message": {
+            "source": {"provider": "p", "model": "m"}, "content": [{"type": "text", "text": "yes"}]}})),
+        ("step/end", json!({"turn": 1, "step": 1})),
+    ];
+    assert_eq!(rows_while(true, &events, &[]), ["asked one", "answered", "running"]);
+    assert_eq!(rows_while(true, &events, &[&echo]), ["asked one", "answered", "sending two", "running"]);
+    events.push(splice(0, json!([message("two")])));
+    assert_eq!(rows_while(true, &events, &[&echo]), ["asked one", "answered", "sending two", "running"]);
+    // The turn takes the message out of its inbox, starts a step and logs the message.
+    for event in [splice(1, json!([])), ("step/start", json!({"turn": 1, "step": 2}))] {
+        events.push(event);
+        assert_eq!(rows_while(true, &events, &[]), ["asked one", "answered", "sending two", "running"]);
+    }
+    events.push(("user/message", message("two")));
+    assert_eq!(rows_while(true, &events, &[&echo]), ["asked one", "answered", "asked two", "running"]);
+    // One that is taken back leaves at once.
+    events.push(splice(0, json!([message("three")])));
+    assert_eq!(rows_while(true, &events, &[]), ["asked one", "answered", "asked two", "sending three", "running"]);
+    events.push(("agent/inbox/spliced", json!({"target": "next-step", "start": 0, "removedCount": 1, "inserted": [],
+        "outcome": "canceled"})));
+    assert_eq!(rows_while(true, &events, &[]), ["asked one", "answered", "asked two", "running"]);
+}
+
+/// A plugin can fail a turn before the turn logs the message that opened it.
+#[cfg(test)]
+#[test]
+fn a_message_its_turn_never_read_stays_in_that_turn() {
+    use serde_json::json;
+
+    let message = |id: &str| {
+        json!({"id": id, "role": "user", "content": [{"type": "text", "text": id}],
+            "source": {"kind": "user", "rpcId": format!("request-{id}")}})
+    };
+    let queued = |id: &str| {
+        ("agent/inbox/spliced", json!({"target": "next-turn", "start": 0, "inserted": [message(id)]}))
+    };
+    let taken = || {
+        ("agent/inbox/spliced", json!({"target": "next-turn", "start": 0, "removedCount": 1, "inserted": []}))
+    };
+    let start = |turn: u64| ("turn/start", json!({"turn": turn}));
+    let answered = |turn: u64, id: &str| {
+        [
+            queued(id),
+            start(turn),
+            taken(),
+            ("step/start", json!({"turn": turn, "step": 1})),
+            ("user/message", message(id)),
+            ("assistant/message", json!({"turn": turn, "step": 1, "message": {
+                "source": {"provider": "p", "model": "m"}, "content": [{"type": "text", "text": "yes"}]}})),
+            ("step/end", json!({"turn": turn, "step": 1})),
+            ("turn/end", json!({"turn": turn, "reason": {"kind": "completed"}})),
+        ]
+    };
+    let echo = |id: &str| Echo {
+        request: format!("request-{id}"),
+        text: id.to_owned().into(),
+        attached: Rc::new([]),
+        time: 0,
+        queued: false,
+        accepted: true,
+    };
+    let (two, three) = (echo("two"), echo("three"));
+
+    let mut events = answered(1, "one").to_vec();
+    events.extend([queued("two"), start(2), taken()]);
+    assert_eq!(rows_after(&events, &[&two]), ["asked one", "answered", "sending two"]);
+    events.push(("turn/end", json!({"turn": 2, "reason": {"kind": "error",
+        "error": {"code": "JS_PRE_STEP_FAILED", "message": "gone"}}})));
+    let failed = ["asked one", "answered", "asked two", "failed gone"];
+    assert_eq!(rows_after(&events, &[&two]), failed);
+    assert_eq!(rows_after(&events, &[]), failed, "opened again");
+    assert_eq!(rows_after(&events, &[&two, &three])[4..], ["sending three"]);
+    events.extend(answered(3, "three"));
+    assert_eq!(rows_after(&events, &[&two, &three])[..4], failed);
+    assert_eq!(rows_after(&events, &[&two, &three])[4..], ["asked three", "answered"]);
+
+    // The first message of a chat, stopped before its turn read it.
+    let mut events = vec![queued("one"), start(1), taken()];
+    events.push(("turn/end", json!({"turn": 1, "reason": {"kind": "aborted"}})));
+    assert_eq!(rows_after(&events, &[&echo("one")]), ["asked one"]);
 }

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Komponistendekoration",
-    "description": "Zeigt einen blauen Kreis unter dem Nachrichtenersteller an.",
+    "description": "Zeigt einen blauen Kreis über dem Nachrichtenersteller an.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -42,6 +42,7 @@ pub struct SubagentsSectionView {
     foldable: bool,
     hidden_count: usize,
     hidden: bool,
+    progress: String,
     catalogs: Catalogs,
     summaries: Summaries,
 }
@@ -64,6 +65,7 @@ impl SubagentsSectionView {
             foldable: false,
             hidden_count: 0,
             hidden: true,
+            progress: String::new(),
             catalogs: Catalogs::new(),
             summaries: Summaries::new(),
         }
@@ -77,32 +79,31 @@ impl SubagentsSectionView {
         self.publish(cx);
     }
 
+    pub fn activity_progress(&self) -> &str {
+        &self.progress
+    }
+
     fn publish(&mut self, cx: &mut Context<Self>) {
-        let catalogs = self.catalogs.clone();
-        let summaries = self.summaries.clone();
-        let catalog = catalogs.get(&self.session_id).cloned();
-        let ordered = catalog
-            .as_ref()
-            .map(|catalog| section_order(&catalog.entries, &summaries))
-            .unwrap_or_default();
-        self.foldable = ordered.len() > FOLD_LIMIT + 1;
-        self.hidden_count = ordered.len().saturating_sub(FOLD_LIMIT);
-        self.hidden = catalog
-            .as_ref()
-            .is_none_or(|catalog| catalog.state != ProjectionState::Error && ordered.is_empty());
-        let order = if self.foldable && !self.unfolded {
-            ordered
-                .iter()
-                .take(FOLD_LIMIT)
-                .map(|entry| entry.id.clone())
-                .collect()
-        } else {
-            ordered.iter().map(|entry| entry.id.clone()).collect()
-        };
-        let hidden = self.hidden;
+        let rows = super::activity::activities(&self.catalogs, &self.summaries, &self.session_id, self.copy);
+        let mut catalog = self.catalogs.get(&self.session_id).cloned().unwrap_or_default();
+        let mut paths = std::collections::HashMap::new();
+        catalog.entries = rows.into_iter().map(|row| {
+            paths.insert(row.entry.id.clone(), (row.parent, row.description));
+            row.entry
+        }).collect();
+        self.progress = progress_of(&catalog, &self.summaries, self.copy);
+        self.foldable = catalog.entries.len() > FOLD_LIMIT + 1;
+        self.hidden_count = catalog.entries.len().saturating_sub(FOLD_LIMIT);
+        self.hidden = catalog.state != ProjectionState::Error && catalog.entries.is_empty();
+        catalog.entries = section_order(&catalog.entries, &self.summaries);
+        if self.foldable && !self.unfolded {
+            catalog.entries.truncate(FOLD_LIMIT);
+        }
+        let catalogs = Catalogs::from([(self.session_id.clone(), catalog)]);
         self.tree.update(cx, |tree, cx| {
-            tree.set_data(catalogs, summaries, None, Some(order), cx);
-            if hidden {
+            tree.activity_paths = paths;
+            tree.set_data(catalogs, self.summaries.clone(), None, None, cx);
+            if self.hidden {
                 tree.clear_expanded(cx);
             }
         });
@@ -312,6 +313,11 @@ impl Render for SubagentsRunningIndicatorView {
     }
 }
 
+/// Count held descendants when no separate summary migration state is available.
+pub fn running_descendant_count(catalogs: &Catalogs, session_id: &str) -> usize {
+    super::activity::running_count(catalogs, session_id, |_| false)
+}
+
 /// Pure count used by the panel toggle integration.
 pub fn running_indicator_count(catalogs: &Catalogs, session_id: &str) -> usize {
     catalogs
@@ -324,4 +330,37 @@ pub fn running_indicator_count(catalogs: &Catalogs, session_id: &str) -> usize {
                 .count()
         })
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::units::u156a::model::{CatalogRow, ProjectionState, SubagentCatalogSnapshot, SubagentMode};
+
+    fn row(id: &str, mode: SubagentMode, activity: Activity) -> CatalogRow {
+        CatalogRow { id: id.into(), created_at: 0, mode, label: None, name: None, activity }
+    }
+
+    fn catalog(entries: Vec<CatalogRow>) -> SubagentCatalogSnapshot {
+        SubagentCatalogSnapshot { state: ProjectionState::Ready, error: None, entries }
+    }
+
+    #[test]
+    fn the_island_counts_running_subagents_in_the_whole_tree() {
+        use Activity::{Inactive, Running};
+        let catalogs = Catalogs::from([
+            (
+                "root".to_owned(),
+                catalog(vec![
+                    row("a", SubagentMode::OneShot, Running),
+                    row("b", SubagentMode::OneShot, Inactive),
+                    row("x", SubagentMode::External, Running),
+                ]),
+            ),
+            ("b".to_owned(), catalog(vec![row("c", SubagentMode::OneShot, Running), row("root", SubagentMode::OneShot, Running)])),
+        ]);
+        assert_eq!(running_indicator_count(&catalogs, "root"), 1);
+        assert_eq!(running_descendant_count(&catalogs, "root"), 2);
+        assert_eq!(running_descendant_count(&catalogs, "missing"), 0);
+    }
 }

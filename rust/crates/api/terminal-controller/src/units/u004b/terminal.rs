@@ -10,7 +10,8 @@ use super::stream::{TerminalFollower, TerminalFollowerError};
 use super::types::{
     RemoteError, RemoteUplinkWindow, SubprocessOutcome, SubprocessTerminalActivity,
     SubprocessTerminalActivityState, SubprocessTerminalForeground, SubprocessTerminalSignal,
-    TerminalControlRefusal, TerminalFrame, TerminalInput, TerminalParty, TerminalProcessState,
+    TerminalControlRefusal, TerminalFrame, TerminalHandBackOutcome, TerminalInput, TerminalParty,
+    TerminalProcessState,
     TerminalScreenMarkLines, TerminalScreenPage, TerminalScreenRequest, WebTerminalInfo,
 };
 use dsh_prelude::tokio::sync::{Mutex as AsyncMutex, Notify, mpsc, watch};
@@ -479,6 +480,56 @@ impl BrowserTerminal {
         self.revision_notify.notify_waiters();
     }
 
+    /// Serialize with typed input. Release and close may race foreground inspection,
+    /// so recheck the facts under the state lock before changing control.
+    pub async fn hand_back(&self, confirmed: bool) -> TerminalHandBackOutcome {
+        use TerminalHandBackOutcome::*;
+        let _operation = self.operations.lock().await;
+        let outcome = |state: &TerminalMutableState| {
+            if state.exited || state.closing || state.closed
+                || state.info.state != TerminalProcessState::Running
+                || state.info.origin != TerminalParty::Agent
+                || state.info.agent_released == Some(true)
+            {
+                Some(Unavailable)
+            } else if state.info.control == TerminalParty::Agent {
+                Some(Returned)
+            } else {
+                None
+            }
+        };
+        if let Some(done) = outcome(&self.state.lock().expect("browser terminal state poisoned")) {
+            return done;
+        }
+        let safe = confirmed || matches!(self.inspect_foreground().await,
+            Ok(Some(group)) if group.process_group_id == self.pid());
+        {
+            let mut state = self.state.lock().expect("browser terminal state poisoned");
+            if let Some(done) = outcome(&state) {
+                return done;
+            }
+            if !safe {
+                return NeedsConfirmation;
+            }
+            state.info.control = TerminalParty::Agent;
+        }
+        self.broadcast_state();
+        Returned
+    }
+
+    /// Release is final even if the person already took over by typing.
+    pub fn agent_release(&self) {
+        {
+            let mut state = self.state.lock().expect("browser terminal state poisoned");
+            if state.info.agent_released == Some(true) {
+                return;
+            }
+            state.info.control = TerminalParty::User;
+            state.info.agent_released = Some(true);
+        }
+        self.broadcast_state();
+    }
+
     /// Write agent input in order with browser input and output.
     pub async fn agent_write(&self, data: &str) -> Result<(), AgentTerminalError> {
         let _operation = self.operations.lock().await;
@@ -933,6 +984,7 @@ mod tests {
         output_rx: TokioMutex<mpsc::UnboundedReceiver<Vec<u8>>>,
         outcome_tx: watch::Sender<Option<SubprocessOutcome>>,
         terminated: AtomicBool,
+        foreground: Result<Option<SubprocessTerminalForeground>, String>,
     }
 
     impl ScriptedProcess {
@@ -944,6 +996,7 @@ mod tests {
                 output_rx: TokioMutex::new(output_rx),
                 outcome_tx,
                 terminated: AtomicBool::new(false),
+                foreground: Ok(None),
             }
         }
 
@@ -1001,7 +1054,7 @@ mod tests {
         }
 
         async fn inspect_foreground(&self) -> Result<Option<SubprocessTerminalForeground>, String> {
-            Ok(None)
+            self.foreground.clone()
         }
 
         async fn signal_foreground(
@@ -1013,7 +1066,8 @@ mod tests {
 
         async fn terminate(&self) -> Result<(), String> {
             if !self.terminated.swap(true, Ordering::SeqCst) {
-                let _ = self.outcome_tx.send(Some(SubprocessOutcome {
+                // Termination can precede the first poll of wait_done.
+                self.outcome_tx.send_replace(Some(SubprocessOutcome {
                     exit_code: Some(0),
                     signal: None,
                 }));
@@ -1041,6 +1095,7 @@ mod tests {
             error: None,
             origin: TerminalParty::User,
             control: TerminalParty::User,
+            agent_released: None,
             sandbox_mode: None,
         }
     }
@@ -1066,6 +1121,58 @@ mod tests {
             })
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    #[tokio::test]
+    async fn hand_back_checks_foreground_and_release_is_final() {
+        use TerminalHandBackOutcome::*;
+        let group = |process_group_id| Ok(Some(SubprocessTerminalForeground {
+            process_group_id, input_waiting: false,
+        }));
+        for (foreground, expected) in [
+            (group(1), Returned),
+            (group(2), NeedsConfirmation),
+            (Ok(None), NeedsConfirmation),
+            (Err("inspection failed".into()), NeedsConfirmation),
+        ] {
+            let mut process = ScriptedProcess::new();
+            process.foreground = foreground;
+            let mut taken = info();
+            taken.origin = TerminalParty::Agent;
+            let terminal = BrowserTerminal::start(Arc::new(process), taken, 100, 100_000, None);
+            let before = terminal.revision();
+            assert_eq!(terminal.hand_back(false).await, expected);
+            if expected == NeedsConfirmation {
+                assert_eq!(terminal.info().control, TerminalParty::User);
+                assert_eq!(terminal.revision(), before);
+                assert_eq!(terminal.hand_back(true).await, Returned);
+            }
+            assert_eq!(terminal.info().control, TerminalParty::Agent);
+            assert_eq!(terminal.hand_back(false).await, Returned);
+            assert_eq!(terminal.revision(), before + 1);
+            terminal.agent_release();
+            terminal.agent_release();
+            assert_eq!(terminal.revision(), before + 2);
+            assert_eq!(terminal.info().control, TerminalParty::User);
+            assert_eq!(terminal.info().agent_released, Some(true));
+            assert_eq!(terminal.hand_back(true).await, Unavailable);
+            terminal.close().await.unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn confirmation_cannot_override_user_origin_or_stopped_process() {
+        for state in [TerminalProcessState::Running, TerminalProcessState::Exited, TerminalProcessState::Failed] {
+            let mut unavailable = info();
+            if state != TerminalProcessState::Running {
+                unavailable.origin = TerminalParty::Agent;
+            }
+            unavailable.state = state;
+            let terminal = BrowserTerminal::start(Arc::new(ScriptedProcess::new()), unavailable, 100, 100_000, None);
+            assert_eq!(terminal.hand_back(true).await, TerminalHandBackOutcome::Unavailable);
+            assert_eq!(terminal.info().control, TerminalParty::User);
+            terminal.close().await.unwrap();
+        }
     }
 
     #[tokio::test]

@@ -122,7 +122,7 @@ pub fn context_order(name: &str) -> Option<i64> {
 #[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
 pub struct AssembledSection {
     pub name: String,
-    pub order: i64,
+    pub order: super::SectionOrder,
     pub text: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interpolate: Option<bool>,
@@ -142,6 +142,8 @@ pub struct AssembledContext {
     pub text: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interpolate: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub required: Option<bool>,
 }
 
 /// A named part of a rendered runtime context snapshot.
@@ -159,6 +161,8 @@ pub struct PromptAssembly {
     pub contexts: Vec<AssembledContext>,
     /// `None` represents a registered provider that yielded undefined for this assembly.
     pub variables: BTreeMap<String, Option<String>>,
+    /// Only required contexts belong in this prompt.
+    pub runtime_context_suppressed: bool,
 }
 
 fn valid_variable_name(name: &str) -> bool {
@@ -329,7 +333,7 @@ mod tests {
             sections: vec![
                 AssembledSection {
                     name: "base".into(),
-                    order: 0,
+                    order: 0.into(),
                     text: " Work in {{cwd}}. ".into(),
                     interpolate: None,
                     complete: None,
@@ -338,7 +342,7 @@ mod tests {
                 },
                 AssembledSection {
                     name: "literal".into(),
-                    order: 1,
+                    order: 1.into(),
                     text: "Keep {{cwd}} literal".into(),
                     interpolate: Some(false),
                     complete: None,
@@ -350,8 +354,10 @@ mod tests {
                 name: "cwd".into(),
                 text: "cwd: {{cwd}}".into(),
                 interpolate: None,
+                required: None,
             }],
             variables,
+            runtime_context_suppressed: false,
         }
     }
 

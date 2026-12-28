@@ -967,6 +967,7 @@ impl PwshLocalExecutor {
             stdin: spec.stdin.as_ref().map(|stdin| stdin.clone().into_bytes()),
             stdout_limit: byte_limit(spec.stdout_max_bytes),
             stderr_limit: byte_limit(self.config.max_output_bytes.get()),
+            spill_limit: None,
             drain_grace: duration_from_ms(self.config.grace_ms.get())?,
             cancellation: wiring.spawn_token.clone(),
             deadline: None,

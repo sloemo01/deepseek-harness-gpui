@@ -15,13 +15,14 @@
 //! and Tailwind-like styling that you can use to build your own custom elements. Div is
 //! constructed by combining these two systems into an all-in-one element.
 
+use crate::scrollers::Scroller;
 use crate::{
-    AbsoluteLength, Action, AnyDrag, AnyElement, AnyTooltip, AnyView, App, Bounds, ClickEvent,
+    AbsoluteLength, Action, AnyDrag, AnyElement, AnyTooltip, AnyView, App, Axis, Bounds, ClickEvent,
     DispatchPhase, Display, Element, ElementId, Entity, FocusHandle, Global, GlobalElementId,
     Hitbox, HitboxBehavior, HitboxId, InspectorElementId, IntoElement, IsZero, KeyContext,
     KeyDownEvent, KeyUpEvent, KeyboardButton, KeyboardClickEvent, LayoutId, ModifiersChangedEvent,
     MouseButton, MouseClickEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow,
-    ParentElement, Pixels, Point, Render, ScrollWheelEvent, SharedString, Size, Style,
+    ParentElement, PinchEvent, Pixels, Point, Render, ScrollWheelEvent, SharedString, Size, Style,
     StyleRefinement, Styled, Task, TooltipId, Visibility, Window, WindowControlArea, point, px,
     size,
 };
@@ -46,7 +47,7 @@ use super::ImageCacheProvider;
 
 const DRAG_THRESHOLD: f64 = 2.;
 const TOOLTIP_SHOW_DELAY: Duration = Duration::from_millis(500);
-const HOVERABLE_TOOLTIP_HIDE_DELAY: Duration = Duration::from_millis(500);
+const HOVERABLE_TOOLTIP_HIDE_DELAY: Duration = Duration::from_millis(200);
 
 /// The styling information for a given group.
 pub struct GroupStyle {
@@ -314,6 +315,17 @@ impl Interactivity {
         listener: impl Fn(&ScrollWheelEvent, &mut Window, &mut App) + 'static,
     ) {
         self.scroll_wheel_listeners
+            .push(Box::new(move |event, phase, hitbox, window, cx| {
+                if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {
+                    (listener)(event, window, cx);
+                }
+            }));
+    }
+
+    /// Bind the given callback to trackpad pinches during the bubble phase
+    /// The imperative API equivalent to [`InteractiveElement::on_pinch`]
+    pub fn on_pinch(&mut self, listener: impl Fn(&PinchEvent, &mut Window, &mut App) + 'static) {
+        self.pinch_listeners
             .push(Box::new(move |event, phase, hitbox, window, cx| {
                 if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {
                     (listener)(event, window, cx);
@@ -591,6 +603,13 @@ impl Interactivity {
     pub fn block_mouse_except_scroll(&mut self) {
         self.hitbox_behavior = HitboxBehavior::BlockMouseExceptScroll;
     }
+
+    /// Cover platform views layered over the window here, without blocking the mouse.
+    ///
+    /// The imperative API equivalent to [`InteractiveElement::cover_platform_views`]
+    pub fn cover_platform_views(&mut self) {
+        self.hitbox_behavior = HitboxBehavior::CoverPlatformViews;
+    }
 }
 
 /// A trait for elements that want to use the standard GPUI event handlers that don't
@@ -837,6 +856,13 @@ pub trait InteractiveElement: Sized {
         self
     }
 
+    /// Bind the given callback to trackpad pinches during the bubble phase
+    /// The fluent API equivalent to [`Interactivity::on_pinch`]
+    fn on_pinch(mut self, listener: impl Fn(&PinchEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.interactivity().on_pinch(listener);
+        self
+    }
+
     /// Capture the given action, before normal action dispatch can fire
     /// The fluent API equivalent to [`Interactivity::on_scroll_wheel`]
     ///
@@ -993,6 +1019,13 @@ pub trait InteractiveElement: Sized {
         self
     }
 
+    /// Take the pointer `x` past each side and `y` above and below, without
+    /// drawing anything differently: a finger's target around a small control.
+    fn hit_slop(mut self, x: Pixels, y: Pixels) -> Self {
+        self.interactivity().hit_slop = point(x, y);
+        self
+    }
+
     /// Block the mouse from all interactions with elements behind this element's hitbox. Typically
     /// `block_mouse_except_scroll` should be preferred.
     /// The fluent API equivalent to [`Interactivity::occlude_mouse`]
@@ -1014,6 +1047,13 @@ pub trait InteractiveElement: Sized {
     /// The fluent API equivalent to [`Interactivity::block_mouse_except_scroll`]
     fn block_mouse_except_scroll(mut self) -> Self {
         self.interactivity().block_mouse_except_scroll();
+        self
+    }
+
+    /// Cover platform views layered over the window here, without blocking the mouse. For
+    /// previews and notices the pointer passes through.
+    fn cover_platform_views(mut self) -> Self {
+        self.interactivity().cover_platform_views();
         self
     }
 
@@ -1211,6 +1251,9 @@ pub(crate) type MouseMoveListener =
 
 pub(crate) type ScrollWheelListener =
     Box<dyn Fn(&ScrollWheelEvent, DispatchPhase, &Hitbox, &mut Window, &mut App) + 'static>;
+
+pub(crate) type PinchListener =
+    Box<dyn Fn(&PinchEvent, DispatchPhase, &Hitbox, &mut Window, &mut App) + 'static>;
 
 pub(crate) type ClickListener = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
@@ -1426,6 +1469,17 @@ impl Element for Div {
         };
 
         if let Some(scroll_handle) = self.interactivity.tracked_scroll_handle.as_ref() {
+            {
+                // The state still holds the last frame's values, and none in
+                // the first frame.
+                let overflow = &self.interactivity.base_style.overflow;
+                let mut state = scroll_handle.0.borrow_mut();
+                state.overflow = point(
+                    overflow.x.unwrap_or_default(),
+                    overflow.y.unwrap_or_default(),
+                );
+                state.bounds = bounds;
+            }
             scroll_handle.scroll_to_active_item();
         }
 
@@ -1524,6 +1578,8 @@ pub struct Interactivity {
     pub(crate) tracked_focus_handle: Option<FocusHandle>,
     pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
     pub(crate) scroll_anchor: Option<ScrollAnchor>,
+    /// Scroll bounds measured by the last prepaint; the wheel listener clamps against them.
+    pub(crate) scroll_max: std::cell::Cell<Size<Pixels>>,
     pub(crate) scroll_offset: Option<Rc<RefCell<Point<Pixels>>>>,
     pub(crate) group: Option<SharedString>,
     /// The base style of the element, before any modifications are applied
@@ -1544,6 +1600,7 @@ pub struct Interactivity {
     pub(crate) mouse_up_listeners: Vec<MouseUpListener>,
     pub(crate) mouse_move_listeners: Vec<MouseMoveListener>,
     pub(crate) scroll_wheel_listeners: Vec<ScrollWheelListener>,
+    pub(crate) pinch_listeners: Vec<PinchListener>,
     pub(crate) key_down_listeners: Vec<KeyDownListener>,
     pub(crate) key_up_listeners: Vec<KeyUpListener>,
     pub(crate) modifiers_changed_listeners: Vec<ModifiersChangedListener>,
@@ -1556,6 +1613,8 @@ pub struct Interactivity {
     pub(crate) tooltip_builder: Option<TooltipBuilder>,
     pub(crate) window_control: Option<WindowControlArea>,
     pub(crate) hitbox_behavior: HitboxBehavior,
+    /// How far past its drawn edges the element is hit.
+    pub(crate) hit_slop: Point<Pixels>,
     pub(crate) tab_index: Option<isize>,
     pub(crate) tab_group: bool,
     pub(crate) tab_stop: bool,
@@ -1708,7 +1767,14 @@ impl Interactivity {
                         style.overflow_mask(bounds, window.rem_size()),
                         |window| {
                             let hitbox = if self.should_insert_hitbox(&style, window, cx) {
-                                Some(window.insert_hitbox(bounds, self.hitbox_behavior))
+                                let hit = Bounds::new(
+                                    bounds.origin - self.hit_slop,
+                                    size(
+                                        bounds.size.width + self.hit_slop.x * 2.0,
+                                        bounds.size.height + self.hit_slop.y * 2.0,
+                                    ),
+                                );
+                                Some(window.insert_hitbox(hit, self.hitbox_behavior))
                             } else {
                                 None
                             };
@@ -1739,6 +1805,7 @@ impl Interactivity {
             || !self.mouse_move_listeners.is_empty()
             || !self.click_listeners.is_empty()
             || !self.scroll_wheel_listeners.is_empty()
+            || !self.pinch_listeners.is_empty()
             || self.drag_listener.is_some()
             || !self.drop_listeners.is_empty()
             || self.tooltip_builder.is_some()
@@ -1792,6 +1859,7 @@ impl Interactivity {
                 scroll_offset.y = scroll_offset.y.clamp(-scroll_max.height, px(0.));
             }
 
+            self.scroll_max.set(scroll_max);
             if let Some(mut scroll_handle_state) = tracked_scroll_handle {
                 scroll_handle_state.max_offset = scroll_max;
                 scroll_handle_state.bounds = bounds;
@@ -1896,7 +1964,22 @@ impl Interactivity {
                                         }
 
                                         self.paint_keyboard_listeners(window, cx);
+                                        let scroller = self
+                                            .scroll_offset
+                                            .clone()
+                                            .filter(|_| style.overflow.y == Overflow::Scroll)
+                                            .map(|offset| Scroller {
+                                                offset,
+                                                farthest: self.scroll_max.get(),
+                                                bounds,
+                                                view: window.current_view(),
+                                            });
+                                        let scrolls = scroller.is_some();
+                                        window.scrollers.extend(scroller);
                                         f(&style, window, cx);
+                                        if scrolls {
+                                            window.scrollers.pop();
+                                        }
 
                                         if let Some(_hitbox) = hitbox {
                                             #[cfg(any(feature = "inspector", debug_assertions))]
@@ -2092,6 +2175,13 @@ impl Interactivity {
             })
         }
 
+        for listener in self.pinch_listeners.drain(..) {
+            let hitbox = hitbox.clone();
+            window.on_mouse_event(move |event: &PinchEvent, phase, window, cx| {
+                listener(event, phase, &hitbox, window, cx);
+            })
+        }
+
         for listener in self.scroll_wheel_listeners.drain(..) {
             let hitbox = hitbox.clone();
             window.on_mouse_event(move |event: &ScrollWheelEvent, phase, window, cx| {
@@ -2105,11 +2195,11 @@ impl Interactivity {
         {
             let hitbox = hitbox.clone();
             let was_hovered = hitbox.is_hovered(window);
-            let current_view = window.current_view();
-            window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
+            let (current_view, part) = (window.current_view(), window.painted_part());
+            window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, _| {
                 let hovered = hitbox.is_hovered(window);
                 if phase == DispatchPhase::Capture && hovered != was_hovered {
-                    cx.notify(current_view);
+                    window.changed_in(part.as_ref(), current_view);
                 }
             });
         }
@@ -2154,6 +2244,7 @@ impl Interactivity {
         }
 
         if let Some(element_state) = element_state {
+            let (current_view, part) = (window.current_view(), window.painted_part());
             if !click_listeners.is_empty() || drag_listener.is_some() {
                 let pending_mouse_down = element_state
                     .pending_mouse_down
@@ -2168,13 +2259,14 @@ impl Interactivity {
                 window.on_mouse_event({
                     let pending_mouse_down = pending_mouse_down.clone();
                     let hitbox = hitbox.clone();
+                    let part = part.clone();
                     move |event: &MouseDownEvent, phase, window, _cx| {
                         if phase == DispatchPhase::Bubble
                             && event.button == MouseButton::Left
                             && hitbox.is_hovered(window)
                         {
                             *pending_mouse_down.borrow_mut() = Some(event.clone());
-                            window.refresh();
+                            window.changed_in(part.as_ref(), current_view);
                         }
                     }
                 });
@@ -2246,6 +2338,7 @@ impl Interactivity {
                 window.on_mouse_event({
                     let mut captured_mouse_down = None;
                     let hitbox = hitbox.clone();
+                    let part = part.clone();
                     move |event: &MouseUpEvent, phase, window, cx| match phase {
                         // Clear the pending mouse down during the capture phase,
                         // so that it happens even if another event handler stops
@@ -2254,7 +2347,7 @@ impl Interactivity {
                             let mut pending_mouse_down = pending_mouse_down.borrow_mut();
                             if pending_mouse_down.is_some() && hitbox.is_hovered(window) {
                                 captured_mouse_down = pending_mouse_down.take();
-                                window.refresh();
+                                window.changed_in(part.as_ref(), current_view);
                             } else if pending_mouse_down.is_some() {
                                 // Clear the pending mouse down event (without firing click handlers)
                                 // if the hitbox is not being hovered.
@@ -2262,7 +2355,7 @@ impl Interactivity {
                                 // immediately after being clicked.
                                 // See https://github.com/zed-industries/zed/issues/24600 for more details
                                 pending_mouse_down.take();
-                                window.refresh();
+                                window.changed_in(part.as_ref(), current_view);
                             }
                         }
                         // Fire click handlers during the bubble phase.
@@ -2292,10 +2385,10 @@ impl Interactivity {
                     .get_or_insert_with(Default::default)
                     .clone();
 
-                window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
-                    if phase != DispatchPhase::Bubble {
-                        return;
-                    }
+                let moved_under_pointer = has_mouse_down.borrow().is_none()
+                    && !cx.has_active_drag()
+                    && hitbox.is_hovered(window) != *was_hovered.borrow();
+                let update = Rc::new(move |window: &mut Window, cx: &mut App| {
                     let is_hovered = has_mouse_down.borrow().is_none()
                         && !cx.has_active_drag()
                         && hitbox.is_hovered(window);
@@ -2306,6 +2399,19 @@ impl Interactivity {
                         drop(was_hovered);
 
                         hover_listener(&is_hovered, window, cx);
+                    }
+                });
+
+                // Layout changes and scrolling report hover without pointer movement, as in
+                // browsers.
+                if moved_under_pointer && window.is_window_hovered() {
+                    let update = update.clone();
+                    window.defer(cx, move |window, cx| update(window, cx));
+                }
+
+                window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
+                    if phase == DispatchPhase::Bubble {
+                        update(window, cx);
                     }
                 });
             }
@@ -2362,7 +2468,7 @@ impl Interactivity {
                 window.on_mouse_event(move |_: &MouseUpEvent, phase, window, _cx| {
                     if phase == DispatchPhase::Capture {
                         *active_state.borrow_mut() = ElementClickedState::default();
-                        window.refresh();
+                        window.changed_in(part.as_ref(), current_view);
                     }
                 });
             } else {
@@ -2381,7 +2487,7 @@ impl Interactivity {
                                 group: group_hovered,
                                 element: element_hovered,
                             };
-                            window.refresh();
+                            window.changed_in(part.as_ref(), current_view);
                         }
                     }
                 });
@@ -2429,11 +2535,11 @@ impl Interactivity {
 
         if let Some(group_hitbox) = group_hitbox {
             let was_hovered = group_hitbox.is_hovered(window);
-            let current_view = window.current_view();
-            window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
+            let (current_view, part) = (window.current_view(), window.painted_part());
+            window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, _| {
                 let hovered = group_hitbox.is_hovered(window);
                 if phase == DispatchPhase::Capture && hovered != was_hovered {
-                    cx.notify(current_view);
+                    window.changed_in(part.as_ref(), current_view);
                 }
             });
         }
@@ -2450,20 +2556,23 @@ impl Interactivity {
             let overflow = style.overflow;
             let allow_concurrent_scroll = style.allow_concurrent_scroll;
             let restrict_scroll_to_axis = style.restrict_scroll_to_axis;
+            let scroll_max = self.scroll_max.get();
             let line_height = window.line_height();
             let hitbox = hitbox.clone();
             let current_view = window.current_view();
             window.on_mouse_event(move |event: &ScrollWheelEvent, phase, window, cx| {
                 if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {
+                    let scroller = Rc::as_ptr(&scroll_offset) as usize;
                     let mut scroll_offset = scroll_offset.borrow_mut();
                     let old_scroll_offset = *scroll_offset;
                     let delta = event.delta.pixel_delta(line_height);
+                    let turns = !restrict_scroll_to_axis && !event.finger;
 
                     let mut delta_x = Pixels::ZERO;
                     if overflow.x == Overflow::Scroll {
                         if !delta.x.is_zero() {
                             delta_x = delta.x;
-                        } else if !restrict_scroll_to_axis && overflow.y != Overflow::Scroll {
+                        } else if turns && overflow.y != Overflow::Scroll {
                             delta_x = delta.y;
                         }
                     }
@@ -2471,7 +2580,7 @@ impl Interactivity {
                     if overflow.y == Overflow::Scroll {
                         if !delta.y.is_zero() {
                             delta_y = delta.y;
-                        } else if !restrict_scroll_to_axis && overflow.x != Overflow::Scroll {
+                        } else if turns && overflow.x != Overflow::Scroll {
                             delta_y = delta.x;
                         }
                     }
@@ -2482,8 +2591,21 @@ impl Interactivity {
                             delta_x = Pixels::ZERO;
                         }
                     }
-                    scroll_offset.y += delta_y;
-                    scroll_offset.x += delta_x;
+                    // Clamp here as prepaint will, so a wheel at an end
+                    // changes nothing and requests no repaint.
+                    let y = (scroll_offset.y + delta_y).clamp(-scroll_max.height, px(0.));
+                    let x = (scroll_offset.x + delta_x).clamp(-scroll_max.width, px(0.));
+                    // A wheel that turns along the other axis moves the scrollers
+                    // around this one too.
+                    let own_y = !delta_y.is_zero() && !delta.y.is_zero();
+                    let own_x = !delta_x.is_zero() && !delta.x.is_zero();
+                    let place = hitbox.bounds;
+                    if !own_y || window.takes_wheel(Axis::Vertical, scroller, y != scroll_offset.y, place) {
+                        scroll_offset.y = y;
+                    }
+                    if !own_x || window.takes_wheel(Axis::Horizontal, scroller, x != scroll_offset.x, place) {
+                        scroll_offset.x = x;
+                    }
                     if *scroll_offset != old_scroll_offset {
                         cx.notify(current_view);
                     }
@@ -2630,6 +2752,9 @@ impl ElementClickedState {
 }
 
 pub(crate) enum ActiveTooltip {
+    /// A tooltip dismissed by a press on its trigger. It stays away until the pointer leaves the
+    /// trigger.
+    Dismissed,
     /// Currently delaying before showing the tooltip.
     WaitingForShow { _task: Task<()> },
     /// Tooltip is visible, element was hovered or for hoverable tooltips, the tooltip was hovered.
@@ -2650,7 +2775,7 @@ pub(crate) fn clear_active_tooltip(
     window: &mut Window,
 ) {
     match active_tooltip.borrow_mut().take() {
-        None => {}
+        None | Some(ActiveTooltip::Dismissed) => {}
         Some(ActiveTooltip::WaitingForShow { .. }) => {}
         Some(ActiveTooltip::Visible { .. }) => window.refresh(),
         Some(ActiveTooltip::WaitingForHide { .. }) => window.refresh(),
@@ -2663,7 +2788,7 @@ pub(crate) fn clear_active_tooltip_if_not_hoverable(
 ) {
     let should_clear = match active_tooltip.borrow().as_ref() {
         None => false,
-        Some(ActiveTooltip::WaitingForShow { .. }) => false,
+        Some(ActiveTooltip::WaitingForShow { .. } | ActiveTooltip::Dismissed) => false,
         Some(ActiveTooltip::Visible { is_hoverable, .. }) => !is_hoverable,
         Some(ActiveTooltip::WaitingForHide { .. }) => false,
     };
@@ -2679,7 +2804,7 @@ pub(crate) fn set_tooltip_on_window(
 ) -> Option<TooltipId> {
     let tooltip = match active_tooltip.borrow().as_ref() {
         None => return None,
-        Some(ActiveTooltip::WaitingForShow { .. }) => return None,
+        Some(ActiveTooltip::WaitingForShow { .. } | ActiveTooltip::Dismissed) => return None,
         Some(ActiveTooltip::Visible { tooltip, .. }) => tooltip.clone(),
         Some(ActiveTooltip::WaitingForHide { tooltip, .. }) => tooltip.clone(),
     };
@@ -2699,7 +2824,19 @@ pub(crate) fn register_tooltip_mouse_handlers(
         let active_tooltip = active_tooltip.clone();
         let build_tooltip = build_tooltip.clone();
         let check_is_hovered = check_is_hovered.clone();
+        let anchor = anchor.clone();
         move |_: &MouseMoveEvent, phase, window, cx| {
+            // Leaving is noticed while painting, which a still window would otherwise skip.
+            if phase.bubble()
+                && matches!(
+                    active_tooltip.borrow().as_ref(),
+                    Some(ActiveTooltip::Visible { .. })
+                )
+                && !check_is_hovered(window)
+                && !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window))
+            {
+                window.refresh();
+            }
             handle_tooltip_mouse_move(
                 &active_tooltip,
                 &build_tooltip,
@@ -2717,6 +2854,11 @@ pub(crate) fn register_tooltip_mouse_handlers(
         let active_tooltip = active_tooltip.clone();
         move |_: &MouseDownEvent, _phase, window: &mut Window, _cx| {
             if !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)) {
+                if check_is_hovered(window) {
+                    active_tooltip.replace(Some(ActiveTooltip::Dismissed));
+                    window.refresh();
+                    return;
+                }
                 clear_active_tooltip_if_not_hoverable(&active_tooltip, window);
             }
         }
@@ -2773,6 +2915,13 @@ fn handle_tooltip_mouse_move(
         Some(ActiveTooltip::WaitingForShow { .. }) => {
             let is_hovered = check_is_hovered(window);
             if is_hovered {
+                Action::None
+            } else {
+                Action::CancelShow
+            }
+        }
+        Some(ActiveTooltip::Dismissed) => {
+            if check_is_hovered(window) {
                 Action::None
             } else {
                 Action::CancelShow
@@ -2879,7 +3028,9 @@ fn handle_tooltip_check_visible_and_update(
                 Action::None
             }
         }
-        None | Some(ActiveTooltip::WaitingForShow { .. }) => Action::None,
+        None | Some(ActiveTooltip::WaitingForShow { .. } | ActiveTooltip::Dismissed) => {
+            Action::None
+        }
     };
 
     match action {

@@ -248,7 +248,9 @@ pub struct Style {
     #[refineable]
     pub corner_radii: Corners<AbsoluteLength>,
 
-    /// Use the browser theme's smooth corner curve where supported.
+    /// Use the original web theme's smooth corner curve where supported. Corners that
+    /// reach the middle of a side stay circular, so pills and circles keep their
+    /// shape.
     pub smooth_corners: bool,
 
     /// Backdrop Gaussian standard deviation (CSS pixels) and saturation.
@@ -628,30 +630,34 @@ impl Style {
         }
 
         let rem_size = window.rem_size();
-        let corner_radii = self
-            .corner_radii
-            .to_pixels(rem_size)
-            .clamp_radii_for_quad_size(bounds.size);
+        let corner_radii = self.corner_radii.to_pixels(rem_size);
+        let fully_round = corner_radii.max() * 2.0 >= bounds.size.width.min(bounds.size.height);
+        let corner_radii = corner_radii.clamp_radii_for_quad_size(bounds.size);
 
-        let smooth_corners = self.smooth_corners && window.supports_smooth_corners();
-        #[cfg(target_arch = "wasm32")]
-        if let Some((blur, saturation)) = self.backdrop_filter {
+        let smooth_corners =
+            self.smooth_corners && !fully_round && window.supports_smooth_corners();
+        let background_color = self.background.as_ref().and_then(Fill::color);
+        // Nothing of the backdrop is seen through an opaque fill, and filtering
+        // it costs the GPU a copy of the frame.
+        let covered = window.element_opacity() >= 1.0
+            && background_color
+                .and_then(|color| color.as_solid())
+                .is_some_and(|fill| fill.is_opaque());
+        if let Some((blur, saturation)) = self.backdrop_filter
+            && !covered
+        {
             window.paint_backdrop_filter(bounds, corner_radii, blur, saturation, smooth_corners);
         }
-        let background_color = self.background.as_ref().and_then(Fill::color);
         window.paint_shadows_with_corners(
             bounds,
             corner_radii,
             &self.box_shadow,
             smooth_corners,
             self.backdrop_filter.is_some()
-                || background_color.is_some_and(|color| match color.tag {
-                    BackgroundTag::Solid | BackgroundTag::PatternSlash => {
-                        color.solid.a > 0.0 && color.solid.a < 1.0
-                    }
+                || background_color.is_none_or(|color| match color.tag {
+                    BackgroundTag::Solid | BackgroundTag::PatternSlash => color.solid.a < 1.0,
                     BackgroundTag::LinearGradient => {
-                        !color.is_transparent()
-                            && color.colors.iter().any(|stop| stop.color.a < 1.0)
+                        color.colors.iter().any(|stop| stop.color.a < 1.0)
                     }
                 }),
         );
@@ -683,7 +689,6 @@ impl Style {
             );
         }
 
-        #[cfg(target_arch = "wasm32")]
         window.paint_inset_shadows(bounds, corner_radii, &self.inset_box_shadow, smooth_corners);
 
         continuation(window, cx);
@@ -1506,5 +1511,25 @@ mod tests {
                 )
             ]
         );
+    }
+
+    struct Card(f32);
+
+    impl crate::Render for Card {
+        fn render(&mut self, _: &mut Window, _: &mut crate::Context<Self>) -> impl crate::IntoElement {
+            use crate::Styled as _;
+            crate::div().size(px(40.)).backdrop_filter(px(8.), 1.).bg(crate::white().opacity(self.0))
+        }
+    }
+
+    #[crate::test]
+    fn an_opaque_fill_leaves_no_backdrop_to_filter(cx: &mut crate::TestAppContext) {
+        for (alpha, filtered) in [(0.8, 1), (1., 0)] {
+            let (_, cx) = cx.add_window_view(|_, _| Card(alpha));
+            cx.update(|window, cx| {
+                window.draw(cx).clear();
+                assert_eq!(window.rendered_frame.scene.backdrops.len(), filtered, "alpha {alpha}");
+            });
+        }
     }
 }

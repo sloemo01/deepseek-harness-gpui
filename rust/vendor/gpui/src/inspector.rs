@@ -147,6 +147,11 @@ mod conditional {
             self.pick_depth = Some(0.0);
         }
 
+        /// Ends picking and keeps the current element.
+        pub fn stop_picking(&mut self) {
+            self.pick_depth = None;
+        }
+
         /// Returns whether the inspector is currently in picking mode.
         pub fn is_picking(&self) -> bool {
             self.pick_depth.is_some()

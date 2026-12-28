@@ -6,16 +6,41 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Budgets for a long tool result in a summary request, in characters. An
+/// omitted field keeps the next wider scope's value.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ToolResultLimitsConfig {
+    /// Cut a result longer than this. Defaults to `2048`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub threshold_chars: Option<u64>,
+    /// Leading characters kept. Defaults to `1536`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub head_chars: Option<u64>,
+    /// Trailing characters kept. Defaults to `448`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tail_chars: Option<u64>,
+}
+
+/// Merged and checked [`ToolResultLimitsConfig`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolResultLimits {
+    pub threshold_chars: u64,
+    pub head_chars: u64,
+    pub tail_chars: u64,
+}
+
 /// Policy fields shared by the default policy and exact model overrides.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct CompactionPolicyConfig {
-    /// Window fraction for pressure; capped at context window minus reserved
-    /// output and `headroom_tokens`. Defaults to `0.8`.
+    /// Window fraction for pressure; capped at context window minus
+    /// `headroom_tokens`. Defaults to `0.9`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub threshold_ratio: Option<f64>,
-    /// Additional pressure headroom beyond the routed output reservation.
-    /// Defaults to `65536`.
+    /// Tokens of the context window the pressure trigger keeps free.
+    /// Defaults to `32768`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub headroom_tokens: Option<u64>,
     /// Recent context retained as a fraction of context window minus reserved
@@ -33,10 +58,26 @@ pub struct CompactionPolicyConfig {
     /// the conversation target.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summarization_model: Option<String>,
-    /// Provider generation cap for summarization. Defaults to resolved
-    /// `headroom_tokens`; an explicit cap must be positive.
+    /// Provider generation cap for summarization, lowered to the room the
+    /// input leaves. Defaults to a configured `headroom_tokens`, else `65536`;
+    /// an explicit cap must be positive.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_tokens: Option<u64>,
+    /// Smallest output a summary request is sent with. Defaults to `16384`, or
+    /// `max_tokens` when that is lower.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_summary_tokens: Option<u64>,
+    /// How often one summary may drop its oldest messages because its request
+    /// does not fit the window; `0` never drops. Defaults to `3`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_summary_omissions: Option<u64>,
+    /// Budgets for the one resend that cuts long tool results in the request.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub summary_tool_result_limits: Option<ToolResultLimitsConfig>,
+    /// Failures in a row after which step-boundary compaction pauses until one
+    /// succeeds or the model changes. Defaults to `3`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_pressure_failures: Option<u64>,
     /// Extra attempts after the first compaction when pressure remains above
     /// threshold. Defaults to `1`.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -113,6 +154,10 @@ pub struct ResolvedConfig {
     pub summarization_provider: String,
     pub summarization_model: String,
     pub max_tokens: u64,
+    pub min_summary_tokens: u64,
+    pub max_summary_omissions: u64,
+    pub summary_tool_result_limits: ToolResultLimits,
+    pub max_pressure_failures: u64,
     pub compaction_retries: u64,
     pub max_overflow_retries: u64,
     #[serde(default)]
@@ -140,6 +185,10 @@ pub struct ResolvedTargetPolicy {
     pub summarization_provider: String,
     pub summarization_model: String,
     pub max_tokens: u64,
+    pub min_summary_tokens: u64,
+    pub max_summary_omissions: u64,
+    pub summary_tool_result_limits: ToolResultLimits,
+    pub max_pressure_failures: u64,
     pub compaction_retries: u64,
     pub max_overflow_retries: u64,
 }
@@ -149,7 +198,7 @@ pub struct ResolvedTargetPolicy {
 #[serde(rename_all = "camelCase")]
 pub struct ResolvedCompactSpec {
     pub target: RouteTarget,
-    /// Adapter-declared full window; token budgets below exclude reserved output tokens.
+    /// Adapter-declared full window.
     pub context_window: u64,
     pub threshold_ratio: f64,
     pub threshold_tokens: u64,
@@ -157,6 +206,10 @@ pub struct ResolvedCompactSpec {
     pub summarization_provider: String,
     pub summarization_model: String,
     pub max_tokens: u64,
+    pub min_summary_tokens: u64,
+    pub max_summary_omissions: u64,
+    pub summary_tool_result_limits: ToolResultLimits,
+    pub max_pressure_failures: u64,
     pub compaction_retries: u64,
     pub max_overflow_retries: u64,
 }

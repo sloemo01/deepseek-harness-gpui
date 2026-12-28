@@ -70,7 +70,7 @@ pub enum DetailTab {
     Options,
     Usage,
     Timing,
-    Diff,
+    Update,
 }
 
 impl DetailTab {
@@ -88,7 +88,7 @@ impl DetailTab {
             DetailTab::Options => "options",
             DetailTab::Usage => "usage",
             DetailTab::Timing => "timing",
-            DetailTab::Diff => "diff",
+            DetailTab::Update => "update",
         }
     }
 }
@@ -126,20 +126,10 @@ pub const SYSTEM_PROMPT_TABS: &[DetailTabItem] = &[
         label_key: "tab.tools",
     },
 ];
-pub const SYSTEM_UPDATE_TABS: &[DetailTabItem] = &[
-    DetailTabItem {
-        id: DetailTab::Diff,
-        label_key: "tab.diff",
-    },
-    DetailTabItem {
-        id: DetailTab::SystemPrompt,
-        label_key: "tab.systemPrompt",
-    },
-    DetailTabItem {
-        id: DetailTab::Tools,
-        label_key: "tab.tools",
-    },
-];
+pub const SYSTEM_UPDATE_TAB: DetailTabItem = DetailTabItem {
+    id: DetailTab::Update,
+    label_key: "tab.update",
+};
 pub const REQUEST_TABS: &[DetailTabItem] = &[
     DetailTabItem {
         id: DetailTab::Overview,
@@ -964,20 +954,97 @@ pub fn markdown_source(record: &TableRecord) -> Option<String> {
     }
 }
 
+/// What a SYSTEM record changed, in the order the Update tab lists it.
+pub struct PromptUpdate<'a> {
+    /// Per-source reading of the appended system message.
+    pub message: Option<&'a JsonValue>,
+    /// Retained system text before and after, for a change without section metadata.
+    pub system_text: Option<(&'a str, &'a str)>,
+    pub added: Vec<JsonValue>,
+    pub removed: Vec<JsonValue>,
+    /// The catalog changed only in order.
+    pub tool_order_only: bool,
+}
+
+/// Derive what a SYSTEM record changed. The initial prompt has nothing to
+/// compare against; a rebuilt prompt presents only its tool changes, because
+/// the model read the rebuilt history rather than a system update.
+pub fn prompt_update(cell: &TrajectoryCellProps) -> Option<PromptUpdate<'_>> {
+    let message = (!cell.prompt_rebuilt)
+        .then_some(cell.prompt_message_detail.as_ref())
+        .flatten();
+    let both = cell
+        .previous_prompt_detail
+        .as_ref()
+        .zip(cell.prompt_detail.as_ref());
+    let system_text = both
+        .filter(|_| !cell.prompt_rebuilt && message.is_none())
+        .map(|(before, after)| (prompt_system(before), prompt_system(after)))
+        .filter(|(before, after)| before != after);
+    // Tools are compared only when both catalogs are known.
+    let (before, after) = both.map_or((&[][..], &[][..]), |(before, after)| {
+        (prompt_tools(before), prompt_tools(after))
+    });
+    let missing_from = |tools: &[JsonValue], other: &[JsonValue]| -> Vec<JsonValue> {
+        tools
+            .iter()
+            .filter(|tool| !other.contains(tool))
+            .cloned()
+            .collect()
+    };
+    let added = missing_from(after, before);
+    let removed = missing_from(before, after);
+    let tool_order_only = added.is_empty() && removed.is_empty() && before != after;
+    (message.is_some()
+        || system_text.is_some()
+        || !added.is_empty()
+        || !removed.is_empty()
+        || tool_order_only)
+        .then_some(PromptUpdate {
+            message,
+            system_text,
+            added,
+            removed,
+            tool_order_only,
+        })
+}
+
+fn prompt_system(prompt: &JsonValue) -> &str {
+    prompt
+        .get("system")
+        .and_then(JsonValue::as_str)
+        .unwrap_or_default()
+}
+
+/// Tool catalog of one prompt snapshot.
+pub fn prompt_tools(prompt: &JsonValue) -> &[JsonValue] {
+    prompt
+        .get("tools")
+        .and_then(JsonValue::as_array)
+        .map_or(&[], Vec::as_slice)
+}
+
+/// Whether the model received this record's prompt as updates; the initial and
+/// a rebuilt prompt were sent whole.
+pub fn delivered_incrementally(cell: &TrajectoryCellProps) -> bool {
+    !cell.prompt_rebuilt
+        && (cell.previous_prompt_detail.is_some() || cell.prompt_message_detail.is_some())
+}
+
 pub fn detail_tabs(record: &TableRecord) -> Vec<DetailTabItem> {
     if record.cell.kind == TrajectoryCellKind::System {
-        if record.cell.prompt_detail.is_none() && record.cell.system_prompt_detail.is_some() {
-            return SYSTEM_PROMPT_TABS
-                .iter()
-                .copied()
-                .filter(|tab| tab.id == DetailTab::SystemPrompt)
-                .collect();
-        }
-        return if record.cell.previous_prompt_detail.is_none() {
-            SYSTEM_PROMPT_TABS.to_vec()
-        } else {
-            SYSTEM_UPDATE_TABS.to_vec()
-        };
+        // A standalone prompt without a loaded request header has no known tool catalog.
+        let has_tools = record.cell.prompt_detail.is_some();
+        return prompt_update(&record.cell)
+            .map(|_| SYSTEM_UPDATE_TAB)
+            .into_iter()
+            .chain(
+                SYSTEM_PROMPT_TABS
+                    .iter()
+                    .copied()
+                    .filter(|tab| tab.id != DetailTab::Tools || has_tools),
+            )
+            .collect();
     }
     if record.cell.kind == TrajectoryCellKind::Compacted {
         return vec![
@@ -1129,7 +1196,7 @@ pub fn tool_call_text_parts(cell: &TrajectoryCellProps, text: &str) -> Option<To
         Some(separator) => Some(ToolCallTextParts {
             program,
             name: text[..separator].to_string(),
-            args: Some(text[separator + 3..].to_string()),
+            args: Some(text[separator + " · ".len()..].to_string()),
         }),
     }
 }

@@ -325,9 +325,153 @@ pub fn change_effort(entries: &mut EffortEntries, index: usize, to: String, fixe
     }
 }
 
+/// pi-ai's dispatch requires `compat.thinkingFormat: "deepseek"` to spell a
+/// reasoning level as anything other than `reasoning_effort`.
+///
+/// The OpenAI-style dispatch sends nothing at all for `off` — pi-ai documents
+/// that as "supported, send nothing", which leaves the provider's own default
+/// in place. A gateway that thinks by default therefore keeps thinking with
+/// `off` selected. The `deepseek` dispatch sends `thinking: {type: "disabled"}`
+/// for `off` and `thinking: {type: "enabled"}` beside `reasoning_effort` for
+/// every other level, so the level does what its name says. Detection only
+/// recognizes `deepseek.com` base URLs, so a DeepSeek model served by another
+/// gateway keeps the OpenAI protocol unless the profile says otherwise.
+///
+/// The rewrite is confined to a model that declares its own levels (a reasoning
+/// model) and to a route speaking `openai-completions`; every other field and
+/// every other provider is returned untouched, and an explicit
+/// `compat.thinkingFormat` always wins.
+/// @param provider - one provider profile object from the Models settings section.
+/// @returns the same value with the thinking protocol written where it applies.
+pub fn with_deepseek_thinking_format(provider: &Value) -> Value {
+    let mut provider = provider.clone();
+    let route_api = provider.get("api").and_then(Value::as_str).map(str::to_owned);
+    let Some(models) = provider.get_mut("models").and_then(Value::as_array_mut) else {
+        return provider;
+    };
+    for model in models {
+        let api = model
+            .get("api")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .or_else(|| route_api.clone());
+        if api.as_deref() != Some("openai-completions") {
+            continue;
+        }
+        let declares_levels = model.get("reasoningEfforts").is_some_and(Value::is_object);
+        let is_deepseek = model
+            .get("id")
+            .and_then(Value::as_str)
+            .is_some_and(|id| id.to_ascii_lowercase().contains("deepseek"));
+        if !declares_levels || !is_deepseek {
+            continue;
+        }
+        let declared = model
+            .get("compat")
+            .and_then(Value::as_object)
+            .and_then(|compat| compat.get("thinkingFormat"))
+            .is_some_and(|format| !format.is_null());
+        if declared {
+            continue;
+        }
+        match model.get_mut("compat") {
+            Some(Value::Object(compat)) => {
+                compat.insert("thinkingFormat".into(), Value::String("deepseek".into()));
+            }
+            Some(_) => {} // A malformed compat block stays as the user wrote it.
+            None => {
+                model["compat"] = json!({ "thinkingFormat": "deepseek" });
+            }
+        }
+    }
+    provider
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{format_capacity, reorder_key_delta};
+    use super::{format_capacity, reorder_key_delta, with_deepseek_thinking_format};
+    use dsh_ui_prelude::serde_json::json;
+
+    #[test]
+    fn a_deepseek_model_on_an_openai_route_gains_the_deepseek_thinking_protocol() {
+        let provider = json!({
+            "api": "openai-completions",
+            "baseURL": "https://api.commandcode.ai/provider/v1",
+            "models": [{
+                "id": "deepseek/deepseek-v4.1-flash",
+                "name": "DeepSeek V4.1 Flash (latest)",
+                "reasoningEfforts": {"off": null, "low": "low", "max": "max"}
+            }]
+        });
+        let written = with_deepseek_thinking_format(&provider);
+        let model = &written["models"][0];
+        assert_eq!(model["compat"]["thinkingFormat"], json!("deepseek"));
+        // The declared level map and every unrelated field survive verbatim.
+        assert_eq!(model["reasoningEfforts"], provider["models"][0]["reasoningEfforts"]);
+        assert_eq!(model["name"], provider["models"][0]["name"]);
+        assert_eq!(written["baseURL"], provider["baseURL"]);
+    }
+
+    #[test]
+    fn the_thinking_protocol_is_written_only_where_it_applies() {
+        let anthropic = json!({
+            "api": "anthropic-messages",
+            "models": [{"id": "deepseek-chat", "reasoningEfforts": {"off": null}}]
+        });
+        assert_eq!(with_deepseek_thinking_format(&anthropic), anthropic);
+
+        let other_model = json!({
+            "api": "openai-completions",
+            "models": [{"id": "gpt-5.5", "reasoningEfforts": {"off": null, "high": "high"}}]
+        });
+        assert_eq!(with_deepseek_thinking_format(&other_model), other_model);
+
+        // A model with no declared levels does not reason, so pi-ai ignores compat.
+        let no_levels = json!({
+            "api": "openai-completions",
+            "models": [{"id": "deepseek-chat"}]
+        });
+        assert_eq!(with_deepseek_thinking_format(&no_levels), no_levels);
+
+        let per_model_api = json!({
+            "api": "anthropic-messages",
+            "models": [{
+                "id": "deepseek-chat",
+                "api": "openai-completions",
+                "reasoningEfforts": {"off": null, "high": "high"}
+            }]
+        });
+        assert_eq!(
+            with_deepseek_thinking_format(&per_model_api)["models"][0]["compat"]["thinkingFormat"],
+            json!("deepseek")
+        );
+    }
+
+    #[test]
+    fn an_explicit_thinking_protocol_wins_and_the_rewrite_is_idempotent() {
+        let declared = json!({
+            "api": "openai-completions",
+            "models": [{
+                "id": "deepseek/deepseek-v4.1-flash",
+                "reasoningEfforts": {"off": null, "high": "high"},
+                "compat": {"thinkingFormat": "string-thinking"}
+            }]
+        });
+        assert_eq!(with_deepseek_thinking_format(&declared), declared);
+
+        let plain = json!({
+            "api": "openai-completions",
+            "models": [{
+                "id": "deepseek/deepseek-v4.1-flash",
+                "reasoningEfforts": {"off": null, "high": "high"},
+                "compat": {"supportsStore": false}
+            }]
+        });
+        let once = with_deepseek_thinking_format(&plain);
+        assert_eq!(once["models"][0]["compat"]["supportsStore"], json!(false));
+        assert_eq!(once["models"][0]["compat"]["thinkingFormat"], json!("deepseek"));
+        assert_eq!(with_deepseek_thinking_format(&once), once);
+    }
 
     #[test]
     fn capacity_formatting_is_ecmascript_string_conversion() {

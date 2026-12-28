@@ -162,7 +162,7 @@ mod tests {
     fn all_eight_dictionaries_cover_the_chinese_key_set_in_order() {
         assert_eq!(NS, "trajectory");
         for (locale, table) in dictionaries() {
-            assert_eq!(table.len(), 199, "{locale:?}");
+            assert_eq!(table.len(), 209, "{locale:?}");
             assert!(
                 keys(table).eq(keys(ZH)),
                 "dictionary key order differs for {locale:?}"

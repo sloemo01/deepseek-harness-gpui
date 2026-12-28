@@ -105,6 +105,8 @@ fn query_header_to_wire(header: &QuerySessionHeader) -> SessionWireHeader {
         is_seeded: header.is_seeded,
         origin: header.origin.as_deref().and_then(|origin| match origin {
             "subagent" => Some(SessionOrigin::Subagent),
+            "side" => Some(SessionOrigin::Side),
+            "rewind" => Some(SessionOrigin::Rewind),
             _ => None,
         }),
         delegation_depth: header.delegation_depth.map(|depth| depth as i64),

@@ -142,6 +142,7 @@ impl StdioProvider {
                 stdin: None,
                 stdout_limit: 0,
                 stderr_limit: 0,
+                spill_limit: None,
                 drain_grace: self.options.cancel_grace,
                 cancellation: Default::default(),
                 deadline: None,

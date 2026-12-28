@@ -209,7 +209,9 @@ impl BrowserController {
     }
 
     #[cfg(target_os = "macos")]
-    pub(super) fn observe_native_target(&mut self, target: BrowserTarget) {
+    /// Record a page the native web view reached on its own (a link, a
+    /// redirect, history) as the tab's restorable checkpoint.
+    pub fn observe_native_target(&mut self, target: BrowserTarget) {
         let snapshot = super::model::browser_address_checkpoint(target, self.address_revision);
         self.store.borrow_mut().replace(&self.tab_id, snapshot);
     }

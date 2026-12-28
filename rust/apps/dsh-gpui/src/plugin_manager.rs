@@ -343,12 +343,12 @@ impl subagent_card::Input for SettingsInputSeat {
             spec.text,
             spec.writable,
             spec.invalid,
-            34.0,
+            36.0,
             12.0,
             12.0,
             13.0,
             19.5,
-            0.5,
+            1.0,
             spec.border,
             spec.fill,
             spec.ink,
@@ -370,12 +370,12 @@ impl web_search_card::Input for SettingsInputSeat {
             spec.text,
             spec.writable,
             spec.invalid,
-            34.0,
+            36.0,
             12.0,
             12.0,
             13.0,
             19.5,
-            0.5,
+            1.0,
             spec.border,
             spec.fill,
             spec.ink,
@@ -452,6 +452,7 @@ pub struct PluginManagerSurface {
     refresh_toast: RefreshToast,
     activated: Option<String>,
     viewport_width: f32,
+    scroll: gpui::ScrollHandle,
 }
 
 impl PluginManagerSurface {
@@ -515,6 +516,7 @@ impl PluginManagerSurface {
             refresh_toast: RefreshToast::default(),
             activated: None,
             viewport_width,
+            scroll: Default::default(),
         };
         let effects = this.manager.act(Action::Load, now_ms());
         this.run_effects(effects, cx);
@@ -646,21 +648,23 @@ impl PluginManagerSurface {
                 let snapshot =
                     view.map_or_else(subagent_card::ModelSelectionSnapshot::default, |view| {
                         let (value, _base, _user, revision) = namespace_parts(view);
+                        let route = |item: &Value| {
+                            let provider = item.get("provider")?.as_str()?;
+                            let model = item.get("model")?.as_str()?;
+                            (!provider.is_empty() && !model.is_empty()).then(|| {
+                                subagent_card::AllowedSubagentModel {
+                                    provider: provider.to_owned(),
+                                    model: model.to_owned(),
+                                }
+                            })
+                        };
+                        let default_model = value.and_then(|v| v.get("defaultModel")).and_then(route);
                         let allowed_models = value
                             .and_then(|value| value.get("allowedModels"))
                             .and_then(Value::as_array)
                             .into_iter()
                             .flatten()
-                            .take(256)
-                            .filter_map(|route| {
-                                Some(subagent_card::AllowedSubagentModel {
-                                    provider: route
-                                        .get("provider")
-                                        .and_then(Value::as_str)?
-                                        .to_owned(),
-                                    model: route.get("model").and_then(Value::as_str)?.to_owned(),
-                                })
-                            })
+                            .filter_map(route)
                             .collect();
                         subagent_card::ModelSelectionSnapshot {
                             availability: if object_availability(value) {
@@ -675,6 +679,7 @@ impl PluginManagerSurface {
                                 .and_then(Value::as_bool)
                                 .unwrap_or(false),
                             allowed_models,
+                            default_model,
                         }
                     });
                 self.subagent_models.publish_accepted(snapshot);
@@ -790,6 +795,7 @@ impl PluginManagerSurface {
                 OfficialItem {
                     id: subagent_card::ENTRY_ID.into(),
                     label: label(subagent_card::locales::lookup, "subagentTitle"),
+                    icon: None,
                 },
             ));
         }
@@ -799,6 +805,7 @@ impl PluginManagerSurface {
                 OfficialItem {
                     id: web_search_card::ENTRY_ID.into(),
                     label: label(web_search_card::locales::lookup, "title"),
+                    icon: None,
                 },
             ));
         }
@@ -808,6 +815,7 @@ impl PluginManagerSurface {
                 OfficialItem {
                     id: agent_loop_card::NAMESPACE.into(),
                     label: label(agent_loop_card::locales::lookup, "title"),
+                    icon: None,
                 },
             ));
         }
@@ -819,6 +827,7 @@ impl PluginManagerSurface {
                 OfficialItem {
                     id: shell_card::ENTRY_ID.into(),
                     label: label(shell_card::locales::lookup, "title"),
+                    icon: None,
                 },
             ));
         }
@@ -932,7 +941,6 @@ impl PluginManagerSurface {
         }
         let models = self.subagent_models.state();
         if models.available
-            && models.enabled
             && models.catalog_status == subagent_card::CatalogStatus::Idle
             && !self.subagent_catalog_loading
         {
@@ -1067,7 +1075,7 @@ impl PluginManagerSurface {
         self.subagent_catalog_loading = false;
         self.subagent_models.reset_connection();
         let state = self.subagent_models.state();
-        if state.enabled {
+        if state.available {
             self.load_subagent_catalog(cx);
         }
         cx.notify();
@@ -1206,16 +1214,26 @@ impl PluginManagerSurface {
         let routes: Vec<Value> = mutation
             .allowed_models
             .iter()
-            .take(256)
             .map(|route| json!({ "provider": route.provider, "model": route.model }))
             .collect();
-        let ops = json!([
-            { "op": "set", "path": ["enabled"], "value": mutation.enabled },
-            { "op": "set", "path": ["allowedModels"], "value": routes },
-        ]);
+        let mut ops = vec![
+            json!({ "op": "set", "path": ["enabled"], "value": mutation.enabled }),
+            json!({ "op": "set", "path": ["allowedModels"], "value": routes }),
+        ];
+        if let Some(change) = mutation.default_change {
+            ops.push(match change {
+                subagent_card::DefaultModelChange::Unset => json!({
+                    "op": "unset", "path": ["defaultModel"]
+                }),
+                subagent_card::DefaultModelChange::Set(route) => json!({
+                    "op": "set", "path": ["defaultModel"],
+                    "value": { "provider": route.provider, "model": route.model }
+                }),
+            });
+        }
         let args = crate::settings_mutate_args(
             subagent_card::SUBAGENT_MODEL_SELECTION_NS,
-            ops,
+            Value::Array(ops),
             mutation.expected_revision,
         );
         let bridge = self.host_bridge.clone();
@@ -1515,7 +1533,11 @@ impl PluginManagerSurface {
             if self.settings_inputs.contains_key(id) {
                 continue;
             }
-            let editor = cx.new(|cx| ComposerInput::new(Draft::new(""), "", cx));
+            let editor = cx.new(|cx| {
+                let mut input = ComposerInput::new(Draft::new(""), "", cx);
+                input.inherit_text_size();
+                input
+            });
             let Some(target) = settings_input_target(id) else {
                 continue;
             };
@@ -1615,6 +1637,9 @@ impl PluginManagerSurface {
             subagent_card::Gesture::ResetLimit(field) => self.subagent_limits.reset_field(field),
             subagent_card::Gesture::ToggleEnabled => self.subagent_models.toggle_enabled(),
             subagent_card::Gesture::ToggleModel(key) => self.subagent_models.toggle_model(&key),
+            subagent_card::Gesture::SelectDefault(route) => {
+                self.subagent_models.select_default(route.as_deref())
+            }
             subagent_card::Gesture::RetryCatalog => self.load_subagent_catalog(cx),
             subagent_card::Gesture::Save => self.save_subagent(cx),
             subagent_card::Gesture::Discard => {
@@ -1626,8 +1651,8 @@ impl PluginManagerSurface {
                 }
             }
         }
-        if self.subagent_models.state().enabled
-            && self.subagent_models.state().catalog_status == subagent_card::CatalogStatus::Idle
+        let models = self.subagent_models.state();
+        if models.available && models.catalog_status == subagent_card::CatalogStatus::Idle
         {
             self.load_subagent_catalog(cx);
         }
@@ -1880,7 +1905,7 @@ impl PluginManagerSurface {
             } => {
                 let call = self.host_bridge.rpc_local_object(
                     "pluginManager/setPluginEnabled",
-                    json!({ "entryId": entry.0, "enabled": enabled }),
+                    json!({ "id": entry.0, "enabled": enabled }),
                 );
                 Self::settle(cx, call, wire::change, move |answer| {
                     Event::Changed(ticket, answer)
@@ -2171,6 +2196,12 @@ impl Render for PluginManagerSurface {
             locale: self.locale,
             animate_loading: false,
             viewport_width: self.viewport_width,
+            viewport_height: f32::from(window.viewport_size().height),
+            install_spec_focused: self.install_spec_editor.as_ref().is_some_and(|editor| {
+                gpui::Focusable::focus_handle(editor.read(cx), cx).is_focused(window)
+            }),
+            scroll: self.scroll.clone(),
+            body_scrollbar: None,
             slots,
             row_filters: &self.row_filters,
             version_disclosures: &self.version_disclosures,

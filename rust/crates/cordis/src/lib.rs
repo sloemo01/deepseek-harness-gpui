@@ -16,6 +16,7 @@ use std::{
 
 pub mod events;
 pub mod js_bridge;
+pub mod lazy_map;
 mod waterfall;
 pub use events::{
     EVENT_PLANE_SERVICE_KEY, Event, EventDisposer, EventError, EventListener, EventPlane,
@@ -23,6 +24,41 @@ pub use events::{
     SharedWaterfallListener,
 };
 pub use waterfall::{Next, Waterfall, WaterfallListener};
+
+/// Service key of the [`HostSettled`] signal a loader realm publishes.
+pub const HOST_SETTLED_SERVICE_KEY: &str = "cordis.hostSettled";
+
+/// Signal that a loader realm has activated every row that does not wait for
+/// a settled host, so services from later groups are visible. Settles once
+/// and stays settled.
+#[derive(Clone)]
+pub struct HostSettled(std::sync::Arc<dsh_prelude::tokio::sync::watch::Sender<bool>>);
+
+impl Default for HostSettled {
+    fn default() -> Self {
+        Self(std::sync::Arc::new(dsh_prelude::tokio::sync::watch::Sender::new(false)))
+    }
+}
+
+impl HostSettled {
+    /// Mark the realm settled and wake every waiter.
+    pub fn settle(&self) {
+        self.0.send_replace(true);
+    }
+
+    /// Whether the realm has settled.
+    ///
+    /// @returns true once [`HostSettled::settle`] ran.
+    pub fn is_settled(&self) -> bool {
+        *self.0.borrow()
+    }
+
+    /// Wait until the realm settles; returns at once when it already has.
+    pub async fn wait(&self) {
+        let mut receiver = self.0.subscribe();
+        let _ = receiver.wait_for(|settled| *settled).await;
+    }
+}
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 pub type BoxedEffect = Box<dyn FnOnce() -> BoxFuture<'static, ()> + Send>;
@@ -91,12 +127,14 @@ impl Cancellation {
 type Services = Mutex<HashMap<Cow<'static, str>, Arc<dyn Any + Send + Sync>>>;
 
 type ServiceObserver = Arc<dyn Fn(Arc<dyn Any + Send + Sync>) + Send + Sync>;
+type KeyObserver = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// Observers notified when a service key is provided after they subscribed.
 #[derive(Default)]
 struct Observers {
     next_id: AtomicU64,
     entries: Mutex<Vec<(u64, String, ServiceObserver)>>,
+    keys: Mutex<Vec<(u64, KeyObserver)>>,
 }
 
 impl Observers {
@@ -111,6 +149,16 @@ impl Observers {
             .collect();
         for observer in matching {
             observer(value.clone());
+        }
+        let keys: Vec<KeyObserver> = self
+            .keys
+            .lock()
+            .expect("observers poisoned")
+            .iter()
+            .map(|(_, observer)| observer.clone())
+            .collect();
+        for observer in keys {
+            observer(key);
         }
     }
 }
@@ -139,6 +187,10 @@ pub struct WeakServices {
 }
 
 impl WeakServices {
+    pub fn has(&self, key: &str) -> bool {
+        self.services.upgrade().is_some_and(|services| services.lock().expect("services poisoned").contains_key(key))
+    }
+
     pub fn get<T: Any + Send + Sync>(&self, key: &'static str) -> Option<Arc<T>> {
         self.get_str(key)
     }
@@ -303,6 +355,28 @@ impl Context {
         Ok(())
     }
 
+    /// Observe every service key provided after this call, in this runtime
+    /// realm. The same rules as [`Context::on_service`] apply.
+    pub fn on_any_service(
+        &self,
+        observer: impl Fn(&str) + Send + Sync + 'static,
+    ) -> Result<(), ContextError> {
+        let id = self.observers.next_id.fetch_add(1, Ordering::Relaxed);
+        self.observers
+            .keys
+            .lock()
+            .expect("observers poisoned")
+            .push((id, Arc::new(observer)));
+        let observers = self.observers.clone();
+        self.effect(move || async move {
+            observers
+                .keys
+                .lock()
+                .expect("observers poisoned")
+                .retain(|(entry, _)| *entry != id);
+        })
+    }
+
     /// Register a cleanup immediately, before any fallible or async work follows.
     pub fn effect<F, Fut>(&self, dispose: F) -> Result<(), ContextError>
     where
@@ -402,6 +476,14 @@ impl Default for Runtime {
 impl Runtime {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Downgrade the live service view for lookups made after a plugin that
+    /// applies later has provided its service.
+    pub fn weak_services(&self) -> WeakServices {
+        WeakServices {
+            services: Arc::downgrade(&self.services),
+        }
     }
 
     pub fn get<T: Any + Send + Sync>(&self, key: &'static str) -> Option<Arc<T>> {
@@ -607,6 +689,7 @@ mod tests {
     }
 
     struct Observer {
+        keys: Arc<Mutex<Vec<String>>>,
         seen: Arc<Mutex<Vec<u32>>>,
     }
 
@@ -618,6 +701,8 @@ mod tests {
         async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
             let seen = self.seen.clone();
             ctx.on_service::<u32>("data", move |value| seen.lock().unwrap().push(*value))?;
+            let keys = self.keys.clone();
+            ctx.on_any_service(move |key| keys.lock().unwrap().push(key.to_owned()))?;
             Ok(())
         }
     }
@@ -627,18 +712,22 @@ mod tests {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let mut early = Runtime::new();
         early.mount(&Provider).await.unwrap();
-        early.mount(&Observer { seen: seen.clone() }).await.unwrap();
+        let keys = Arc::new(Mutex::new(Vec::new()));
+        early.mount(&Observer { seen: seen.clone(), keys: keys.clone() }).await.unwrap();
+        assert!(keys.lock().unwrap().is_empty(), "only later providers are announced");
         assert_eq!(*seen.lock().unwrap(), [7]);
         early.shutdown().await;
 
         let seen = Arc::new(Mutex::new(Vec::new()));
         let mut late = Runtime::new();
-        late.mount(&Observer { seen: seen.clone() }).await.unwrap();
+        late.mount(&Observer { seen: seen.clone(), keys: keys.clone() }).await.unwrap();
         assert!(seen.lock().unwrap().is_empty());
         late.mount(&Provider).await.unwrap();
         assert_eq!(*seen.lock().unwrap(), [7]);
+        assert_eq!(*keys.lock().unwrap(), ["data"]);
         let observers = late.observers.clone();
         late.shutdown().await;
         assert!(observers.entries.lock().unwrap().is_empty());
+        assert!(observers.keys.lock().unwrap().is_empty());
     }
 }

@@ -1,12 +1,12 @@
 //! Native GPUI workflow-run panel: geometry, copy, disclosure behavior, state
 //! dots, focus-deferred completion collapse, and child-session navigation.
 
+use web_time::{Duration, Instant};
 use std::{
     cell::Cell,
     collections::HashMap,
     rc::Rc,
     sync::OnceLock,
-    time::{Duration, Instant},
 };
 
 use dsh_ui_prelude::{
@@ -934,8 +934,7 @@ fn spinner(id: &str, edge: f32, color: Hsla, reduced_motion: bool) -> AnyElement
                 // The oracle pins every CSS spinner to document time zero. Deriving
                 // phase from one process epoch keeps separately mounted GPUI canvases
                 // in the same step instead of restarting each loader at mount time.
-                let elapsed = spinner_epoch().elapsed().as_secs_f32() % 1.5;
-                progress.set(elapsed / 1.5);
+                progress.set(gpui::cycle_at(spinner_epoch(), Duration::from_millis(1500)));
                 element
             },
         )

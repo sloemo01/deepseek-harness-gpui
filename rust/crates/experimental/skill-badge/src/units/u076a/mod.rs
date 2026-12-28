@@ -295,7 +295,14 @@ fn file_url_byte_allowed(byte: u8) -> bool {
 /// Convert an absolute path to the href produced by `pathToFileURL`.
 pub fn file_url_from_path(path: &Path) -> String {
     const HEX: &[u8; 16] = b"0123456789ABCDEF";
-    let path_text = path.to_string_lossy().replace('\\', "/");
+    // `pathToFileURL` rewrites the platform separator only; on POSIX a literal
+    // backslash is an ordinary filename byte and is percent-encoded below.
+    let path_text = path.to_string_lossy();
+    let path_text = if std::path::MAIN_SEPARATOR == '\\' {
+        path_text.replace('\\', "/")
+    } else {
+        path_text.into_owned()
+    };
     let mut url = String::from("file://");
     if !path_text.starts_with('/') {
         url.push('/');

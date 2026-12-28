@@ -835,6 +835,23 @@ mod tests {
         fs::remove_dir_all(root).ok();
     }
 
+    /// A profile names itself by the address of its folder, which ends in a slash.
+    #[test]
+    fn package_of_looks_inside_the_folder_a_parent_names() {
+        let root = temp_root();
+        write(&root.join("profile/node_modules/added/package.json"), r#"{"name":"added","version":"1.0.0"}"#);
+        write(&root.join("node_modules/shared/package.json"), r#"{"name":"shared","version":"2.0.0"}"#);
+        let profile = format!("{}/", path_to_file_url(root.join("profile")));
+        let service = PluginPackages::new(PluginPackagesConfig::default());
+        for (name, version) in [("added", "1.0.0"), ("shared", "2.0.0")] {
+            let found = service.package_of(name, &profile).unwrap().unwrap();
+            assert_eq!(found.version.as_deref(), Some(version), "{name}");
+        }
+        let file = path_to_file_url(root.join("profile"));
+        assert!(service.package_of("added", &file).unwrap().is_none(), "a file is beside its folder's packages");
+        fs::remove_dir_all(root).ok();
+    }
+
     #[test]
     fn metadata_reads_exported_and_manifest_icons_without_executing_entries() {
         let root = temp_root();

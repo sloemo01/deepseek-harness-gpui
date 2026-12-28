@@ -64,6 +64,8 @@ pub type Body = Rc<dyn for<'a> Fn(BodyFrame<'a>, &mut App) -> AnyElement>;
 pub struct BodyDescriptor {
     pub action: String,
     pub locale: String,
+    /// The body draws the whole card, without the shared frame around it.
+    pub bare: bool,
     pub body: Body,
 }
 
@@ -71,6 +73,7 @@ pub struct BodyDescriptor {
 #[derive(Clone)]
 pub struct RegisteredBody {
     pub locale: String,
+    pub bare: bool,
     pub render: Body,
 }
 
@@ -198,6 +201,7 @@ impl Bodies {
                 action.clone(),
                 RegisteredBody {
                     locale: descriptor.locale,
+                    bare: descriptor.bare,
                     render: descriptor.body,
                 },
             ));
@@ -296,6 +300,7 @@ mod tests {
             .register(BodyDescriptor {
                 action: "z-first".into(),
                 locale: "first".into(),
+                bare: false,
                 body: body.clone(),
             })
             .unwrap();
@@ -303,6 +308,7 @@ mod tests {
             .register(BodyDescriptor {
                 action: "a-second".into(),
                 locale: "second".into(),
+                bare: false,
                 body: body.clone(),
             })
             .unwrap();
@@ -314,6 +320,7 @@ mod tests {
         let duplicate = bodies.register(BodyDescriptor {
             action: "z-first".into(),
             locale: "other".into(),
+            bare: false,
             body: body.clone(),
         });
         match duplicate {
@@ -336,6 +343,7 @@ mod tests {
             .register(BodyDescriptor {
                 action: "late".into(),
                 locale: "late".into(),
+                bare: false,
                 body,
             })
             .unwrap();

@@ -9,9 +9,8 @@ use gpui::{
     AnimationExt as _, Context, InteractiveElement, IntoElement, ParentElement, Styled, Window,
     div, prelude::*, px,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
-use dsh_client_ui_primitives::units::u131b::controls::ongoing_spinner;
 
 use super::Hero;
 
@@ -41,7 +40,7 @@ pub(super) enum Link {
 /// exponential delay, like `connection/recovery-config.ts`.
 fn backoff(attempt: u32) -> Duration {
     let cap = (BASE_MS << attempt.min(8)).min(MAX_MS) as f64;
-    Duration::from_millis((cap * (0.5 + 0.5 * js_sys::Math::random())) as u64)
+    Duration::from_millis((cap * (0.5 + 0.5 * crate::platform::random())) as u64)
 }
 
 impl Hero {
@@ -51,11 +50,14 @@ impl Hero {
         self.link_gen += 1;
         let generation = self.link_gen;
         if matches!(self.link, Link::Connected | Link::Fading) {
-            self.link_shown_at = js_sys::Date::now();
+            self.link_shown_at = crate::platform::date_now();
         }
         self.link = Link::Connecting;
         let delay = backoff(self.link_attempt);
         self.link_attempt += 1;
+        // The composer drops controls that need the Host while the link is down.
+        self.sync_composer(window, cx);
+        self.check_sign_in(window, cx);
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(delay).await;
@@ -82,26 +84,82 @@ impl Hero {
         cx.notify();
     }
 
+    /// Read again what one `emit` frame says has changed on the Host.
+    pub(super) fn invalidate(
+        &mut self,
+        frame: &Value,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match frame["event"].as_str().unwrap_or_default() {
+            "settings/document-updated" => {
+                if frame["args"][0] == "agent-preset-registry" {
+                    self.load_presets(window, cx);
+                }
+                self.load_settings(window, cx);
+                if frame["args"][0] == "web" {
+                    self.subscription_web_changed(window, cx);
+                }
+            }
+            "web/providers-changed" => self.load_readers(window, cx),
+            "credentials/record-updated"
+            | "credentials/reference-updated"
+            | "llm/adapters-updated"
+            | "llm/models-updated" => self.load_model_names(window, cx),
+            "plugin-manager/changed" => {
+                super::plugin_bridge::plugins_changed();
+                window.refresh();
+                self.load_presets(window, cx);
+                self.load_forge_bundle(window, cx);
+                self.sync_codex_choices(window, cx);
+                self.trigger.forget_catalog();
+            }
+            // The starting Host has looked through every package.
+            "plugin-index/ready" => super::plugin_bridge::look_again(),
+            "commands/change" | "agent-preset/selected" => self.trigger.forget_catalog(),
+            event if super::cordis_panel::REFRESH_EVENTS.contains(&event) => {
+                super::cordis_panel::refresh(&cx.to_async());
+            }
+            _ => {}
+        }
+    }
+
     /// The Host answered `ready`: confirm recovery briefly.
     pub(super) fn mux_ready(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let recovering = matches!(self.link, Link::Connecting | Link::Disconnected);
         self.link_attempt = 0;
+        self.signed_out = false;
         if !recovering {
             return;
         }
         self.forward_page_event(&json!({ "event": "connection/reset" }), cx);
+        // A Host that started again may have other plugins.
+        super::plugin_bridge::look_again();
+        // The streams of the job list and of computer use's applications ended
+        // with the link; the next sync opens them.
+        self.jobs = None;
+        self.computer_apps = None;
+        if let Some(session) = self.turn.session.clone() {
+            self.follow_session(session, window, cx);
+        }
+        // Chats that ended, came or went while the link was down.
+        self.refresh_sessions(window, cx);
+        self.follow_speech_again(window, cx);
+        self.follow_trajectory_again(window, cx);
+        self.follow_files_again(window, cx);
         self.link_gen += 1;
         let generation = self.link_gen;
-        let hold = (CONNECTING_MIN_MS - (js_sys::Date::now() - self.link_shown_at)).max(0.0);
+        let hold = (CONNECTING_MIN_MS - (crate::platform::date_now() - self.link_shown_at)).max(0.0);
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor()
                 .timer(Duration::from_millis(hold as u64))
                 .await;
-            let shown = this.update(cx, |this, cx| {
+            let shown = this.update_in(cx, |this, window, cx| {
                 if this.link_gen != generation {
                     return false;
                 }
                 this.link = Link::Recovered;
+                this.sync_composer(window, cx);
                 cx.notify();
                 true
             });
@@ -156,12 +214,14 @@ impl Hero {
             Link::Connecting => (
                 p.alias_state_warn_tertiary,
                 p.alias_state_warn_label,
-                ongoing_spinner(
+                super::live_mark::live_mark(
+                    "connection",
+                    "wifi-outline",
+                    true,
                     14.0,
                     p.alias_state_warn_label.into(),
-                    super::motion::reduced(),
-                    "connection-dot",
-                ),
+                )
+                .into_any_element(),
                 cx.t("settings", "connection.connecting"),
                 "connection-restart",
             ),

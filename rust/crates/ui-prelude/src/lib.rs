@@ -15,8 +15,12 @@ pub mod generated {
 }
 
 pub mod assets;
+pub mod caret;
 pub mod components;
 pub mod composer;
+pub mod edge_fade;
+pub mod hint;
+pub mod hover_fade;
 pub mod icons;
 pub mod layout;
 pub mod locale;
@@ -25,10 +29,16 @@ pub mod metrics;
 pub mod navigation;
 pub mod panel;
 pub mod scroll;
+pub mod scrollbar;
+pub mod menu_style;
+pub mod morph;
+pub mod surface;
 pub mod theme;
+pub mod touch;
 pub mod window;
 pub mod workspace_layout;
 
+pub use dsh_client_ui_core::spring;
 pub use dsh_prelude::*;
 pub use gpui;
 pub use gpui::{div, prelude::*, px, rgb, size};
@@ -42,6 +52,7 @@ pub use theme::{ActiveTheme, Appearance, Elevation, Palette, Platform, Theme, Th
 /// Install every foundation global (theme, locale catalog, input modality) and
 /// the embedded brand fonts. Call once inside `Application::run`.
 pub fn init(cx: &mut gpui::App, system: Appearance, locale: Locale) {
+    dsh_client_ui_core::spring::follow_clock(gpui::frame_now);
     // The initial typography resolution performs installed-family matching, so
     // the embedded Montserrat faces must enter the text system first.
     if let Err(error) = assets::register_brand_fonts(cx) {

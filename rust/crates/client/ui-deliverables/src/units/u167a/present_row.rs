@@ -2,7 +2,7 @@
 //! durable output, and inspect action.
 
 use std::rc::Rc;
-use std::time::Instant;
+use dsh_ui_prelude::gpui::Instant;
 
 use crate::units::u167a::foundation::{
     ActiveTheme, Locale,

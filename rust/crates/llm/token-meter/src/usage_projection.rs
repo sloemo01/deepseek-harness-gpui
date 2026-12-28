@@ -15,8 +15,9 @@
 //!   backwards, only raw `chunk` records count — packed records are skipped).
 //! - Samples are keyed by `(turn, step)`: a second sample for the same slot
 //!   REPLACES the first in the running totals rather than adding to them.
-//! - `llm/retry-started` closes the replacement slot for its `(turn, step)`,
-//!   so the retried attempt's sample adds to the total instead of replacing.
+//! - `llm/retry-started`, or an `assistant/attempt` whose stream reached its
+//!   `finish` chunk, closes the replacement slot for its `(turn, step)`, so the
+//!   step's next attempt adds to the total instead of replacing.
 //! - A replacement carrying byte-identical buckets is a no-op (the TypeScript
 //!   `bucketsEqual` early return).
 //!
@@ -283,6 +284,16 @@ pub fn usage_of(event: &TokenMeterEvent) -> Option<TokenUsageBuckets> {
     last_usage_chunk(event.data.get("stream")?).and_then(buckets_from_usage)
 }
 
+/// Whether the attempt's stream reached its `finish` chunk.
+fn finished(event: &TokenMeterEvent) -> bool {
+    let records = event.data.get("stream").and_then(Value::as_array);
+    records.is_some_and(|records| {
+        records.iter().rev().any(|record| {
+            record["type"] == "chunk" && record["chunk"]["type"] == "finish"
+        })
+    })
+}
+
 fn read_last(state: &Value) -> Option<(u64, u64, TokenUsageBuckets)> {
     let last = state.get("last")?;
     if last.is_null() {
@@ -385,12 +396,19 @@ impl TokenUsageProjectionUnit {
             }
             _ => None,
         };
+        let last = match event.kind == "assistant/attempt" && finished(event) {
+            true => None,
+            false => Some((turn, step, buckets)),
+        };
         if previous == Some(buckets) {
-            return state.clone();
+            return match last {
+                None => write_state(totals, None),
+                Some(_) => state.clone(),
+            };
         }
         write_state(
             TokenUsageBuckets::add_replacing_totals(totals, previous, buckets),
-            Some((turn, step, buckets)),
+            last,
         )
     }
 
@@ -455,6 +473,19 @@ mod tests {
 
     fn totals_of(state: &Value) -> TokenUsageBuckets {
         TokenUsageBuckets::from_json(state.get("totals").unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_finished_attempt_and_the_reply_after_it_are_both_counted() {
+        let unit = TokenUsageProjectionUnit::new();
+        let mut stream = stream_usage(10, 2);
+        let cut = json!({ "type": "chunk", "chunk": { "type": "finish", "reason": { "kind": "max-tokens" } } });
+        stream.as_array_mut().unwrap().push(cut);
+        let attempt = event(1, "assistant/attempt", json!({ "turn": 1, "step": 1, "stream": stream }));
+        let state = unit.apply(&unit.initial_state(), &attempt);
+        let reply = event(2, "assistant/message", json!({ "turn": 1, "step": 1, "usage": usage(4, 5) }));
+        let totals = totals_of(&unit.apply(&state, &reply));
+        assert_eq!((totals.uncached_input_tokens, totals.output_tokens), (14, 7));
     }
 
     #[test]

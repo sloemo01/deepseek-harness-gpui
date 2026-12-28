@@ -175,6 +175,7 @@ mod tests {
             width: 1,
             height: 1,
             name: None,
+            coordinate_space: None,
             original_dimensions: None,
         }
     }

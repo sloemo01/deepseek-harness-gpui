@@ -102,7 +102,7 @@ pub fn message_with(locale: &str, key: &str, args: &[(&str, &str)]) -> String {
 }
 
 pub fn is_built_in_preset(row: &BrowserAgentPresetRow) -> bool {
-    row.name.is_none() && matches!(row.id.as_str(), "standard" | "ptc" | "minimal" | "cordis")
+    row.name.is_none() && built_in_keys(&row.id).is_some()
 }
 
 pub fn requires_coding_tools(row: &BrowserAgentPresetRow) -> bool {
@@ -112,6 +112,7 @@ pub fn requires_coding_tools(row: &BrowserAgentPresetRow) -> bool {
 fn built_in_keys(id: &str) -> Option<(&'static str, &'static str)> {
     match id {
         "standard" => Some(("presetStandardName", "presetStandardDescription")),
+        "chat" => Some(("presetChatName", "presetChatDescription")),
         "ptc" => Some(("presetPtcName", "presetPtcDescription")),
         "minimal" => Some(("presetMinimalName", "presetMinimalDescription")),
         "cordis" => Some(("presetCordisName", "presetCordisDescription")),
@@ -177,6 +178,12 @@ pub fn guide_keys(
             "guideStandardIntro",
             "guideStandardExplanation",
             "guideStandardUsage",
+        )),
+        "chat" => Some((
+            "presetChatName",
+            "guideChatIntro",
+            "guideChatExplanation",
+            "guideChatUsage",
         )),
         "ptc" => Some((
             "presetPtcName",
@@ -245,6 +252,7 @@ mod tests {
     fn filters_coding_tool_presets_and_broken_menu_rows() {
         let rows = vec![
             row("standard", None, None),
+            row("chat", None, None),
             row("ptc", None, None),
             row("minimal", None, None),
             row("mine", Some("Mine"), Some("bad")),
@@ -254,17 +262,17 @@ mod tests {
                 .iter()
                 .map(|row| row.id.as_str())
                 .collect::<Vec<_>>(),
-            ["standard"]
+            ["standard", "chat"]
         );
         assert_eq!(
             selectable_menu_rows(&rows, true)
                 .iter()
                 .map(|row| row.id.as_str())
                 .collect::<Vec<_>>(),
-            ["standard", "ptc", "minimal"]
+            ["standard", "chat", "ptc", "minimal"]
         );
         let (built_in, custom) = section_rows(&rows, true);
-        assert_eq!(built_in.len(), 3);
+        assert_eq!(built_in.len(), 4);
         assert_eq!(custom.len(), 1);
     }
 

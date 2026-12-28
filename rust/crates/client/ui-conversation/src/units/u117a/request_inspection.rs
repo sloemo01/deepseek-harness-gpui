@@ -52,6 +52,72 @@ pub struct SystemPromptNode {
     pub step: u32,
     pub text: String,
     pub update: bool,
+    /// The prompt was rewritten in place instead of extended by a new message.
+    #[serde(default)]
+    pub rebuilt: bool,
+    /// Instructions in force per source after this node; absent without section metadata.
+    #[serde(default)]
+    pub sections: Option<Vec<EffectiveSystemSection>>,
+    /// What an in-history update did to each source it names.
+    #[serde(default)]
+    pub message: Option<SystemMessageSections>,
+}
+
+/// Instructions one source currently contributes to the system prompt.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EffectiveSystemSection {
+    pub name: String,
+    /// Prompt order; name order breaks ties.
+    pub order: f64,
+    /// Empty when the source withdrew its guidance but stays registered.
+    pub text: String,
+}
+
+/// What a system message did to one source, against the instructions in force before it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SystemSectionChangeKind {
+    Added,
+    Updated,
+    Cleared,
+    Reordered,
+    Removed,
+    Unchanged,
+}
+
+impl SystemSectionChangeKind {
+    /// Last part of the locale keys that name the change.
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Added => "added",
+            Self::Updated => "updated",
+            Self::Cleared => "cleared",
+            Self::Reordered => "reordered",
+            Self::Removed => "removed",
+            Self::Unchanged => "unchanged",
+        }
+    }
+}
+
+/// One source's part of a single system message.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SystemSectionChange {
+    pub name: String,
+    pub change: SystemSectionChangeKind,
+    /// Empty for a cleared or removed source.
+    pub text: String,
+    /// Replacement or retirement notices the message associates with the source.
+    pub notices: Vec<String>,
+}
+
+/// One system message split by source, in the order the model read its blocks.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SystemMessageSections {
+    pub changes: Vec<SystemSectionChange>,
+    /// Text blocks no source references, such as whole-prompt notices.
+    pub notices: Vec<String>,
+    /// The message replaces every earlier source.
+    pub reset: bool,
 }
 
 /// Durable request/header event fields consumed by inspection.
@@ -280,6 +346,9 @@ mod tests {
             step: 1,
             text: "system".into(),
             update: false,
+            rebuilt: false,
+            sections: None,
+            message: None,
         };
         let inspection = inspect_request_prompt(None, &event("initial", vec![]), Some(&system));
         let change = inspection.change.unwrap();
@@ -298,6 +367,9 @@ mod tests {
             step: 1,
             text: "new".into(),
             update: true,
+            rebuilt: false,
+            sections: None,
+            message: None,
         };
         let inspection =
             inspect_request_prompt(Some(&first), &event("loop", vec![]), Some(&system));

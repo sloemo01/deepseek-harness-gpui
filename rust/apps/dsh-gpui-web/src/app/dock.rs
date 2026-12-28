@@ -1,6 +1,6 @@
 //! The composer context stack above the input card — the oracle `TodoPanel`
-//! (order 0) and `GoalBar` (order 10) — and the `PlanChip` in the composer
-//! plan seat. All three read `session/projections` values.
+//! (order 0), `GoalBar` (order 10) and the queue strip of `queue.rs` (order
+//! 20) — and the `PlanChip` in the composer plan seat. All but the queue read `session/projections` values.
 
 use dsh_client_ui_primitives::units::u131b::controls::{
     StateDotAppearance, StateDotState, state_dot,
@@ -15,6 +15,7 @@ use gpui::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::live_mark::live_mark;
 use super::Hero;
 use super::chat::ProjectionValues;
 use crate::transport;
@@ -87,6 +88,7 @@ pub(super) struct Dock {
     goal_edit: Option<(Entity<ComposerInput>, Subscription)>,
     plan_leaving: bool,
     plan_error: bool,
+    pub(super) queue: super::queue::QueueDock,
 }
 
 /// The visible goal: present and not complete.
@@ -100,6 +102,14 @@ fn visible_goal(values: &ProjectionValues) -> Option<&GoalSnapshot> {
 
 impl Hero {
     /// Composer context stack entries above the input card.
+    /// The width of the cards stacked over the composer: the todo list, the
+    /// goal, queued messages and Live View.
+    pub(super) fn dock_column(&self, window: &Window) -> f32 {
+        let width = self.column_width(window);
+        let max = cm::card_max_width(width) - 4.0 * DOCK_INSET;
+        (width - 2.0 * super::composer::seat_side() - 4.0 * DOCK_INSET).min(max)
+    }
+
     pub(super) fn composer_dock(
         &self,
         window: &Window,
@@ -111,24 +121,77 @@ impl Hero {
         crate::diagnostics::set_card_count("todoRows", todos.len());
         crate::diagnostics::set_card_count("goalBar", usize::from(goal.is_some()));
         crate::diagnostics::set_goal_toggle(None);
-        if todos.is_empty() && goal.is_none() {
+        let mut queued = self.queued_rows();
+        queued.extend(self.sending_rows(&queued));
+        crate::diagnostics::set_card_count("queueRows", queued.len());
+        let plugin = super::plugin_bridge::has_slot("conversation.input.dock");
+        let column = self.dock_column(window);
+        // Oracle `TaskDock` (order 20), drawn before the queue strip that tucks under the input.
+        let timeline = self.timeline_dock(column, window, cx);
+        let worktree = self.worktree_card(column, cx);
+        if todos.is_empty() && goal.is_none() && queued.is_empty() && !plugin && timeline.is_none() && worktree.is_none() {
             return None;
         }
-        let width = super::column_width(window);
-        let max = cm::card_max_width(width) - 4.0 * DOCK_INSET;
-        let column = (width - 2.0 * cm::SIDE_CLEARANCE - 4.0 * DOCK_INSET).min(max);
+        // The page measures a dock entry on an unconstrained copy, so the seat
+        // need not reserve room first. Until it measures something, the seat
+        // floats outside the stack: a plugin that registers here but draws
+        // nothing (GenUI) must not move the composer when its page loads.
+        let plugin_height = plugin
+            .then(|| super::plugin_bridge::measure(super::composer::COMPOSER_DOCK))
+            .flatten()
+            .map_or(0.0, |(_, height)| height);
+        let plugin_drawn = plugin_height >= 1.0;
+        // Third-party entries follow the order-0 todo panel; their owner is the
+        // original's `InputZone` facts the native composer holds.
+        let plugin = plugin.then(|| {
+            let id = super::composer::COMPOSER_DOCK;
+            let owner = json!({
+                "session": { "sessionId": self.turn.session },
+                "input": {
+                    "draft": self.turn.draft,
+                    "draftRev": self.turn.draft_revision,
+                    "attachmentIds": [],
+                    "phase": "plain",
+                    "occurrences": [],
+                    "queue": [],
+                },
+            });
+            let seat = div().w(px(column)).child(super::plugin_bridge::surface(
+                id.to_owned(),
+                json!({ "kind": "slot", "slot": "conversation.input.dock", "owner": owner }).to_string(),
+            ));
+            if plugin_drawn {
+                seat.h(px(plugin_height))
+            } else {
+                // Out of flow, centred like the stack's other entries.
+                seat.absolute().top_0().left_1_2().ml(px(-column / 2.0)).h(px(1.0))
+            }
+        });
+        if todos.is_empty() && goal.is_none() && queued.is_empty() && !plugin_drawn && timeline.is_none() && worktree.is_none() {
+            return plugin.map(|seat| div().relative().w_full().child(seat).into_any_element());
+        }
+        let (drawn, floating) = if plugin_drawn { (plugin, None) } else { (None, plugin) };
         Some(
             div()
+                .relative()
                 .flex()
                 .flex_col()
                 .items_center()
                 .gap(px(STACK_GAP))
-                .mb(px(STACK_GAP))
+                // The queue strip tucks under the input card.
+                .mb(px(if queued.is_empty() { STACK_GAP } else { -3.0 }))
+                .children(floating)
                 .when(!todos.is_empty(), |stack| {
                     stack.child(self.todo_panel(&todos, column, cx))
                 })
+                .children(drawn)
+                .children(worktree)
                 .when_some(goal, |stack, goal| {
                     stack.child(self.goal_bar(&goal, column, cx))
+                })
+                .children(timeline)
+                .when(!queued.is_empty(), |stack| {
+                    stack.child(self.queue_dock(queued, column, window, cx))
                 })
                 .into_any_element(),
         )
@@ -139,6 +202,8 @@ impl Hero {
         let p = theme.palette;
         let shadow = theme.elevation_panel(p.alias_border_l1);
         let open = self.dock.todos_open;
+        let working = self.turn.running()
+            && todos.iter().any(|item| item.status == TodoStatus::InProgress);
         let count = |status| todos.iter().filter(|item| item.status == status).count();
         let progress = [
             (count(TodoStatus::Completed), "todo.progress.done", "done"),
@@ -197,7 +262,13 @@ impl Hero {
                                     .justify_center()
                                     .size(px(16.0))
                                     .text_color(p.alias_label_tertiary)
-                                    .child(icon("checklist-outline").size(16.0)),
+                                    .child(live_mark(
+                                        "todo-header",
+                                        "checklist-outline",
+                                        working,
+                                        16.0,
+                                        p.alias_label_tertiary.into(),
+                                    )),
                             )
                             .child(
                                 div()
@@ -218,12 +289,7 @@ impl Hero {
                             )
                             .child(
                                 div().flex_none().text_color(p.alias_label_tertiary).child(
-                                    icon(if open {
-                                        "chevron-down-outline"
-                                    } else {
-                                        "chevron-up-outline"
-                                    })
-                                    .size(16.0),
+                                    super::motion::turning_chevron("dock-progress", !open, 180, 16.0, p.alias_label_tertiary),
                                 ),
                             ),
                     )
@@ -264,7 +330,7 @@ impl Hero {
                                                     },
                                                     None,
                                                     StateDotAppearance::Dot,
-                                                    true,
+                                                    super::motion::reduced(),
                                                     ("todo-dot", ix),
                                                     cx,
                                                 )),
@@ -378,9 +444,16 @@ impl Hero {
                     .flex()
                     .flex_none()
                     .text_color(p.alias_label_tertiary)
-                    .child(icon("goal-outline").size(14.0)),
+                    .child(live_mark(
+                        "goal-bar",
+                        "goal-outline",
+                        !resume && self.turn.running(),
+                        14.0,
+                        p.alias_label_tertiary.into(),
+                    )),
             )
-            .child(
+            // The moving mark says "active" where the words would leave the goal no room.
+            .when(resume || !(dsh_ui_prelude::touch::is() && width < 360.0), |bar| bar.child(
                 div()
                     .flex_none()
                     .text_size(px(13.0))
@@ -388,7 +461,7 @@ impl Hero {
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(p.alias_label_primary)
                     .child(phase_label.clone()),
-            )
+            ))
             .child(
                 truncated(goal.objective.clone())
                     .flex_1()
@@ -407,7 +480,7 @@ impl Hero {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(8.0))
+                    .gap(px(dsh_ui_prelude::touch::gap(8.0)))
                     .flex_none()
                     .child(goal_button("goal-edit", "edit-outline", pending, cx).when(
                         !pending,
@@ -686,7 +759,11 @@ pub(super) fn plan_chip(
                     div()
                         .absolute()
                         .inset_0()
+                        // A finger always sees the mark that ends the mode.
                         .when(!disabled, |glyph| {
+                            if dsh_ui_prelude::touch::is() {
+                                return glyph.invisible();
+                            }
                             glyph.group_hover("plan-chip", |style| style.invisible())
                         })
                         .child(icon("plan-outline").size(14.0)),
@@ -696,8 +773,9 @@ pub(super) fn plan_chip(
                         div()
                             .absolute()
                             .inset_0()
-                            .invisible()
-                            .group_hover("plan-chip", |style| style.visible())
+                            .when(!dsh_ui_prelude::touch::is(), |mark| {
+                                mark.invisible().group_hover("plan-chip", |style| style.visible())
+                            })
                             .child(icon("close-circle-fill").size(14.0)),
                     )
                 }),
@@ -748,6 +826,7 @@ fn goal_button(
         .items_center()
         .justify_center()
         .size(px(28.0))
+        .hit_slop(px(dsh_ui_prelude::touch::pick(0.0, 6.0)), dsh_ui_prelude::touch::slop(28.0))
         .rounded_full()
         .text_color(p.alias_label_tertiary)
         .map(|button| {

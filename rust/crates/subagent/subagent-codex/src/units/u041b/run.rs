@@ -3,8 +3,8 @@ use super::types::{
     SubprocessOutcome, limit_subagent_diagnostic, normalize_subagent_diagnostic,
 };
 use super::wire::{
-    AsyncInput, AsyncOutput, CodexAppServerWire, CodexPermissionMode, WireCategory, WireError,
-    WireStage,
+    AsyncInput, AsyncOutput, CodexAppServerWire, CodexPermissionMode, CodexSession, WireCategory,
+    WireError, WireStage,
 };
 use async_trait::async_trait;
 use futures::FutureExt;
@@ -252,15 +252,15 @@ pub fn resolve_codex_package_bin() -> Result<PathBuf, String> {
 /// Fixed package-local app-server command, independent of the host `PATH`.
 /// `DSH_NODE_EXECUTABLE` is the native packaging seam for the value that was
 /// `process.execPath` in the TypeScript host; otherwise PATH lookup is used.
-pub fn codex_app_server_argv() -> Vec<String> {
+pub fn codex_app_server_argv() -> Result<Vec<String>, String> {
     let node = std::env::var("DSH_NODE_EXECUTABLE").unwrap_or_else(|_| "node".into());
-    let wrapper = resolve_codex_package_bin().unwrap_or_else(|error| panic!("{error}"));
-    vec![
+    let wrapper = resolve_codex_package_bin()?;
+    Ok(vec![
         node,
         wrapper.to_string_lossy().into_owned(),
         "app-server".into(),
         "--stdio".into(),
-    ]
+    ])
 }
 
 /// Validate and preserve the one-shot task before crossing the process boundary.
@@ -336,9 +336,12 @@ pub type CodexErrorSink = Arc<dyn Fn(CodexRunFailure, SubagentStopReason) + Send
 
 /// Fully resolved inputs for one Codex app-server run.
 pub struct CodexRunSpec {
+    pub argv: Vec<String>,
     pub cwd: String,
     pub model: Option<String>,
     pub permission_mode: CodexPermissionMode,
+    /// Sign-in and thread policy the host owns; without it the child uses its own.
+    pub session: Option<CodexSession>,
     pub env: BTreeMap<String, String>,
     pub dispose_grace_ms: f64,
     pub spawn: CodexSpawnCallback,
@@ -452,9 +455,28 @@ pub async fn dispose_codex_child(
     Ok(())
 }
 
+const STDERR_TAIL: usize = 4_000;
+
+/// The last "Error:" line Codex printed while starting, so a failed start says why.
+pub fn start_failure_reason(stderr: &str) -> Option<String> {
+    let is_error = |line: &&str| {
+        let word = line.get(..5).is_some_and(|word| word.eq_ignore_ascii_case("error"));
+        word && !line[5..].starts_with(|next: char| next.is_alphanumeric() || next == '_')
+    };
+    let lines = || stderr.lines().map(str::trim).filter(|line| !line.is_empty());
+    let line = lines().rfind(is_error).or_else(|| lines().next_back())?;
+    let reason = match line.get(..6) {
+        Some(label) if label.eq_ignore_ascii_case("error:") => line[6..].trim_start(),
+        _ => line,
+    };
+    Some(reason.chars().take(300).collect())
+}
+
+/// Pass the child's stderr on to the Host's, or keep only its end in `tail`.
 fn forward_stderr(
     mut stderr: AsyncInput,
     mut stop: watch::Receiver<bool>,
+    tail: Option<Arc<Mutex<Vec<u8>>>>,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let mut chunk = [0u8; 8192];
@@ -465,6 +487,13 @@ fn forward_stderr(
                     match read {
                         Ok(0) | Err(_) => break,
                         Ok(count) => {
+                            if let Some(tail) = &tail {
+                                let mut tail = tail.lock().expect("stderr tail poisoned");
+                                tail.extend_from_slice(&chunk[..count]);
+                                let excess = tail.len().saturating_sub(STDERR_TAIL);
+                                tail.drain(..excess);
+                                continue;
+                            }
                             // Stderr is an observation sink, never a failure authority.
                             let _ = tokio::io::stderr().write_all(&chunk[..count]).await;
                         }
@@ -736,9 +765,9 @@ pub async fn start_codex_run(
         ));
     }
 
-    let argv = codex_app_server_argv();
+    let owned = spec.session.is_some();
     let child = match (spec.spawn)(CodexSpawnSpec {
-        argv,
+        argv: spec.argv.clone(),
         cwd: spec.cwd.clone(),
         stdio: CodexStdioSpec::default(),
         grace_ms: spec.dispose_grace_ms,
@@ -763,10 +792,16 @@ pub async fn start_codex_run(
         child.stdin,
         spec.permission_mode,
         spec.model.clone(),
+        spec.session.clone(),
     ));
     let control = child.control;
     let (stderr_stop_sender, stderr_stop_receiver) = watch::channel(false);
-    let _stderr_forwarder = forward_stderr(child.stderr, stderr_stop_receiver);
+    let stderr_tail = Arc::new(Mutex::new(Vec::new()));
+    let _stderr_forwarder = forward_stderr(
+        child.stderr,
+        stderr_stop_receiver,
+        owned.then(|| stderr_tail.clone()),
+    );
     let stderr_stop_sender = Arc::new(stderr_stop_sender);
 
     let dispose_process = {
@@ -829,6 +864,14 @@ pub async fn start_codex_run(
             // Node reports stdout EOF before the child close that owns its outcome.
             tokio::task::yield_now().await;
         }
+        let mut message = cause.message();
+        if owned && startup_stage == CodexFailureStage::Initialize && !cancelled_before_cleanup {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            let printed = stderr_tail.lock().expect("stderr tail poisoned").clone();
+            if let Some(reason) = start_failure_reason(&String::from_utf8_lossy(&printed)) {
+                message = format!("Codex subtask could not start: {reason}");
+            }
+        }
         let failure = CodexRunFailure::with_cause(
             CodexFailureFacts {
                 stage: startup_stage,
@@ -840,7 +883,7 @@ pub async fn start_codex_run(
                         .and_then(|terminal| terminal.facts.outcome)
                 }),
             },
-            cause.message(),
+            message,
         );
         if let Err(cleanup) = (dispose_process.as_ref())().await {
             return Err(CodexStartError::Aggregate {
@@ -939,7 +982,8 @@ pub async fn start_codex_run(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use serde_json::{Value, json};
+    use tokio::io::DuplexStream;
 
     #[test]
     fn text_task_preserves_blocks_and_rejects_exactly() {
@@ -1109,6 +1153,187 @@ mod tests {
         });
     }
 
+    #[test]
+    fn a_failed_start_names_the_last_error_line() {
+        let reason = |stderr: &str| start_failure_reason(stderr);
+        assert_eq!(
+            reason("WARNING: helper binaries\nError: failed to initialize sqlite state runtime under X\n").as_deref(),
+            Some("failed to initialize sqlite state runtime under X")
+        );
+        assert_eq!(reason(""), None);
+        assert_eq!(reason("plain last line\n").as_deref(), Some("plain last line"));
+        assert_eq!(reason(&format!("Error: {}", "x".repeat(500))).unwrap().len(), 300);
+    }
+
+    struct Account {
+        workspace: Option<&'static str>,
+        asked: Mutex<Vec<(Option<String>, bool)>>,
+    }
+    #[async_trait]
+    impl super::super::wire::CodexAccount for Account {
+        async fn tokens(
+            &self,
+            workspace: Option<&str>,
+            refused: bool,
+        ) -> Option<super::super::wire::CodexTokens> {
+            self.asked.lock().unwrap().push((workspace.map(str::to_owned), refused));
+            let account_id = self.workspace?;
+            (workspace.is_none_or(|id| id == account_id)).then(|| super::super::wire::CodexTokens {
+                access_token: if refused { "new" } else { "old" }.into(),
+                account_id: account_id.into(),
+            })
+        }
+    }
+
+    struct Started {
+        peer: DuplexStream,
+        control: Arc<FakeControl>,
+        specs: Arc<Mutex<Vec<CodexSpawnSpec>>>,
+        run: tokio::task::JoinHandle<Result<SubagentRun, CodexStartError>>,
+        _parent: AbortController,
+    }
+    fn start_owned(account: Arc<Account>, stderr: &'static str) -> Started {
+        let (peer, mut child, control) = fake_child();
+        child.stderr = Box::new(std::io::Cursor::new(stderr));
+        let (child, specs) = (Mutex::new(Some(child)), Arc::new(Mutex::new(Vec::new())));
+        let seen = specs.clone();
+        let spec = CodexRunSpec {
+            argv: vec!["node".into(), "codex.js".into(), "app-server".into()],
+            session: Some(CodexSession {
+                account,
+                thread: json!({
+                    "model":"gpt-5.6-luna","modelProvider":"openai","approvalPolicy":"never",
+                    "sandbox":"read-only","serviceTier":"priority",
+                    "config":{"features":{"apps":false},"model_reasoning_effort":"high"},
+                })
+                .as_object()
+                .unwrap()
+                .clone(),
+            }),
+            cwd: "/workspace".into(),
+            model: Some("gpt-5.6-luna".into()),
+            permission_mode: super::super::wire::CodexPermissionMode::Never,
+            env: BTreeMap::from([("CODEX_HOME".into(), "/home/native".into())]),
+            dispose_grace_ms: 1.0,
+            spawn: Arc::new(move |spec| {
+                seen.lock().unwrap().push(spec);
+                Ok(child.lock().unwrap().take().unwrap())
+            }),
+            on_error: None,
+        };
+        let parent = AbortController::new();
+        let request = SubagentStartRequest {
+            prompt: vec![ContentBlock::text("task")],
+            signal: parent.signal(),
+        };
+        let run = tokio::spawn(start_codex_run(request, spec));
+        Started { peer, control, specs, run, _parent: parent }
+    }
+    /// Answers `initialize` and returns the sign-in request.
+    async fn sign_in(peer: &mut DuplexStream) -> Value {
+        let initialize = read_frame(peer).await;
+        assert_eq!(initialize["params"]["capabilities"]["experimentalApi"], true);
+        write_frames(peer, &[json!({"id":initialize["id"],"result":{}})]).await;
+        assert_eq!(read_frame(peer).await["method"], "initialized");
+        read_frame(peer).await
+    }
+
+    #[tokio::test]
+    async fn the_host_signs_the_child_in_and_renews_only_the_same_account() {
+        let account = Arc::new(Account { workspace: Some("a"), asked: Mutex::default() });
+        let mut started = start_owned(account.clone(), "");
+        let peer = &mut started.peer;
+        let login = sign_in(peer).await;
+        assert_eq!(login["method"], "account/login/start");
+        assert_eq!(
+            login["params"],
+            json!({"type":"chatgptAuthTokens","accessToken":"old","chatgptAccountId":"a"})
+        );
+        write_frames(peer, &[json!({"id":login["id"],"result":{}})]).await;
+        let thread = read_frame(peer).await;
+        assert_eq!(
+            thread["params"],
+            json!({
+                "cwd":"/workspace","ephemeral":true,"model":"gpt-5.6-luna","modelProvider":"openai",
+                "approvalPolicy":"never","sandbox":"read-only","serviceTier":"priority",
+                "config":{"features":{"apps":false},"model_reasoning_effort":"high"},
+            })
+        );
+        write_frames(peer, &[json!({"id":thread["id"],"result":{
+            "model":"gpt-5.6-luna","reasoningEffort":"high","thread":{"id":"t","ephemeral":true},
+        }})])
+        .await;
+        let run = started.run.await.unwrap().expect("published");
+        let turn = read_frame(peer).await;
+        for (workspace, answer) in [
+            (json!("a"), json!({"result":{"accessToken":"new","chatgptAccountId":"a"}})),
+            (json!("b"), json!({"error":{"code":-32603,"message":super::super::wire::CODEX_ACCOUNT_ERROR}})),
+        ] {
+            write_frames(peer, &[json!({
+                "id":7,"method":"account/chatgptAuthTokens/refresh",
+                "params":{"reason":"unauthorized","previousAccountId":workspace},
+            })])
+            .await;
+            let mut reply = read_frame(peer).await;
+            for field in ["id", "jsonrpc"] {
+                reply.as_object_mut().unwrap().remove(field);
+            }
+            assert_eq!(reply, answer);
+        }
+        assert_eq!(
+            *account.asked.lock().unwrap(),
+            [(None, false), (Some("a".into()), true), (Some("b".into()), true)]
+        );
+        // A refused renewal is the server's to report; the run itself goes on.
+        write_frames(peer, &[
+            json!({"id":turn["id"],"result":{"turn":{"id":"turn-1"}}}),
+            json!({"method":"item/completed","params":{"threadId":"t","turnId":"turn-1","item":{"type":"agentMessage","text":"done","phase":"final_answer"}}}),
+            json!({"method":"turn/completed","params":{"threadId":"t","turn":{"id":"turn-1","status":"completed","error":null}}}),
+        ])
+        .await;
+        assert_eq!(run.result.clone().await.output, vec![ContentBlock::text("done")]);
+        let specs = format!("{:?}", started.specs.lock().unwrap());
+        assert!(!specs.contains("old") && !specs.contains("new"), "{specs}");
+    }
+
+    #[tokio::test]
+    async fn a_child_that_ignores_the_choice_or_cannot_sign_in_never_gets_the_task() {
+        let cause = |error: CodexStartError| match error {
+            CodexStartError::Run(failure) => failure.cause.unwrap(),
+            other => panic!("{other}"),
+        };
+        for (answer, expected) in [
+            (json!({"model":"other","reasoningEffort":"high"}), "Codex did not apply the selected subtask model"),
+            (json!({"model":"gpt-5.6-luna","reasoningEffort":"low"}), "Codex did not apply the selected subtask reasoning effort"),
+        ] {
+            let account = Arc::new(Account { workspace: Some("a"), asked: Mutex::default() });
+            let mut started = start_owned(account, "");
+            let login = sign_in(&mut started.peer).await;
+            write_frames(&mut started.peer, &[json!({"id":login["id"],"result":{}})]).await;
+            let thread = read_frame(&mut started.peer).await;
+            let mut result = answer;
+            result["thread"] = json!({"id":"t","ephemeral":true});
+            write_frames(&mut started.peer, &[json!({"id":thread["id"],"result":result})]).await;
+            assert_eq!(cause(started.run.await.unwrap().err().unwrap()), expected);
+            assert_eq!(started.control.terminate_count.load(Ordering::SeqCst), 1);
+        }
+        // Signed out: nothing is sent to the server.
+        let account = Arc::new(Account { workspace: None, asked: Mutex::default() });
+        let mut started = start_owned(account, "");
+        let initialize = read_frame(&mut started.peer).await;
+        write_frames(&mut started.peer, &[json!({"id":initialize["id"],"result":{}})]).await;
+        assert_eq!(cause(started.run.await.unwrap().err().unwrap()), super::super::wire::CODEX_ACCOUNT_ERROR);
+        assert_eq!(read_frame(&mut started.peer).await["method"], "initialized");
+        // A child that stops at once says why.
+        let account = Arc::new(Account { workspace: Some("a"), asked: Mutex::default() });
+        let started = start_owned(account, "Error: failed to initialize sqlite state runtime\n");
+        drop(started.peer);
+        assert_eq!(
+            cause(started.run.await.unwrap().err().unwrap()),
+            "Codex subtask could not start: failed to initialize sqlite state runtime"
+        );
+    }
+
     #[tokio::test]
     async fn spawns_publishes_completes_and_disposes_once() {
         install_fake_codex_package();
@@ -1133,6 +1358,8 @@ mod tests {
             signal: controller.signal(),
         };
         let spec = CodexRunSpec {
+            argv: codex_app_server_argv().unwrap(),
+            session: None,
             cwd: "/workspace".into(),
             model: Some("codex-test-model".into()),
             permission_mode: super::super::wire::CodexPermissionMode::Never,

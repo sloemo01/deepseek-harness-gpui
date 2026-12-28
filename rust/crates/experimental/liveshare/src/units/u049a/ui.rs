@@ -9,6 +9,7 @@ use dsh_ui_prelude::{
     icon, px,
 };
 
+use crate::units::u061b::{OwnerShares, ReconnectState, reconnect_row, reconnect_visible};
 use crate::units::u049d::{
     OwnerShareView, ShareCapabilityGroup, ViewerPluginAccess, ViewerSessionMode,
 };
@@ -72,6 +73,9 @@ pub struct ShareDialogView {
     pub relay_saved: Option<String>,
     pub created_link: Option<String>,
     pub shares: Vec<OwnerShareView>,
+    pub owner: Option<std::sync::Arc<dyn OwnerShares>>,
+    pub reconnects: std::collections::HashMap<String, ReconnectState>,
+    expiry_wakeup: Option<gpui::Task<()>>,
     pub offered: Vec<ShareCapabilityGroup>,
     pub capability_selection: Vec<CapabilitySelection>,
     pub copied: bool,
@@ -99,6 +103,9 @@ impl ShareDialogView {
             relay_saved: None,
             created_link: None,
             shares: Vec::new(),
+            owner: None,
+            reconnects: Default::default(),
+            expiry_wakeup: None,
             offered: Vec::new(),
             capability_selection: Vec::new(),
             copied: false,
@@ -496,6 +503,46 @@ impl ShareDialogView {
         )
     }
 
+    /// Repaint when the first still-eligible row expires, even if the list is idle.
+    pub(crate) fn schedule_expiry(&mut self, cx: &mut Context<Self>) {
+        let now = chrono::Utc::now().timestamp_millis();
+        let next = self.shares.iter().filter(|row| !row.online)
+            .filter_map(|row| chrono::DateTime::parse_from_rfc3339(row.expires_at.as_deref()?).ok())
+            .map(|date| date.timestamp_millis()).filter(|deadline| *deadline > now).min();
+        self.expiry_wakeup = next.map(|deadline| {
+            let delay = std::time::Duration::from_millis((deadline - now).min(i32::MAX as i64) as u64);
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(delay).await;
+                let _ = this.update(cx, |view, cx| {
+                    view.schedule_expiry(cx);
+                    cx.notify();
+                });
+            })
+        });
+    }
+
+    fn reconnect(&mut self, id: String, cx: &mut Context<Self>) {
+        let Some(owner) = self.owner.clone() else { return };
+        let Some(row) = self.shares.iter().find(|row| row.share_id == id) else { return };
+        let state = self.reconnects.get(&id).copied();
+        if state == Some(ReconnectState::Busy) || !reconnect_visible(row.online, row.expires_at.as_deref(), state, chrono::Utc::now().timestamp_millis()) { return; }
+        let created = row.created_at.clone();
+        self.reconnects.insert(id.clone(), ReconnectState::Busy);
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let outcome = reconnect_row(&*owner, &id).await;
+            let _ = this.update(cx, |this, cx| {
+                if !this.owner.as_ref().is_some_and(|current| std::sync::Arc::ptr_eq(current, &owner))
+                    || !this.shares.iter().any(|row| row.share_id == id && row.created_at == created)
+                    || this.reconnects.get(&id) != Some(&ReconnectState::Busy) { return; }
+                let refreshed = outcome.apply(&id, &mut this.shares, &mut this.reconnects);
+                this.error = if refreshed { String::new() } else { this.text("manage.unavailable") };
+                this.schedule_expiry(cx);
+                cx.notify();
+            });
+        }).detach();
+    }
+
     fn render_manage_list(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = cx.theme().palette;
         let view_entity = cx.entity();
@@ -515,9 +562,14 @@ impl ShareDialogView {
                     .child(self.text("manage.empty")),
             );
         } else {
-            for share in &self.shares {
+            for (index, share) in self.shares.iter().enumerate() {
+                let state = self.reconnects.get(&share.share_id).copied();
+                let busy = state == Some(ReconnectState::Busy);
+                let show = self.owner.is_some() && reconnect_visible(share.online, share.expires_at.as_deref(), state, chrono::Utc::now().timestamp_millis());
                 let status = if share.online {
                     self.text("dialog.share.online")
+                } else if share.reconnect_stopped {
+                    self.text("manage.reconnectStopped")
                 } else {
                     self.text("dialog.share.offline")
                 };
@@ -554,11 +606,19 @@ impl ShareDialogView {
                                 )
                                 .child(div().flex_none().text_color(status_color).child(status)),
                         )
-                        .child(
-                            div()
-                                .text_color(p.alias_brand_primary)
-                                .child(share.link.clone()),
-                        )
+                        .child(div().text_color(p.alias_brand_primary).child(share.link.clone()))
+                        .when(show, |row| {
+                            let id = share.share_id.clone();
+                            row.child(div().flex().child(div().id(("liveshare-reconnect", index))
+                                .px(px(8.0)).py(px(4.0)).rounded(px(6.0)).border(px(0.5)).border_color(p.alias_border_l2)
+                                .text_color(if busy { p.alias_label_tertiary } else { p.alias_label_primary })
+                                .when(!busy, |button| button.cursor_pointer())
+                                .on_click(cx.listener(move |view, _, _, cx| view.reconnect(id.clone(), cx)))
+                                .child(self.text(if busy { "manage.reconnecting" } else { "manage.reconnect" }))))
+                        })
+                        .when_some(state.filter(|_| !busy && !share.online), |row, error| {
+                            row.child(div().text_color(p.alias_state_error_primary).child(self.text(error.label())))
+                        })
                         .child(
                             div()
                                 .flex()

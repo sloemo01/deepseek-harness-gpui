@@ -40,6 +40,9 @@ pub struct LlmErrorOptions {
 pub struct LlmError {
     pub failure: LlmFailure,
     pub cause: Option<String>,
+    /// Thrown by an `llm/stream` listener, which ends the call without a
+    /// retry: the worker's key of the error itself.
+    pub thrown: Option<String>,
 }
 
 impl LlmError {
@@ -56,6 +59,7 @@ impl LlmError {
         Self {
             failure,
             cause: None,
+            thrown: None,
         }
     }
 
@@ -104,7 +108,19 @@ impl LlmError {
         Self {
             failure,
             cause: None,
+            thrown: None,
         }
+    }
+
+    /// The error of a worker's answer that has a `failure` in place of a result.
+    pub(super) fn from_worker(answer: &mut serde_json::Value) -> Option<Self> {
+        let failure = answer.get_mut("failure")?.take();
+        let mut error = match serde_json::from_value::<LlmFailure>(failure) {
+            Ok(failure) if !failure.message.is_empty() && !failure.code.is_empty() => Self::with_failure(failure),
+            _ => Self::new("the plugin's model call failed", "UNKNOWN"),
+        };
+        error.thrown = answer["thrown"].as_str().map(str::to_owned);
+        Some(error)
     }
 
     pub fn status(mut self, status: f64) -> Self {

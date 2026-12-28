@@ -1,0 +1,5434 @@
+{
+ "speech": [
+  [
+   "# Title\n\nPlain paragraph.",
+   "Title\nPlain paragraph."
+  ],
+  [
+   "Line one\nline two in the same paragraph.\n\nNext.",
+   "Line one line two in the same paragraph.\nNext."
+  ],
+  [
+   "Hard break  \nafter two spaces.",
+   "Hard break\nafter two spaces."
+  ],
+  [
+   "*em* **strong** ~~del~~ `code` [link](http://x.y) ![img](a.png)",
+   "em strong del code link"
+  ],
+  [
+   "- one\n- two\n  - nested\n1. first\n2. second",
+   "one\ntwo\nnested\nfirst\nsecond"
+  ],
+  [
+   "- [ ] task\n- [x] done",
+   "task\ndone"
+  ],
+  [
+   "> quoted **text**\n> more",
+   "quoted text more"
+  ],
+  [
+   "| a | b |\n|---|---|\n| 1 | 2 |\n\nAfter table.",
+   "After table."
+  ],
+  [
+   "```rust\nfn main() {}\n```\nAfter code.",
+   "After code."
+  ],
+  [
+   "    indented code\n\nAfter indent.",
+   "After indent."
+  ],
+  [
+   "<div>html</div>\n\nAfter html. Inline <b>bold</b> tag.",
+   "After html. Inline bold tag."
+  ],
+  [
+   "Inline math $x^2$ and long $a+b+c+d+e+f+g+h+i+j+k$ end.",
+   "Inline math x^2 and long  end."
+  ],
+  [
+   "Block math:\n\n$$\nE = mc^2\n$$\n\nAfter.",
+   "Block math:\nAfter."
+  ],
+  [
+   "Costs $5 and $10 today.",
+   "Costs $5 and $10 today."
+  ],
+  [
+   "Escaped \\$x\\$ dollars.",
+   "Escaped $x$ dollars."
+  ],
+  [
+   "Code `$x$` keeps dollars.",
+   "Code $x$ keeps dollars."
+  ],
+  [
+   "Footnote[^1].\n\n[^1]: the note.",
+   "Footnote."
+  ],
+  [
+   "Ref [link][r].\n\n[r]: http://example.com",
+   "Ref link."
+  ],
+  [
+   "Auto <http://example.com> link and www.example.com.",
+   "Auto http://example.com link and www.example.com."
+  ],
+  [
+   "中文段落，包含**粗体**和`代码`。\n\n第二段！",
+   "中文段落，包含粗体和代码。\n第二段！"
+  ],
+  [
+   "Unpaired **bold and __under",
+   "Unpaired bold and under"
+  ],
+  [
+   "---\n\nAfter rule.",
+   "After rule."
+  ],
+  [
+   "Mixed 3.14 and a,b, then stop. Next sentence!",
+   "Mixed 3.14 and a,b, then stop. Next sentence!"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "```\nonly code\n```",
+   ""
+  ],
+  [
+   "Emoji 😀 text.",
+   "Emoji 😀 text."
+  ],
+  [
+   "## Heading with `code` and *em*\n\nText under.",
+   "Heading with code and em\nText under."
+  ],
+  [
+   "Line\\\nbreak with backslash.",
+   "Line\nbreak with backslash."
+  ],
+  [
+   "Price \\$5 and $$ empty.",
+   "Price $5 and $$ empty."
+  ],
+  [
+   "Inline $ x $ spaced and $y$2 digit.",
+   "Inline $ x $ spaced and $y$2 digit."
+  ],
+  [
+   "- loose one\n\n- loose two\n\n  second para\n",
+   "loose one\nloose two\nsecond para"
+  ],
+  [
+   "1. item\n   ```\n   code\n   ```\n2. next",
+   "item\nnext"
+  ],
+  [
+   "- item\n  > quote in item\n- after",
+   "item\nquote in item\nafter"
+  ],
+  [
+   "Setext heading\n===\n\nBody.",
+   "Setext heading\nBody."
+  ],
+  [
+   "[![alt](img.png) link text](http://x)",
+   "link text"
+  ],
+  [
+   "| `$a$` | b |\n|---|---|\n| c | d |\n\n$e$ after",
+   "e after"
+  ],
+  [
+   "Multiple[^a] notes[^b].\n\n[^a]: one\n[^b]: two\n\nTail.",
+   "Multiple notes.\nTail."
+  ],
+  [
+   "<details>\n<summary>S</summary>\n\nInside details.\n\n</details>",
+   "Inside details."
+  ],
+  [
+   "Tabs\there and  double  spaces.",
+   "Tabs\there and  double  spaces."
+  ],
+  [
+   "Trailing spaces   \n\nNext para.",
+   "Trailing spaces\nNext para."
+  ],
+  [
+   "***bold italic*** and _under_ score",
+   "bold italic and under score"
+  ],
+  [
+   "snake_case_word and 2*3*4",
+   "snake_case_word and 234"
+  ],
+  [
+   "Line one  \nline two\nline three",
+   "Line one\nline two line three"
+  ],
+  [
+   "> - quoted list\n> - item two",
+   "quoted list\nitem two"
+  ],
+  [
+   "# H1\n## H2\n### H3 ###",
+   "H1\nH2\nH3"
+  ],
+  [
+   "Text with <span>inline</span> and <br/> break.",
+   "Text with inline and  break."
+  ],
+  [
+   "$$a$$ inline block and $$ unclosed",
+   "inline block and $$ unclosed"
+  ],
+  [
+   "Euro €5 and ¥3 and $3.50.",
+   "Euro €5 and ¥3 and $3.50."
+  ],
+  [
+   "- [x] **done** task\n- [ ] `code` task",
+   "done task\ncode task"
+  ],
+  [
+   "A\\*not em\\* and \\_not\\_.",
+   "A*not em* and _not_."
+  ],
+  [
+   "```\nunclosed fence\nstill code",
+   ""
+  ],
+  [
+   "Para\n\n    code after para\n\nEnd.",
+   "Para\nEnd."
+  ],
+  [
+   "1) paren list\n2) second",
+   "paren list\nsecond"
+  ],
+  [
+   "- a\n\n  b\n- c",
+   "a\nb\nc"
+  ],
+  [
+   "Ideo 中文，English mixed；结尾。",
+   "Ideo 中文，English mixed；结尾。"
+  ]
+ ],
+ "estimate": [
+  [
+   "Hello world. This is a test, with clauses; and more! Done?",
+   4360
+  ],
+  [
+   "你好，世界。这是一个测试；还有更多！结束？",
+   4550
+  ],
+  [
+   "No marks here just a very long run of words that keeps going and going without any punctuation at all for more than one hundred characters surely by now",
+   8680
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+   7700
+  ],
+  [
+   "Pi is 3.14, a,b stays. End.",
+   2330
+  ],
+  [
+   "... --- !!!",
+   1800
+  ],
+  [
+   "",
+   0
+  ],
+  [
+   "Short.",
+   650
+  ],
+  [
+   "One.\nTwo.\nThree.\nFour.\nFive.\nSix.\nSeven.\nEight.\nNine.\nTen.",
+   8430
+  ],
+  [
+   "「引用」、列表：一，二。",
+   1950
+  ],
+  [
+   "Sentence number 0 talks about something interesting, then pauses; and finally ends. Sentence number 1 talks about something interesting, then pauses; and finally ends. Sentence number 2 talks about something interesting, then pauses; and finally ends. Sentence number 3 talks about something interesting, then pauses; and finally ends. Sentence number 4 talks about something interesting, then pauses; and finally ends. Sentence number 5 talks about something interesting, then pauses; and finally ends. Sentence number 6 talks about something interesting, then pauses; and finally ends. Sentence number 7 talks about something interesting, then pauses; and finally ends. Sentence number 8 talks about something interesting, then pauses; and finally ends. Sentence number 9 talks about something interesting, then pauses; and finally ends. Sentence number 10 talks about something interesting, then pauses; and finally ends. Sentence number 11 talks about something interesting, then pauses; and finally ends. Sentence number 12 talks about something interesting, then pauses; and finally ends. Sentence number 13 talks about something interesting, then pauses; and finally ends. Sentence number 14 talks about something interesting, then pauses; and finally ends. Sentence number 15 talks about something interesting, then pauses; and finally ends. Sentence number 16 talks about something interesting, then pauses; and finally ends. Sentence number 17 talks about something interesting, then pauses; and finally ends. Sentence number 18 talks about something interesting, then pauses; and finally ends. Sentence number 19 talks about something interesting, then pauses; and finally ends. Sentence number 20 talks about something interesting, then pauses; and finally ends. Sentence number 21 talks about something interesting, then pauses; and finally ends. Sentence number 22 talks about something interesting, then pauses; and finally ends. Sentence number 23 talks about something interesting, then pauses; and finally ends. Sentence number 24 talks about something interesting, then pauses; and finally ends. Sentence number 25 talks about something interesting, then pauses; and finally ends. Sentence number 26 talks about something interesting, then pauses; and finally ends. Sentence number 27 talks about something interesting, then pauses; and finally ends. Sentence number 28 talks about something interesting, then pauses; and finally ends. Sentence number 29 talks about something interesting, then pauses; and finally ends. Sentence number 30 talks about something interesting, then pauses; and finally ends. Sentence number 31 talks about something interesting, then pauses; and finally ends. Sentence number 32 talks about something interesting, then pauses; and finally ends. Sentence number 33 talks about something interesting, then pauses; and finally ends. Sentence number 34 talks about something interesting, then pauses; and finally ends. Sentence number 35 talks about something interesting, then pauses; and finally ends. Sentence number 36 talks about something interesting, then pauses; and finally ends. Sentence number 37 talks about something interesting, then pauses; and finally ends. Sentence number 38 talks about something interesting, then pauses; and finally ends. Sentence number 39 talks about something interesting, then pauses; and finally ends.",
+   234400
+  ],
+  [
+   "这是第0句话，它讲述了一些有趣的事情；然后结束。这是第1句话，它讲述了一些有趣的事情；然后结束。这是第2句话，它讲述了一些有趣的事情；然后结束。这是第3句话，它讲述了一些有趣的事情；然后结束。这是第4句话，它讲述了一些有趣的事情；然后结束。这是第5句话，它讲述了一些有趣的事情；然后结束。这是第6句话，它讲述了一些有趣的事情；然后结束。这是第7句话，它讲述了一些有趣的事情；然后结束。这是第8句话，它讲述了一些有趣的事情；然后结束。这是第9句话，它讲述了一些有趣的事情；然后结束。这是第10句话，它讲述了一些有趣的事情；然后结束。这是第11句话，它讲述了一些有趣的事情；然后结束。这是第12句话，它讲述了一些有趣的事情；然后结束。这是第13句话，它讲述了一些有趣的事情；然后结束。这是第14句话，它讲述了一些有趣的事情；然后结束。这是第15句话，它讲述了一些有趣的事情；然后结束。这是第16句话，它讲述了一些有趣的事情；然后结束。这是第17句话，它讲述了一些有趣的事情；然后结束。这是第18句话，它讲述了一些有趣的事情；然后结束。这是第19句话，它讲述了一些有趣的事情；然后结束。这是第20句话，它讲述了一些有趣的事情；然后结束。这是第21句话，它讲述了一些有趣的事情；然后结束。这是第22句话，它讲述了一些有趣的事情；然后结束。这是第23句话，它讲述了一些有趣的事情；然后结束。这是第24句话，它讲述了一些有趣的事情；然后结束。这是第25句话，它讲述了一些有趣的事情；然后结束。这是第26句话，它讲述了一些有趣的事情；然后结束。这是第27句话，它讲述了一些有趣的事情；然后结束。这是第28句话，它讲述了一些有趣的事情；然后结束。这是第29句话，它讲述了一些有趣的事情；然后结束。这是第30句话，它讲述了一些有趣的事情；然后结束。这是第31句话，它讲述了一些有趣的事情；然后结束。这是第32句话，它讲述了一些有趣的事情；然后结束。这是第33句话，它讲述了一些有趣的事情；然后结束。这是第34句话，它讲述了一些有趣的事情；然后结束。这是第35句话，它讲述了一些有趣的事情；然后结束。这是第36句话，它讲述了一些有趣的事情；然后结束。这是第37句话，它讲述了一些有趣的事情；然后结束。这是第38句话，它讲述了一些有趣的事情；然后结束。这是第39句话，它讲述了一些有趣的事情；然后结束。",
+   204000
+  ],
+  [
+   "Sentence number 0 talks about something interesting, then pauses; and finally ends. Sentence number 1 talks about something interesting, then pauses; and finally ends. Sentence number 2 talks about something interesting, then pauses; and finally ends. Sentence number 3 talks about something interesting, then pauses; and finally ends. Sentence number 4 talks about something interesting, then pauses; and finally ends. Sentence number 5 talks about something interesting, then pauses; and finally ends. Sentence number 6 talks about something interesting, then pauses; and finally ends. Sentence number 7 talks about something interesting, then pauses; and finally ends. Sentence number 8 talks about something interesting, then pauses; and finally ends. Sentence number 9 talks about something interesting, then pauses; and finally ends. Sentence number 10 talks about something interesting, then pauses; and finally ends. Sentence number 11 talks about something interesting, then pauses; and finally ends. Sentence number 12 talks about something interesting, then pauses; and finally ends. Sentence number 13 talks about something interesting, then pauses; and finally ends. Sentence number 14 talks about something interesting, then pauses; and finally ends. Sentence number 15 talks about something interesting, then pauses; and finally ends. Sentence number 16 talks about something interesting, then pauses; and finally ends. Sentence number 17 talks about something interesting, then pauses; and finally ends. Sentence number 18 talks about something interesting, then pauses; and finally ends. Sentence number 19 talks about something interesting, then pauses; and finally ends. Sentence number 20 talks about something interesting, then pauses; and finally ends. Sentence number 21 talks about something interesting, then pauses; and finally ends. Sentence number 22 talks about something interesting, then pauses; and finally ends. Sentence number 23 talks about something interesting, then pauses; and finally ends. Sentence number 24 talks about something interesting, then pauses; and finally ends. Sentence number 25 talks about something interesting, then pauses; and finally ends. Sentence number 26 talks about something interesting, then pauses; and finally ends. Sentence number 27 talks about something interesting, then pauses; and finally ends. Sentence number 28 talks about something interesting, then pauses; and finally ends. Sentence number 29 talks about something interesting, then pauses; and finally ends. Sentence number 30 talks about something interesting, then pauses; and finally ends. Sentence number 31 talks about something interesting, then pauses; and finally ends. Sentence number 32 talks about something interesting, then pauses; and finally ends. Sentence number 33 talks about something interesting, then pauses; and finally ends. Sentence number 34 talks about something interesting, then pauses; and finally ends. Sentence number 35 talks about something interesting, then pauses; and finally ends. Sentence number 36 talks about something interesting, then pauses; and finally ends. Sentence number 37 talks about something interesting, then pauses; and finally ends. Sentence number 38 talks about something interesting, then pauses; and finally ends. Sentence number 39 talks about something interesting, then pauses; and finally ends.\n这是第0句话，它讲述了一些有趣的事情；然后结束。这是第1句话，它讲述了一些有趣的事情；然后结束。这是第2句话，它讲述了一些有趣的事情；然后结束。这是第3句话，它讲述了一些有趣的事情；然后结束。这是第4句话，它讲述了一些有趣的事情；然后结束。这是第5句话，它讲述了一些有趣的事情；然后结束。这是第6句话，它讲述了一些有趣的事情；然后结束。这是第7句话，它讲述了一些有趣的事情；然后结束。这是第8句话，它讲述了一些有趣的事情；然后结束。这是第9句话，它讲述了一些有趣的事情；然后结束。这是第10句话，它讲述了一些有趣的事情；然后结束。这是第11句话，它讲述了一些有趣的事情；然后结束。这是第12句话，它讲述了一些有趣的事情；然后结束。这是第13句话，它讲述了一些有趣的事情；然后结束。这是第14句话，它讲述了一些有趣的事情；然后结束。这是第15句话，它讲述了一些有趣的事情；然后结束。这是第16句话，它讲述了一些有趣的事情；然后结束。这是第17句话，它讲述了一些有趣的事情；然后结束。这是第18句话，它讲述了一些有趣的事情；然后结束。这是第19句话，它讲述了一些有趣的事情；然后结束。这是第20句话，它讲述了一些有趣的事情；然后结束。这是第21句话，它讲述了一些有趣的事情；然后结束。这是第22句话，它讲述了一些有趣的事情；然后结束。这是第23句话，它讲述了一些有趣的事情；然后结束。这是第24句话，它讲述了一些有趣的事情；然后结束。这是第25句话，它讲述了一些有趣的事情；然后结束。这是第26句话，它讲述了一些有趣的事情；然后结束。这是第27句话，它讲述了一些有趣的事情；然后结束。这是第28句话，它讲述了一些有趣的事情；然后结束。这是第29句话，它讲述了一些有趣的事情；然后结束。这是第30句话，它讲述了一些有趣的事情；然后结束。这是第31句话，它讲述了一些有趣的事情；然后结束。这是第32句话，它讲述了一些有趣的事情；然后结束。这是第33句话，它讲述了一些有趣的事情；然后结束。这是第34句话，它讲述了一些有趣的事情；然后结束。这是第35句话，它讲述了一些有趣的事情；然后结束。这是第36句话，它讲述了一些有趣的事情；然后结束。这是第37句话，它讲述了一些有趣的事情；然后结束。这是第38句话，它讲述了一些有趣的事情；然后结束。这是第39句话，它讲述了一些有趣的事情；然后结束。",
+   438700
+  ]
+ ],
+ "segments": [
+  [
+   "Hello world. This is a test, with clauses; and more! Done?",
+   {
+    "targetMs": 30000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 58
+    }
+   ]
+  ],
+  [
+   "Hello world. This is a test, with clauses; and more! Done?",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 58
+    }
+   ]
+  ],
+  [
+   "Hello world. This is a test, with clauses; and more! Done?",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 40
+   },
+   [
+    {
+     "start": 0,
+     "end": 28
+    },
+    {
+     "start": 28,
+     "end": 58
+    }
+   ]
+  ],
+  [
+   "Hello world. This is a test, with clauses; and more! Done?",
+   {
+    "targetMs": 500,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 12
+    },
+    {
+     "start": 12,
+     "end": 28
+    },
+    {
+     "start": 28,
+     "end": 42
+    },
+    {
+     "start": 42,
+     "end": 52
+    },
+    {
+     "start": 52,
+     "end": 58
+    }
+   ]
+  ],
+  [
+   "你好，世界。这是一个测试；还有更多！结束？",
+   {
+    "targetMs": 30000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 21
+    }
+   ]
+  ],
+  [
+   "你好，世界。这是一个测试；还有更多！结束？",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 21
+    }
+   ]
+  ],
+  [
+   "你好，世界。这是一个测试；还有更多！结束？",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 40
+   },
+   [
+    {
+     "start": 0,
+     "end": 21
+    }
+   ]
+  ],
+  [
+   "你好，世界。这是一个测试；还有更多！结束？",
+   {
+    "targetMs": 500,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 6
+    },
+    {
+     "start": 6,
+     "end": 13
+    },
+    {
+     "start": 13,
+     "end": 18
+    },
+    {
+     "start": 18,
+     "end": 21
+    }
+   ]
+  ],
+  [
+   "No marks here just a very long run of words that keeps going and going without any punctuation at all for more than one hundred characters surely by now",
+   {
+    "targetMs": 30000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 152
+    }
+   ]
+  ],
+  [
+   "No marks here just a very long run of words that keeps going and going without any punctuation at all for more than one hundred characters surely by now",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 98
+    },
+    {
+     "start": 98,
+     "end": 152
+    }
+   ]
+  ],
+  [
+   "No marks here just a very long run of words that keeps going and going without any punctuation at all for more than one hundred characters surely by now",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 40
+   },
+   [
+    {
+     "start": 0,
+     "end": 38
+    },
+    {
+     "start": 38,
+     "end": 71
+    },
+    {
+     "start": 71,
+     "end": 111
+    },
+    {
+     "start": 111,
+     "end": 149
+    },
+    {
+     "start": 149,
+     "end": 152
+    }
+   ]
+  ],
+  [
+   "No marks here just a very long run of words that keeps going and going without any punctuation at all for more than one hundred characters surely by now",
+   {
+    "targetMs": 500,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 98
+    },
+    {
+     "start": 98,
+     "end": 152
+    }
+   ]
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+   {
+    "targetMs": 30000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 156
+    }
+   ]
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 156
+    }
+   ]
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 40
+   },
+   [
+    {
+     "start": 0,
+     "end": 40
+    },
+    {
+     "start": 40,
+     "end": 80
+    },
+    {
+     "start": 80,
+     "end": 120
+    }
+   ]
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+   {
+    "targetMs": 500,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 100
+    },
+    {
+     "start": 100,
+     "end": 156
+    }
+   ]
+  ],
+  [
+   "Pi is 3.14, a,b stays. End.",
+   {
+    "targetMs": 30000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 27
+    }
+   ]
+  ],
+  [
+   "Pi is 3.14, a,b stays. End.",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 27
+    }
+   ]
+  ],
+  [
+   "Pi is 3.14, a,b stays. End.",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 40
+   },
+   [
+    {
+     "start": 0,
+     "end": 27
+    }
+   ]
+  ],
+  [
+   "Pi is 3.14, a,b stays. End.",
+   {
+    "targetMs": 500,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 11
+    },
+    {
+     "start": 11,
+     "end": 22
+    },
+    {
+     "start": 22,
+     "end": 27
+    }
+   ]
+  ],
+  [
+   "... --- !!!",
+   {
+    "targetMs": 30000,
+    "maxCharacters": 5000
+   },
+   []
+  ],
+  [
+   "... --- !!!",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 5000
+   },
+   []
+  ],
+  [
+   "... --- !!!",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 40
+   },
+   []
+  ],
+  [
+   "... --- !!!",
+   {
+    "targetMs": 500,
+    "maxCharacters": 5000
+   },
+   []
+  ],
+  [
+   "",
+   {
+    "targetMs": 30000,
+    "maxCharacters": 5000
+   },
+   []
+  ],
+  [
+   "",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 5000
+   },
+   []
+  ],
+  [
+   "",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 40
+   },
+   []
+  ],
+  [
+   "",
+   {
+    "targetMs": 500,
+    "maxCharacters": 5000
+   },
+   []
+  ],
+  [
+   "Short.",
+   {
+    "targetMs": 30000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 6
+    }
+   ]
+  ],
+  [
+   "Short.",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 6
+    }
+   ]
+  ],
+  [
+   "Short.",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 40
+   },
+   [
+    {
+     "start": 0,
+     "end": 6
+    }
+   ]
+  ],
+  [
+   "Short.",
+   {
+    "targetMs": 500,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 6
+    }
+   ]
+  ],
+  [
+   "One.\nTwo.\nThree.\nFour.\nFive.\nSix.\nSeven.\nEight.\nNine.\nTen.",
+   {
+    "targetMs": 30000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 58
+    }
+   ]
+  ],
+  [
+   "One.\nTwo.\nThree.\nFour.\nFive.\nSix.\nSeven.\nEight.\nNine.\nTen.",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 22
+    },
+    {
+     "start": 23,
+     "end": 47
+    },
+    {
+     "start": 48,
+     "end": 58
+    }
+   ]
+  ],
+  [
+   "One.\nTwo.\nThree.\nFour.\nFive.\nSix.\nSeven.\nEight.\nNine.\nTen.",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 40
+   },
+   [
+    {
+     "start": 0,
+     "end": 22
+    },
+    {
+     "start": 23,
+     "end": 47
+    },
+    {
+     "start": 48,
+     "end": 58
+    }
+   ]
+  ],
+  [
+   "One.\nTwo.\nThree.\nFour.\nFive.\nSix.\nSeven.\nEight.\nNine.\nTen.",
+   {
+    "targetMs": 500,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 4
+    },
+    {
+     "start": 5,
+     "end": 9
+    },
+    {
+     "start": 10,
+     "end": 16
+    },
+    {
+     "start": 17,
+     "end": 22
+    },
+    {
+     "start": 23,
+     "end": 28
+    },
+    {
+     "start": 29,
+     "end": 33
+    },
+    {
+     "start": 34,
+     "end": 40
+    },
+    {
+     "start": 41,
+     "end": 47
+    },
+    {
+     "start": 48,
+     "end": 53
+    },
+    {
+     "start": 54,
+     "end": 58
+    }
+   ]
+  ],
+  [
+   "「引用」、列表：一，二。",
+   {
+    "targetMs": 30000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 12
+    }
+   ]
+  ],
+  [
+   "「引用」、列表：一，二。",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 12
+    }
+   ]
+  ],
+  [
+   "「引用」、列表：一，二。",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 40
+   },
+   [
+    {
+     "start": 0,
+     "end": 12
+    }
+   ]
+  ],
+  [
+   "「引用」、列表：一，二。",
+   {
+    "targetMs": 500,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 10
+    },
+    {
+     "start": 10,
+     "end": 12
+    }
+   ]
+  ],
+  [
+   "Sentence number 0 talks about something interesting, then pauses; and finally ends. Sentence number 1 talks about something interesting, then pauses; and finally ends. Sentence number 2 talks about something interesting, then pauses; and finally ends. Sentence number 3 talks about something interesting, then pauses; and finally ends. Sentence number 4 talks about something interesting, then pauses; and finally ends. Sentence number 5 talks about something interesting, then pauses; and finally ends. Sentence number 6 talks about something interesting, then pauses; and finally ends. Sentence number 7 talks about something interesting, then pauses; and finally ends. Sentence number 8 talks about something interesting, then pauses; and finally ends. Sentence number 9 talks about something interesting, then pauses; and finally ends. Sentence number 10 talks about something interesting, then pauses; and finally ends. Sentence number 11 talks about something interesting, then pauses; and finally ends. Sentence number 12 talks about something interesting, then pauses; and finally ends. Sentence number 13 talks about something interesting, then pauses; and finally ends. Sentence number 14 talks about something interesting, then pauses; and finally ends. Sentence number 15 talks about something interesting, then pauses; and finally ends. Sentence number 16 talks about something interesting, then pauses; and finally ends. Sentence number 17 talks about something interesting, then pauses; and finally ends. Sentence number 18 talks about something interesting, then pauses; and finally ends. Sentence number 19 talks about something interesting, then pauses; and finally ends. Sentence number 20 talks about something interesting, then pauses; and finally ends. Sentence number 21 talks about something interesting, then pauses; and finally ends. Sentence number 22 talks about something interesting, then pauses; and finally ends. Sentence number 23 talks about something interesting, then pauses; and finally ends. Sentence number 24 talks about something interesting, then pauses; and finally ends. Sentence number 25 talks about something interesting, then pauses; and finally ends. Sentence number 26 talks about something interesting, then pauses; and finally ends. Sentence number 27 talks about something interesting, then pauses; and finally ends. Sentence number 28 talks about something interesting, then pauses; and finally ends. Sentence number 29 talks about something interesting, then pauses; and finally ends. Sentence number 30 talks about something interesting, then pauses; and finally ends. Sentence number 31 talks about something interesting, then pauses; and finally ends. Sentence number 32 talks about something interesting, then pauses; and finally ends. Sentence number 33 talks about something interesting, then pauses; and finally ends. Sentence number 34 talks about something interesting, then pauses; and finally ends. Sentence number 35 talks about something interesting, then pauses; and finally ends. Sentence number 36 talks about something interesting, then pauses; and finally ends. Sentence number 37 talks about something interesting, then pauses; and finally ends. Sentence number 38 talks about something interesting, then pauses; and finally ends. Sentence number 39 talks about something interesting, then pauses; and finally ends.",
+   {
+    "targetMs": 30000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 485
+    },
+    {
+     "start": 485,
+     "end": 924
+    },
+    {
+     "start": 924,
+     "end": 1416
+    },
+    {
+     "start": 1416,
+     "end": 1859
+    },
+    {
+     "start": 1859,
+     "end": 2351
+    },
+    {
+     "start": 2351,
+     "end": 2794
+    },
+    {
+     "start": 2794,
+     "end": 3389
+    }
+   ]
+  ],
+  [
+   "Sentence number 0 talks about something interesting, then pauses; and finally ends. Sentence number 1 talks about something interesting, then pauses; and finally ends. Sentence number 2 talks about something interesting, then pauses; and finally ends. Sentence number 3 talks about something interesting, then pauses; and finally ends. Sentence number 4 talks about something interesting, then pauses; and finally ends. Sentence number 5 talks about something interesting, then pauses; and finally ends. Sentence number 6 talks about something interesting, then pauses; and finally ends. Sentence number 7 talks about something interesting, then pauses; and finally ends. Sentence number 8 talks about something interesting, then pauses; and finally ends. Sentence number 9 talks about something interesting, then pauses; and finally ends. Sentence number 10 talks about something interesting, then pauses; and finally ends. Sentence number 11 talks about something interesting, then pauses; and finally ends. Sentence number 12 talks about something interesting, then pauses; and finally ends. Sentence number 13 talks about something interesting, then pauses; and finally ends. Sentence number 14 talks about something interesting, then pauses; and finally ends. Sentence number 15 talks about something interesting, then pauses; and finally ends. Sentence number 16 talks about something interesting, then pauses; and finally ends. Sentence number 17 talks about something interesting, then pauses; and finally ends. Sentence number 18 talks about something interesting, then pauses; and finally ends. Sentence number 19 talks about something interesting, then pauses; and finally ends. Sentence number 20 talks about something interesting, then pauses; and finally ends. Sentence number 21 talks about something interesting, then pauses; and finally ends. Sentence number 22 talks about something interesting, then pauses; and finally ends. Sentence number 23 talks about something interesting, then pauses; and finally ends. Sentence number 24 talks about something interesting, then pauses; and finally ends. Sentence number 25 talks about something interesting, then pauses; and finally ends. Sentence number 26 talks about something interesting, then pauses; and finally ends. Sentence number 27 talks about something interesting, then pauses; and finally ends. Sentence number 28 talks about something interesting, then pauses; and finally ends. Sentence number 29 talks about something interesting, then pauses; and finally ends. Sentence number 30 talks about something interesting, then pauses; and finally ends. Sentence number 31 talks about something interesting, then pauses; and finally ends. Sentence number 32 talks about something interesting, then pauses; and finally ends. Sentence number 33 talks about something interesting, then pauses; and finally ends. Sentence number 34 talks about something interesting, then pauses; and finally ends. Sentence number 35 talks about something interesting, then pauses; and finally ends. Sentence number 36 talks about something interesting, then pauses; and finally ends. Sentence number 37 talks about something interesting, then pauses; and finally ends. Sentence number 38 talks about something interesting, then pauses; and finally ends. Sentence number 39 talks about something interesting, then pauses; and finally ends.",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 65
+    },
+    {
+     "start": 65,
+     "end": 136
+    },
+    {
+     "start": 136,
+     "end": 220
+    },
+    {
+     "start": 220,
+     "end": 304
+    },
+    {
+     "start": 304,
+     "end": 388
+    },
+    {
+     "start": 388,
+     "end": 472
+    },
+    {
+     "start": 472,
+     "end": 556
+    },
+    {
+     "start": 556,
+     "end": 640
+    },
+    {
+     "start": 640,
+     "end": 724
+    },
+    {
+     "start": 724,
+     "end": 808
+    },
+    {
+     "start": 808,
+     "end": 893
+    },
+    {
+     "start": 893,
+     "end": 978
+    },
+    {
+     "start": 978,
+     "end": 1063
+    },
+    {
+     "start": 1063,
+     "end": 1148
+    },
+    {
+     "start": 1148,
+     "end": 1233
+    },
+    {
+     "start": 1233,
+     "end": 1318
+    },
+    {
+     "start": 1318,
+     "end": 1403
+    },
+    {
+     "start": 1403,
+     "end": 1488
+    },
+    {
+     "start": 1488,
+     "end": 1573
+    },
+    {
+     "start": 1573,
+     "end": 1658
+    },
+    {
+     "start": 1658,
+     "end": 1743
+    },
+    {
+     "start": 1743,
+     "end": 1828
+    },
+    {
+     "start": 1828,
+     "end": 1913
+    },
+    {
+     "start": 1913,
+     "end": 1998
+    },
+    {
+     "start": 1998,
+     "end": 2083
+    },
+    {
+     "start": 2083,
+     "end": 2168
+    },
+    {
+     "start": 2168,
+     "end": 2253
+    },
+    {
+     "start": 2253,
+     "end": 2338
+    },
+    {
+     "start": 2338,
+     "end": 2423
+    },
+    {
+     "start": 2423,
+     "end": 2508
+    },
+    {
+     "start": 2508,
+     "end": 2593
+    },
+    {
+     "start": 2593,
+     "end": 2678
+    },
+    {
+     "start": 2678,
+     "end": 2763
+    },
+    {
+     "start": 2763,
+     "end": 2848
+    },
+    {
+     "start": 2848,
+     "end": 2933
+    },
+    {
+     "start": 2933,
+     "end": 3018
+    },
+    {
+     "start": 3018,
+     "end": 3103
+    },
+    {
+     "start": 3103,
+     "end": 3188
+    },
+    {
+     "start": 3188,
+     "end": 3273
+    },
+    {
+     "start": 3273,
+     "end": 3358
+    },
+    {
+     "start": 3358,
+     "end": 3389
+    }
+   ]
+  ],
+  [
+   "Sentence number 0 talks about something interesting, then pauses; and finally ends. Sentence number 1 talks about something interesting, then pauses; and finally ends. Sentence number 2 talks about something interesting, then pauses; and finally ends. Sentence number 3 talks about something interesting, then pauses; and finally ends. Sentence number 4 talks about something interesting, then pauses; and finally ends. Sentence number 5 talks about something interesting, then pauses; and finally ends. Sentence number 6 talks about something interesting, then pauses; and finally ends. Sentence number 7 talks about something interesting, then pauses; and finally ends. Sentence number 8 talks about something interesting, then pauses; and finally ends. Sentence number 9 talks about something interesting, then pauses; and finally ends. Sentence number 10 talks about something interesting, then pauses; and finally ends. Sentence number 11 talks about something interesting, then pauses; and finally ends. Sentence number 12 talks about something interesting, then pauses; and finally ends. Sentence number 13 talks about something interesting, then pauses; and finally ends. Sentence number 14 talks about something interesting, then pauses; and finally ends. Sentence number 15 talks about something interesting, then pauses; and finally ends. Sentence number 16 talks about something interesting, then pauses; and finally ends. Sentence number 17 talks about something interesting, then pauses; and finally ends. Sentence number 18 talks about something interesting, then pauses; and finally ends. Sentence number 19 talks about something interesting, then pauses; and finally ends. Sentence number 20 talks about something interesting, then pauses; and finally ends. Sentence number 21 talks about something interesting, then pauses; and finally ends. Sentence number 22 talks about something interesting, then pauses; and finally ends. Sentence number 23 talks about something interesting, then pauses; and finally ends. Sentence number 24 talks about something interesting, then pauses; and finally ends. Sentence number 25 talks about something interesting, then pauses; and finally ends. Sentence number 26 talks about something interesting, then pauses; and finally ends. Sentence number 27 talks about something interesting, then pauses; and finally ends. Sentence number 28 talks about something interesting, then pauses; and finally ends. Sentence number 29 talks about something interesting, then pauses; and finally ends. Sentence number 30 talks about something interesting, then pauses; and finally ends. Sentence number 31 talks about something interesting, then pauses; and finally ends. Sentence number 32 talks about something interesting, then pauses; and finally ends. Sentence number 33 talks about something interesting, then pauses; and finally ends. Sentence number 34 talks about something interesting, then pauses; and finally ends. Sentence number 35 talks about something interesting, then pauses; and finally ends. Sentence number 36 talks about something interesting, then pauses; and finally ends. Sentence number 37 talks about something interesting, then pauses; and finally ends. Sentence number 38 talks about something interesting, then pauses; and finally ends. Sentence number 39 talks about something interesting, then pauses; and finally ends.",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 40
+   },
+   [
+    {
+     "start": 0,
+     "end": 40
+    },
+    {
+     "start": 40,
+     "end": 65
+    },
+    {
+     "start": 65,
+     "end": 83
+    },
+    {
+     "start": 83,
+     "end": 114
+    },
+    {
+     "start": 114,
+     "end": 149
+    },
+    {
+     "start": 149,
+     "end": 167
+    },
+    {
+     "start": 167,
+     "end": 198
+    },
+    {
+     "start": 198,
+     "end": 233
+    },
+    {
+     "start": 233,
+     "end": 251
+    },
+    {
+     "start": 251,
+     "end": 282
+    },
+    {
+     "start": 282,
+     "end": 317
+    },
+    {
+     "start": 317,
+     "end": 335
+    },
+    {
+     "start": 335,
+     "end": 366
+    },
+    {
+     "start": 366,
+     "end": 401
+    },
+    {
+     "start": 401,
+     "end": 419
+    },
+    {
+     "start": 419,
+     "end": 450
+    },
+    {
+     "start": 450,
+     "end": 485
+    },
+    {
+     "start": 485,
+     "end": 503
+    },
+    {
+     "start": 503,
+     "end": 534
+    },
+    {
+     "start": 534,
+     "end": 569
+    },
+    {
+     "start": 569,
+     "end": 587
+    },
+    {
+     "start": 587,
+     "end": 618
+    },
+    {
+     "start": 618,
+     "end": 653
+    },
+    {
+     "start": 653,
+     "end": 671
+    },
+    {
+     "start": 671,
+     "end": 702
+    },
+    {
+     "start": 702,
+     "end": 737
+    },
+    {
+     "start": 737,
+     "end": 755
+    },
+    {
+     "start": 755,
+     "end": 786
+    },
+    {
+     "start": 786,
+     "end": 821
+    },
+    {
+     "start": 821,
+     "end": 839
+    },
+    {
+     "start": 839,
+     "end": 871
+    },
+    {
+     "start": 871,
+     "end": 906
+    },
+    {
+     "start": 906,
+     "end": 924
+    },
+    {
+     "start": 924,
+     "end": 956
+    },
+    {
+     "start": 956,
+     "end": 991
+    },
+    {
+     "start": 991,
+     "end": 1009
+    },
+    {
+     "start": 1009,
+     "end": 1041
+    },
+    {
+     "start": 1041,
+     "end": 1076
+    },
+    {
+     "start": 1076,
+     "end": 1094
+    },
+    {
+     "start": 1094,
+     "end": 1126
+    },
+    {
+     "start": 1126,
+     "end": 1161
+    },
+    {
+     "start": 1161,
+     "end": 1179
+    },
+    {
+     "start": 1179,
+     "end": 1211
+    },
+    {
+     "start": 1211,
+     "end": 1246
+    },
+    {
+     "start": 1246,
+     "end": 1264
+    },
+    {
+     "start": 1264,
+     "end": 1296
+    },
+    {
+     "start": 1296,
+     "end": 1331
+    },
+    {
+     "start": 1331,
+     "end": 1349
+    },
+    {
+     "start": 1349,
+     "end": 1381
+    },
+    {
+     "start": 1381,
+     "end": 1416
+    },
+    {
+     "start": 1416,
+     "end": 1434
+    },
+    {
+     "start": 1434,
+     "end": 1466
+    },
+    {
+     "start": 1466,
+     "end": 1501
+    },
+    {
+     "start": 1501,
+     "end": 1519
+    },
+    {
+     "start": 1519,
+     "end": 1551
+    },
+    {
+     "start": 1551,
+     "end": 1586
+    },
+    {
+     "start": 1586,
+     "end": 1604
+    },
+    {
+     "start": 1604,
+     "end": 1636
+    },
+    {
+     "start": 1636,
+     "end": 1671
+    },
+    {
+     "start": 1671,
+     "end": 1689
+    },
+    {
+     "start": 1689,
+     "end": 1721
+    },
+    {
+     "start": 1721,
+     "end": 1756
+    },
+    {
+     "start": 1756,
+     "end": 1774
+    },
+    {
+     "start": 1774,
+     "end": 1806
+    },
+    {
+     "start": 1806,
+     "end": 1841
+    },
+    {
+     "start": 1841,
+     "end": 1859
+    },
+    {
+     "start": 1859,
+     "end": 1891
+    },
+    {
+     "start": 1891,
+     "end": 1926
+    },
+    {
+     "start": 1926,
+     "end": 1944
+    },
+    {
+     "start": 1944,
+     "end": 1976
+    },
+    {
+     "start": 1976,
+     "end": 2011
+    },
+    {
+     "start": 2011,
+     "end": 2029
+    },
+    {
+     "start": 2029,
+     "end": 2061
+    },
+    {
+     "start": 2061,
+     "end": 2096
+    },
+    {
+     "start": 2096,
+     "end": 2114
+    },
+    {
+     "start": 2114,
+     "end": 2146
+    },
+    {
+     "start": 2146,
+     "end": 2181
+    },
+    {
+     "start": 2181,
+     "end": 2199
+    },
+    {
+     "start": 2199,
+     "end": 2231
+    },
+    {
+     "start": 2231,
+     "end": 2266
+    },
+    {
+     "start": 2266,
+     "end": 2284
+    },
+    {
+     "start": 2284,
+     "end": 2316
+    },
+    {
+     "start": 2316,
+     "end": 2351
+    },
+    {
+     "start": 2351,
+     "end": 2369
+    },
+    {
+     "start": 2369,
+     "end": 2401
+    },
+    {
+     "start": 2401,
+     "end": 2436
+    },
+    {
+     "start": 2436,
+     "end": 2454
+    },
+    {
+     "start": 2454,
+     "end": 2486
+    },
+    {
+     "start": 2486,
+     "end": 2521
+    },
+    {
+     "start": 2521,
+     "end": 2539
+    },
+    {
+     "start": 2539,
+     "end": 2571
+    },
+    {
+     "start": 2571,
+     "end": 2606
+    },
+    {
+     "start": 2606,
+     "end": 2624
+    },
+    {
+     "start": 2624,
+     "end": 2656
+    },
+    {
+     "start": 2656,
+     "end": 2691
+    },
+    {
+     "start": 2691,
+     "end": 2709
+    },
+    {
+     "start": 2709,
+     "end": 2741
+    },
+    {
+     "start": 2741,
+     "end": 2776
+    },
+    {
+     "start": 2776,
+     "end": 2794
+    },
+    {
+     "start": 2794,
+     "end": 2826
+    },
+    {
+     "start": 2826,
+     "end": 2861
+    },
+    {
+     "start": 2861,
+     "end": 2879
+    },
+    {
+     "start": 2879,
+     "end": 2911
+    },
+    {
+     "start": 2911,
+     "end": 2946
+    },
+    {
+     "start": 2946,
+     "end": 2964
+    },
+    {
+     "start": 2964,
+     "end": 2996
+    },
+    {
+     "start": 2996,
+     "end": 3031
+    },
+    {
+     "start": 3031,
+     "end": 3049
+    },
+    {
+     "start": 3049,
+     "end": 3081
+    },
+    {
+     "start": 3081,
+     "end": 3116
+    },
+    {
+     "start": 3116,
+     "end": 3134
+    },
+    {
+     "start": 3134,
+     "end": 3166
+    },
+    {
+     "start": 3166,
+     "end": 3201
+    },
+    {
+     "start": 3201,
+     "end": 3219
+    },
+    {
+     "start": 3219,
+     "end": 3251
+    },
+    {
+     "start": 3251,
+     "end": 3286
+    },
+    {
+     "start": 3286,
+     "end": 3304
+    },
+    {
+     "start": 3304,
+     "end": 3336
+    },
+    {
+     "start": 3336,
+     "end": 3371
+    },
+    {
+     "start": 3371,
+     "end": 3389
+    }
+   ]
+  ],
+  [
+   "Sentence number 0 talks about something interesting, then pauses; and finally ends. Sentence number 1 talks about something interesting, then pauses; and finally ends. Sentence number 2 talks about something interesting, then pauses; and finally ends. Sentence number 3 talks about something interesting, then pauses; and finally ends. Sentence number 4 talks about something interesting, then pauses; and finally ends. Sentence number 5 talks about something interesting, then pauses; and finally ends. Sentence number 6 talks about something interesting, then pauses; and finally ends. Sentence number 7 talks about something interesting, then pauses; and finally ends. Sentence number 8 talks about something interesting, then pauses; and finally ends. Sentence number 9 talks about something interesting, then pauses; and finally ends. Sentence number 10 talks about something interesting, then pauses; and finally ends. Sentence number 11 talks about something interesting, then pauses; and finally ends. Sentence number 12 talks about something interesting, then pauses; and finally ends. Sentence number 13 talks about something interesting, then pauses; and finally ends. Sentence number 14 talks about something interesting, then pauses; and finally ends. Sentence number 15 talks about something interesting, then pauses; and finally ends. Sentence number 16 talks about something interesting, then pauses; and finally ends. Sentence number 17 talks about something interesting, then pauses; and finally ends. Sentence number 18 talks about something interesting, then pauses; and finally ends. Sentence number 19 talks about something interesting, then pauses; and finally ends. Sentence number 20 talks about something interesting, then pauses; and finally ends. Sentence number 21 talks about something interesting, then pauses; and finally ends. Sentence number 22 talks about something interesting, then pauses; and finally ends. Sentence number 23 talks about something interesting, then pauses; and finally ends. Sentence number 24 talks about something interesting, then pauses; and finally ends. Sentence number 25 talks about something interesting, then pauses; and finally ends. Sentence number 26 talks about something interesting, then pauses; and finally ends. Sentence number 27 talks about something interesting, then pauses; and finally ends. Sentence number 28 talks about something interesting, then pauses; and finally ends. Sentence number 29 talks about something interesting, then pauses; and finally ends. Sentence number 30 talks about something interesting, then pauses; and finally ends. Sentence number 31 talks about something interesting, then pauses; and finally ends. Sentence number 32 talks about something interesting, then pauses; and finally ends. Sentence number 33 talks about something interesting, then pauses; and finally ends. Sentence number 34 talks about something interesting, then pauses; and finally ends. Sentence number 35 talks about something interesting, then pauses; and finally ends. Sentence number 36 talks about something interesting, then pauses; and finally ends. Sentence number 37 talks about something interesting, then pauses; and finally ends. Sentence number 38 talks about something interesting, then pauses; and finally ends. Sentence number 39 talks about something interesting, then pauses; and finally ends.",
+   {
+    "targetMs": 500,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 52
+    },
+    {
+     "start": 52,
+     "end": 65
+    },
+    {
+     "start": 65,
+     "end": 83
+    },
+    {
+     "start": 83,
+     "end": 136
+    },
+    {
+     "start": 136,
+     "end": 149
+    },
+    {
+     "start": 149,
+     "end": 167
+    },
+    {
+     "start": 167,
+     "end": 220
+    },
+    {
+     "start": 220,
+     "end": 233
+    },
+    {
+     "start": 233,
+     "end": 251
+    },
+    {
+     "start": 251,
+     "end": 304
+    },
+    {
+     "start": 304,
+     "end": 317
+    },
+    {
+     "start": 317,
+     "end": 335
+    },
+    {
+     "start": 335,
+     "end": 388
+    },
+    {
+     "start": 388,
+     "end": 401
+    },
+    {
+     "start": 401,
+     "end": 419
+    },
+    {
+     "start": 419,
+     "end": 472
+    },
+    {
+     "start": 472,
+     "end": 485
+    },
+    {
+     "start": 485,
+     "end": 503
+    },
+    {
+     "start": 503,
+     "end": 556
+    },
+    {
+     "start": 556,
+     "end": 569
+    },
+    {
+     "start": 569,
+     "end": 587
+    },
+    {
+     "start": 587,
+     "end": 640
+    },
+    {
+     "start": 640,
+     "end": 653
+    },
+    {
+     "start": 653,
+     "end": 671
+    },
+    {
+     "start": 671,
+     "end": 724
+    },
+    {
+     "start": 724,
+     "end": 737
+    },
+    {
+     "start": 737,
+     "end": 755
+    },
+    {
+     "start": 755,
+     "end": 808
+    },
+    {
+     "start": 808,
+     "end": 821
+    },
+    {
+     "start": 821,
+     "end": 839
+    },
+    {
+     "start": 839,
+     "end": 893
+    },
+    {
+     "start": 893,
+     "end": 906
+    },
+    {
+     "start": 906,
+     "end": 924
+    },
+    {
+     "start": 924,
+     "end": 978
+    },
+    {
+     "start": 978,
+     "end": 991
+    },
+    {
+     "start": 991,
+     "end": 1009
+    },
+    {
+     "start": 1009,
+     "end": 1063
+    },
+    {
+     "start": 1063,
+     "end": 1076
+    },
+    {
+     "start": 1076,
+     "end": 1094
+    },
+    {
+     "start": 1094,
+     "end": 1148
+    },
+    {
+     "start": 1148,
+     "end": 1161
+    },
+    {
+     "start": 1161,
+     "end": 1179
+    },
+    {
+     "start": 1179,
+     "end": 1233
+    },
+    {
+     "start": 1233,
+     "end": 1246
+    },
+    {
+     "start": 1246,
+     "end": 1264
+    },
+    {
+     "start": 1264,
+     "end": 1318
+    },
+    {
+     "start": 1318,
+     "end": 1331
+    },
+    {
+     "start": 1331,
+     "end": 1349
+    },
+    {
+     "start": 1349,
+     "end": 1403
+    },
+    {
+     "start": 1403,
+     "end": 1416
+    },
+    {
+     "start": 1416,
+     "end": 1434
+    },
+    {
+     "start": 1434,
+     "end": 1488
+    },
+    {
+     "start": 1488,
+     "end": 1501
+    },
+    {
+     "start": 1501,
+     "end": 1519
+    },
+    {
+     "start": 1519,
+     "end": 1573
+    },
+    {
+     "start": 1573,
+     "end": 1586
+    },
+    {
+     "start": 1586,
+     "end": 1604
+    },
+    {
+     "start": 1604,
+     "end": 1658
+    },
+    {
+     "start": 1658,
+     "end": 1671
+    },
+    {
+     "start": 1671,
+     "end": 1689
+    },
+    {
+     "start": 1689,
+     "end": 1743
+    },
+    {
+     "start": 1743,
+     "end": 1756
+    },
+    {
+     "start": 1756,
+     "end": 1774
+    },
+    {
+     "start": 1774,
+     "end": 1828
+    },
+    {
+     "start": 1828,
+     "end": 1841
+    },
+    {
+     "start": 1841,
+     "end": 1859
+    },
+    {
+     "start": 1859,
+     "end": 1913
+    },
+    {
+     "start": 1913,
+     "end": 1926
+    },
+    {
+     "start": 1926,
+     "end": 1944
+    },
+    {
+     "start": 1944,
+     "end": 1998
+    },
+    {
+     "start": 1998,
+     "end": 2011
+    },
+    {
+     "start": 2011,
+     "end": 2029
+    },
+    {
+     "start": 2029,
+     "end": 2083
+    },
+    {
+     "start": 2083,
+     "end": 2096
+    },
+    {
+     "start": 2096,
+     "end": 2114
+    },
+    {
+     "start": 2114,
+     "end": 2168
+    },
+    {
+     "start": 2168,
+     "end": 2181
+    },
+    {
+     "start": 2181,
+     "end": 2199
+    },
+    {
+     "start": 2199,
+     "end": 2253
+    },
+    {
+     "start": 2253,
+     "end": 2266
+    },
+    {
+     "start": 2266,
+     "end": 2284
+    },
+    {
+     "start": 2284,
+     "end": 2338
+    },
+    {
+     "start": 2338,
+     "end": 2351
+    },
+    {
+     "start": 2351,
+     "end": 2369
+    },
+    {
+     "start": 2369,
+     "end": 2423
+    },
+    {
+     "start": 2423,
+     "end": 2436
+    },
+    {
+     "start": 2436,
+     "end": 2454
+    },
+    {
+     "start": 2454,
+     "end": 2508
+    },
+    {
+     "start": 2508,
+     "end": 2521
+    },
+    {
+     "start": 2521,
+     "end": 2539
+    },
+    {
+     "start": 2539,
+     "end": 2593
+    },
+    {
+     "start": 2593,
+     "end": 2606
+    },
+    {
+     "start": 2606,
+     "end": 2624
+    },
+    {
+     "start": 2624,
+     "end": 2678
+    },
+    {
+     "start": 2678,
+     "end": 2691
+    },
+    {
+     "start": 2691,
+     "end": 2709
+    },
+    {
+     "start": 2709,
+     "end": 2763
+    },
+    {
+     "start": 2763,
+     "end": 2776
+    },
+    {
+     "start": 2776,
+     "end": 2794
+    },
+    {
+     "start": 2794,
+     "end": 2848
+    },
+    {
+     "start": 2848,
+     "end": 2861
+    },
+    {
+     "start": 2861,
+     "end": 2879
+    },
+    {
+     "start": 2879,
+     "end": 2933
+    },
+    {
+     "start": 2933,
+     "end": 2946
+    },
+    {
+     "start": 2946,
+     "end": 2964
+    },
+    {
+     "start": 2964,
+     "end": 3018
+    },
+    {
+     "start": 3018,
+     "end": 3031
+    },
+    {
+     "start": 3031,
+     "end": 3049
+    },
+    {
+     "start": 3049,
+     "end": 3103
+    },
+    {
+     "start": 3103,
+     "end": 3116
+    },
+    {
+     "start": 3116,
+     "end": 3134
+    },
+    {
+     "start": 3134,
+     "end": 3188
+    },
+    {
+     "start": 3188,
+     "end": 3201
+    },
+    {
+     "start": 3201,
+     "end": 3219
+    },
+    {
+     "start": 3219,
+     "end": 3273
+    },
+    {
+     "start": 3273,
+     "end": 3286
+    },
+    {
+     "start": 3286,
+     "end": 3304
+    },
+    {
+     "start": 3304,
+     "end": 3358
+    },
+    {
+     "start": 3358,
+     "end": 3371
+    },
+    {
+     "start": 3371,
+     "end": 3389
+    }
+   ]
+  ],
+  [
+   "这是第0句话，它讲述了一些有趣的事情；然后结束。这是第1句话，它讲述了一些有趣的事情；然后结束。这是第2句话，它讲述了一些有趣的事情；然后结束。这是第3句话，它讲述了一些有趣的事情；然后结束。这是第4句话，它讲述了一些有趣的事情；然后结束。这是第5句话，它讲述了一些有趣的事情；然后结束。这是第6句话，它讲述了一些有趣的事情；然后结束。这是第7句话，它讲述了一些有趣的事情；然后结束。这是第8句话，它讲述了一些有趣的事情；然后结束。这是第9句话，它讲述了一些有趣的事情；然后结束。这是第10句话，它讲述了一些有趣的事情；然后结束。这是第11句话，它讲述了一些有趣的事情；然后结束。这是第12句话，它讲述了一些有趣的事情；然后结束。这是第13句话，它讲述了一些有趣的事情；然后结束。这是第14句话，它讲述了一些有趣的事情；然后结束。这是第15句话，它讲述了一些有趣的事情；然后结束。这是第16句话，它讲述了一些有趣的事情；然后结束。这是第17句话，它讲述了一些有趣的事情；然后结束。这是第18句话，它讲述了一些有趣的事情；然后结束。这是第19句话，它讲述了一些有趣的事情；然后结束。这是第20句话，它讲述了一些有趣的事情；然后结束。这是第21句话，它讲述了一些有趣的事情；然后结束。这是第22句话，它讲述了一些有趣的事情；然后结束。这是第23句话，它讲述了一些有趣的事情；然后结束。这是第24句话，它讲述了一些有趣的事情；然后结束。这是第25句话，它讲述了一些有趣的事情；然后结束。这是第26句话，它讲述了一些有趣的事情；然后结束。这是第27句话，它讲述了一些有趣的事情；然后结束。这是第28句话，它讲述了一些有趣的事情；然后结束。这是第29句话，它讲述了一些有趣的事情；然后结束。这是第30句话，它讲述了一些有趣的事情；然后结束。这是第31句话，它讲述了一些有趣的事情；然后结束。这是第32句话，它讲述了一些有趣的事情；然后结束。这是第33句话，它讲述了一些有趣的事情；然后结束。这是第34句话，它讲述了一些有趣的事情；然后结束。这是第35句话，它讲述了一些有趣的事情；然后结束。这是第36句话，它讲述了一些有趣的事情；然后结束。这是第37句话，它讲述了一些有趣的事情；然后结束。这是第38句话，它讲述了一些有趣的事情；然后结束。这是第39句话，它讲述了一些有趣的事情；然后结束。",
+   {
+    "targetMs": 30000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 163
+    },
+    {
+     "start": 163,
+     "end": 310
+    },
+    {
+     "start": 310,
+     "end": 460
+    },
+    {
+     "start": 460,
+     "end": 610
+    },
+    {
+     "start": 610,
+     "end": 760
+    },
+    {
+     "start": 760,
+     "end": 910
+    },
+    {
+     "start": 910,
+     "end": 990
+    }
+   ]
+  ],
+  [
+   "这是第0句话，它讲述了一些有趣的事情；然后结束。这是第1句话，它讲述了一些有趣的事情；然后结束。这是第2句话，它讲述了一些有趣的事情；然后结束。这是第3句话，它讲述了一些有趣的事情；然后结束。这是第4句话，它讲述了一些有趣的事情；然后结束。这是第5句话，它讲述了一些有趣的事情；然后结束。这是第6句话，它讲述了一些有趣的事情；然后结束。这是第7句话，它讲述了一些有趣的事情；然后结束。这是第8句话，它讲述了一些有趣的事情；然后结束。这是第9句话，它讲述了一些有趣的事情；然后结束。这是第10句话，它讲述了一些有趣的事情；然后结束。这是第11句话，它讲述了一些有趣的事情；然后结束。这是第12句话，它讲述了一些有趣的事情；然后结束。这是第13句话，它讲述了一些有趣的事情；然后结束。这是第14句话，它讲述了一些有趣的事情；然后结束。这是第15句话，它讲述了一些有趣的事情；然后结束。这是第16句话，它讲述了一些有趣的事情；然后结束。这是第17句话，它讲述了一些有趣的事情；然后结束。这是第18句话，它讲述了一些有趣的事情；然后结束。这是第19句话，它讲述了一些有趣的事情；然后结束。这是第20句话，它讲述了一些有趣的事情；然后结束。这是第21句话，它讲述了一些有趣的事情；然后结束。这是第22句话，它讲述了一些有趣的事情；然后结束。这是第23句话，它讲述了一些有趣的事情；然后结束。这是第24句话，它讲述了一些有趣的事情；然后结束。这是第25句话，它讲述了一些有趣的事情；然后结束。这是第26句话，它讲述了一些有趣的事情；然后结束。这是第27句话，它讲述了一些有趣的事情；然后结束。这是第28句话，它讲述了一些有趣的事情；然后结束。这是第29句话，它讲述了一些有趣的事情；然后结束。这是第30句话，它讲述了一些有趣的事情；然后结束。这是第31句话，它讲述了一些有趣的事情；然后结束。这是第32句话，它讲述了一些有趣的事情；然后结束。这是第33句话，它讲述了一些有趣的事情；然后结束。这是第34句话，它讲述了一些有趣的事情；然后结束。这是第35句话，它讲述了一些有趣的事情；然后结束。这是第36句话，它讲述了一些有趣的事情；然后结束。这是第37句话，它讲述了一些有趣的事情；然后结束。这是第38句话，它讲述了一些有趣的事情；然后结束。这是第39句话，它讲述了一些有趣的事情；然后结束。",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 19
+    },
+    {
+     "start": 19,
+     "end": 43
+    },
+    {
+     "start": 43,
+     "end": 67
+    },
+    {
+     "start": 67,
+     "end": 91
+    },
+    {
+     "start": 91,
+     "end": 115
+    },
+    {
+     "start": 115,
+     "end": 139
+    },
+    {
+     "start": 139,
+     "end": 163
+    },
+    {
+     "start": 163,
+     "end": 187
+    },
+    {
+     "start": 187,
+     "end": 211
+    },
+    {
+     "start": 211,
+     "end": 235
+    },
+    {
+     "start": 235,
+     "end": 260
+    },
+    {
+     "start": 260,
+     "end": 285
+    },
+    {
+     "start": 285,
+     "end": 310
+    },
+    {
+     "start": 310,
+     "end": 335
+    },
+    {
+     "start": 335,
+     "end": 360
+    },
+    {
+     "start": 360,
+     "end": 385
+    },
+    {
+     "start": 385,
+     "end": 410
+    },
+    {
+     "start": 410,
+     "end": 435
+    },
+    {
+     "start": 435,
+     "end": 460
+    },
+    {
+     "start": 460,
+     "end": 485
+    },
+    {
+     "start": 485,
+     "end": 510
+    },
+    {
+     "start": 510,
+     "end": 535
+    },
+    {
+     "start": 535,
+     "end": 560
+    },
+    {
+     "start": 560,
+     "end": 585
+    },
+    {
+     "start": 585,
+     "end": 610
+    },
+    {
+     "start": 610,
+     "end": 635
+    },
+    {
+     "start": 635,
+     "end": 660
+    },
+    {
+     "start": 660,
+     "end": 685
+    },
+    {
+     "start": 685,
+     "end": 710
+    },
+    {
+     "start": 710,
+     "end": 735
+    },
+    {
+     "start": 735,
+     "end": 760
+    },
+    {
+     "start": 760,
+     "end": 785
+    },
+    {
+     "start": 785,
+     "end": 810
+    },
+    {
+     "start": 810,
+     "end": 835
+    },
+    {
+     "start": 835,
+     "end": 860
+    },
+    {
+     "start": 860,
+     "end": 885
+    },
+    {
+     "start": 885,
+     "end": 910
+    },
+    {
+     "start": 910,
+     "end": 935
+    },
+    {
+     "start": 935,
+     "end": 960
+    },
+    {
+     "start": 960,
+     "end": 990
+    }
+   ]
+  ],
+  [
+   "这是第0句话，它讲述了一些有趣的事情；然后结束。这是第1句话，它讲述了一些有趣的事情；然后结束。这是第2句话，它讲述了一些有趣的事情；然后结束。这是第3句话，它讲述了一些有趣的事情；然后结束。这是第4句话，它讲述了一些有趣的事情；然后结束。这是第5句话，它讲述了一些有趣的事情；然后结束。这是第6句话，它讲述了一些有趣的事情；然后结束。这是第7句话，它讲述了一些有趣的事情；然后结束。这是第8句话，它讲述了一些有趣的事情；然后结束。这是第9句话，它讲述了一些有趣的事情；然后结束。这是第10句话，它讲述了一些有趣的事情；然后结束。这是第11句话，它讲述了一些有趣的事情；然后结束。这是第12句话，它讲述了一些有趣的事情；然后结束。这是第13句话，它讲述了一些有趣的事情；然后结束。这是第14句话，它讲述了一些有趣的事情；然后结束。这是第15句话，它讲述了一些有趣的事情；然后结束。这是第16句话，它讲述了一些有趣的事情；然后结束。这是第17句话，它讲述了一些有趣的事情；然后结束。这是第18句话，它讲述了一些有趣的事情；然后结束。这是第19句话，它讲述了一些有趣的事情；然后结束。这是第20句话，它讲述了一些有趣的事情；然后结束。这是第21句话，它讲述了一些有趣的事情；然后结束。这是第22句话，它讲述了一些有趣的事情；然后结束。这是第23句话，它讲述了一些有趣的事情；然后结束。这是第24句话，它讲述了一些有趣的事情；然后结束。这是第25句话，它讲述了一些有趣的事情；然后结束。这是第26句话，它讲述了一些有趣的事情；然后结束。这是第27句话，它讲述了一些有趣的事情；然后结束。这是第28句话，它讲述了一些有趣的事情；然后结束。这是第29句话，它讲述了一些有趣的事情；然后结束。这是第30句话，它讲述了一些有趣的事情；然后结束。这是第31句话，它讲述了一些有趣的事情；然后结束。这是第32句话，它讲述了一些有趣的事情；然后结束。这是第33句话，它讲述了一些有趣的事情；然后结束。这是第34句话，它讲述了一些有趣的事情；然后结束。这是第35句话，它讲述了一些有趣的事情；然后结束。这是第36句话，它讲述了一些有趣的事情；然后结束。这是第37句话，它讲述了一些有趣的事情；然后结束。这是第38句话，它讲述了一些有趣的事情；然后结束。这是第39句话，它讲述了一些有趣的事情；然后结束。",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 40
+   },
+   [
+    {
+     "start": 0,
+     "end": 19
+    },
+    {
+     "start": 19,
+     "end": 43
+    },
+    {
+     "start": 43,
+     "end": 67
+    },
+    {
+     "start": 67,
+     "end": 91
+    },
+    {
+     "start": 91,
+     "end": 115
+    },
+    {
+     "start": 115,
+     "end": 139
+    },
+    {
+     "start": 139,
+     "end": 163
+    },
+    {
+     "start": 163,
+     "end": 187
+    },
+    {
+     "start": 187,
+     "end": 211
+    },
+    {
+     "start": 211,
+     "end": 235
+    },
+    {
+     "start": 235,
+     "end": 260
+    },
+    {
+     "start": 260,
+     "end": 285
+    },
+    {
+     "start": 285,
+     "end": 310
+    },
+    {
+     "start": 310,
+     "end": 335
+    },
+    {
+     "start": 335,
+     "end": 360
+    },
+    {
+     "start": 360,
+     "end": 385
+    },
+    {
+     "start": 385,
+     "end": 410
+    },
+    {
+     "start": 410,
+     "end": 435
+    },
+    {
+     "start": 435,
+     "end": 460
+    },
+    {
+     "start": 460,
+     "end": 485
+    },
+    {
+     "start": 485,
+     "end": 510
+    },
+    {
+     "start": 510,
+     "end": 535
+    },
+    {
+     "start": 535,
+     "end": 560
+    },
+    {
+     "start": 560,
+     "end": 585
+    },
+    {
+     "start": 585,
+     "end": 610
+    },
+    {
+     "start": 610,
+     "end": 635
+    },
+    {
+     "start": 635,
+     "end": 660
+    },
+    {
+     "start": 660,
+     "end": 685
+    },
+    {
+     "start": 685,
+     "end": 710
+    },
+    {
+     "start": 710,
+     "end": 735
+    },
+    {
+     "start": 735,
+     "end": 760
+    },
+    {
+     "start": 760,
+     "end": 785
+    },
+    {
+     "start": 785,
+     "end": 810
+    },
+    {
+     "start": 810,
+     "end": 835
+    },
+    {
+     "start": 835,
+     "end": 860
+    },
+    {
+     "start": 860,
+     "end": 885
+    },
+    {
+     "start": 885,
+     "end": 910
+    },
+    {
+     "start": 910,
+     "end": 935
+    },
+    {
+     "start": 935,
+     "end": 960
+    },
+    {
+     "start": 960,
+     "end": 990
+    }
+   ]
+  ],
+  [
+   "这是第0句话，它讲述了一些有趣的事情；然后结束。这是第1句话，它讲述了一些有趣的事情；然后结束。这是第2句话，它讲述了一些有趣的事情；然后结束。这是第3句话，它讲述了一些有趣的事情；然后结束。这是第4句话，它讲述了一些有趣的事情；然后结束。这是第5句话，它讲述了一些有趣的事情；然后结束。这是第6句话，它讲述了一些有趣的事情；然后结束。这是第7句话，它讲述了一些有趣的事情；然后结束。这是第8句话，它讲述了一些有趣的事情；然后结束。这是第9句话，它讲述了一些有趣的事情；然后结束。这是第10句话，它讲述了一些有趣的事情；然后结束。这是第11句话，它讲述了一些有趣的事情；然后结束。这是第12句话，它讲述了一些有趣的事情；然后结束。这是第13句话，它讲述了一些有趣的事情；然后结束。这是第14句话，它讲述了一些有趣的事情；然后结束。这是第15句话，它讲述了一些有趣的事情；然后结束。这是第16句话，它讲述了一些有趣的事情；然后结束。这是第17句话，它讲述了一些有趣的事情；然后结束。这是第18句话，它讲述了一些有趣的事情；然后结束。这是第19句话，它讲述了一些有趣的事情；然后结束。这是第20句话，它讲述了一些有趣的事情；然后结束。这是第21句话，它讲述了一些有趣的事情；然后结束。这是第22句话，它讲述了一些有趣的事情；然后结束。这是第23句话，它讲述了一些有趣的事情；然后结束。这是第24句话，它讲述了一些有趣的事情；然后结束。这是第25句话，它讲述了一些有趣的事情；然后结束。这是第26句话，它讲述了一些有趣的事情；然后结束。这是第27句话，它讲述了一些有趣的事情；然后结束。这是第28句话，它讲述了一些有趣的事情；然后结束。这是第29句话，它讲述了一些有趣的事情；然后结束。这是第30句话，它讲述了一些有趣的事情；然后结束。这是第31句话，它讲述了一些有趣的事情；然后结束。这是第32句话，它讲述了一些有趣的事情；然后结束。这是第33句话，它讲述了一些有趣的事情；然后结束。这是第34句话，它讲述了一些有趣的事情；然后结束。这是第35句话，它讲述了一些有趣的事情；然后结束。这是第36句话，它讲述了一些有趣的事情；然后结束。这是第37句话，它讲述了一些有趣的事情；然后结束。这是第38句话，它讲述了一些有趣的事情；然后结束。这是第39句话，它讲述了一些有趣的事情；然后结束。",
+   {
+    "targetMs": 500,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 7
+    },
+    {
+     "start": 7,
+     "end": 19
+    },
+    {
+     "start": 19,
+     "end": 24
+    },
+    {
+     "start": 24,
+     "end": 31
+    },
+    {
+     "start": 31,
+     "end": 43
+    },
+    {
+     "start": 43,
+     "end": 48
+    },
+    {
+     "start": 48,
+     "end": 55
+    },
+    {
+     "start": 55,
+     "end": 67
+    },
+    {
+     "start": 67,
+     "end": 72
+    },
+    {
+     "start": 72,
+     "end": 79
+    },
+    {
+     "start": 79,
+     "end": 91
+    },
+    {
+     "start": 91,
+     "end": 96
+    },
+    {
+     "start": 96,
+     "end": 103
+    },
+    {
+     "start": 103,
+     "end": 115
+    },
+    {
+     "start": 115,
+     "end": 120
+    },
+    {
+     "start": 120,
+     "end": 127
+    },
+    {
+     "start": 127,
+     "end": 139
+    },
+    {
+     "start": 139,
+     "end": 144
+    },
+    {
+     "start": 144,
+     "end": 151
+    },
+    {
+     "start": 151,
+     "end": 163
+    },
+    {
+     "start": 163,
+     "end": 168
+    },
+    {
+     "start": 168,
+     "end": 175
+    },
+    {
+     "start": 175,
+     "end": 187
+    },
+    {
+     "start": 187,
+     "end": 192
+    },
+    {
+     "start": 192,
+     "end": 199
+    },
+    {
+     "start": 199,
+     "end": 211
+    },
+    {
+     "start": 211,
+     "end": 216
+    },
+    {
+     "start": 216,
+     "end": 223
+    },
+    {
+     "start": 223,
+     "end": 235
+    },
+    {
+     "start": 235,
+     "end": 240
+    },
+    {
+     "start": 240,
+     "end": 248
+    },
+    {
+     "start": 248,
+     "end": 260
+    },
+    {
+     "start": 260,
+     "end": 265
+    },
+    {
+     "start": 265,
+     "end": 273
+    },
+    {
+     "start": 273,
+     "end": 285
+    },
+    {
+     "start": 285,
+     "end": 290
+    },
+    {
+     "start": 290,
+     "end": 298
+    },
+    {
+     "start": 298,
+     "end": 310
+    },
+    {
+     "start": 310,
+     "end": 315
+    },
+    {
+     "start": 315,
+     "end": 323
+    },
+    {
+     "start": 323,
+     "end": 335
+    },
+    {
+     "start": 335,
+     "end": 340
+    },
+    {
+     "start": 340,
+     "end": 348
+    },
+    {
+     "start": 348,
+     "end": 360
+    },
+    {
+     "start": 360,
+     "end": 365
+    },
+    {
+     "start": 365,
+     "end": 373
+    },
+    {
+     "start": 373,
+     "end": 385
+    },
+    {
+     "start": 385,
+     "end": 390
+    },
+    {
+     "start": 390,
+     "end": 398
+    },
+    {
+     "start": 398,
+     "end": 410
+    },
+    {
+     "start": 410,
+     "end": 415
+    },
+    {
+     "start": 415,
+     "end": 423
+    },
+    {
+     "start": 423,
+     "end": 435
+    },
+    {
+     "start": 435,
+     "end": 440
+    },
+    {
+     "start": 440,
+     "end": 448
+    },
+    {
+     "start": 448,
+     "end": 460
+    },
+    {
+     "start": 460,
+     "end": 465
+    },
+    {
+     "start": 465,
+     "end": 473
+    },
+    {
+     "start": 473,
+     "end": 485
+    },
+    {
+     "start": 485,
+     "end": 490
+    },
+    {
+     "start": 490,
+     "end": 498
+    },
+    {
+     "start": 498,
+     "end": 510
+    },
+    {
+     "start": 510,
+     "end": 515
+    },
+    {
+     "start": 515,
+     "end": 523
+    },
+    {
+     "start": 523,
+     "end": 535
+    },
+    {
+     "start": 535,
+     "end": 540
+    },
+    {
+     "start": 540,
+     "end": 548
+    },
+    {
+     "start": 548,
+     "end": 560
+    },
+    {
+     "start": 560,
+     "end": 565
+    },
+    {
+     "start": 565,
+     "end": 573
+    },
+    {
+     "start": 573,
+     "end": 585
+    },
+    {
+     "start": 585,
+     "end": 590
+    },
+    {
+     "start": 590,
+     "end": 598
+    },
+    {
+     "start": 598,
+     "end": 610
+    },
+    {
+     "start": 610,
+     "end": 615
+    },
+    {
+     "start": 615,
+     "end": 623
+    },
+    {
+     "start": 623,
+     "end": 635
+    },
+    {
+     "start": 635,
+     "end": 640
+    },
+    {
+     "start": 640,
+     "end": 648
+    },
+    {
+     "start": 648,
+     "end": 660
+    },
+    {
+     "start": 660,
+     "end": 665
+    },
+    {
+     "start": 665,
+     "end": 673
+    },
+    {
+     "start": 673,
+     "end": 685
+    },
+    {
+     "start": 685,
+     "end": 690
+    },
+    {
+     "start": 690,
+     "end": 698
+    },
+    {
+     "start": 698,
+     "end": 710
+    },
+    {
+     "start": 710,
+     "end": 715
+    },
+    {
+     "start": 715,
+     "end": 723
+    },
+    {
+     "start": 723,
+     "end": 735
+    },
+    {
+     "start": 735,
+     "end": 740
+    },
+    {
+     "start": 740,
+     "end": 748
+    },
+    {
+     "start": 748,
+     "end": 760
+    },
+    {
+     "start": 760,
+     "end": 765
+    },
+    {
+     "start": 765,
+     "end": 773
+    },
+    {
+     "start": 773,
+     "end": 785
+    },
+    {
+     "start": 785,
+     "end": 790
+    },
+    {
+     "start": 790,
+     "end": 798
+    },
+    {
+     "start": 798,
+     "end": 810
+    },
+    {
+     "start": 810,
+     "end": 815
+    },
+    {
+     "start": 815,
+     "end": 823
+    },
+    {
+     "start": 823,
+     "end": 835
+    },
+    {
+     "start": 835,
+     "end": 840
+    },
+    {
+     "start": 840,
+     "end": 848
+    },
+    {
+     "start": 848,
+     "end": 860
+    },
+    {
+     "start": 860,
+     "end": 865
+    },
+    {
+     "start": 865,
+     "end": 873
+    },
+    {
+     "start": 873,
+     "end": 885
+    },
+    {
+     "start": 885,
+     "end": 890
+    },
+    {
+     "start": 890,
+     "end": 898
+    },
+    {
+     "start": 898,
+     "end": 910
+    },
+    {
+     "start": 910,
+     "end": 915
+    },
+    {
+     "start": 915,
+     "end": 923
+    },
+    {
+     "start": 923,
+     "end": 935
+    },
+    {
+     "start": 935,
+     "end": 940
+    },
+    {
+     "start": 940,
+     "end": 948
+    },
+    {
+     "start": 948,
+     "end": 960
+    },
+    {
+     "start": 960,
+     "end": 965
+    },
+    {
+     "start": 965,
+     "end": 973
+    },
+    {
+     "start": 973,
+     "end": 985
+    },
+    {
+     "start": 985,
+     "end": 990
+    }
+   ]
+  ],
+  [
+   "Sentence number 0 talks about something interesting, then pauses; and finally ends. Sentence number 1 talks about something interesting, then pauses; and finally ends. Sentence number 2 talks about something interesting, then pauses; and finally ends. Sentence number 3 talks about something interesting, then pauses; and finally ends. Sentence number 4 talks about something interesting, then pauses; and finally ends. Sentence number 5 talks about something interesting, then pauses; and finally ends. Sentence number 6 talks about something interesting, then pauses; and finally ends. Sentence number 7 talks about something interesting, then pauses; and finally ends. Sentence number 8 talks about something interesting, then pauses; and finally ends. Sentence number 9 talks about something interesting, then pauses; and finally ends. Sentence number 10 talks about something interesting, then pauses; and finally ends. Sentence number 11 talks about something interesting, then pauses; and finally ends. Sentence number 12 talks about something interesting, then pauses; and finally ends. Sentence number 13 talks about something interesting, then pauses; and finally ends. Sentence number 14 talks about something interesting, then pauses; and finally ends. Sentence number 15 talks about something interesting, then pauses; and finally ends. Sentence number 16 talks about something interesting, then pauses; and finally ends. Sentence number 17 talks about something interesting, then pauses; and finally ends. Sentence number 18 talks about something interesting, then pauses; and finally ends. Sentence number 19 talks about something interesting, then pauses; and finally ends. Sentence number 20 talks about something interesting, then pauses; and finally ends. Sentence number 21 talks about something interesting, then pauses; and finally ends. Sentence number 22 talks about something interesting, then pauses; and finally ends. Sentence number 23 talks about something interesting, then pauses; and finally ends. Sentence number 24 talks about something interesting, then pauses; and finally ends. Sentence number 25 talks about something interesting, then pauses; and finally ends. Sentence number 26 talks about something interesting, then pauses; and finally ends. Sentence number 27 talks about something interesting, then pauses; and finally ends. Sentence number 28 talks about something interesting, then pauses; and finally ends. Sentence number 29 talks about something interesting, then pauses; and finally ends. Sentence number 30 talks about something interesting, then pauses; and finally ends. Sentence number 31 talks about something interesting, then pauses; and finally ends. Sentence number 32 talks about something interesting, then pauses; and finally ends. Sentence number 33 talks about something interesting, then pauses; and finally ends. Sentence number 34 talks about something interesting, then pauses; and finally ends. Sentence number 35 talks about something interesting, then pauses; and finally ends. Sentence number 36 talks about something interesting, then pauses; and finally ends. Sentence number 37 talks about something interesting, then pauses; and finally ends. Sentence number 38 talks about something interesting, then pauses; and finally ends. Sentence number 39 talks about something interesting, then pauses; and finally ends.\n这是第0句话，它讲述了一些有趣的事情；然后结束。这是第1句话，它讲述了一些有趣的事情；然后结束。这是第2句话，它讲述了一些有趣的事情；然后结束。这是第3句话，它讲述了一些有趣的事情；然后结束。这是第4句话，它讲述了一些有趣的事情；然后结束。这是第5句话，它讲述了一些有趣的事情；然后结束。这是第6句话，它讲述了一些有趣的事情；然后结束。这是第7句话，它讲述了一些有趣的事情；然后结束。这是第8句话，它讲述了一些有趣的事情；然后结束。这是第9句话，它讲述了一些有趣的事情；然后结束。这是第10句话，它讲述了一些有趣的事情；然后结束。这是第11句话，它讲述了一些有趣的事情；然后结束。这是第12句话，它讲述了一些有趣的事情；然后结束。这是第13句话，它讲述了一些有趣的事情；然后结束。这是第14句话，它讲述了一些有趣的事情；然后结束。这是第15句话，它讲述了一些有趣的事情；然后结束。这是第16句话，它讲述了一些有趣的事情；然后结束。这是第17句话，它讲述了一些有趣的事情；然后结束。这是第18句话，它讲述了一些有趣的事情；然后结束。这是第19句话，它讲述了一些有趣的事情；然后结束。这是第20句话，它讲述了一些有趣的事情；然后结束。这是第21句话，它讲述了一些有趣的事情；然后结束。这是第22句话，它讲述了一些有趣的事情；然后结束。这是第23句话，它讲述了一些有趣的事情；然后结束。这是第24句话，它讲述了一些有趣的事情；然后结束。这是第25句话，它讲述了一些有趣的事情；然后结束。这是第26句话，它讲述了一些有趣的事情；然后结束。这是第27句话，它讲述了一些有趣的事情；然后结束。这是第28句话，它讲述了一些有趣的事情；然后结束。这是第29句话，它讲述了一些有趣的事情；然后结束。这是第30句话，它讲述了一些有趣的事情；然后结束。这是第31句话，它讲述了一些有趣的事情；然后结束。这是第32句话，它讲述了一些有趣的事情；然后结束。这是第33句话，它讲述了一些有趣的事情；然后结束。这是第34句话，它讲述了一些有趣的事情；然后结束。这是第35句话，它讲述了一些有趣的事情；然后结束。这是第36句话，它讲述了一些有趣的事情；然后结束。这是第37句话，它讲述了一些有趣的事情；然后结束。这是第38句话，它讲述了一些有趣的事情；然后结束。这是第39句话，它讲述了一些有趣的事情；然后结束。",
+   {
+    "targetMs": 30000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 485
+    },
+    {
+     "start": 485,
+     "end": 924
+    },
+    {
+     "start": 924,
+     "end": 1416
+    },
+    {
+     "start": 1416,
+     "end": 1859
+    },
+    {
+     "start": 1859,
+     "end": 2351
+    },
+    {
+     "start": 2351,
+     "end": 2794
+    },
+    {
+     "start": 2794,
+     "end": 3286
+    },
+    {
+     "start": 3286,
+     "end": 3505
+    },
+    {
+     "start": 3505,
+     "end": 3655
+    },
+    {
+     "start": 3655,
+     "end": 3805
+    },
+    {
+     "start": 3805,
+     "end": 3955
+    },
+    {
+     "start": 3955,
+     "end": 4105
+    },
+    {
+     "start": 4105,
+     "end": 4255
+    },
+    {
+     "start": 4255,
+     "end": 4380
+    }
+   ]
+  ],
+  [
+   "Sentence number 0 talks about something interesting, then pauses; and finally ends. Sentence number 1 talks about something interesting, then pauses; and finally ends. Sentence number 2 talks about something interesting, then pauses; and finally ends. Sentence number 3 talks about something interesting, then pauses; and finally ends. Sentence number 4 talks about something interesting, then pauses; and finally ends. Sentence number 5 talks about something interesting, then pauses; and finally ends. Sentence number 6 talks about something interesting, then pauses; and finally ends. Sentence number 7 talks about something interesting, then pauses; and finally ends. Sentence number 8 talks about something interesting, then pauses; and finally ends. Sentence number 9 talks about something interesting, then pauses; and finally ends. Sentence number 10 talks about something interesting, then pauses; and finally ends. Sentence number 11 talks about something interesting, then pauses; and finally ends. Sentence number 12 talks about something interesting, then pauses; and finally ends. Sentence number 13 talks about something interesting, then pauses; and finally ends. Sentence number 14 talks about something interesting, then pauses; and finally ends. Sentence number 15 talks about something interesting, then pauses; and finally ends. Sentence number 16 talks about something interesting, then pauses; and finally ends. Sentence number 17 talks about something interesting, then pauses; and finally ends. Sentence number 18 talks about something interesting, then pauses; and finally ends. Sentence number 19 talks about something interesting, then pauses; and finally ends. Sentence number 20 talks about something interesting, then pauses; and finally ends. Sentence number 21 talks about something interesting, then pauses; and finally ends. Sentence number 22 talks about something interesting, then pauses; and finally ends. Sentence number 23 talks about something interesting, then pauses; and finally ends. Sentence number 24 talks about something interesting, then pauses; and finally ends. Sentence number 25 talks about something interesting, then pauses; and finally ends. Sentence number 26 talks about something interesting, then pauses; and finally ends. Sentence number 27 talks about something interesting, then pauses; and finally ends. Sentence number 28 talks about something interesting, then pauses; and finally ends. Sentence number 29 talks about something interesting, then pauses; and finally ends. Sentence number 30 talks about something interesting, then pauses; and finally ends. Sentence number 31 talks about something interesting, then pauses; and finally ends. Sentence number 32 talks about something interesting, then pauses; and finally ends. Sentence number 33 talks about something interesting, then pauses; and finally ends. Sentence number 34 talks about something interesting, then pauses; and finally ends. Sentence number 35 talks about something interesting, then pauses; and finally ends. Sentence number 36 talks about something interesting, then pauses; and finally ends. Sentence number 37 talks about something interesting, then pauses; and finally ends. Sentence number 38 talks about something interesting, then pauses; and finally ends. Sentence number 39 talks about something interesting, then pauses; and finally ends.\n这是第0句话，它讲述了一些有趣的事情；然后结束。这是第1句话，它讲述了一些有趣的事情；然后结束。这是第2句话，它讲述了一些有趣的事情；然后结束。这是第3句话，它讲述了一些有趣的事情；然后结束。这是第4句话，它讲述了一些有趣的事情；然后结束。这是第5句话，它讲述了一些有趣的事情；然后结束。这是第6句话，它讲述了一些有趣的事情；然后结束。这是第7句话，它讲述了一些有趣的事情；然后结束。这是第8句话，它讲述了一些有趣的事情；然后结束。这是第9句话，它讲述了一些有趣的事情；然后结束。这是第10句话，它讲述了一些有趣的事情；然后结束。这是第11句话，它讲述了一些有趣的事情；然后结束。这是第12句话，它讲述了一些有趣的事情；然后结束。这是第13句话，它讲述了一些有趣的事情；然后结束。这是第14句话，它讲述了一些有趣的事情；然后结束。这是第15句话，它讲述了一些有趣的事情；然后结束。这是第16句话，它讲述了一些有趣的事情；然后结束。这是第17句话，它讲述了一些有趣的事情；然后结束。这是第18句话，它讲述了一些有趣的事情；然后结束。这是第19句话，它讲述了一些有趣的事情；然后结束。这是第20句话，它讲述了一些有趣的事情；然后结束。这是第21句话，它讲述了一些有趣的事情；然后结束。这是第22句话，它讲述了一些有趣的事情；然后结束。这是第23句话，它讲述了一些有趣的事情；然后结束。这是第24句话，它讲述了一些有趣的事情；然后结束。这是第25句话，它讲述了一些有趣的事情；然后结束。这是第26句话，它讲述了一些有趣的事情；然后结束。这是第27句话，它讲述了一些有趣的事情；然后结束。这是第28句话，它讲述了一些有趣的事情；然后结束。这是第29句话，它讲述了一些有趣的事情；然后结束。这是第30句话，它讲述了一些有趣的事情；然后结束。这是第31句话，它讲述了一些有趣的事情；然后结束。这是第32句话，它讲述了一些有趣的事情；然后结束。这是第33句话，它讲述了一些有趣的事情；然后结束。这是第34句话，它讲述了一些有趣的事情；然后结束。这是第35句话，它讲述了一些有趣的事情；然后结束。这是第36句话，它讲述了一些有趣的事情；然后结束。这是第37句话，它讲述了一些有趣的事情；然后结束。这是第38句话，它讲述了一些有趣的事情；然后结束。这是第39句话，它讲述了一些有趣的事情；然后结束。",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 65
+    },
+    {
+     "start": 65,
+     "end": 136
+    },
+    {
+     "start": 136,
+     "end": 220
+    },
+    {
+     "start": 220,
+     "end": 304
+    },
+    {
+     "start": 304,
+     "end": 388
+    },
+    {
+     "start": 388,
+     "end": 472
+    },
+    {
+     "start": 472,
+     "end": 556
+    },
+    {
+     "start": 556,
+     "end": 640
+    },
+    {
+     "start": 640,
+     "end": 724
+    },
+    {
+     "start": 724,
+     "end": 808
+    },
+    {
+     "start": 808,
+     "end": 893
+    },
+    {
+     "start": 893,
+     "end": 978
+    },
+    {
+     "start": 978,
+     "end": 1063
+    },
+    {
+     "start": 1063,
+     "end": 1148
+    },
+    {
+     "start": 1148,
+     "end": 1233
+    },
+    {
+     "start": 1233,
+     "end": 1318
+    },
+    {
+     "start": 1318,
+     "end": 1403
+    },
+    {
+     "start": 1403,
+     "end": 1488
+    },
+    {
+     "start": 1488,
+     "end": 1573
+    },
+    {
+     "start": 1573,
+     "end": 1658
+    },
+    {
+     "start": 1658,
+     "end": 1743
+    },
+    {
+     "start": 1743,
+     "end": 1828
+    },
+    {
+     "start": 1828,
+     "end": 1913
+    },
+    {
+     "start": 1913,
+     "end": 1998
+    },
+    {
+     "start": 1998,
+     "end": 2083
+    },
+    {
+     "start": 2083,
+     "end": 2168
+    },
+    {
+     "start": 2168,
+     "end": 2253
+    },
+    {
+     "start": 2253,
+     "end": 2338
+    },
+    {
+     "start": 2338,
+     "end": 2423
+    },
+    {
+     "start": 2423,
+     "end": 2508
+    },
+    {
+     "start": 2508,
+     "end": 2593
+    },
+    {
+     "start": 2593,
+     "end": 2678
+    },
+    {
+     "start": 2678,
+     "end": 2763
+    },
+    {
+     "start": 2763,
+     "end": 2848
+    },
+    {
+     "start": 2848,
+     "end": 2933
+    },
+    {
+     "start": 2933,
+     "end": 3018
+    },
+    {
+     "start": 3018,
+     "end": 3103
+    },
+    {
+     "start": 3103,
+     "end": 3188
+    },
+    {
+     "start": 3188,
+     "end": 3273
+    },
+    {
+     "start": 3273,
+     "end": 3358
+    },
+    {
+     "start": 3358,
+     "end": 3409
+    },
+    {
+     "start": 3409,
+     "end": 3433
+    },
+    {
+     "start": 3433,
+     "end": 3457
+    },
+    {
+     "start": 3457,
+     "end": 3481
+    },
+    {
+     "start": 3481,
+     "end": 3505
+    },
+    {
+     "start": 3505,
+     "end": 3529
+    },
+    {
+     "start": 3529,
+     "end": 3553
+    },
+    {
+     "start": 3553,
+     "end": 3577
+    },
+    {
+     "start": 3577,
+     "end": 3601
+    },
+    {
+     "start": 3601,
+     "end": 3625
+    },
+    {
+     "start": 3625,
+     "end": 3650
+    },
+    {
+     "start": 3650,
+     "end": 3675
+    },
+    {
+     "start": 3675,
+     "end": 3700
+    },
+    {
+     "start": 3700,
+     "end": 3725
+    },
+    {
+     "start": 3725,
+     "end": 3750
+    },
+    {
+     "start": 3750,
+     "end": 3775
+    },
+    {
+     "start": 3775,
+     "end": 3800
+    },
+    {
+     "start": 3800,
+     "end": 3825
+    },
+    {
+     "start": 3825,
+     "end": 3850
+    },
+    {
+     "start": 3850,
+     "end": 3875
+    },
+    {
+     "start": 3875,
+     "end": 3900
+    },
+    {
+     "start": 3900,
+     "end": 3925
+    },
+    {
+     "start": 3925,
+     "end": 3950
+    },
+    {
+     "start": 3950,
+     "end": 3975
+    },
+    {
+     "start": 3975,
+     "end": 4000
+    },
+    {
+     "start": 4000,
+     "end": 4025
+    },
+    {
+     "start": 4025,
+     "end": 4050
+    },
+    {
+     "start": 4050,
+     "end": 4075
+    },
+    {
+     "start": 4075,
+     "end": 4100
+    },
+    {
+     "start": 4100,
+     "end": 4125
+    },
+    {
+     "start": 4125,
+     "end": 4150
+    },
+    {
+     "start": 4150,
+     "end": 4175
+    },
+    {
+     "start": 4175,
+     "end": 4200
+    },
+    {
+     "start": 4200,
+     "end": 4225
+    },
+    {
+     "start": 4225,
+     "end": 4250
+    },
+    {
+     "start": 4250,
+     "end": 4275
+    },
+    {
+     "start": 4275,
+     "end": 4300
+    },
+    {
+     "start": 4300,
+     "end": 4325
+    },
+    {
+     "start": 4325,
+     "end": 4350
+    },
+    {
+     "start": 4350,
+     "end": 4380
+    }
+   ]
+  ],
+  [
+   "Sentence number 0 talks about something interesting, then pauses; and finally ends. Sentence number 1 talks about something interesting, then pauses; and finally ends. Sentence number 2 talks about something interesting, then pauses; and finally ends. Sentence number 3 talks about something interesting, then pauses; and finally ends. Sentence number 4 talks about something interesting, then pauses; and finally ends. Sentence number 5 talks about something interesting, then pauses; and finally ends. Sentence number 6 talks about something interesting, then pauses; and finally ends. Sentence number 7 talks about something interesting, then pauses; and finally ends. Sentence number 8 talks about something interesting, then pauses; and finally ends. Sentence number 9 talks about something interesting, then pauses; and finally ends. Sentence number 10 talks about something interesting, then pauses; and finally ends. Sentence number 11 talks about something interesting, then pauses; and finally ends. Sentence number 12 talks about something interesting, then pauses; and finally ends. Sentence number 13 talks about something interesting, then pauses; and finally ends. Sentence number 14 talks about something interesting, then pauses; and finally ends. Sentence number 15 talks about something interesting, then pauses; and finally ends. Sentence number 16 talks about something interesting, then pauses; and finally ends. Sentence number 17 talks about something interesting, then pauses; and finally ends. Sentence number 18 talks about something interesting, then pauses; and finally ends. Sentence number 19 talks about something interesting, then pauses; and finally ends. Sentence number 20 talks about something interesting, then pauses; and finally ends. Sentence number 21 talks about something interesting, then pauses; and finally ends. Sentence number 22 talks about something interesting, then pauses; and finally ends. Sentence number 23 talks about something interesting, then pauses; and finally ends. Sentence number 24 talks about something interesting, then pauses; and finally ends. Sentence number 25 talks about something interesting, then pauses; and finally ends. Sentence number 26 talks about something interesting, then pauses; and finally ends. Sentence number 27 talks about something interesting, then pauses; and finally ends. Sentence number 28 talks about something interesting, then pauses; and finally ends. Sentence number 29 talks about something interesting, then pauses; and finally ends. Sentence number 30 talks about something interesting, then pauses; and finally ends. Sentence number 31 talks about something interesting, then pauses; and finally ends. Sentence number 32 talks about something interesting, then pauses; and finally ends. Sentence number 33 talks about something interesting, then pauses; and finally ends. Sentence number 34 talks about something interesting, then pauses; and finally ends. Sentence number 35 talks about something interesting, then pauses; and finally ends. Sentence number 36 talks about something interesting, then pauses; and finally ends. Sentence number 37 talks about something interesting, then pauses; and finally ends. Sentence number 38 talks about something interesting, then pauses; and finally ends. Sentence number 39 talks about something interesting, then pauses; and finally ends.\n这是第0句话，它讲述了一些有趣的事情；然后结束。这是第1句话，它讲述了一些有趣的事情；然后结束。这是第2句话，它讲述了一些有趣的事情；然后结束。这是第3句话，它讲述了一些有趣的事情；然后结束。这是第4句话，它讲述了一些有趣的事情；然后结束。这是第5句话，它讲述了一些有趣的事情；然后结束。这是第6句话，它讲述了一些有趣的事情；然后结束。这是第7句话，它讲述了一些有趣的事情；然后结束。这是第8句话，它讲述了一些有趣的事情；然后结束。这是第9句话，它讲述了一些有趣的事情；然后结束。这是第10句话，它讲述了一些有趣的事情；然后结束。这是第11句话，它讲述了一些有趣的事情；然后结束。这是第12句话，它讲述了一些有趣的事情；然后结束。这是第13句话，它讲述了一些有趣的事情；然后结束。这是第14句话，它讲述了一些有趣的事情；然后结束。这是第15句话，它讲述了一些有趣的事情；然后结束。这是第16句话，它讲述了一些有趣的事情；然后结束。这是第17句话，它讲述了一些有趣的事情；然后结束。这是第18句话，它讲述了一些有趣的事情；然后结束。这是第19句话，它讲述了一些有趣的事情；然后结束。这是第20句话，它讲述了一些有趣的事情；然后结束。这是第21句话，它讲述了一些有趣的事情；然后结束。这是第22句话，它讲述了一些有趣的事情；然后结束。这是第23句话，它讲述了一些有趣的事情；然后结束。这是第24句话，它讲述了一些有趣的事情；然后结束。这是第25句话，它讲述了一些有趣的事情；然后结束。这是第26句话，它讲述了一些有趣的事情；然后结束。这是第27句话，它讲述了一些有趣的事情；然后结束。这是第28句话，它讲述了一些有趣的事情；然后结束。这是第29句话，它讲述了一些有趣的事情；然后结束。这是第30句话，它讲述了一些有趣的事情；然后结束。这是第31句话，它讲述了一些有趣的事情；然后结束。这是第32句话，它讲述了一些有趣的事情；然后结束。这是第33句话，它讲述了一些有趣的事情；然后结束。这是第34句话，它讲述了一些有趣的事情；然后结束。这是第35句话，它讲述了一些有趣的事情；然后结束。这是第36句话，它讲述了一些有趣的事情；然后结束。这是第37句话，它讲述了一些有趣的事情；然后结束。这是第38句话，它讲述了一些有趣的事情；然后结束。这是第39句话，它讲述了一些有趣的事情；然后结束。",
+   {
+    "targetMs": 3000,
+    "maxCharacters": 40
+   },
+   [
+    {
+     "start": 0,
+     "end": 40
+    },
+    {
+     "start": 40,
+     "end": 65
+    },
+    {
+     "start": 65,
+     "end": 83
+    },
+    {
+     "start": 83,
+     "end": 114
+    },
+    {
+     "start": 114,
+     "end": 149
+    },
+    {
+     "start": 149,
+     "end": 167
+    },
+    {
+     "start": 167,
+     "end": 198
+    },
+    {
+     "start": 198,
+     "end": 233
+    },
+    {
+     "start": 233,
+     "end": 251
+    },
+    {
+     "start": 251,
+     "end": 282
+    },
+    {
+     "start": 282,
+     "end": 317
+    },
+    {
+     "start": 317,
+     "end": 335
+    },
+    {
+     "start": 335,
+     "end": 366
+    },
+    {
+     "start": 366,
+     "end": 401
+    },
+    {
+     "start": 401,
+     "end": 419
+    },
+    {
+     "start": 419,
+     "end": 450
+    },
+    {
+     "start": 450,
+     "end": 485
+    },
+    {
+     "start": 485,
+     "end": 503
+    },
+    {
+     "start": 503,
+     "end": 534
+    },
+    {
+     "start": 534,
+     "end": 569
+    },
+    {
+     "start": 569,
+     "end": 587
+    },
+    {
+     "start": 587,
+     "end": 618
+    },
+    {
+     "start": 618,
+     "end": 653
+    },
+    {
+     "start": 653,
+     "end": 671
+    },
+    {
+     "start": 671,
+     "end": 702
+    },
+    {
+     "start": 702,
+     "end": 737
+    },
+    {
+     "start": 737,
+     "end": 755
+    },
+    {
+     "start": 755,
+     "end": 786
+    },
+    {
+     "start": 786,
+     "end": 821
+    },
+    {
+     "start": 821,
+     "end": 839
+    },
+    {
+     "start": 839,
+     "end": 871
+    },
+    {
+     "start": 871,
+     "end": 906
+    },
+    {
+     "start": 906,
+     "end": 924
+    },
+    {
+     "start": 924,
+     "end": 956
+    },
+    {
+     "start": 956,
+     "end": 991
+    },
+    {
+     "start": 991,
+     "end": 1009
+    },
+    {
+     "start": 1009,
+     "end": 1041
+    },
+    {
+     "start": 1041,
+     "end": 1076
+    },
+    {
+     "start": 1076,
+     "end": 1094
+    },
+    {
+     "start": 1094,
+     "end": 1126
+    },
+    {
+     "start": 1126,
+     "end": 1161
+    },
+    {
+     "start": 1161,
+     "end": 1179
+    },
+    {
+     "start": 1179,
+     "end": 1211
+    },
+    {
+     "start": 1211,
+     "end": 1246
+    },
+    {
+     "start": 1246,
+     "end": 1264
+    },
+    {
+     "start": 1264,
+     "end": 1296
+    },
+    {
+     "start": 1296,
+     "end": 1331
+    },
+    {
+     "start": 1331,
+     "end": 1349
+    },
+    {
+     "start": 1349,
+     "end": 1381
+    },
+    {
+     "start": 1381,
+     "end": 1416
+    },
+    {
+     "start": 1416,
+     "end": 1434
+    },
+    {
+     "start": 1434,
+     "end": 1466
+    },
+    {
+     "start": 1466,
+     "end": 1501
+    },
+    {
+     "start": 1501,
+     "end": 1519
+    },
+    {
+     "start": 1519,
+     "end": 1551
+    },
+    {
+     "start": 1551,
+     "end": 1586
+    },
+    {
+     "start": 1586,
+     "end": 1604
+    },
+    {
+     "start": 1604,
+     "end": 1636
+    },
+    {
+     "start": 1636,
+     "end": 1671
+    },
+    {
+     "start": 1671,
+     "end": 1689
+    },
+    {
+     "start": 1689,
+     "end": 1721
+    },
+    {
+     "start": 1721,
+     "end": 1756
+    },
+    {
+     "start": 1756,
+     "end": 1774
+    },
+    {
+     "start": 1774,
+     "end": 1806
+    },
+    {
+     "start": 1806,
+     "end": 1841
+    },
+    {
+     "start": 1841,
+     "end": 1859
+    },
+    {
+     "start": 1859,
+     "end": 1891
+    },
+    {
+     "start": 1891,
+     "end": 1926
+    },
+    {
+     "start": 1926,
+     "end": 1944
+    },
+    {
+     "start": 1944,
+     "end": 1976
+    },
+    {
+     "start": 1976,
+     "end": 2011
+    },
+    {
+     "start": 2011,
+     "end": 2029
+    },
+    {
+     "start": 2029,
+     "end": 2061
+    },
+    {
+     "start": 2061,
+     "end": 2096
+    },
+    {
+     "start": 2096,
+     "end": 2114
+    },
+    {
+     "start": 2114,
+     "end": 2146
+    },
+    {
+     "start": 2146,
+     "end": 2181
+    },
+    {
+     "start": 2181,
+     "end": 2199
+    },
+    {
+     "start": 2199,
+     "end": 2231
+    },
+    {
+     "start": 2231,
+     "end": 2266
+    },
+    {
+     "start": 2266,
+     "end": 2284
+    },
+    {
+     "start": 2284,
+     "end": 2316
+    },
+    {
+     "start": 2316,
+     "end": 2351
+    },
+    {
+     "start": 2351,
+     "end": 2369
+    },
+    {
+     "start": 2369,
+     "end": 2401
+    },
+    {
+     "start": 2401,
+     "end": 2436
+    },
+    {
+     "start": 2436,
+     "end": 2454
+    },
+    {
+     "start": 2454,
+     "end": 2486
+    },
+    {
+     "start": 2486,
+     "end": 2521
+    },
+    {
+     "start": 2521,
+     "end": 2539
+    },
+    {
+     "start": 2539,
+     "end": 2571
+    },
+    {
+     "start": 2571,
+     "end": 2606
+    },
+    {
+     "start": 2606,
+     "end": 2624
+    },
+    {
+     "start": 2624,
+     "end": 2656
+    },
+    {
+     "start": 2656,
+     "end": 2691
+    },
+    {
+     "start": 2691,
+     "end": 2709
+    },
+    {
+     "start": 2709,
+     "end": 2741
+    },
+    {
+     "start": 2741,
+     "end": 2776
+    },
+    {
+     "start": 2776,
+     "end": 2794
+    },
+    {
+     "start": 2794,
+     "end": 2826
+    },
+    {
+     "start": 2826,
+     "end": 2861
+    },
+    {
+     "start": 2861,
+     "end": 2879
+    },
+    {
+     "start": 2879,
+     "end": 2911
+    },
+    {
+     "start": 2911,
+     "end": 2946
+    },
+    {
+     "start": 2946,
+     "end": 2964
+    },
+    {
+     "start": 2964,
+     "end": 2996
+    },
+    {
+     "start": 2996,
+     "end": 3031
+    },
+    {
+     "start": 3031,
+     "end": 3049
+    },
+    {
+     "start": 3049,
+     "end": 3081
+    },
+    {
+     "start": 3081,
+     "end": 3116
+    },
+    {
+     "start": 3116,
+     "end": 3134
+    },
+    {
+     "start": 3134,
+     "end": 3166
+    },
+    {
+     "start": 3166,
+     "end": 3201
+    },
+    {
+     "start": 3201,
+     "end": 3219
+    },
+    {
+     "start": 3219,
+     "end": 3251
+    },
+    {
+     "start": 3251,
+     "end": 3286
+    },
+    {
+     "start": 3286,
+     "end": 3304
+    },
+    {
+     "start": 3304,
+     "end": 3336
+    },
+    {
+     "start": 3336,
+     "end": 3371
+    },
+    {
+     "start": 3371,
+     "end": 3409
+    },
+    {
+     "start": 3409,
+     "end": 3433
+    },
+    {
+     "start": 3433,
+     "end": 3457
+    },
+    {
+     "start": 3457,
+     "end": 3481
+    },
+    {
+     "start": 3481,
+     "end": 3505
+    },
+    {
+     "start": 3505,
+     "end": 3529
+    },
+    {
+     "start": 3529,
+     "end": 3553
+    },
+    {
+     "start": 3553,
+     "end": 3577
+    },
+    {
+     "start": 3577,
+     "end": 3601
+    },
+    {
+     "start": 3601,
+     "end": 3625
+    },
+    {
+     "start": 3625,
+     "end": 3650
+    },
+    {
+     "start": 3650,
+     "end": 3675
+    },
+    {
+     "start": 3675,
+     "end": 3700
+    },
+    {
+     "start": 3700,
+     "end": 3725
+    },
+    {
+     "start": 3725,
+     "end": 3750
+    },
+    {
+     "start": 3750,
+     "end": 3775
+    },
+    {
+     "start": 3775,
+     "end": 3800
+    },
+    {
+     "start": 3800,
+     "end": 3825
+    },
+    {
+     "start": 3825,
+     "end": 3850
+    },
+    {
+     "start": 3850,
+     "end": 3875
+    },
+    {
+     "start": 3875,
+     "end": 3900
+    },
+    {
+     "start": 3900,
+     "end": 3925
+    },
+    {
+     "start": 3925,
+     "end": 3950
+    },
+    {
+     "start": 3950,
+     "end": 3975
+    },
+    {
+     "start": 3975,
+     "end": 4000
+    },
+    {
+     "start": 4000,
+     "end": 4025
+    },
+    {
+     "start": 4025,
+     "end": 4050
+    },
+    {
+     "start": 4050,
+     "end": 4075
+    },
+    {
+     "start": 4075,
+     "end": 4100
+    },
+    {
+     "start": 4100,
+     "end": 4125
+    },
+    {
+     "start": 4125,
+     "end": 4150
+    },
+    {
+     "start": 4150,
+     "end": 4175
+    },
+    {
+     "start": 4175,
+     "end": 4200
+    },
+    {
+     "start": 4200,
+     "end": 4225
+    },
+    {
+     "start": 4225,
+     "end": 4250
+    },
+    {
+     "start": 4250,
+     "end": 4275
+    },
+    {
+     "start": 4275,
+     "end": 4300
+    },
+    {
+     "start": 4300,
+     "end": 4325
+    },
+    {
+     "start": 4325,
+     "end": 4350
+    },
+    {
+     "start": 4350,
+     "end": 4380
+    }
+   ]
+  ],
+  [
+   "Sentence number 0 talks about something interesting, then pauses; and finally ends. Sentence number 1 talks about something interesting, then pauses; and finally ends. Sentence number 2 talks about something interesting, then pauses; and finally ends. Sentence number 3 talks about something interesting, then pauses; and finally ends. Sentence number 4 talks about something interesting, then pauses; and finally ends. Sentence number 5 talks about something interesting, then pauses; and finally ends. Sentence number 6 talks about something interesting, then pauses; and finally ends. Sentence number 7 talks about something interesting, then pauses; and finally ends. Sentence number 8 talks about something interesting, then pauses; and finally ends. Sentence number 9 talks about something interesting, then pauses; and finally ends. Sentence number 10 talks about something interesting, then pauses; and finally ends. Sentence number 11 talks about something interesting, then pauses; and finally ends. Sentence number 12 talks about something interesting, then pauses; and finally ends. Sentence number 13 talks about something interesting, then pauses; and finally ends. Sentence number 14 talks about something interesting, then pauses; and finally ends. Sentence number 15 talks about something interesting, then pauses; and finally ends. Sentence number 16 talks about something interesting, then pauses; and finally ends. Sentence number 17 talks about something interesting, then pauses; and finally ends. Sentence number 18 talks about something interesting, then pauses; and finally ends. Sentence number 19 talks about something interesting, then pauses; and finally ends. Sentence number 20 talks about something interesting, then pauses; and finally ends. Sentence number 21 talks about something interesting, then pauses; and finally ends. Sentence number 22 talks about something interesting, then pauses; and finally ends. Sentence number 23 talks about something interesting, then pauses; and finally ends. Sentence number 24 talks about something interesting, then pauses; and finally ends. Sentence number 25 talks about something interesting, then pauses; and finally ends. Sentence number 26 talks about something interesting, then pauses; and finally ends. Sentence number 27 talks about something interesting, then pauses; and finally ends. Sentence number 28 talks about something interesting, then pauses; and finally ends. Sentence number 29 talks about something interesting, then pauses; and finally ends. Sentence number 30 talks about something interesting, then pauses; and finally ends. Sentence number 31 talks about something interesting, then pauses; and finally ends. Sentence number 32 talks about something interesting, then pauses; and finally ends. Sentence number 33 talks about something interesting, then pauses; and finally ends. Sentence number 34 talks about something interesting, then pauses; and finally ends. Sentence number 35 talks about something interesting, then pauses; and finally ends. Sentence number 36 talks about something interesting, then pauses; and finally ends. Sentence number 37 talks about something interesting, then pauses; and finally ends. Sentence number 38 talks about something interesting, then pauses; and finally ends. Sentence number 39 talks about something interesting, then pauses; and finally ends.\n这是第0句话，它讲述了一些有趣的事情；然后结束。这是第1句话，它讲述了一些有趣的事情；然后结束。这是第2句话，它讲述了一些有趣的事情；然后结束。这是第3句话，它讲述了一些有趣的事情；然后结束。这是第4句话，它讲述了一些有趣的事情；然后结束。这是第5句话，它讲述了一些有趣的事情；然后结束。这是第6句话，它讲述了一些有趣的事情；然后结束。这是第7句话，它讲述了一些有趣的事情；然后结束。这是第8句话，它讲述了一些有趣的事情；然后结束。这是第9句话，它讲述了一些有趣的事情；然后结束。这是第10句话，它讲述了一些有趣的事情；然后结束。这是第11句话，它讲述了一些有趣的事情；然后结束。这是第12句话，它讲述了一些有趣的事情；然后结束。这是第13句话，它讲述了一些有趣的事情；然后结束。这是第14句话，它讲述了一些有趣的事情；然后结束。这是第15句话，它讲述了一些有趣的事情；然后结束。这是第16句话，它讲述了一些有趣的事情；然后结束。这是第17句话，它讲述了一些有趣的事情；然后结束。这是第18句话，它讲述了一些有趣的事情；然后结束。这是第19句话，它讲述了一些有趣的事情；然后结束。这是第20句话，它讲述了一些有趣的事情；然后结束。这是第21句话，它讲述了一些有趣的事情；然后结束。这是第22句话，它讲述了一些有趣的事情；然后结束。这是第23句话，它讲述了一些有趣的事情；然后结束。这是第24句话，它讲述了一些有趣的事情；然后结束。这是第25句话，它讲述了一些有趣的事情；然后结束。这是第26句话，它讲述了一些有趣的事情；然后结束。这是第27句话，它讲述了一些有趣的事情；然后结束。这是第28句话，它讲述了一些有趣的事情；然后结束。这是第29句话，它讲述了一些有趣的事情；然后结束。这是第30句话，它讲述了一些有趣的事情；然后结束。这是第31句话，它讲述了一些有趣的事情；然后结束。这是第32句话，它讲述了一些有趣的事情；然后结束。这是第33句话，它讲述了一些有趣的事情；然后结束。这是第34句话，它讲述了一些有趣的事情；然后结束。这是第35句话，它讲述了一些有趣的事情；然后结束。这是第36句话，它讲述了一些有趣的事情；然后结束。这是第37句话，它讲述了一些有趣的事情；然后结束。这是第38句话，它讲述了一些有趣的事情；然后结束。这是第39句话，它讲述了一些有趣的事情；然后结束。",
+   {
+    "targetMs": 500,
+    "maxCharacters": 5000
+   },
+   [
+    {
+     "start": 0,
+     "end": 52
+    },
+    {
+     "start": 52,
+     "end": 65
+    },
+    {
+     "start": 65,
+     "end": 83
+    },
+    {
+     "start": 83,
+     "end": 136
+    },
+    {
+     "start": 136,
+     "end": 149
+    },
+    {
+     "start": 149,
+     "end": 167
+    },
+    {
+     "start": 167,
+     "end": 220
+    },
+    {
+     "start": 220,
+     "end": 233
+    },
+    {
+     "start": 233,
+     "end": 251
+    },
+    {
+     "start": 251,
+     "end": 304
+    },
+    {
+     "start": 304,
+     "end": 317
+    },
+    {
+     "start": 317,
+     "end": 335
+    },
+    {
+     "start": 335,
+     "end": 388
+    },
+    {
+     "start": 388,
+     "end": 401
+    },
+    {
+     "start": 401,
+     "end": 419
+    },
+    {
+     "start": 419,
+     "end": 472
+    },
+    {
+     "start": 472,
+     "end": 485
+    },
+    {
+     "start": 485,
+     "end": 503
+    },
+    {
+     "start": 503,
+     "end": 556
+    },
+    {
+     "start": 556,
+     "end": 569
+    },
+    {
+     "start": 569,
+     "end": 587
+    },
+    {
+     "start": 587,
+     "end": 640
+    },
+    {
+     "start": 640,
+     "end": 653
+    },
+    {
+     "start": 653,
+     "end": 671
+    },
+    {
+     "start": 671,
+     "end": 724
+    },
+    {
+     "start": 724,
+     "end": 737
+    },
+    {
+     "start": 737,
+     "end": 755
+    },
+    {
+     "start": 755,
+     "end": 808
+    },
+    {
+     "start": 808,
+     "end": 821
+    },
+    {
+     "start": 821,
+     "end": 839
+    },
+    {
+     "start": 839,
+     "end": 893
+    },
+    {
+     "start": 893,
+     "end": 906
+    },
+    {
+     "start": 906,
+     "end": 924
+    },
+    {
+     "start": 924,
+     "end": 978
+    },
+    {
+     "start": 978,
+     "end": 991
+    },
+    {
+     "start": 991,
+     "end": 1009
+    },
+    {
+     "start": 1009,
+     "end": 1063
+    },
+    {
+     "start": 1063,
+     "end": 1076
+    },
+    {
+     "start": 1076,
+     "end": 1094
+    },
+    {
+     "start": 1094,
+     "end": 1148
+    },
+    {
+     "start": 1148,
+     "end": 1161
+    },
+    {
+     "start": 1161,
+     "end": 1179
+    },
+    {
+     "start": 1179,
+     "end": 1233
+    },
+    {
+     "start": 1233,
+     "end": 1246
+    },
+    {
+     "start": 1246,
+     "end": 1264
+    },
+    {
+     "start": 1264,
+     "end": 1318
+    },
+    {
+     "start": 1318,
+     "end": 1331
+    },
+    {
+     "start": 1331,
+     "end": 1349
+    },
+    {
+     "start": 1349,
+     "end": 1403
+    },
+    {
+     "start": 1403,
+     "end": 1416
+    },
+    {
+     "start": 1416,
+     "end": 1434
+    },
+    {
+     "start": 1434,
+     "end": 1488
+    },
+    {
+     "start": 1488,
+     "end": 1501
+    },
+    {
+     "start": 1501,
+     "end": 1519
+    },
+    {
+     "start": 1519,
+     "end": 1573
+    },
+    {
+     "start": 1573,
+     "end": 1586
+    },
+    {
+     "start": 1586,
+     "end": 1604
+    },
+    {
+     "start": 1604,
+     "end": 1658
+    },
+    {
+     "start": 1658,
+     "end": 1671
+    },
+    {
+     "start": 1671,
+     "end": 1689
+    },
+    {
+     "start": 1689,
+     "end": 1743
+    },
+    {
+     "start": 1743,
+     "end": 1756
+    },
+    {
+     "start": 1756,
+     "end": 1774
+    },
+    {
+     "start": 1774,
+     "end": 1828
+    },
+    {
+     "start": 1828,
+     "end": 1841
+    },
+    {
+     "start": 1841,
+     "end": 1859
+    },
+    {
+     "start": 1859,
+     "end": 1913
+    },
+    {
+     "start": 1913,
+     "end": 1926
+    },
+    {
+     "start": 1926,
+     "end": 1944
+    },
+    {
+     "start": 1944,
+     "end": 1998
+    },
+    {
+     "start": 1998,
+     "end": 2011
+    },
+    {
+     "start": 2011,
+     "end": 2029
+    },
+    {
+     "start": 2029,
+     "end": 2083
+    },
+    {
+     "start": 2083,
+     "end": 2096
+    },
+    {
+     "start": 2096,
+     "end": 2114
+    },
+    {
+     "start": 2114,
+     "end": 2168
+    },
+    {
+     "start": 2168,
+     "end": 2181
+    },
+    {
+     "start": 2181,
+     "end": 2199
+    },
+    {
+     "start": 2199,
+     "end": 2253
+    },
+    {
+     "start": 2253,
+     "end": 2266
+    },
+    {
+     "start": 2266,
+     "end": 2284
+    },
+    {
+     "start": 2284,
+     "end": 2338
+    },
+    {
+     "start": 2338,
+     "end": 2351
+    },
+    {
+     "start": 2351,
+     "end": 2369
+    },
+    {
+     "start": 2369,
+     "end": 2423
+    },
+    {
+     "start": 2423,
+     "end": 2436
+    },
+    {
+     "start": 2436,
+     "end": 2454
+    },
+    {
+     "start": 2454,
+     "end": 2508
+    },
+    {
+     "start": 2508,
+     "end": 2521
+    },
+    {
+     "start": 2521,
+     "end": 2539
+    },
+    {
+     "start": 2539,
+     "end": 2593
+    },
+    {
+     "start": 2593,
+     "end": 2606
+    },
+    {
+     "start": 2606,
+     "end": 2624
+    },
+    {
+     "start": 2624,
+     "end": 2678
+    },
+    {
+     "start": 2678,
+     "end": 2691
+    },
+    {
+     "start": 2691,
+     "end": 2709
+    },
+    {
+     "start": 2709,
+     "end": 2763
+    },
+    {
+     "start": 2763,
+     "end": 2776
+    },
+    {
+     "start": 2776,
+     "end": 2794
+    },
+    {
+     "start": 2794,
+     "end": 2848
+    },
+    {
+     "start": 2848,
+     "end": 2861
+    },
+    {
+     "start": 2861,
+     "end": 2879
+    },
+    {
+     "start": 2879,
+     "end": 2933
+    },
+    {
+     "start": 2933,
+     "end": 2946
+    },
+    {
+     "start": 2946,
+     "end": 2964
+    },
+    {
+     "start": 2964,
+     "end": 3018
+    },
+    {
+     "start": 3018,
+     "end": 3031
+    },
+    {
+     "start": 3031,
+     "end": 3049
+    },
+    {
+     "start": 3049,
+     "end": 3103
+    },
+    {
+     "start": 3103,
+     "end": 3116
+    },
+    {
+     "start": 3116,
+     "end": 3134
+    },
+    {
+     "start": 3134,
+     "end": 3188
+    },
+    {
+     "start": 3188,
+     "end": 3201
+    },
+    {
+     "start": 3201,
+     "end": 3219
+    },
+    {
+     "start": 3219,
+     "end": 3273
+    },
+    {
+     "start": 3273,
+     "end": 3286
+    },
+    {
+     "start": 3286,
+     "end": 3304
+    },
+    {
+     "start": 3304,
+     "end": 3358
+    },
+    {
+     "start": 3358,
+     "end": 3371
+    },
+    {
+     "start": 3371,
+     "end": 3389
+    },
+    {
+     "start": 3390,
+     "end": 3397
+    },
+    {
+     "start": 3397,
+     "end": 3409
+    },
+    {
+     "start": 3409,
+     "end": 3414
+    },
+    {
+     "start": 3414,
+     "end": 3421
+    },
+    {
+     "start": 3421,
+     "end": 3433
+    },
+    {
+     "start": 3433,
+     "end": 3438
+    },
+    {
+     "start": 3438,
+     "end": 3445
+    },
+    {
+     "start": 3445,
+     "end": 3457
+    },
+    {
+     "start": 3457,
+     "end": 3462
+    },
+    {
+     "start": 3462,
+     "end": 3469
+    },
+    {
+     "start": 3469,
+     "end": 3481
+    },
+    {
+     "start": 3481,
+     "end": 3486
+    },
+    {
+     "start": 3486,
+     "end": 3493
+    },
+    {
+     "start": 3493,
+     "end": 3505
+    },
+    {
+     "start": 3505,
+     "end": 3510
+    },
+    {
+     "start": 3510,
+     "end": 3517
+    },
+    {
+     "start": 3517,
+     "end": 3529
+    },
+    {
+     "start": 3529,
+     "end": 3534
+    },
+    {
+     "start": 3534,
+     "end": 3541
+    },
+    {
+     "start": 3541,
+     "end": 3553
+    },
+    {
+     "start": 3553,
+     "end": 3558
+    },
+    {
+     "start": 3558,
+     "end": 3565
+    },
+    {
+     "start": 3565,
+     "end": 3577
+    },
+    {
+     "start": 3577,
+     "end": 3582
+    },
+    {
+     "start": 3582,
+     "end": 3589
+    },
+    {
+     "start": 3589,
+     "end": 3601
+    },
+    {
+     "start": 3601,
+     "end": 3606
+    },
+    {
+     "start": 3606,
+     "end": 3613
+    },
+    {
+     "start": 3613,
+     "end": 3625
+    },
+    {
+     "start": 3625,
+     "end": 3630
+    },
+    {
+     "start": 3630,
+     "end": 3638
+    },
+    {
+     "start": 3638,
+     "end": 3650
+    },
+    {
+     "start": 3650,
+     "end": 3655
+    },
+    {
+     "start": 3655,
+     "end": 3663
+    },
+    {
+     "start": 3663,
+     "end": 3675
+    },
+    {
+     "start": 3675,
+     "end": 3680
+    },
+    {
+     "start": 3680,
+     "end": 3688
+    },
+    {
+     "start": 3688,
+     "end": 3700
+    },
+    {
+     "start": 3700,
+     "end": 3705
+    },
+    {
+     "start": 3705,
+     "end": 3713
+    },
+    {
+     "start": 3713,
+     "end": 3725
+    },
+    {
+     "start": 3725,
+     "end": 3730
+    },
+    {
+     "start": 3730,
+     "end": 3738
+    },
+    {
+     "start": 3738,
+     "end": 3750
+    },
+    {
+     "start": 3750,
+     "end": 3755
+    },
+    {
+     "start": 3755,
+     "end": 3763
+    },
+    {
+     "start": 3763,
+     "end": 3775
+    },
+    {
+     "start": 3775,
+     "end": 3780
+    },
+    {
+     "start": 3780,
+     "end": 3788
+    },
+    {
+     "start": 3788,
+     "end": 3800
+    },
+    {
+     "start": 3800,
+     "end": 3805
+    },
+    {
+     "start": 3805,
+     "end": 3813
+    },
+    {
+     "start": 3813,
+     "end": 3825
+    },
+    {
+     "start": 3825,
+     "end": 3830
+    },
+    {
+     "start": 3830,
+     "end": 3838
+    },
+    {
+     "start": 3838,
+     "end": 3850
+    },
+    {
+     "start": 3850,
+     "end": 3855
+    },
+    {
+     "start": 3855,
+     "end": 3863
+    },
+    {
+     "start": 3863,
+     "end": 3875
+    },
+    {
+     "start": 3875,
+     "end": 3880
+    },
+    {
+     "start": 3880,
+     "end": 3888
+    },
+    {
+     "start": 3888,
+     "end": 3900
+    },
+    {
+     "start": 3900,
+     "end": 3905
+    },
+    {
+     "start": 3905,
+     "end": 3913
+    },
+    {
+     "start": 3913,
+     "end": 3925
+    },
+    {
+     "start": 3925,
+     "end": 3930
+    },
+    {
+     "start": 3930,
+     "end": 3938
+    },
+    {
+     "start": 3938,
+     "end": 3950
+    },
+    {
+     "start": 3950,
+     "end": 3955
+    },
+    {
+     "start": 3955,
+     "end": 3963
+    },
+    {
+     "start": 3963,
+     "end": 3975
+    },
+    {
+     "start": 3975,
+     "end": 3980
+    },
+    {
+     "start": 3980,
+     "end": 3988
+    },
+    {
+     "start": 3988,
+     "end": 4000
+    },
+    {
+     "start": 4000,
+     "end": 4005
+    },
+    {
+     "start": 4005,
+     "end": 4013
+    },
+    {
+     "start": 4013,
+     "end": 4025
+    },
+    {
+     "start": 4025,
+     "end": 4030
+    },
+    {
+     "start": 4030,
+     "end": 4038
+    },
+    {
+     "start": 4038,
+     "end": 4050
+    },
+    {
+     "start": 4050,
+     "end": 4055
+    },
+    {
+     "start": 4055,
+     "end": 4063
+    },
+    {
+     "start": 4063,
+     "end": 4075
+    },
+    {
+     "start": 4075,
+     "end": 4080
+    },
+    {
+     "start": 4080,
+     "end": 4088
+    },
+    {
+     "start": 4088,
+     "end": 4100
+    },
+    {
+     "start": 4100,
+     "end": 4105
+    },
+    {
+     "start": 4105,
+     "end": 4113
+    },
+    {
+     "start": 4113,
+     "end": 4125
+    },
+    {
+     "start": 4125,
+     "end": 4130
+    },
+    {
+     "start": 4130,
+     "end": 4138
+    },
+    {
+     "start": 4138,
+     "end": 4150
+    },
+    {
+     "start": 4150,
+     "end": 4155
+    },
+    {
+     "start": 4155,
+     "end": 4163
+    },
+    {
+     "start": 4163,
+     "end": 4175
+    },
+    {
+     "start": 4175,
+     "end": 4180
+    },
+    {
+     "start": 4180,
+     "end": 4188
+    },
+    {
+     "start": 4188,
+     "end": 4200
+    },
+    {
+     "start": 4200,
+     "end": 4205
+    },
+    {
+     "start": 4205,
+     "end": 4213
+    },
+    {
+     "start": 4213,
+     "end": 4225
+    },
+    {
+     "start": 4225,
+     "end": 4230
+    },
+    {
+     "start": 4230,
+     "end": 4238
+    },
+    {
+     "start": 4238,
+     "end": 4250
+    },
+    {
+     "start": 4250,
+     "end": 4255
+    },
+    {
+     "start": 4255,
+     "end": 4263
+    },
+    {
+     "start": 4263,
+     "end": 4275
+    },
+    {
+     "start": 4275,
+     "end": 4280
+    },
+    {
+     "start": 4280,
+     "end": 4288
+    },
+    {
+     "start": 4288,
+     "end": 4300
+    },
+    {
+     "start": 4300,
+     "end": 4305
+    },
+    {
+     "start": 4305,
+     "end": 4313
+    },
+    {
+     "start": 4313,
+     "end": 4325
+    },
+    {
+     "start": 4325,
+     "end": 4330
+    },
+    {
+     "start": 4330,
+     "end": 4338
+    },
+    {
+     "start": 4338,
+     "end": 4350
+    },
+    {
+     "start": 4350,
+     "end": 4355
+    },
+    {
+     "start": 4355,
+     "end": 4363
+    },
+    {
+     "start": 4363,
+     "end": 4375
+    },
+    {
+     "start": 4375,
+     "end": 4380
+    }
+   ]
+  ]
+ ],
+ "pipeline": [
+  [
+   "# Title\n\nPlain paragraph.",
+   [
+    {
+     "start": 0,
+     "end": 22
+    }
+   ]
+  ],
+  [
+   "Line one\nline two in the same paragraph.\n\nNext.",
+   [
+    {
+     "start": 0,
+     "end": 46
+    }
+   ]
+  ],
+  [
+   "Hard break  \nafter two spaces.",
+   [
+    {
+     "start": 0,
+     "end": 28
+    }
+   ]
+  ],
+  [
+   "*em* **strong** ~~del~~ `code` [link](http://x.y) ![img](a.png)",
+   [
+    {
+     "start": 0,
+     "end": 23
+    }
+   ]
+  ],
+  [
+   "- one\n- two\n  - nested\n1. first\n2. second",
+   [
+    {
+     "start": 0,
+     "end": 27
+    }
+   ]
+  ],
+  [
+   "- [ ] task\n- [x] done",
+   [
+    {
+     "start": 0,
+     "end": 9
+    }
+   ]
+  ],
+  [
+   "> quoted **text**\n> more",
+   [
+    {
+     "start": 0,
+     "end": 16
+    }
+   ]
+  ],
+  [
+   "| a | b |\n|---|---|\n| 1 | 2 |\n\nAfter table.",
+   [
+    {
+     "start": 0,
+     "end": 12
+    }
+   ]
+  ],
+  [
+   "```rust\nfn main() {}\n```\nAfter code.",
+   [
+    {
+     "start": 0,
+     "end": 11
+    }
+   ]
+  ],
+  [
+   "    indented code\n\nAfter indent.",
+   [
+    {
+     "start": 0,
+     "end": 13
+    }
+   ]
+  ],
+  [
+   "<div>html</div>\n\nAfter html. Inline <b>bold</b> tag.",
+   [
+    {
+     "start": 0,
+     "end": 28
+    }
+   ]
+  ],
+  [
+   "Inline math $x^2$ and long $a+b+c+d+e+f+g+h+i+j+k$ end.",
+   [
+    {
+     "start": 0,
+     "end": 30
+    }
+   ]
+  ],
+  [
+   "Block math:\n\n$$\nE = mc^2\n$$\n\nAfter.",
+   [
+    {
+     "start": 0,
+     "end": 18
+    }
+   ]
+  ],
+  [
+   "Costs $5 and $10 today.",
+   [
+    {
+     "start": 0,
+     "end": 23
+    }
+   ]
+  ],
+  [
+   "Escaped \\$x\\$ dollars.",
+   [
+    {
+     "start": 0,
+     "end": 20
+    }
+   ]
+  ],
+  [
+   "Code `$x$` keeps dollars.",
+   [
+    {
+     "start": 0,
+     "end": 23
+    }
+   ]
+  ],
+  [
+   "Footnote[^1].\n\n[^1]: the note.",
+   [
+    {
+     "start": 0,
+     "end": 9
+    }
+   ]
+  ],
+  [
+   "Ref [link][r].\n\n[r]: http://example.com",
+   [
+    {
+     "start": 0,
+     "end": 9
+    }
+   ]
+  ],
+  [
+   "Auto <http://example.com> link and www.example.com.",
+   [
+    {
+     "start": 0,
+     "end": 49
+    }
+   ]
+  ],
+  [
+   "中文段落，包含**粗体**和`代码`。\n\n第二段！",
+   [
+    {
+     "start": 0,
+     "end": 18
+    }
+   ]
+  ],
+  [
+   "Unpaired **bold and __under",
+   [
+    {
+     "start": 0,
+     "end": 23
+    }
+   ]
+  ],
+  [
+   "---\n\nAfter rule.",
+   [
+    {
+     "start": 0,
+     "end": 11
+    }
+   ]
+  ],
+  [
+   "Mixed 3.14 and a,b, then stop. Next sentence!",
+   [
+    {
+     "start": 0,
+     "end": 45
+    }
+   ]
+  ],
+  [
+   "",
+   []
+  ],
+  [
+   "```\nonly code\n```",
+   []
+  ],
+  [
+   "Emoji 😀 text.",
+   [
+    {
+     "start": 0,
+     "end": 14
+    }
+   ]
+  ],
+  [
+   "## Heading with `code` and *em*\n\nText under.",
+   [
+    {
+     "start": 0,
+     "end": 36
+    }
+   ]
+  ],
+  [
+   "Line\\\nbreak with backslash.",
+   [
+    {
+     "start": 0,
+     "end": 26
+    }
+   ]
+  ],
+  [
+   "Price \\$5 and $$ empty.",
+   [
+    {
+     "start": 0,
+     "end": 22
+    }
+   ]
+  ],
+  [
+   "Inline $ x $ spaced and $y$2 digit.",
+   [
+    {
+     "start": 0,
+     "end": 35
+    }
+   ]
+  ],
+  [
+   "- loose one\n\n- loose two\n\n  second para\n",
+   [
+    {
+     "start": 0,
+     "end": 31
+    }
+   ]
+  ],
+  [
+   "1. item\n   ```\n   code\n   ```\n2. next",
+   [
+    {
+     "start": 0,
+     "end": 9
+    }
+   ]
+  ],
+  [
+   "- item\n  > quote in item\n- after",
+   [
+    {
+     "start": 0,
+     "end": 24
+    }
+   ]
+  ],
+  [
+   "Setext heading\n===\n\nBody.",
+   [
+    {
+     "start": 0,
+     "end": 20
+    }
+   ]
+  ],
+  [
+   "[![alt](img.png) link text](http://x)",
+   [
+    {
+     "start": 0,
+     "end": 9
+    }
+   ]
+  ],
+  [
+   "| `$a$` | b |\n|---|---|\n| c | d |\n\n$e$ after",
+   [
+    {
+     "start": 0,
+     "end": 7
+    }
+   ]
+  ],
+  [
+   "Multiple[^a] notes[^b].\n\n[^a]: one\n[^b]: two\n\nTail.",
+   [
+    {
+     "start": 0,
+     "end": 21
+    }
+   ]
+  ],
+  [
+   "<details>\n<summary>S</summary>\n\nInside details.\n\n</details>",
+   [
+    {
+     "start": 0,
+     "end": 15
+    }
+   ]
+  ],
+  [
+   "Tabs\there and  double  spaces.",
+   [
+    {
+     "start": 0,
+     "end": 30
+    }
+   ]
+  ],
+  [
+   "Trailing spaces   \n\nNext para.",
+   [
+    {
+     "start": 0,
+     "end": 26
+    }
+   ]
+  ],
+  [
+   "***bold italic*** and _under_ score",
+   [
+    {
+     "start": 0,
+     "end": 27
+    }
+   ]
+  ],
+  [
+   "snake_case_word and 2*3*4",
+   [
+    {
+     "start": 0,
+     "end": 23
+    }
+   ]
+  ],
+  [
+   "Line one  \nline two\nline three",
+   [
+    {
+     "start": 0,
+     "end": 28
+    }
+   ]
+  ],
+  [
+   "> - quoted list\n> - item two",
+   [
+    {
+     "start": 0,
+     "end": 20
+    }
+   ]
+  ],
+  [
+   "# H1\n## H2\n### H3 ###",
+   [
+    {
+     "start": 0,
+     "end": 8
+    }
+   ]
+  ],
+  [
+   "Text with <span>inline</span> and <br/> break.",
+   [
+    {
+     "start": 0,
+     "end": 28
+    }
+   ]
+  ],
+  [
+   "$$a$$ inline block and $$ unclosed",
+   [
+    {
+     "start": 0,
+     "end": 28
+    }
+   ]
+  ],
+  [
+   "Euro €5 and ¥3 and $3.50.",
+   [
+    {
+     "start": 0,
+     "end": 25
+    }
+   ]
+  ],
+  [
+   "- [x] **done** task\n- [ ] `code` task",
+   [
+    {
+     "start": 0,
+     "end": 19
+    }
+   ]
+  ],
+  [
+   "A\\*not em\\* and \\_not\\_.",
+   [
+    {
+     "start": 0,
+     "end": 20
+    }
+   ]
+  ],
+  [
+   "```\nunclosed fence\nstill code",
+   []
+  ],
+  [
+   "Para\n\n    code after para\n\nEnd.",
+   [
+    {
+     "start": 0,
+     "end": 9
+    }
+   ]
+  ],
+  [
+   "1) paren list\n2) second",
+   [
+    {
+     "start": 0,
+     "end": 17
+    }
+   ]
+  ],
+  [
+   "- a\n\n  b\n- c",
+   [
+    {
+     "start": 0,
+     "end": 5
+    }
+   ]
+  ],
+  [
+   "Ideo 中文，English mixed；结尾。",
+   [
+    {
+     "start": 0,
+     "end": 25
+    }
+   ]
+  ]
+ ]
+}

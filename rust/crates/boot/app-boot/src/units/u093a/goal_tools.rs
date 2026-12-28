@@ -186,11 +186,12 @@ impl Host {
             self.agent
                 .header()
                 .origin
+                .filter(|origin| *origin == dsh_core::session_header::SessionOrigin::Subagent)
                 .map(|_| tool::SessionOrigin::Subagent),
             self.agent
                 .events()
                 .into_iter()
-                .map(|event| tool::SessionEvent::new(event.seq.get(), event.kind, event.data))
+                .map(|event| tool::SessionEvent::new(event.seq.get(), event.kind, event.data.into()))
                 .collect(),
         )
     }

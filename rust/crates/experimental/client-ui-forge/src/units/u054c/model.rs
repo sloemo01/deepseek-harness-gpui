@@ -7,6 +7,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+#[cfg(not(target_arch = "wasm32"))]
 use async_trait::async_trait;
 
 use crate::units::u044::types::{
@@ -19,6 +20,7 @@ use crate::units::u048a::changes_store::ChangesLens;
 use crate::units::u048a::diff_rows::drawn_lines;
 use crate::units::u048a::host_viewed::HostViewed;
 use crate::units::u048a::review::ReviewSource;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::units::u056a::Cancellation;
 
 /// Files whose hunks draw more lines show the large-file notice until revealed.
@@ -153,6 +155,7 @@ pub enum ExpansionText {
 /// Narrow read seam injected by the host. The UI adapter supplies concrete
 /// implementations; keeping it object-safe makes the read choreography testable
 /// without a browser or GPUI runtime.
+#[cfg(not(target_arch = "wasm32"))]
 #[async_trait]
 pub trait ChangesReads: Send + Sync {
     async fn local_diff(
@@ -207,6 +210,7 @@ pub fn base_failure_of(
 /// For a whole change request the host viewed-mark read runs concurrently with
 /// the diff read. A stale-head viewed-mark failure refuses the whole read, as
 /// in the TypeScript implementation.
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn read_changes(
     source: &ChangesSource,
     scope: ForgeLocalScope,
@@ -305,6 +309,7 @@ pub fn review_source_of(data: &ChangesData) -> ReviewSource {
             base: base.clone(),
             base_ref: base_ref_of(scope),
             commits: commits_of(scope),
+            head: None,
         },
         ChangesData::Change {
             url,
@@ -322,9 +327,9 @@ pub fn review_source_of(data: &ChangesData) -> ReviewSource {
 pub fn scope_kind(scope: &ForgeLocalScope) -> &'static str {
     match scope {
         ForgeLocalScope::Branch { .. } => "branch",
-        ForgeLocalScope::Uncommitted => "uncommitted",
-        ForgeLocalScope::Unstaged => "unstaged",
-        ForgeLocalScope::Staged => "staged",
+        ForgeLocalScope::Uncommitted { .. } => "uncommitted",
+        ForgeLocalScope::Unstaged { .. } => "unstaged",
+        ForgeLocalScope::Staged { .. } => "staged",
     }
 }
 
@@ -335,9 +340,20 @@ pub fn viewed_source_of(source: &ReviewSource) -> String {
             scope,
             base_ref,
             commits,
+            head,
             ..
-        } => serde_json::to_string(&serde_json::json!(["local", scope, base_ref, commits]))
-            .unwrap_or_default(),
+        } => {
+            let mut parts = vec![
+                serde_json::json!("local"),
+                serde_json::json!(scope),
+                serde_json::json!(base_ref),
+                serde_json::json!(commits),
+            ];
+            if let Some(head) = head {
+                parts.push(serde_json::json!(head.key));
+            }
+            serde_json::to_string(&parts).unwrap_or_default()
+        }
         ReviewSource::Change { url, commits, .. } => {
             serde_json::to_string(&serde_json::json!(["change", url, commits])).unwrap_or_default()
         }
@@ -614,6 +630,7 @@ mod tests {
             binary: false,
             oversized: false,
             untracked: false,
+            submodule: false,
             additions: lines as u64,
             deletions: 0,
             hunks: vec![ForgeDiffHunk {
@@ -638,6 +655,7 @@ mod tests {
         let data = ChangesData::Local {
             files: vec![],
             scope: ForgeLocalScope::Branch {
+                head: None,
                 base: None,
                 commits: None,
             },
@@ -699,6 +717,7 @@ mod tests {
             base: Some("main".into()),
             base_ref: Some("refs/heads/main".into()),
             commits: None,
+            head: None,
         };
         assert_eq!(
             viewed_source_of(&local),

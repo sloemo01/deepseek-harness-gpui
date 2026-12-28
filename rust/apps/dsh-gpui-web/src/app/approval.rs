@@ -3,16 +3,17 @@
 //! `$events/result`.
 
 use dsh_client_ui_core::interaction::{
-    ApprovalDecision, MAX_PENDING_INTERACTIONS, RemoteEventDownlink, localized_text,
+    ApprovalDecision, AskingSubagent, MAX_PENDING_INTERACTIONS, RemoteEventDownlink, localized_text,
     parse_approval_request, parse_remote_event_downlink, remote_event_result_args,
 };
 use dsh_client_ui_primitives::units::u131b::controls::{
     StateDotAppearance, StateDotState, state_dot,
 };
+use dsh_client_ui_subagent::units::u156a::{SubagentAddress, SubagentMode};
 use dsh_ui_prelude::metrics::{composer as cm, radius};
 use dsh_ui_prelude::{ActiveTheme, Localize};
 use gpui::{
-    BoxShadow, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
+    BoxShadow, Context, FocusHandle, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
     point, prelude::*, px,
 };
 use serde_json::{Value, json};
@@ -26,13 +27,37 @@ pub(super) struct PendingApproval {
     agent_id: String,
     call_id: Option<String>,
     text: SharedString,
+    offers_session: bool,
+    subagent: Option<AskingSubagent>,
     answered: bool,
+}
+
+impl PendingApproval {
+    /// A subagent's question also shows in the chat that started it.
+    fn shows_in(&self, session: &str) -> bool {
+        self.agent_id == session || self.started_by(session).is_some()
+    }
+
+    fn started_by(&self, session: &str) -> Option<&AskingSubagent> {
+        self.subagent.as_ref().filter(|subagent| subagent.parent == session)
+    }
 }
 
 #[derive(Default)]
 pub(super) struct Approvals {
     client_id: Option<String>,
     pending: Vec<PendingApproval>,
+    /// The card's focus; Enter and Escape answer only while it holds focus,
+    /// as the oracle's keydown checks `currentTarget.contains(activeElement)`.
+    focus: Option<FocusHandle>,
+}
+
+impl Approvals {
+    /// Whether any approval question waits for an answer.
+    #[cfg(target_os = "macos")]
+    pub(super) fn waiting(&self) -> bool {
+        self.pending.iter().any(|row| !row.answered)
+    }
 }
 
 impl Hero {
@@ -65,7 +90,10 @@ impl Hero {
                 let text = request
                     .display_reason
                     .as_ref()
-                    .and_then(|reason| localized_text(reason, "en"))
+                    .and_then(|reason| {
+                        let locale = cx.global::<dsh_ui_prelude::locale::Catalog>().locale();
+                        localized_text(reason, locale.code())
+                    })
                     .or(request.reason.clone())
                     .map(SharedString::from)
                     .unwrap_or_else(|| {
@@ -81,11 +109,14 @@ impl Hero {
                 if self.approvals.pending.len() >= MAX_PENDING_INTERACTIONS {
                     self.approvals.pending.remove(0);
                 }
+                self.approvals.focus.get_or_insert_with(|| cx.focus_handle());
                 self.approvals.pending.push(PendingApproval {
                     event_id: invocation.event_id,
                     agent_id: invocation.agent_id,
                     call_id: request.call_id,
                     text,
+                    offers_session: request.offers_session,
+                    subagent: request.subagent,
                     answered: false,
                 });
                 cx.notify();
@@ -108,22 +139,29 @@ impl Hero {
     }
 
     pub(super) fn approval_pending_for(&self, session: &str) -> bool {
-        self.approvals.pending.iter().any(|row| row.agent_id == session && !row.answered)
+        self.approvals.pending.iter().any(|row| row.shows_in(session) && !row.answered)
     }
 
-    /// Answer the oldest unanswered approval from the approval-area keys:
-    /// Enter allows once, Escape rejects. Returns whether one was answered.
+    /// Even after an answer is sent, the card owns the composer until the
+    /// Host acknowledges it. Keep this predicate aligned with `approval_card`.
+    pub(super) fn approval_card_present_for(&self, session: &str) -> bool {
+        self.approvals.pending.iter().any(|row| row.shows_in(session))
+    }
+
+    /// Answer the shown approval from the approval-card keys: Enter allows
+    /// once, Escape rejects. Returns whether one was answered.
     pub(super) fn answer_first_approval(
         &mut self,
         allow: bool,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        let session = self.turn.session.as_deref();
         let Some(event_id) = self
             .approvals
             .pending
             .iter()
-            .find(|row| !row.answered)
+            .find(|row| session.is_some_and(|session| row.shows_in(session)) && !row.answered)
             .map(|row| row.event_id.clone())
         else {
             return false;
@@ -207,18 +245,47 @@ impl Hero {
             .approvals
             .pending
             .iter()
-            .find(|row| row.agent_id == session || self.approvals.pending.len() == 1)?;
+            .find(|row| row.shows_in(session))?;
+        let subagent = row.started_by(session);
         let p = cx.theme().palette;
         let code = cx.theme().typography.code_family.clone();
         let command = row
             .call_id
             .as_deref()
-            .and_then(|call| self.turn.command_of(call));
+            .and_then(|call| self.turn.command_of(call))
+            .or_else(|| Some(subagent?.command.clone()?.into()));
+        let heading = subagent.map_or_else(
+            || cx.t("approval", "waiting"),
+            |subagent| asks_from(&subagent.title, cx),
+        );
+        let child = subagent.map(|_| SubagentAddress {
+            parent_session_id: session.to_owned(),
+            child_session_id: row.agent_id.clone(),
+            mode: SubagentMode::Continuable,
+        });
         let reject_id = row.event_id.clone();
         let allow_id = row.event_id.clone();
+        let session_id = row.offers_session.then(|| row.event_id.clone());
         let answered = row.answered;
-        let content_width =
-            dsh_ui_prelude::metrics::conversation::chat_content_width(super::column_width(window));
+        // A side chat narrows the composer clearance to 8px and lets the card
+        // take its column less 32px, up to 880px.
+        let column = self.column_width(window);
+        let (clearance, content_width) = if self.embedded() {
+            let inner = column - super::composer::scroll_gutter() - 2.0 * (8.0 + 16.0);
+            (8.0, (inner - 32.0).clamp(0.0, 880.0))
+        } else {
+            (
+                self.seat_clearance().0,
+                dsh_ui_prelude::metrics::conversation::chat_content_width(column),
+            )
+        };
+        // An explicit width, so that the card's height is measured with the
+        // text wrapped as it is drawn.
+        let (side, gutter) = self.seat_clearance();
+        let seat = (self.card_width(window) + 2.0 * side).min(column - gutter);
+        let card_width = content_width
+            .min(seat - 2.0 * (clearance + 16.0))
+            .max(0.0);
         let shadow = vec![
             BoxShadow {
                 color: gpui::hsla(0.0, 0.0, 0.0, 0.02),
@@ -240,6 +307,11 @@ impl Hero {
             answered,
             cx,
         )
+        .on_hover(super::steps::track_hover("approval-reject"))
+        .when(
+            !answered && super::steps::hot("approval-reject"),
+            |button| button.text_color(p.alias_state_error_primary),
+        )
         .when(!answered, |button| {
             button.on_click(cx.listener(move |hero, _, window, cx| {
                 hero.answer_approval(reject_id.clone(), ApprovalDecision::Rejected, window, cx)
@@ -257,6 +329,20 @@ impl Hero {
                 hero.answer_approval(allow_id.clone(), ApprovalDecision::AllowedOnce, window, cx)
             }))
         });
+        let allow_session = session_id.map(|id| {
+            button(
+                "approval-allow-session",
+                always_allow(cx).into(),
+                ButtonVariant::Outline,
+                answered,
+                cx,
+            )
+            .when(!answered, |button| {
+                button.on_click(cx.listener(move |hero, _, window, cx| {
+                    hero.answer_approval(id.clone(), ApprovalDecision::AllowedSession, window, cx)
+                }))
+            })
+        });
         Some(
             div()
                 .flex()
@@ -264,14 +350,41 @@ impl Hero {
                 .items_center()
                 .pt(px(8.0))
                 .pb(px(12.0))
-                .px(px(cm::SIDE_CLEARANCE + 16.0))
+                .px(px(clearance + 16.0))
                 .child(
                     div()
                         .id("approval-card")
+                        .when_some(self.approvals.focus.clone(), |card, focus| {
+                            card.track_focus(&focus)
+                                .on_mouse_down(gpui::MouseButton::Left, move |_, window, _| {
+                                    focus.focus(window)
+                                })
+                                .on_key_down(cx.listener(
+                                    |hero, event: &gpui::KeyDownEvent, window, cx| {
+                                        let keystroke = &event.keystroke;
+                                        let allow = match keystroke.key.as_str() {
+                                            "enter" => true,
+                                            "escape" => false,
+                                            _ => return,
+                                        };
+                                        let m = keystroke.modifiers;
+                                        if event.is_held
+                                            || m.control
+                                            || m.platform
+                                            || m.alt
+                                            || m.shift
+                                        {
+                                            return;
+                                        }
+                                        cx.stop_propagation();
+                                        hero.stop_press = None;
+                                        hero.answer_first_approval(allow, window, cx);
+                                    },
+                                ))
+                        })
                         .flex()
                         .flex_col()
-                        .w_full()
-                        .max_w(px(content_width))
+                        .w(px(card_width))
                         .overflow_hidden()
                         .border_1()
                         .border_color(p.alias_state_warn_secondary)
@@ -285,6 +398,7 @@ impl Hero {
                                 .gap(px(8.0))
                                 .px(px(16.0))
                                 .py(px(10.0))
+                                .rounded_t(px(radius::XL - 1.0))
                                 .bg(p.alias_state_warn_tertiary)
                                 .text_size(px(13.0))
                                 .line_height(px(18.0))
@@ -297,20 +411,33 @@ impl Hero {
                                     },
                                     None,
                                     StateDotAppearance::Dot,
-                                    true,
+                                    super::motion::reduced(),
                                     "approval-dot",
                                     cx,
                                 ))
-                                .child(cx.t("approval", "waiting")),
+                                .child(match child {
+                                    None => div().min_w_0().child(heading).into_any_element(),
+                                    Some(child) => div()
+                                        .id("approval-subagent")
+                                        .min_w_0()
+                                        .cursor_pointer()
+                                        .hover(|name| name.underline())
+                                        .child(heading)
+                                        .on_click(cx.listener(move |hero, _, window, cx| {
+                                            cx.stop_propagation();
+                                            hero.subagents.know(&child);
+                                            hero.open_session(Some(&child.child_session_id), window, cx);
+                                        }))
+                                        .into_any_element(),
+                                }),
                         )
-                        .child(
+                        .child(super::tool_cards::capped(
+                            format!("approval-{}", row.event_id),
+                            cm::TEXT_MAX_HEIGHT,
                             div()
-                                .id("approval-body")
                                 .flex()
                                 .flex_col()
                                 .gap(px(6.0))
-                                .max_h(px(cm::TEXT_MAX_HEIGHT))
-                                .overflow_y_scroll()
                                 .px(px(16.0))
                                 .pt(px(12.0))
                                 .child(
@@ -328,21 +455,97 @@ impl Hero {
                                             .text_size(px(13.0))
                                             .line_height(px(20.0))
                                             .text_color(p.alias_label_tertiary)
-                                            .child(command),
+                                            .child(break_anywhere(&command)),
                                     )
                                 }),
-                        )
+                            cx,
+                        ))
                         .child(
                             div()
                                 .flex()
+                                .flex_wrap()
                                 .justify_end()
                                 .gap(px(8.0))
                                 .px(px(16.0))
                                 .py(px(14.0))
                                 .child(reject)
+                                .children(allow_session)
                                 .child(allow),
                         ),
                 ),
         )
+    }
+}
+
+/// In the original no subagent asks, so its tables have no text for it.
+fn asks_from(title: &str, cx: &gpui::App) -> SharedString {
+    let locale = cx.global::<dsh_ui_prelude::locale::Catalog>().locale();
+    let text = match locale.code() {
+        "de" => "Genehmigung nötig für „{title}“",
+        "es" => "«{title}» necesita permiso",
+        "fr" => "« {title} » demande une autorisation",
+        "ja" => "「{title}」が許可を求めています",
+        "pt" => "“{title}” precisa de permissão",
+        "ru" => "Требуется разрешение для «{title}»",
+        "zh" => "“{title}”需要授权",
+        _ => "Approval needed from {title}",
+    };
+    text.replace("{title}", title).into()
+}
+
+/// The original has no such choice, so its tables have no text for it.
+fn always_allow(cx: &gpui::App) -> &'static str {
+    let locale = cx.global::<dsh_ui_prelude::locale::Catalog>().locale();
+    match locale.code() {
+        "de" => "In dieser Sitzung immer zulassen",
+        "es" => "Permitir siempre en esta sesión",
+        "fr" => "Toujours autoriser dans cette session",
+        "ja" => "このセッションでは常に許可",
+        "pt" => "Permitir sempre nesta sessão",
+        "ru" => "Всегда разрешать в этом сеансе",
+        "zh" => "本会话始终允许",
+        _ => "Always allow this session",
+    }
+}
+
+/// `word-break: break-all`: lines fill up and break between any characters.
+fn break_anywhere(text: &str) -> SharedString {
+    let mut out = String::with_capacity(text.len() * 4);
+    for c in text.chars() {
+        out.push(c);
+        out.push('\u{200B}');
+    }
+    out.into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::TestAppContext;
+
+    #[gpui::test]
+    fn a_subagents_question_shows_in_the_chat_that_started_it(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (hero, cx) = cx.add_window_view(Hero::new);
+        hero.update_in(cx, |hero, window, cx| {
+            let asks = json!({"type":"waterfall", "event":"approval/request", "eventId":"e1", "agentId":"child",
+                "request":{"toolName":"bash", "callId":"c1",
+                    "subagent":{"parent":"lead", "title":"Tests", "command":"make install"}}});
+            hero.receive_remote_event(&asks, window, cx);
+            for (session, shows) in [("lead", true), ("child", true), ("other", false)] {
+                assert_eq!(hero.approval_pending_for(session), shows, "{session}");
+                assert_eq!(hero.approval_card_present_for(session), shows, "{session}");
+                hero.turn.session = Some(session.into());
+                assert_eq!(hero.approval_card(window, cx).is_some(), shows, "{session}");
+            }
+            let row = &hero.approvals.pending[0];
+            assert_eq!(row.started_by("lead").unwrap().command.as_deref(), Some("make install"));
+            assert!(row.started_by("child").is_none());
+            assert_eq!(asks_from("Tests", cx), "Approval needed from Tests");
+        });
     }
 }

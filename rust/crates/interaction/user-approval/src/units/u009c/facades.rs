@@ -8,7 +8,8 @@
 
 use std::sync::{Arc, Mutex};
 
-use dsh_prelude::{anyhow, serde_json::Value};
+use dsh_core::events::EventData;
+use dsh_prelude::{anyhow, serde::Serialize, serde_json::Value};
 
 use super::types::UserApprovalMessage;
 
@@ -17,14 +18,14 @@ use super::types::UserApprovalMessage;
 #[derive(Debug, Clone, PartialEq)]
 pub struct ApprovalSessionEvent {
     pub kind: String,
-    pub data: Value,
+    pub data: EventData,
 }
 
 impl ApprovalSessionEvent {
-    pub fn new(kind: impl Into<String>, data: Value) -> Self {
+    pub fn new(kind: impl Into<String>, data: impl Into<EventData>) -> Self {
         Self {
             kind: kind.into(),
-            data,
+            data: data.into(),
         }
     }
 }
@@ -58,6 +59,24 @@ pub trait ApprovalAgent: Send + Sync {
     fn identity(&self) -> Option<String> {
         None
     }
+
+    /// For a subagent, what the chat that started it shows of a question about
+    /// `call`, so that the person can answer there too.
+    fn subagent(&self, _call: Option<&str>) -> Option<AskingSubagent> {
+        None
+    }
+}
+
+/// A subagent that waits for an answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+pub struct AskingSubagent {
+    /// The Session that started it.
+    pub parent: String,
+    pub title: String,
+    /// The command of the call, which only the subagent's own chat has.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
 }
 
 /// Identity key for the exact agent object used in scoped dispatch.

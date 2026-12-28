@@ -176,6 +176,7 @@ fn package_status_prefers_not_running_then_problem() {
         code: ErrorCode::OperationError,
         diagnostic: None,
         incompatible: vec![],
+        platforms: vec![],
     };
     let mut bundle = pkg("a");
     assert_eq!(package_status(&bundle), PackageStatus::Disabled);
@@ -458,4 +459,76 @@ fn updates_note_waits_for_every_registry_check() {
     // A non-registry package contributes no check, so the note is empty.
     let plain = pkg("b");
     assert_eq!(updates_note(&[&plain], &BTreeMap::new(), &echo_t), None);
+}
+
+/// The package names client plugins register `plugins.bundle.activation`
+/// under: the voice-input bundle, the computer-use bundle, and a
+/// connector-account bundle's own package name.
+const ACTIVATION_KEYS: [&str; 3] = [
+    "@deepseek-ai/dsh-experimental-voice-input-bundle",
+    "@deepseek-ai/dsh-cua-bundle",
+    "@deepseek-ai/example-connector-bundle",
+];
+
+#[test]
+fn each_registered_bundle_resolves_to_its_own_activation_entry() {
+    // The oracle enables first and then seats the keyed entry
+    // (`PluginManagerPage.tsx:1669,1916-1924`).
+    for package in ACTIVATION_KEYS {
+        assert_eq!(
+            enable_guidance(package, true, false, false, &ACTIVATION_KEYS),
+            EnableGuidance::ActivationEntry,
+            "{package} registers an activation entry"
+        );
+    }
+    // The seat is keyed by package name: one bundle's key never answers for
+    // another.
+    assert_eq!(
+        enable_guidance(
+            "@deepseek-ai/dsh-cua-bundle",
+            true,
+            false,
+            false,
+            &["@deepseek-ai/dsh-experimental-voice-input-bundle"],
+        ),
+        EnableGuidance::None
+    );
+}
+
+#[test]
+fn a_bundle_without_a_registration_only_toggles() {
+    assert_eq!(
+        enable_guidance("some-profile-bundle", true, false, false, &ACTIVATION_KEYS),
+        EnableGuidance::None
+    );
+    assert_eq!(
+        enable_guidance(
+            "@deepseek-ai/dsh-experimental-voice-input-bundle",
+            true,
+            false,
+            false,
+            &[],
+        ),
+        EnableGuidance::None
+    );
+}
+
+#[test]
+fn the_entry_waits_for_the_enablement_to_settle() {
+    let voice = "@deepseek-ai/dsh-experimental-voice-input-bundle";
+    // Still off (a dismissed entry, or a disable in flight) seats nothing.
+    assert_eq!(
+        enable_guidance(voice, false, false, false, &ACTIVATION_KEYS),
+        EnableGuidance::None
+    );
+    // Mid-change: `!state.busy.includes(name)`.
+    assert_eq!(
+        enable_guidance(voice, true, true, false, &ACTIVATION_KEYS),
+        EnableGuidance::None
+    );
+    // The install dialog covers the page: `!state.install.open`.
+    assert_eq!(
+        enable_guidance(voice, true, false, true, &ACTIVATION_KEYS),
+        EnableGuidance::None
+    );
 }

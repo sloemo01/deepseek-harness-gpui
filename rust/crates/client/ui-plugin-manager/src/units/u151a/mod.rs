@@ -48,4 +48,6 @@ pub mod locales {
 }
 
 pub use page_model::*;
-pub use page_view::{Dispatch, PageGesture, PageInput, SlotContent, render_plugin_manager_page};
+pub use page_view::{
+    Dispatch, PageGesture, PageInput, SlotContent, item_enable_switch, render_plugin_manager_page,
+};

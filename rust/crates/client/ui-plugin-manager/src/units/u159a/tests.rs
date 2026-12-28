@@ -2,13 +2,33 @@ use super::*;
 
 #[test]
 fn every_dictionary_is_complete_and_non_empty_where_source_is() {
-    assert_eq!(KEY_COUNT, 297);
+    assert_eq!(KEY_COUNT, 307);
     assert_eq!(PluginManagerLocaleKey::ALL.len(), KEY_COUNT);
     for (i, key) in PluginManagerLocaleKey::ALL.into_iter().enumerate() {
         assert_eq!(key as usize, i);
         assert_eq!(PluginManagerLocaleKey::from_key(key.as_str()), Some(key));
     }
     assert_eq!(messages().count(), KEY_COUNT * Locale::ALL.len());
+}
+
+#[test]
+fn refresh_platform_and_reference_copy_agree_in_both_renderers() {
+    use crate::units::u153b::{presentation::translate, state::RefreshCheck};
+    let check = RefreshCheck { current: 2, total: 5 };
+    for locale in Locale::ALL {
+        let copy = PluginManagerCopy::new(locale);
+        let t = |name: &str, args: &[(&str, &str)]| translate(locale.code(), name, args);
+        for name in [
+            "refreshChecking", "refreshCount", "reasonUnsupportedPlatformList",
+            "platformListSeparator", "platformListLastSeparator", "platformDarwin",
+            "platformWin32", "platformLinux", "platformWsl", "pluginReferenceSection",
+        ] {
+            let typed = PluginManagerLocaleKey::from_key(name).unwrap();
+            assert_eq!(copy.template(typed), t(name, &[]));
+        }
+        assert_eq!(check.label("refreshCount", &t), "2/5");
+        assert!(check.label("refreshChecking", &t).contains("2/5"));
+    }
 }
 
 #[test]

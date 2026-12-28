@@ -293,6 +293,10 @@ pub fn derive_turn_token_usage<'a>(
             continue;
         }
         if matches!(kind, "assistant/attempt" | "assistant/message") {
+            // A finished attempt without a retry record is followed by the step's next attempt.
+            if let AttemptState::FinishClosed { turn, step } = state {
+                state = AttemptState::Open { turn, step, sample: None };
+            }
             let valid = matches!(state, AttemptState::Open { turn: t, step: s, .. }
                 if t == current_turn && same_attempt(t, s, event_turn, data.get("step").and_then(Value::as_u64)));
             if !valid {
@@ -420,4 +424,30 @@ pub fn derive_turn_token_usage<'a>(
         }
     }
     (!invalid && saw_end && state == AttemptState::Idle).then(|| aggregate_attempts(&attempts))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_reply_asked_for_again_counts_with_the_one_it_replaces() {
+        let usage = json!({ "inputTokens": 100, "outputTokens": 20, "totalTokens": 120 });
+        let step = json!({ "turn": 1, "step": 1 });
+        let cut = json!({ "turn": 1, "step": 1, "stream": [
+            { "type": "chunk", "chunk": { "type": "usage", "usage": usage } },
+            { "type": "chunk", "chunk": { "type": "finish", "reason": { "kind": "max-tokens" } } }
+        ] });
+        let reply = json!({ "turn": 1, "step": 1, "usage": usage, "message": { "content": [] } });
+        let events = [
+            ("turn/start", &step),
+            ("step/start", &step),
+            ("assistant/attempt", &cut),
+            ("assistant/message", &reply),
+            ("step/end", &step),
+            ("turn/end", &step),
+        ];
+        assert_eq!(derive_turn_token_usage(events).expect("a usage").total_tokens, 240);
+    }
 }

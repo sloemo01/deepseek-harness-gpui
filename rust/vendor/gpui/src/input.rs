@@ -70,6 +70,11 @@ pub trait EntityInputHandler: 'static + Sized {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<usize>;
+
+    /// See [`InputHandler::select_range`] for details
+    fn select_range(&mut self, _range: Range<usize>, _window: &mut Window, _cx: &mut Context<Self>) -> bool {
+        false
+    }
 }
 
 /// The canonical implementation of [`crate::PlatformInputHandler`]. Call [`Window::handle_input`]
@@ -92,6 +97,10 @@ impl<V: 'static> ElementInputHandler<V> {
 }
 
 impl<V: EntityInputHandler> InputHandler for ElementInputHandler<V> {
+    fn element_bounds(&self) -> Option<Bounds<Pixels>> {
+        Some(self.element_bounds)
+    }
+
     fn selected_text_range(
         &mut self,
         ignore_disabled_input: bool,
@@ -176,5 +185,10 @@ impl<V: EntityInputHandler> InputHandler for ElementInputHandler<V> {
         self.view.update(cx, |view, cx| {
             view.character_index_for_point(point, window, cx)
         })
+    }
+
+    fn select_range(&mut self, range_utf16: Range<usize>, window: &mut Window, cx: &mut App) -> bool {
+        self.view
+            .update(cx, |view, cx| view.select_range(range_utf16, window, cx))
     }
 }

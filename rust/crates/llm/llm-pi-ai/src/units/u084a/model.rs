@@ -9,6 +9,7 @@ use std::sync::OnceLock;
 
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 
 use dsh_llm_llm::units::u085a::ModelModality;
@@ -150,43 +151,124 @@ impl PiAiCatalogProvider {
 }
 
 #[derive(Deserialize)]
-struct EmbeddedCatalog {
-    providers: Vec<PiAiCatalogProvider>,
+struct EmbeddedCatalog<T> {
+    providers: Vec<T>,
 }
 
-fn embedded_catalog() -> &'static [PiAiCatalogProvider] {
-    static CATALOG: OnceLock<Vec<PiAiCatalogProvider>> = OnceLock::new();
+const CATALOG_JSON: &str = include_str!("catalog-data.json");
+
+// Consume the model array before flattening the other fields into the normal
+// provider type. This keeps the descriptor's serde defaults and field names in
+// one place, without constructing a JSON tree for every model at startup.
+#[derive(Deserialize)]
+struct CatalogEntry<'a> {
+    #[serde(borrow, rename = "chatModels", default, deserialize_with = "model_array")]
+    models: Option<&'a RawValue>,
+    #[serde(flatten)]
+    descriptor: PiAiCatalogProvider,
+    #[serde(skip)]
+    loaded: OnceLock<PiAiCatalogProvider>,
+}
+
+// A missing or empty array means no chat models. Explicit null and non-array
+// values are errors, just as they are for the original Vec field.
+fn model_array<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<&'de RawValue>, D::Error> {
+    let raw = <&RawValue>::deserialize(deserializer)?;
+    let contents = raw
+        .get()
+        .strip_prefix('[')
+        .and_then(|s| s.strip_suffix(']'))
+        .ok_or_else(|| serde::de::Error::custom("expected a chatModels array"))?;
+    Ok((!contents.trim().is_empty()).then_some(raw))
+}
+
+impl CatalogEntry<'_> {
+    fn materialize(&self) -> PiAiCatalogProvider {
+        let mut provider = self.descriptor.clone();
+        if let Some(models) = self.models {
+            provider.chat_models = serde_json::from_str(models.get())
+                .expect("embedded pi-ai chat models must parse");
+        }
+        provider
+    }
+}
+
+struct Catalog<'a> {
+    entries: Vec<CatalogEntry<'a>>,
+    full: OnceLock<Vec<PiAiCatalogProvider>>,
+}
+
+impl<'a> Catalog<'a> {
+    fn parse(json: &'a str) -> serde_json::Result<Self> {
+        let mut entries = serde_json::from_str::<EmbeddedCatalog<CatalogEntry<'a>>>(json)?.providers;
+        entries.retain(|entry| entry.models.is_some() || entry.descriptor.all_model_count == 0);
+        Ok(Self {
+            entries,
+            full: OnceLock::new(),
+        })
+    }
+
+    fn descriptor(&self, id: &str) -> Option<&PiAiCatalogProvider> {
+        self.entries
+            .iter()
+            .find(|entry| entry.descriptor.id == id)
+            .map(|entry| &entry.descriptor)
+    }
+
+    fn provider(&self, id: &str) -> Option<&PiAiCatalogProvider> {
+        let (index, entry) = self
+            .entries
+            .iter()
+            .enumerate()
+            .find(|(_, entry)| entry.descriptor.id == id)?;
+        if let Some(full) = self.full.get() {
+            return Some(entry.loaded.get().unwrap_or(&full[index]));
+        }
+        Some(entry.loaded.get_or_init(|| entry.materialize()))
+    }
+
+    // Only the explicit bulk API needs a contiguous slice. Previously returned
+    // static references must stay valid, but cold routes need no second cache.
+    fn providers(&self) -> &[PiAiCatalogProvider] {
+        self.full.get_or_init(|| {
+            self.entries
+                .iter()
+                .map(|entry| entry.loaded.get().cloned().unwrap_or_else(|| entry.materialize()))
+                .collect()
+        })
+    }
+}
+
+fn catalog() -> &'static Catalog<'static> {
+    static CATALOG: OnceLock<Catalog<'static>> = OnceLock::new();
     CATALOG.get_or_init(|| {
-        serde_json::from_str::<EmbeddedCatalog>(include_str!("catalog-data.json"))
-            .expect("embedded pi-ai catalog JSON must parse")
-            .providers
+        Catalog::parse(CATALOG_JSON).expect("embedded pi-ai catalog JSON must parse")
     })
+}
+
+/// Endpoint and authentication metadata only; chat models are not loaded.
+pub(crate) fn catalog_descriptor(provider: &str) -> Option<&'static PiAiCatalogProvider> {
+    catalog().descriptor(provider)
 }
 
 /// Served installed catalog providers in upstream catalog order.
 pub fn catalog_providers() -> &'static [PiAiCatalogProvider] {
-    static SERVED: OnceLock<Vec<PiAiCatalogProvider>> = OnceLock::new();
-    SERVED.get_or_init(|| {
-        embedded_catalog()
-            .iter()
-            .filter(|provider| provider.serves_chat())
-            .cloned()
-            .collect()
-    })
+    catalog().providers()
 }
 
 /// One served installed catalog provider by route id.
 pub fn catalog_provider(provider: &str) -> Option<&'static PiAiCatalogProvider> {
-    catalog_providers()
-        .iter()
-        .find(|entry| entry.id == provider)
+    catalog().provider(provider)
 }
 
 /// Every served catalog provider id in catalog order.
 pub fn catalog_provider_ids() -> Vec<String> {
-    catalog_providers()
+    catalog()
+        .entries
         .iter()
-        .map(|provider| provider.id.clone())
+        .map(|entry| entry.descriptor.id.clone())
         .collect()
 }
 
@@ -194,9 +276,15 @@ pub fn catalog_provider_ids() -> Vec<String> {
 /// this adapter does not serve. Generated metadata covers all of them, so the
 /// drift check reads this unfiltered list.
 pub fn embedded_catalog_provider_ids() -> Vec<String> {
-    embedded_catalog()
-        .iter()
-        .map(|provider| provider.id.clone())
+    #[derive(Deserialize)]
+    struct ProviderId {
+        id: String,
+    }
+    serde_json::from_str::<EmbeddedCatalog<ProviderId>>(CATALOG_JSON)
+        .expect("embedded pi-ai catalog JSON must parse")
+        .providers
+        .into_iter()
+        .map(|provider| provider.id)
         .collect()
 }
 
@@ -546,3 +634,31 @@ pub fn provider_defaults_of(provider: &PiAiCatalogProvider) -> Value {
         _ => serde_json::json!({}),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn served_catalog_preserves_chat_providers_and_their_metadata() {
+        let catalog =
+            serde_json::from_str::<EmbeddedCatalog<PiAiCatalogProvider>>(CATALOG_JSON).unwrap();
+        let all_ids = catalog
+            .providers
+            .iter()
+            .map(|provider| provider.id.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(embedded_catalog_provider_ids(), all_ids);
+
+        let expected: Vec<_> = catalog
+            .providers
+            .into_iter()
+            .filter(PiAiCatalogProvider::serves_chat)
+            .collect();
+        assert_eq!(catalog_providers(), expected.as_slice());
+    }
+}
+
+#[cfg(test)]
+#[path = "model_catalog_tests.rs"]
+mod catalog_tests;

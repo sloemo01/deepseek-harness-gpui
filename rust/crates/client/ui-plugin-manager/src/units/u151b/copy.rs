@@ -85,7 +85,7 @@ impl CopyContext for VersionsCopy<'_> {
             .find(|(name, _)| name == "diagnostic")
             .map(|(_, value)| value.as_str());
         match parse_error_code(&error.code) {
-            Some(code) => management_text(code, diagnostic, &[], false, &t),
+            Some(code) => management_text(code, diagnostic, &[], &error.platforms, false, &t),
             // Codes outside the management protocol read as their reason or verbatim.
             None => diagnostic.unwrap_or(&error.code).to_owned(),
         }

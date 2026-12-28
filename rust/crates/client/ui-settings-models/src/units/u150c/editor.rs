@@ -27,6 +27,7 @@ use crate::units::u155b::{
     ApiKeyField, CatalogChange, CatalogOptions, DeepSeekModelsEditor, FieldChange, FieldInput,
     InputField, ModelDraft, ModelsCopy, RetryNode, RetryPolicyChanged, RetryPolicyDefaults,
     RetryPolicyEditor, RetrySchemaValidator, editor_footer, validate_models, validate_reasoning,
+    with_deepseek_thinking_format,
 };
 use crate::units::u155c::{
     CredentialInfo, NativeAuth, SettingsNamespaceView, SettingsSchemaOperations,
@@ -156,7 +157,12 @@ pub struct ProviderEditor {
     busy: bool,
     list_busy: bool,
     failure: Option<String>,
+    refused: bool,
+    guide: FocusHandle,
     customized_open: bool,
+    /// Pointer over the customized-settings summary; its chevron follows the
+    /// label colour as the oracle's `currentcolor` chevron does.
+    customized_hover: bool,
     committed_original: Option<Value>,
     expected_revision: u64,
     catalogs_stale: bool,
@@ -401,7 +407,10 @@ impl ProviderEditor {
             busy: false,
             list_busy: false,
             failure: None,
+            refused: false,
+            guide: cx.focus_handle().tab_stop(true),
             customized_open: false,
+            customized_hover: false,
             committed_original,
             expected_revision,
             catalogs_stale: false,
@@ -579,28 +588,12 @@ impl ProviderEditor {
                     }
                 }
             }
-            FieldChange::Changed => {
-                let empty = self.key.read(cx).value(cx).is_empty();
-                if empty && self.saved_credential().is_some() {
-                    // Emptying the field over a writable saved key stages its removal.
-                    self.key_removal = if self
-                        .saved_credential()
-                        .is_some_and(|(_, info)| info.writable)
-                    {
-                        self.detected().map(|(reference, _)| KeyRemoval {
-                            reference,
-                            removed: false,
-                        })
-                    } else {
-                        None
-                    };
-                } else if !empty {
-                    self.key_removal = None;
-                }
-            }
-            _ => {}
+            // Emptying a replacement cancels it; only ClearSaved removes a credential.
+            FieldChange::Changed => self.key_removal = None,
+            _ => return,
         }
         self.failure = None;
+        self.refused = false;
         cx.notify();
     }
 
@@ -746,6 +739,7 @@ impl ProviderEditor {
         cx.emit(ProviderEditorEvent::SubmitCredential);
         self.busy = true;
         self.failure = None;
+        self.refused = false;
         self.emit_busy(cx);
         cx.notify();
 
@@ -785,6 +779,15 @@ impl ProviderEditor {
                 .unwrap_or_else(|_| profile_draft.clone())
         } else {
             profile_draft
+        };
+        // A DeepSeek-family model's `off` level is only a real disable under
+        // pi-ai's `deepseek` thinking protocol; the OpenAI-style default sends
+        // no reasoning field at all and leaves the endpoint's own default in
+        // place. Write the protocol beside the levels the user declared.
+        let next = if self.config.credential_only {
+            next
+        } else {
+            with_deepseek_thinking_format(&next)
         };
 
         // Pre-write validation; the same failures already gate the submit control.
@@ -838,9 +841,10 @@ impl ProviderEditor {
         let expected_revision = self.expected_revision;
         let conflict_copy = ModelsCopy::current(cx).text("conflict");
         cx.spawn(async move |view, cx| {
-            let fail = |message: String, cx: &mut AsyncApp| {
+            let fail = |message: String, refused: bool, cx: &mut AsyncApp| {
                 let _ = view.update(cx, |view, cx| {
                     view.failure = Some(message);
+                    view.refused = refused;
                     view.busy = false;
                     view.emit_busy(cx);
                     cx.notify();
@@ -848,7 +852,7 @@ impl ProviderEditor {
             };
             if let Some(removal) = key_removal.as_ref().filter(|removal| !removal.removed) {
                 if let Some(message) = host.remove_credential(removal.reference.clone()).await {
-                    fail(message, cx);
+                    fail(message, false, cx);
                     return;
                 }
                 // A later settings failure cannot restore a secret that was deleted.
@@ -878,11 +882,11 @@ impl ProviderEditor {
                         });
                     }
                     SettingsWriteOutcome::Conflict(_) => {
-                        fail(conflict_copy.clone(), cx);
+                        fail(conflict_copy.clone(), false, cx);
                         return;
                     }
                     SettingsWriteOutcome::Refused(message) => {
-                        fail(message, cx);
+                        fail(message, true, cx);
                         return;
                     }
                 }
@@ -890,7 +894,7 @@ impl ProviderEditor {
             if !key_value.is_empty()
                 && let Some(message) = host.store_credential(key_ref, key_value).await
             {
-                fail(message, cx);
+                fail(message, false, cx);
                 return;
             }
             let _ = view.update(cx, |view, cx| {
@@ -1133,6 +1137,9 @@ impl Render for ProviderEditor {
 
         if let Some(failure) = &self.failure {
             root = root.child(error(failure.clone(), cx));
+            if self.refused {
+                root = root.child(super::controls::models_guide(&self.guide, cx));
+            }
         }
 
         if !self.config.credential_only
@@ -1374,9 +1381,32 @@ impl ProviderEditor {
         .text_size(px(12.))
         .line_height(px(18.))
         .font_weight(FontWeight::MEDIUM)
-        .text_color(p.alias_label_secondary)
-        .hover(move |s| s.text_color(p.alias_label_primary))
-        .child(chevron.size(12.).color(p.alias_label_secondary))
+        // Text is shaped with its colour before hover is known, so a hover
+        // style cannot recolour it; the tracked hover state does.
+        .text_color(if self.customized_hover {
+            p.alias_label_primary
+        } else {
+            p.alias_label_secondary
+        })
+        .on_hover({
+            let view = cx.weak_entity();
+            move |hovered, _, cx| {
+                let _ = view.update(cx, |view, cx| {
+                    if view.customized_hover != *hovered {
+                        view.customized_hover = *hovered;
+                        cx.notify();
+                    }
+                });
+            }
+        })
+        // Oracle draws a 5px CSS chevron; the glyph overflows a 5px slot.
+        .child(div().flex_none().w(px(5.)).flex().justify_center().child(
+            chevron.medium().size(10.).color(if self.customized_hover {
+                p.alias_label_primary
+            } else {
+                p.alias_label_secondary
+            }),
+        ))
         .child(copy.text("customized"));
         customized = customized.child(div().flex().child(summary));
 
@@ -1493,6 +1523,7 @@ impl ProviderEditor {
                                 reasoning_levels: Vec::new(),
                                 reasoning_levels_only: false,
                                 disabled,
+                                ..CatalogOptions::default()
                             },
                             cx,
                         )

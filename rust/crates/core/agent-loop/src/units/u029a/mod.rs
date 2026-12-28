@@ -352,7 +352,7 @@ mod tests {
             }),
         });
         assembler.push(&StreamChunk::Finish {
-            reason: FinishReason::MaxTokens,
+            reason: FinishReason::MaxTokens { max_tokens: None },
             replay_state: Some(ReplayState {
                 response: json!({"id": "resp"}),
                 blocks: Some(vec![json!("b0"), json!("b1")]),

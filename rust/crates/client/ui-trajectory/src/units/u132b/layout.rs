@@ -77,11 +77,15 @@ fn convert_prompt_change_kind(kind: RequestPromptChangeKind) -> narrow::RequestP
 }
 
 fn prompt_snapshot_json(prompt: &super::contract::ConversationPromptSnapshot) -> JsonValue {
-    dsh_prelude::serde_json::json!({
+    let mut json = dsh_prelude::serde_json::json!({
         "config": prompt.config,
         "system": prompt.system,
         "tools": prompt.tools,
-    })
+    });
+    if let Some(sections) = &prompt.sections {
+        json["sections"] = sections.clone();
+    }
+    json
 }
 
 fn convert_prompt_change(change: &RequestPromptChange) -> narrow::RequestPromptChange {
@@ -93,6 +97,8 @@ fn convert_prompt_change(change: &RequestPromptChange) -> narrow::RequestPromptC
             .previous
             .as_ref()
             .map(|previous| prompt_snapshot_json(previous)),
+        rebuilt: change.rebuilt,
+        message: change.message.clone(),
     }
 }
 
@@ -102,6 +108,8 @@ fn convert_system_prompt(prompt: &SystemPromptNode) -> narrow::SystemPromptNode 
         time: prompt.time,
         text: prompt.text.clone(),
         update: prompt.update,
+        sections: prompt.sections.clone(),
+        message: prompt.message.clone(),
     }
 }
 

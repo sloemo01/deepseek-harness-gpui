@@ -16,6 +16,7 @@
 
 use std::sync::Mutex;
 
+use dsh_core::events::EventData;
 use dsh_core::ids::SessionId;
 use serde_json::Value;
 
@@ -27,7 +28,7 @@ use crate::units::u006b::projection::{PermissionProjectionState, fold_events};
 #[derive(Debug, Clone, PartialEq)]
 pub struct SessionEventView {
     pub kind: String,
-    pub data: Value,
+    pub data: EventData,
 }
 
 /// The narrow live-Session seam the permission service writes through.
@@ -50,7 +51,7 @@ pub trait PermissionSession: Send + Sync {
         fold_events(
             events
                 .iter()
-                .map(|event| (event.kind.as_str(), &event.data)),
+                .map(|event| (event.kind.as_str(), &*event.data)),
         )
     }
 }
@@ -98,7 +99,7 @@ impl PermissionSession for MemorySession {
             .expect("memory session poisoned")
             .push(SessionEventView {
                 kind: kind.to_owned(),
-                data,
+                data: data.into(),
             });
     }
 

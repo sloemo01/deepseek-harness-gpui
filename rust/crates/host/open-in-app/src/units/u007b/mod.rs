@@ -9,6 +9,14 @@ use std::path::{Path, PathBuf};
 
 use dsh_prelude::serde::{Deserialize, Serialize};
 
+pub mod resolve;
+
+pub use resolve::{
+    BoxedReady, ExecutableResolver, ExtractedIcon, IconExtractor, OpenInAppHooks, OpenInAppRunner,
+    ProcessRunner, RegistryView, bundle_icon_file, read_registry_view, resolve_launch,
+    resolve_open_in_app_apps, resolve_with_view, spec_for,
+};
+
 pub const PATH_TOKEN: &str = "{path}";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -334,7 +342,7 @@ pub fn open_in_app_catalog() -> Vec<OpenInAppApp> {
         &[(
             OpenInAppPlatform::Darwin,
             spec(vec![OpenInAppLocator::Fixed {
-                launch: OpenInAppLaunch::ShellOpen,
+                launch: argv("open", &["-a", "Terminal"]),
                 icon_path: "/System/Applications/Utilities/Terminal.app".into(),
             }]),
         )],
@@ -575,10 +583,10 @@ pub fn parse_registry_dump(dump: &str) -> HashMap<String, HashMap<String, String
     keys
 }
 
-fn is_file(path: impl AsRef<Path>) -> bool {
+pub(crate) fn is_file(path: impl AsRef<Path>) -> bool {
     path.as_ref().is_file()
 }
-fn is_dir(path: impl AsRef<Path>) -> bool {
+pub(crate) fn is_dir(path: impl AsRef<Path>) -> bool {
     path.as_ref().is_dir()
 }
 
@@ -683,14 +691,38 @@ pub async fn resolve_executable(name: &str, internals: &OpenInAppInternals) -> O
     None
 }
 
-/// Resolve one locator to a verified executable/artifact launch. Registry and
-/// host-command facts are supplied as parsed tables by the adapter boundary.
+/// Resolve one locator to a verified executable/artifact launch. The registry
+/// facts come from the pass's [`RegistryView`]; host commands and PATH lookups
+/// go through the composition's hooks.
 pub async fn resolve_locator(
     locator: &OpenInAppLocator,
     internals: &OpenInAppInternals,
     app_paths: &HashMap<String, String>,
     install_records: &[(String, Option<String>, Option<String>)],
 ) -> Option<OpenInAppLaunch> {
+    let hooks = OpenInAppHooks::process(internals.clone());
+    let registry = RegistryView {
+        app_paths: app_paths.clone(),
+        install_records: install_records.to_vec(),
+    };
+    resolve_locator_with_hooks(locator, internals, &hooks, &registry, DEFAULT_PROBE_TIMEOUT_MS).await
+}
+
+/// Default per-command deadline for callers outside the plugin's settings.
+pub const DEFAULT_PROBE_TIMEOUT_MS: u64 = 5_000;
+
+/// Default early-failure watch window for callers outside the plugin's settings.
+pub const DEFAULT_LAUNCH_WATCH_MS: u64 = 250;
+
+/// Resolve one locator with the composition's own host-command and PATH hooks.
+pub async fn resolve_locator_with_hooks(
+    locator: &OpenInAppLocator,
+    internals: &OpenInAppInternals,
+    hooks: &OpenInAppHooks,
+    registry: &RegistryView,
+    probe_timeout_ms: u64,
+) -> Option<OpenInAppLaunch> {
+    let _ = probe_timeout_ms;
     match locator {
         OpenInAppLocator::Fixed { launch, .. } => Some(launch.clone()),
         OpenInAppLocator::App { fs_names } => {
@@ -714,14 +746,15 @@ pub async fn resolve_locator(
             None
         }
         OpenInAppLocator::Xcode => {
-            let xcode = PathBuf::from("/Applications/Xcode.app");
-            is_dir(&xcode).then(|| OpenInAppLaunch::Argv {
-                command: "open".into(),
-                args: vec![
-                    "-a".into(),
-                    xcode.to_string_lossy().into_owned(),
-                    PATH_TOKEN.into(),
-                ],
+            let developer = hooks
+                .run
+                .output("xcode-select", &["-p".to_owned()], probe_timeout_ms, true)
+                .await?;
+            let bundle = Path::new(developer.trim()).parent()?.parent()?.to_path_buf();
+            let selected = bundle.extension().is_some_and(|ext| ext == "app") && is_dir(&bundle);
+            selected.then(|| OpenInAppLaunch::Argv {
+                command: "xed".into(),
+                args: vec![PATH_TOKEN.into()],
                 env: None,
                 windows_hide: None,
             })
@@ -734,7 +767,7 @@ pub async fn resolve_locator(
             if *requires_desktop && internals.ssh {
                 return None;
             }
-            resolve_executable(name, internals)
+            (hooks.resolve_executable)(name.clone())
                 .await
                 .map(|command| argv_with_path(command, args, PATH_TOKEN))
         }
@@ -751,24 +784,25 @@ pub async fn resolve_locator(
         } => scan_versioned_launcher(root, name_prefix, relative_launcher, internals)
             .await
             .map(|path| argv_with_path(path.to_string_lossy().into_owned(), args, PATH_TOKEN)),
-        OpenInAppLocator::AppPaths { exe, args } => app_paths
+        OpenInAppLocator::AppPaths { exe, args } => registry
+            .app_paths
             .get(&exe.to_ascii_lowercase())
-            .and_then(|value| expand_registry_value(value, internals))
             .filter(|candidate| is_file(candidate))
-            .map(|command| argv_with_path(command, args, PATH_TOKEN)),
+            .map(|command| argv_with_path(command.clone(), args, PATH_TOKEN)),
         OpenInAppLocator::InstallRecord {
             display_name_prefix,
             relative_launcher,
             args,
         } => {
-            for (display, location, icon) in install_records {
+            for (display, location, icon) in &registry.install_records {
                 if !display.starts_with(display_name_prefix) {
                     continue;
                 }
                 let executable = if let Some(relative) = relative_launcher {
                     location
-                        .as_ref()
-                        .and_then(|root| expand_registry_value(root, internals))
+                        .as_deref()
+                        .filter(|root| !root.is_empty())
+                        .and_then(|root| expand_registry_value(root.trim_matches('"'), internals))
                         .map(|root| {
                             Path::new(&root)
                                 .join(relative)
@@ -776,8 +810,10 @@ pub async fn resolve_locator(
                                 .into_owned()
                         })
                 } else {
-                    icon.as_ref()
-                        .and_then(|icon| expand_registry_value(icon, internals))
+                    icon.as_deref().and_then(|icon| {
+                        let bare = strip_display_icon_suffix(icon);
+                        expand_registry_value(&bare, internals)
+                    })
                 };
                 if executable.as_deref().is_some_and(is_file) {
                     return executable.map(|command| argv_with_path(command, args, PATH_TOKEN));
@@ -790,13 +826,29 @@ pub async fn resolve_locator(
                 .await
                 .map(|path| argv_with_path(path.to_string_lossy().into_owned(), &[], PATH_TOKEN))
         }
-        OpenInAppLocator::Desktop { args, .. } => {
-            // XDG desktop-entry resolution is owned by native-command in the TS
-            // composition. The locator degrades to the same executable PATH
-            // contract here so callers still receive verified launches.
-            let _ = args;
+        OpenInAppLocator::Desktop { .. } => {
+            // XDG desktop-entry resolution belongs to the native-command lane;
+            // no catalog entry resolves through it on this host.
             None
         }
+    }
+}
+
+/// `DisplayIcon` may carry a `,<index>` suffix and quotes around the path.
+fn strip_display_icon_suffix(display_icon: &str) -> String {
+    let unquoted = display_icon.trim_matches('"').trim();
+    match unquoted.rfind(',') {
+        Some(index)
+            if unquoted[index + 1..]
+                .strip_prefix('-')
+                .unwrap_or(&unquoted[index + 1..])
+                .chars()
+                .all(|character| character.is_ascii_digit())
+                && index + 1 < unquoted.len() =>
+        {
+            unquoted[..index].to_owned()
+        }
+        _ => unquoted.to_owned(),
     }
 }
 
@@ -826,7 +878,21 @@ pub async fn open_resolved_in_app(
     resolved: &OpenInAppResolvedLaunch,
     path: &str,
 ) -> OpenInAppLaunchOutcome {
-    async fn run(launch: &OpenInAppLaunch, path: &str) -> OpenInAppLaunchOutcome {
+    open_resolved_in_app_with_watch(resolved, path, DEFAULT_LAUNCH_WATCH_MS).await
+}
+
+/// Launch with an explicit early-failure watch window.
+pub async fn open_resolved_in_app_with_watch(
+    resolved: &OpenInAppResolvedLaunch,
+    path: &str,
+    watch_ms: u64,
+) -> OpenInAppLaunchOutcome {
+    let watch = std::time::Duration::from_millis(watch_ms);
+    async fn run(
+        launch: &OpenInAppLaunch,
+        path: &str,
+        watch: std::time::Duration,
+    ) -> OpenInAppLaunchOutcome {
         match launch {
             OpenInAppLaunch::ShellOpen => {
                 match tokio::process::Command::new(if cfg!(target_os = "macos") {
@@ -883,11 +949,7 @@ pub async fn open_resolved_in_app(
                     Ok(mut child) => {
                         // GUI launch success is intentionally decoupled from eventual exit;
                         // the short watch window only catches immediate failures.
-                        match tokio::time::timeout(
-                            std::time::Duration::from_millis(250),
-                            child.wait(),
-                        )
-                        .await
+                        match tokio::time::timeout(watch, child.wait()).await
                         {
                             Err(_) => OpenInAppLaunchOutcome::Launched,
                             Ok(Ok(status)) if status.success() => OpenInAppLaunchOutcome::Launched,
@@ -903,12 +965,12 @@ pub async fn open_resolved_in_app(
             }
         }
     }
-    let primary = run(&resolved.launch, path).await;
+    let primary = run(&resolved.launch, path, watch).await;
     if primary == OpenInAppLaunchOutcome::Launched {
         return primary;
     }
     if let Some(fallback) = &resolved.fallback_launch {
-        let fallback_outcome = run(fallback, path).await;
+        let fallback_outcome = run(fallback, path, watch).await;
         if fallback_outcome == OpenInAppLaunchOutcome::Launched {
             return fallback_outcome;
         }

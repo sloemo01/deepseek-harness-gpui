@@ -2,7 +2,7 @@
   "format": 1,
   "iconFontFiles": [],
   "sprite": "oracle builds a runtime DOM sprite; these files are exact serialized symbol documents",
-  "count": 252,
+  "count": 266,
   "entries": [
     {
       "file": "mail-unread-outline-regular.svg",
@@ -1793,6 +1793,30 @@
       "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
     },
     {
+      "file": "drag-dots-fill-regular.svg",
+      "glyph": "drag-dots-fill",
+      "weight": "regular",
+      "size": 14,
+      "aspect": [
+        8,
+        14
+      ],
+      "sha256": "e1c06d439a10abcceb1058c3ac7294018647a94ed75f6a990fe74e21dfd223b1",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "drag-dots-fill-medium.svg",
+      "glyph": "drag-dots-fill",
+      "weight": "medium",
+      "size": 14,
+      "aspect": [
+        8,
+        14
+      ],
+      "sha256": "e1c06d439a10abcceb1058c3ac7294018647a94ed75f6a990fe74e21dfd223b1",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
       "file": "drag-handle-outline-regular.svg",
       "glyph": "drag-handle-outline",
       "weight": "regular",
@@ -1934,6 +1958,42 @@
       "size": 16,
       "aspect": null,
       "sha256": "26b5045b6a79b230973f775f43987e73149111a4802402994314fa6674963c9c",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "pane-split-regular.svg",
+      "glyph": "pane-split",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "d98bef6465dc6f756afbba4907016b9c01034b72563a053ceba7ad6298c80c12",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "pane-split-medium.svg",
+      "glyph": "pane-split",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "bb620b7e94e80014ae4efb1a9c3654533dca5784035573ba62d8fa63229f389f",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "panel-right-outline-regular.svg",
+      "glyph": "panel-right-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "9a2e69e5df85165af780d43a9f633b432331937326767520adae29c899c88941",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "panel-right-outline-medium.svg",
+      "glyph": "panel-right-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "39e4bb80c4fe3c1568d048a88a542e4bd131afa8e919c789a6e2035e5d7f96ea",
       "provenance": "exact oracle inline artwork asset"
     },
     {
@@ -2189,6 +2249,60 @@
       "provenance": "exact oracle inline artwork asset"
     },
     {
+      "file": "sandbox-on-regular.svg",
+      "glyph": "sandbox-on",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "40a5c3c8d4df1b6660c1a7cace1c445327d55395da009e5cdbd2a946093ecb70",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "sandbox-on-medium.svg",
+      "glyph": "sandbox-on",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "5314682b3ba7ad74f792b101b6e51a7e6e7ef33d78e890ee1daff512c57d3bc6",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "sandbox-off-regular.svg",
+      "glyph": "sandbox-off",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "bf35adc430bd4254dd95bb0fa7289e69e377e7ca5af9d95c0b1a3b666358e204",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "sandbox-off-medium.svg",
+      "glyph": "sandbox-off",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "0317824f2537703228f62da51478f454bc2fbea936ac03d67725aa84e46aa3f4",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "link-code-regular.svg",
+      "glyph": "link-code",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "513e11ae39a578b389a92216744aaac8bf57d0ebe41a98e6f4d5ccd72382b860",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "link-code-medium.svg",
+      "glyph": "link-code",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "7f60496a4b148712e4daa48edf6dd99e35b9cbd700930b2f60eb333d0065c69b",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
       "file": "link-image-regular.svg",
       "glyph": "link-image",
       "weight": "regular",
@@ -2276,6 +2390,24 @@
       "size": 14,
       "aspect": null,
       "sha256": "03cc41e1461c9fc4ff3e32697784888165d74b68bf9ab53ef48c0342cd20c19d",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "speaker-outline-regular.svg",
+      "glyph": "speaker-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "9254cd47699f5658f295fac5b68824cf882b06c7445be2ec0ea257cf129dc38a",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "speaker-outline-medium.svg",
+      "glyph": "speaker-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "ad37db29db61df2fd3f48a1f2efa9c5c10a8b5209ec4b1de467114594876c848",
       "provenance": "exact oracle inline artwork asset"
     }
   ]

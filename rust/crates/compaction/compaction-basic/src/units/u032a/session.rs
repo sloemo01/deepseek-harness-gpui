@@ -8,6 +8,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use dsh_core::events::EventData;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -65,7 +66,7 @@ pub struct SessionEvent {
     pub seq: SessionSeq,
     #[serde(rename = "type")]
     pub event_type: String,
-    pub data: Value,
+    pub data: EventData,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub surface_op: Option<SurfaceOp>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -122,9 +123,20 @@ impl std::fmt::Debug for SessionState {
 /// last looked, starting at the facade's current length.
 pub type EventSync = Arc<dyn Fn(usize) -> Vec<SessionEvent> + Send + Sync>;
 
+/// Projects one input event through the durable log's committed message
+/// projections (the oracle `Session.deriveEventMessage`, e.g. `image/offload`).
+/// `None` means the projector cannot see the event and the facade's own
+/// derivation applies; `Some(None)` means the event derives no message.
+pub type MessageProjector = Arc<dyn Fn(&SessionEvent) -> Option<Option<Value>> + Send + Sync>;
+
+/// Event types whose presence makes derived messages depend on projections.
+const MESSAGE_PROJECTION_EVENT_TYPES: &[&str] = &["image/offload"];
+
 #[derive(Default)]
 struct SessionState {
     sync: Option<EventSync>,
+    projector: Option<MessageProjector>,
+    projected: bool,
     sink: Option<EventSink>,
     sink_error: Option<String>,
     id: String,
@@ -177,6 +189,24 @@ impl Session {
         self.lock().sync = Some(sync);
     }
 
+    /// Install the projector used once a message-projection event is in the log.
+    pub fn set_message_projector(&self, projector: MessageProjector) {
+        self.lock().projector = Some(projector);
+    }
+
+    /// Fold events another writer appended to the durable log, so a recovery
+    /// that recorded a durable decision is visible to the next preparation.
+    pub fn sync(&self) {
+        let mut state = self.lock();
+        if let Some(sync) = state.sync.clone() {
+            for external in sync(state.events.len()) {
+                if external.seq as usize == state.events.len() {
+                    Self::push_event(&mut state, external);
+                }
+            }
+        }
+    }
+
     /// Take the first durable-write failure recorded since the last call.
     pub fn take_sink_error(&self) -> Option<String> {
         self.lock().sink_error.take()
@@ -201,6 +231,15 @@ impl Session {
 
     pub fn events(&self) -> Vec<SessionEvent> {
         self.lock().events.clone()
+    }
+
+    /// The events from position `first` on; empty past the end of the log.
+    pub fn events_from(&self, first: usize) -> Vec<SessionEvent> {
+        self.lock()
+            .events
+            .get(first..)
+            .map(<[SessionEvent]>::to_vec)
+            .unwrap_or_default()
     }
 
     pub fn event_at(&self, seq: SessionSeq) -> Option<SessionEvent> {
@@ -248,7 +287,7 @@ impl Session {
         let event = SessionEvent {
             seq,
             event_type: event_type.into(),
-            data,
+            data: data.into(),
             surface_op,
             source_event_seqs,
             extra: Default::default(),
@@ -274,6 +313,9 @@ impl Session {
         let seq = event.seq;
         let surface_op = event.surface_op.clone();
         let eligible = is_surface_eligible_type(&event.event_type);
+        if MESSAGE_PROJECTION_EVENT_TYPES.contains(&event.event_type.as_str()) {
+            state.projected = true;
+        }
         state.events.push(event);
         if eligible {
             match surface_op.and_then(|op| op.replacement()) {
@@ -306,8 +348,17 @@ impl Session {
     /// Project one event into the LLM message it derives to.  Empty system,
     /// developer, and assistant nodes retain surface positions but produce no wire message.
     pub fn derive_event_message(&self, event: &SessionEvent) -> Option<Message> {
+        if matches!(event.event_type.as_str(), "user/message" | "tool/result") {
+            let projector = {
+                let state = self.lock();
+                state.projected.then(|| state.projector.clone()).flatten()
+            };
+            if let Some(projected) = projector.and_then(|projector| projector(event)) {
+                return projected.and_then(|value| serde_json::from_value(value).ok());
+            }
+        }
         match event.event_type.as_str() {
-            "user/message" => serde_json::from_value(event.data.clone()).ok(),
+            "user/message" => serde_json::from_value(event.data.clone().into()).ok(),
             "system/message" | "developer/message" | "assistant/message" | "tool/result" => {
                 let message: Message =
                     serde_json::from_value(event.data.get("message")?.clone()).ok()?;
@@ -359,6 +410,14 @@ pub struct TokenMeasurement {
 pub trait TokenMeter: Send + Sync {
     fn measure(&self, session: &Session, header: Option<&EpochHeader>) -> TokenMeasurement;
     fn estimate_message(&self, message: &Message) -> u64;
+    /// Price of the tool schemas, which every request of a compaction carries.
+    fn estimate_tools(&self, tools: &[Value]) -> u64 {
+        if tools.is_empty() {
+            return 0;
+        }
+        let json = serde_json::to_string(tools).unwrap_or_default();
+        (json.encode_utf16().count() as u64).div_ceil(4) + 4
+    }
 }
 
 /// Deterministic dependency-light estimator.  It deliberately mirrors the fixed
@@ -438,9 +497,21 @@ fn cut_balance(session: &Session, seq: SessionSeq, offset: usize) -> Result<bool
     let Some(index) = nodes.iter().position(|node| *node == seq) else {
         return Err(format!("tool-pairing balance: surface seq {seq} not found"));
     };
+    tool_pairing_cuts(session, &nodes)?
+        .get(index + offset)
+        .copied()
+        .ok_or_else(|| format!("tool-pairing balance: surface seq {seq} not found"))
+}
+
+/// Whether the cut before each of `nodes`, and after the last one, keeps every
+/// tool call with its result. `nodes` is the whole current surface.
+pub(super) fn tool_pairing_cuts(
+    session: &Session,
+    nodes: &[SessionSeq],
+) -> Result<Vec<bool>, String> {
     let mut in_progress = 0_i64;
     let mut cuts = vec![true];
-    for surface_seq in &nodes {
+    for surface_seq in nodes {
         let event = session.event_at(*surface_seq).ok_or_else(|| {
             format!(
                 "tool-pairing balance: surface seq {surface_seq} has no matching session event (corrupt surface)"
@@ -454,9 +525,7 @@ fn cut_balance(session: &Session, seq: SessionSeq, offset: usize) -> Result<bool
         }
         cuts.push(in_progress == 0);
     }
-    cuts.get(index + offset)
-        .copied()
-        .ok_or_else(|| format!("tool-pairing balance: surface seq {seq} not found"))
+    Ok(cuts)
 }
 
 /// Whether the cut immediately before a current surface sequence is tool-pairing balanced.
@@ -523,7 +592,7 @@ mod sink_tests {
         let ev = |seq, op| SessionEvent {
             seq,
             event_type: "user/message".into(),
-            data: json!({}),
+            data: json!({}).into(),
             surface_op: Some(op),
             source_event_seqs: vec![],
             extra: Default::default(),

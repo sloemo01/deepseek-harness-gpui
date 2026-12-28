@@ -328,6 +328,7 @@ impl OwnerShareService {
             viewer_plugins: None,
             viewer_plugin_access: Some(ViewerPluginAccess::None),
             online: true,
+            reconnect_stopped: false,
         };
         self.owner_shares.insert(share_id.clone(), share.clone());
         if let Err(error) = self.persist_owner_state() {
@@ -476,6 +477,7 @@ impl OwnerShareService {
             viewer_plugin_access: share.viewer_plugin_access,
             viewer_plugins: share.viewer_plugins.clone().unwrap_or_default(),
             online: share.online,
+            reconnect_stopped: share.reconnect_stopped,
             access: share.access.clone(),
         }
     }

@@ -157,6 +157,8 @@ struct RegistrationState {
 struct ClientEntry {
     peer_id: String,
     principal: Principal,
+    owner: bool,
+    /// Whether it receives requests that wait for an answer.
     answers: bool,
     signal: CancelToken,
     sender: mpsc::UnboundedSender<Value>,
@@ -185,9 +187,12 @@ struct BrokerState {
     pending_order: Vec<String>,
 }
 
+type NotificationObserver = Arc<dyn Fn(&str, &[Value]) + Send + Sync>;
+
 /// Host dispatcher for application-selected forwarded events.
 #[derive(Clone, Default)]
 pub struct RemoteEventBroker {
+    observers: Arc<Mutex<Vec<NotificationObserver>>>,
     state: Arc<Mutex<BrokerState>>,
     remote_access: Option<Arc<dyn RemoteAccessService>>,
 }
@@ -204,6 +209,7 @@ impl RemoteEventBroker {
     /// Construct an empty broker.
     pub fn new(remote_access: Option<Arc<dyn RemoteAccessService>>) -> Self {
         Self {
+            observers: Arc::default(),
             state: Arc::new(Mutex::new(BrokerState::default())),
             remote_access,
         }
@@ -291,13 +297,23 @@ impl RemoteEventBroker {
         })
     }
 
+    /// See every broadcast notification, whether or not a Client is connected.
+    /// The observer runs on the publishing thread and must not wait.
+    pub fn observe_notifications(&self, observer: impl Fn(&str, &[Value]) + Send + Sync + 'static) {
+        if let Ok(mut observers) = self.observers.lock() {
+            observers.push(Arc::new(observer));
+        }
+    }
+
     /// Publish one Host-owned notification after its producing commit has completed.
     pub fn publish_notification(&self, event: impl Into<String>, args: Vec<Value>) {
-        self.broadcast_remote_event(TypertRemoteEventFrame {
-            event: event.into(),
-            args,
-            resources: None,
-        });
+        self.publish(TypertRemoteEventFrame { event: event.into(), args, resources: None });
+    }
+
+    /// As [`Self::publish_notification`], for one that names what it is about:
+    /// only Clients that may read it receive it.
+    pub fn publish(&self, frame: TypertRemoteEventFrame) {
+        self.broadcast_remote_event(frame);
     }
 
     /// Open the Gateway-internal forwarded-event stream for one Peer.
@@ -306,6 +322,27 @@ impl RemoteEventBroker {
         payload: &Value,
         peer: PeerScope,
         stream_signal: CancelToken,
+    ) -> Result<RemoteEventClientStream, RemoteFailure> {
+        self.open_client(payload, peer, stream_signal, false)
+    }
+
+    /// The same stream for a reader that only listens. It never receives a
+    /// request that waits for an answer, so it neither holds one up nor counts
+    /// as a live Client.
+    pub fn observe_remote_events(
+        &self,
+        peer: PeerScope,
+        stream_signal: CancelToken,
+    ) -> Result<RemoteEventClientStream, RemoteFailure> {
+        self.open_client(&json!({ "args": {} }), peer, stream_signal, true)
+    }
+
+    fn open_client(
+        &self,
+        payload: &Value,
+        peer: PeerScope,
+        stream_signal: CancelToken,
+        listens_only: bool,
     ) -> Result<RemoteEventClientStream, RemoteFailure> {
         validate_event_stream_payload(payload)?;
         if peer.signal.is_cancelled() {
@@ -353,12 +390,14 @@ impl RemoteEventBroker {
             while state.clients.contains_key(&client_id) {
                 client_id = uuid::Uuid::new_v4().to_string();
             }
-            let answers = peer.principal.kind == PrincipalKind::Owner;
+            let owner = peer.principal.kind == PrincipalKind::Owner;
+            let answers = owner && !listens_only;
             state.clients.insert(
                 client_id.clone(),
                 ClientEntry {
                     peer_id: peer.id.clone(),
                     principal: peer.principal.clone(),
+                    owner,
                     answers,
                     signal: client_lifetime.clone(),
                     sender,
@@ -573,6 +612,10 @@ impl RemoteEventBroker {
             // Invalid source data is contained: no client receives a malformed notification.
             return;
         }
+        let observers = self.observers.lock().map(|observers| observers.clone()).unwrap_or_default();
+        for observer in observers {
+            observer(&frame.event, &frame.args);
+        }
         let event_name = frame.event.clone();
         let event_args = frame.args.clone();
         let wire = json!({ "type": "emit", "event": event_name, "args": event_args });
@@ -587,7 +630,7 @@ impl RemoteEventBroker {
             let Some(client) = state.clients.get(client_id) else {
                 continue;
             };
-            if !client.answers {
+            if !client.owner {
                 if resolved_resources.is_none() {
                     let reader_args = frame
                         .args
@@ -1096,5 +1139,34 @@ mod tests {
         drop(first_receiver);
         drop(second_receiver);
         drop(third_receiver);
+    }
+
+    #[tokio::test]
+    async fn an_observer_hears_notifications_and_holds_no_request() {
+        let broker = RemoteEventBroker::default();
+        let (request, _answer) = invocation("approval/request", "agent-a");
+        let request = std::sync::Mutex::new(Some(request));
+        let source: TypertRemoteEventSource = Arc::new(move |_| {
+            let request = request.lock().unwrap().take();
+            let request = request.map(|request| Ok(TypertRemoteEventDispatch::Invocation(request)));
+            futures::stream::iter(request).chain(futures::stream::pending()).boxed()
+        });
+        let _registration = broker
+            .register_remote_events(source, RemoteEventHostInfo { home: "/h".to_owned() })
+            .unwrap();
+        while broker.pending_remote_events().is_empty() {
+            tokio::task::yield_now().await;
+        }
+        let mut observer = broker.observe_remote_events(PeerScope::owner(), CancelToken::new()).unwrap();
+        assert!(!broker.has_live_client());
+        broker.publish_notification("demo/changed", vec![json!(1)]);
+        assert_eq!(observer.next().await.unwrap()["type"], "ready");
+        // The waiting approval would come first if it were delivered.
+        assert_eq!(
+            observer.next().await.unwrap(),
+            json!({ "type": "emit", "event": "demo/changed", "args": [1] })
+        );
+        drop(observer);
+        assert_eq!(broker.pending_remote_events().len(), 1);
     }
 }

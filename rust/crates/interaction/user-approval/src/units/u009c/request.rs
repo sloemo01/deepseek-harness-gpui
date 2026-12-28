@@ -1,6 +1,7 @@
 //! Readonly same-process approval question value.
 
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use dsh_core::ids::ToolCallId;
 use dsh_core_tools::units::u022b::ToolSignal;
@@ -55,6 +56,9 @@ pub struct ApprovalRequest {
     reason: Option<String>,
     display_reason: Option<DisplayReason>,
     signal: Option<Arc<dyn ApprovalSignal>>,
+    answered_by: Arc<Mutex<Option<String>>>,
+    /// Present when the asker offers it; true once a person took the offer.
+    for_session: Option<Arc<AtomicBool>>,
 }
 
 impl ApprovalRequest {
@@ -66,6 +70,8 @@ impl ApprovalRequest {
             reason: None,
             display_reason: None,
             signal: None,
+            answered_by: Arc::default(),
+            for_session: None,
         }
     }
 
@@ -95,6 +101,32 @@ impl ApprovalRequest {
         self
     }
 
+    /// Also offers a person to allow the session's further calls of this kind.
+    /// The outcome is `allowed-once` either way; the asker applies the rest when
+    /// [`Self::allowed_for_session`] says so on a clone it kept.
+    pub fn offering_session(mut self) -> Self {
+        self.for_session = Some(Arc::default());
+        self
+    }
+
+    pub fn offers_session(&self) -> bool {
+        self.for_session.is_some()
+    }
+
+    pub fn allowed_for_session(&self) -> bool {
+        let taken = self.for_session.as_ref();
+        taken.is_some_and(|taken| taken.load(Ordering::SeqCst))
+    }
+
+    /// Takes the offer. Returns false when there is none.
+    pub(super) fn allow_for_session(&self) -> bool {
+        let Some(taken) = &self.for_session else {
+            return false;
+        };
+        taken.store(true, Ordering::SeqCst);
+        true
+    }
+
     /// The agent on whose behalf the question is asked.
     pub fn agent(&self) -> &Arc<dyn ApprovalAgent> {
         &self.agent
@@ -118,6 +150,16 @@ impl ApprovalRequest {
     /// Localized presentation only; never persisted in approval audit events.
     pub fn display_reason(&self) -> Option<&DisplayReason> {
         self.display_reason.as_ref()
+    }
+
+    /// Name the plugin whose answer this is. The outermost listener that
+    /// decides runs last, so its name stays.
+    pub fn answered_by(&self, plugin: &str) {
+        *self.answered_by.lock().unwrap_or_else(PoisonError::into_inner) = Some(plugin.to_owned());
+    }
+
+    pub(super) fn take_answered_by(&self) -> Option<String> {
+        self.answered_by.lock().unwrap_or_else(PoisonError::into_inner).take()
     }
 
     /// Cancellation lifetime of the pending request.

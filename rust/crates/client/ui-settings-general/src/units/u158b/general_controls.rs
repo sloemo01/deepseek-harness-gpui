@@ -539,6 +539,56 @@ pub enum GeneralControlKind {
     CurrentVersionText,
 }
 
+/// GeneralSection's ordered outlets. A group with no visible rows is omitted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum GeneralGroup {
+    Preferences,
+    Display,
+    Interaction,
+    Notifications,
+    Data,
+    Updates,
+}
+
+impl GeneralGroup {
+    pub const ALL: [Self; 6] = [Self::Preferences, Self::Display, Self::Interaction,
+        Self::Notifications, Self::Data, Self::Updates];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Preferences => "general.group.general",
+            Self::Display => "general.group.display",
+            Self::Interaction => "general.group.interaction",
+            Self::Notifications => "general.group.notifications",
+            Self::Data => "general.group.data",
+            Self::Updates => "general.group.updates",
+        }
+    }
+}
+
+impl GeneralControlKind {
+    /// (group, contribution order); stable sorting preserves expanded subrows.
+    pub fn group_order(self) -> (GeneralGroup, u8) {
+        use GeneralGroup::*;
+        match self {
+            Self::LanguageSelector => (Preferences, 0),
+            Self::AppearanceCubes => (Preferences, 1),
+            Self::FontFamily { .. } | Self::FontSize { .. } => (Preferences, 2),
+            Self::PermissionSelector => (Display, 0),
+            Self::TranscriptViewSelector | Self::CollapseTimingSelector | Self::FoldedRepliesSelector => (Display, 12),
+            Self::ActionCardsSwitch => (Display, 13),
+            Self::DeveloperToolsSwitch => (Display, 15),
+            Self::PerformanceUsageSelector => (Display, 30),
+            Self::BusyEnterSelector => (Interaction, 0),
+            Self::LinkOpeningSelector => (Interaction, 10),
+            Self::ShortcutEditorButton => (Interaction, 20),
+            Self::SessionLogSwitch => (Data, 90),
+            Self::DesktopChannelSelector => (Updates, 100),
+            Self::CurrentVersionText => (Updates, 101),
+        }
+    }
+}
+
 /// One visual row in oracle order. `contribution` is the slot contribution id;
 /// rows expanded from one contribution share it. Locale keys are stable oracle
 /// dictionary keys in the listed namespace.
@@ -1523,5 +1573,24 @@ mod tests {
             adopt_transcript_view(None, true),
             TranscriptViewMode::Standard
         );
+    }
+}
+
+#[test]
+fn general_outlets_follow_the_group_ledger_and_keep_subrows_together() {
+    use GeneralControlKind::*;
+    use GeneralGroup::*;
+    assert_eq!(GeneralGroup::ALL, [Preferences, Display, Interaction, Notifications, Data, Updates]);
+    assert_eq!(PermissionSelector.group_order(), (Display, 0));
+    assert_eq!(TranscriptViewSelector.group_order(), CollapseTimingSelector.group_order());
+    assert!(ActionCardsSwitch.group_order() < DeveloperToolsSwitch.group_order());
+    assert!(BusyEnterSelector.group_order() < LinkOpeningSelector.group_order());
+    assert!(LinkOpeningSelector.group_order() < ShortcutEditorButton.group_order());
+    assert_eq!(SessionLogSwitch.group_order(), (Data, 90));
+    assert_eq!(CurrentVersionText.group_order(), (Updates, 101));
+    for locale in dsh_ui_prelude::Locale::ALL {
+        for group in GeneralGroup::ALL {
+            assert!(crate::units::u158a::locales::lookup(locale, group.title()).is_some());
+        }
     }
 }

@@ -124,10 +124,13 @@ pub fn compare_entries(
 }
 
 /// Resolve the page bounds of a task list request.
-pub fn resolve_list_page(request: &ScheduleListRequest) -> ServiceResult<(u32, u32)> {
-    let limit = request.limit.unwrap_or(DEFAULT_LIST_LIMIT);
+pub fn resolve_list_page(request: &ScheduleListRequest) -> ServiceResult<(i64, i64)> {
+    const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
+    let limit = request.limit.unwrap_or(i64::from(DEFAULT_LIST_LIMIT));
     let offset = request.offset.unwrap_or(0);
-    if !(1..=MAX_LIST_LIMIT).contains(&limit) {
+    if !(1..=i64::from(MAX_LIST_LIMIT)).contains(&limit)
+        || !(0..=MAX_SAFE_INTEGER).contains(&offset)
+    {
         return input(
             ScheduleInputErrorCode::InvalidRule,
             format!("limit must be 1-{MAX_LIST_LIMIT} and offset must be a non-negative integer."),
@@ -365,6 +368,50 @@ impl ScheduleRuntimeEvents for RuntimeBridge {
     }
 }
 
+/// The store of a scheduler that may lose its tasks to another one. A write
+/// after that would put this scheduler's older copy over the other's.
+struct OwnedStore {
+    store: Arc<dyn ScheduleStore>,
+    host: Arc<dyn ScheduleHostFacade>,
+}
+
+impl OwnedStore {
+    fn writable(&self) -> Result<&Arc<dyn ScheduleStore>, String> {
+        if self.host.owns_tasks() {
+            Ok(&self.store)
+        } else {
+            Err("another scheduler owns the tasks".to_owned())
+        }
+    }
+}
+
+#[async_trait]
+impl ScheduleStore for OwnedStore {
+    async fn list(&self) -> Result<Vec<ScheduleTask>, String> {
+        self.store.list().await
+    }
+
+    async fn get(&self, id: &str) -> Result<Option<ScheduleTask>, String> {
+        self.store.get(id).await
+    }
+
+    async fn put(&self, task: &ScheduleTask) -> Result<(), String> {
+        self.writable()?.put(task).await
+    }
+
+    async fn delete(&self, id: &str) -> Result<bool, String> {
+        self.writable()?.delete(id).await
+    }
+
+    async fn delete_many(&self, ids: &[String]) -> Result<usize, String> {
+        self.writable()?.delete_many(ids).await
+    }
+
+    async fn close(&self) -> Result<(), String> {
+        self.store.close().await
+    }
+}
+
 /// Shared management service; reads and management writes never activate a
 /// Session, and only delivery creates or resumes one.
 pub struct ScheduleService {
@@ -405,6 +452,10 @@ impl ScheduleService {
                 "schedule config deliveryHistoryDays must be 1-3650, deliveryHistoryRecords 1-10000, and newSessionIntervalSeconds 60-604800.",
             );
         }
+        let store: Arc<dyn ScheduleStore> = Arc::new(OwnedStore {
+            store,
+            host: Arc::clone(&host),
+        });
         let initial = store.list().await.map_err(ScheduleServiceError::Store)?;
         let mut rows = BTreeMap::new();
         for task in initial {
@@ -739,6 +790,25 @@ impl ScheduleService {
         Ok(ScheduleEditResult::Entry(self.entry(&task)))
     }
 
+    /// Remove every task of any status that delivers to one Session, inside the
+    /// shared FIFO. Used when the Session is permanently deleted; returns the
+    /// number of removed rows. Tasks that only mention the Session stay.
+    pub async fn purge_session_tasks(self: &Arc<Self>, session_id: &str) -> ServiceResult<usize> {
+        let _serialization = self.operation_lock.lock().await;
+        let ids: Vec<String> = self
+            .cache
+            .read()
+            .expect("schedule cache poisoned")
+            .values()
+            .filter(|task| {
+                !matches!(task.target, ScheduleTarget::New { .. })
+                    && task.target.session_id() == Some(session_id)
+            })
+            .map(|task| task.record.id().to_owned())
+            .collect();
+        self.remove_rows(&ids, "schedule purge failed", true).await
+    }
+
     /// Remove every active task that delivers to one Session, inside the shared FIFO.
     pub async fn stop_session_tasks(self: &Arc<Self>, session_id: &str) -> ServiceResult<()> {
         let _serialization = self.operation_lock.lock().await;
@@ -1011,7 +1081,7 @@ pub fn delivery_history_page(
             }
         },
     };
-    let start = end.saturating_sub(request.limit as usize);
+    let start = end.saturating_sub(usize::try_from(request.limit).unwrap_or(0));
     let mut records: Vec<ScheduleDeliveryRecord> = history.records[start..end].to_vec();
     records.reverse();
     let next_before = if start > 0 {

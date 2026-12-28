@@ -2,60 +2,57 @@
 # section, a hash of its English and Chinese blocks outside code blocks and generated regions.
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write README.md
-/deepseek-harness-gpui-rewrite:
-  en: 1eb2c8f537d1a5c1
-  zh: 8a05db5fed169a6f
-/deepseek-harness-gpui-rewrite/what-this-is:
-  en: f94896bae06a6c34
-  zh: 821314871150340e
-/deepseek-harness-gpui-rewrite/the-product-plan:
-  en: 9b5feb94d67d0817
-  zh: d6200616271b16f1
-/deepseek-harness-gpui-rewrite/the-plugin-problem-measured:
-  en: 9c4c3224b80713de
-  zh: ebdb7b85c746c31e
-/deepseek-harness-gpui-rewrite/the-plugin-architecture-three-render-tiers-three-ownership-states:
-  en: 5bdf9cd6c331de24
-  zh: 4acbc20d8788219c
-/deepseek-harness-gpui-rewrite/the-plugin-architecture-three-render-tiers-three-ownership-states/install-time-classification:
-  en: df14cdaf32d6c34a
-  zh: 982001ff06e55553
-/deepseek-harness-gpui-rewrite/the-plugin-architecture-three-render-tiers-three-ownership-states/three-render-tiers:
-  en: 479480df79288779
-  zh: d950a1de56d65af5
-/deepseek-harness-gpui-rewrite/the-plugin-architecture-three-render-tiers-three-ownership-states/three-state-per-region-ownership:
-  en: d419c0a4d511d2f2
-  zh: f2243a55dab98fcb
-/deepseek-harness-gpui-rewrite/the-plugin-architecture-three-render-tiers-three-ownership-states/installed-mounted-running:
-  en: 736c2ecbff133e24
-  zh: a9f976a429674bb8
-/deepseek-harness-gpui-rewrite/performance-engineering:
-  en: ce2f54067d7ce938
-  zh: a282be8d476dba8a
-/deepseek-harness-gpui-rewrite/memory-engineering:
-  en: ee9add6f59b6b13e
-  zh: 3d76602811314b6e
-/deepseek-harness-gpui-rewrite/correctness-engineering-the-zero-bug-mandate:
-  en: 29c45381ed35efdf
-  zh: ebf71d72f7cd4bd7
-/deepseek-harness-gpui-rewrite/how-the-engineering-differs-from-the-oracle:
-  en: dffb18c0d3776a41
-  zh: 03dfbf57ee8f4e65
-/deepseek-harness-gpui-rewrite/engineering-notebook:
-  en: 0f9f27e318db9a0c
-  zh: 701aa858c3129371
-/deepseek-harness-gpui-rewrite/what-works-today:
-  en: e408ada096a6ba3f
-  zh: 5cc316e9df632eab
-/deepseek-harness-gpui-rewrite/what-is-not-done-yet:
-  en: 41152e4cc77707df
-  zh: 7aa478fe01e82168
-/deepseek-harness-gpui-rewrite/documentation:
-  en: 56e2a182aa934cfe
-  zh: ed4e0712b786933c
-/deepseek-harness-gpui-rewrite/original-project:
-  en: 2b345423f5299598
-  zh: 4830f473df93227b
-/deepseek-harness-gpui-rewrite/license:
-  en: 926995344fc1c72b
-  zh: da75ec0372fc69d6
+/dsh-a-native-rewrite-of-deepseek-harness:
+  en: 4077321312892b79
+  zh: 6727997c55d8642d
+/dsh-a-native-rewrite-of-deepseek-harness/where-it-stands:
+  en: 5fc91f98299d56be
+  zh: 60e797ef832b5ee1
+/dsh-a-native-rewrite-of-deepseek-harness/what-it-does:
+  en: 4ca5155fff2f437e
+  zh: fa3a84a61519f322
+/dsh-a-native-rewrite-of-deepseek-harness/claude-agent:
+  en: fca14b20cd18522b
+  zh: e410a2c2b7f6cf27
+/dsh-a-native-rewrite-of-deepseek-harness/subagents:
+  en: 43efb07325cb8fee
+  zh: f0ade1713b028277
+/dsh-a-native-rewrite-of-deepseek-harness/plugins:
+  en: 5a376fc501f41104
+  zh: 5759728a1d7354fd
+/dsh-a-native-rewrite-of-deepseek-harness/browser-and-phone:
+  en: c1c7548dc79a1265
+  zh: ab17df8547fef479
+/dsh-a-native-rewrite-of-deepseek-harness/computer-use:
+  en: 56b948258de1c8fc
+  zh: f537ccd43b968869
+/dsh-a-native-rewrite-of-deepseek-harness/how-it-is-built:
+  en: 59f74cf73e74137f
+  zh: 0da2112b01b97542
+/dsh-a-native-rewrite-of-deepseek-harness/measurements:
+  en: f7e918601f3c6d26
+  zh: 5cbb2f5519158594
+/dsh-a-native-rewrite-of-deepseek-harness/testing:
+  en: 69a64b7add2f47ed
+  zh: b1e8f1d9ab999b5c
+/dsh-a-native-rewrite-of-deepseek-harness/what-is-missing:
+  en: c1ca7e72a3ed543b
+  zh: 2a370391f531ebfd
+/dsh-a-native-rewrite-of-deepseek-harness/next:
+  en: bc95e7e2ad9d0083
+  zh: 9acecec8573655e8
+/dsh-a-native-rewrite-of-deepseek-harness/history:
+  en: 8e72d1926788aa61
+  zh: 8cd919b2dd74cf36
+/dsh-a-native-rewrite-of-deepseek-harness/build-it-yourself:
+  en: 8a9e91780149114e
+  zh: ac73a470ee0ee86a
+/dsh-a-native-rewrite-of-deepseek-harness/privacy:
+  en: 5176813d8feeaacb
+  zh: cf36f6184d04aa54
+/dsh-a-native-rewrite-of-deepseek-harness/documentation:
+  en: 553a9b8d6afd8c26
+  zh: 9765c5bee74620eb
+/dsh-a-native-rewrite-of-deepseek-harness/license-and-credits:
+  en: db7e6fe25f705bec
+  zh: bacbbaa2417aa83b

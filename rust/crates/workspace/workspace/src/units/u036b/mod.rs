@@ -22,7 +22,7 @@ use dsh_cordis::{
     EventPlane, Plugin, SharedWaterfall,
 };
 use dsh_core_session::{
-    SessionHeader as CoreSessionHeader, SessionId as CoreSessionId, SessionOrigin,
+    SessionHeader as CoreSessionHeader, SessionId as CoreSessionId,
 };
 use dsh_prelude::async_trait;
 use dsh_prelude::chrono::{DateTime, SecondsFormat, Utc};
@@ -440,6 +440,27 @@ impl fmt::Display for WorkspaceActiveSessionError {
 
 impl std::error::Error for WorkspaceActiveSessionError {}
 
+/// An `archive_all_sessions` request found members with running work; nothing
+/// was written. `sessions` lists every active member in Workspace order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkspaceActiveSessionsError {
+    pub workspace_id: WorkspaceId,
+    pub sessions: Vec<WorkspaceActiveSessionError>,
+}
+
+impl fmt::Display for WorkspaceActiveSessionsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "cannot archive the sessions of workspace '{}': {} of them still running",
+            self.workspace_id,
+            self.sessions.len()
+        )
+    }
+}
+
+impl std::error::Error for WorkspaceActiveSessionsError {}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorkspaceArchivedSessionPinError {
     pub session_id: SessionId,
@@ -482,6 +503,7 @@ pub enum WorkspaceError {
     MoveInvalid(WorkspaceMoveInvalidError),
     UnknownSession(WorkspaceUnknownSessionError),
     ActiveSession(WorkspaceActiveSessionError),
+    ActiveSessions(WorkspaceActiveSessionsError),
     ArchivedSessionPin(WorkspaceArchivedSessionPinError),
     OrderInvalid(WorkspaceOrderInvalidError),
     NotFullyQualified(String),
@@ -516,6 +538,7 @@ impl fmt::Display for WorkspaceError {
             Self::MoveInvalid(error) => error.fmt(f),
             Self::UnknownSession(error) => error.fmt(f),
             Self::ActiveSession(error) => error.fmt(f),
+            Self::ActiveSessions(error) => error.fmt(f),
             Self::ArchivedSessionPin(error) => error.fmt(f),
             Self::OrderInvalid(error) => error.fmt(f),
             Self::NotFullyQualified(path) => {
@@ -781,6 +804,18 @@ impl MemorySessionCatalog {
             .insert(header.id.clone(), header);
     }
 
+    /// Drop one permanently deleted session from both header lists.
+    pub fn remove(&self, id: &SessionId) {
+        self.live
+            .write()
+            .expect("session catalog lock poisoned")
+            .remove(id);
+        self.stored
+            .write()
+            .expect("session catalog lock poisoned")
+            .retain(|header| &header.id != id);
+    }
+
     pub fn set_live_store_available(&self, available: bool) {
         *self
             .live_store_available
@@ -846,9 +881,7 @@ pub fn workspace_header_from_core(header: &CoreSessionHeader) -> SessionHeader {
         cwd: header.cwd.clone(),
         parent_session: header.parent_session.as_ref().map(workspace_session_id),
         is_seeded: header.is_seeded,
-        origin: header.origin.map(|origin| match origin {
-            SessionOrigin::Subagent => "subagent".to_owned(),
-        }),
+        origin: header.origin.map(|origin| origin.as_str().to_owned()),
         delegation_depth: header.delegation_depth,
         agent_preset: header.agent_preset.clone(),
     }
@@ -1707,6 +1740,34 @@ impl Workspace {
         }
     }
 
+    /// The stored record, with the Sessions that [`Self::session_ids`] leaves out.
+    pub fn record(&self) -> WorkspaceRecord {
+        self.snapshot_record()
+    }
+
+    /// Store the title and the Sessions of `after`, an edited copy of the
+    /// record `before`. What changed since `before` was read stays.
+    pub async fn edit_record(
+        &self,
+        before: WorkspaceRecord,
+        after: WorkspaceRecord,
+    ) -> Result<(), WorkspaceError> {
+        if after.path != before.path {
+            return Err(WorkspaceError::internal(format!(
+                "cannot move workspace '{}' to another directory",
+                before.path
+            )));
+        }
+        self.mutate(move |mut record| {
+            if after.title != before.title {
+                record.title = after.title;
+            }
+            record.session_ids = edited_ids(&before.session_ids, &after.session_ids, record.session_ids, true);
+            Ok(record)
+        })
+        .await
+    }
+
     async fn mutate<F>(&self, f: F) -> Result<(), WorkspaceError>
     where
         F: FnOnce(WorkspaceRecord) -> Result<WorkspaceRecord, WorkspaceError> + Send,
@@ -1745,6 +1806,22 @@ impl Workspace {
             .expect("workspace snapshot lock poisoned") = next;
         Ok(())
     }
+}
+
+/// The list `now` after the edit that made `after` out of `before`. An id that
+/// `now` gained since `before` was read is kept, at the end that the list
+/// grows on; one that it lost stays away.
+fn edited_ids(before: &[SessionId], after: &[SessionId], now: Vec<SessionId>, grows_first: bool) -> Vec<SessionId> {
+    if after == before {
+        return now;
+    }
+    let known: HashSet<&SessionId> = before.iter().collect();
+    let held: HashSet<&SessionId> = now.iter().collect();
+    let wanted: HashSet<&SessionId> = after.iter().collect();
+    let mut seen = HashSet::new();
+    let kept = after.iter().filter(|id| (held.contains(id) || !known.contains(id)) && seen.insert(*id));
+    let gained = now.iter().filter(|id| !known.contains(id) && !wanted.contains(id));
+    if grows_first { gained.chain(kept).cloned().collect() } else { kept.chain(gained).cloned().collect() }
 }
 
 /// The single `Workspace` implementation in the TypeScript package. The
@@ -2436,6 +2513,39 @@ impl WorkspaceRegistry {
         Ok(workspace_ids)
     }
 
+    /// The durable registry state.
+    pub fn stored_state(&self) -> WorkspaceDomainState {
+        self.inner.state()
+    }
+
+    /// Store the archived and pinned Sessions of `after`, an edited copy of the
+    /// state `before`. What changed since `before` was read stays. The
+    /// Workspaces themselves have their own operations.
+    pub async fn edit_state(
+        &self,
+        before: &WorkspaceDomainState,
+        after: &WorkspaceDomainState,
+    ) -> Result<(), WorkspaceError> {
+        if after.workspace_ids != before.workspace_ids {
+            return Err(WorkspaceError::internal(
+                "the list of workspaces changes with create, delete and insertBefore",
+            ));
+        }
+        let _guard = self.inner.operation.lock().await;
+        self.require_started()?;
+        recover_pending_mutation(&self.inner).await?;
+        let current = self.inner.state();
+        let mut state = current.clone();
+        state.archived_session_ids =
+            edited_ids(&before.archived_session_ids, &after.archived_session_ids, state.archived_session_ids, false);
+        state.pinned_session_ids =
+            edited_ids(&before.pinned_session_ids, &after.pinned_session_ids, state.pinned_session_ids, true);
+        if state != current {
+            durable_set_state(&self.inner, state).await?;
+        }
+        Ok(())
+    }
+
     pub fn archived_session_ids(&self) -> Vec<SessionId> {
         self.require_started()
             .expect("workspace registry is not started yet");
@@ -2527,6 +2637,138 @@ impl WorkspaceRegistry {
             );
         }
         Ok(())
+    }
+
+    /// Archive every unarchived Session of one Workspace in one write that also
+    /// drops their pins; the Workspace and its order stay, so each Session can
+    /// be unarchived back to its place. Each candidate's activity is asked
+    /// first, and any active one refuses the whole call with
+    /// [`WorkspaceError::ActiveSessions`] before anything is written. Returns
+    /// the newly archived ids in Workspace order (empty when none remained),
+    /// or `None` for an unknown Workspace.
+    pub async fn archive_all_sessions(
+        &self,
+        workspace_id: &WorkspaceId,
+    ) -> Result<Option<Vec<SessionId>>, WorkspaceError> {
+        let _guard = self.inner.operation.lock().await;
+        self.require_started()?;
+        recover_pending_mutation(&self.inner).await?;
+        let Some(workspace) = self.get(workspace_id) else {
+            return Ok(None);
+        };
+        let archived = self.inner.state().archived_session_ids;
+        let candidates: Vec<SessionId> = workspace
+            .session_ids()
+            .into_iter()
+            .filter(|id| !archived.contains(id))
+            .collect();
+        if candidates.is_empty() {
+            return Ok(Some(Vec::new()));
+        }
+        let providers = self.activity_providers();
+        let mut active = Vec::new();
+        for session_id in &candidates {
+            let request = SessionActivityRequest {
+                session_id: session_id.clone(),
+            };
+            let mut activity = self.inner.events.activity(request).await?;
+            for provider in &providers {
+                activity.extend(provider.activity(session_id).await?);
+            }
+            if !activity.is_empty() {
+                active.push(WorkspaceActiveSessionError {
+                    session_id: session_id.clone(),
+                    activity,
+                });
+            }
+        }
+        if !active.is_empty() {
+            return Err(WorkspaceError::ActiveSessions(WorkspaceActiveSessionsError {
+                workspace_id: workspace_id.clone(),
+                sessions: active,
+            }));
+        }
+        let mut state = self.inner.state();
+        state.archived_session_ids.extend(candidates.iter().cloned());
+        state.pinned_session_ids.retain(|id| !candidates.contains(id));
+        durable_set_state(&self.inner, state).await?;
+        for session_id in &candidates {
+            let request = SessionActivityRequest {
+                session_id: session_id.clone(),
+            };
+            for error in self.inner.events.archived_errors(request).await {
+                tracing::warn!("Session archived, but archive follow-up admission failed: {}", error);
+            }
+            let results = dsh_prelude::futures::future::join_all(
+                providers.iter().map(|provider| provider.archived(session_id)),
+            )
+            .await;
+            for error in results.into_iter().filter_map(Result::err) {
+                tracing::warn!("Session archived, but archive follow-up admission failed: {}", error);
+            }
+        }
+        Ok(Some(candidates))
+    }
+
+    /// Remove permanently deleted sessions from the archive, the pins, every
+    /// workspace and the header index. Returns the workspaces that changed.
+    ///
+    /// Call it after the session catalog stops listing the ids; otherwise the
+    /// next index refresh brings them back.
+    pub async fn forget_sessions(
+        &self,
+        session_ids: &[SessionId],
+    ) -> Result<Vec<Workspace>, WorkspaceError> {
+        {
+            let _guard = self.inner.operation.lock().await;
+            self.require_started()?;
+            recover_pending_mutation(&self.inner).await?;
+            let mut state = self.inner.state();
+            let before = (
+                state.archived_session_ids.len(),
+                state.pinned_session_ids.len(),
+            );
+            state
+                .archived_session_ids
+                .retain(|id| !session_ids.contains(id));
+            state
+                .pinned_session_ids
+                .retain(|id| !session_ids.contains(id));
+            if before
+                != (
+                    state.archived_session_ids.len(),
+                    state.pinned_session_ids.len(),
+                )
+            {
+                durable_set_state(&self.inner, state).await?;
+            }
+        }
+        let mut changed = Vec::new();
+        for workspace in self.list() {
+            let members = workspace.stored_record()?.session_ids;
+            if !members.iter().any(|id| session_ids.contains(id)) {
+                continue;
+            }
+            workspace
+                .mutate(|mut record| {
+                    record.session_ids.retain(|id| !session_ids.contains(id));
+                    Ok(record)
+                })
+                .await?;
+            changed.push(workspace);
+        }
+        let mut index = self
+            .inner
+            .index
+            .write()
+            .expect("session index lock poisoned");
+        for id in session_ids {
+            index.headers.remove(id);
+            index.session_paths.remove(id);
+            index.missing_session_paths.remove(id);
+            index.invalid_session_paths.remove(id);
+        }
+        Ok(changed)
     }
 
     pub async fn unarchive_session(
@@ -3464,31 +3706,52 @@ mod tests {
             .build()
             .expect("test runtime");
         runtime.block_on(async {
-            let uppercase = temp_dir("Aardvark");
-            let lowercase = temp_dir("zulu");
+            // One parent per test: the collation under test compares the final
+            // path segment, so two random parent ids would decide the order.
+            let parent = std::env::temp_dir().join(format!(
+                "dsh-workspace-rust-{}",
+                Uuid::new_v4()
+            ));
+            let sibling = |name: &str| {
+                let path = parent.join(name);
+                std::fs::create_dir_all(&path).expect("create temp directory");
+                std::fs::canonicalize(path)
+                    .expect("canonical temp directory")
+                    .to_string_lossy()
+                    .into_owned()
+            };
+            let first = sibling("Aardvark");
+            let second = sibling("zulu");
             let store = catalog(vec![
-                SessionHeader::new("z-session", 100, Some(lowercase.clone())),
-                SessionHeader::new("a-session", 100, Some(uppercase.clone())),
+                SessionHeader::new("z-session", 100, Some(first.clone())),
+                SessionHeader::new("a-session", 100, Some(first.clone())),
+                SessionHeader::new("only-session", 100, Some(second.clone())),
             ]);
             let registry = WorkspaceRegistry::open(store).await.unwrap();
+            // Equal `newestAt` leaves the final registry order to
+            // `String(id).localeCompare(String(id))` over the freshly minted
+            // identities, as in the oracle, so only membership is path-determined.
+            let mut paths = registry.list().iter().map(Workspace::path).collect::<Vec<_>>();
+            paths.sort();
+            let mut expected = vec![first.clone(), second.clone()];
+            expected.sort();
+            assert_eq!(paths, expected);
+            // Inside one group `compareHeaders` orders equal timestamps by
+            // `String(id).localeCompare`, where letters sort case-insensitively.
+            let grouping = registry
+                .list()
+                .into_iter()
+                .find(|workspace| workspace.path() == first)
+                .expect("the first directory owns a workspace");
             assert_eq!(
-                registry
-                    .list()
-                    .iter()
-                    .map(Workspace::path)
-                    .collect::<Vec<_>>(),
-                vec![uppercase.clone(), lowercase.clone()],
-                "JavaScript localeCompare orders letters case-insensitively before byte ties"
-            );
-            assert_eq!(
-                registry.list()[0]
+                grouping
                     .session_ids()
                     .iter()
                     .map(ToString::to_string)
                     .collect::<Vec<_>>(),
-                vec!["a-session"]
+                vec!["a-session", "z-session"]
             );
-            assert!(locale_compare("a-session", "Z-session") == Ordering::Less);
+            assert!(locale_compare("a-session", "Z-session") == std::cmp::Ordering::Less);
         });
     }
 
@@ -3560,6 +3823,108 @@ mod tests {
                     .collect::<Vec<_>>(),
                 vec!["s1", "s2"]
             );
+        });
+    }
+
+    #[test]
+    fn archive_all_sessions_archives_the_unarchived_members_in_one_write() {
+        let runtime = dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime");
+        runtime.block_on(async {
+            let dir = temp_dir("archive-all");
+            let store = catalog(vec![
+                SessionHeader::new("s1", 100, Some(dir.clone())),
+                SessionHeader::new("s2", 200, Some(dir.clone())),
+                SessionHeader::new("s3", 300, Some(dir.clone())),
+                SessionHeader::new("elsewhere", 400, None),
+            ]);
+            let registry = WorkspaceRegistry::open(store).await.unwrap();
+            let workspace = registry.list().into_iter().next().expect("one workspace");
+            let members = workspace.session_ids();
+            registry
+                .archive_session("s2", ArchiveSessionOptions::default())
+                .await
+                .unwrap();
+            registry.pin_session("s1").await.unwrap();
+            registry.pin_session("elsewhere").await.unwrap();
+
+            let archived = registry
+                .archive_all_sessions(&workspace.id)
+                .await
+                .unwrap()
+                .expect("known workspace");
+            let expected: Vec<SessionId> = members
+                .iter()
+                .filter(|id| id.as_str() != "s2")
+                .cloned()
+                .collect();
+            assert_eq!(archived, expected);
+            let mut all = registry
+                .archived_session_ids()
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>();
+            all.sort();
+            assert_eq!(all, vec!["s1", "s2", "s3"]);
+            assert_eq!(
+                registry
+                    .pinned_session_ids()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>(),
+                vec!["elsewhere"]
+            );
+            assert_eq!(registry.get(&workspace.id).map(|w| w.session_ids()), Some(members));
+            assert_eq!(registry.archive_all_sessions(&workspace.id).await.unwrap(), Some(Vec::new()));
+            assert_eq!(
+                registry.archive_all_sessions(&workspace_id("missing")).await.unwrap(),
+                None
+            );
+        });
+    }
+
+    #[test]
+    fn archive_all_sessions_refuses_without_writing_while_a_member_is_active() {
+        let runtime = dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime");
+        runtime.block_on(async {
+            let dir = temp_dir("archive-all-active");
+            let events = WorkspaceEvents::isolated();
+            let registry = WorkspaceRegistry::with_persistence_and_events(
+                catalog(vec![
+                    SessionHeader::new("a1", 1, Some(dir.clone())),
+                    SessionHeader::new("a2", 2, Some(dir.clone())),
+                ]),
+                Arc::new(NoopWorkspacePersistence),
+                events.clone(),
+            );
+            registry.start().await.unwrap();
+            let calls = Arc::new(Mutex::new(Vec::new()));
+            let plugin = ArchiveEventPlugin {
+                events: events.clone(),
+                calls: calls.clone(),
+                fail_unarchiving: Arc::new(AtomicBool::new(false)),
+            };
+            let mut runtime = Runtime::new();
+            runtime.mount(&plugin).await.unwrap();
+            let workspace = registry.list().into_iter().next().expect("one workspace");
+
+            let error = registry.archive_all_sessions(&workspace.id).await.unwrap_err();
+            let WorkspaceError::ActiveSessions(active) = error else {
+                panic!("expected ActiveSessions, got {error:?}");
+            };
+            assert_eq!(active.workspace_id, workspace.id);
+            assert_eq!(
+                active.sessions.iter().map(|s| s.session_id.clone()).collect::<Vec<_>>(),
+                workspace.session_ids()
+            );
+            assert!(active.sessions.iter().all(|s| !s.activity.is_empty()));
+            assert!(registry.archived_session_ids().is_empty());
+            assert!(calls.lock().unwrap().is_empty());
         });
     }
 

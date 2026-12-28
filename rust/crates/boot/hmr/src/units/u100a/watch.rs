@@ -27,6 +27,7 @@ pub(super) struct Inputs {
     ignored: GlobSet,
     exact: BTreeSet<PathBuf>,
     baseline: BTreeMap<PathBuf, Stamp>,
+    profile_baseline: Option<ProfileState>,
 }
 
 impl Inputs {
@@ -61,8 +62,22 @@ impl Inputs {
             ignored: builder.build()?,
             exact,
             baseline: BTreeMap::new(),
+            profile_baseline: None,
         };
         input.baseline = input.snapshot()?;
+        // Like the oracle's file watcher, only profile edits made after the
+        // watcher mounts trigger a reload, so the first poll does not
+        // reconcile plugins that are still activating.
+        input.profile_baseline = input
+            .config
+            .profile
+            .as_ref()
+            .map(|profile| {
+                ProfileState::read(profile).unwrap_or_else(|_| ProfileState {
+                    bundles: profile.started_bundles.clone(),
+                    contents: vec![None; profile.patches.len()],
+                })
+            });
         Ok(input)
     }
 
@@ -267,6 +282,7 @@ pub(super) async fn run(
 ) {
     // Capture pre-ready inputs so edits during startup are reconciled afterwards.
     let mut files = std::mem::take(&mut input.baseline);
+    let mut profile_state = input.profile_baseline.take();
     let input = Arc::new(input);
     if let Some(ready) = ready {
         tokio::select! {
@@ -278,10 +294,6 @@ pub(super) async fn run(
     if let Err(error) = hmr.run_exclusive(hmr.observe_startup()).await {
         tracing::warn!(%error, "recording initial module generation failed");
     }
-    let mut profile_state = input.config.profile.as_ref().map(|profile| ProfileState {
-        bundles: profile.started_bundles.clone(),
-        contents: vec![None; profile.patches.len()],
-    });
     let mut profile_error = None;
     let mut paths = BTreeSet::new();
     let mut deadline = None;

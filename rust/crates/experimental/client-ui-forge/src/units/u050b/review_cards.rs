@@ -292,6 +292,7 @@ mod tests {
                 base: None,
                 base_ref: None,
                 commits: None,
+                head: None,
             },
             comment: ReviewComment {
                 path: "x".into(),

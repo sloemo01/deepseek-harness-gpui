@@ -326,7 +326,7 @@ fn push_inline(
     for node in nodes {
         let start = out.text.len();
         match &node.kind {
-            MarkdownKind::Text(text) => out.text.push_str(text),
+            MarkdownKind::Text(text) | MarkdownKind::Math { tex: text, .. } => out.text.push_str(text),
             MarkdownKind::InlineCode(code) => {
                 let value = code
                     .replace("\r\n", " ")
@@ -477,7 +477,7 @@ fn rewrite_raw_html(
 ) {
     for node in nodes {
         match &mut node.kind {
-            MarkdownKind::Text(text) => {
+            MarkdownKind::Text(text) | MarkdownKind::Math { tex: text, .. } => {
                 *text = decode_raw_html_mode(text.clone(), blocks, tags, !omit_html);
             }
             MarkdownKind::InlineCode(text) | MarkdownKind::CodeBlock { text, .. } => {
@@ -535,7 +535,9 @@ fn inline_text_plain(nodes: &[MarkdownNode]) -> String {
     let mut out = String::new();
     for node in nodes {
         match &node.kind {
-            MarkdownKind::Text(text) | MarkdownKind::InlineCode(text) => out.push_str(text),
+            MarkdownKind::Text(text)
+| MarkdownKind::InlineCode(text)
+| MarkdownKind::Math { tex: text, .. } => out.push_str(text),
             MarkdownKind::SoftBreak | MarkdownKind::HardBreak => out.push(' '),
             MarkdownKind::CodeBlock { text, .. } => out.push_str(text),
             MarkdownKind::Container(_) => out.push_str(&inline_text_plain(&node.children)),
@@ -1036,7 +1038,7 @@ pub fn markdown_block(
                     .into_any_element(),
             }
         }
-        MarkdownKind::Text(text) => div().child(text.clone()).into_any_element(),
+        MarkdownKind::Text(text) | MarkdownKind::Math { tex: text, .. } => div().child(text.clone()).into_any_element(),
         MarkdownKind::InlineCode(code) => div()
             .font_family("monospace")
             .bg(p.alias_markdown_inline_code)

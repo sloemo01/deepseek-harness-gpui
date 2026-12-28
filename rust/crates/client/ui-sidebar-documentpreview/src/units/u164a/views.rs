@@ -316,7 +316,9 @@ fn inline_text(nodes: &[MarkdownNode]) -> String {
     let mut out = String::new();
     for node in nodes {
         match &node.kind {
-            MarkdownKind::Text(text) | MarkdownKind::InlineCode(text) => out.push_str(text),
+            MarkdownKind::Text(text)
+| MarkdownKind::InlineCode(text)
+| MarkdownKind::Math { tex: text, .. } => out.push_str(text),
             MarkdownKind::SoftBreak | MarkdownKind::HardBreak => out.push('\n'),
             MarkdownKind::Rule => out.push_str("---"),
             MarkdownKind::TaskMarker(checked) => {

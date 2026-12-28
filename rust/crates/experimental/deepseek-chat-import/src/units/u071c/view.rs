@@ -1,14 +1,14 @@
-//! Native GPUI presentation for the sidebar import action and dialog.
+//! Native GPUI presentation for the General settings import dialog.
 
 use std::path::PathBuf;
-use std::time::Duration;
+
 
 use dsh_ui_prelude::{
     ActiveTheme, FluentBuilder, FocusRing, Palette, div,
     gpui::{
         self, AnyElement, App, AppContext, Context, EventEmitter, FocusHandle, InteractiveElement,
-        IntoElement, KeyDownEvent, ParentElement, PathPromptOptions, Render, SharedString,
-        StatefulInteractiveElement, Styled, Timer, Window, relative,
+        IntoElement, KeyDownEvent, ParentElement, Render, SharedString,
+        StatefulInteractiveElement, Styled, Window, relative,
     },
     icon,
     metrics::radius,
@@ -17,7 +17,7 @@ use dsh_ui_prelude::{
 
 use super::locales::{ImportCopy, file_size_text};
 use super::model::{
-    DialogState, ImportDialogModel, ImportFile, ImportFileData, ImportWorkspace, ProgressValue,
+    DialogState, ImportDialogModel, ImportFile, ImportWorkspace, ProgressValue,
     progress_value, running_text, summary_lines,
 };
 
@@ -25,11 +25,12 @@ use super::model::{
 /// owns the asynchronous import operation; the view retains exact local UI state.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ImportUiAction {
-    OpenDialog,
+    SignIn,
+    Drop(PathBuf),
     CloseDialog,
     ChooseFile,
     Submit {
-        file: ImportFile,
+        file: Option<ImportFile>,
         workspace: ImportWorkspace,
     },
     PickWorkspace {
@@ -38,7 +39,6 @@ pub enum ImportUiAction {
     PickerOpen(bool),
 }
 
-impl EventEmitter<ImportUiAction> for ImportSessionsActionView {}
 impl EventEmitter<ImportUiAction> for ImportDialogView {}
 
 struct ImportTooltip(SharedString);
@@ -59,159 +59,17 @@ impl Render for ImportTooltip {
     }
 }
 
-/// Sidebar action trigger. `allowed` is the Remote-access capability seat; an
-/// integration that has already rendered the New-session row composes this
-/// trigger after that row, exactly as the slot wrapper does.
-pub struct ImportSessionsActionView {
-    pub wide: bool,
-    pub allowed: bool,
-    pub dialog_open: bool,
-    pub copy: ImportCopy,
-    focus: FocusHandle,
-    tooltip_visible: bool,
-    tooltip_generation: u64,
-}
-
-impl ImportSessionsActionView {
-    pub fn new(wide: bool, allowed: bool, language: &str, cx: &mut Context<Self>) -> Self {
-        Self {
-            wide,
-            allowed,
-            dialog_open: false,
-            copy: ImportCopy::new(language),
-            focus: cx.focus_handle().tab_stop(true),
-            tooltip_visible: false,
-            tooltip_generation: 0,
-        }
-    }
-
-    pub fn close_dialog(&mut self, cx: &mut Context<Self>) {
-        self.dialog_open = false;
-        cx.notify();
-    }
-
-    fn schedule_tooltip(&mut self, cx: &mut Context<Self>) {
-        self.tooltip_generation = self.tooltip_generation.wrapping_add(1);
-        let generation = self.tooltip_generation;
-        cx.spawn(async move |view, cx| {
-            Timer::after(Duration::from_millis(500)).await;
-            let _ = view.update(cx, |this, cx| {
-                if this.tooltip_generation == generation {
-                    this.tooltip_visible = true;
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
-    }
-
-    fn hide_tooltip(&mut self, cx: &mut Context<Self>) {
-        self.tooltip_generation = self.tooltip_generation.wrapping_add(1);
-        self.tooltip_visible = false;
-        cx.notify();
-    }
-
-    fn trigger_tooltip(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = cx.theme().palette;
-        let label: SharedString = self.copy.t("action.label").into();
-        let tip = div()
-            .id("deepseek-chat-import-trigger-tooltip")
-            .absolute()
-            .px(px(7.0))
-            .py(px(3.0))
-            .rounded(px(radius::SM))
-            .bg(palette.alias_tooltip_bg)
-            .text_size(px(13.0))
-            .line_height(px(20.0))
-            .text_color(palette.alias_tooltip_label)
-            .whitespace_nowrap()
-            .child(label);
-        let tip = if self.wide {
-            tip.top(relative(1.0)).left_1_2().mt(px(8.0))
-        } else {
-            tip.left(relative(1.0)).top(px(5.0)).ml(px(10.0))
-        };
-        gpui::deferred(tip)
-    }
-
-    /// Render only the trigger. When `allowed` is false the oracle returns the
-    /// wrapped row unchanged, so this adapter intentionally paints nothing.
-    fn render_trigger(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        if !self.allowed {
-            return div().into_any_element();
-        }
-        let palette = cx.theme().palette;
-        let wide = self.wide;
-        let trigger = div()
-            .id("deepseek-chat-import-trigger")
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .size(px(if wide { 38.0 } else { 36.0 }))
-            .rounded(px(radius::MD))
-            .border(px(0.5))
-            .border_color(if wide {
-                palette.alias_border_l3
-            } else {
-                gpui::rgba(0)
-            })
-            .bg(if wide {
-                palette.alias_button_elevated_fill
-            } else {
-                gpui::rgba(0)
-            })
-            .text_color(palette.alias_label_primary)
-            .cursor_pointer()
-            .hover(move |style| {
-                style.bg(if wide {
-                    palette.alias_button_floating_hover
-                } else {
-                    palette.alias_interactive_bg_hover
-                })
-            })
-            .track_focus(&self.focus)
-            .focus_ring_inset(cx)
-            .on_hover(cx.listener(|this, over: &bool, _, cx| {
-                if *over {
-                    this.schedule_tooltip(cx);
-                } else {
-                    this.hide_tooltip(cx);
-                }
-            }))
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.hide_tooltip(cx);
-                this.dialog_open = true;
-                cx.emit(ImportUiAction::OpenDialog);
-                cx.notify();
-            }))
-            .child(if wide {
-                icon("upload-outline").medium().size(14.0)
-            } else {
-                icon("upload-outline").size(18.0)
-            });
-        div()
-            .relative()
-            .flex_none()
-            .child(trigger)
-            .when(self.tooltip_visible, |root| {
-                root.child(self.trigger_tooltip(cx))
-            })
-            .into_any_element()
-    }
-}
-
-impl Render for ImportSessionsActionView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.render_trigger(cx)
-    }
-}
-
 /// Native dialog state and renderer. The struct is deliberately platform-neutral
 /// in its public mutations so tests and future browser/WASM adapters can drive
 /// the same state machine without GPUI.
 pub struct ImportDialogView {
     pub model: ImportDialogModel,
+    pub max_sessions: Option<u64>,
+    pub account_offered: bool,
+    pub account_selected: bool,
+    pub signed_in: bool,
+    pub account_name: Option<String>,
+    pub contact: Option<String>,
     pub workspaces: Vec<ImportWorkspace>,
     pub copy: ImportCopy,
     dialog_focus: FocusHandle,
@@ -231,6 +89,8 @@ impl ImportDialogView {
         let model = ImportDialogModel::new(&workspaces, current_session_id);
         Self {
             model,
+            max_sessions: None, account_offered: false, account_selected: false,
+            signed_in: false, account_name: None, contact: None,
             workspaces,
             copy: ImportCopy::new(language),
             dialog_focus: cx.focus_handle(),
@@ -267,11 +127,14 @@ impl ImportDialogView {
         cx.notify();
     }
 
-    fn submit_target(&self) -> Option<(ImportFile, ImportWorkspace)> {
+    fn submit_target(&self) -> Option<(Option<ImportFile>, ImportWorkspace)> {
         if self.model.running() {
             return None;
         }
-        let file = self.model.file.clone()?;
+        let file = if self.account_selected && self.account_offered {
+            if !self.signed_in { return None; }
+            None
+        } else { Some(self.model.file.clone()?) };
         let workspace = self.selected_workspace()?.clone();
         Some((file, workspace))
     }
@@ -369,69 +232,41 @@ impl ImportDialogView {
         button.child(label)
     }
 
-    fn render_file_row(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = cx.theme().palette;
+    fn render_source(&self, cx: &mut Context<Self>) -> AnyElement {
+        let p = cx.theme().palette;
         let running = self.model.running();
-        let file = self.model.file.clone();
-        let choose_label = if file.is_none() {
-            self.copy.t("dialog.chooseFile").to_owned()
-        } else {
-            self.copy.t("dialog.changeFile").to_owned()
-        };
-        let choose_button = div()
-            .id("deepseek-chat-import-choose-file")
-            .h(px(28.0))
-            .px(px(10.0))
-            .rounded(px(radius::SM))
-            .border(px(0.5))
-            .border_color(palette.alias_border_l3)
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .whitespace_nowrap()
-            .text_size(px(12.0))
-            .line_height(px(18.0))
-            .text_color(palette.alias_label_primary)
-            .track_focus(&self.file_focus)
-            .focus_ring_inset(cx);
-        let choose_button = if running {
-            choose_button.opacity(0.4).cursor_not_allowed()
-        } else {
-            choose_button
-                .cursor_pointer()
-                .hover(move |style| style.bg(palette.alias_interactive_bg_hover))
-                .on_click(cx.listener(|_, _, _, cx| {
-                    cx.emit(ImportUiAction::ChooseFile);
-                }))
-        };
-        div()
-            .flex()
-            .items_center()
-            .gap(px(8.0))
-            .min_w_0()
-            .when_some(file, |row, file| {
-                row.child(
-                    div()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .text_ellipsis()
-                        .text_size(px(14.0))
-                        .line_height(px(22.0))
-                        .text_color(palette.alias_label_primary)
-                        .child(file.name.clone()),
-                )
-                .child(
-                    div()
-                        .flex_none()
-                        .text_size(px(12.0))
-                        .line_height(px(18.0))
-                        .text_color(palette.alias_label_secondary)
-                        .child(file_size_text(file.size)),
-                )
-            })
-            .child(choose_button.child(choose_label))
+        let card = div().id("deepseek-chat-import-source").w_full().min_h(px(108.0)).px(px(16.0)).py(px(18.0))
+            .flex().flex_col().items_center().justify_center().gap(px(2.0)).rounded(px(radius::LG))
+            .border(px(0.5)).border_color(p.alias_border_l3).text_size(px(14.0)).line_height(px(20.0));
+        let hint = |text: String| div().text_size(px(12.0)).line_height(px(18.0)).text_color(p.alias_label_secondary).child(text);
+        if self.account_selected {
+            if self.signed_in {
+                return card.child(self.account_name.clone().unwrap_or_else(|| self.copy.t("dialog.accountFallback")))
+                    .children(self.contact.clone().map(hint)).into_any_element();
+            }
+            return card.child(self.render_outline_button("chat-import-sign-in", self.copy.t("dialog.signIn"), true, true, cx,
+                |_, cx| cx.emit(ImportUiAction::SignIn))).child(hint(self.copy.t("dialog.accountSignedOut"))).into_any_element();
+        }
+        let dragging = !running && cx.is_dragging::<gpui::ExternalPaths>();
+        let card = card.when(!running, |card| card.track_focus(&self.file_focus).focus_ring_inset(cx)
+            .on_drop::<gpui::ExternalPaths>(cx.listener(|this, paths: &gpui::ExternalPaths, _, cx| {
+                cx.stop_propagation();
+                if !this.model.running() && !this.account_selected {
+                    if let Some(path) = paths.paths().first() { cx.emit(ImportUiAction::Drop(path.clone())); }
+                }
+            })));
+        if !dragging && let Some(file) = &self.model.file {
+            return card.child(div().max_w_full().overflow_hidden().whitespace_nowrap().text_ellipsis().child(file.name.clone()))
+                .child(hint(file_size_text(file.size))).when(!running, |card| card.child(self.render_outline_button(
+                    "deepseek-chat-import-choose-file", self.copy.t("dialog.changeFile"), true, true, cx,
+                    |_,cx| cx.emit(ImportUiAction::ChooseFile)))).into_any_element();
+        }
+        card.cursor_pointer().hover(move |style| style.bg(p.alias_interactive_bg_hover))
+            .when(dragging, |card| card.border_color(p.alias_state_business_primary).bg(p.alias_interactive_bg_hover))
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(ImportUiAction::ChooseFile)))
+            .child(icon("upload-outline").medium().size(16.0))
+            .child(self.copy.t(if dragging { "dialog.dropActive" } else { "dialog.drop" }))
+            .child(hint(self.copy.t("dialog.dropHint"))).into_any_element()
     }
 
     fn render_workspace_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -443,10 +278,8 @@ impl ImportDialogView {
         let selected = self.model.workspace_id.clone();
         let menu = div()
             .id("deepseek-chat-import-workspace-menu")
-            .absolute()
-            .top(px(36.0))
-            .left(px(0.0))
-            .w(px(280.0))
+            .mt(px(4.0))
+            .w_full()
             .max_h(px(244.0))
             .overflow_y_scroll()
             .rounded(px(radius::MD))
@@ -618,19 +451,17 @@ impl ImportDialogView {
         cx: &mut Context<Self>,
         body: AnyElement,
         footer: AnyElement,
-        include_description: bool,
     ) -> impl IntoElement {
         let palette = cx.theme().palette;
         let card_shadow = cx.theme().elevation_prominent(palette.alias_border_l1);
         let viewport = window.viewport_size();
         let title = self.copy.t("dialog.title").to_owned();
-        let description = self.copy.t("dialog.description").to_owned();
         let close = self.render_close_button(cx).into_any_element();
         let card = div()
             .id("deepseek-chat-import-dialog-card")
             .track_focus(&self.dialog_focus)
             .key_context("DeepseekChatImportDialog")
-            .w(px(380.0))
+            .w(px(420.0))
             .max_w((viewport.width - px(48.0)).max(px(0.0)))
             .max_h((viewport.height - px(48.0)).max(px(0.0)))
             .overflow_hidden()
@@ -647,6 +478,7 @@ impl ImportDialogView {
                 div()
                     .flex()
                     .flex_col()
+                    .id("chat-import-content").min_h_0().overflow_y_scroll()
                     .w_full()
                     .child(
                         div()
@@ -667,16 +499,6 @@ impl ImportDialogView {
                             )
                             .child(close),
                     )
-                    .when(include_description, |content| {
-                        content.child(
-                            div()
-                                .px(px(24.0))
-                                .text_size(px(14.0))
-                                .line_height(px(22.0))
-                                .text_color(palette.alias_label_primary)
-                                .child(description),
-                        )
-                    })
                     .child(
                         div()
                             .flex()
@@ -698,8 +520,9 @@ impl ImportDialogView {
             )
             .into_any_element();
 
-        div()
-            .id("deepseek-chat-import-modal-root")
+        dsh_ui_prelude::surface::surface("chat-import-mask", dsh_ui_prelude::surface::From::Fade, div()
+            .id("deepseek-chat-import-modal-root").occlude()
+            .on_drop::<gpui::ExternalPaths>(|_, _, cx| cx.stop_propagation())
             .w(viewport.width)
             .h(viewport.height)
             .bg(palette.alias_bg_mask_1)
@@ -719,18 +542,23 @@ impl ImportDialogView {
                     cx.notify();
                 }
             }))
-            .child(card)
+            .child(dsh_ui_prelude::surface::surface("chat-import", dsh_ui_prelude::surface::From::Center, card)))
     }
 
     fn render_done(
         &mut self,
         result: super::wire::DeepseekChatImportResult,
         workspace: String,
+        reused_export_at: Option<i64>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let palette = cx.theme().palette;
-        let lines = summary_lines(&result, &workspace, self.copy);
+        let mut lines = summary_lines(&result, &workspace, self.copy);
+        if let Some(time) = reused_export_at.and_then(chrono::DateTime::from_timestamp_millis) {
+            let time = time.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string();
+            lines.push(self.copy.t_with("result.reusedExport", &[("time", &time)]));
+        }
         let body = div()
             .flex()
             .flex_col()
@@ -749,7 +577,7 @@ impl ImportDialogView {
                 |this, cx| this.close(cx),
             )
             .into_any_element();
-        self.render_modal_chrome(window, cx, body, footer, false)
+        self.render_modal_chrome(window, cx, body, footer)
     }
 
     fn render_editing_or_running(
@@ -758,82 +586,51 @@ impl ImportDialogView {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         if !self.initial_focus_done {
-            self.file_focus.focus(window);
+            self.dialog_focus.focus(window);
             self.initial_focus_done = true;
         }
         let palette = cx.theme().palette;
         let running = self.model.running();
-        let progress_text = match self.model.state {
-            DialogState::Running { progress } => running_text(progress, self.copy),
-            _ => self.copy.t("dialog.import").to_owned(),
-        };
-        let file_row = self.render_file_row(cx).into_any_element();
-        let workspace_row = self.render_workspace_row(cx).into_any_element();
-        let state = self.model.state.clone();
-        let progress_label = progress_text.clone();
-        let body = div()
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(12.0))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(12.0))
-                            .min_h(px(32.0))
-                            .child(
-                                div()
-                                    .w(px(72.0))
-                                    .flex_none()
-                                    .text_size(px(13.0))
-                                    .line_height(px(20.0))
-                                    .text_color(palette.alias_label_secondary)
-                                    .child(self.copy.t("dialog.file")),
-                            )
-                            .child(div().flex_1().min_w_0().child(file_row)),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(12.0))
-                            .min_h(px(32.0))
-                            .child(
-                                div()
-                                    .w(px(72.0))
-                                    .flex_none()
-                                    .text_size(px(13.0))
-                                    .line_height(px(20.0))
-                                    .text_color(palette.alias_label_secondary)
-                                    .child(self.copy.t("dialog.workspace")),
-                            )
-                            .child(div().flex_1().min_w_0().child(workspace_row)),
-                    ),
-            )
-            .when_some(
-                match state {
-                    DialogState::Running { progress } => {
-                        Some(self.render_progress(progress, progress_label, palette))
-                    }
-                    DialogState::Editing { ref error } => error.clone().map(|error| {
-                        div()
-                            .mt(px(12.0))
-                            .text_size(px(12.0))
-                            .line_height(px(18.0))
-                            .text_color(palette.alias_state_error_primary)
-                            .child(error)
-                            .into_any_element()
-                    }),
-                    DialogState::Done { .. } => None,
-                },
-                |element, child| element.child(child),
-            )
-            .into_any_element();
-
+        let mut body = div().flex().flex_col().gap(px(16.0));
+        if self.account_offered && !running {
+            let mut tabs = div().flex().gap(px(6.0)).flex_wrap();
+            for (account, id, label) in [(true,"import-account","dialog.sourceAccount"),(false,"import-file","dialog.sourceFile")] {
+                let selected = self.account_selected == account;
+                tabs = tabs.child(div().id(id).rounded(px(radius::MD)).px(px(10.0)).py(px(6.0)).text_size(px(13.0)).cursor_pointer()
+                    .when(selected, |tab| tab.bg(palette.alias_interactive_bg_hover).font_weight(gpui::FontWeight::MEDIUM))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if !this.model.running() {
+                            this.account_selected = account;
+                            this.model.close_picker();
+                            this.model.state = DialogState::default();
+                            cx.notify();
+                        }
+                    })).child(self.copy.t(label)));
+            }
+            body = body.child(tabs);
+        }
+        body = body.child(self.render_source(cx));
+        match &self.model.state {
+            DialogState::Running { progress } => {
+                let label = running_text(*progress, self.copy);
+                body = body.child(div().text_size(px(13.0)).child(label.clone())
+                    .child(self.render_progress(*progress, label, palette)));
+                if matches!(progress, super::upload::UploadProgress::Waiting) {
+                    body = body.child(div().text_size(px(12.0)).text_color(palette.alias_label_secondary).child(self.copy.t("dialog.waitingExportHint")));
+                }
+            }
+            DialogState::Editing { error } => {
+                body = body.child(div().flex().items_center().gap(px(12.0))
+                    .child(div().flex_none().text_size(px(13.0)).child(self.copy.t("dialog.workspace")))
+                    .child(div().flex_1().min_w_0().child(self.render_workspace_row(cx))))
+                    .child(div().flex().flex_col().text_size(px(12.0)).line_height(px(18.0)).text_color(palette.alias_label_secondary)
+                        .child(self.copy.t("dialog.oneTimeNote"))
+                        .when_some(self.max_sessions, |notes, count| notes.child(self.copy.t_with("dialog.limitNote", &[("count", &count.to_string())]))))
+                    .when_some(error.clone(), |body, message| body.child(div().text_size(px(12.0)).text_color(palette.alias_state_error_primary).child(message)));
+            }
+            DialogState::Done { .. } => unreachable!(),
+        }
+        let body = body.into_any_element();
         let cancel = self
             .render_outline_button(
                 "deepseek-chat-import-cancel",
@@ -848,7 +645,7 @@ impl ImportDialogView {
         let submit = self
             .render_primary_button(
                 "deepseek-chat-import-submit",
-                progress_text,
+                self.copy.t("dialog.import"),
                 submit_enabled,
                 cx,
                 |this, cx| {
@@ -864,55 +661,21 @@ impl ImportDialogView {
             .flex()
             .gap(px(8.0))
             .child(cancel)
-            .child(submit)
+            .when(!running, |footer| footer.child(submit))
             .into_any_element();
-        let _ = running;
-        self.render_modal_chrome(window, cx, body, footer, true)
+        self.render_modal_chrome(window, cx, body, footer)
     }
 }
 
 impl Render for ImportDialogView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         match self.model.state.clone() {
-            DialogState::Done { result, workspace } => self
-                .render_done(result, workspace, window, cx)
+            DialogState::Done { result, workspace, reused_export_at } => self
+                .render_done(result, workspace, reused_export_at, window, cx)
                 .into_any_element(),
             _ => self
                 .render_editing_or_running(window, cx)
                 .into_any_element(),
         }
-    }
-}
-
-/// Open GPUI's native single-file chooser for an export archive, then read the
-/// selected bytes. `PathPromptOptions` has no MIME/filter field on the supported
-/// platforms, so the `.zip,application/zip` oracle input hint remains a picker
-/// hint only; like the browser, the importer validates actual archive content.
-pub fn prompt_for_archive(
-    cx: &mut App,
-    prompt: Option<SharedString>,
-) -> impl std::future::Future<Output = Result<Option<ImportFileData>, String>> {
-    let reply = cx.prompt_for_paths(PathPromptOptions {
-        files: true,
-        directories: false,
-        multiple: false,
-        prompt,
-    });
-    async move {
-        let paths = reply
-            .await
-            .map_err(|error| error.to_string())?
-            .map_err(|error| error.to_string())?;
-        let Some(path) = paths.and_then(|paths: Vec<PathBuf>| paths.into_iter().next()) else {
-            return Ok(None);
-        };
-        let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
-        Ok(Some(ImportFileData {
-            name: path
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_else(|| path.to_string_lossy().into_owned()),
-            bytes: std::sync::Arc::new(bytes),
-        }))
     }
 }

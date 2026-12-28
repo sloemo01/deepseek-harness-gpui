@@ -187,6 +187,8 @@ pub enum SessionFormatStatus {
 #[serde(crate = "::dsh_prelude::serde", rename_all = "kebab-case")]
 pub enum SessionOrigin {
     Subagent,
+    Side,
+    Rewind,
 }
 
 /// One session-content search result.
@@ -518,7 +520,7 @@ pub struct SessionWireEvent {
     pub event_type: String,
     pub seq: i64,
     pub time: i64,
-    pub data: Value,
+    pub data: dsh_core::events::EventData,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ignorable: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -607,6 +609,9 @@ pub struct SessionFollowRequest {
     pub max_messages: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub turn_window: Option<SessionTurnWindow>,
+    /// Compact durable assistant stream records to their final usage sample.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compact_durable_streams: Option<bool>,
 }
 
 /// Complete opening window followed by ordered durable events and opted-in assistant frames.
@@ -784,7 +789,7 @@ pub struct SessionControlBaseline {
 
 /// One pending live-Agent inbox item, preserving placement and content order.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(crate = "::dsh_prelude::serde")]
+#[serde(crate = "::dsh_prelude::serde", rename_all = "camelCase")]
 pub struct SessionQueuedItem {
     pub id: MessageId,
     pub placement: QueuePlacement,

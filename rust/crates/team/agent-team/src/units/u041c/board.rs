@@ -36,6 +36,16 @@ fn graph_error_code(violation: TeamTaskGraphViolation) -> &'static str {
     }
 }
 
+/// Whether the caller gave up. Read before a task is written, never after.
+pub type Cancelled<'a> = &'a (dyn Fn() -> bool + Send + Sync);
+
+fn unless(cancelled: Cancelled<'_>) -> Result<(), TeamError> {
+    if cancelled() {
+        return Err(TeamError::new("the task request was cancelled", "ABORTED"));
+    }
+    Ok(())
+}
+
 /// Narrow cross-lane facade for a live agent.
 pub trait TeamAgent: Send + Sync {
     /// Agent identity, equal to its Session id for root agents.
@@ -113,6 +123,8 @@ impl TeamJournal {
             if tails
                 .get(root_id)
                 .is_some_and(|entry| Arc::ptr_eq(entry, &lock))
+                // The map's and this one: nobody else waits for the lock.
+                && Arc::strong_count(&lock) == 2
             {
                 tails.remove(root_id);
             }
@@ -167,10 +179,12 @@ impl TeamTaskBoard {
         caller: &Arc<dyn TeamAgent>,
         root: &Arc<dyn TeamAgent>,
         request: &CreateTeamTaskRequest,
+        cancelled: Cancelled<'_>,
     ) -> Result<TeamTaskView, TeamError> {
         let root_id = root.id();
         self.journal
             .transact(&root_id, || async {
+                unless(cancelled)?;
                 let state = self.state(root.as_ref())?;
                 let active = state
                     .tasks
@@ -243,11 +257,13 @@ impl TeamTaskBoard {
         caller: &Arc<dyn TeamAgent>,
         root: &Arc<dyn TeamAgent>,
         request: &UpdateTeamTaskRequest,
+        cancelled: Cancelled<'_>,
     ) -> Result<TeamTaskView, TeamError> {
         let root_id = root.id();
         let caller_id = caller.id();
         self.journal
             .transact(&root_id, || async {
+                unless(cancelled)?;
                 let state = self.state(root.as_ref())?;
                 let current = state
                     .tasks
@@ -292,10 +308,10 @@ impl TeamTaskBoard {
                 })?;
                 let next: TeamTaskSnapshot = match action {
                     TeamTaskAction::Claim => {
-                        if current.owner_id.is_some() {
+                        if current.owner_id.as_ref().is_some_and(|id| *id != caller_id) {
                             return Err(TeamError::new(
-                                format!("team task \"{}\" is already owned", current.id),
-                                "TEAM_TASK_BLOCKED",
+                                format!("team task \"{}\" is owned by another member", current.id),
+                                "TEAM_TASK_ALREADY_CLAIMED",
                             ));
                         }
                         if current.status != TeamTaskStatus::Pending {
@@ -421,7 +437,7 @@ impl TeamTaskBoard {
                             let mut next = without_owner(&current);
                             next.status = TeamTaskStatus::Pending;
                             return self
-                                .commit(root.as_ref(), &state, next, &current)
+                                .commit(root.as_ref(), &state, next, &current, cancelled)
                                 .await;
                         };
                         if !task_ready(&state, &current) {
@@ -462,7 +478,8 @@ impl TeamTaskBoard {
                         }
                     }
                 };
-                self.commit(root.as_ref(), &state, next, &current).await
+                self.commit(root.as_ref(), &state, next, &current, cancelled)
+                    .await
             })
             .await
     }
@@ -474,12 +491,14 @@ impl TeamTaskBoard {
         state: &TeamState,
         next: TeamTaskSnapshot,
         current: &TeamTaskSnapshot,
+        cancelled: Cancelled<'_>,
     ) -> Result<TeamTaskView, TeamError> {
         let task = TeamTaskSnapshot {
             revision: current.revision + 1,
             ..next
         };
         self.assert_task_graph(state, &task)?;
+        unless(cancelled)?;
         // Queueing and assignee discovery may outlive the caller.
         self.journal.append_and_flush(root, &task).await?;
         Ok(project_task_view(state, &task))
@@ -575,5 +594,119 @@ fn without_owner(task: &TeamTaskSnapshot) -> TeamTaskSnapshot {
         owner_id: None,
         owner_name: None,
         ..task.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    struct Member(&'static str);
+
+    impl TeamAgent for Member {
+        fn id(&self) -> SessionId {
+            self.0.to_owned()
+        }
+    }
+
+    /// A board with one task of `other`, and a tree of `root`.
+    struct Board;
+
+    #[async_trait]
+    impl TeamJournalBackend for Board {
+        fn state(&self, _: &dyn TeamAgent) -> Result<TeamState, TeamError> {
+            let mut state = super::super::projection::empty_team_state("root", 0).team_state();
+            state.enabled = Some(true);
+            state.tasks = vec![TeamTaskSnapshot {
+                id: "task-1".into(),
+                revision: 1,
+                subject: "a".into(),
+                description: "b".into(),
+                status: TeamTaskStatus::InProgress,
+                owner_id: Some("other".into()),
+                owner_name: None,
+                blocked_by: vec![],
+                write_scopes: vec![],
+            }];
+            Ok(state)
+        }
+
+        async fn append_and_flush(
+            &self,
+            _: &dyn TeamAgent,
+            _: &TeamTaskSnapshot,
+        ) -> Result<(), TeamError> {
+            Ok(())
+        }
+    }
+
+    #[async_trait]
+    impl TeamSubagents for Board {
+        fn root_of(&self, _: &dyn TeamAgent) -> Arc<dyn TeamAgent> {
+            Arc::new(Member("root"))
+        }
+        fn self_name(&self, agent: &dyn TeamAgent) -> String {
+            agent.id()
+        }
+        async fn continuable_descendants(
+            &self,
+            _: &str,
+        ) -> Result<Vec<(SessionId, Option<String>)>, TeamError> {
+            Ok(vec![])
+        }
+    }
+
+    #[tokio::test]
+    async fn a_task_of_another_member_is_already_claimed() {
+        let board = TeamTaskBoard::new(
+            Arc::new(TeamJournal::new(Arc::new(Board))),
+            Arc::new(Board),
+            4,
+        );
+        let request = UpdateTeamTaskRequest {
+            task_id: "task-1".into(),
+            expected_revision: 1,
+            action: Some(TeamTaskAction::Claim),
+            ..Default::default()
+        };
+        let member: Arc<dyn TeamAgent> = Arc::new(Member("me"));
+        let root: Arc<dyn TeamAgent> = Arc::new(Member("root"));
+        let error = board
+            .update(&member, &root, &request, &|| false)
+            .await
+            .unwrap_err();
+        assert_eq!(error.code, "TEAM_TASK_ALREADY_CLAIMED");
+        let error = board
+            .update(&member, &root, &request, &|| true)
+            .await
+            .unwrap_err();
+        assert_eq!(error.code, "ABORTED");
+    }
+
+    #[tokio::test]
+    async fn operations_on_one_root_never_overlap() {
+        let journal = Arc::new(TeamJournal::new(Arc::new(Board)));
+        let (inside, overlapped) = (AtomicUsize::new(0), AtomicBool::new(false));
+        let operation = async |late: bool| {
+            if late {
+                // Arrives while the second operation waits or runs.
+                tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+            }
+            journal
+                .transact("root", || async {
+                    if inside.fetch_add(1, Ordering::SeqCst) > 0 {
+                        overlapped.store(true, Ordering::SeqCst);
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                    inside.fetch_sub(1, Ordering::SeqCst);
+                    Ok(())
+                })
+                .await
+                .unwrap();
+        };
+        tokio::join!(operation(false), operation(false), operation(true));
+        assert!(!overlapped.load(Ordering::SeqCst));
+        assert!(journal.tails.lock().await.is_empty());
     }
 }

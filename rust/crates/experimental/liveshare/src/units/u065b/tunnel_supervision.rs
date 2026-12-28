@@ -676,6 +676,7 @@ fn settle(inner: &Arc<SupervisionInner>, event: TunnelWorkerEvent) {
             if let Ok(mut shares) = inner.deps.owner_shares.lock() {
                 if let Some(share) = shares.get_mut(share_id) {
                     share.online = true;
+                    share.reconnect_stopped = false;
                 }
             }
             let flush_inner = inner.clone();
@@ -684,12 +685,13 @@ fn settle(inner: &Arc<SupervisionInner>, event: TunnelWorkerEvent) {
             });
         }
         TunnelWorkerEvent::ShareError {
-            share_id, message, ..
+            share_id, message, reconnect_stopped, ..
         } => {
             inner.deps.relay.invalidate_relay_access(share_id);
             if let Ok(mut shares) = inner.deps.owner_shares.lock() {
                 if let Some(share) = shares.get_mut(share_id) {
                     share.online = false;
+                    share.reconnect_stopped = *reconnect_stopped;
                 }
             }
             eprintln!(
@@ -702,6 +704,7 @@ fn settle(inner: &Arc<SupervisionInner>, event: TunnelWorkerEvent) {
             if let Ok(mut shares) = inner.deps.owner_shares.lock() {
                 if let Some(share) = shares.get_mut(share_id) {
                     share.online = false;
+                    share.reconnect_stopped = false;
                 }
             }
             return;
@@ -761,6 +764,11 @@ fn send_inner(inner: &Arc<SupervisionInner>, command: TunnelWorkerInput) {
     if matches!(command, TunnelWorkerInput::RemoveShare { .. }) {
         if let TunnelWorkerInput::RemoveShare { share_id } = &command {
             inner.deps.relay.invalidate_relay_access(share_id);
+        }
+    }
+    if let TunnelWorkerInput::AddShare { share } = &command {
+        if let Ok(mut rows) = inner.deps.owner_shares.lock() {
+            if let Some(row) = rows.get_mut(&share.share_id) { row.reconnect_stopped = false; }
         }
     }
     ensure_worker(inner).send(command);
@@ -1646,6 +1654,7 @@ mod tests {
             viewer_plugins: None,
             viewer_plugin_access: None,
             online: false,
+            reconnect_stopped: false,
         }
     }
 
@@ -2042,6 +2051,7 @@ mod tests {
 
         let refused = h.supervision.wait_for_share("share-1", 1_000);
         worker.emit(TunnelWorkerEvent::ShareError {
+            reconnect_stopped: false,
             registration_token: "r".to_owned(),
             share_id: "share-1".to_owned(),
             message: "relay refused registration status=401".to_owned(),
@@ -2056,6 +2066,7 @@ mod tests {
 
         let unexplained = h.supervision.wait_for_share("share-1", 1_000);
         worker.emit(TunnelWorkerEvent::ShareError {
+            reconnect_stopped: false,
             registration_token: "r".to_owned(),
             share_id: "share-1".to_owned(),
             message: String::new(),
@@ -2187,11 +2198,13 @@ mod tests {
         );
 
         worker.emit(TunnelWorkerEvent::ShareError {
+            reconnect_stopped: true,
             registration_token: "r".to_owned(),
             share_id: "share-1".to_owned(),
             message: "boom".to_owned(),
         });
         assert!(!h.owner_shares.lock().unwrap()["share-1"].online);
+        assert!(h.owner_shares.lock().unwrap()["share-1"].reconnect_stopped);
         assert!(
             h.relay_authority
                 .invalidated
@@ -2632,6 +2645,7 @@ mod tests {
             _ => unreachable!(),
         };
         worker.emit(TunnelWorkerEvent::ShareError {
+            reconnect_stopped: false,
             registration_token: "r".to_owned(),
             share_id: failing,
             message: "network down".to_owned(),
@@ -2662,6 +2676,7 @@ mod tests {
             _ => unreachable!(),
         };
         worker.emit(TunnelWorkerEvent::ShareError {
+            reconnect_stopped: false,
             registration_token: "r".to_owned(),
             share_id: refused_id,
             message: "relay refused registration status=401".to_owned(),

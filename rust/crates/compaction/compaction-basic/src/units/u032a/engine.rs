@@ -1,6 +1,11 @@
 //! Dependency-light compaction backend policy and entry points.
 
-use std::{collections::HashMap, future::Future, pin::Pin, sync::Arc};
+use std::{
+    collections::HashMap,
+    future::Future,
+    pin::Pin,
+    sync::{Arc, Mutex},
+};
 
 use async_trait::async_trait;
 use serde_json::Value;
@@ -10,15 +15,15 @@ use super::config::{
 };
 use super::region::{
     CompactionError, CompactionResult, CompactionSummarizer, CompactionTransactionOptions,
-    CompactionTransactionResult, RegionDependencies, answered_route_apply,
+    CompactionTransactionResult, RegionDependencies, ToolResultShortener, answered_route_apply,
     assert_no_active_compaction, compact_surface_region, select_compactable_range,
 };
 use super::session::{CommandId, EpochHeader, Session, TokenMeter};
 use super::summarizer::{
     CancellationToken, HarnessError, LlmStreamProvider, SummarizationInput, SummaryResult,
-    SummaryRoute, summarize_with_llm,
+    SummaryRoute, fit_summary_cap, summarize_with_llm, summary_route,
 };
-use super::types::{BasicCompactionConfig, ResolvedConfig, RouteTarget};
+use super::types::{BasicCompactionConfig, ResolvedConfig, ResolvedTargetPolicy, RouteTarget};
 
 /// Why automatic policy is asking the backend to consider compaction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,6 +101,7 @@ pub trait ToolResultPruner: Send + Sync {
 /// the engine's agent-option fallback.
 struct DefaultCompactionSummarizer {
     llm: Arc<dyn LlmStreamProvider>,
+    model_info: Arc<dyn ModelInfoProvider>,
     config: ResolvedConfig,
     fallback_route: Option<SummaryRoute>,
 }
@@ -131,18 +137,29 @@ impl CompactionSummarizer for DefaultCompactionSummarizer {
                     policy.summarization_provider,
                     policy.summarization_model,
                     policy.max_tokens,
+                    policy.min_summary_tokens,
                 )
             })
             .unwrap_or((
                 self.config.summarization_provider.clone(),
                 self.config.summarization_model.clone(),
                 self.config.max_tokens,
+                self.config.min_summary_tokens,
             ));
+        let route = summary_route(&policy.0, &policy.1, target.as_ref())?;
+        let info = self
+            .model_info
+            .resolve_model_info(&route.provider, &route.model, signal.as_ref())
+            .await?;
+        let max_tokens = match info.context_window {
+            Some(window) => fit_summary_cap(&input, &route, window, policy.2, policy.3)?,
+            None => policy.2,
+        };
         summarize_with_llm(
             self.llm.as_ref(),
             &policy.0,
             &policy.1,
-            policy.2,
+            max_tokens,
             &input,
             session.tool_history(),
             Some(session.id()),
@@ -176,6 +193,15 @@ fn reserved_completion_tokens(header: &EpochHeader, default_max_tokens: Option<u
     header.config.max_tokens.or(default_max_tokens).unwrap_or(0)
 }
 
+/// Step-boundary compactions that failed in a row on one `provider/model`.
+#[derive(Clone, Debug, Default)]
+struct PressureFailures {
+    target: String,
+    count: u64,
+    /// The last one failed for lack of space in the context window.
+    too_large: bool,
+}
+
 /// Dependency-light compaction backend using one token meter for pressure,
 /// retention, cited source events, and summary-convergence pricing.
 pub struct BasicCompactionEngine {
@@ -186,6 +212,8 @@ pub struct BasicCompactionEngine {
     pruner: Option<Arc<dyn ToolResultPruner>>,
     dependencies: RegionDependencies,
     fallback_route: Option<SummaryRoute>,
+    /// By session id; gone once a compaction commits.
+    pressure_failures: Mutex<HashMap<String, PressureFailures>>,
 }
 
 impl BasicCompactionEngine {
@@ -200,6 +228,7 @@ impl BasicCompactionEngine {
         let config = resolve_config(raw_config)?;
         let summarizer = Arc::new(DefaultCompactionSummarizer {
             llm,
+            model_info: model_info.clone(),
             config: config.clone(),
             fallback_route: fallback_route.clone(),
         });
@@ -210,6 +239,7 @@ impl BasicCompactionEngine {
             pruner: None,
             dependencies: RegionDependencies::new(meter, summarizer),
             fallback_route,
+            pressure_failures: Mutex::default(),
         })
     }
 
@@ -230,11 +260,23 @@ impl BasicCompactionEngine {
             pruner: None,
             dependencies: RegionDependencies::new(meter, summarizer),
             fallback_route,
+            pressure_failures: Mutex::default(),
         })
+    }
+
+    /// Install the `compaction/summary-error` recovery listener.
+    pub fn set_summary_recovery(&mut self, recovery: Arc<dyn super::region::SummaryRecovery>) {
+        self.dependencies.recovery = recovery;
     }
 
     pub fn set_tool_result_pruner(&mut self, pruner: Arc<dyn ToolResultPruner>) {
         self.pruner = Some(pruner);
+    }
+
+    /// Lets a summary request that does not fit be sent once more with its
+    /// long tool results cut.
+    pub fn set_tool_result_shortener(&mut self, shortener: Arc<dyn ToolResultShortener>) {
+        self.dependencies.shortener = Some(shortener);
     }
 
     pub fn fallback_route(&self) -> Option<&SummaryRoute> {
@@ -257,7 +299,7 @@ impl BasicCompactionEngine {
         let header = header.expect("checked above");
         match trigger {
             CompactionTrigger::Pressure => {
-                self.compact_pressure(session, &header, signal, false).await
+                self.compact_step_pressure(session, &header, signal).await
             }
             CompactionTrigger::ContextOverflow => {
                 if let Some(pruner) = &self.pruner {
@@ -274,6 +316,75 @@ impl BasicCompactionEngine {
                 }
             }
         }
+    }
+
+    /// Step-boundary pressure on the routed model. After `max_pressure_failures`
+    /// failures in a row, or one because the summary request does not fit the
+    /// context window, the check is skipped until a compaction commits or the
+    /// model changes. A failed attempt counts even when it committed one itself.
+    async fn compact_step_pressure(
+        &self,
+        session: &Session,
+        header: &EpochHeader,
+        signal: CancellationToken,
+    ) -> CompactionResult<Option<CompactionTransactionResult>> {
+        let target = RouteTarget {
+            provider: header.config.provider.clone(),
+            model: header.config.model.clone(),
+        };
+        let limit = resolve_target_policy(&self.config, &target).max_pressure_failures;
+        let target = format!("{}/{}", target.provider, target.model);
+        let failures = self.pressure_failures(&session.id(), &target).count;
+        if failures >= limit {
+            return Ok(None);
+        }
+        let result = self.compact_pressure(session, header, signal.clone(), false).await;
+        if let Err(error) = &result
+            && !matches!(error, CompactionError::TargetPressure(_))
+            && signal.throw_if_cancelled().is_ok()
+        {
+            let too_large = matches!(error, CompactionError::Harness(error) if error.is_size_failure());
+            let count = if too_large { limit } else { failures + 1 };
+            self.pressure_failures
+                .lock()
+                .expect("pressure failures poisoned")
+                .insert(session.id(), PressureFailures { target, count, too_large });
+        }
+        result
+    }
+
+    /// The failures recorded for `target`; none when they belong to another model.
+    fn pressure_failures(&self, session_id: &str, target: &str) -> PressureFailures {
+        self.pressure_failures
+            .lock()
+            .expect("pressure failures poisoned")
+            .get(session_id)
+            .filter(|failures| failures.target == target)
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// Why the step-boundary check is paused for the session's model, if it is.
+    pub fn pressure_pause(&self, session: &Session) -> Option<String> {
+        let target = routed_target(session)?;
+        let limit = resolve_target_policy(&self.config, &target).max_pressure_failures;
+        let failures =
+            self.pressure_failures(&session.id(), &format!("{}/{}", target.provider, target.model));
+        (failures.count >= limit).then(|| {
+            let cause = match failures.too_large {
+                true => "because the summary request does not fit the context window".to_owned(),
+                false => format!("after {} consecutive failures", failures.count),
+            };
+            format!("step compaction is paused {cause} until a compaction succeeds or the model changes")
+        })
+    }
+
+    /// Whether an overflow compaction would find history to replace.
+    pub fn has_compactable_range(&self, session: &Session) -> bool {
+        let measurement = self
+            .meter
+            .measure(session, session.request_header().as_ref());
+        matches!(select_compactable_range(session, &measurement, 0), Ok(Some(_)))
     }
 
     /// Price the supplied header and compact while it is above threshold.
@@ -312,16 +423,6 @@ impl BasicCompactionEngine {
             reserved_completion_tokens(header, info.default_max_tokens),
         )
         .map_err(CompactionError::from)?;
-        if measurement.total_tokens < spec.threshold_tokens {
-            return Ok(None);
-        }
-
-        // Once pressure qualifies, land the model-free pass before choosing a
-        // summary range, then remeasure through the same replay fold.
-        if let Some(pruner) = &self.pruner {
-            pruner.prune_session(session);
-            measurement = self.meter.measure(session, Some(header));
-        }
         if measurement.total_tokens < spec.threshold_tokens {
             return Ok(None);
         }
@@ -365,15 +466,34 @@ impl BasicCompactionEngine {
         session: &Session,
         signal: Option<CancellationToken>,
     ) -> CompactionResult<CompactionTransactionResult> {
-        compact_surface_region(
-            &self.dependencies,
-            session,
-            start,
-            end,
-            CompactionTransactionOptions::automatic(),
-            signal,
-        )
-        .await
+        self.compact_range(session, start, end, CompactionTransactionOptions::automatic(), signal)
+            .await
+    }
+
+    /// Run one region transaction under the routed model's summary retry
+    /// limits. A committed checkpoint ends a pause of the step-boundary check.
+    async fn compact_range(
+        &self,
+        session: &Session,
+        start: super::session::SessionSeq,
+        end: super::session::SessionSeq,
+        options: CompactionTransactionOptions,
+        signal: Option<CancellationToken>,
+    ) -> CompactionResult<CompactionTransactionResult> {
+        let routed: Option<ResolvedTargetPolicy> =
+            routed_target(session).map(|target| resolve_target_policy(&self.config, &target));
+        let (max_summary_omissions, tool_result_limits) = match &routed {
+            Some(policy) => (policy.max_summary_omissions, policy.summary_tool_result_limits),
+            None => (self.config.max_summary_omissions, self.config.summary_tool_result_limits),
+        };
+        let options = CompactionTransactionOptions { max_summary_omissions, tool_result_limits, ..options };
+        let result =
+            compact_surface_region(&self.dependencies, session, start, end, options, signal).await?;
+        self.pressure_failures
+            .lock()
+            .expect("pressure failures poisoned")
+            .remove(&session.id());
+        Ok(result)
     }
 
     /// Force one useful idle-session compaction and resolve only after its
@@ -403,22 +523,16 @@ impl BasicCompactionEngine {
                 },
             ) as super::region::FlushCallback
         });
-        compact_surface_region(
-            &self.dependencies,
-            session,
-            range.start,
-            range.end,
-            CompactionTransactionOptions::manual(source_command_id, flush),
-            Some(signal),
-        )
-        .await
-        .map(Some)
+        let options = CompactionTransactionOptions::manual(source_command_id, flush);
+        self.compact_range(session, range.start, range.end, options, Some(signal))
+            .await
+            .map(Some)
     }
 }
 
 impl From<TargetPressureConfigError> for CompactionError {
     fn from(value: TargetPressureConfigError) -> Self {
-        CompactionError::Invariant(format!("{}: {}", value.target_key, value.message))
+        CompactionError::TargetPressure(value)
     }
 }
 

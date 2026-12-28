@@ -1152,7 +1152,9 @@ const nativeTheme = unavailableStub('nativeTheme');
 const net = unavailableStub('net');
 const netLog = unavailableStub('netLog');
 const Notification = unavailableStub('Notification');
-const powerMonitor = unavailableStub('powerMonitor');
+// Absent: plugins look for it to use it where there is one, and rc.4's plugin
+// process has none.
+const powerMonitor = undefined;
 const powerSaveBlocker = unavailableStub('powerSaveBlocker');
 const protocol = unavailableStub('protocol');
 const pushNotifications = unavailableStub('pushNotifications');

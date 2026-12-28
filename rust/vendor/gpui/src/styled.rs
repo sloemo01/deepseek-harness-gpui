@@ -39,7 +39,7 @@ pub trait Styled: Sized {
         self
     }
 
-    /// Uses smooth, superelliptic corners on supporting browsers.
+    /// Uses smooth, superelliptic corners.
     fn smooth_corners(mut self) -> Self {
         self.style().smooth_corners = Some(true);
         self

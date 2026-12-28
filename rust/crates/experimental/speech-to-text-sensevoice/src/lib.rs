@@ -10,4 +10,5 @@
 pub mod assets;
 pub mod engine;
 pub mod ffi;
+pub mod plugin;
 pub mod units;

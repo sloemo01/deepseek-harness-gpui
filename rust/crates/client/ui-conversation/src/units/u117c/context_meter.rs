@@ -1,12 +1,13 @@
 //! Context-occupancy state, formatting, and native GPUI presentation.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use dsh_ui_prelude::gpui::{
-    AnyElement, App, AppContext, Context, Hsla, InteractiveElement, IntoElement, ParentElement,
-    PathBuilder, Render, SharedString, StatefulInteractiveElement, Styled, Window, canvas,
-    deferred, div, point, px, relative,
+    AnyElement, App, Corner, Hsla, InteractiveElement, IntoElement, ParentElement, PathBuilder,
+    SharedString, StatefulInteractiveElement, Styled, Window, anchored, canvas, deferred, div, point, px, relative,
 };
+use dsh_ui_prelude::hint::{Side, hint};
 use dsh_ui_prelude::{ActiveTheme, FluentBuilder, FocusRing};
 
 use crate::units::u117a::l10n::t as translate;
@@ -14,12 +15,43 @@ use crate::units::u117a::l10n::t as translate;
 use super::styles::context_meter as metrics;
 use super::styles::popover::{self, PopoverViewport};
 
+/// Least space between the open panel and the window's edges.
+const PANEL_MARGIN: f32 = 12.0;
+
 /// Canonical token-meter pressure projection needed by the meter. The UI uses
 /// the wire type directly so there is exactly one projection representation.
+#[cfg(not(target_arch = "wasm32"))]
 pub type ContextPressureProjection = dsh_llm_token_meter::units::u090b::ContextPressureProjection;
+#[cfg(target_arch = "wasm32")]
+pub use wire::ContextPressureProjection;
 
 /// Canonical heuristic context composition in token counts.
+#[cfg(not(target_arch = "wasm32"))]
 pub type ContextBreakdown = dsh_llm_token_meter::units::u090b::ContextBreakdownProjection;
+#[cfg(target_arch = "wasm32")]
+pub use wire::ContextBreakdown;
+
+/// Wire shapes for the browser client, which does not link the Host token meter.
+#[cfg(target_arch = "wasm32")]
+mod wire {
+    use serde::Deserialize;
+
+    #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+    #[serde(rename_all = "camelCase")]
+    pub struct ContextPressureProjection {
+        pub pressure_tokens: Option<u64>,
+        pub projected_tokens: Option<u64>,
+        pub context_window: Option<u64>,
+    }
+
+    #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+    #[serde(rename_all = "camelCase")]
+    pub struct ContextBreakdown {
+        pub system_tokens: u64,
+        pub tools_tokens: u64,
+        pub message_tokens: u64,
+    }
+}
 
 /// Context usage rendered by conversation and Chat status surfaces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -186,6 +218,21 @@ impl ContextMeterState {
     }
 }
 
+/// What the panel shows when the provider itself counts its context.
+pub struct ContextDetail {
+    /// Tokens and color of each part of the bar, from the left.
+    pub bar: Vec<(u64, Hsla)>,
+    pub rows: Vec<ContextRow>,
+    /// Shown below the rows.
+    pub footer: Option<AnyElement>,
+}
+
+pub struct ContextRow {
+    pub label: SharedString,
+    pub tokens: u64,
+    pub color: Hsla,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum ContextMeterGesture {
     Toggle,
@@ -223,7 +270,18 @@ fn arc_path(
 type GpuiPoint = dsh_ui_prelude::gpui::Point<dsh_ui_prelude::gpui::Pixels>;
 type GpuiPath = dsh_ui_prelude::gpui::Path<dsh_ui_prelude::gpui::Pixels>;
 
-fn occupancy_ring(percent: u64, track: Hsla, fill: Hsla) -> AnyElement {
+/// A filled circle.
+fn fill_quad(center: GpuiPoint, radius: f32, color: Hsla) -> dsh_ui_prelude::gpui::PaintQuad {
+    let edge = px(2.0 * radius);
+    dsh_ui_prelude::gpui::fill(
+        dsh_ui_prelude::gpui::Bounds::centered_at(center, dsh_ui_prelude::gpui::size(edge, edge)),
+        color,
+    )
+    .corner_radii(px(radius))
+}
+
+/// The occupancy ring of the trigger, filled to `percent`.
+pub fn context_ring(percent: f32, track: Hsla, fill: Hsla) -> AnyElement {
     canvas(
         |_, _, _| (),
         move |bounds, (), window, _| {
@@ -234,14 +292,26 @@ fn occupancy_ring(percent: u64, track: Hsla, fill: Hsla) -> AnyElement {
                 bounds.origin.x + px(edge / 2.0),
                 bounds.origin.y + px(edge / 2.0),
             );
-            if let Some(path) = arc_path(center, radius, 0.0, 360.0, stroke) {
-                window.paint_path(path, track);
-            }
-            let degrees = percent as f32 * 3.6;
+            let outer = radius + stroke / 2.0;
+            window.paint_quad(
+                fill_quad(center, outer, dsh_ui_prelude::gpui::transparent_black())
+                    .border_widths(px(stroke))
+                    .border_color(track),
+            );
+            let degrees = percent * 3.6;
             if degrees > 0.0
                 && let Some(path) = arc_path(center, radius, -90.0, -90.0 + degrees, stroke)
             {
                 window.paint_path(path, fill);
+                // Round line caps.
+                for degrees in [-90.0, -90.0 + degrees] {
+                    let radians = f32::to_radians(degrees);
+                    let end = point(
+                        center.x + px(radius * radians.cos()),
+                        center.y + px(radius * radians.sin()),
+                    );
+                    window.paint_quad(fill_quad(end, stroke / 2.0, fill));
+                }
             }
         },
     )
@@ -261,21 +331,10 @@ fn row_color(color: Option<ContextBreakdownColor>, cx: &App) -> Hsla {
     }
 }
 
-struct ContextMeterTooltip(SharedString);
-
-impl Render for ContextMeterTooltip {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = cx.theme().palette;
-        div()
-            .px(px(7.0))
-            .py(px(3.0))
-            .rounded(px(6.0))
-            .bg(palette.alias_tooltip_bg)
-            .text_color(palette.alias_tooltip_label)
-            .text_size(px(13.0))
-            .line_height(px(20.0))
-            .child(self.0.clone())
-    }
+thread_local! {
+    /// Text runs take their color at layout, so the trigger's hover is tracked
+    /// here rather than through a hover style.
+    static HOVERED: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Render the compact occupancy trigger and, while open, its trigger-anchored
@@ -289,16 +348,36 @@ pub fn render_context_meter(
     cx: &App,
 ) -> Option<AnyElement> {
     let occupancy = state.occupancy()?;
+    let palette = &cx.theme().palette;
+    let ring = context_ring(
+        occupancy.percent as f32,
+        palette.alias_border_l3.into(),
+        palette.alias_label_tertiary.into(),
+    );
+    render_context_meter_with(state, None, ring, language, dispatch, viewport, cx)
+}
+
+/// [`render_context_meter`] with `ring` as the trigger's [`context_ring`], and
+/// with `detail` in place of the breakdown.
+pub fn render_context_meter_with(
+    state: &ContextMeterState,
+    detail: Option<ContextDetail>,
+    ring: AnyElement,
+    language: &str,
+    dispatch: &ContextMeterDispatch,
+    viewport: PopoverViewport,
+    cx: &App,
+) -> Option<AnyElement> {
+    let occupancy = state.occupancy()?;
     let reading = format!("{}%", occupancy.percent);
     let aria = translate(language, "context.aria", &[("percent", &reading)]);
     let palette = &cx.theme().palette;
     let toggle = dispatch.clone();
     let close = dispatch.clone();
-    let tooltip_label = SharedString::from(aria.clone());
     let hover_bg = palette.alias_interactive_bg_hover;
-    let hover_label = palette.alias_label_secondary;
     let trigger = div()
         .id("context-meter-trigger")
+        .relative()
         .flex()
         .items_center()
         .gap(px(metrics::TRIGGER_GAP))
@@ -306,11 +385,16 @@ pub fn render_context_meter(
         .py(px(metrics::TRIGGER_PADDING_Y))
         .rounded(px(dsh_ui_prelude::metrics::radius::SM))
         .cursor_pointer()
-        .hover(move |style| style.bg(hover_bg).text_color(hover_label))
+        .hover(move |style| style.bg(hover_bg))
+        .on_hover(|hovered, window, _| {
+            if HOVERED.replace(*hovered) != *hovered {
+                window.refresh();
+            }
+        })
         .focusable()
         .tab_index(0)
         .focus_ring(cx)
-        .text_color(if state.open {
+        .text_color(if state.open || HOVERED.get() {
             palette.alias_label_secondary
         } else {
             palette.alias_label_tertiary
@@ -327,20 +411,11 @@ pub fn render_context_meter(
                 close(ContextMeterGesture::Close, window, cx);
             }
         })
-        .child(occupancy_ring(
-            occupancy.percent,
-            palette.alias_border_l3.into(),
-            palette.alias_label_tertiary.into(),
-        ))
-        .child(reading.clone());
-    let trigger = if state.open {
-        trigger
-    } else {
-        trigger.tooltip(move |_, cx| {
-            cx.new(|_| ContextMeterTooltip(tooltip_label.clone()))
-                .into()
-        })
-    };
+        .child(ring)
+        .child(dsh_ui_prelude::morph::morph("context-meter-reading", reading));
+    let trigger = trigger.when(!state.open, |trigger| {
+        trigger.child(hint("context-meter", aria, Side::Top).delay(200))
+    });
 
     let mut root = div().relative().flex().flex_none().child(trigger);
     if state.open {
@@ -356,25 +431,52 @@ pub fn render_context_meter(
             .gap(px(metrics::HEADER_GAP))
             .text_size(px(metrics::PANEL_FONT_SIZE));
         if !before.is_empty() {
-            header = header.child(div().text_color(palette.alias_label_tertiary).child(before));
+            header = header.child(
+                div()
+                    .flex_none()
+                    .whitespace_nowrap()
+                    .text_color(palette.alias_label_tertiary)
+                    .child(before),
+            );
         }
         header = header.child(
             div()
+                .flex_none()
+                .whitespace_nowrap()
                 .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
                 .text_color(palette.alias_label_primary)
                 .child(percent),
         );
         if !after.is_empty() {
-            header = header.child(div().text_color(palette.alias_label_tertiary).child(after));
+            header = header.child(
+                div()
+                    .flex_none()
+                    .whitespace_nowrap()
+                    .text_color(palette.alias_label_tertiary)
+                    .child(after),
+            );
         }
-        header = header.child(
+        // A spacer rather than an auto margin, which would drop the gaps.
+        header = header.child(div().flex_1()).child(
             div()
-                .ml_auto()
+                .flex_none()
+                .whitespace_nowrap()
                 .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
                 .text_color(palette.alias_label_primary)
                 .child(figures),
         );
 
+        let parts: Vec<(f32, Hsla)> = match &detail {
+            Some(detail) => {
+                let share = |tokens: u64| tokens as f32 / occupancy.context_window.max(1) as f32;
+                let parts = detail.bar.iter().filter(|(tokens, _)| *tokens > 0);
+                parts.map(|(tokens, color)| (share(*tokens), *color)).collect()
+            }
+            None => {
+                let parts = state.segments().into_iter();
+                parts.map(|part| (part.width_percent / 100.0, row_color(part.color, cx))).collect()
+            }
+        };
         let bar = div()
             .flex()
             .gap(px(metrics::BAR_GAP))
@@ -384,40 +486,37 @@ pub fn render_context_meter(
             .rounded_full()
             .overflow_hidden()
             .bg(palette.alias_interactive_bg_hover)
-            .children(state.segments().into_iter().map(|segment| {
+            .children(parts.into_iter().map(|(share, color)| {
                 div()
                     .flex_none()
                     .h_full()
                     .min_w(px(metrics::SEGMENT_MIN_WIDTH))
-                    .w(dsh_ui_prelude::gpui::relative(
-                        segment.width_percent / 100.0,
-                    ))
+                    .w(relative(share))
                     .rounded(px(1.0))
-                    .bg(row_color(segment.color, cx))
+                    .bg(color)
                     .into_any_element()
             }));
 
         let mut panel_children = vec![header.into_any_element(), bar.into_any_element()];
-        if let Some(breakdown) = state.breakdown {
-            let rows = [
-                (
-                    "context.system",
-                    ContextBreakdownColor::System,
-                    breakdown.system_tokens,
-                ),
-                (
-                    "context.tools",
-                    ContextBreakdownColor::Tools,
-                    breakdown.tools_tokens,
-                ),
-                (
-                    "context.messages",
-                    ContextBreakdownColor::Messages,
-                    breakdown.message_tokens,
-                ),
-            ]
-            .into_iter()
-            .map(|(label_key, color, tokens)| {
+        let (rows, footer) = match (detail, state.breakdown) {
+            (Some(detail), _) => (detail.rows, detail.footer),
+            (None, Some(breakdown)) => {
+                let row = |key, color, tokens| ContextRow {
+                    label: translate(language, key, &[]).into(),
+                    tokens,
+                    color: row_color(Some(color), cx),
+                };
+                let rows = vec![
+                    row("context.system", ContextBreakdownColor::System, breakdown.system_tokens),
+                    row("context.tools", ContextBreakdownColor::Tools, breakdown.tools_tokens),
+                    row("context.messages", ContextBreakdownColor::Messages, breakdown.message_tokens),
+                ];
+                (rows, None)
+            }
+            (None, None) => (Vec::new(), None),
+        };
+        if !rows.is_empty() {
+            let rows = rows.into_iter().map(|ContextRow { label, tokens, color }| {
                 div()
                     .flex()
                     .items_center()
@@ -435,9 +534,9 @@ pub fn render_context_meter(
                                     .w(px(metrics::SWATCH_EDGE))
                                     .h(px(metrics::SWATCH_EDGE))
                                     .rounded(px(metrics::SWATCH_RADIUS))
-                                    .bg(row_color(Some(color), cx)),
+                                    .bg(color),
                             )
-                            .child(translate(language, label_key, &[])),
+                            .child(label),
                     )
                     .child(
                         div()
@@ -448,13 +547,13 @@ pub fn render_context_meter(
             });
             panel_children.push(div().mt(px(6.0)).children(rows).into_any_element());
         }
+        panel_children.extend(footer);
         let close = dispatch.clone();
         let panel = div()
             .id("context-meter-panel")
-            .absolute()
-            .bottom(relative(1.0))
-            .left_0()
-            .mb(px(10.0))
+            .debug_selector(|| "context-meter-panel".into())
+            .occlude()
+            .cursor_default()
             .w(px(popover::clamped_width(
                 metrics::PANEL_WIDTH,
                 viewport.width,
@@ -468,16 +567,20 @@ pub fn render_context_meter(
             .overflow_y_scroll()
             .p(px(metrics::PANEL_PADDING))
             .rounded(px(metrics::PANEL_RADIUS))
-            .border(dsh_ui_prelude::components::hairline())
-            .border_color(palette.alias_border_l2)
-            .bg(palette.specific_menu)
+            .backdrop_filter(px(40.0), 1.5)
+            .bg(palette.menu_surface_fill)
             .shadow(cx.theme().elevation_prominent(palette.alias_border_l1))
             .text_size(px(metrics::PANEL_FONT_SIZE))
             .line_height(px(metrics::PANEL_LINE_HEIGHT))
             .text_color(palette.alias_label_secondary)
             .children(panel_children)
             .on_mouse_down_out(move |_, window, cx| close(ContextMeterGesture::Close, window, cx));
-        root = root.child(deferred(panel));
+        let panel = dsh_ui_prelude::surface::surface("context-meter", dsh_ui_prelude::surface::From::Pointer, panel);
+        root = root.child(
+            div().absolute().bottom(relative(1.0)).left_0().mb(px(metrics::PANEL_GAP)).child(deferred(
+                anchored().anchor(Corner::BottomLeft).snap_to_window_with_margin(px(PANEL_MARGIN)).child(panel),
+            )),
+        );
     }
     Some(root.into_any_element())
 }

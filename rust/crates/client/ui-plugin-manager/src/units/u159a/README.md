@@ -2,7 +2,7 @@
 
 Native Rust port of `packages/client/ui-plugin-manager/src/client/locales.ts`.
 
-- `keys.rs`, `dictionaries.rs`: generated, verbatim copy of the `zh` (key source of truth), `en`, `ja`, `es`, `fr`, `de`, `ru`, `pt` dictionaries plus `INSTALL_GIT_EXAMPLE` / `INSTALL_PATH_EXAMPLE`. Every dictionary carries all 297 keys, so `[&str; KEY_COUNT]` tables are indexed by `PluginManagerLocaleKey as usize`.
+- `keys.rs`, `dictionaries.rs`: generated, verbatim copy of the `zh` (key source of truth), `en`, `ja`, `es`, `fr`, `de`, `ru`, `pt` dictionaries plus `INSTALL_GIT_EXAMPLE` / `INSTALL_PATH_EXAMPLE`. Every dictionary carries all 307 keys, so `[&str; KEY_COUNT]` tables are indexed by `PluginManagerLocaleKey as usize`.
 - `mod.rs`: `NS = "pluginManager"`, `PluginManagerCopy` (the `ctx.locale.bind(NS)` translate function), `interpolate` (one-pass `/\{(\w+)\}/g` replacement; missing params stay verbatim), `fallback_chain` (every language → `en`), `messages()` rows in the `(namespace, language, key, message)` shape of `dsh_ui_prelude::generated::locales::MESSAGES`, and the `PluginManagerLocalize` trait on `gpui::App`.
 
 ## Regenerating

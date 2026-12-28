@@ -13,6 +13,8 @@ use crate::units::u084c::pi::PiProvider;
 /// its tokens; Claude models take an API key here.
 pub const UNSERVED_OAUTH: [&str; 2] = ["openai", "anthropic"];
 
+pub(crate) use dsh_credentials_credentials::units::u007a::is_claude_sign_in;
+
 /// One way a provider login can be offered, most preferred first.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PiAuthorizationMethod {

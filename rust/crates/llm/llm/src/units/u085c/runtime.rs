@@ -11,7 +11,7 @@
 //! narrow native facades (`LlmStreamInterceptor` and `FileReadPathResolver`)
 //! until the integrating host wires the cross-lane services.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::pin::Pin;
@@ -35,6 +35,7 @@ use super::content::{
 };
 use super::error::LlmError;
 use super::js_mirror::JsLlmRuntimeMirror;
+use super::output_cap::fit_output_cap;
 use dsh_cordis::js_bridge::{JS_LLM_MIRROR_SERVICE_KEY, JsLlmMirrorService};
 
 pub type LlmStream = BoxStream<'static, Result<StreamChunk, LlmError>>;
@@ -87,6 +88,9 @@ pub trait LlmAdapter: Send + Sync + 'static {
     fn provider_retry_policy(&self, _provider: &str) -> Option<ResolvedRetryPolicy> {
         None
     }
+
+    /// Optional live override, sampled once at preparation, never during retry.
+    fn call_retry_policy(&self) -> Option<ResolvedRetryPolicy> { None }
 
     /// Exact image pricing for one route; implementations must not perform I/O.
     fn image_request_pricing(
@@ -192,6 +196,8 @@ pub type ModelDiscoveryFn = Arc<
 #[derive(Default)]
 struct RuntimeState {
     adapters: Vec<(String, AdapterRegistrationEntry)>,
+    /// Adapters that answer for a route in the place of the registered one.
+    replacements: HashMap<String, Arc<dyn LlmAdapter>>,
     directory: Vec<(String, LlmConfigurableProvider)>,
     discoveries: Vec<(String, ModelDiscoveryFn)>,
 }
@@ -206,8 +212,49 @@ struct RuntimeInner {
     file_path_resolver: Mutex<Option<Arc<dyn FileReadPathResolver>>>,
 }
 
-impl RuntimeInner {
+impl LlmRuntime {
     fn adapter_registration(&self, provider: &str) -> Result<AdapterRegistrationEntry, LlmError> {
+        let mut registration = self.inner.own_registration(provider)?;
+        if !self.own_adapters
+            && let Some(adapter) = self.inner.state.read().expect("llm runtime state poisoned").replacements.get(provider)
+        {
+            registration.adapter = adapter.clone();
+        }
+        Ok(registration)
+    }
+
+    /// This runtime as a replacement sees it: every route with the adapter that
+    /// was registered for it.
+    pub fn with_own_adapters(&self) -> Self {
+        Self { inner: self.inner.clone(), own_adapters: true }
+    }
+
+    /// The adapter that serves `provider`.
+    pub fn adapter(&self, provider: &str) -> Result<Arc<dyn LlmAdapter>, LlmError> {
+        Ok(self.adapter_registration(provider)?.adapter)
+    }
+
+    /// Let `adapter` answer for `provider`, also after the route is registered
+    /// anew, until `None` gives it back to its own.
+    pub fn replace_adapter(&self, provider: &str, adapter: Option<Arc<dyn LlmAdapter>>) {
+        {
+            let mut state = self.inner.state.write().expect("llm runtime state poisoned");
+            match adapter {
+                Some(adapter) => state.replacements.insert(provider.to_owned(), adapter),
+                None => state.replacements.remove(provider),
+            };
+        }
+        emit_adapters_updated(&self.inner);
+    }
+
+    /// One call of the adapter alone, without the `llm/stream` listeners.
+    pub fn stream_unobserved(&self, options: GenerateOptions) -> LlmStream {
+        self.adapter_stream(options, None)
+    }
+}
+
+impl RuntimeInner {
+    fn own_registration(&self, provider: &str) -> Result<AdapterRegistrationEntry, LlmError> {
         self.state
             .read()
             .expect("llm runtime state poisoned")
@@ -301,6 +348,8 @@ fn emit_adapters_updated(inner: &Arc<RuntimeInner>) {
 #[derive(Clone, Default)]
 pub struct LlmRuntime {
     inner: Arc<RuntimeInner>,
+    /// See [`LlmRuntime::with_own_adapters`].
+    own_adapters: bool,
 }
 
 impl Default for RuntimeInner {
@@ -1075,7 +1124,7 @@ impl LlmRuntime {
 
     /// Retry policy captured when one provider route was registered.
     pub fn provider_retry_policy(&self, provider: &str) -> Result<ResolvedRetryPolicy, LlmError> {
-        Ok(self.inner.adapter_registration(provider)?.retry_policy)
+        Ok(self.adapter_registration(provider)?.retry_policy)
     }
 
     /// Exact provider-side image pricing, degrading to `None` for unknown routes.
@@ -1104,7 +1153,6 @@ impl LlmRuntime {
         image: &ImageAttachmentRef,
     ) -> Result<ImageRequestTarget, LlmError> {
         Ok(self
-            .inner
             .adapter_registration(provider)?
             .adapter
             .image_request_target(provider, model, image))
@@ -1126,7 +1174,7 @@ impl LlmRuntime {
 
     /// Discover models advertised by one registered provider.
     pub async fn list_models(&self, provider: &str) -> Result<Vec<LlmModelInfo>, LlmError> {
-        let registration = self.inner.adapter_registration(provider)?;
+        let registration = self.adapter_registration(provider)?;
         let models = registration.adapter.list_models(provider).await?;
         let mut seen = HashSet::new();
         let mut out = Vec::new();
@@ -1150,8 +1198,7 @@ impl LlmRuntime {
 
     /// Read one registered provider's local catalog for the settings editor.
     pub fn configured_models(&self, provider: &str) -> Result<Vec<LlmModelInfo>, LlmError> {
-        self.inner
-            .adapter_registration(provider)?
+        self.adapter_registration(provider)?
             .adapter
             .configured_models(provider)
     }
@@ -1163,7 +1210,7 @@ impl LlmRuntime {
         model: &str,
         signal: Option<CancellationToken>,
     ) -> Result<LlmResolvedModelInfo, LlmError> {
-        let registration = self.inner.adapter_registration(provider)?;
+        let registration = self.adapter_registration(provider)?;
         self.resolve_model_info_for(registration, model, signal)
             .await
     }
@@ -1192,7 +1239,7 @@ impl LlmRuntime {
         config: LlmCallConfig,
         signal: Option<CancellationToken>,
     ) -> Result<LlmCallConfig, LlmError> {
-        let registration = self.inner.adapter_registration(&config.provider)?;
+        let registration = self.adapter_registration(&config.provider)?;
         let info = self
             .resolve_model_info_for(registration, &config.model, signal)
             .await?;
@@ -1222,7 +1269,7 @@ impl LlmRuntime {
         throw_if_aborted(&signal)?;
         let provider = config.provider.clone();
         let model = config.model.clone();
-        let registration = self.inner.adapter_registration(&provider)?;
+        let registration = self.adapter_registration(&provider)?;
         let adapter_call = registration
             .adapter
             .clone()
@@ -1255,7 +1302,7 @@ impl LlmRuntime {
         };
         Ok(PreparedLlmCall {
             config: resolved.config.clone(),
-            retry_policy: registration.retry_policy.clone(),
+            retry_policy: registration.adapter.call_retry_policy().unwrap_or_else(|| registration.retry_policy.clone()),
             context: resolved.context,
             input_modalities: model_info.input_modalities.clone(),
             system_prompt_update: model_info.system_prompt_update,
@@ -1376,7 +1423,7 @@ impl LlmRuntime {
             let setup: Result<(AdapterRegistrationEntry, LlmResolvedModelInfo, LlmCallConfig, DispatchFn), LlmError> = async {
                 let registration = match &prepared {
                     Some(prepared) => prepared.registration.clone(),
-                    None => runtime.inner.adapter_registration(&options.provider)?,
+                    None => runtime.adapter_registration(&options.provider)?,
                 };
                 let adapter = registration.adapter.clone();
                 let (model_info, resolved_config, dispatch) = match &prepared {
@@ -1450,8 +1497,16 @@ impl LlmRuntime {
                 resolved_options.messages = projected_messages;
                 resolved_options.tools = projected_tools.tools;
             }
+            let window = model_info.context.as_ref().map(|context| context.context_window);
+            let fitted = fit_output_cap(&resolved_options, window);
+            let lowered = fitted.filter(|cap| resolved_options.max_tokens.is_some_and(|configured| *cap < configured));
+            resolved_options.max_tokens = fitted;
 
-            let adapter = registration.adapter.clone();
+            // A replacement keeps the replay state of the adapter it stands for.
+            let adapter = runtime
+                .inner
+                .own_registration(&options.provider)
+                .map_or(registration.adapter.clone(), |own| own.adapter);
             let (consumer_signal, consumer_cancellation) =
                 ConsumerCancellation::linked(options.signal.as_ref());
             let mut dispatch_options = runtime.for_adapter(&resolved_options, &adapter);
@@ -1477,9 +1532,13 @@ impl LlmRuntime {
                         return;
                     }
                 };
-                match item {
-                    Ok(chunk) => yield Ok(chunk),
-                    Err(error) => {
+                match (item, lowered) {
+                    (Ok(StreamChunk::Finish { reason: FinishReason::MaxTokens, replay_state }), Some(cap)) => {
+                        let reason = FinishReason::LoweredMaxTokens { max_tokens: cap as u64 };
+                        yield Ok(StreamChunk::Finish { reason, replay_state });
+                    }
+                    (Ok(chunk), _) => yield Ok(chunk),
+                    (Err(error), _) => {
                         yield Ok(adapter_failure_chunk(&error, &options.signal));
                         return;
                     }
@@ -1535,6 +1594,12 @@ impl dsh_cordis::Plugin for LlmServicePlugin {
 
     async fn apply(&self, ctx: &dsh_cordis::Context) -> anyhow::Result<()> {
         ctx.provide(LLM_RUNTIME_SERVICE_KEY, Arc::new(self.runtime.clone()))?;
+        let interceptor = self
+            .runtime
+            .on_stream_interceptor(Arc::new(super::model_fetch::JsModelFetchInterceptor {
+                services: ctx.weak_services(),
+            }));
+        ctx.effect(move || async move { interceptor.dispose() })?;
         ctx.provide(
             JS_LLM_MIRROR_SERVICE_KEY,
             Arc::new(JsLlmMirrorService(Arc::new(JsLlmRuntimeMirror::new(
@@ -1993,5 +2058,69 @@ mod tests {
                 ..
             })]
         ));
+    }
+
+    use crate::units::u085b::message::RequestUserInput;
+
+    /// Ends every reply with one reason on a model with a 10,000-token window.
+    struct FinishingAdapter {
+        reason: FinishReason,
+        sent: std::sync::Mutex<Vec<Option<f64>>>,
+    }
+
+    #[async_trait]
+    impl LlmAdapter for FinishingAdapter {
+        async fn resolve_model(
+            &self,
+            _provider: &str,
+            _model: &str,
+            _signal: Option<CancellationToken>,
+        ) -> Result<LlmResolvedModelInfo, LlmError> {
+            Ok(LlmResolvedModelInfo {
+                context: Some(LlmModelContext { context_window: 10_000.0 }),
+                default_max_tokens: Some(4_000.0),
+                ..metadata()
+            })
+        }
+        fn stream(&self, options: GenerateOptions) -> LlmStream {
+            self.sent.lock().unwrap().push(options.max_tokens);
+            Box::pin(futures::stream::iter([Ok(StreamChunk::Finish {
+                reason: self.reason.clone(),
+                replay_state: None,
+            })]))
+        }
+    }
+
+    /// Send about `input_tokens` without a cap of its own: the cap the adapter got, and the finish.
+    async fn finish_near_the_window(reason: FinishReason, input_tokens: usize) -> (f64, FinishReason) {
+        let adapter = Arc::new(FinishingAdapter { reason, sent: Default::default() });
+        let runtime = LlmRuntime::new();
+        let _handle = runtime.register_adapter(&["test".to_owned()], adapter.clone()).unwrap();
+        let config = LlmCallConfig { provider: "test".into(), model: "model".into(), ..Default::default() };
+        let call = runtime.prepare_call(config, None).await.unwrap();
+        assert_eq!(call.config.max_tokens, Some(4_000.0), "the logged request keeps its cap");
+        let mut request = options();
+        request.reasoning_effort = call.config.reasoning_effort.clone();
+        request.max_tokens = call.config.max_tokens;
+        request.messages = vec![RequestMessage::UserInput(RequestUserInput::new(vec![
+            ContentBlock::text_block("a".repeat(input_tokens * 4)),
+        ]))];
+        let chunks: Vec<_> = call.stream(request).unwrap().collect().await;
+        let Some(Ok(StreamChunk::Finish { reason, .. })) = chunks.last() else { panic!("no finish") };
+        (adapter.sent.lock().unwrap()[0].unwrap(), reason.clone())
+    }
+
+    #[tokio::test]
+    async fn a_request_near_the_end_of_the_window_is_sent_with_a_lower_output_limit() {
+        // 10,000 - 8,008 leaves 1,992 tokens, and a quarter of them stays free.
+        let (sent, reason) = finish_near_the_window(FinishReason::MaxTokens, 8_000).await;
+        assert_eq!(sent, 1_494.0);
+        assert_eq!(reason, FinishReason::LoweredMaxTokens { max_tokens: 1_494 });
+        let wire = serde_json::to_value(&reason).unwrap();
+        assert_eq!(wire, serde_json::json!({ "kind": "max-tokens", "maxTokens": 1494 }));
+        assert_eq!(serde_json::from_value::<FinishReason>(wire).unwrap(), reason);
+
+        assert_eq!(finish_near_the_window(FinishReason::Stop, 8_000).await, (1_494.0, FinishReason::Stop));
+        assert_eq!(finish_near_the_window(FinishReason::MaxTokens, 1_000).await, (4_000.0, FinishReason::MaxTokens));
     }
 }

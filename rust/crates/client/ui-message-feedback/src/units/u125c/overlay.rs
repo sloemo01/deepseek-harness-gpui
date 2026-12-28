@@ -7,7 +7,7 @@
 
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use web_time::{Duration, Instant};
 
 use dsh_client_ui_primitives::units::u131b::{TOAST_FADE_MS, TOAST_HOLD_MS, toast_body};
 use dsh_prelude::futures::{StreamExt, channel::mpsc};
@@ -365,6 +365,7 @@ impl Render for FeedbackDialogView {
                 None,
                 Some(self.close_focus.clone()),
                 detail,
+                Some(window),
                 cx,
             ));
         }

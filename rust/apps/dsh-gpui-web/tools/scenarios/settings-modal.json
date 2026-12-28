@@ -1,0 +1,5 @@
+[{"wait":8000},
+ {"click":[66,833]},{"wait":900},
+ {"click":[75,710]},{"wait":1500},{"shot":"settings-general"},
+ {"click":[345,250]},{"wait":1000},{"shot":"settings-plugins"},
+ {"click":[1078,111]},{"wait":800},{"shot":"after-close"}]

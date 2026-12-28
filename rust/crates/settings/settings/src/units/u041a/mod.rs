@@ -56,6 +56,13 @@ impl SchemaDict {
             .map(|(_, node)| node)
     }
 
+    pub fn get_mut(&mut self, key: &str) -> Option<&mut SchemaNode> {
+        self.0
+            .iter_mut()
+            .find(|(name, _)| name == key)
+            .map(|(_, node)| node)
+    }
+
     pub fn contains_key(&self, key: &str) -> bool {
         self.get(key).is_some()
     }
@@ -429,11 +436,64 @@ impl SchemaNode {
         serde_json::from_value(value)
     }
 
+    /// Complete a configuration with the defaults of its absent fields. One
+    /// that lacks a required field stays as it is.
+    pub fn with_defaults(&self, config: Config) -> Config {
+        match self.resolve(Some(&Value::Object(config.clone()))) {
+            Ok(Some(Value::Object(resolved))) => resolved,
+            _ => config,
+        }
+    }
+
+    /// Schemastery's defaulting at every depth. The options of a union stay
+    /// unresolved: which one a value means takes validation to tell.
+    fn resolve(&self, value: Option<&Value>) -> Result<Option<Value>, String> {
+        let Some(present) = value.filter(|value| !value.is_null()).or(self.meta.default.as_ref()) else {
+            return match self.meta.required {
+                Some(true) => Err("missing required value".to_owned()),
+                _ => Ok(value.cloned()),
+            };
+        };
+        Ok(Some(match (self.node_type.as_str(), present) {
+            ("object", Value::Object(fields)) => {
+                let mut fields = fields.clone();
+                for (key, field) in &self.dict {
+                    if let Some(value) = field.resolve(fields.get(key))? {
+                        fields.insert(key.clone(), value);
+                    }
+                }
+                Value::Object(fields)
+            }
+            ("dict", Value::Object(entries)) if let Some(inner) = &self.inner => {
+                let mut resolved = Config::new();
+                for (key, value) in entries {
+                    resolved.insert(key.clone(), inner.resolve(Some(value))?.unwrap_or(Value::Null));
+                }
+                Value::Object(resolved)
+            }
+            ("array", Value::Array(items)) if let Some(inner) = &self.inner => {
+                let mut resolved = Vec::with_capacity(items.len());
+                for item in items {
+                    resolved.push(inner.resolve(Some(item))?.unwrap_or(Value::Null));
+                }
+                Value::Array(resolved)
+            }
+            _ => present.clone(),
+        }))
+    }
+
     /// Snapshot a native executable schemastery graph.
     pub fn from_native(schema: &Schema) -> Self {
         Self::from_json_value(schema.to_json())
             .expect("native schema JSON uses the schema envelope")
     }
+}
+
+/// Configuration schemas of the model-provider plugins, keyed by settings
+/// namespace. The data is each TypeScript plugin's `Config.toJSON()`.
+pub fn provider_settings_schemas() -> std::collections::BTreeMap<String, SchemaNode> {
+    serde_json::from_str(include_str!("../../../data/provider-settings-schemas.json"))
+        .expect("embedded provider schemas use the schema envelope")
 }
 
 /// A schema as the live runtime exposes it. Native graphs retain executable
@@ -461,15 +521,14 @@ impl SettingsSchema {
     }
 
     /// Validate and normalize one inherited layer as Cordis `resolveConfig` does.
-    /// Serialized graphs cannot execute callbacks; their boundary returns the
-    /// input unchanged, exactly as a schema-less runtime would.
+    /// Serialized graphs cannot execute callbacks; they only fill defaults.
     pub fn resolve_config(&self, config: &Config) -> Result<Value, String> {
         match self {
             Self::Native(schema) => schema
                 .validate_json(&Value::Object(config.clone()))
                 .map(|value| value.snapshot_json())
                 .map_err(|error| error.to_string()),
-            Self::Serialized(_) => Ok(Value::Object(config.clone())),
+            Self::Serialized(node) => Ok(node.resolve(Some(&Value::Object(config.clone())))?.unwrap_or_default()),
         }
     }
 }
@@ -950,6 +1009,10 @@ pub enum SettingsEntryState {
 /// config. Keeping both distinct is essential: volatile references in the
 /// effective value belong to the running plugin and may not be recreated by
 /// revalidating raw input.
+///
+/// `uid` identifies the running fiber for catalog lookup; it is deliberately
+/// not part of a namespace's revision fence, because replacing a live entry
+/// changes it even when the stored document is untouched.
 #[derive(Debug, Clone)]
 pub struct SettingsRuntimeEntry {
     pub uid: u64,
@@ -1107,25 +1170,32 @@ impl SettingsEventSink for NullSettingsEventSink {
 }
 
 /// Native Cordis event-plane adapter for `settings/document-updated`.
+///
+/// The Remote forwarder resolves every forwarded event as its positional
+/// argument list, so the plane event carries `[namespace, revision]` and never
+/// the service-facing [`SettingsDocumentUpdated`] struct: resolving one name
+/// with two input types panics the shared event plane.
 pub struct CordisSettingsEventSink {
-    event: Arc<Event<SettingsDocumentUpdated>>,
+    event: Arc<Event<Vec<Value>>>,
 }
 
 impl CordisSettingsEventSink {
     pub fn new(plane: &EventPlane) -> Self {
         Self {
-            event: plane.event::<SettingsDocumentUpdated>(SETTINGS_DOCUMENT_UPDATED_EVENT),
+            event: plane.event::<Vec<Value>>(SETTINGS_DOCUMENT_UPDATED_EVENT),
         }
     }
 
-    pub fn event(&self) -> Arc<Event<SettingsDocumentUpdated>> {
+    pub fn event(&self) -> Arc<Event<Vec<Value>>> {
         self.event.clone()
     }
 }
 
 impl SettingsEventSink for CordisSettingsEventSink {
     fn document_updated(&self, event: &SettingsDocumentUpdated) -> Result<(), String> {
-        self.event.emit(event).map_err(|error| error.to_string())
+        self.event
+            .emit(&vec![json!(event.ns), json!(event.revision)])
+            .map_err(|error| error.to_string())
     }
 }
 
@@ -1200,12 +1270,24 @@ pub struct SettingsNamespaceView {
     pub revision: u64,
 }
 
+/// One namespace's revision fence.
+///
+/// The fence advances only when the stored settings document visible to this
+/// namespace changes: its volatile schema or its raw profile layer. It stays
+/// put while the owning entry is replaced or remounted with the same stored
+/// document, because no `settings/mutate` a client made can be stale then —
+/// the profile watcher replaces live entries after any profile write, and a
+/// fence that moved there would refuse that same writer's next edit.
 #[derive(Debug, Clone)]
 struct RevisionState {
+    /// Fingerprint of the stored document last reported; retained across a
+    /// disappearance so returning to the same document does not re-fence.
     raw: Option<String>,
     revision: u64,
     ns: String,
     auto_generate: bool,
+    /// The entry is no longer part of the active composition.
+    gone: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -1541,7 +1623,6 @@ impl SettingsForms {
                 active.insert(row.entry.id.clone());
                 let schema_json = schema.schema_json();
                 let raw_fingerprint = serde_json::to_string(&Value::Array(vec![
-                    json!(runtime_entry.uid),
                     schema_json,
                     Value::Object(runtime_entry.raw_config.clone()),
                 ]))
@@ -1568,15 +1649,14 @@ impl SettingsForms {
                         revision,
                         ns: row.entry.id.clone(),
                         auto_generate,
+                        gone: false,
                     },
                 );
-                if previous
-                    .as_ref()
-                    .is_none_or(|previous| previous.raw.as_deref() != Some(&raw_fingerprint))
-                    || previous
-                        .as_ref()
-                        .is_some_and(|previous| previous.auto_generate != auto_generate)
-                {
+                if previous.as_ref().is_none_or(|previous| {
+                    previous.raw.as_deref() != Some(&raw_fingerprint)
+                        || previous.auto_generate != auto_generate
+                        || previous.gone
+                }) {
                     emissions.push(SettingsDocumentUpdated {
                         ns: row.entry.id.clone(),
                         revision,
@@ -1619,23 +1699,23 @@ impl SettingsForms {
 
             let disappeared: Vec<(String, RevisionState)> = revisions
                 .iter()
-                .filter(|(id, previous)| !active.contains(*id) && previous.raw.is_some())
+                .filter(|(id, previous)| !active.contains(*id) && !previous.gone)
                 .map(|(id, previous)| (id.clone(), previous.clone()))
                 .collect();
             for (id, previous) in disappeared {
-                let revision = previous.revision + 1;
                 revisions.insert(
                     id,
                     RevisionState {
-                        raw: None,
-                        revision,
+                        raw: previous.raw.clone(),
+                        revision: previous.revision,
                         ns: previous.ns.clone(),
                         auto_generate: previous.auto_generate,
+                        gone: true,
                     },
                 );
                 emissions.push(SettingsDocumentUpdated {
                     ns: previous.ns,
-                    revision,
+                    revision: previous.revision,
                 });
             }
         }
@@ -2396,6 +2476,33 @@ mod tests {
         )
     }
 
+    #[test]
+    fn a_configuration_gets_the_defaults_of_every_depth() {
+        let schema: SchemaNode = serde_json::from_value(json!({"type": "object", "dict": {
+            "limit": {"type": "number", "meta": {"default": 3}},
+            "endpoint": {"type": "string"},
+            "models": {"type": "array", "inner": {"type": "object", "dict": {
+                "id": {"type": "string", "meta": {"required": true}},
+                "input": {"type": "array", "meta": {"default": ["text"]}, "inner": {"type": "string"}},
+            }}},
+            "hosts": {"type": "dict", "meta": {"default": {}}, "inner": {"type": "object", "dict": {
+                "retries": {"type": "number", "meta": {"default": 2}},
+            }}},
+        }}))
+        .unwrap();
+        let resolve = |config: Value| {
+            SettingsSchema::Serialized(schema.clone()).resolve_config(config.as_object().unwrap())
+        };
+        assert_eq!(resolve(json!({})).unwrap(), json!({"limit": 3, "hosts": {}}));
+        assert_eq!(
+            resolve(json!({"limit": 5, "models": [{"id": "a"}], "hosts": {"one": {}}})).unwrap(),
+            json!({"limit": 5, "models": [{"id": "a", "input": ["text"]}], "hosts": {"one": {"retries": 2}}})
+        );
+        assert!(resolve(json!({"models": [{}]})).is_err());
+        let broken = json!({"models": [{}]}).as_object().unwrap().clone();
+        assert_eq!(schema.with_defaults(broken.clone()), broken);
+    }
+
     #[tokio::test]
     async fn service_update_mutate_replace_and_conflict_use_editor_boundary() {
         let (service, editor, _catalog, _logger, _entry) = service_fixture();
@@ -2862,6 +2969,9 @@ mod tests {
         service
             .describe(SettingsDescribeOptions::default())
             .unwrap();
+        // Leaving the composition announces the namespace once and leaves the
+        // fence where the stored document left it: the disappearance itself
+        // changed no stored settings.
         assert_eq!(
             events.events.lock().unwrap().as_slice(),
             &[
@@ -2875,7 +2985,7 @@ mod tests {
                 },
                 SettingsDocumentUpdated {
                     ns: "first".into(),
-                    revision: 2
+                    revision: 1
                 }
             ]
         );
@@ -2883,32 +2993,24 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn replacing_schema_identity_revisions_even_when_shape_is_equal() {
-        fn native_schema() -> Schema {
-            let mut dict = BTreeMap::new();
-            dict.insert("count".into(), Schema::number().volatile());
-            Schema::object(dict)
-        }
+    async fn a_live_entry_replaced_with_the_same_document_keeps_its_fence() {
+        let (service, _editor, catalog, _logger, entry) = service_fixture();
+        let opened = service
+            .describe(SettingsDescribeOptions::default())
+            .unwrap()
+            .remove(0)
+            .revision;
+        assert_eq!(opened, 0);
 
-        let (service, _editor, catalog, _logger, entry) = service_fixture_with_schema(
-            SettingsSchema::Native(native_schema()),
-            json!({"count":2}),
-            json!({"count":2}),
-        );
-        assert_eq!(
-            service
-                .describe(SettingsDescribeOptions::default())
-                .unwrap()[0]
-                .revision,
-            0
-        );
+        // The profile watcher replaces the running entry after a profile write:
+        // a new fiber identity, the same stored document.
         catalog.upsert(
             &entry,
             SettingsRuntimeEntry::active(
-                7,
-                SettingsSchema::Native(native_schema()),
-                map_config(json!({"count":2})),
-                json!({"count":2}).into(),
+                7_000,
+                SettingsSchema::Serialized(schema()),
+                map_config(json!({"model":"custom","staticField":"keep","apiKey":"private"})),
+                json!({"model":"custom"}).into(),
                 PresentationOwner::new("first-owner"),
             ),
         );
@@ -2917,13 +3019,90 @@ mod tests {
                 .describe(SettingsDescribeOptions::default())
                 .unwrap()[0]
                 .revision,
-            1
+            opened,
+            "a replacement that stores no change must not move the fence"
+        );
+
+        // The card's own next edit is fenced at the revision it holds, so it lands.
+        service
+            .update("first", map_config(json!({"model":"next"})), Some(opened))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_dropped_entry_returns_to_the_same_fence() {
+        let (service, _editor, catalog, _logger, entry) = service_fixture();
+        service
+            .describe(SettingsDescribeOptions::default())
+            .unwrap();
+        // A live replace empties the entry table for a moment.
+        catalog.remove(&entry);
+        assert!(
+            service
+                .describe(SettingsDescribeOptions::default())
+                .unwrap()
+                .is_empty()
+        );
+        catalog.upsert(
+            &entry,
+            SettingsRuntimeEntry::active(
+                7,
+                SettingsSchema::Serialized(schema()),
+                map_config(json!({"model":"custom","staticField":"keep","apiKey":"private"})),
+                json!({"model":"custom"}).into(),
+                PresentationOwner::new("first-owner"),
+            ),
+        );
+        assert_eq!(
+            service
+                .describe(SettingsDescribeOptions::default())
+                .unwrap()[0]
+                .revision,
+            0,
+            "a gap in the live entry table is not a stored settings change"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_stored_change_from_another_writer_still_conflicts() {
+        let (service, editor, _catalog, _logger, _entry) = service_fixture();
+        let opened = service
+            .describe(SettingsDescribeOptions::default())
+            .unwrap()[0]
+            .revision;
+        // Another writer — a worker plugin through the legacy editor, or a
+        // hand edit picked up by the profile reload — stores a change.
+        editor
+            .current
+            .lock()
+            .unwrap()
+            .insert("first".into(), map_config(json!({"model":"theirs"})));
+        let moved = service
+            .describe(SettingsDescribeOptions::default())
+            .unwrap()[0]
+            .revision;
+        assert_eq!(moved, opened + 1);
+        let error = service
+            .update("first", map_config(json!({"model":"mine"})), Some(opened))
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.message(),
+            SettingsError::Conflict(SettingsConflictError {
+                ns: "first".into(),
+                expected: opened,
+                actual: moved,
+            })
+            .message()
         );
     }
 
     struct DocumentObserver {
         plane: Arc<EventPlane>,
-        seen: Arc<StdMutex<Vec<SettingsDocumentUpdated>>>,
+        // Typed exactly as the Remote forwarder resolves forwarded events, so a
+        // payload-type mismatch with the sink panics here instead of at app boot.
+        seen: Arc<StdMutex<Vec<Vec<Value>>>>,
     }
 
     #[async_trait]
@@ -2935,9 +3114,9 @@ mod tests {
         async fn apply(&self, ctx: &CordisContext) -> dsh_prelude::anyhow::Result<()> {
             let seen = self.seen.clone();
             self.plane
-                .event::<SettingsDocumentUpdated>(SETTINGS_DOCUMENT_UPDATED_EVENT)
-                .on(ctx, false, move |event: &SettingsDocumentUpdated| {
-                    seen.lock().unwrap().push(event.clone());
+                .event::<Vec<Value>>(SETTINGS_DOCUMENT_UPDATED_EVENT)
+                .on(ctx, false, move |args: &Vec<Value>| {
+                    seen.lock().unwrap().push(args.clone());
                     Ok(())
                 })?;
             Ok(())
@@ -2945,11 +3124,12 @@ mod tests {
     }
 
     async fn wait_until(mut ready: impl FnMut() -> bool) {
-        for _ in 0..50 {
+        // Files are read and renamed on other threads, which take their time.
+        for _ in 0..2000 {
             if ready() {
                 return;
             }
-            dsh_prelude::tokio::task::yield_now().await;
+            dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(5)).await;
         }
         panic!("condition was not reached")
     }
@@ -2990,7 +3170,10 @@ mod tests {
             .emit(&())
             .unwrap();
         wait_until(|| !seen.lock().unwrap().is_empty()).await;
-        assert_eq!(seen.lock().unwrap()[0].ns, "first");
+        let first = seen.lock().unwrap()[0].clone();
+        assert_eq!(first.len(), 2, "settings/document-updated carries [ns, revision]");
+        assert_eq!(first[0], Value::from("first"));
+        assert!(first[1].is_u64(), "revision is a JSON number");
 
         runtime.shutdown().await;
         let count = seen.lock().unwrap().len();

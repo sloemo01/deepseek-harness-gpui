@@ -24,8 +24,8 @@ use dsh_core::ids::SessionId as CoreSessionId;
 use dsh_core_agent::units::u031b::AgentRuntimeStatus;
 use dsh_core_agent::{Agent, UserMessage};
 use dsh_schedule_schedule::units::u024b::{
-    DomainScheduleStore, ScheduleAgent, ScheduleCancellation, ScheduleHostFacade, ScheduleMessage,
-    ScheduleRuntimeError, ScheduleService, ScheduleServiceError, ScheduleStore,
+    DomainScheduleStore, MemoryScheduleStore, ScheduleAgent, ScheduleCancellation,
+    ScheduleHostFacade, ScheduleMessage, ScheduleRuntimeError, ScheduleService, ScheduleServiceError, ScheduleStore,
     schedule_domain_spec,
 };
 use dsh_schedule_schedule::units::u024c::types::{
@@ -45,6 +45,11 @@ use dsh_workspace_workspace::units::u036b::{
 };
 
 use crate::backend::WebHostEventBus;
+
+mod plugin_host;
+
+pub use plugin_host::ScheduleRow;
+pub(crate) use plugin_host::TaskAlarm;
 
 fn failure(code: &str, message: impl Into<String>) -> RemoteFailure {
     RemoteFailure::new(code, message.into())
@@ -208,6 +213,8 @@ pub(crate) struct WebScheduleHostFacade {
     stored_delegation_depths: HashMap<String, u32>,
     titles: Arc<SessionTitleService>,
     event_bus: SyncMutex<Option<Arc<WebHostEventBus>>>,
+    /// The plugin host's scheduler over the same tasks, if there is one.
+    row: Option<ScheduleRow>,
 }
 
 impl WebScheduleHostFacade {
@@ -219,6 +226,7 @@ impl WebScheduleHostFacade {
         catalog: Arc<MemorySessionCatalog>,
         stored_headers: &[dsh_workspace_workspace::units::u036b::SessionHeader],
         titles: Arc<SessionTitleService>,
+        row: Option<ScheduleRow>,
     ) -> Self {
         Self {
             agent_host,
@@ -237,6 +245,7 @@ impl WebScheduleHostFacade {
                 .collect(),
             titles,
             event_bus: SyncMutex::new(None),
+            row,
         }
     }
 
@@ -402,16 +411,26 @@ impl ScheduleHostFacade for WebScheduleHostFacade {
         }
     }
 
+    fn owns_tasks(&self) -> bool {
+        self.row.as_ref().is_none_or(|row| !row.owns_tasks())
+    }
+
     fn warn(&self, message: &str) {
         tracing::warn!("{message}");
     }
 }
 
+/// The file both schedulers store the tasks in.
+pub(crate) fn tasks_file(state_root: &Path) -> std::path::PathBuf {
+    state_root.join("storages/schedule.json")
+}
+
 /// Open the oracle-compatible whole-unit JSON schedule domain under the web
-/// backend state root and compose the management service over it.
+/// backend state root and compose the management service over it. The tasks of
+/// another scheduler are not read: the service then stays empty.
 pub(crate) async fn open_schedule_service(
     state_root: &Path,
-    host: Arc<WebScheduleHostFacade>,
+    host: Arc<dyn ScheduleHostFacade>,
 ) -> Result<(Arc<ScheduleService>, BackendRegistration), String> {
     let storage = Storage::default();
     let backend_registration = storage
@@ -430,12 +449,15 @@ pub(crate) async fn open_schedule_service(
             routes: HashMap::new(),
         },
     );
-    let domain = facility
-        .open(schedule_domain_spec())
-        .await
-        .map_err(|error| error.to_string())?;
-    let store: Arc<dyn ScheduleStore> =
-        Arc::new(DomainScheduleStore::open(domain).map_err(|error| error.to_string())?);
+    let store: Arc<dyn ScheduleStore> = if host.owns_tasks() {
+        let domain = facility
+            .open(schedule_domain_spec())
+            .await
+            .map_err(|error| error.to_string())?;
+        Arc::new(DomainScheduleStore::open(domain).map_err(|error| error.to_string())?)
+    } else {
+        Arc::new(MemoryScheduleStore::default())
+    };
     let service = ScheduleService::open(
         store,
         host,
@@ -547,7 +569,6 @@ fn encode(value: impl serde::Serialize) -> Result<Value, RemoteFailure> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dsh_schedule_schedule::units::u024b::MemoryScheduleStore;
     use dsh_schedule_schedule::units::u024c::types::{
         AtInput, ScheduleTargetRequest, ScheduleTiming,
     };
@@ -577,8 +598,8 @@ mod tests {
             0
         }
 
-        fn stored_delegation_depth(&self, _session_id: &str) -> Result<Option<u32>, String> {
-            Ok(None)
+        fn stored_delegation_depth(&self, session_id: &str) -> Result<Option<u32>, String> {
+            Ok(matches!(session_id, "gone" | "kept").then_some(0))
         }
 
         fn can_create_sessions(&self) -> bool {
@@ -702,6 +723,23 @@ mod tests {
         assert_eq!(deleted["deleted"], json!(true));
         assert!(endpoints.catalog().unwrap().as_array().unwrap().is_empty());
         service.close().await.expect("close schedule service");
+    }
+
+    #[tokio::test]
+    async fn purging_a_session_removes_only_the_tasks_that_deliver_to_it() {
+        let (endpoints, service) = endpoints().await;
+        for session in ["gone", "kept"] {
+            let mut request = create_request();
+            request.target = Some(ScheduleTargetRequest::Session {
+                session_id: session.into(),
+            });
+            endpoints.create(request, uncancelled()).await.unwrap();
+        }
+        endpoints.create(create_request(), uncancelled()).await.unwrap();
+        assert_eq!(service.purge_session_tasks("gone").await.unwrap(), 1);
+        assert_eq!(service.purge_session_tasks("gone").await.unwrap(), 0);
+        let listed = endpoints.list(ScheduleListRequest::default()).await.unwrap();
+        assert_eq!(listed["total"], json!(2));
     }
 
     #[tokio::test]

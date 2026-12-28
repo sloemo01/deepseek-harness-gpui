@@ -1,4 +1,4 @@
-use std::time::{Duration, Instant};
+use web_time::{Duration, Instant};
 
 use dsh_ui_prelude::gpui::{
     self, App, BoxShadow, Context, IntoElement, ParentElement, Render, Styled, Task, Window, point,

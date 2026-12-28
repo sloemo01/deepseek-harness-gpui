@@ -722,7 +722,7 @@ mod tests {
             kind: kind.to_owned(),
             seq: SessionSeq::try_from(seq).unwrap(),
             time: seq as i64,
-            data,
+            data: data.into(),
             ignorable: None,
             surface_op: None,
             source_event_seqs: None,

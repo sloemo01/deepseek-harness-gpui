@@ -32,7 +32,8 @@ pub fn anthropic_tool_update_placeholder() -> ToolSchema {
         parameters: serde_json::Map::from_iter([
             ("type".into(), serde_json::Value::String("object".into())),
             ("properties".into(), serde_json::json!({})),
-        ]),
+        ])
+        .into(),
         defer_loading: None,
     }
 }
@@ -248,40 +249,12 @@ fn headers_set(headers: &mut BTreeMap<String, String>, name: &str, value: &str) 
     headers.insert(lowercase, value.to_owned());
 }
 
-fn valid_product_token(value: &str) -> bool {
-    fn token(part: &str) -> bool {
-        !part.is_empty()
-            && part.chars().all(|ch| {
-                ch.is_ascii_alphanumeric()
-                    || matches!(
-                        ch,
-                        '!' | '#'
-                            | '$'
-                            | '%'
-                            | '&'
-                            | '\''
-                            | '*'
-                            | '+'
-                            | '-'
-                            | '.'
-                            | '^'
-                            | '_'
-                            | '`'
-                            | '|'
-                            | '~'
-                    )
-            })
-    }
-    let parts = value.split('/').collect::<Vec<_>>();
-    (parts.len() == 1 || parts.len() == 2) && parts.iter().all(|part| token(part))
-}
-
 /// Harness attribution exactly as the TypeScript adapter enforces after contributors.
 pub fn attribution_user_agent() -> Result<String, LlmError> {
-    let base = "deepseek-harness/0.2.3-alpha.2 (+https://github.com/deepseek-ai/deepseek-harness)";
-    match std::env::var("DSH_USER_AGENT_SUFFIX") {
+    use dsh_llm_llm::units::u085a::attribution::{self, AttributionIdentity};
+    let suffix = match std::env::var("DSH_USER_AGENT_SUFFIX") {
         Ok(suffix) if !suffix.is_empty() => {
-            if !valid_product_token(&suffix) {
+            if !attribution::valid_product_suffix(&suffix) {
                 return Err(LlmError::new(
                     format!(
                         "DSH_USER_AGENT_SUFFIX must be an RFC 9110 product token; got {}",
@@ -291,10 +264,20 @@ pub fn attribution_user_agent() -> Result<String, LlmError> {
                     "REQUEST_HEADERS",
                 ));
             }
-            Ok(format!("{base} {suffix}"))
+            Some(suffix)
         }
-        _ => Ok(base.to_owned()),
+        _ => None,
+    };
+    Ok(attribution::attribution_user_agent(&AttributionIdentity::harness(suffix)))
+}
+
+/// A request's own copy of its profile's headers.
+fn configured_headers(configured: Option<&BTreeMap<String, String>>) -> BTreeMap<String, String> {
+    let mut headers = BTreeMap::new();
+    for (name, value) in configured.into_iter().flatten() {
+        headers_set(&mut headers, name, value);
     }
+    headers
 }
 
 /// Prepare request-owned headers without allowing contributors to replace attribution.
@@ -310,10 +293,7 @@ where
     ) -> Result<BTreeMap<String, String>, (HeaderErrorKind, String)>,
 {
     let run = || -> Result<BTreeMap<String, String>, (HeaderErrorKind, String)> {
-        let mut initial = BTreeMap::new();
-        for (name, value) in configured.into_iter().flatten() {
-            headers_set(&mut initial, name, value);
-        }
+        let initial = configured_headers(configured);
         let prepared = match prepare {
             Some(prepare) => prepare(context, initial)?,
             None => initial,
@@ -378,10 +358,9 @@ pub type ThinkingOmittedFn = dyn Fn(ThinkingOmittedDetail) + Send + Sync;
 
 pub type ProfilesSnapshot = Arc<IndexMap<String, ResolvedPiAiProviderProfile>>;
 pub type ProfilesFn = dyn Fn() -> ProfilesSnapshot + Send + Sync;
-pub type PrepareHeadersFn = dyn Fn(
-        &PiAiRequestHeaderContext,
-        BTreeMap<String, String>,
-    ) -> Result<BTreeMap<String, String>, (HeaderErrorKind, String)>
+/// What a contributor made of the headers, or why it failed.
+pub type PreparedHeaders = Result<BTreeMap<String, String>, (HeaderErrorKind, String)>;
+pub type PrepareHeadersFn = dyn Fn(PiAiRequestHeaderContext, BTreeMap<String, String>) -> futures::future::BoxFuture<'static, PreparedHeaders>
     + Send
     + Sync;
 pub type ResolveApiKeyFn = dyn for<'a> Fn(
@@ -398,7 +377,7 @@ pub struct PiAiAdapterOptions {
     pub profiles: Box<ProfilesFn>,
     pub resolve_api_key: Box<ResolveApiKeyFn>,
     pub runtime: Arc<dyn PiAiRuntime>,
-    /// Synchronously prepare request headers before SDK dispatch; attribution is enforced afterward.
+    /// Prepare request headers before SDK dispatch; attribution is enforced afterward.
     pub prepare_headers: Option<Box<PrepareHeadersFn>>,
     /// Resolve the optional durable attachment service at request time.
     pub resolve_attachments: Option<Box<ResolveAttachmentsFn>>,
@@ -667,15 +646,14 @@ impl LlmAdapter for PiAiAdapter {
             session_id: request.session_id.clone(),
             purpose: request.purpose.clone(),
         };
-        let prepare_headers = self.config.prepare_headers.as_deref();
+        let prepared = match self.config.prepare_headers.as_deref() {
+            Some(prepare) => prepare(header_context.clone(), configured_headers(Some(&profile.headers))).await,
+            None => Ok(configured_headers(Some(&profile.headers))),
+        };
         stream_options.headers = Some(request_headers(
-            Some(&profile.headers),
+            None,
             &header_context,
-            prepare_headers.map(|prepare| {
-                move |context: &PiAiRequestHeaderContext, headers: BTreeMap<String, String>| {
-                    prepare(context, headers)
-                }
-            }),
+            Some(|_: &PiAiRequestHeaderContext, _: BTreeMap<String, String>| prepared),
         )?);
         let provider = request.provider.clone();
         let model_id = request.model.clone();
@@ -940,6 +918,7 @@ mod tests {
             width: 10,
             height: 10,
             name: None,
+            coordinate_space: None,
             original_dimensions: None,
         };
         options.messages = vec![dsh_llm_llm::units::u085a::RequestMessage::UserInput(
@@ -990,6 +969,8 @@ mod tests {
         )
         .unwrap();
         assert_eq!(headers.get("x-test").map(String::as_str), Some("one"));
-        assert_ne!(headers.get("user-agent").map(String::as_str), Some("evil"));
+        let agent = &headers["user-agent"];
+        assert_eq!(agent.split_whitespace().next(), Some("deepseek-harness/0.3.0-rc.4"));
+        assert_eq!(agent, &dsh_llm_llm::units::u085a::harness_user_agent());
     }
 }

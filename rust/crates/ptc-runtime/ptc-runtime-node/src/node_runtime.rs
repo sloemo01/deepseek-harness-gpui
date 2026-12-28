@@ -13,7 +13,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use dsh_ptc_runtime_ptc_runtime::units::u107b::{
-    PtcAbortSignal, PtcBindingFunction, PtcOutput, PtcProgramFormat, PtcRunFailure,
+    ImageAttachmentRef, PtcAbortSignal, PtcBindingFunction, PtcBindingValue, PtcOutput,
+    PtcProgramFormat, PtcRunFailure,
     PtcRunFailureKind, PtcRunRequest, PtcRunResult, PtcRunSandbox, PtcRunSpec, PtcRuntime,
     PtcRuntimeError, PtcRuntimeErrorCode, PtcRuntimeTimeout, PtcTimeoutMs, SandboxEnforcement,
     SandboxExecutionPolicy, SandboxMode,
@@ -106,6 +107,62 @@ fn enforcement(value: sandbox::Enforcement) -> SandboxEnforcement {
     match value {
         sandbox::Enforcement::Full => SandboxEnforcement::Full,
         sandbox::Enforcement::Partial => SandboxEnforcement::Partial,
+    }
+}
+
+/// Images handed to one program. The worker names an image by its index here.
+type ProgramImages = Arc<std::sync::Mutex<Vec<ImageAttachmentRef>>>;
+
+/// The JSON sent to the worker for `value`, with null in place of each image.
+///
+/// JSON cannot carry an image, so `placed` receives one entry per image: where
+/// it belongs in the value (`at`), its id, and the fields a program may read.
+fn wire_value(
+    value: &PtcBindingValue,
+    at: &mut Vec<Value>,
+    images: &ProgramImages,
+    placed: &mut Vec<Value>,
+) -> Value {
+    match value {
+        PtcBindingValue::Null => Value::Null,
+        PtcBindingValue::Bool(value) => Value::Bool(*value),
+        PtcBindingValue::Number(value) => Value::Number(value.clone()),
+        PtcBindingValue::String(value) => Value::String(value.clone()),
+        PtcBindingValue::Array(values) => {
+            let mut array = Vec::new();
+            for (index, value) in values.iter().enumerate() {
+                at.push(json!(index));
+                array.push(wire_value(value, at, images, placed));
+                at.pop();
+            }
+            Value::Array(array)
+        }
+        PtcBindingValue::Object(values) => {
+            let mut object = serde_json::Map::new();
+            for (key, value) in values {
+                at.push(json!(key));
+                object.insert(key.clone(), wire_value(value, at, images, placed));
+                at.pop();
+            }
+            Value::Object(object)
+        }
+        PtcBindingValue::Image(image) => {
+            let attachment = image.attachment();
+            let id = {
+                let mut images = images.lock().expect("program images poisoned");
+                images.push(attachment.clone());
+                images.len() - 1
+            };
+            placed.push(json!({
+                "at": at,
+                "id": id,
+                "attachmentId": attachment.attachment_id,
+                "path": image.path(),
+                "width": attachment.width,
+                "height": attachment.height,
+            }));
+            Value::Null
+        }
     }
 }
 
@@ -228,6 +285,9 @@ impl PtcRuntime for NodePtcRuntime {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
+        // Its own group, so what the program starts ends with it.
+        #[cfg(unix)]
+        command.process_group(0);
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => {
@@ -240,6 +300,7 @@ impl PtcRuntime for NodePtcRuntime {
                 ));
             }
         };
+        let _group = ProgramGroup(child.id());
         let mut stdin = child.stdin.take().expect("stdin is piped");
         let stdout = child.stdout.take().expect("stdout is piped");
         let mut stderr = child.stderr.take().expect("stderr is piped");
@@ -282,7 +343,9 @@ impl PtcRuntime for NodePtcRuntime {
             .iter()
             .flat_map(|namespace| namespace.functions.iter().cloned())
             .collect();
-        let run_line = json!({"t":"run","code":spec.program,"tools":tool_names,"cwd":spec.cwd});
+        let run_line = dsh_prelude::node_line(
+            json!({"t":"run","code":spec.program,"tools":tool_names,"cwd":spec.cwd}).to_string(),
+        );
         if stdin.write_all(format!("{run_line}\n").as_bytes()).await.is_err() {
             return Ok(self.fail(
                 PtcRunFailureKind::WorkerExit,
@@ -309,13 +372,24 @@ impl PtcRuntime for NodePtcRuntime {
         };
         tokio::pin!(aborted);
 
+        let images = ProgramImages::default();
         let mut output: Vec<PtcOutput> = Vec::new();
         let mut captured = 0usize;
         let mut truncated = false;
         let mut done: Option<Value> = None;
         let mut failure: Option<PtcRunFailure> = None;
-        let (answers, mut answered) = mpsc::unbounded_channel::<String>();
-        let mut outstanding = 0usize;
+        // Written apart from the loop below: a program that is busy does not
+        // read, and the timeout and Stop must still be seen meanwhile.
+        let (answers, mut answered) = mpsc::unbounded_channel::<Option<String>>();
+        tokio::spawn(async move {
+            while let Some(answer) = answered.recv().await {
+                let stop = answer.is_none();
+                let line = dsh_prelude::node_line(answer.unwrap_or_else(|| "{\"t\":\"stop\"}\n".into()));
+                if stdin.write_all(line.as_bytes()).await.is_err() || stop {
+                    return;
+                }
+            }
+        });
         let mut stop_kind: Option<(PtcRunFailureKind, String)> = None;
         let mut closed = false;
         while done.is_none() && failure.is_none() && stop_kind.is_none() && !closed {
@@ -327,12 +401,6 @@ impl PtcRuntime for NodePtcRuntime {
                 }
                 () = &mut deadline => {
                     stop_kind = Some((PtcRunFailureKind::Timeout, format!("program timed out after {} ms", spec.timeout_ms.unwrap_or_default())));
-                }
-                Some(answer) = answered.recv() => {
-                    outstanding = outstanding.saturating_sub(1);
-                    if stdin.write_all(answer.as_bytes()).await.is_err() {
-                        closed = true;
-                    }
                 }
                 event = inbox.recv() => {
                     let Some(Event::Line(line)) = event else { closed = true; continue };
@@ -357,27 +425,45 @@ impl PtcRuntime for NodePtcRuntime {
                                 output.push(PtcOutput::Text { text: text.to_owned() });
                             }
                         }
+                        Some("image") => {
+                            let id = message.get("id").and_then(Value::as_u64).and_then(|id| usize::try_from(id).ok());
+                            let attachment = id.and_then(|id| images.lock().expect("program images poisoned").get(id).cloned());
+                            let Some(attachment) = attachment else {
+                                stop_kind = Some((PtcRunFailureKind::Protocol, "invalid program image".into()));
+                                continue;
+                            };
+                            // The output holds a reference, not the picture's bytes.
+                            let size = json!(attachment).to_string().len();
+                            if size > self.config.max_output_bytes.saturating_sub(captured) {
+                                captured = self.config.max_output_bytes;
+                                truncated = true;
+                            } else {
+                                captured += size;
+                                output.push(PtcOutput::Image { attachment });
+                            }
+                        }
                         Some("call") => {
                             let id = message.get("id").cloned().unwrap_or(Value::Null);
                             let name = message.get("name").and_then(Value::as_str).unwrap_or_default().to_owned();
                             let args = message.get("args").cloned().unwrap_or(Value::Null);
                             let Some((_, function)) = functions.iter().find(|(key, _)| *key == name) else {
-                                let _ = answers.send(format!("{}\n", json!({"t":"result","id":id,"ok":false,"message":format!("unknown tool {name}")})));
+                                let _ = answers.send(Some(format!("{}\n", json!({"t":"result","id":id,"ok":false,"message":format!("unknown tool {name}")}))));
                                 continue;
                             };
-                            outstanding += 1;
                             let function = function.clone();
                             let answers = answers.clone();
+                            let images = images.clone();
                             tokio::spawn(async move {
                                 let reply = match function.call(args).await {
                                     Ok(outcome) => {
                                         let text = outcome.inspection_text().map(str::to_owned);
-                                        let value = outcome.program_value().to_json_value().unwrap_or(Value::Null);
-                                        json!({"t":"result","id":id,"ok":true,"value":value,"text":text})
+                                        let mut placed = Vec::new();
+                                        let value = wire_value(&outcome.program_value(), &mut Vec::new(), &images, &mut placed);
+                                        json!({"t":"result","id":id,"ok":true,"value":value,"text":text,"images":placed})
                                     }
                                     Err(message) => json!({"t":"result","id":id,"ok":false,"message":message}),
                                 };
-                                let _ = answers.send(format!("{reply}\n"));
+                                let _ = answers.send(Some(format!("{reply}\n")));
                             });
                         }
                         Some("done") => done = Some(message.get("value").cloned().unwrap_or(Value::Null)),
@@ -390,9 +476,7 @@ impl PtcRuntime for NodePtcRuntime {
                 }
             }
         }
-        let _ = outstanding;
-        let _ = stdin.write_all(b"{\"t\":\"stop\"}\n").await;
-        drop(stdin);
+        let _ = answers.send(None);
         let status = tokio::time::timeout(Duration::from_millis(self.config.grace_ms), child.wait()).await;
         let exit_code = match status {
             Ok(Ok(status)) => status.code(),
@@ -444,6 +528,23 @@ pub fn standing_policy(mode: SandboxMode, workspace_root: &str) -> SandboxExecut
         workspace_root: workspace_root.to_owned(),
         additional_writable_roots: None,
         session_id: None,
+    }
+}
+
+/// The process group of one program. Dropping it, also when the run itself is
+/// dropped, ends every process the program left behind.
+struct ProgramGroup(Option<u32>);
+
+impl Drop for ProgramGroup {
+    fn drop(&mut self) {
+        #[cfg(unix)]
+        if let Some(group) = self
+            .0
+            .and_then(|id| rustix::process::Pid::from_raw(id as i32))
+        {
+            // Nothing is left of most groups by now.
+            let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
+        }
     }
 }
 

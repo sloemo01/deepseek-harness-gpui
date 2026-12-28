@@ -120,38 +120,98 @@ fn failure_as_llm(failure: &Failure) -> LlmFailure {
     }
 }
 
+/// Projection key of the durable retry-state unit, matching the oracle.
+pub const RETRY_PROJECTION_KEY: &str = "llmRetry";
+
+/// Persisted-cache invalidation version of [`RETRY_PROJECTION_KEY`].
+pub const RETRY_PROJECTION_STATE_VERSION: u64 = 1;
+
+/// One provider/policy retry budget's newest scheduled retry.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RetryStateEntry {
+    pub retry: u64,
+    pub retry_id: RetryId,
+}
+
+/// Durable retry state, keyed by [`retry_state_key`].
+///
+/// Empty after every step start and turn end: a retry budget is per attempt
+/// chain, so the oracle's projection resets there and keeps only the schedule
+/// recorded inside the current chain.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct LlmRetryProjectionState(pub std::collections::BTreeMap<String, RetryStateEntry>);
+
+impl LlmRetryProjectionState {
+    /// State for an empty log.
+    pub fn init() -> Self {
+        Self::default()
+    }
+
+    /// Record one `llm/retry` schedule, or reset on a chain boundary.
+    ///
+    /// A record that repeats the state already held returns the state
+    /// unchanged, so publication stays quiet across a replayed event.
+    pub fn apply(&self, kind: &str, data: &Value) -> Self {
+        if kind == "step/start" || kind == "turn/end" {
+            return Self::default();
+        }
+        if kind != "llm/retry" {
+            return self.clone();
+        }
+        let Some(provider) = data.get("provider").and_then(Value::as_str) else {
+            return self.clone();
+        };
+        let Some(policy_key) = data.get("policyKey").and_then(Value::as_str) else {
+            return self.clone();
+        };
+        let Some(retry) = data.get("retry").and_then(Value::as_u64) else {
+            return self.clone();
+        };
+        let Some(retry_id) = data.get("retryId").and_then(Value::as_str) else {
+            return self.clone();
+        };
+        let key = retry_state_key(provider, policy_key);
+        if let Some(entry) = self.0.get(&key)
+            && entry.retry == retry
+            && entry.retry_id == retry_id
+        {
+            return self.clone();
+        }
+        let mut next = self.clone();
+        next.0.insert(
+            key,
+            RetryStateEntry {
+                retry,
+                retry_id: retry_id.to_owned(),
+            },
+        );
+        next
+    }
+}
+
 #[derive(Default)]
 struct RetryScan {
     retry: u64,
     retry_id: Option<RetryId>,
 }
 
+/// Replay the durable projection over one agent's log and read its entry for
+/// this provider/policy pair. Sharing the fold keeps the executor's budget and
+/// the published `llmRetry` projection from ever disagreeing.
 fn scan_retry_state(agent: &Agent, provider: &str, policy_key: &str) -> RetryScan {
-    let key = retry_state_key(provider, policy_key);
-    let mut scan = RetryScan::default();
+    let mut state = LlmRetryProjectionState::init();
     for event in agent.events() {
-        if event.kind == "step/start" || event.kind == "turn/end" {
-            scan = RetryScan::default();
-            continue;
-        }
-        if event.kind != "llm/retry" {
-            continue;
-        }
-        let data = &event.data;
-        let event_key = retry_state_key(
-            data.get("provider").and_then(Value::as_str).unwrap_or(""),
-            data.get("policyKey").and_then(Value::as_str).unwrap_or(""),
-        );
-        if event_key != key {
-            continue;
-        }
-        scan.retry = data.get("retry").and_then(Value::as_u64).unwrap_or(0);
-        scan.retry_id = data
-            .get("retryId")
-            .and_then(Value::as_str)
-            .map(str::to_owned);
+        state = state.apply(&event.kind, &event.data);
     }
-    scan
+    match state.0.get(&retry_state_key(provider, policy_key)) {
+        Some(entry) => RetryScan {
+            retry: entry.retry,
+            retry_id: Some(entry.retry_id.clone()),
+        },
+        None => RetryScan::default(),
+    }
 }
 
 fn session_write_failure(error: impl std::fmt::Display) -> Failure {
@@ -372,6 +432,48 @@ mod tests {
             }),
             r#"["always",500,10000,0.1]"#
         );
+    }
+
+    #[test]
+    fn projection_keeps_the_newest_schedule_per_provider_and_policy() {
+        let mut state = LlmRetryProjectionState::init();
+        assert_eq!(state, LlmRetryProjectionState::default());
+        let first = serde_json::json!({
+            "retryId": "r1", "turn": 1, "step": 1, "provider": "mock",
+            "mode": "normal", "policyKey": r#"["normal",2,[],500,10000,0]"#,
+            "retry": 1, "maxRetries": 2, "delayMs": 500,
+            "failure": {"message": "busy", "code": "SERVER"},
+        });
+        state = state.apply("llm/retry", &first);
+        let key = retry_state_key("mock", r#"["normal",2,[],500,10000,0]"#);
+        assert_eq!(state.0[&key].retry, 1);
+        assert_eq!(state.0[&key].retry_id, "r1");
+
+        // A replayed identical record leaves the state value unchanged.
+        let replay = state.apply("llm/retry", &first);
+        assert_eq!(replay, state);
+
+        let second = serde_json::json!({
+            "retryId": "r1", "retry": 2, "provider": "mock",
+            "policyKey": r#"["normal",2,[],500,10000,0]"#,
+        });
+        state = state.apply("llm/retry", &second);
+        assert_eq!(state.0[&key].retry, 2);
+
+        // Another provider keeps its own budget.
+        let other = serde_json::json!({
+            "retryId": "r2", "retry": 1, "provider": "other",
+            "policyKey": r#"["always",1,2,0]"#,
+        });
+        state = state.apply("llm/retry", &other);
+        assert_eq!(state.0.len(), 2);
+
+        // Chain boundaries reset the whole budget set.
+        assert_eq!(state.apply("step/start", &Value::Null), LlmRetryProjectionState::default());
+        assert_eq!(state.apply("turn/end", &Value::Null), LlmRetryProjectionState::default());
+        // Unrelated events and malformed payloads keep the previous state.
+        assert_eq!(state.apply("assistant/message", &Value::Null), state);
+        assert_eq!(state.apply("llm/retry", &serde_json::json!({"retry": 3})), state);
     }
 
     #[test]

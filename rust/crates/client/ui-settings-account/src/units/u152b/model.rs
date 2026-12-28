@@ -340,6 +340,10 @@ pub enum Command {
     OpenSettings {
         account: bool,
     },
+    /// Open the shell in a browser.
+    OpenInBrowser,
+    /// Show how to sign a phone in.
+    UseOnPhone,
     Contact,
     SetLoginVisible(bool),
     SetModelOnboarding(bool),

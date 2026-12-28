@@ -191,6 +191,10 @@ pub struct SystemPromptNode {
     pub text: String,
     /// Whether this is an update rather than the initial prompt.
     pub update: bool,
+    /// Instructions in force per source after this node.
+    pub sections: Option<JsonValue>,
+    /// What an update did to each source it names.
+    pub message: Option<JsonValue>,
 }
 
 /// One prompt change a request header records.
@@ -204,6 +208,10 @@ pub struct RequestPromptChange {
     pub kind: RequestPromptChangeKind,
     /// The replaced prompt snapshot, as raw JSON.
     pub previous: Option<JsonValue>,
+    /// The history was rewritten, so the model read no update.
+    pub rebuilt: bool,
+    /// What an update did to each source it names.
+    pub message: Option<JsonValue>,
 }
 
 /// Prompt change kinds.

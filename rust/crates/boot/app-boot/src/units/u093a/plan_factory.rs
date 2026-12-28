@@ -1,9 +1,5 @@
 use std::sync::Arc;
 
-use dsh_api_gateway::units::u001::types::CancelToken;
-use dsh_api_remotes::units::u010b::events::{
-    AgentHandle, ForwardedWaterfallRequest, HostWaterfallError, WaterfallCall,
-};
 use dsh_cordis::{Context, EventPlane, Plugin, EVENT_PLANE_SERVICE_KEY};
 use dsh_core::ids::SessionId;
 use dsh_core_agent::{Agent, AgentLifecycleEdge, LiveAgentRegistry};
@@ -20,6 +16,7 @@ use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::{self, Value};
 use dsh_session_session_projection::integration::SessionProjectionRuntime;
 
+use super::user_questions::{Unanswered, ask};
 use super::{NativeFactory, Registry};
 
 const NAME: &str = "@deepseek-ai/dsh-plan-mode";
@@ -198,29 +195,191 @@ async fn dispatch_review(
     events: &EventPlane, agents: &LiveAgentRegistry, agent: &Arc<Agent>, exec: &ToolRunContext,
     request: plan::PlanReviewRequest,
 ) -> Result<plan::PlanReviewAnswers, plan::UserQuestionFailure> {
-    if agent.is_subagent() || agent.is_disposed()
-        || !agents.get(&agent.id()).is_some_and(|live| Arc::ptr_eq(&live, agent)) {
-        return Err(anyhow!("user questions require the exact live root agent").into());
-    }
     let Value::Object(fields) = serde_json::to_value(request).map_err(dsh_prelude::anyhow::Error::from)? else {
         unreachable!("plan review serializes to an object");
     };
-    let lifetime = super::agent_plane_bridge::ToolEventLifetime(CancelToken::new());
-    let subject = AgentHandle::new(agent.id().to_string(), lifetime.0.clone());
-    let call = WaterfallCall {
-        carrier_agent: Some(subject.clone()),
-        request: ForwardedWaterfallRequest { fields, agent: Some(subject), signal: None },
-    };
-    let waterfall = events.shared_waterfall::<WaterfallCall, Result<Option<Value>, HostWaterfallError>>("user-questions/request");
-    let signal = exec.signal();
-    let value = dsh_prelude::tokio::select! {
-        _ = signal.wait() => return Err(anyhow!("question was aborted").into()),
-        result = waterfall.dispatch(call, |_| Box::pin(async { Ok(None) })) => match result {
-            Ok(Some(value)) => value,
-            Ok(None) => return Err(anyhow!("no user-questions answerer accepted the request").into()),
-            Err(error) if error.code.as_deref() == Some("ASK_CANCELLED") => return Err(plan::UserQuestionFailure::Cancelled),
-            Err(error) => return Err(dsh_prelude::anyhow::Error::from(error).into()),
-        },
-    };
+    let value = ask(events, agents, agent, exec.signal(), fields).await.map_err(|unanswered| match unanswered {
+        Unanswered::NoUser => anyhow!("user questions require the exact live root agent").into(),
+        Unanswered::Aborted => anyhow!("question was aborted").into(),
+        Unanswered::NoAnswerer => anyhow!("no user-questions answerer accepted the request").into(),
+        Unanswered::Dismissed => plan::UserQuestionFailure::Cancelled,
+        Unanswered::Failed(error) => dsh_prelude::anyhow::Error::from(error).into(),
+    })?;
     Ok(serde_json::from_value(value).map_err(dsh_prelude::anyhow::Error::from)?)
+}
+
+const UNAVAILABLE: &str = "plan mode is unavailable for this Agent";
+
+/// The service of the Agent's preset, or the shared one. This is the same
+/// authority as the session controller's pre-step. A failed lookup or wrong
+/// service type is not permission to write through another one.
+pub(super) fn plan_service(
+    services: &dsh_cordis::WeakServices,
+    agent: &Agent,
+) -> Result<Arc<PlanModeService>, &'static str> {
+    let scoped = services
+        .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets")
+        .map(|registry| registry.service_for_scope(agent.scope_key().id(), SERVICE))
+        .transpose()
+        .map_err(|_| UNAVAILABLE)?
+        .flatten();
+    match scoped {
+        Some(owner) => owner.downcast::<PlanModeService>().map_err(|_| UNAVAILABLE),
+        None => services.get::<PlanModeService>(SERVICE).ok_or(UNAVAILABLE),
+    }
+}
+
+/// Resolve on each operation: a preset can be recomposed and an Agent can be
+/// replaced without changing its session id. Never retain either past the call.
+pub(super) struct PlanModeHandler(pub dsh_cordis::WeakServices);
+
+#[async_trait]
+impl dsh_cordis::js_bridge::JsHostServiceHandler for PlanModeHandler {
+    async fn call(&self, _: &str, _: Value) -> Result<Option<Value>, String> {
+        Ok(None)
+    }
+
+    fn call_sync(&self, service: &str, params: &Value) -> Option<Result<Value, String>> {
+        let method = service.strip_prefix("planMode/")?;
+        Some(self.answer(method, params).map_err(|message| {
+            serde_json::json!({
+                "code": plan::PlanModeErrorCode::StateUnavailable.as_str(),
+                "message": message,
+            })
+            .to_string()
+        }))
+    }
+}
+
+impl PlanModeHandler {
+    fn answer(&self, method: &str, params: &Value) -> Result<Value, &'static str> {
+        const STALE: &str = "plan mode requires the exact live Agent";
+        let selection = match method {
+            "get" => None,
+            "set" => Some(
+                params["active"]
+                    .as_bool()
+                    .ok_or("plan mode requires a boolean selection")?,
+            ),
+            _ => return Err("unknown plan mode operation"),
+        };
+        let id = params["agentId"].as_str().ok_or(STALE)?;
+        let scope = params["scopeKey"].as_str().ok_or(STALE)?;
+        let agents = self.0.get::<LiveAgentRegistry>("agents").ok_or(STALE)?;
+        let agent = agents
+            .get(&SessionId::from(id))
+            .filter(|agent| !agent.is_disposed() && agent.scope_key().id().to_string() == scope)
+            .ok_or(STALE)?;
+        let identity = agent.scope_key().id();
+        let presets = self
+            .0
+            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+        if let Some(expected) = params.get("presetScope") {
+            let expected = expected.as_u64().ok_or(UNAVAILABLE)?;
+            if presets
+                .as_ref()
+                .and_then(|registry| registry.generation_key_for_scope(identity))
+                != Some(expected)
+            {
+                return Err(UNAVAILABLE);
+            }
+        }
+        let service = plan_service(&self.0, &agent)?;
+        service.with_agent(&agent, |controller, session| {
+            if agent.is_disposed() || controller.is_disposed() {
+                return Err(UNAVAILABLE);
+            }
+            match selection {
+                None => controller
+                    .get(session)
+                    .map(|state| serde_json::json!(state)),
+                Some(active) => controller
+                    .set(session, active)
+                    .map(|result| serde_json::json!(result)),
+            }
+            .map_err(|_| UNAVAILABLE)
+        })
+    }
+}
+
+#[cfg(test)]
+mod plan_bridge_tests {
+    use super::*;
+    use dsh_cordis::js_bridge::JsHostServiceHandler;
+    use dsh_core::session_header::SessionHeader;
+    use dsh_core_agent::units::u031b::AgentOptions;
+    use dsh_core_session::units::u023a::LiveSession;
+    use dsh_prelude::serde_json::json;
+
+    struct Fixture(Arc<LiveAgentRegistry>, Arc<PlanModeService>);
+
+    #[async_trait]
+    impl Plugin for Fixture {
+        fn name(&self) -> &'static str {
+            "plan-fixture"
+        }
+        async fn apply(&self, ctx: &Context) -> Result<()> {
+            ctx.provide("agents", self.0.clone())?;
+            ctx.provide(SERVICE, self.1.clone())?;
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn plan_bridge_uses_live_controller_and_refuses_wrong_scope() {
+        let mut runtime = dsh_cordis::Runtime::new();
+        let handler = PlanModeHandler(runtime.weak_services());
+        let projections = SessionProjectionRuntime::new();
+        let service = Arc::new(
+            PlanModeService::new(
+                plan::PlanModeConfig {
+                    section: "Plan first".into(),
+                },
+                projections.clone(),
+            )
+            .unwrap(),
+        );
+        let id = SessionId::from("synthetic");
+        let session = LiveSession::new(SessionHeader::new(id.clone(), 0), vec![]).unwrap();
+        let _attached = projections.attach(&session);
+        let agent = Agent::compose(session, AgentOptions::default()).unwrap();
+        let agents = Arc::new(LiveAgentRegistry::default());
+        agents.register(agent.clone()).unwrap();
+        let target = json!({"agentId":"synthetic", "scopeKey":agent.scope_key().id().to_string()});
+        let read = || handler.call_sync("planMode/get", &target).unwrap();
+        assert!(read().is_err());
+        runtime
+            .mount(&Fixture(agents.clone(), service.clone()))
+            .await
+            .unwrap();
+        assert_eq!(read().unwrap(), json!({"active":false}));
+        assert!(handler.call_sync("elsewhere/get", &target).is_none());
+        let set = |selection: Value| {
+            let mut request = target.clone();
+            request["active"] = selection;
+            handler.call_sync("planMode/set", &request).unwrap()
+        };
+        for (field, value) in [("scopeKey", json!("stale")), ("presetScope", json!(27))] {
+            let mut request = target.clone();
+            request[field] = value;
+            request["active"] = json!(true);
+            assert!(
+                handler
+                    .call_sync("planMode/set", &request)
+                    .unwrap()
+                    .is_err()
+            );
+        }
+        assert!(set(json!("true")).is_err());
+        assert_eq!(set(json!(true)).unwrap(), "committed");
+        assert_eq!(set(json!(true)).unwrap(), "noop");
+        assert_eq!(read().unwrap(), json!({"active":true}));
+        agent.append_event("turn/start", json!({"turn":1})).unwrap();
+        assert_eq!(set(json!(false)).unwrap(), "queued");
+        assert_eq!(read().unwrap(), json!({"active":true,"pending":false}));
+        assert_eq!(set(json!(true)).unwrap(), "cancelled");
+        agents.dispose(&id);
+        assert!(read().is_err());
+        runtime.shutdown().await;
+    }
 }

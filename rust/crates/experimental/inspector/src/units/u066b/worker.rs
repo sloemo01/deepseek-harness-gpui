@@ -653,7 +653,7 @@ mod tests {
         let sent = transport.sent.lock().unwrap();
         assert_eq!(
             sent[0],
-            json!({ "id": 7, "error": { "code": -32000, "message": "boom" } })
+            json!({ "id": 7.0, "error": { "code": -32000, "message": "boom" } })
         );
     }
 
