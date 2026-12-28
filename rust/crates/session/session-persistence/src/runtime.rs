@@ -301,7 +301,7 @@ impl Attachment {
         };
         let id = self.session.id();
         let answer = match self.queue.send(item).await {
-            Ok(()) => wait.await.ok(),
+            Ok(()) => self.answer(wait).await,
             Err(_) => None,
         };
         match answer {
@@ -309,6 +309,17 @@ impl Attachment {
             // Another closer was first and got the answer.
             None if close && self.closed.load(Ordering::SeqCst) => Ok(Ok(())),
             None => Err(SessionPersistenceRuntimeError::WorkerClosed(id)),
+        }
+    }
+
+    /// The worker's answer, or `None` when it ended without one. A request sent
+    /// while the worker ends can stay in the queue, unanswered, for as long as
+    /// this attachment exists.
+    async fn answer(&self, mut wait: oneshot::Receiver<Result<(), String>>) -> Option<Result<(), String>> {
+        dsh_prelude::tokio::select! {
+            answer = &mut wait => answer.ok(),
+            // The worker answers before it lets go of the queue.
+            () = self.queue.closed() => wait.try_recv().ok(),
         }
     }
 }
@@ -1272,6 +1283,25 @@ mod tests {
         worker.abort();
         assert!(worker.await.unwrap_err().is_cancelled());
         assert!(attachment.ask(true).await.is_err(), "nobody closed it");
+    }
+
+    #[tokio::test]
+    async fn a_close_sent_while_the_worker_ends_does_not_wait_forever() {
+        let session = LiveSession::new(header(), vec![]).unwrap();
+        let (queue, receiver) = mpsc::channel(4);
+        let disk = Disk { header: header(), failures: Mutex::new(0), saved: Arc::default() };
+        let closed = Arc::new(AtomicBool::new(false));
+        let worker = attachment_worker(session.clone(), 0, Box::new(disk), receiver, closed.clone());
+        let worker = tokio::spawn(worker);
+        let attachment = Attachment { session, observer_id: None, queue, closed };
+        // The second closer has its place in the queue but has not used it yet.
+        let place = attachment.queue.reserve().await.unwrap();
+        assert_eq!(attachment.ask(true).await.unwrap(), Ok(()));
+        worker.await.unwrap();
+        let (reply, wait) = oneshot::channel();
+        place.send(QueueItem::Close(reply));
+        let answer = tokio::time::timeout(std::time::Duration::from_secs(5), attachment.answer(wait));
+        assert_eq!(answer.await.expect("the closer goes on"), None);
     }
 
     #[tokio::test]
