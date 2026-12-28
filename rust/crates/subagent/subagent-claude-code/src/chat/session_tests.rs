@@ -587,6 +587,56 @@ async fn a_steered_message_moves_a_running_command_to_the_background() {
     assert!(*work.background.borrow());
 }
 
+/// Thousands of subagents can report while Claude waits for its calls.
+#[tokio::test]
+async fn messages_that_wait_together_ask_once_for_the_way() {
+    let desk = Desk::new(
+        "take; play two 1 1; take; play background 1 26; take; take; take; take; take; take; take",
+    );
+    let (_stop, signal) = CancelSource::new();
+    let mut turns = Turns::new(&desk);
+    turns.say(&recorded("background", 0), "wait a moment");
+    let said = turns.reply(&signal).await.unwrap();
+    let running = turns.chat.run(&said.calls[0], &signal);
+    let steering = async {
+        let steer = async |id: &str, text: &str, source: &str| {
+            let mut ahead = Turns::new(&desk);
+            ahead.say(id, text);
+            ahead.log[0].message.source = Some(json!({ "kind": source }));
+            turns.chat.steer(&ahead.log[0].message).await;
+        };
+        let moves = || {
+            let sent = desk.sent();
+            sent.iter()
+                .filter(|line| line.starts_with("background_tasks"))
+                .count()
+        };
+        steer(
+            "5b0a1f0e-7c50-4a7e-a7a4-0d5f0f6f6a01",
+            "first report",
+            "subagent-settled",
+        )
+        .await;
+        steer(
+            "5b0a1f0e-7c50-4a7e-a7a4-0d5f0f6f6a02",
+            "second report",
+            "subagent-settled",
+        )
+        .await;
+        until("the reports are sent", || desk.sent().len() == 4).await;
+        assert_eq!(moves(), 0, "a report can wait a moment");
+        steer("5b0a1f0e-7c50-4a7e-a7a4-0d5f0f6f6a03", "be brief", "user").await;
+        steer("5b0a1f0e-7c50-4a7e-a7a4-0d5f0f6f6a04", "and quick", "user").await;
+        until("the way is asked for", || moves() > 0).await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(moves(), 1);
+    };
+    tokio::select! {
+        _ = running => panic!("the command still runs"),
+        () = steering => {}
+    }
+}
+
 #[tokio::test]
 async fn a_command_that_claude_waits_for_is_told_while_it_runs() {
     let desk = Desk::new(

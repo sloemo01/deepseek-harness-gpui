@@ -2,14 +2,14 @@
 //! calls it runs and the questions it waits for.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{Arc, Mutex, MutexGuard, Weak},
     time::{Duration, Instant},
 };
 
 use dsh_core_agent::{CancelCause, CancelSource};
 use dsh_prelude::serde_json::Value;
-use tokio::sync::{mpsc, oneshot, watch};
+use tokio::sync::{Notify, mpsc, oneshot, watch};
 use uuid::Uuid;
 
 use super::{
@@ -34,6 +34,8 @@ pub(super) struct Link {
     pub process: Process,
     host: Arc<dyn Host>,
     state: Mutex<State>,
+    /// The person wrote something while only other messages waited.
+    hurry: Arc<Notify>,
 }
 
 #[derive(Default)]
@@ -45,6 +47,8 @@ struct State {
     running: Vec<Running>,
     /// Claude can still add calls to the last reply.
     writing: bool,
+    /// Whether [`Link::clear_way`] runs, and if so whether for a typed message.
+    clearing: Option<bool>,
     answers: HashMap<String, oneshot::Sender<Result<Value, String>>>,
     /// Questions about something else than a call in DSH's log: those of
     /// Claude's own agents, and those of a command that wants to go online.
@@ -105,6 +109,8 @@ struct Given {
     asked: bool,
     /// The person wrote it.
     typed: bool,
+    /// The calls that run are moved out of its way.
+    clears: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,6 +134,7 @@ impl Link {
             process,
             host,
             state: Mutex::default(),
+            hurry: Arc::default(),
         })
     }
 
@@ -351,6 +358,7 @@ impl Link {
                 stage: Stage::Waiting,
                 asked,
                 typed,
+                clears: false,
             };
             state.given.insert(id.to_owned(), given);
             own
@@ -364,13 +372,35 @@ impl Link {
     }
 
     /// Moves the calls that Claude waits for to the background until it has read
-    /// the message `own`, which it does after the calls. `typed` is false for a
-    /// message that can wait a moment.
-    pub async fn make_way(link: Weak<Self>, own: String, typed: bool) {
+    /// the message `id`, which it does after the calls. A message that nobody
+    /// typed can wait a moment.
+    pub fn make_way(self: &Arc<Self>, id: &str) {
+        let mut state = self.state();
+        let Some(given) = state.given.get_mut(id) else {
+            return;
+        };
+        given.clears = true;
+        let typed = given.typed;
+        match state.clearing {
+            None => {
+                state.clearing = Some(typed);
+                tokio::spawn(Self::clear_way(Arc::downgrade(self), self.hurry.clone()));
+            }
+            Some(false) if typed => {
+                state.clearing = Some(true);
+                self.hurry.notify_one();
+            }
+            Some(_) => {}
+        }
+    }
+
+    /// Clears the way for all messages that wait: thousands of subagents can
+    /// report while Claude waits for its calls.
+    async fn clear_way(link: Weak<Self>, hurry: Arc<Notify>) {
         loop {
             {
                 let Some(link) = link.upgrade() else { return };
-                let Some(calls) = link.in_the_way(&own, typed) else {
+                let Some(calls) = link.in_the_way() else {
                     return;
                 };
                 for call in calls {
@@ -381,35 +411,37 @@ impl Link {
                     }
                 }
             }
-            tokio::time::sleep(MOVE_AGAIN).await;
+            let _ = tokio::time::timeout(MOVE_AGAIN, hurry.notified()).await;
         }
     }
 
-    /// The calls to move for the message `own`. `None` once it needs no way.
-    fn in_the_way(&self, own: &str, typed: bool) -> Option<Vec<String>> {
+    /// The calls to move for the messages that wait. `None` once none waits.
+    fn in_the_way(&self) -> Option<Vec<String>> {
         let mut state = self.state();
         let state = &mut *state;
-        let mut given = state.given.values();
-        let waits = given.any(|given| given.id == own && given.stage == Stage::Waiting);
-        if !waits || state.stopping || state.ended {
-            return None;
-        }
+        let given = state.given.values();
+        let waiting = given.filter(|given| given.clears && given.stage == Stage::Waiting);
+        let typed = waiting
+            .map(|given| given.typed)
+            .reduce(|one, other| one || other);
+        state.clearing = typed.filter(|_| !state.stopping && !state.ended);
+        let typed = state.clearing?;
         if state.writing {
             return Some(Vec::new());
         }
-        let replies: Vec<_> = state.running.iter().map(|one| one.reply.clone()).collect();
-        let running = state.running.iter_mut().enumerate();
-        let calls = running.filter_map(|(at, running)| {
+        let mut replies = HashSet::new();
+        let mut calls = Vec::new();
+        for running in state.running.iter_mut().rev() {
             // Claude Code would start the next call of the reply at once.
-            let awaited = replies[at + 1..].contains(&running.reply);
+            let last = replies.insert(running.reply.as_str());
             let due = typed || running.since.elapsed() >= GRACE;
-            if !running.movable || awaited || !due || running.tries == MOVE_TRIES {
-                return None;
+            if running.movable && last && due && running.tries < MOVE_TRIES {
+                running.tries += 1;
+                calls.push(running.call.clone());
             }
-            running.tries += 1;
-            Some(running.call.clone())
-        });
-        Some(calls.collect())
+        }
+        calls.reverse();
+        Some(calls)
     }
 
     /// Takes a message back that was sent ahead, unless Claude has read it.
