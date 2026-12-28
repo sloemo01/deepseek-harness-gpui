@@ -1,0 +1,17 @@
+agent-preset/selected
+api-session/activity
+api-session/added
+api-session/error
+api-session/removed
+api-session/status
+commands/change
+llm/adapters-updated
+llm/models-updated
+plugin-manager/changed
+schedule/changed
+cordis/request-run
+cordis/request-run-resolved
+cordis/dynamic-package
+cordis/dynamic-retract
+cordis/inspect-query
+cordis/inspect-query-resolved

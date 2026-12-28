@@ -1649,6 +1649,13 @@ mod tests {
     use dsh_cordis::js_bridge::JsServiceValue;
 
     #[test]
+    fn the_worker_passes_on_what_is_relayed() {
+        for name in RELAYED_WORKER_EVENTS {
+            assert!(dsh_cordis::js_bridge::host_hears(name), "{name}");
+        }
+    }
+
+    #[test]
     fn only_the_runner_events_are_relayed_with_their_argument_list() {
         let notify = serde_json::json!({
             "event": "cordis/request-run",

@@ -402,6 +402,13 @@ export function apply(ctx) {
     /// The storage, prompt and saving events of native services reach a real
     /// worker, and saving a chat waits for the plugins, also in a Host that
     /// is bound later.
+    #[test]
+    fn the_worker_passes_on_what_plugins_may_announce() {
+        for name in ANNOUNCEMENTS {
+            assert!(dsh_cordis::js_bridge::host_hears(name), "{name}");
+        }
+    }
+
     #[tokio::test]
     async fn native_changes_reach_plugins_and_saving_waits_for_them() {
         let directory = tempfile::tempdir().unwrap();

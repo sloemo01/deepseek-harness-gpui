@@ -17,7 +17,7 @@ mod preset_text;
 mod yaml_dialect;
 
 pub use late_registrations::{LateRegistrations, is_worker_change, repeat_worker_change};
-pub use node_worker::{HostProgram, NodeJsBridge, NodeJsBridgeConfig};
+pub use node_worker::{HostProgram, NodeJsBridge, NodeJsBridgeConfig, host_hears};
 pub use remote_endpoints::{PageBytes, PageFailure, PageReply, PluginEndpoint};
 pub use worker_idle::{
     JsIdleEligibility, JsIdleRow, in_exclusive_call, signals as worker_idle_signals, within_worker_service_call,

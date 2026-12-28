@@ -79,6 +79,8 @@ const CALLBACK_IDS_PER_GENERATION: u64 = 1_000_000_000;
 /// worker-side sanitizer can produce (16384 nodes of small JSON), so crossing
 /// it means the worker is malfunctioning and the frame is a transport fault.
 const MAX_WORKER_FRAME_BYTES: usize = 32 * 1024 * 1024;
+/// What a pipe of the worker holds at most on macOS and Linux.
+const PIPE_BYTES: usize = 64 * 1024;
 
 /// Configuration for [`NodeJsBridge`].
 #[derive(Debug, Clone)]
@@ -842,6 +844,10 @@ impl NodeJsBridge {
 
     fn spawn_worker(&self) -> Result<WorkerProcess, JsBridgeError> {
         let mut cmd = Command::new(&self.config.node_bin);
+        // `malloc` reads this before `main`: large freed blocks go back to macOS
+        // instead of staying with the process.
+        #[cfg(target_os = "macos")]
+        cmd.env("MallocLargeCache", "0");
         // The Electron compatibility shim ships inside the worker script as a
         // JSON-encoded string literal; the worker materializes it to a
         // worker-private module file at startup so both the CJS and ESM
@@ -981,7 +987,7 @@ impl NodeJsBridge {
                     target.reset_for_worker_exit().await;
                 }
             }
-            let mut lines = BufReader::new(stdout);
+            let mut lines = BufReader::with_capacity(PIPE_BYTES, stdout);
             let mut line: Vec<u8> = Vec::new();
             let mut overlong = false;
             loop {
@@ -1060,6 +1066,8 @@ impl NodeJsBridge {
                     }
                 };
                 line.clear();
+                // One large frame must not hold its size for as long as the worker runs.
+                line.shrink_to(PIPE_BYTES);
                 let Some(frame) = frame else {
                     continue;
                 };
@@ -3583,6 +3591,13 @@ const ELECTRON_SHIM_CJS: &str = include_str!("electron_shim.cjs");
 /// registry and host calls they use.
 const WEB_ROUTER: &str = concat!(include_str!("web_router.js"), include_str!("settings_forms.js"));
 
+/// Whether an event a plugin emits with `ctx.emit` reaches the listeners of
+/// [`NodeJsBridge::add_notify_listener`]. A listener for another event needs
+/// its name in `host_hears.txt`.
+pub fn host_hears(event: &str) -> bool {
+    include_str!("host_hears.txt").lines().any(|name| name == event)
+}
+
 /// Embedded ESM worker script executed by `NodeJsBridge`.
 ///
 /// Mirrors:
@@ -3629,6 +3644,8 @@ if (process.env.DSH_BRIDGE_HOST_PROGRAM) {
   if (resources !== null) process.resourcesPath = resources;
 }
 delete process.env.DSH_BRIDGE_HOST_PROGRAM;
+// The Host's setting for this process; nothing a plugin starts inherits it.
+delete process.env.MallocLargeCache;
 
 const writeRaw = process.stdout.write.bind(process.stdout);
 // The Host ends a worker that sends a longer line, and every plugin with it.
@@ -5630,7 +5647,12 @@ async function askInParallel(args) {
   return (await Promise.all(answers))[0];
 }
 
+// The events of plugins that something in the Host acts on. Most others, such as
+// `fs/observed` with every file read, would only cost both processes time.
+const hostHears = new Set(`"#, include_str!("host_hears.txt"), r#"`.trim().split('\n'));
+
 function notifyHost(event, args) {
+  if (!hostHears.has(event)) return;
   writeRaw(JSON.stringify({ id: 0, notify: { event, args: sanitizeJson(args) } }) + '\n');
 }
 
@@ -6056,7 +6078,7 @@ function readHostLog(id, session) {
 // plugins read their old events. `event.data` unpacks them.
 const PACKED = Symbol('packed event data');
 const WORTH_PACKING = 1024;
-const KEPT_PLAIN = 12;
+const KEPT_PLAIN = 4;
 const packedUntil = new WeakMap();
 
 // The unpacked data stays the same object while anyone holds it or its
@@ -15949,6 +15971,80 @@ function parseLoaderModuleNotFound(error) {
   return { description: match[1], parent: match[2], hints };
 }
 
+// `@deepseek-ai/dsh-session-projection-cache` keeps a record of every chat, and
+// its storage reads them all when the app starts. A plugin asks for one chat at
+// a time, so each record is read from its file when a plugin asks for it, and
+// only the newest ones stay in memory.
+const KEPT_CHECKPOINTS = 16;
+let checkpointFiles;
+
+class CheckpointRecords extends Map {
+  constructor(files, schema) {
+    super();
+    this.files = files;
+    this.schema = schema;
+  }
+  get(id) { return super.get(id) ?? this.read(id); }
+  has(id) { return this.get(id) !== undefined; }
+  set(id, record) {
+    super.delete(id);
+    super.set(id, record);
+    if (this.size > KEPT_CHECKPOINTS) super.delete(this.keys().next().value);
+    return this;
+  }
+  read(id) {
+    if (!/^[a-zA-Z0-9_-]+$/.test(id)) return undefined;
+    let stored;
+    try {
+      stored = JSON.parse(fs.readFileSync(path.join(this.files.directory, `${id}.json`), 'utf8'));
+    } catch {
+      // No file, or one that cannot be read: the chat's log is folded instead.
+      return undefined;
+    }
+    if (!this.files.versions.includes(stored?.version)) return undefined;
+    const record = this.schema.safeParse(stored.record);
+    return record.success ? record.data : undefined;
+  }
+}
+
+function readCheckpointsWhenAsked(ns, target) {
+  const backend = /[\\/]dsh-storage-json[\\/]/.test(target) ? ns?.JsonStorageBackend?.prototype : undefined;
+  if (typeof backend?.openUnit === 'function') {
+    const { openUnit } = backend;
+    backend.openUnit = async function (descriptor) {
+      const unit = await openUnit.call(this, descriptor);
+      if (descriptor.name !== 'session_projcache' || descriptor.layout !== 'per-record') return unit;
+      const directory = path.join(this.root, descriptor.name, 'sessions');
+      // Without the folder, opening moves the records of an older layout there.
+      checkpointFiles = fs.existsSync(directory)
+        ? { directory, versions: [descriptor.version, ...descriptor.compatibleVersions ?? []] } : undefined;
+      if (checkpointFiles) unit.loadAll = async () => ({ tables: { sessions: {} }, global: null });
+      return unit;
+    };
+  }
+  const cache = /[\\/]dsh-session-projection-cache[\\/]/.test(target) ? ns?.SessionProjectionCache?.prototype : undefined;
+  const schema = ns?.projectionCacheDomainSpec?.tables?.sessions?.valueSchema;
+  if (typeof cache?.requireTable === 'function' && schema !== undefined) {
+    const { requireTable } = cache;
+    cache.requireTable = function () {
+      const table = requireTable.call(this);
+      if (checkpointFiles && !(table.records instanceof CheckpointRecords)) {
+        table.records = new CheckpointRecords(checkpointFiles, schema);
+      }
+      return table;
+    };
+  }
+}
+
+const adaptedModules = new WeakSet();
+
+function adaptedModule(ns, target) {
+  if (adaptedModules.has(ns)) return ns;
+  adaptedModules.add(ns);
+  readCheckpointsWhenAsked(ns, target);
+  return useHostImageCodecs(ns, target);
+}
+
 // The store of `@deepseek-ai/dsh-attachment-local` converts images with the
 // `sharp` native module, which the app's signed Node does not load. The Host
 // converts them over the same directories; everything else stays the plugin's.
@@ -16025,7 +16121,7 @@ function importLoaderModule(loader, name, getOuterStack) {
     const target = name.startsWith('.')
       ? new URL(name, bridgeLoaderBaseUrl).href
       : resolveSpecifier(name, bridgeLoaderBaseUrl);
-    return useHostImageCodecs(await import(target), target);
+    return adaptedModule(await import(target), target);
   })();
   return composeLoaderError(task, getOuterStack).catch((error) => {
     const notFound = parseLoaderModuleNotFound(error);
@@ -16045,7 +16141,7 @@ async function importPluginModule(specifier, baseUrl) {
   try {
     const ns = await import(target);
     if (target.startsWith('file:')) importedPluginTargets.add(target);
-    return useHostImageCodecs(ns, target);
+    return adaptedModule(ns, target);
   } catch (error) {
     const kind = isDirectModuleNotFound(error, target) ? 'module_not_found' : 'import';
     const err = new Error(error?.message ?? String(error));
@@ -21389,7 +21485,7 @@ try {
     applyCommittedEvents(chat, [event]);
     listened.push(chat.events[event.seq]);
   }
-  assert.deepEqual(chat.events.map(isPacked), plain.map((event) => event.seq !== 1 && event.seq < 48));
+  assert.deepEqual(chat.events.map(isPacked), plain.map((event) => event.seq !== 1 && event.seq < 56));
   assert.equal(listened.every((event, seq) => event === chat.events[seq]), true, 'events keep their identity');
 
   // Every way of reading gives what the Host sent.
@@ -23173,6 +23269,115 @@ try {
         );
     }
 
+    /// The stored projections of a chat are read when a plugin asks for them.
+    /// What a plugin writes is there at once, and stays readable from its file
+    /// once newer records have taken its place in memory.
+    #[test]
+    fn stored_projections_are_read_when_asked_for() {
+        let fixture = tempfile::tempdir().expect("fixture directory");
+        let modules = fixture.path().join("node_modules/@deepseek-ai");
+        let write = |path: &str, text: &str| {
+            let path = modules.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        for package in ["dsh-storage-json", "dsh-session-projection-cache"] {
+            write(
+                &format!("{package}/package.json"),
+                &format!(r#"{{"name":"@deepseek-ai/{package}","type":"module","exports":"./index.js"}}"#),
+            );
+        }
+        write(
+            "dsh-storage-json/index.js",
+            r#"
+import fs from 'node:fs';
+import path from 'node:path';
+export class JsonStorageBackend {
+  loads = 0;
+  constructor(root) { this.root = root; }
+  async openUnit({ name, version }) {
+    const directory = path.join(this.root, name, 'sessions');
+    return {
+      loadAll: async () => { this.loads += 1; return { tables: { sessions: { all: 'loaded' } }, global: null }; },
+      putRecord: async (id, record) => {
+        fs.mkdirSync(directory, { recursive: true });
+        fs.writeFileSync(path.join(directory, `${id}.json`), JSON.stringify({ version, record }));
+      },
+    };
+  }
+}
+"#,
+        );
+        write(
+            "dsh-session-projection-cache/index.js",
+            r#"
+const valueSchema = { safeParse: (data) => (data?.rows ? { success: true, data } : { success: false }) };
+export const projectionCacheDomainSpec = { tables: { sessions: { valueSchema } } };
+export class SessionProjectionCache {
+  async open(backend, descriptor) {
+    const unit = await backend.openUnit(descriptor);
+    const { tables } = await unit.loadAll();
+    const records = new Map(Object.entries(tables.sessions));
+    this.table = {
+      records,
+      get(id) { return this.records.get(id); },
+      async put(id, record) { await unit.putRecord(id, record); this.records.set(id, record); },
+    };
+  }
+  requireTable() { return this.table; }
+}
+"#,
+        );
+        let base = serde_json::to_string(&format!("file://{}/", fixture.path().display())).unwrap();
+        let root = serde_json::to_string(&fixture.path().join("storages").display().to_string()).unwrap();
+        let driver = r#"
+try {
+  const same = (seen, wanted, what) => {
+    if (JSON.stringify(seen) !== JSON.stringify(wanted)) throw new Error(`${what}: ${JSON.stringify(seen)}`);
+  };
+  const { JsonStorageBackend } = await importPluginModule('@deepseek-ai/dsh-storage-json', __BASE__);
+  const { SessionProjectionCache } = await importPluginModule('@deepseek-ai/dsh-session-projection-cache', __BASE__);
+  await importPluginModule('@deepseek-ai/dsh-session-projection-cache', __BASE__);
+  const descriptor = { name: 'session_projcache', version: 7, compatibleVersions: [6], layout: 'per-record' };
+  const file = (id, text) => fs.writeFileSync(path.join(__ROOT__, 'session_projcache/sessions', `${id}.json`), text);
+
+  const backend = new JsonStorageBackend(__ROOT__);
+  const first = new SessionProjectionCache();
+  await first.open(backend, descriptor);
+  same([backend.loads, first.requireTable().get('all')], [1, 'loaded'], 'an older layout is opened as before');
+  await first.requireTable().put('a', { rows: 1 });
+
+  const cache = new SessionProjectionCache();
+  await cache.open(backend, descriptor);
+  same(backend.loads, 1, 'opening reads every record');
+  const table = cache.requireTable();
+  same(table.get('a'), { rows: 1 }, 'a stored record');
+  same(table.records.size, 0, 'a record that was read stays in memory');
+  file('older', JSON.stringify({ version: 6, record: { rows: 2 } }));
+  file('foreign', JSON.stringify({ version: 5, record: { rows: 3 } }));
+  file('broken', '{');
+  file('wrong', JSON.stringify({ version: 7, record: {} }));
+  same(['older', 'foreign', 'broken', 'wrong', 'missing', '../sessions/a'].map((id) => table.get(id)?.rows ?? null),
+    [2, null, null, null, null, null], 'records that count');
+  for (let i = 0; i < 40; i++) await table.put(`chat-${i}`, { rows: i + 1 });
+  same(table.records.size, 16, 'records in memory');
+  same([0, 23, 39].map((i) => cache.requireTable().get(`chat-${i}`).rows), [1, 24, 40], 'written records');
+  await table.put('chat-0', { rows: 'new' });
+  same(table.get('chat-0').rows, 'new', 'the newest value of a chat');
+
+  await new JsonStorageBackend(__ROOT__).openUnit({ ...descriptor, name: 'other' }).then((unit) => unit.loadAll())
+    .then(({ tables }) => same(tables.sessions, { all: 'loaded' }, 'another storage'));
+  writeErr('stored projections probe passed');
+  process.exit(0);
+} catch (error) {
+  writeErr(error?.stack ?? error);
+  process.exit(1);
+}
+"#;
+        let driver = driver.replace("__BASE__", &base).replace("__ROOT__", &root);
+        run_worker_module_driver("stored-projections", &driver, "stored projections probe passed");
+    }
+
     /// A settings file of the profile is parsed once per text. Every reader
     /// gets a value of its own, and a file that cannot be read says so again.
     #[test]
@@ -23249,6 +23454,28 @@ try {
 "#
         .replace("__PLUGIN__", &plugin);
         run_worker_module_driver("profile-files", &driver, "profile-files-passed");
+    }
+
+    #[tokio::test]
+    async fn only_events_the_host_acts_on_leave_the_worker() {
+        let dir = probe_dir("host-hears");
+        fs::write(
+            dir.join("plugin.mjs"),
+            "export function apply(ctx) {\n  const heard = [];\n  ctx.on('fs/observed', (file) => heard.push(file));\n  ctx.emit('fs/observed', 'a file', { kind: 'present' });\n  ctx.emit('commands/change', heard);\n}\n",
+        )
+        .unwrap();
+        let bridge = Arc::new(NodeJsBridge::default());
+        let (tell, mut told) = tokio::sync::mpsc::unbounded_channel();
+        bridge.add_notify_listener(Arc::new(move |notify| tell.send(notify).unwrap()));
+        bridge
+            .activate_plugin(&JsPluginSpec::new("row", dir.join("plugin.mjs").to_string_lossy()), &EvalScope::default())
+            .await
+            .unwrap();
+        let first = time::timeout(Duration::from_secs(10), told.recv()).await.unwrap().unwrap();
+        assert_eq!(first, json!({ "event": "commands/change", "args": [["a file"]] }));
+        assert!(host_hears("commands/change") && !host_hears("fs/observed"));
+        let _ = bridge.shutdown().await;
+        let _ = fs::remove_dir_all(&dir);
     }
 
     /// Legacy plugins (Timeline, translator) import `appendPluginRecord` from
