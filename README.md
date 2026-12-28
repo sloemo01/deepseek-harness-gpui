@@ -4,7 +4,7 @@ English | [中文](README.zh.md)
 
 DSH is a coding agent for the Mac, written in Rust. It rewrites [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), an open-source agent app built with TypeScript, React and Electron. DSH draws its own window on the GPU, runs in a browser from the same code, runs the original's JavaScript plugins, and can hand work to Claude Agent, Codex and any model you set up.
 
-> **State on 28 December 2026:** I use DSH every day on my own Mac. It is still an experiment. There is no download at the moment, so you have to build it yourself. It is built and tested on Apple Silicon only. [What is missing](#what-is-missing) lists the known gaps.
+> **State on 29 December 2026:** I use DSH every day on my own Mac. It is still an experiment. There is no download at the moment, so you have to build it yourself. It is built and tested on Apple Silicon only. [What is missing](#what-is-missing) lists the known gaps.
 
 **Contents:** [Where it stands](#where-it-stands) · [What it does](#what-it-does) · [Claude Agent](#claude-agent) · [Subagents](#subagents) · [Plugins](#plugins) · [Browser and phone](#browser-and-phone) · [Computer use](#computer-use) · [How it is built](#how-it-is-built) · [Measurements](#measurements) · [Testing](#testing) · [What is missing](#what-is-missing) · [Next](#next) · [History](#history) · [Build it yourself](#build-it-yourself) · [Privacy](#privacy) · [Documentation](#documentation) · [License and credits](#license-and-credits)
 
@@ -62,18 +62,20 @@ You set how many work at the same time under Plugins → Subagent. The rest wait
 
 Claude Code in a terminal can use the same subagents. A switch in Settings → Claude Agent adds DSH to it as an MCP server with five tools: list models, start, check, message and stop.
 
-Tested on 28 December with a pretend model that answers after a few seconds:
+Tested on 28 December with a pretend model that answers after a few seconds. These subagents only answered and read no files:
 
 | Subagents started by one chat | Result |
 |---|---|
 | 1,000 | All finished after 64 seconds without an error, and all reports reached the main chat. DSH used at most 403 MB |
 | 5,000 | All finished after about 19 minutes without an error, and all reports reached the main chat. DSH used at most 1.2 GB |
 
-At most 136 of them worked at the same moment. In the run with 5,000, no new one started for about 90 seconds near the beginning, because Claude Code was busy taking in the calls. A chat with 5,000 subagents opens within 2 seconds. A real provider may allow fewer requests at once than the pretend model.
+At most 136 of them worked at the same moment. In the run with 5,000, no new one started for about 90 seconds near the beginning, because Claude Code was busy taking in the calls. A chat with 5,000 subagents could be opened again afterwards without an error. A real provider may allow fewer requests at once than the pretend model.
+
+Subagents that read files need more memory. With 160 of them, the app used 445 to 465 MB after two minutes, and the plugin process 205 to 208 MB.
 
 ## Plugins
 
-In the original, almost every feature is a plugin, and people have published thousands more. An automated scan at the start of the project read the code of 29,454 public repositories. In about 55% of them the code works on the page directly, for example by searching or changing its elements, instead of using only the places meant for plugins. DSH therefore runs plugins unchanged instead of asking for new ones.
+In the original, almost every feature is a plugin, and people have published thousands more. An automated scan in early December sorted 29,657 public plugin repositories. In about 55% of them the code works on the page directly, for example by searching or changing its elements, instead of using only the places meant for plugins. DSH therefore runs plugins unchanged instead of asking for new ones.
 
 - **The background part** of a plugin runs in a Node process beside DSH and talks to the Rust backend.
 - **The visible part** runs in a web page that DSH places into its own window.
@@ -81,13 +83,17 @@ In the original, almost every feature is a plugin, and people have published tho
 
 On 26 December, 283 plugins ran in DSH and in the original (0.3.0-rc.4) side by side, in a closed test folder without internet or accounts and with a pretend model.
 
-| Test | Plugins | Without a fault of DSH |
+| Test | Plugins | No fault of DSH found |
 |---|---|---|
 | Mac app, clicked through | 106 | 105 |
 | Mac app, started and every page opened | 177 | 176 |
 | Browser version in Chromium, clicked through | 106 | 106 |
 
-Both faults were fixed afterwards. Plugins that need an account or a paid service were tested only up to that point. The 106 are being compared again on a newer build.
+Both faults were fixed afterwards. Plugins that need an account or a paid service were tested only up to that point.
+
+On 28 and 29 December the 106 were clicked through again, in the browser version and in the Mac app. That found a fault which the first comparison had missed in both. `dsh-email` and `dsh-ppt` share a helper that shows their updates, and DSH didn't let a plugin start such a helper. This is fixed and was checked again in both versions. Installing an update through the helper is untested, because the test folder has no internet.
+
+One plugin is still slow: `@ebony-vinyl/dsh-our-free-model` needs about 10 seconds to appear at its first start, where others usually need 1 to 3.
 
 Some differences stay on purpose:
 
@@ -109,7 +115,7 @@ With your permission the agent can see and use apps on your Mac. It runs in a he
 
 - You allow each app separately, and one **Revoke** button makes DSH ask again.
 - It works in the background where it can. Taking over the mouse and keyboard needs a separate yes.
-- **Live view** shows you the window the agent works in. Those pictures stay on your Mac.
+- **Live view** shows you the window the agent works in. Those pictures stay on your Mac. The screenshots the agent takes for its own work go to the model you chose.
 
 ## How it is built
 
@@ -136,13 +142,14 @@ All on a MacBook with an M3 Pro and 18 GB of memory, with release builds. Each r
 
 | What | Result | Date |
 |---|---|---|
-| Time to the first picture, empty profile | 0.14 to 0.20 s | 22 December |
-| Time until all add-ons are ready, 450 chats | 1.75 to 1.79 s | 28 December |
-| Memory 20 s after the start, 450 chats | 135 to 137 MB for the app, 154 to 156 MB for the plugin process | 28 December |
-| Memory with a 66.8 MB chat open, all processes together | At most 0.92 GB, before 5.8 GB | 23 December |
-| Energy in a 90 s tour of the app | 63 J, before 90 J | 23 December |
+| Time to the first picture, 450 chats | 0.15 to 0.16 s | 28 December |
+| Time until you can type, app opened after a simulated break | 0.21 to 0.28 s | 28 December |
+| Time until all add-ons are ready, 450 chats | 1.45 to 1.53 s on a quiet Mac, 1.70 to 1.79 s beside other work | 28 and 29 December |
+| Memory 20 s after the start, 450 chats | 130 to 141 MB for the app, 124 to 133 MB for the plugin process | 29 December |
+| Memory with an invented 66.8 MB chat open, all processes together, one run each | At most 0.92 GB, before 5.8 GB | 23 December |
+| Energy the window process used in a 90 s tour of the app, mean of two runs | 63 J, before 90 J | 23 December |
 
-macOS sometimes checks the whole program again before it starts, for example after a new build. That start takes longer.
+macOS checks a new build once before it starts. That start took about 5.6 s.
 
 Earlier versions of this page gave targets and early measurements for start time and memory. The numbers here replace them.
 
@@ -150,17 +157,18 @@ Earlier versions of this page gave targets and early measurements for start time
 
 | Check | Result |
 |---|---|
-| Tests of the changed Rust packages | 4,930 passed, 0 failed, 54 ignored |
+| Tests of the changed Rust packages, 29 December | 5,058 passed, 0 failed, 54 ignored |
 | Tests of GPUI with DSH's changes | 122 passed, 0 failed |
 | Plugins | 283 compared with the original, see [Plugins](#plugins) |
 | Looks | New screens are looked at in the running app, light and dark, wide and narrow |
 
-GitHub's checks cover the original TypeScript app. They don't compile the Rust code, so the Rust results come from my Mac. Two of GitHub's checks have short time limits and sometimes fail on a slow machine.
+GitHub's checks cover the original TypeScript app and run only on pull requests. They don't compile the Rust code, so the Rust results come from my Mac. Commits that go directly to the main branch are tested only there. Two of GitHub's checks have short time limits and sometimes fail on a slow machine.
 
 ## What is missing
 
 - **A download.** The old ones were taken down on 28 December, and a new one isn't ready. `install.sh` needs one, so it doesn't work until then.
 - **A signed and notarized app.** That needs a paid Apple developer account.
+- **Fast starts of a freshly copied app.** macOS can check a copied app again whenever it wasn't used for a few minutes, which adds about a second. My own install script prevents that, but it isn't part of this repository.
 - **Speed with thousands of subagents.** They finish, but each report costs more time the more subagents a chat has.
 - **A real iPhone.** The certificate setup and WebGPU haven't been tried on one.
 - **Real accounts.** Claude's usage bars, its limit message and the sign-in with a Console account were tried with made-up answers.
@@ -171,7 +179,7 @@ GitHub's checks cover the original TypeScript app. They don't compile the Rust c
 
 ## Next
 
-1. The second comparison of the 106 plugins, in the browser, the Mac app and Safari's engine.
+1. The comparison of the 106 plugins in Safari's engine.
 2. A new download.
 3. A Windows version.
 
@@ -184,11 +192,12 @@ GitHub's checks cover the original TypeScript app. They don't compile the Rust c
 | 1 to 9 December | The Mac app gets its sidebar, chat, settings and side panels. JavaScript plugins run |
 | 10 to 13 December | Most of the backend that was still JavaScript moves to Rust. Codex and drawing on pictures arrive |
 | 14 to 18 December | Computer use with live view, voice input, read-aloud and code review |
-| 19 to 21 December | Git changes, worktrees, and long chats that open in 1 to 2 seconds instead of 10 to 16 |
+| 19 to 21 December | Git changes, worktrees, and an 83 MB chat that opens in 1 to 2 seconds instead of 10 to 16 |
 | 22 to 26 December | Plugins are run beside the original and their faults fixed. The browser version catches up with the Mac app. Phones can connect |
 | 26 December | The changes of 0.4.0-alpha.2 are taken over |
 | 27 December | Claude Agent through your own Claude Code, and subagents for Claude Code in a terminal |
 | 28 December | Thousands of subagents in one chat, ultracode, and sign-in with an Anthropic Console account |
+| 29 December | The 106 plugins are compared again, and plugins can start helpers that they share |
 
 ## Build it yourself
 
