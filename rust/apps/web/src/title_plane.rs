@@ -257,6 +257,7 @@ fn eligible_user_message(event: &ProjectionEvent) -> Option<Value> {
 /// cold list rows surface titles without opening history.
 pub fn title_projection_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: "title".to_owned(),
         init: Box::new(|_, _| Value::Null),
@@ -284,6 +285,7 @@ pub fn title_projection_definition() -> ProjectionDefinition {
 /// human message, total eligible count, and newest eligible seq.
 pub fn title_input_projection_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: "titleInput".to_owned(),
         init: Box::new(|_, _| json!({ "first": null, "count": 0, "lastSeq": null })),

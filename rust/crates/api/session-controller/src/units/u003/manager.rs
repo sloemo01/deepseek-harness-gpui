@@ -754,7 +754,7 @@ impl SessionManager {
             } => {
                 let store = self.projection_store(&session_id);
                 for change in changes {
-                    store.apply(change.key, change.val, seq);
+                    store.apply(change.key, change.val.into(), seq);
                 }
             }
         }

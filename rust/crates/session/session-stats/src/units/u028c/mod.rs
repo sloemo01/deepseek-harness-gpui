@@ -171,13 +171,20 @@ impl SessionStatsProjectionDefinition {
         data: &Value,
     ) -> SessionStatsState {
         let mut next = state.clone();
+        Self::fold(&mut next, kind, time, data);
+        next
+    }
+
+    /// [`Self::apply`] to a state the caller owns: a long turn has many
+    /// pending calls, and copying them for every event adds up.
+    pub fn fold(next: &mut SessionStatsState, kind: &str, time: i64, data: &Value) {
         match kind {
             "step/start" => {
                 let (Some(turn), Some(step)) = (
                     nonnegative_field(data, "turn"),
                     nonnegative_field(data, "step"),
                 ) else {
-                    return next;
+                    return;
                 };
                 next.open_step = Some(OpenStepBoundary {
                     turn,
@@ -191,19 +198,19 @@ impl SessionStatsProjectionDefinition {
                     nonnegative_field(data, "turn"),
                     nonnegative_field(data, "step"),
                 ) else {
-                    return next;
+                    return;
                 };
                 let Some(open) = next.open_step else {
-                    return next;
+                    return;
                 };
                 if open.turn != turn || open.step != step {
-                    return next;
+                    return;
                 }
                 if open.first_token_time.is_some() {
-                    return next;
+                    return;
                 }
                 let Some(first) = stream_first_token_time(data) else {
-                    return next;
+                    return;
                 };
                 next.open_step = Some(OpenStepBoundary {
                     first_token_time: Some(first),
@@ -215,13 +222,13 @@ impl SessionStatsProjectionDefinition {
                     nonnegative_field(data, "turn"),
                     nonnegative_field(data, "step"),
                 ) else {
-                    return next;
+                    return;
                 };
                 let Some(open) = next.open_step else {
-                    return next;
+                    return;
                 };
                 if open.turn != turn || open.step != step {
-                    return next;
+                    return;
                 }
                 let first_token = open
                     .first_token_time
@@ -241,7 +248,7 @@ impl SessionStatsProjectionDefinition {
             }
             "tool/call" => {
                 let Some(call_id) = data.get("callId").and_then(Value::as_str) else {
-                    return next;
+                    return;
                 };
                 next.pending_calls.insert(call_id.to_owned(), time);
             }
@@ -258,16 +265,16 @@ impl SessionStatsProjectionDefinition {
                     .and_then(|source| source.get("callId"))
                     .and_then(Value::as_str)
                 else {
-                    return next;
+                    return;
                 };
                 let Some(dispatched) = next.pending_calls.remove(call_id) else {
-                    return next;
+                    return;
                 };
                 next.tool_ms += elapsed_ms(time, dispatched);
             }
             "step/end" => {
                 let Some(turn) = nonnegative_field(data, "turn") else {
-                    return next;
+                    return;
                 };
                 if next.last_turn != Some(turn) {
                     next.turns += 1;
@@ -284,7 +291,6 @@ impl SessionStatsProjectionDefinition {
             }
             _ => {}
         }
-        next
     }
 
     /// Fold one durable session-log envelope; see [`Self::apply`].

@@ -224,6 +224,42 @@ async fn calls_beyond_the_limit_wait_for_a_place() {
 }
 
 #[tokio::test]
+async fn only_some_children_start_at_the_same_time() {
+    let root = tempfile::tempdir().unwrap();
+    let (service, parent, _) = service(root.path()).await;
+    service.set_limits(3, 5000);
+    let _turn = in_turn(&service, &parent).await;
+    for child in 0..places::STARTING {
+        let label = format!("child-{child}");
+        call(&service, &parent, &label).await.unwrap().unwrap();
+    }
+    let records: Vec<_> = service.children.lock().unwrap().values().cloned().collect();
+    // Each one has its place in this line only until it asks its model.
+    until(|| {
+        records
+            .iter()
+            .all(|record| record.begun.load(Ordering::SeqCst))
+    })
+    .await;
+    assert!(service.has_place(&parent));
+
+    for record in &records {
+        record.begun.store(false, Ordering::SeqCst);
+    }
+    let next = call(&service, &parent, "next");
+    // The message does not end this wait, which is short.
+    parent
+        .steer(UserMessage::new_text("Are you there?", "user"))
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(!next.is_finished() && !service.has_place(&parent) && service.may_grow(&parent));
+    records[0].begun.store(true, Ordering::SeqCst);
+    service.announce_places();
+    let next = id_of(&next.await.unwrap().unwrap());
+    assert!(service.child_works(&next));
+}
+
+#[tokio::test]
 async fn a_message_of_the_person_ends_the_wait() {
     let root = tempfile::tempdir().unwrap();
     let (service, parent, _) = service(root.path()).await;

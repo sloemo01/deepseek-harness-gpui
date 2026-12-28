@@ -602,6 +602,7 @@ impl SessionWatchRegistration {
 fn definition(compiled: Arc<CommandRules>) -> ProjectionDefinition {
     let version = compiled.state_version();
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: PROJECTION_KEY.into(),
         init: Box::new(|_header, _inherited| {

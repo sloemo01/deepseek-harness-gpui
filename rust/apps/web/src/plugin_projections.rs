@@ -181,14 +181,14 @@ impl PluginProjections {
         let shipped = self.shipped.keys();
         changes.retain(|change| !shipped.contains(&change.key));
         if seq >= 0 && !changes.is_empty() {
-            self.keep(&session_id, seq, changes.iter().map(|change| (change.key.clone(), change.val.clone())));
+            self.keep(&session_id, seq, changes.iter().map(|change| (change.key.clone(), change.val.clone().into())));
             let _ = self.frames.send(SessionControlFrame::Projection { session_id: session_id.into(), seq, changes });
         }
     }
 
     fn tell_all(&self, read: Vec<(String, Read)>) {
         for (id, Read { seq, values }) in read {
-            let changes = values.into_iter().map(|(key, val)| SessionProjectionChangeValue { key, val }).collect();
+            let changes = values.into_iter().map(|(key, val)| SessionProjectionChangeValue { key, val: val.into() }).collect();
             self.tell(id, seq, changes);
         }
     }
@@ -433,7 +433,7 @@ mod tests {
         let plugins =
             PluginProjections::follow(&runtime.weak_services(), SessionProjectionRegistry::new(), frames, no_file())
                 .expect("a worker");
-        let count = |value: u64| vec![SessionProjectionChangeValue { key: "count".into(), val: json!(value) }];
+        let count = |value: u64| vec![SessionProjectionChangeValue { key: "count".into(), val: json!(value).into() }];
 
         // Without such a plugin nothing is asked.
         answer(60_000, 0, 0);
@@ -527,7 +527,7 @@ mod tests {
             as_of_seq: seq,
             values: [("title".to_owned(), json!("shipped"))].into(),
         };
-        let change = |key: &str, val: u64| SessionProjectionChangeValue { key: key.into(), val: json!(val) };
+        let change = |key: &str, val: u64| SessionProjectionChangeValue { key: key.into(), val: json!(val).into() };
 
         let plugins = start();
         plugins.tell("closed".into(), 0, vec![change("count", 1), change("unlisted", 1), change("unknown", 1)]);

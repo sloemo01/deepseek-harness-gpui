@@ -4,6 +4,7 @@
 //! field-for-field.  They are plain JSON data; behavior lives in the client,
 //! manager, service, and host modules of this unit.
 
+use dsh_prelude::shared::SharedJson;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -977,7 +978,7 @@ pub struct SessionControlBaseline {
 #[serde(rename_all = "camelCase")]
 pub struct SessionProjectionChangeValue {
     pub key: String,
-    pub val: JsonValue,
+    pub val: SharedJson,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

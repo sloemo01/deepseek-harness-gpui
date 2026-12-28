@@ -12,11 +12,12 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::{self, Message};
 
+type Socket = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
 const MAX_RPC_BYTES: u32 = 1024 * 1024;
-/// Largest accepted mux text frame: tungstenite's default `max_message_size`,
-/// which the socket already enforces. A follow snapshot carries a whole
-/// history window, so it may legitimately exceed a megabyte.
-const MAX_MUX_BYTES: usize = 64 << 20;
+/// Largest accepted mux text frame. A follow snapshot carries a whole history
+/// window in one frame: 19 MB for a chat with 2,000 subagents.
+const MAX_MUX_BYTES: usize = 256 << 20;
 /// Connections to the Host kept open between requests.
 const IDLE_CONNECTIONS: usize = 8;
 
@@ -562,8 +563,8 @@ impl Mux {
                 Ok(request) => request,
                 Err(error) => return closed(&events, error),
             };
-            let mut socket = match tokio_tungstenite::connect_async(request).await {
-                Ok((socket, _)) => socket,
+            let mut socket = match open_socket(request).await {
+                Ok(socket) => socket,
                 Err(error) => return closed(&events, format!("Host event connection failed ({error})")),
             };
             for frame in open_frames {
@@ -674,6 +675,16 @@ impl Mux {
     }
 }
 
+/// Opens the event socket. Tungstenite limits a single frame on its own, to
+/// 16 MB, whatever a message may hold.
+async fn open_socket(request: tungstenite::handshake::client::Request) -> tungstenite::Result<Socket> {
+    let config = tungstenite::protocol::WebSocketConfig::default()
+        .max_message_size(Some(MAX_MUX_BYTES))
+        .max_frame_size(Some(MAX_MUX_BYTES));
+    let (socket, _) = tokio_tungstenite::connect_async_with_config(request, Some(config), false).await?;
+    Ok(socket)
+}
+
 impl Drop for Mux {
     fn drop(&mut self) {
         self.io.abort();
@@ -682,7 +693,9 @@ impl Drop for Mux {
 
 #[cfg(test)]
 mod tests {
-    use super::{Frame, MAX_MUX_BYTES, decode_frame};
+    use super::{Frame, MAX_MUX_BYTES, decode_frame, open_socket};
+    use futures::{SinkExt as _, StreamExt as _};
+    use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest as _};
 
     const PREFIX: &str = r#"{"type":"item","streamId":"s","value":""#;
     const SUFFIX: &str = r#""}"#;
@@ -703,6 +716,29 @@ mod tests {
             }
             _ => panic!("a 3 MiB item frame must decode"),
         }
+    }
+
+    /// The state of a chat with 2,000 subagents took 18.7 MB.
+    #[test]
+    fn a_snapshot_of_thousands_of_subagents_arrives_in_one_frame() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        runtime.block_on(async {
+            let host = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = host.local_addr().unwrap();
+            let bytes = 40 << 20;
+            let sending = tokio::spawn(async move {
+                let (stream, _) = host.accept().await.unwrap();
+                let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
+                socket.send(Message::text(item(bytes))).await.unwrap();
+                socket
+            });
+            let request = format!("ws://{address}/").into_client_request().unwrap();
+            let mut socket = open_socket(request).await.unwrap();
+            let frame = socket.next().await.unwrap().unwrap().into_text().unwrap();
+            assert_eq!(frame.len(), bytes);
+            assert!(matches!(decode_frame(&frame, MAX_MUX_BYTES), Ok(Frame::Item { .. })));
+            sending.await.unwrap();
+        });
     }
 
     #[test]
