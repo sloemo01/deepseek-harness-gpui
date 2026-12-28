@@ -19,7 +19,7 @@ DSH is a coding agent for the Mac, written in Rust. It rewrites [DeepSeek Harnes
 | Phone, through the browser version | Works over Wi-Fi or Tailscale. Some parts are untested on a real iPhone |
 | Claude Agent | Works through your own Claude Code |
 | Codex | Works with a ChatGPT plan, as a model provider and for subagents |
-| Subagents | Work. 1,000 at once finished in a test. 5,000 at once is not reliable yet |
+| Subagents | Work. In a test one chat started 5,000, and all of them finished |
 | Computer use | Works, app by app and only with your permission |
 | Languages | English, Chinese, Japanese, Spanish, French, German, Russian and Portuguese |
 | Download | None right now |
@@ -44,7 +44,7 @@ DSH follows the original's version 0.3.0-rc.5 and has the changes of 0.4.0-alpha
 
 Claude Agent is a provider in the model menu. DSH runs your own, unmodified Claude Code through Anthropic's [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and shows the work as a normal DSH chat.
 
-- **Sign-in:** Claude Code signs in by itself, in your browser, and keeps the login. DSH never reads, stores or sends it.
+- **Sign-in:** With a Claude subscription or an Anthropic Console account. Claude Code signs in by itself, in your browser, and keeps the login. DSH never reads, stores or sends it.
 - **Permissions:** Read only, Workspace write, Full access and Auto review, as in other chats. You can switch while a chat runs.
 - **Cards:** permission requests, questions and plans appear in the chat.
 - **Ultracode:** a toggle in the model menu lets Claude split larger tasks between many agents. It is off in a new chat because it uses many more tokens.
@@ -64,11 +64,12 @@ Claude Code in a terminal can use the same subagents. A switch in Settings → C
 
 Tested on 28 December with a pretend model that answers after a few seconds:
 
-| Subagents started at once | Result |
+| Subagents started by one chat | Result |
 |---|---|
-| 1,000 | All finished within 90 seconds without an error, and all reports reached the main chat. DSH used at most 912 MB |
-| 2,500 | 1,299 started in the 150 seconds of the test, without an error |
-| 5,000 | 2,043 started, and 833 of them failed because the plugin process couldn't keep up |
+| 1,000 | All finished after 64 seconds without an error, and all reports reached the main chat. DSH used at most 403 MB |
+| 5,000 | All finished after about 19 minutes without an error, and all reports reached the main chat. DSH used at most 1.2 GB |
+
+At most 136 of them worked at the same moment. In the run with 5,000, no new one started for about 90 seconds near the beginning, because Claude Code was busy taking in the calls. A chat with 5,000 subagents opens within 2 seconds. A real provider may allow fewer requests at once than the pretend model.
 
 ## Plugins
 
@@ -136,8 +137,8 @@ All on a MacBook with an M3 Pro and 18 GB of memory, with release builds. Each r
 | What | Result | Date |
 |---|---|---|
 | Time to the first picture, empty profile | 0.14 to 0.20 s | 22 December |
-| Time until all add-ons are ready, 450 chats | 1.95 to 2.02 s | 28 December |
-| Memory 20 s after the start, 450 chats | 132 to 135 MB for the app, 148 to 155 MB for the plugin process | 28 December |
+| Time until all add-ons are ready, 450 chats | 1.75 to 1.79 s | 28 December |
+| Memory 20 s after the start, 450 chats | 135 to 137 MB for the app, 154 to 156 MB for the plugin process | 28 December |
 | Memory with a 66.8 MB chat open, all processes together | At most 0.92 GB, before 5.8 GB | 23 December |
 | Energy in a 90 s tour of the app | 63 J, before 90 J | 23 December |
 
@@ -149,7 +150,7 @@ Earlier versions of this page gave targets and early measurements for start time
 
 | Check | Result |
 |---|---|
-| Tests of the changed Rust packages | 4,922 passed, 0 failed, 54 ignored |
+| Tests of the changed Rust packages | 4,930 passed, 0 failed, 54 ignored |
 | Tests of GPUI with DSH's changes | 122 passed, 0 failed |
 | Plugins | 283 compared with the original, see [Plugins](#plugins) |
 | Looks | New screens are looked at in the running app, light and dark, wide and narrow |
@@ -160,9 +161,9 @@ GitHub's checks cover the original TypeScript app. They don't compile the Rust c
 
 - **A download.** The old ones were taken down on 28 December, and a new one isn't ready. `install.sh` needs one, so it doesn't work until then.
 - **A signed and notarized app.** That needs a paid Apple developer account.
-- **Very many subagents.** 5,000 at once fail in part. A chat with 1,000 subagents takes 2 to 8 seconds to open, and one with 2,000 took more than 28.
+- **Speed with thousands of subagents.** They finish, but each report costs more time the more subagents a chat has.
 - **A real iPhone.** The certificate setup and WebGPU haven't been tried on one.
-- **Real accounts.** Claude's usage bars and its limit message were tried with made-up answers.
+- **Real accounts.** Claude's usage bars, its limit message and the sign-in with a Console account were tried with made-up answers.
 - **Anthropic's logo.** Claude Agent shows a letter until Anthropic gives written permission.
 - **Python.** The original brings its own Python with office libraries. DSH uses the one on your Mac.
 - **Hidden browser pages.** Three plugins use them to get past human checks. DSH doesn't offer them, on purpose.
@@ -170,11 +171,9 @@ GitHub's checks cover the original TypeScript app. They don't compile the Rust c
 
 ## Next
 
-1. 5,000 subagents at once without a failure, and big chats that open quickly.
-2. A choice between a Claude subscription and an Anthropic Console account when you sign in.
-3. The second comparison of the 106 plugins, in the browser, the Mac app and Safari's engine.
-4. A new download.
-5. A Windows version.
+1. The second comparison of the 106 plugins, in the browser, the Mac app and Safari's engine.
+2. A new download.
+3. A Windows version.
 
 ## History
 
@@ -189,7 +188,7 @@ GitHub's checks cover the original TypeScript app. They don't compile the Rust c
 | 22 to 26 December | Plugins are run beside the original and their faults fixed. The browser version catches up with the Mac app. Phones can connect |
 | 26 December | The changes of 0.4.0-alpha.2 are taken over |
 | 27 December | Claude Agent through your own Claude Code, and subagents for Claude Code in a terminal |
-| 28 December | Many subagents at once, and ultracode |
+| 28 December | Thousands of subagents in one chat, ultracode, and sign-in with an Anthropic Console account |
 
 ## Build it yourself
 
