@@ -97,6 +97,8 @@ struct ChildRecord {
     /// Slash-separated names from the root; `None` below an unnamed creator.
     path: Option<String>,
     settled: AtomicBool,
+    /// Whether the first turn has asked its model, or ended before.
+    begun: AtomicBool,
     /// Whether the parent still has to hear how the current work ended.
     unreported: watch::Sender<bool>,
     /// Event count at which the current run of work began.
@@ -299,6 +301,8 @@ pub struct NativeSubagentService {
     /// Chats led by a program outside DSH, with what hears their subagents.
     leads: Mutex<HashMap<SessionId, LeadElsewhere>>,
     names: SiblingNameReservations<String>,
+    /// The names in each live parent's log, read up to an event.
+    known_names: Mutex<HashMap<SessionId, KnownNames>>,
     start_lock: dsh_prelude::tokio::sync::Mutex<()>,
     /// Order messages to a child, its unloading and its return. A child uses
     /// the lock its id hashes to, and nobody holds two.
@@ -309,7 +313,7 @@ pub struct NativeSubagentService {
     closing_roots: Mutex<Vec<std::sync::Weak<Agent>>>,
     observers: Mutex<Vec<Box<dyn Fn() + Send + Sync>>>,
     run_observers: Mutex<Vec<RunObserver>>,
-    limit_observers: Mutex<Vec<Arc<dyn Fn() + Send + Sync>>>,
+    place_observers: Mutex<Vec<Arc<dyn Fn() + Send + Sync>>>,
     /// Whether the approval capability is composed; a delegated child then
     /// runs under the pinned `never` approval policy.
     approval_pinned: AtomicBool,
@@ -353,6 +357,7 @@ impl NativeSubagentService {
             outside_engine: OnceLock::new(),
             leads: Mutex::new(HashMap::new()),
             names: SiblingNameReservations::default(),
+            known_names: Mutex::default(),
             start_lock: dsh_prelude::tokio::sync::Mutex::new(()),
             child_locks: std::array::from_fn(|_| Default::default()),
             residency: OnceLock::new(),
@@ -361,7 +366,7 @@ impl NativeSubagentService {
             closing_roots: Mutex::new(Vec::new()),
             observers: Mutex::new(Vec::new()),
             run_observers: Mutex::new(Vec::new()),
-            limit_observers: Mutex::new(Vec::new()),
+            place_observers: Mutex::new(Vec::new()),
             approval_pinned: AtomicBool::new(false),
         });
         structured::install(&tools, &service);
@@ -478,23 +483,7 @@ impl NativeSubagentService {
             return;
         }
         self.publish_mutation();
-        self.places.freed.notify_waiters();
-        let observers = self
-            .limit_observers
-            .lock()
-            .expect("subagent limit observers poisoned")
-            .clone();
-        for observer in observers {
-            observer();
-        }
-    }
-
-    /// Hear that the limits changed. The observer must not wait.
-    pub fn observe_limits(&self, observer: impl Fn() + Send + Sync + 'static) {
-        self.limit_observers
-            .lock()
-            .expect("subagent limit observers poisoned")
-            .push(Arc::new(observer));
+        self.announce_places();
     }
 
     /// Record whether the approval capability is composed, so delegated
@@ -1015,6 +1004,7 @@ impl NativeSubagentService {
             name: name.unwrap_or_else(|| child_id.to_string()),
             path,
             settled: AtomicBool::new(true),
+            begun: AtomicBool::new(true),
             unreported: watch::Sender::new(false),
             output_start: AtomicUsize::new(child.session().len()),
             messaged_parent_at: Mutex::new(None),
@@ -1291,10 +1281,29 @@ impl NativeSubagentService {
         }
     }
 
+    /// Claim a name no other child of `parent` has.
+    fn reserve_name(
+        &self,
+        parent: &Agent,
+        requested: Option<&str>,
+    ) -> Result<SiblingNameReservation<String>, String> {
+        let id = parent.id();
+        let mut known = self.known_names.lock().expect("known subagent names poisoned");
+        if !known.contains_key(&id) {
+            known.retain(|parent, _| self.agents.get(parent).is_some());
+        }
+        let known = known.entry(id.clone()).or_default();
+        known.read(parent)?;
+        self.names
+            .reserve(id.to_string(), &known.names, requested)
+            .map_err(|error| error.message)
+    }
+
     /// Read one parent's direct-child catalog, preferring the live Session.
     async fn read_catalog(&self, id: &SessionId) -> Result<Vec<SubagentCatalogEntry>, CatalogReadError> {
         if let Some(agent) = self.agents.get(id) {
-            return catalog_from_events(agent.inherited_event_count(), &agent.events());
+            let inherited = agent.inherited_event_count();
+            return agent.session().read_events(|events| catalog_from_events(inherited, events));
         }
         if let Some(session) = self.persistence().materialized_session(id) {
             return catalog_from_events(session.inherited_event_count(), &session.events());
@@ -1551,21 +1560,8 @@ impl NativeSubagentService {
             .and_then(Value::as_str)
             .unwrap_or("subagent")
             .to_owned();
-        let committed_names = catalog_names(
-            &catalog_from_events(
-                parent.inherited_event_count(),
-                &parent.events(),
-            )
-            .map_err(|error| error.message)?,
-        );
-        let reservation = self
-            .names
-            .reserve(
-                parent.id().to_string(),
-                &committed_names,
-                request.get("name").and_then(Value::as_str),
-            )
-            .map_err(|error| error.message)?;
+        let requested = request.get("name").and_then(Value::as_str);
+        let reservation = self.reserve_name(&parent, requested)?;
         let name = reservation.name().to_owned();
         let path = join_agent_path(self.path_of(&parent).as_deref(), Some(&name));
         let prompt = request
@@ -1798,6 +1794,7 @@ impl NativeSubagentService {
             name: name.clone(),
             path: path.clone(),
             settled: AtomicBool::new(false),
+            begun: AtomicBool::new(shown),
             unreported: watch::Sender::new(false),
             output_start: AtomicUsize::new(child.session().len()),
             messaged_parent_at: Mutex::new(None),
@@ -1811,6 +1808,7 @@ impl NativeSubagentService {
             .lock()
             .expect("subagent children poisoned")
             .insert(child_id.clone(), record.clone());
+        self.follow_beginning(&record);
         let admission = (|| -> Result<(), String> {
             self.assert_admitting(&root)?;
             child.followup(message).map_err(|error| error.to_string())?;
@@ -2184,6 +2182,31 @@ fn not_a_member(id: &str) -> String {
     format!("agent \"{id}\" is not a member of this subagent tree")
 }
 
+/// The names of one parent's children, so that a new one does not read the
+/// whole log again.
+#[derive(Default)]
+struct KnownNames {
+    /// How many events were read.
+    read: usize,
+    names: HashSet<String>,
+}
+
+impl KnownNames {
+    fn read(&mut self, parent: &Agent) -> Result<(), String> {
+        let inherited = parent.inherited_event_count();
+        parent.session().read_events(|events| {
+            // The Session was opened again with a shorter log.
+            if events.len() < self.read {
+                *self = Self::default();
+            }
+            let listed = catalog_from_events(inherited, &events[self.read..]);
+            self.names.extend(catalog_names(&listed.map_err(|error| error.message)?));
+            self.read = events.len();
+            Ok(())
+        })
+    }
+}
+
 /// Fold a Session's `subagent/catalog` events into its current direct-child rows.
 fn catalog_from_events(
     inherited: SessionLogOffset,
@@ -2488,6 +2511,36 @@ pub(super) mod tests {
 
     fn catalog_rows(parent: &Agent) -> usize {
         parent.events().iter().filter(|event| event.kind == "subagent/catalog").count()
+    }
+
+    /// Only what was added to the parent's log is read for the next name.
+    #[tokio::test]
+    async fn a_name_in_the_log_is_not_given_again() {
+        let root = tempfile::tempdir().unwrap();
+        let (service, parent) = service_with_parent(root.path()).await;
+        let listed = |name: &str| {
+            let data = json!({ "version": 3, "childId": name, "childCreatedAt": 7, "mode": "continuable",
+                "label": "Dig", "name": name });
+            parent
+                .session()
+                .append(SessionEventInput {
+                    kind: "subagent/catalog".into(),
+                    data,
+                    surface_op: None,
+                    source_event_seqs: None,
+                    ignorable: None,
+                    time: None,
+                })
+                .unwrap();
+        };
+        let named = |requested| service.reserve_name(&parent, requested).map(|name| name.name().to_owned());
+        listed("agent-1");
+        assert_eq!(named(None).unwrap(), "agent-2", "the reservation ends with the test's call");
+        listed("agent-2");
+        listed("digger");
+        assert_eq!(named(None).unwrap(), "agent-3");
+        assert!(named(Some("digger")).is_err());
+        assert_eq!(service.known_names.lock().unwrap()[&parent.id()].read, parent.event_count());
     }
 
     /// A Host that never binds its storage gets an error that says so, and the
