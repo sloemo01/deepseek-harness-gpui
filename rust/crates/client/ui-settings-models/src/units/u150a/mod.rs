@@ -19,6 +19,7 @@ pub(crate) use crate::units::u155b::{
     format_capacity, initial_efforts, parse_capacity, reorder_key_delta,
 };
 pub(crate) use controls::{FieldChange, FieldInput};
+pub use controls::MaskedInput;
 
 pub use list::{
     DiscoveryOutcome, ModelListEditor, ModelListEvent, ModelListHost, ModelListOptions,

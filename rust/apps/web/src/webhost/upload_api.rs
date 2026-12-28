@@ -7,14 +7,61 @@
 use std::sync::Arc;
 
 use super::WebHostState;
+use dsh_host_webserver::units::u007c::{
+    WebAuthPolicy, WebAuthenticationRule, WebResourceRoute, WebResponse, WebRouteKind, WebServer,
+    WebServerError, owner_resource,
+};
 use axum::body::Body;
 use axum::extract::State;
 use axum::http::{HeaderValue, Request, Response, StatusCode};
 use axum::response::IntoResponse;
 use dsh_client_file_upload::units::u167a::{
-    FILE_UPLOAD_PATH, UploadHttpRequest, handle_file_upload_http,
+    FILE_UPLOAD_PATH, FileUploadIntake, UploadHttpRequest, byte_stream_from_bytes,
+    handle_file_upload_http,
 };
 use futures::StreamExt;
+
+/// Serves uploads on a desktop Host's webserver, whose general `/api` handler
+/// takes JSON only. `uploads` is read for each request, since the Session
+/// backend is built after its routes; until it is there the answer is 503.
+/// The route stays for the life of the server.
+pub fn register(
+    server: &WebServer,
+    uploads: impl Fn() -> Option<Arc<dyn FileUploadIntake>> + Send + Sync + 'static,
+) -> Result<(), WebServerError> {
+    let uploads = Arc::new(uploads);
+    let guard = server.register_handler_resource(WebResourceRoute {
+        kind: WebRouteKind::Exact,
+        path: FILE_UPLOAD_PATH.to_owned(),
+        resource: owner_resource(move |request| {
+            let uploads = uploads.clone();
+            async move {
+                let Some(uploads) = uploads() else {
+                    return WebResponse::text(503, "Sessions are not ready.")
+                        .header("cache-control", "no-store");
+                };
+                let Ok(url) = reqwest::Url::parse(&request.url) else {
+                    return WebResponse::text(400, "invalid request URL");
+                };
+                let body = byte_stream_from_bytes(request.body.into());
+                let mut upload = UploadHttpRequest::new(request.method, url, body);
+                for (name, value) in request.headers {
+                    upload = upload.header(&name, value);
+                }
+                let answer = handle_file_upload_http(uploads.as_ref(), upload).await;
+                answer
+                    .headers
+                    .iter()
+                    .fold(WebResponse::new(answer.status, answer.body), |response, (name, value)| {
+                        response.header(name, value)
+                    })
+            }
+        }),
+        auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Required),
+    })?;
+    std::mem::forget(guard);
+    Ok(())
+}
 
 /// Handle the exact authenticated upload route before generic unary `/api` dispatch.
 pub async fn handle(
@@ -267,5 +314,51 @@ mod tests {
         assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
         let body = to_bytes(response.into_body(), 1024).await.unwrap();
         assert_eq!(&body[..], b"content type must be application/octet-stream");
+    }
+
+    #[tokio::test]
+    async fn the_desktop_host_takes_raw_bytes_from_an_admitted_window() {
+        use dsh_host_webserver::units::u007c::{WebAdmission, WebPeer, WebResourceRequest};
+        let config = serde_json::json!({ "host": "127.0.0.1", "port": 0, "tls": null });
+        let server = WebServer::new(serde_json::from_value(config).unwrap()).unwrap();
+        let uploads = Arc::new(CaptureUploads {
+            bytes: Mutex::new(Vec::new()),
+            name: Mutex::new(None),
+        });
+        let backend: Arc<std::sync::OnceLock<Arc<dyn FileUploadIntake>>> = Arc::default();
+        let slot = backend.clone();
+        register(&server, move || slot.get().cloned()).unwrap();
+        assert!(server.has_named_route(FILE_UPLOAD_PATH));
+        let post = || {
+            server.serve_http(WebResourceRequest {
+                method: "POST".into(),
+                url: format!("http://x{FILE_UPLOAD_PATH}?sessionId=s1&name=a+b.pdf"),
+                headers: vec![("content-type".into(), "application/octet-stream".into())],
+                body: b"bytes".to_vec(),
+                signal: None,
+                remote_addr: None,
+                local_addr: None,
+            })
+        };
+        assert_ne!(post().await.status, 200);
+
+        let kind = Arc::new(Mutex::new("guest"));
+        let shown = kind.clone();
+        let _admit = server.on_authorize(Arc::new(move |_, _| {
+            let principal_kind = Some((*shown.lock().unwrap()).to_owned());
+            Some(WebAdmission::allow(Some(WebPeer { id: "window".into(), signal: Default::default(), principal_kind })))
+        }));
+        assert_eq!(post().await.status, 403);
+        *kind.lock().unwrap() = "owner";
+        assert_eq!(post().await.status, 503);
+        assert!(uploads.bytes.lock().unwrap().is_empty());
+
+        let _ = backend.set(uploads.clone());
+        let answer = post().await;
+        assert_eq!(answer.status, 200);
+        let answer: serde_json::Value = serde_json::from_slice(&answer.body).unwrap();
+        assert_eq!(answer["value"]["receiptId"], "receipt-1");
+        assert_eq!(*uploads.bytes.lock().unwrap(), b"bytes");
+        assert_eq!(uploads.name.lock().unwrap().as_deref(), Some("a b.pdf"));
     }
 }

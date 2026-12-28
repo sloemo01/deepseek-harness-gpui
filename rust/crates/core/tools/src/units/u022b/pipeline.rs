@@ -26,15 +26,37 @@ use super::contracts::{
 
 /// The one-shot continuation from Cordis waterfall dispatch. Dropping it ends
 /// the chain without invoking later listeners or the fallback.
-pub struct Next<'a, Output>(Box<dyn FnOnce() -> BoxFuture<'a, Output> + Send + 'a>);
+pub struct Next<'a, Output>(Continuation<'a, Output>);
+
+enum Continuation<'a, Output> {
+    Borrowed(Box<dyn FnOnce() -> BoxFuture<'a, Output> + Send + 'a>),
+    Owned(Box<dyn FnOnce() -> BoxFuture<'static, Output> + Send>),
+}
 
 impl<'a, Output> Next<'a, Output> {
     pub fn new(f: impl FnOnce() -> BoxFuture<'a, Output> + Send + 'a) -> Self {
-        Self(Box::new(f))
+        Self(Continuation::Borrowed(Box::new(f)))
+    }
+
+    /// A continuation that may go on after the listener has answered.
+    pub fn owned(f: impl FnOnce() -> BoxFuture<'static, Output> + Send + 'static) -> Self {
+        Self(Continuation::Owned(Box::new(f)))
     }
 
     pub fn run(self) -> BoxFuture<'a, Output> {
-        (self.0)()
+        match self.0 {
+            Continuation::Borrowed(run) => run(),
+            Continuation::Owned(run) => run(),
+        }
+    }
+
+    /// Start the rest of the chain so that a listener can leave it running.
+    /// `Err` holds a continuation that ends with the listener.
+    pub fn run_owned(self) -> Result<BoxFuture<'static, Output>, BoxFuture<'a, Output>> {
+        match self.0 {
+            Continuation::Borrowed(run) => Err(run()),
+            Continuation::Owned(run) => Ok(run()),
+        }
     }
 }
 
@@ -93,6 +115,15 @@ pub trait ToolExecutionSource: Send + Sync {
 /// Monotonic deny-only guard evaluated after pre-execute and approval.
 pub trait ToolGuard: Send + Sync {
     fn check(&self, exec: &ToolRunContext) -> Option<ToolGuardDenial>;
+}
+
+/// The guards that plugins registered, asked after every [`ToolGuard`]. An
+/// error fails the call, as a guard that throws does.
+pub trait PluginToolGuards: Send + Sync {
+    fn check<'a>(
+        &'a self,
+        exec: &'a ToolRunContext,
+    ) -> BoxFuture<'a, Result<Option<ToolGuardDenial>, HarnessError>>;
 }
 
 /// Approval request passed to the approval service seam.
@@ -158,9 +189,17 @@ pub struct ToolExecutionPipeline {
     tools: ResolvedToolSet,
     source: Option<Arc<dyn ToolExecutionSource>>,
     pre_execute_listeners: Mutex<Vec<Arc<PreExecuteListener>>>,
+    registry_pre_execute_listeners: Arc<Mutex<Vec<Arc<PreExecuteListener>>>>,
     execute_listeners: Mutex<Vec<Arc<ExecuteListener>>>,
+    /// Execute wrappers registered on the owning registry, shared by every
+    /// pipeline it constructs and consulted ahead of this pipeline's own.
+    registry_execute_listeners: Arc<Mutex<Vec<Arc<ExecuteListener>>>>,
     post_execute_listeners: Mutex<Vec<Arc<PostExecuteListener>>>,
+    /// Post-execute listeners shared by every pipeline of one registry.
+    registry_post_execute_listeners: Arc<Mutex<Vec<Arc<PostExecuteListener>>>>,
     guards: Mutex<Vec<Arc<dyn ToolGuard>>>,
+    registry_guards: Arc<Mutex<Vec<Arc<dyn ToolGuard>>>>,
+    registry_plugin_guards: Arc<Mutex<Vec<Arc<dyn PluginToolGuards>>>>,
     result_observers: Arc<Mutex<Vec<Arc<dyn ToolResultObserver>>>>,
     approval: Mutex<Option<Arc<dyn ApprovalService>>>,
 }
@@ -171,9 +210,14 @@ impl ToolExecutionPipeline {
             tools,
             source: None,
             pre_execute_listeners: Mutex::new(Vec::new()),
+            registry_pre_execute_listeners: Arc::new(Mutex::new(Vec::new())),
             execute_listeners: Mutex::new(Vec::new()),
+            registry_execute_listeners: Arc::new(Mutex::new(Vec::new())),
             post_execute_listeners: Mutex::new(Vec::new()),
+            registry_post_execute_listeners: Arc::default(),
             guards: Mutex::new(Vec::new()),
+            registry_guards: Arc::default(),
+            registry_plugin_guards: Arc::default(),
             result_observers: Arc::new(Mutex::new(Vec::new())),
             approval: Mutex::new(None),
         }
@@ -183,6 +227,13 @@ impl ToolExecutionPipeline {
         let mut pipeline = Self::new(tools);
         pipeline.source = Some(source);
         pipeline
+    }
+
+    pub(crate) fn use_registry_pre_execute_listeners(
+        &mut self,
+        listeners: Arc<Mutex<Vec<Arc<PreExecuteListener>>>>,
+    ) {
+        self.registry_pre_execute_listeners = listeners;
     }
 
     pub fn add_pre_execute_listener(&self, listener: Arc<PreExecuteListener>) {
@@ -218,6 +269,31 @@ impl ToolExecutionPipeline {
             .lock()
             .expect("tool result observers poisoned")
             .push(observer);
+    }
+
+    pub(crate) fn use_registry_execute_listeners(
+        &mut self,
+        listeners: Arc<Mutex<Vec<Arc<ExecuteListener>>>>,
+    ) {
+        self.registry_execute_listeners = listeners;
+    }
+
+    pub(crate) fn use_registry_post_execute_listeners(
+        &mut self,
+        listeners: Arc<Mutex<Vec<Arc<PostExecuteListener>>>>,
+    ) {
+        self.registry_post_execute_listeners = listeners;
+    }
+
+    pub(crate) fn use_registry_guards(&mut self, guards: Arc<Mutex<Vec<Arc<dyn ToolGuard>>>>) {
+        self.registry_guards = guards;
+    }
+
+    pub(crate) fn use_registry_plugin_guards(
+        &mut self,
+        guards: Arc<Mutex<Vec<Arc<dyn PluginToolGuards>>>>,
+    ) {
+        self.registry_plugin_guards = guards;
     }
 
     pub(crate) fn use_result_observers(
@@ -391,9 +467,15 @@ impl ToolExecutionPipeline {
         }
 
         let denial = match decision {
-            PreToolDecision::Allow => self
-                .check_guards(&exec)
-                .map(|guard| (guard.reason, guard.info)),
+            PreToolDecision::Allow => match self.check_all_guards(&exec).await {
+                Ok(denial) => denial.map(|guard| (guard.reason, guard.info)),
+                Err(error) => {
+                    return ScheduledToolPreparation::FinalResult {
+                        exec,
+                        result: tool_error_result(error, None),
+                    };
+                }
+            },
             PreToolDecision::Deny { reason, info } => Some((reason, info)),
             PreToolDecision::Cancel => unreachable!("cancel returned above"),
             PreToolDecision::Ask { .. } => unreachable!("ask is resolved before guards"),
@@ -436,35 +518,74 @@ impl ToolExecutionPipeline {
     }
 
     async fn run_pre_execute(&self, exec: &ToolRunContext) -> PreExecuteOutput {
-        let listeners = self
-            .pre_execute_listeners
+        // Registry-shared listeners are the deployment-early registrations
+        // (the mirrored worker waterfall), so they enter the chain ahead of
+        // pipeline-local ones — the closest ordering approximation to the
+        // oracle's single registration plane available across two runtimes.
+        let mut listeners = self
+            .registry_pre_execute_listeners
             .lock()
-            .expect("pre-execute listeners poisoned")
+            .expect("registry pre-execute listeners poisoned")
             .clone();
+        listeners.extend(
+            self.pre_execute_listeners
+                .lock()
+                .expect("pre-execute listeners poisoned")
+                .clone(),
+        );
         let fallback = move || -> BoxFuture<'_, PreExecuteOutput> {
             Box::pin(async move { Ok(PreToolDecision::Allow) })
         };
         dispatch_waterfall(&listeners, exec, Next::new(fallback)).await
     }
 
-    async fn run_execute_wrappers(&self, exec: &ToolRunContext) -> ExecuteOutput {
-        let listeners = self
-            .execute_listeners
+    async fn run_execute_wrappers(self: &Arc<Self>, exec: &Arc<ToolRunContext>) -> ExecuteOutput {
+        let mut listeners = self
+            .registry_execute_listeners
             .lock()
-            .expect("execute listeners poisoned")
+            .expect("registry execute listeners poisoned")
             .clone();
-        let fallback = move || -> BoxFuture<'_, ExecuteOutput> {
-            Box::pin(async move { self.dispatch_tool_body(exec).await })
-        };
-        dispatch_waterfall(&listeners, exec, Next::new(fallback)).await
+        listeners.extend(
+            self.execute_listeners
+                .lock()
+                .expect("execute listeners poisoned")
+                .iter()
+                .cloned(),
+        );
+        Self::execute_chain(self.clone(), listeners.into(), 0, exec.clone()).await
+    }
+
+    /// The listeners from `at` on, then the tool body. The chain owns all it
+    /// needs: a wrapper may answer while the rest of it goes on.
+    fn execute_chain(
+        pipeline: Arc<Self>,
+        listeners: Arc<[Arc<ExecuteListener>]>,
+        at: usize,
+        exec: Arc<ToolRunContext>,
+    ) -> BoxFuture<'static, ExecuteOutput> {
+        Box::pin(async move {
+            let Some(listener) = listeners.get(at).cloned() else {
+                return pipeline.dispatch_tool_body(&exec).await;
+            };
+            let rest = exec.clone();
+            let next = Next::owned(move || Self::execute_chain(pipeline, listeners, at + 1, rest));
+            listener.call(&exec, next).await
+        })
     }
 
     async fn run_post_execute(&self, input: &PostExecuteInput) -> PostExecuteOutput {
-        let listeners = self
-            .post_execute_listeners
+        let mut listeners = self
+            .registry_post_execute_listeners
             .lock()
-            .expect("post-execute listeners poisoned")
+            .expect("registry post-execute listeners poisoned")
             .clone();
+        listeners.extend(
+            self.post_execute_listeners
+                .lock()
+                .expect("post-execute listeners poisoned")
+                .iter()
+                .cloned(),
+        );
         let fallback = move || -> BoxFuture<'_, PostExecuteOutput> {
             Box::pin(async move { Ok(PostToolDecision::default()) })
         };
@@ -472,10 +593,12 @@ impl ToolExecutionPipeline {
     }
 
     /// Dispatch the registered body with caller cancellation fused into any
-    /// around-wrapper replacement. A started body is awaited to quiescence.
+    /// around-wrapper replacement, unless the wrapper runs the body under a
+    /// signal of its own. A started body is awaited to quiescence.
     async fn dispatch_tool_body(&self, exec: &ToolRunContext) -> ExecuteOutput {
         let wrapper_signal = exec.signal();
-        let mut fused = fuse_tool_signals(&exec.caller_signal, &wrapper_signal);
+        let caller_signal = if exec.body_owns_signal() { ToolSignal::new() } else { exec.caller_signal.clone() };
+        let mut fused = fuse_tool_signals(&caller_signal, &wrapper_signal);
         let signal = fused.signal.clone();
         if signal.aborted() {
             fused.dispose();
@@ -497,7 +620,7 @@ impl ToolExecutionPipeline {
         ) {
             Some(tool) => {
                 exec.body_invoked.store(true, Ordering::SeqCst);
-                match (tool.execute)(exec.arguments.clone(), exec.clone()).await {
+                match (tool.execute)(exec.body_arguments(), exec.clone()).await {
                     Ok(value) => self.create_success_result(exec, &tool, value),
                     Err(error) => Err(error),
                 }
@@ -532,7 +655,8 @@ impl ToolExecutionPipeline {
 
     /// Run around-dispatch and the tool body, then classify whether the result
     /// still needs post-execute.
-    pub async fn dispatch(&self, exec: ToolRunContext) -> ScheduledToolDispatch {
+    pub async fn dispatch(self: &Arc<Self>, exec: ToolRunContext) -> ScheduledToolDispatch {
+        let exec = Arc::new(exec);
         let result = match self.run_execute_wrappers(&exec).await {
             Ok(result) => result,
             Err(error) => {
@@ -879,11 +1003,26 @@ impl ToolExecutionPipeline {
         })
     }
 
+    async fn check_all_guards(
+        &self,
+        exec: &ToolRunContext,
+    ) -> Result<Option<ToolGuardDenial>, HarnessError> {
+        if let Some(denial) = self.check_guards(exec) {
+            return Ok(Some(denial));
+        }
+        let plugins = self.registry_plugin_guards.lock().expect("plugin tool guards poisoned").clone();
+        for guards in plugins {
+            if let Some(denial) = guards.check(exec).await? {
+                return Ok(Some(denial));
+            }
+        }
+        Ok(None)
+    }
+
     fn check_guards(&self, exec: &ToolRunContext) -> Option<ToolGuardDenial> {
-        self.guards
-            .lock()
-            .expect("tool guards poisoned")
-            .iter()
+        [&self.guards, self.registry_guards.as_ref()]
+            .into_iter()
+            .flat_map(|guards| guards.lock().expect("tool guards poisoned").clone())
             .find_map(|guard| guard.check(exec))
     }
 
@@ -1087,13 +1226,13 @@ pub fn tool_aborted_before_dispatch_result(
     result
 }
 
-struct FusedToolSignal {
-    signal: ToolSignal,
+pub(crate) struct FusedToolSignal {
+    pub(crate) signal: ToolSignal,
     task: Option<JoinHandle<()>>,
 }
 
 impl FusedToolSignal {
-    fn dispose(&mut self) {
+    pub(crate) fn dispose(&mut self) {
         if let Some(task) = self.task.take() {
             task.abort();
         }
@@ -1108,7 +1247,7 @@ impl Drop for FusedToolSignal {
 
 /// Fuse caller and wrapper cancellation for one dispatch scope. The relay task
 /// is aborted when the body settles, matching listener cleanup in the oracle.
-fn fuse_tool_signals(caller: &ToolSignal, wrapper: &ToolSignal) -> FusedToolSignal {
+pub(crate) fn fuse_tool_signals(caller: &ToolSignal, wrapper: &ToolSignal) -> FusedToolSignal {
     if caller.same_as(wrapper) {
         return FusedToolSignal {
             signal: caller.clone(),
@@ -1204,7 +1343,7 @@ mod tests {
 
     #[dsh_prelude::tokio::test]
     async fn executes_success_through_the_three_stages() {
-        let pipeline = ToolExecutionPipeline::new(ResolvedToolSet::new([echo_tool()]));
+        let pipeline = Arc::new(ToolExecutionPipeline::new(ResolvedToolSet::new([echo_tool()])));
         let input =
             ToolExecutionInput::root("call-1", "echo", json!({"text":"hello"}), ToolSignal::new());
         let preparation = pipeline.prepare(input).await;
@@ -1223,7 +1362,7 @@ mod tests {
 
     #[dsh_prelude::tokio::test]
     async fn guard_denial_is_post_execute_result() {
-        let pipeline = ToolExecutionPipeline::new(ResolvedToolSet::new([echo_tool()]));
+        let pipeline = Arc::new(ToolExecutionPipeline::new(ResolvedToolSet::new([echo_tool()])));
         pipeline.add_guard(Arc::new(DenyGuard));
         let input =
             ToolExecutionInput::root("call-1", "echo", json!({"text":"hello"}), ToolSignal::new());
@@ -1256,7 +1395,7 @@ mod tests {
 
     #[dsh_prelude::tokio::test]
     async fn result_observers_do_not_block_authoritative_completion() {
-        let pipeline = ToolExecutionPipeline::new(ResolvedToolSet::new([echo_tool()]));
+        let pipeline = Arc::new(ToolExecutionPipeline::new(ResolvedToolSet::new([echo_tool()])));
         pipeline.add_result_observer(Arc::new(PendingObserver));
         let input =
             ToolExecutionInput::root("call-1", "echo", json!({"text":"hello"}), ToolSignal::new());
@@ -1276,7 +1415,7 @@ mod tests {
 
     #[dsh_prelude::tokio::test]
     async fn pre_cancellation_uses_before_dispatch_identity() {
-        let pipeline = ToolExecutionPipeline::new(ResolvedToolSet::new([echo_tool()]));
+        let pipeline = Arc::new(ToolExecutionPipeline::new(ResolvedToolSet::new([echo_tool()])));
         let signal = ToolSignal::new_aborted(HarnessError::abort("aborted", TOOL_ABORTED));
         let input = ToolExecutionInput::root("call-1", "echo", json!({}), signal);
         let preparation = pipeline.prepare(input).await;

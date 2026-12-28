@@ -1131,6 +1131,8 @@ pub fn derive_trajectory_layout(
                     RequestPromptChangeKind::Initial
                 },
                 previous: None,
+                rebuilt: false,
+                message: prompt.message.clone(),
             },
         });
     }
@@ -1228,12 +1230,15 @@ pub fn derive_trajectory_layout(
                     }
                 }
                 if let Some(prompt_index) = system_prompt_index {
-                    cell.system_prompt_detail =
-                        Some(input.system_prompts[*prompt_index].text.clone());
+                    let prompt = &input.system_prompts[*prompt_index];
+                    cell.system_prompt_detail = Some(prompt.text.clone());
+                    cell.system_sections_detail = prompt.sections.clone();
                 }
                 if let Some(previous) = &change.previous {
                     cell.previous_prompt_detail = Some(previous.clone());
                 }
+                cell.prompt_rebuilt = change.rebuilt;
+                cell.prompt_message_detail = change.message.clone();
                 cell.time_seconds = Some(0.0);
                 cell.started_at = finite_time(Some(change.time));
                 let laid = LaidCell {

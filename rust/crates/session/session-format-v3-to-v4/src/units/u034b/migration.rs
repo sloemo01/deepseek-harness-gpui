@@ -162,8 +162,8 @@ pub fn assert_released_v4_header(header: &SessionFormatHeader) -> Result<(), Ses
         }
     }
     if let Some(origin) = header.get("origin") {
-        if origin != &json!("subagent") {
-            return Err(format_error("format v4 header origin must be \"subagent\""));
+        if !matches!(origin.as_str(), Some("subagent" | "side" | "rewind")) {
+            return Err(format_error("format v4 header origin must be \"subagent\", \"side\", or \"rewind\""));
         }
     }
     Ok(())

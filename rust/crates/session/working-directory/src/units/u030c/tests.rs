@@ -183,7 +183,7 @@ impl SessionFacade for TestSession {
     fn append(&self, event_type: &str, data: Value) -> Result<(), HarnessError> {
         self.events.lock().unwrap().push(SessionEventSnapshot {
             type_: event_type.to_string(),
-            data,
+            data: data.into(),
         });
         Ok(())
     }
@@ -976,15 +976,15 @@ fn projection_fold_follows_workspace_root_changes_only() {
     let events = vec![
         SessionEventSnapshot {
             type_: "working-directory/change".to_string(),
-            data: json!({ "cwd": "/deprecated-model-move" }),
+            data: json!({ "cwd": "/deprecated-model-move" }).into(),
         },
         SessionEventSnapshot {
             type_: "workspace-root/change".to_string(),
-            data: json!({ "cwd": "/host-move" }),
+            data: json!({ "cwd": "/host-move" }).into(),
         },
         SessionEventSnapshot {
             type_: "user-message".to_string(),
-            data: json!({}),
+            data: json!({}).into(),
         },
     ];
     // The deprecated model-move event never moves the directory.

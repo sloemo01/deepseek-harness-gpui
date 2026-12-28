@@ -228,7 +228,7 @@ pub trait TimelineReader: Send + Sync {
 
 /// Cross-lane registration facade. The Session projection lane implements this trait by
 /// registering the definition, replaying durable events/checkpoints, and returning its reader.
-pub trait SessionProjectionRegistry {
+pub trait SessionProjectionRegistry: Send + Sync {
     fn register_timeline_projection(
         &self,
         projection: TimelineProjection,
@@ -983,5 +983,30 @@ mod tests {
             },
         );
         assert_eq!(unchanged, current);
+    }
+
+    /// The Host serializes this lane's view; the desktop client reads it with
+    /// the u053b record types, whose `TimelineView` rejects unknown fields.
+    #[test]
+    fn a_folded_plan_parses_as_the_client_view() {
+        let task = |id: &str, status: &str, done: [u32; 2], remaining: Value| {
+            json!({"id":id,"parent":null,"title":"Step","description":"","status":status,"done":done,
+                "timeShare":1,"remaining":remaining,"mode":"serial","note":"Note","details":"",
+                "priority":null,"createdAt":2.0,"updatedAt":2.0,"history":[]})
+        };
+        let record = json!({"version":1,"sessionId":"session","callId":"call",
+            "tree":{"id":"plan","title":"Plan","description":"Goal","createdAt":1.0,"lastTaskUpdate":2.0,
+                "tasks":[task("first","done",[1,1],json!(0)),task("second","active",[0,1],Value::Null)]},
+            "receipt":{"version":1,"tree":"plan","title":"Plan","branch":null,"at":2.0,"previousAt":null,
+                "before":0,"after":0.5,"total":2,"tasks":[
+                    {"id":"first","title":"Step","note":"Note","status":"done","before":0,"after":1},
+                    {"id":"second","title":"Step","note":"","status":"active","before":0,"after":0}]}});
+        let state = fold_record_data(&state(), "plugin:timeline/tree", record);
+        assert_eq!(state.view.trees[0].tasks.len(), 2);
+        let wire = serde_json::to_value(&state.view).unwrap();
+        let client =
+            serde_json::from_value::<crate::units::u053b::records::TimelineView>(wire).unwrap();
+        assert_eq!(client.active_tree_id.as_deref(), Some("plan"));
+        assert_eq!(client.trees[0].tasks.len(), 2);
     }
 }

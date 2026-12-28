@@ -6,6 +6,7 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnalyticsMode {
     Creator,
+    Chat,
     Ptc,
     Minimal,
     Standard,
@@ -17,6 +18,7 @@ impl AnalyticsMode {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Creator => "creator",
+            Self::Chat => "chat",
             Self::Ptc => "ptc",
             Self::Minimal => "minimal",
             Self::Standard => "standard",
@@ -30,6 +32,7 @@ pub fn analytics_mode(id: &str) -> Option<AnalyticsMode> {
     match id {
         "" => None,
         "cordis" => Some(AnalyticsMode::Creator),
+        "chat" => Some(AnalyticsMode::Chat),
         "ptc" => Some(AnalyticsMode::Ptc),
         "minimal" => Some(AnalyticsMode::Minimal),
         "standard" => Some(AnalyticsMode::Standard),

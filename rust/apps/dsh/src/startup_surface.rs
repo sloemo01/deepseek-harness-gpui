@@ -9,7 +9,8 @@ use dsh_bundle_web_app::units::u099c::{
     WebAppConfig, WebEntryUrl as PolicyWebEntryUrl, browser_handoff_warning, opening_browser_line,
     plan_startup_announcement, should_handoff_browser,
 };
-use dsh_host_webserver::units::u007c::WebServer;
+use dsh_cordis::js_bridge::{JS_BRIDGE_SERVICE_KEY, JsCompatFacade};
+use dsh_host_webserver::units::u007c::{RegistrationGuard, WebEntryUrl, WebServer};
 use std::io::{self, Write};
 use std::process::Stdio;
 use tokio::io::AsyncReadExt;
@@ -19,7 +20,12 @@ use tokio_util::sync::CancellationToken;
 /// drained, so a noisy platform opener cannot grow Host memory without bound.
 const BROWSER_STDERR_CAPTURE_BYTES: usize = 4 * 1024;
 
-pub(crate) struct StartupSurfaceGuard {
+/// How long the start waits for the plugins' links.
+const PLUGIN_LINKS_LIMIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+pub struct StartupSurfaceGuard {
+    /// The links plugins added, for as long as the server advertises them.
+    _plugin_links: Option<RegistrationGuard>,
     browser: Option<BrowserHandoffGuard>,
 }
 
@@ -41,7 +47,7 @@ impl Drop for BrowserHandoffGuard {
 /// Whether the inherited launch environment proves an SSH launch. Oracle:
 /// `launchedThroughSsh`; a non-empty inherited connection or tty variable
 /// suppresses only the browser handoff, never URL printing.
-pub(crate) fn process_launched_through_ssh() -> bool {
+pub fn process_launched_through_ssh() -> bool {
     ["SSH_CONNECTION", "SSH_TTY"]
         .iter()
         .any(|name| std::env::var_os(name).is_some_and(|value| !value.is_empty()))
@@ -83,23 +89,68 @@ fn startup_output_lines(
         .chain(plan.browser_url.as_ref().map(|_| opening_browser_line()))
 }
 
+/// Ask the plugins that listen to `webserver/entry-url` for links to print
+/// after the app's own. They are told the address without its login token.
+async fn plugin_links(
+    runtime: &dsh_cordis::Runtime,
+    advertised_url: &str,
+    webserver: &WebServer,
+) -> Option<RegistrationGuard> {
+    const EVENT: &str = "webserver/entry-url";
+    let facade = runtime.get::<JsCompatFacade>(JS_BRIDGE_SERVICE_KEY)?;
+    let bridge = facade.bridge();
+    if !bridge.listens_to(EVENT) {
+        return None;
+    }
+    let payload = serde_json::json!({ "baseUrl": advertised_url });
+    let call = bridge.invoke_waterfall(EVENT, EVENT, payload, serde_json::json!([]), None);
+    let answer = match tokio::time::timeout(PLUGIN_LINKS_LIMIT, call).await {
+        Ok(Ok(answer)) => answer,
+        Ok(Err(error)) => {
+            eprintln!("dsh web: a plugin's links were left out: {error}");
+            return None;
+        }
+        Err(_) => return None,
+    };
+    let field = |link: &serde_json::Value, name: &str| link[name].as_str().map(str::to_owned);
+    let links: Vec<WebEntryUrl> = answer
+        .as_array()?
+        .iter()
+        .filter_map(|link| {
+            Some(WebEntryUrl { label: field(link, "label")?, url: field(link, "url")?, open: link["open"] == true })
+        })
+        .collect();
+    let base = advertised_url.to_owned();
+    Some(webserver.on_entry_url(std::sync::Arc::new(move |url, entries| {
+        if url == base {
+            entries.extend(links.iter().cloned());
+        }
+    })))
+}
+
 /// Print the startup rows and begin at most one browser handoff. The returned
 /// guard must stay alive for the Host lifetime; dropping it cancels an unfinished
 /// launcher before profile teardown continues.
-pub(crate) fn publish_startup_surface(
+pub async fn publish_startup_surface(
+    runtime: &dsh_cordis::Runtime,
     config: &WebAppConfig,
     advertised_url: &str,
     webserver: &WebServer,
     ssh_launch: bool,
 ) -> StartupSurfaceGuard {
+    let links = if config.print_url || should_handoff_browser(config, ssh_launch) {
+        plugin_links(runtime, advertised_url, webserver).await
+    } else {
+        None
+    };
     let Some(plan) = collect_startup_surface(config, advertised_url, webserver, ssh_launch) else {
-        return StartupSurfaceGuard { browser: None };
+        return StartupSurfaceGuard { _plugin_links: links, browser: None };
     };
     for line in startup_output_lines(&plan) {
         println!("{line}");
     }
     let browser = plan.browser_url.map(BrowserHandoffGuard::start);
-    StartupSurfaceGuard { browser }
+    StartupSurfaceGuard { _plugin_links: links, browser }
 }
 
 fn browser_launcher_command(url: &str) -> tokio::process::Command {
@@ -279,6 +330,41 @@ mod tests {
                 open,
             });
         }))
+    }
+
+    /// A plugin's links are printed after the app's own, and the plugin is
+    /// told the address without the login token.
+    #[tokio::test]
+    async fn links_of_plugins_follow_the_apps_own() {
+        use dsh_cordis::js_bridge::{EvalScope, JsBridge, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
+        let dir = tempfile::tempdir().unwrap();
+        let plugin = r#"
+export function apply(ctx) {
+  ctx.on('webserver/entry-url', (base, entries) => {
+    entries.push({ label: 'dsh mine', url: `${base}mine?saw=${JSON.stringify(entries)}`, open: false });
+  });
+}
+"#;
+        std::fs::write(dir.path().join("links.mjs"), plugin).unwrap();
+        let bridge = std::sync::Arc::new(NodeJsBridge::default());
+        let mut runtime = dsh_cordis::Runtime::new();
+        runtime.mount(&JsBridgeProvider::new(bridge.clone())).await.unwrap();
+        let server = webserver();
+        let _own = contribute_entry(&server, "dsh web", "https://web.test/?token=first", true);
+        assert!(plugin_links(&runtime, "https://web.test/", &server).await.is_none());
+
+        let spec = JsPluginSpec::new("links", "./links.mjs").with_base_url(dir.path().to_string_lossy().into_owned());
+        bridge.activate_plugin(&spec, &EvalScope::new()).await.unwrap();
+        while !bridge.listens_to("webserver/entry-url") {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let _links = plugin_links(&runtime, "https://web.test/", &server).await.expect("a link");
+        let plan = collect_startup_surface(&config(true, false), "https://web.test/", &server, false).unwrap();
+        assert_eq!(
+            plan.printed_lines,
+            ["dsh web: https://web.test/?token=first", "dsh mine: https://web.test/mine?saw=[]"]
+        );
+        bridge.shutdown().await.unwrap();
     }
 
     #[test]

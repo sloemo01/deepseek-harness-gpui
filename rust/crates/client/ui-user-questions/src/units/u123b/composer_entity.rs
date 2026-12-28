@@ -370,7 +370,10 @@ impl QuestionComposerEntity {
         let editor = cx.new(|cx| ComposerInput::new(Draft::new(&text), placeholder, cx));
         // Enter validation belongs to the flow, not to the input's non-empty
         // draft gate: selected options can make an empty-text draft answerable.
-        editor.update(cx, |input, _| input.set_can_submit(|_| true));
+        editor.update(cx, |input, _| {
+            input.use_accent_caret();
+            input.set_can_submit(|_| true);
+        });
         let subscription = cx.subscribe(&editor, |this, editor, event, cx| match event {
             ComposerInputEvent::DraftChanged => {
                 let text = editor.read(cx).draft().text().to_owned();

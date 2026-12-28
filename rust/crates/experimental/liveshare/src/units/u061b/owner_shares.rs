@@ -43,6 +43,7 @@ pub trait OwnerShares: Send + Sync {
         request: AddShareSessionsRequest,
     ) -> Result<RemoteResult<ShareSessions>, String>;
     async fn list(&self) -> Result<RemoteResult<OwnerShareList>, String>;
+    async fn reconnect(&self, request: crate::units::u049d::ReconnectShareRequest) -> Result<RemoteResult<()>, String>;
     async fn stop(
         &self,
         request: StopShareRequest,

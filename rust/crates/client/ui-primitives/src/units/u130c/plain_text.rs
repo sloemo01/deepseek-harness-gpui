@@ -152,7 +152,9 @@ fn compact_inline(text: String) -> String {
 
 fn inline_text(node: &MarkdownNode) -> String {
     match &node.kind {
-        MarkdownKind::Text(text) | MarkdownKind::InlineCode(text) => text.clone(),
+        MarkdownKind::Text(text)
+| MarkdownKind::InlineCode(text)
+| MarkdownKind::Math { tex: text, .. } => text.clone(),
         MarkdownKind::CodeBlock { text, .. } => text.clone(),
         MarkdownKind::HardBreak => "\n".to_owned(),
         MarkdownKind::SoftBreak => "\n".to_owned(),

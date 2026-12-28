@@ -10,54 +10,49 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 
 use dsh_core::ids::SessionId as CoreSessionId;
-use dsh_core_agent::units::u031b::TurnBoundaryProjection;
+use dsh_core_agent::units::u031b::AgentRuntimeStatus;
 use dsh_core_agent::{Agent, AgentLifecycleEdge, LiveAgentRegistry};
 use dsh_prelude::anyhow::anyhow;
 use dsh_prelude::async_trait;
-use dsh_prelude::serde_json::Value;
+use dsh_prelude::serde_json::{Value, json};
+use dsh_preset_agent_preset_registry::units::u103b::types::PresetCommitment;
 use dsh_preset_agent_preset_registry::units::u103b::remote::AgentPresetAgentResolver;
 use dsh_preset_agent_preset_registry::units::u103b::{
     AgentPresetRegistry, AgentPresetSelectionAgent, ExternalPresetScope,
 };
 
 use crate::units::u002::agent::{AgentFacade, AgentPresetRegistryFacade};
-use crate::units::u002::wire::SessionWireEvent;
 use dsh_core_scope::units::u041a::{DynamicScopeParentBinding, ScopeGraph, ScopeKey};
 
-#[derive(Default)]
-struct TurnBoundary {
-    open_turn_start_seq: Option<u64>,
-    last_turn: u64,
-}
-
-fn turn_boundary(events: &[SessionWireEvent]) -> TurnBoundary {
-    let mut boundary = TurnBoundary::default();
-    for event in events {
-        match event.event_type.as_str() {
-            "turn/start" => {
-                boundary.open_turn_start_seq = u64::try_from(event.seq).ok();
-                if let Some(turn) = event.data.get("turn").and_then(Value::as_u64) {
-                    boundary.last_turn = turn;
+/// Fold the log, not just the turn count: historical turns without a
+/// recorded preset do not fix a composition. An open turn always refuses.
+fn selection_facts<'a>(
+    mut preset: Option<String>,
+    events: impl Iterator<Item = (&'a str, &'a Value)>,
+) -> (bool, Option<String>) {
+    let mut commitment = PresetCommitment::from_header(preset.as_deref());
+    let mut running = false;
+    for (kind, data) in events {
+        commitment = commitment.after(kind);
+        match kind {
+            "turn/start" => running = true,
+            "turn/end" => running = false,
+            "agent-preset/selected" => {
+                if let Some(id) = data["agentPreset"].as_str() {
+                    preset = Some(id.to_owned());
                 }
             }
-            "turn/end" => boundary.open_turn_start_seq = None,
             _ => {}
         }
     }
-    boundary
+    (running || commitment == PresetCommitment::Started, preset)
 }
 
-fn recorded_agent_preset(agent: &Arc<dyn AgentFacade>) -> Option<String> {
-    let mut selected = agent.header().agent_preset;
-    for event in agent.events() {
-        if event.event_type != "agent-preset/selected" {
-            continue;
-        }
-        if let Some(preset) = event.data.get("agentPreset").and_then(Value::as_str) {
-            selected = Some(preset.to_owned());
-        }
-    }
-    selected
+fn facade_facts(agent: &Arc<dyn AgentFacade>) -> (bool, Option<String>) {
+    selection_facts(
+        agent.header().agent_preset,
+        agent.events().iter().map(|event| (event.event_type.as_str(), &*event.data)),
+    )
 }
 
 fn remote_message(
@@ -88,6 +83,19 @@ fn bind_tool_parent(
         .map_err(|error| error.to_string())
 }
 
+/// Let an execution scope follow its agent preset, now or once one is bound:
+/// its tools come from the preset's layer, and the binding ends with the owner.
+pub fn open_preset_scope(
+    presets: &Arc<AgentPresetRegistry>,
+    scope_key: ScopeKey,
+    tools: Option<&ScopeGraph>,
+) -> Result<BoundPresetScope, String> {
+    Ok(BoundPresetScope {
+        _owner: presets.external_scope(scope_key.id()),
+        _tool_parent: bind_tool_parent(presets, scope_key, tools)?,
+    })
+}
+
 /// Bind a not-yet-published child execution scope to its agent preset the way
 /// the TypeScript subagent manager composes a child: an explicit `requested`
 /// preset is mounted independently, otherwise the child joins the parent's
@@ -100,7 +108,7 @@ pub async fn bind_child_preset_scope(
     scope_key: ScopeKey,
     tools: Option<&ScopeGraph>,
 ) -> Result<(Option<String>, BoundPresetScope), String> {
-    let owner = presets.external_scope(scope_key.id());
+    let owner = open_preset_scope(presets, scope_key, tools)?;
     let id = match requested {
         Some(requested) => Some(
             presets
@@ -112,14 +120,7 @@ pub async fn bind_child_preset_scope(
             .compose_from_external(scope_key.id(), parent_scope_key)
             .map_err(|error| error.to_string())?,
     };
-    let tool_parent = bind_tool_parent(presets, scope_key, tools)?;
-    Ok((
-        id,
-        BoundPresetScope {
-            _owner: owner,
-            _tool_parent: tool_parent,
-        },
-    ))
+    Ok((id, owner))
 }
 
 /// Live production facade used by `ApiSessionAgentController`.
@@ -146,7 +147,31 @@ impl LiveAgentPresetRegistryFacade {
         });
         let weak: Weak<Self> = Arc::downgrade(&facade);
         agents.observe_lifecycle(move |agent, edge| {
-            if edge != AgentLifecycleEdge::Disposed {
+            if edge == AgentLifecycleEdge::Created {
+                // Running is published before the driver commits turn/start.
+                // Imported Sessions have no creation-time preset; record the
+                // actual live composition once, never the roster default.
+                if agent.header().agent_preset.is_none() {
+                    let target = Arc::downgrade(agent);
+                    let owner = weak.clone();
+                    let recorded = std::sync::OnceLock::new();
+                    agent.observe_status(move |status| {
+                        if status != AgentRuntimeStatus::Running || recorded.get().is_some() {
+                            return;
+                        }
+                        let (Some(agent), Some(owner)) = (target.upgrade(), owner.upgrade()) else {
+                            return;
+                        };
+                        let Some(id) = owner.presets.composed_preset_for_scope(agent.scope_key().id()) else {
+                            return;
+                        };
+                        if agent.events().iter().any(|event| event.kind == "agent-preset/selected")
+                            || agent.append_event("agent-preset/selected", json!({"agentPreset": id})).is_ok()
+                        {
+                            let _ = recorded.set(());
+                        }
+                    });
+                }
                 return;
             }
             let Some(facade) = weak.upgrade() else {
@@ -188,20 +213,13 @@ impl LiveAgentPresetRegistryFacade {
         scope_key: ScopeKey,
         tools: Option<&ScopeGraph>,
     ) -> Result<(String, BoundPresetScope), String> {
-        let owner = self.presets.external_scope(scope_key.id());
+        let owner = open_preset_scope(&self.presets, scope_key, tools)?;
         let id = self
             .presets
             .bind_external(requested, scope_key.id())
             .await
             .map_err(|error| error.to_string())?;
-        let tool_parent = bind_tool_parent(&self.presets, scope_key, tools)?;
-        Ok((
-            id,
-            BoundPresetScope {
-                _owner: owner,
-                _tool_parent: tool_parent,
-            },
-        ))
+        Ok((id, owner))
     }
 
     /// Retain a successfully published Agent's scope owner until its disposed
@@ -259,16 +277,12 @@ impl AgentPresetRegistryFacade for LiveAgentPresetRegistryFacade {
         let scope_key = agent
             .preset_scope_key()
             .ok_or_else(|| "agent has no composable agent-preset execution scope".to_owned())?;
-        let boundary = turn_boundary(&agent.events());
-        let recorded = recorded_agent_preset(agent);
         let target = agent.clone();
         self.presets
-            .select_external(
+            .select_with_facts(
                 &agent.id(),
                 scope_key,
-                boundary.open_turn_start_seq,
-                boundary.last_turn,
-                recorded,
+                || facade_facts(agent),
                 preset,
                 move |kind, data| {
                     let target = target.clone();
@@ -286,7 +300,7 @@ impl AgentPresetRegistryFacade for LiveAgentPresetRegistryFacade {
     }
 
     fn preset_for_session(&self, agent: &Arc<dyn AgentFacade>) -> Option<String> {
-        recorded_agent_preset(agent)
+        facade_facts(agent).1
     }
 }
 
@@ -305,25 +319,11 @@ impl AgentPresetSelectionAgent for LiveSelectionAgent {
         self.agent.scope_key().id()
     }
 
-    fn open_turn_start_seq(&self) -> Option<u64> {
-        TurnBoundaryProjection::from_events(&self.agent.events()).open_turn_start_seq
-    }
-
-    fn last_turn(&self) -> u64 {
-        TurnBoundaryProjection::from_events(&self.agent.events()).last_turn
-    }
-
-    fn recorded_agent_preset(&self) -> Option<String> {
-        let mut selected = self.agent.header().agent_preset.clone();
-        for event in self.agent.events() {
-            if event.kind != "agent-preset/selected" {
-                continue;
-            }
-            if let Some(preset) = event.data.get("agentPreset").and_then(Value::as_str) {
-                selected = Some(preset.to_owned());
-            }
-        }
-        selected
+    fn selection_facts(&self) -> (bool, Option<String>) {
+        selection_facts(
+            self.agent.header().agent_preset,
+            self.agent.events().iter().map(|event| (event.kind.as_str(), &*event.data)),
+        )
     }
 
     async fn append_event(&self, kind: &str, data: Value) -> dsh_prelude::anyhow::Result<()> {
@@ -377,7 +377,7 @@ pub fn live_agent_preset_integration(
 /// Wire the complete production agent-preset seam into a Typert gateway in
 /// one step: controller facade construction, exact activation binding through
 /// [`LiveAgentHost`](crate::units::u002::live::LiveAgentHost), lookup
-/// resolution, and `list`/`read`/`select` endpoint registration.
+/// resolution, and `list`/`read`/`composed`/`select` endpoint registration.
 ///
 /// The returned facade must also be passed to `LiveAgentHost::with_presets`
 /// and `ApiSessionAgentController::new`; retaining it preserves scope cleanup
@@ -392,4 +392,22 @@ pub fn register_live_agent_preset_remote(
         dispatcher, presets, resolver,
     );
     facade
+}
+
+/// Bind the preset Remote to the same registry as the desktop Agent host. The
+/// window's router answers the roster and document reads itself; plugins find
+/// them here.
+pub fn register_desktop_preset_actions(
+    dispatcher: &mut dsh_api_gateway::units::u001::gateway::TypertGatewayDispatcher,
+    presets: Arc<AgentPresetRegistry>,
+    agents: &LiveAgentRegistry,
+) {
+    use dsh_preset_agent_preset_registry::units::u103b::{
+        AgentPresetAgentLookup, registered_remote_methods,
+    };
+    dispatcher.providers.register_lookup(Arc::new(AgentPresetAgentLookup));
+    let resolver = Arc::new(LiveAgentPresetAgentResolver::new(agents.clone()));
+    for method in registered_remote_methods(presets, resolver) {
+        dispatcher.register(method);
+    }
 }

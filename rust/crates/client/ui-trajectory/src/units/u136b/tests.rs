@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use dsh_prelude::serde_json::json;
+use dsh_prelude::serde_json::{self, json};
 
 use crate::units::u132a::{
     AssistantMetricDetail, CollapsedSummaryKind, TrajectoryCellKind, TrajectoryCellProps,
@@ -273,4 +273,43 @@ fn sizing_helpers_match_css_clamps() {
     assert_eq!(clamp_details_width(800.0, 900.0), 620.0);
     assert_eq!(default_tool_request_width(1_000.0), 304.0);
     assert_eq!(default_tool_request_width(400.0), 180.0);
+}
+
+#[test]
+fn a_system_record_offers_an_update_only_when_something_changed() {
+    let tool = |name: &str| json!({"name": name});
+    let prompt = |system: &str, tools: serde_json::Value| json!({"system": system, "tools": tools});
+    let tabs = |cell: &TrajectoryCellProps| -> Vec<&'static str> {
+        let record = TableRecord {
+            cell: cell.clone(),
+            ..flatten_records(&turns()).remove(0)
+        };
+        detail_tabs(&record).iter().map(|tab| tab.id.as_str()).collect()
+    };
+    let mut system = cell(1, TrajectoryCellKind::System, "System");
+    system.system_prompt_detail = Some("alone".into());
+    assert_eq!(tabs(&system), ["system-prompt"]);
+
+    system.prompt_detail = Some(prompt("a", json!([tool("read"), tool("bash")])));
+    assert_eq!(tabs(&system), ["system-prompt", "tools"]);
+    assert!(!delivered_incrementally(&system));
+
+    system.previous_prompt_detail = Some(prompt("a", json!([tool("bash"), tool("read")])));
+    assert_eq!(tabs(&system), ["update", "system-prompt", "tools"]);
+    assert!(prompt_update(&system).unwrap().tool_order_only);
+
+    system.previous_prompt_detail = Some(prompt("b", json!([tool("read"), tool("edit")])));
+    let update = prompt_update(&system).unwrap();
+    assert_eq!(update.system_text, Some(("b", "a")));
+    assert_eq!(update.added, [tool("bash")]);
+    assert_eq!(update.removed, [tool("edit")]);
+
+    // A reading by source replaces the text diff; a rebuilt prompt shows neither.
+    system.prompt_message_detail = Some(json!({"changes": [], "notices": [], "reset": false}));
+    let update = prompt_update(&system).unwrap();
+    assert!(update.message.is_some() && update.system_text.is_none());
+    system.prompt_rebuilt = true;
+    let update = prompt_update(&system).unwrap();
+    assert!(update.message.is_none() && update.system_text.is_none());
+    assert_eq!(update.added.len(), 1);
 }

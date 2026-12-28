@@ -25,12 +25,16 @@ mod global;
 mod input;
 mod inspector;
 mod interactive;
+mod frame_time;
+mod kept;
+mod wheel;
 mod key_dispatch;
 mod keymap;
 mod path_builder;
 mod platform;
 pub mod prelude;
 mod scene;
+mod scrollers;
 mod shared_string;
 mod shared_uri;
 mod style;
@@ -83,6 +87,8 @@ pub use http_client;
 pub use input::*;
 pub use inspector::*;
 pub use interactive::*;
+pub use frame_time::*;
+pub use kept::*;
 use key_dispatch::*;
 pub use keymap::*;
 pub use path_builder::*;
@@ -94,14 +100,7 @@ pub use shared_uri::*;
 #[cfg(not(target_arch = "wasm32"))]
 pub use smol::Timer;
 #[cfg(target_arch = "wasm32")]
-pub use platform::web::Timer;
-/// Browser embedding API for the wasm32 web backend.
-#[cfg(target_arch = "wasm32")]
-pub mod web {
-    pub use crate::platform::web::{
-        RendererStats, Timer, WebLaunchOptions, last_renderer_stats, set_launch_options,
-    };
-}
+pub use platform::browser::Timer;
 /// Monotonic clock type used throughout gpui: `std::time::Instant` natively,
 /// `web_time::Instant` on wasm32, where `std::time::Instant::now` panics.
 #[cfg(not(target_arch = "wasm32"))]
@@ -111,6 +110,9 @@ pub use web_time::Instant;
 pub use style::*;
 pub use styled::*;
 pub use subscription::*;
+#[doc(hidden)]
+pub use svg_renderer::RenderSvgParams;
+pub use svg_renderer::SvgRenderer;
 use svg_renderer::*;
 pub(crate) use tab_stop::*;
 pub use taffy::{AvailableSpace, LayoutId};
@@ -121,6 +123,7 @@ pub use text_system::*;
 pub use util::smol_timeout;
 pub use util::{FutureExt, Timeout, arc_cow::ArcCow};
 pub use view::*;
+pub use wheel::Scrolled;
 pub use window::*;
 
 use std::{any::Any, borrow::BorrowMut, future::Future};

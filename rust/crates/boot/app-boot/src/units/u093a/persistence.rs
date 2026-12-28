@@ -14,6 +14,8 @@ use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence
 use dsh_session_session_persistence_sqlite::units::u027c::sqlite::SqliteSessionPersistencePlugin;
 use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
 
+pub(super) mod session_data;
+
 struct JsonlFactory([String; 2]);
 
 impl NativeFactory for JsonlFactory {
@@ -43,6 +45,7 @@ impl NativeFactory for SqliteFactory {
 /// Install the shipped persistence backend bindings without displacing a
 /// launcher-supplied test or embedding override.
 pub fn register_persistence_backends(registry: &mut Registry) {
+    registry.register_default(session_data::PACKAGE, Arc::new(session_data::Factory));
     registry.register_default(
         JsonlSessionPersistencePlugin::PACKAGE_NAME,
         Arc::new(JsonlFactory(["sessions".into(), "agents".into()])),

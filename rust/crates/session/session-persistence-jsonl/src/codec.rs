@@ -4,7 +4,7 @@
 
 use crate::paths::session_dir;
 use dsh_core::events::{
-    EventEnvelope, EventError, SESSION_FORMAT_VERSION, is_known_session_event_type,
+    EventData, EventEnvelope, EventError, SESSION_FORMAT_VERSION, is_known_session_event_type,
     is_surface_event_type, validate_v4_row_admission,
 };
 use dsh_core::ids::{SessionId, SessionLogOffset, SessionSeq};
@@ -273,9 +273,17 @@ pub fn decode_event_line(raw: &[u8]) -> Result<EventEnvelope, SessionPersistence
             map.insert("sourceEventSeqs".into(), Value::Array(flat));
         }
     }
-    serde_json::from_value(value).map_err(|err| {
+    let data = value.get_mut("data").map(Value::take);
+    let mut event: EventEnvelope = serde_json::from_value(value).map_err(|err| {
         SessionPersistenceError::corruption(format!("invalid event envelope: {err}"))
-    })
+    })?;
+    if let Some(data) = data {
+        event.data = EventData::fitted(data);
+        if event.kind == "request/header" {
+            event.data = event.data.shared();
+        }
+    }
+    Ok(event)
 }
 
 /// Result of scanning a complete or torn JSONL session log.
@@ -518,7 +526,7 @@ mod tests {
             kind: "turn/start".into(),
             seq: SessionSeq::try_from(0).unwrap(),
             time: 100,
-            data: json!({"turn": 1}),
+            data: json!({"turn": 1}).into(),
             ignorable: None,
             surface_op: None,
             source_event_seqs: None,
@@ -527,7 +535,7 @@ mod tests {
             kind: "user/message".into(),
             seq: SessionSeq::try_from(1).unwrap(),
             time: 101,
-            data: json!({"content": "hi"}),
+            data: json!({"content": "hi"}).into(),
             ignorable: None,
             surface_op: Some(json!("append")),
             source_event_seqs: None,
@@ -536,7 +544,7 @@ mod tests {
             kind: "assistant/message".into(),
             seq: SessionSeq::try_from(2).unwrap(),
             time: 102,
-            data: json!({"turn": 1, "step": 0, "stream": []}),
+            data: json!({"turn": 1, "step": 0, "stream": []}).into(),
             ignorable: None,
             surface_op: Some(json!("append")),
             source_event_seqs: None,
@@ -545,7 +553,7 @@ mod tests {
             kind: "user/message".into(),
             seq: SessionSeq::try_from(3).unwrap(),
             time: 103,
-            data: json!({"content": "compact"}),
+            data: json!({"content": "compact"}).into(),
             ignorable: None,
             surface_op: Some(json!({"op": "replace", "startSeq": 1, "endSeq": 2})),
             source_event_seqs: Some(json!([0, 1, 2])),

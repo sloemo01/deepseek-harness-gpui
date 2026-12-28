@@ -73,7 +73,8 @@ pub fn task_dock_model(
 /// Store patch applied before the host toggles the sidebar. `showing_tree` is returned
 /// separately because it is the exact argument of the injected `toggleSidebar` callback.
 pub fn task_dock_toggle(tree: &Tree, state: &ViewState) -> (ViewStatePatch, bool) {
-    let showing_tree = state.tree.as_deref() == Some(tree.id.as_str())
+    // No chosen tree means the active one, which is the tree the dock shows.
+    let showing_tree = state.tree.as_deref().unwrap_or(tree.id.as_str()) == tree.id
         && state.tab == TimelineTab::Tasks
         && state.details.tasks.is_empty();
     (

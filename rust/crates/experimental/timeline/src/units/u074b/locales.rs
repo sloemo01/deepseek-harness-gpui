@@ -314,7 +314,7 @@ pub const EN: &[(&str, &str)] = &[
     ("taskControls", "Work controls"),
     (
         "taskControlsHint",
-        "Posts a request to the conversation; the agent handles it after its current step. To stop right away, use the Stop button on the composer.",
+        "Handled after the current step.",
     ),
     ("pausePending", "Pause requested"),
     ("resumePending", "Continue requested"),
@@ -322,7 +322,7 @@ pub const EN: &[(&str, &str)] = &[
     ("retryResume", "Request continue again"),
     (
         "controlWaitingHint",
-        "Request saved. Awaiting a recorded plan update.",
+        "Awaiting plan update.",
     ),
     (
         "controlUnconfirmedHint",
@@ -634,13 +634,13 @@ pub const ZH: &[(&str, &str)] = &[
     ("taskControls", "工作控制"),
     (
         "taskControlsHint",
-        "会在对话里发一条请求，智能体做完手头这一步后处理。要马上停下，请用输入框上的停止按钮",
+        "智能体完成当前步骤后处理",
     ),
     ("pausePending", "等待暂停确认"),
     ("resumePending", "等待继续确认"),
     ("retryPause", "再次请求暂停"),
     ("retryResume", "再次请求继续"),
-    ("controlWaitingHint", "请求已发出，等智能体处理"),
+    ("controlWaitingHint", "等待计划更新"),
     (
         "controlUnconfirmedHint",
         "尚未确认状态。再次请求前，请检查对话与已保存的回复",
@@ -984,7 +984,7 @@ pub const JA: &[(&str, &str)] = &[
     ("taskControls", "作業の操作"),
     (
         "taskControlsHint",
-        "安全な区切りで計画の変更を依頼します。実行の停止には Harness の停止を使います。",
+        "現在のステップの後に反映されます。",
     ),
     ("pausePending", "一時停止の確認待ち"),
     ("resumePending", "続行の確認待ち"),
@@ -992,7 +992,7 @@ pub const JA: &[(&str, &str)] = &[
     ("retryResume", "続行を再依頼"),
     (
         "controlWaitingHint",
-        "依頼を保存しました。計画の更新を待っています。",
+        "計画の更新を待っています。",
     ),
     (
         "controlUnconfirmedHint",
@@ -1352,7 +1352,7 @@ pub const ES: &[(&str, &str)] = &[
     ("taskControls", "Controles de trabajo"),
     (
         "taskControlsHint",
-        "Solicita cambiar el plan en un punto seguro. Usa Detener en Harness para detener la sesión.",
+        "Se aplica tras el paso actual.",
     ),
     ("pausePending", "Pausa solicitada"),
     ("resumePending", "Continuación solicitada"),
@@ -1360,7 +1360,7 @@ pub const ES: &[(&str, &str)] = &[
     ("retryResume", "Solicitar continuar otra vez"),
     (
         "controlWaitingHint",
-        "Solicitud guardada. Esperando un cambio registrado en el plan.",
+        "Esperando actualización del plan.",
     ),
     (
         "controlUnconfirmedHint",
@@ -1726,7 +1726,7 @@ pub const FR: &[(&str, &str)] = &[
     ("taskControls", "Commandes de travail"),
     (
         "taskControlsHint",
-        "Demande un changement du plan à un point sûr. Utilisez Arrêter dans Harness pour arrêter la session.",
+        "Pris en compte après l’étape en cours.",
     ),
     ("pausePending", "Pause demandée"),
     ("resumePending", "Reprise demandée"),
@@ -1734,7 +1734,7 @@ pub const FR: &[(&str, &str)] = &[
     ("retryResume", "Redemander la reprise"),
     (
         "controlWaitingHint",
-        "Demande enregistrée. En attente de mise à jour du plan.",
+        "En attente de mise à jour du plan.",
     ),
     (
         "controlUnconfirmedHint",
@@ -2103,7 +2103,7 @@ pub const DE: &[(&str, &str)] = &[
     ("taskControls", "Arbeitssteuerung"),
     (
         "taskControlsHint",
-        "Fordert eine Planänderung an einem sicheren Punkt an. Mit Stopp in Harness beenden Sie die Sitzungsausführung.",
+        "Wird nach dem aktuellen Schritt ausgeführt.",
     ),
     ("pausePending", "Pause angefragt"),
     ("resumePending", "Fortsetzen angefragt"),
@@ -2111,7 +2111,7 @@ pub const DE: &[(&str, &str)] = &[
     ("retryResume", "Fortsetzen erneut anfragen"),
     (
         "controlWaitingHint",
-        "Anfrage gespeichert. Planänderung wird noch erwartet.",
+        "Warte auf Planaktualisierung.",
     ),
     (
         "controlUnconfirmedHint",
@@ -2462,7 +2462,7 @@ pub const RU: &[(&str, &str)] = &[
     ("taskControls", "Управление работой"),
     (
         "taskControlsHint",
-        "Запрашивает изменение плана в безопасной точке. Для остановки сеанса используйте кнопку остановки Harness.",
+        "Выполняется после текущего шага.",
     ),
     ("pausePending", "Ожидание паузы"),
     ("resumePending", "Ожидание продолжения"),
@@ -2470,7 +2470,7 @@ pub const RU: &[(&str, &str)] = &[
     ("retryResume", "Повторить запрос продолжения"),
     (
         "controlWaitingHint",
-        "Запрос сохранён. Ожидается обновление плана.",
+        "Ожидается обновление плана.",
     ),
     (
         "controlUnconfirmedHint",
@@ -2830,7 +2830,7 @@ pub const PT: &[(&str, &str)] = &[
     ("taskControls", "Controles de trabalho"),
     (
         "taskControlsHint",
-        "Solicita uma mudança de plano num ponto seguro. Use Parar no Harness para parar a execução da sessão.",
+        "Aplicado após a etapa atual.",
     ),
     ("pausePending", "Pausa solicitada"),
     ("resumePending", "Continuação solicitada"),
@@ -2838,7 +2838,7 @@ pub const PT: &[(&str, &str)] = &[
     ("retryResume", "Solicitar continuação novamente"),
     (
         "controlWaitingHint",
-        "Pedido guardado. A aguardar uma atualização do plano.",
+        "Aguardando atualização do plano.",
     ),
     (
         "controlUnconfirmedHint",

@@ -19,6 +19,7 @@ impl Render for Reference {
 }
 
 fn main() {
+    gpui_platform::install();
     Application::new().run(|cx: &mut App| {
         fonts::register(cx);
         let bounds = Bounds::centered(None, size(px(1280.0), px(800.0)), cx);

@@ -10,7 +10,10 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-use dsh_boot_app_boot::units::u093a::{compose_entries, load_optional_patches, parse_patch_list};
+use dsh_boot_app_boot::units::u093a::{
+    bundle_patch_paths, compose_entries, load_optional_patches, parse_patch_list, resolve_bundle_dir,
+};
+use dsh_boot_app_boot::units::u093d::{PluginPackages, PluginPackagesConfig};
 use dsh_boot_plugin_manager::units::u094b::manager::{OfficialCatalogFacade, RustOfficialCatalog};
 use dsh_cordis::js_bridge::is_js_expr;
 use serde_json::{Map, Value, json};
@@ -61,6 +64,15 @@ fn embedded_at(path: &[&str]) -> Option<&'static Value> {
 
 fn module_meta(module: &str) -> Option<Value> {
     embedded_at(&["moduleMeta", module]).cloned()
+}
+
+fn package_meta(packages: &PluginPackages, profile_dir: &Path, module: &str) -> Option<Value> {
+    module_meta(module).or_else(|| {
+        let parent = url::Url::from_file_path(profile_dir.join("package.json")).ok()?;
+        packages
+            .meta_of(module, parent.as_str())
+            .and_then(|meta| serde_json::to_value(meta).ok())
+    })
 }
 
 fn bundle_order() -> Vec<String> {
@@ -153,7 +165,7 @@ fn selected_bundles(profile_dir: &Path) -> Vec<String> {
     }
 }
 
-fn profile_patch(profile_dir: &Path) -> Result<Vec<Value>, String> {
+pub(crate) fn profile_patch(profile_dir: &Path) -> Result<Vec<Value>, String> {
     load_optional_patches("dsh", &profile_dir.join("cordis.patch.yml"))
         .map(Option::unwrap_or_default)
 }
@@ -175,9 +187,30 @@ fn embedded_bundle_layers(bundle: &str) -> Result<Vec<Vec<Value>>, String> {
 pub(crate) fn bundle_layers(profile_dir: &Path) -> Result<Vec<Vec<Value>>, String> {
     let mut layers = Vec::new();
     for bundle in selected_bundles(profile_dir) {
-        layers.extend(embedded_bundle_layers(&bundle)?);
+        if embedded_at(&["bundlePatches", &bundle]).is_some() {
+            layers.extend(embedded_bundle_layers(&bundle)?);
+        } else {
+            layers.extend(installed_bundle_layers(profile_dir, &bundle));
+        }
     }
     Ok(layers)
+}
+
+/// The patches of a bundle installed into the profile. The Loader reports one
+/// that cannot be read; it must not take the app's own rows down with it.
+fn installed_bundle_layers(profile_dir: &Path, bundle: &str) -> Vec<Vec<Value>> {
+    let read = || -> Result<Vec<Vec<Value>>, String> {
+        let package = resolve_bundle_dir("dsh", bundle, &profile_dir.join("package.json"), profile_dir)?;
+        let Some(declared) = profile_manifest(&package).pointer("/dsh/bundle").cloned() else { return Ok(Vec::new()) };
+        bundle_patch_paths(&package, &declared)?
+            .iter()
+            .map(|file| load_optional_patches("dsh", file).map(Option::unwrap_or_default))
+            .collect()
+    };
+    read().unwrap_or_else(|error| {
+        tracing::debug!(%error, bundle, "plugin bundle rows skipped");
+        Vec::new()
+    })
 }
 
 pub(crate) fn composed_rows(profile_dir: &Path) -> Result<Vec<Value>, String> {
@@ -335,6 +368,7 @@ fn project_composition(
     picker: DirectoryPickerInventoryKind,
 ) -> Result<InventoryProjection, String> {
     let rows = composed_rows(profile_dir)?;
+    let packages = PluginPackages::new(PluginPackagesConfig { resolution: None });
     let mut entries = vec![inventory_entry("include", "cordis:include", true, None)];
     let mut directory_picker_enabled = false;
     for row in &rows {
@@ -356,7 +390,7 @@ fn project_composition(
             &format!("include:{id}"),
             module,
             enabled,
-            module_meta(module),
+            package_meta(&packages, profile_dir, module),
         ));
     }
     if directory_picker_enabled {
@@ -409,7 +443,11 @@ fn project_composition(
                     .map_or(Value::Null, |id| json!(id)),
             );
             object.insert("moduleName".into(), json!(module));
-            insert_if_some(&mut object, "meta", module_meta(module));
+            insert_if_some(
+                &mut object,
+                "meta",
+                package_meta(&packages, profile_dir, module),
+            );
             object.insert("enabled".into(), json!(enabled));
             insert_if_some(&mut object, "condition", condition.map(Value::String));
             object.insert(
@@ -570,6 +608,14 @@ fn bundle_declared_rows(bundle: &str, live: &HashMap<String, Value>) -> (Vec<Val
     (rows, overrides)
 }
 
+/// The bundles that `options.names` of a `listBundles` call asks for, or all.
+pub fn only_named(mut bundles: Value, args: &Value) -> Value {
+    if let (Some(rows), Some(Value::Array(names))) = (bundles.as_array_mut(), args.pointer("/options/names")) {
+        rows.retain(|row| names.contains(&row["name"]));
+    }
+    bundles
+}
+
 /// Oracle-shaped `pluginManager/listBundles` value. Bundle selection is read
 /// from the persistent profile manifest; package facts and patch declarations
 /// come from the embedded composition data.
@@ -604,7 +650,7 @@ pub fn list_bundles(
                 "version".into(),
                 fact.get("version")
                     .cloned()
-                    .unwrap_or_else(|| json!("0.2.3-alpha.2")),
+                    .unwrap_or_else(|| json!(dsh_boot_app_boot::units::u093a::compatibility::DEFAULT_RUNTIME_VERSION)),
             );
         }
         if let Some(description) = fact.get("description") {
@@ -616,8 +662,24 @@ pub fn list_bundles(
         if let Some(listed) = fact.get("listedByDefault") {
             object.insert("listedByDefault".into(), listed.clone());
         }
-        if let Some(target) = fact.get("installTarget") {
-            object.insert("installTarget".into(), target.clone());
+        // Oracle `assertBundlePlatform`: a bundle for other platforms is held
+        // back from the list and carries the refusal.
+        let platform_error = dsh_boot_app_boot::units::u093a::profile::assert_bundle_platform(
+            fact.get("platforms"),
+            dsh_boot_plugin_manager::units::u094c::run_tree::node_platform(),
+        )
+        .err();
+        if platform_error.is_some() {
+            object.insert("listedByDefault".into(), json!(false));
+        }
+        // Oracle `officialBundleInstallTarget` outside a source checkout: the
+        // published package at the version DSH targets.
+        if missing {
+            let version = dsh_boot_app_boot::units::u093a::compatibility::DEFAULT_RUNTIME_VERSION;
+            object.insert(
+                "installTarget".into(),
+                json!({ "spec": format!("{name}@{version}"), "version": version }),
+            );
         }
         object.insert("enabled".into(), json!(enabled));
         object.insert("installed".into(), json!(false));
@@ -634,6 +696,12 @@ pub fn list_bundles(
         }
         object.insert("rows".into(), Value::Array(rows));
         object.insert("overrides".into(), Value::Array(overrides));
+        if let Some(diagnostic) = platform_error {
+            object.insert(
+                "error".into(),
+                json!({"code": "unsupported-platform", "diagnostic": diagnostic}),
+            );
+        }
         output.push(Value::Object(object));
     }
     Ok(Value::Array(output))
@@ -687,6 +755,14 @@ mod tests {
             sensevoice_model_archive_url(&profile).unwrap().as_deref(),
             Some("https://mirror.example/sensevoice.tar.bz2")
         );
+        // The profile's SenseVoice archive must not replace the Qwen3-ASR archive:
+        // the download would fail its pinned digest.
+        use dsh_experimental_speech_to_text_sensevoice::units::u077b::{DEFAULT_QWEN3_ASR_ARCHIVE_URL, SpeechModel};
+        let state = root.join("state");
+        let qwen = crate::speech::sensevoice_config_for(&state, &profile, SpeechModel::Qwen3Asr).unwrap();
+        assert_eq!(qwen.model_archive_url, DEFAULT_QWEN3_ASR_ARCHIVE_URL);
+        let sensevoice = crate::speech::sensevoice_config_for(&state, &profile, SpeechModel::SenseVoice).unwrap();
+        assert_eq!(sensevoice.model_archive_url, "https://mirror.example/sensevoice.tar.bz2");
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -726,7 +802,7 @@ mod tests {
         let plugins =
             list_plugins(&profile, DirectoryPickerInventoryKind::Native).expect("plugins");
         let plugins = plugins.as_array().expect("plugin rows");
-        assert_eq!(plugins.len(), 218);
+        assert_eq!(plugins.len(), 223);
         for entry_id in ["include:plugin-market", "include:ui-plugin-market"] {
             assert!(
                 !plugins.iter().any(|row| row["entryId"] == json!(entry_id)),
@@ -737,6 +813,113 @@ mod tests {
     }
 
     #[test]
+    fn native_release_projects_installed_versions_but_not_missing_bundles() {
+        let root = tempfile::tempdir().unwrap();
+        let profile = seed_profile(root.path());
+        let rows = list_bundles(&profile, DirectoryPickerInventoryKind::Native).unwrap();
+        let rows = rows.as_array().unwrap();
+        assert_eq!(rows.len(), 27);
+        assert_eq!(rows.iter().filter(|row| row["availability"] == "missing").count(), 2);
+        for row in rows {
+            if row["availability"] == "missing" {
+                assert!(row.get("version").is_none());
+                let name = row["name"].as_str().unwrap();
+                assert_eq!(
+                    row["installTarget"],
+                    json!({ "spec": format!("{name}@0.3.0-rc.4"), "version": "0.3.0-rc.4" })
+                );
+            } else {
+                assert!(row.get("installTarget").is_none(), "{}", row["name"]);
+                assert_eq!(row["version"], "0.3.0-rc.4", "{}", row["name"]);
+            }
+        }
+    }
+
+    #[test]
+    fn session_data_patches_match_the_native_provider_and_project_once() {
+        for bundle in ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-sdk-minimal", "@deepseek-ai/dsh-web-app"] {
+            let native = dsh_boot_app_boot::units::u093a::embedded_bundle_patches(bundle).unwrap();
+            let files = bundle_patch_files(bundle);
+            assert_eq!(files.len(), native.len(), "{bundle}");
+            for ((name, body), (path, content)) in files.iter().zip(native) {
+                assert_eq!(name.strip_prefix("./").unwrap_or(name), *path, "{bundle}");
+                assert!(body == content, "{bundle} {path} differs from native boot");
+            }
+        }
+        let root = tempfile::tempdir().unwrap();
+        let profile = seed_profile(root.path());
+        let snapshot = inventory_snapshot(&profile, DirectoryPickerInventoryKind::Native).unwrap();
+        let mut owners = snapshot["entries"].as_array().unwrap().iter().filter(|row| {
+            row["moduleName"] == "@deepseek-ai/dsh-session-data-persisted"
+        });
+        let owner = owners.next().expect("persisted session data");
+        assert_eq!(owner["entryId"], "include:session-data-persisted");
+        assert_eq!(owner["enabled"], true);
+        assert!(owners.next().is_none());
+    }
+
+    #[test]
+    fn embedded_preset_registry_patches_match_boot_without_duplicate_rows() {
+        use dsh_boot_app_boot::units::u093a::embedded_bundle_patches;
+        let registry_patches = |patches: Vec<Value>| {
+            let mut rows = Vec::new();
+            for patch in patches {
+                if patch["id"] == "agent-preset-registry" {
+                    rows.push(patch);
+                } else if let Some(insert) = patch["insert"].as_array() {
+                    rows.extend(insert.iter().filter(|row| row["id"] == "agent-preset-registry").cloned());
+                }
+            }
+            rows
+        };
+        for bundle in ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@deepseek-ai/dsh-headless"] {
+            let (name, body) = embedded_bundle_patches(bundle).unwrap()[0];
+            let native = parse_patch_list("dsh", Path::new(name), body, "native").unwrap();
+            let expected = registry_patches(native);
+            assert_eq!(expected.len(), 1, "{bundle}");
+            let embedded = parse_embedded_bundle(bundle).unwrap().into_iter().flatten().collect();
+            assert_eq!(registry_patches(embedded), expected, "{bundle}");
+        }
+        let root = tempfile::tempdir().unwrap();
+        let rows = composed_rows(root.path()).unwrap();
+        let mut owners = rows.iter().filter(|row| row["id"] == "agent-preset-registry");
+        let row = owners.next().unwrap();
+        assert!(owners.next().is_none());
+        assert_eq!(row["name"], "@deepseek-ai/dsh-agent-preset-registry");
+        assert_eq!(row["disabled"], false);
+        assert_eq!(row["config"]["default"], "standard");
+    }
+
+    /// An installed plugin may turn a shipped row off, as `cordis.patch.yml`
+    /// of a bundle does in the original.
+    #[test]
+    fn an_installed_bundle_patches_the_shipped_rows() {
+        let root = test_root();
+        let profile = seed_profile(&root);
+        let package = profile.join("node_modules/dsh-titler");
+        std::fs::create_dir_all(&package).unwrap();
+        std::fs::write(
+            profile.join("package.json"),
+            json!({"dsh": {"profile": {"bundles": ["@deepseek-ai/dsh-base", "dsh-titler", "dsh-missing"]}}}).to_string(),
+        )
+        .unwrap();
+        std::fs::write(
+            package.join("package.json"),
+            json!({"name": "dsh-titler", "dsh": {"bundle": {"patch": "./cordis.patch.yml"}}}).to_string(),
+        )
+        .unwrap();
+        std::fs::write(
+            package.join("cordis.patch.yml"),
+            "- id: session-title-llm\n  disabled: true\n- insert:\n    - id: dsh-titler\n      name: dsh-titler\n",
+        )
+        .unwrap();
+        let rows = composed_rows(&profile).unwrap();
+        let row = |id: &str| rows.iter().find(|row| row["id"] == id).unwrap_or_else(|| panic!("no {id}"));
+        assert_eq!(row("session-title-llm")["disabled"], true);
+        assert_eq!(row("dsh-titler")["name"], "dsh-titler");
+    }
+
+    #[test]
     fn composition_inventory_matches_oracle_shape_counts() {
         let root = test_root();
         let profile = seed_profile(&root);
@@ -744,23 +927,23 @@ mod tests {
             inventory_snapshot(&profile, DirectoryPickerInventoryKind::Native).expect("inventory");
         let raw_rows = composed_rows(&profile).expect("rows");
         let entries = snapshot["entries"].as_array().expect("entries");
-        assert_eq!(entries.len(), 220, "{entries:#?}");
+        assert_eq!(entries.len(), 225, "{entries:#?}");
         assert_eq!(
             entries
                 .iter()
                 .filter(|entry| entry["enabled"] == json!(true))
                 .count(),
-            190
+            195
         );
         assert_eq!(
             entries
                 .iter()
                 .filter(|entry| entry.get("meta").is_some())
                 .count(),
-            219
+            224
         );
         let presets = snapshot["agentPresets"].as_array().expect("presets");
-        assert_eq!(presets.len(), 4);
+        assert_eq!(presets.len(), 5);
         let standard_rows = presets[0]["rows"].as_array().expect("rows");
         assert_eq!(standard_rows.len(), 30);
         assert_eq!(standard_rows[20]["entryId"], json!("tool-plugin-market"));
@@ -768,13 +951,13 @@ mod tests {
         let plugins =
             list_plugins(&profile, DirectoryPickerInventoryKind::Native).expect("plugins");
         let plugins = plugins.as_array().expect("plugin rows");
-        assert_eq!(plugins.len(), 220);
+        assert_eq!(plugins.len(), 225);
         assert_eq!(
             plugins
                 .iter()
                 .filter(|row| row.get("patchId").is_some())
                 .count(),
-            204
+            209
         );
         assert_eq!(
             plugins
@@ -793,19 +976,19 @@ mod tests {
         let bundles =
             list_bundles(&profile, DirectoryPickerInventoryKind::Native).expect("bundles");
         let bundles = bundles.as_array().expect("bundle rows");
-        assert_eq!(bundles.len(), 25);
-        assert_eq!(bundles[0]["rows"].as_array().expect("base rows").len(), 101);
-        assert_eq!(bundles[1]["rows"].as_array().expect("web rows").len(), 114);
+        assert_eq!(bundles.len(), 27);
+        assert_eq!(bundles[0]["rows"].as_array().expect("base rows").len(), 103);
+        assert_eq!(bundles[1]["rows"].as_array().expect("web rows").len(), 117);
         assert_eq!(
             bundles[1]["overrides"]
                 .as_array()
                 .expect("web overrides")
                 .len(),
-            24
+            25
         );
         assert_eq!(bundles[2]["rows"].as_array().expect("market rows").len(), 2);
         let expected_rows = [
-            101, 114, 2, 2, 3, 2, 19, 37, 4, 1, 2, 1, 2, 1, 3, 1, 2, 2, 4, 26, 1, 7, 1, 0, 0,
+            103, 117, 2, 2, 4, 2, 19, 38, 5, 4, 1, 2, 1, 2, 1, 3, 1, 2, 2, 27, 1, 7, 1, 1, 1, 0, 0,
         ];
         for (bundle, expected) in bundles.iter().zip(expected_rows) {
             assert_eq!(

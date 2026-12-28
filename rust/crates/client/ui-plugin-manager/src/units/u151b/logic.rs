@@ -99,6 +99,42 @@ pub fn toast_hold_ms(text: &str) -> u64 {
     (units * 80).clamp(3_000, 8_000)
 }
 
+/// The enable-time box a bundle shows once the page switched it on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EnableGuidance {
+    /// No client plugin contributes `plugins.bundle.activation` under the
+    /// bundle's package name: the switch only toggles.
+    None,
+    /// The bundle is enabled and settled, so its own activation entry opens.
+    /// `onDismiss` closes the entry and leaves the bundle enabled.
+    ActivationEntry,
+}
+
+/// Resolve the activation entry of a bundle the page just enabled.
+///
+/// `registered` holds the package names client plugins registered for
+/// `plugins.bundle.activation`; `busy` is whether the bundle is mid-change and
+/// `install_open` whether the install dialog covers the page. The oracle reads
+/// the same three facts at `PluginManagerPage.tsx:1669,1916-1924`: the entry
+/// appears only after the enablement settled, and only for a bundle that
+/// registered one.
+pub fn enable_guidance(
+    package: &str,
+    enabled: bool,
+    busy: bool,
+    install_open: bool,
+    registered: &[&str],
+) -> EnableGuidance {
+    if !enabled || busy || install_open {
+        return EnableGuidance::None;
+    }
+    if registered.contains(&package) {
+        EnableGuidance::ActivationEntry
+    } else {
+        EnableGuidance::None
+    }
+}
+
 /// The count line over a pack's components: the total, then only the states
 /// that occur.
 pub fn parts_summary(rows: &[PackageRow], t: &Translate<'_>) -> String {
@@ -389,6 +425,7 @@ pub fn failure_text(
             ErrorCode::IncompatibleVersion,
             None,
             &failure.incompatible,
+            &failure.platforms,
             true,
             t,
         );
@@ -428,7 +465,14 @@ pub fn failure_text(
         return t(failure_kind_key(kind), &[]);
     }
     if let Some(code) = failure.code {
-        return management_text(code, Some(&failure.reason), &failure.incompatible, false, t);
+        return management_text(
+            code,
+            Some(&failure.reason),
+            &failure.incompatible,
+            &failure.platforms,
+            false,
+            t,
+        );
     }
     if !failure.reason.is_empty() {
         return failure.reason.clone();

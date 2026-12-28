@@ -622,15 +622,19 @@ pub fn menu_reduce(state: &MenuState, event: MenuEvent) -> MenuState {
                 return state.clone();
             };
             let mut groups = state.groups.clone();
+            // The highlighted item keeps the highlight where a refresh moved it.
+            let moved = state.highlight.as_ref().filter(|highlight| highlight.source == source).and_then(|highlight| {
+                let shown = groups[index].items.get(highlight.index).filter(|_| groups[index].status == MenuGroupStatus::Ready)?;
+                let index = items.iter().position(|item| (&item.name, &item.value) == (&shown.name, &shown.value))?;
+                Some(MenuHighlight { source: source.clone(), index })
+            });
             groups[index].status = MenuGroupStatus::Ready;
             groups[index].items = items;
             if all_ready_empty(&groups) {
                 return closed(state);
             }
-            let highlight = state
-                .highlight
-                .as_ref()
-                .and_then(|highlight| valid_highlight(highlight, &groups))
+            let highlight = moved
+                .or_else(|| state.highlight.as_ref().and_then(|highlight| valid_highlight(highlight, &groups)))
                 .or_else(|| first_highlight(&groups));
             MenuState {
                 groups,
@@ -2019,6 +2023,22 @@ mod tests {
         );
         assert!(!state.open);
         assert!(state.groups.is_empty());
+    }
+
+    #[test]
+    fn a_refresh_keeps_the_highlight_on_its_item() {
+        let settled = |state: &MenuState, names: &[&str]| {
+            let items = names.iter().map(|name| item(name)).collect();
+            menu_reduce(state, MenuEvent::SourceSettled { generation: 1, source: "command".into(), items })
+        };
+        let at = |state: &MenuState| state.highlight.as_ref().map(|highlight| highlight.index);
+        let mut state = settled(&open_two(), &["build", "check"]);
+        state = menu_reduce(&state, MenuEvent::Move { dir: 1 });
+        assert_eq!(at(&state), Some(1));
+        state = settled(&state, &["apply", "build", "check"]);
+        assert_eq!(at(&state), Some(2));
+        assert_eq!(at(&settled(&state, &["apply", "build", "clean"])), Some(2));
+        assert_eq!(at(&settled(&state, &["apply"])), Some(0));
     }
 
     #[test]

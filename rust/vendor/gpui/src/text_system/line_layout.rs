@@ -141,6 +141,10 @@ impl LineLayout {
         };
         let mut last_boundary_x = px(0.);
         let mut prev_ch = '\0';
+        let mut before_prev_ch = '\0';
+        let mut in_atom = false;
+        let mut after_atom = false;
+        let mut atom_candidate = None;
         let mut glyphs = self
             .runs
             .iter()
@@ -162,19 +166,22 @@ impl LineLayout {
                 continue;
             }
 
-            // Here is very similar to `LineWrapper::wrap_line` to determine text wrapping,
-            // but there are some differences, so we have to duplicate the code here.
-            if LineWrapper::is_word_char(ch) {
-                if prev_ch == ' ' && ch != ' ' && first_non_whitespace_ix.is_some() {
-                    last_candidate_ix = Some(boundary);
-                    last_candidate_x = x;
-                }
-            } else {
-                if ch != ' ' && first_non_whitespace_ix.is_some() {
+            let opens_atom = ch == ATOM_EDGE && !in_atom;
+            let closes_atom = ch == ATOM_EDGE && in_atom;
+            if first_non_whitespace_ix.is_some()
+                && (opens_atom
+                    || (after_atom && ch != ' ')
+                    || can_break_between(before_prev_ch, prev_ch, ch))
+            {
+                if in_atom {
+                    atom_candidate = Some((boundary, x));
+                } else {
                     last_candidate_ix = Some(boundary);
                     last_candidate_x = x;
                 }
             }
+            in_atom = opens_atom || (in_atom && !closes_atom);
+            after_atom = closes_atom;
 
             if ch != ' ' && first_non_whitespace_ix.is_none() {
                 first_non_whitespace_ix = Some(boundary);
@@ -183,7 +190,9 @@ impl LineLayout {
             let next_x = glyphs.peek().map_or(self.width, |(_, _, x)| *x);
             let width = next_x - last_boundary_x;
 
-            if width > wrap_width && boundary > last_boundary {
+            // Spaces hang past the edge, as CSS `pre-wrap` hangs them; the next
+            // word decides whether the line breaks.
+            if width > wrap_width && ch != ' ' && boundary > last_boundary {
                 // When used line_clamp, we should limit the number of lines.
                 if let Some(max_lines) = max_lines
                     && boundaries.len() >= max_lines - 1
@@ -194,16 +203,117 @@ impl LineLayout {
                 if let Some(last_candidate_ix) = last_candidate_ix.take() {
                     last_boundary = last_candidate_ix;
                     last_boundary_x = last_candidate_x;
+                } else if let Some((candidate, candidate_x)) = atom_candidate.take() {
+                    last_boundary = candidate;
+                    last_boundary_x = candidate_x;
                 } else {
                     last_boundary = boundary;
                     last_boundary_x = x;
                 }
                 boundaries.push(last_boundary);
             }
+            before_prev_ch = prev_ch;
             prev_ch = ch;
         }
 
         boundaries
+    }
+}
+
+/// Opens and closes text that wraps as one box, like a CSS inline block. It
+/// breaks inside only when it is wider than a whole line.
+pub const ATOM_EDGE: char = '\u{2005}';
+
+/// Whether a line may break between `prev` and `ch`, as Chrome breaks prose:
+/// after spaces, hyphens and question marks, around em dashes, and between
+/// characters of scripts written without spaces.
+fn can_break_between(before_prev: char, prev: char, ch: char) -> bool {
+    if ch == ' ' {
+        return false;
+    }
+    if prev == '\u{200B}' {
+        return true;
+    }
+    if prev == ' ' || prev == '—' || ch == '—' {
+        return prev != '—' || ch != '—';
+    }
+    match prev {
+        '-' | '?' if ch.is_ascii_digit() => return before_prev.is_alphanumeric(),
+        '-' | '?' | '–' => return ch.is_alphanumeric(),
+        _ => {}
+    }
+    // Thai, Lao and everything from the CJK radicals on.
+    let unspaced = |c: char| matches!(c, '\u{0E00}'..='\u{0EFF}') || c >= '\u{2E80}';
+    let opens = matches!(
+        prev,
+        '(' | '[' | '{' | '“' | '‘' | '（' | '「' | '『' | '【' | '《' | '〈' | '［' | '｛'
+    );
+    let closes = matches!(
+        ch,
+        ')' | ']' | '}' | ',' | '.' | ':' | ';' | '!' | '?' | '”' | '’' | '…' | '、' | '。'
+            | '，' | '．' | '）' | '」' | '』' | '】' | '》' | '〉' | '］' | '｝' | '！' | '？'
+            | '：' | '；' | '\u{200D}' | '\u{FE00}'..='\u{FE0F}'
+    );
+    (unspaced(prev) || unspaced(ch)) && !opens && !closes && prev != '\u{200D}'
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Wrap text whose characters are all 10px wide.
+    fn wrap(text: &str, width: f32) -> Vec<&str> {
+        let glyphs: Vec<_> = text
+            .char_indices()
+            .enumerate()
+            .map(|(ix, (index, _))| ShapedGlyph {
+                id: GlyphId(0),
+                position: point(px(ix as f32 * 10.0), px(0.0)),
+                index,
+                is_emoji: false,
+            })
+            .collect();
+        let layout = LineLayout {
+            width: px(glyphs.len() as f32 * 10.0),
+            len: text.len(),
+            runs: vec![ShapedRun {
+                font_id: FontId(0),
+                glyphs: glyphs.clone(),
+            }],
+            ..LineLayout::default()
+        };
+        let mut start = 0;
+        let mut lines = Vec::new();
+        for boundary in layout.compute_wrap_boundaries(text, px(width), None) {
+            let end = glyphs[boundary.glyph_ix].index;
+            lines.push(&text[start..end]);
+            start = end;
+        }
+        lines.push(&text[start..]);
+        lines
+    }
+
+    #[test]
+    fn prose_breaks_where_chrome_breaks_it() {
+        assert_eq!(wrap("xx foo/bar", 80.0), ["xx ", "foo/bar"]);
+        assert_eq!(wrap("xx foo(bar)", 90.0), ["xx ", "foo(bar)"]);
+        assert_eq!(wrap("we don’t go", 60.0), ["we ", "don’t ", "go"]);
+        assert_eq!(wrap("xx foo-bar", 80.0), ["xx foo-", "bar"]);
+        assert_eq!(wrap("xx foo—bar", 80.0), ["xx foo—", "bar"]);
+        assert_eq!(wrap("你好，世界", 20.0), ["你", "好，", "世界"]);
+        assert_eq!(wrap("abcdefgh", 50.0), ["abcde", "fgh"]);
+    }
+
+    #[test]
+    fn atoms_move_whole_and_break_only_when_wider_than_a_line() {
+        assert_eq!(
+            wrap("xx \u{2005}a b\u{2005}, y", 50.0),
+            ["xx ", "\u{2005}a b\u{2005}", ", y"]
+        );
+        assert_eq!(
+            wrap("xx \u{2005}ab cd ef\u{2005} y", 60.0),
+            ["xx ", "\u{2005}ab cd ", "ef\u{2005} y"]
+        );
     }
 }
 
@@ -577,6 +687,9 @@ impl LineLayoutCache {
                 }
             }
 
+            if DUMP_SHAPED_LINES.load(std::sync::atomic::Ordering::Relaxed) {
+                dump_shaped_line(&text, &layout);
+            }
             let key = Arc::new(CacheKey {
                 text,
                 font_size,
@@ -595,8 +708,10 @@ impl LineLayoutCache {
 /// A run of text with a single font.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
 pub struct FontRun {
-    pub(crate) len: usize,
-    pub(crate) font_id: FontId,
+    #[doc(hidden)]
+    pub len: usize,
+    #[doc(hidden)]
+    pub font_id: FontId,
 }
 
 trait AsCacheKeyRef {
@@ -669,4 +784,34 @@ impl AsCacheKeyRef for CacheKeyRef<'_> {
     fn as_cache_key_ref(&self) -> CacheKeyRef<'_> {
         *self
     }
+}
+
+static DUMP_SHAPED_LINES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Log every newly shaped line, so draw lists from two targets can be
+/// compared: text, size, metrics and each glyph's id and x position. Font
+/// ids are left out because each target numbers its faces differently.
+pub fn set_dump_shaped_lines(enabled: bool) {
+    DUMP_SHAPED_LINES.store(enabled, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn dump_shaped_line(text: &str, layout: &LineLayout) {
+    use std::fmt::Write as _;
+    let mut line = format!(
+        "SHAPED\t{:?}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t",
+        text,
+        f32::from(layout.font_size),
+        f32::from(layout.width),
+        f32::from(layout.ascent),
+        f32::from(layout.descent),
+    );
+    for run in &layout.runs {
+        for glyph in &run.glyphs {
+            let _ = write!(line, "{}@{:.2} ", glyph.id.0, f32::from(glyph.position.x));
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    web_sys::console::log_1(&line.into());
+    #[cfg(not(target_arch = "wasm32"))]
+    eprintln!("{line}");
 }

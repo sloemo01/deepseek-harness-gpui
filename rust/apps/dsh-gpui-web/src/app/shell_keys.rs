@@ -1,13 +1,13 @@
 //! Window-level fixed shortcuts the oracle web client binds: Escape twice to
-//! stop the running turn (`response.stop`), and Enter / Escape in the
-//! approval area (`approval.allow` / `approval.reject`).
+//! stop the running turn (`response.stop`). The approval card answers its own
+//! Enter and Escape (`approval.allow` / `approval.reject`).
 //!
 //! Keys are intercepted before the composer's own bindings. Any open menu,
 //! dialog or trigger menu keeps its own Escape and Enter handling.
 
 use gpui::{App, Context, KeystrokeEvent, Subscription, Window};
 
-use super::Hero;
+use super::{Hero, chat::ComposerStat};
 
 /// `shortcuts.stopSequenceMs` default: the second Escape must follow within
 /// this window.
@@ -29,11 +29,68 @@ impl Hero {
         cx.intercept_keystrokes(
             move |event: &KeystrokeEvent, window: &mut Window, cx: &mut App| {
                 let keystroke = &event.keystroke;
+                if super::codex::sketch::has_keys(window) {
+                    return;
+                }
+                // The chat behind the original's page gets none of its keys.
+                if super::plugin_bridge::full_client_active() {
+                    return;
+                }
                 let _ = owner.update(cx, |hero, cx| {
+                    // A side chat takes the plain keys typed into it; the
+                    // window's shortcuts stay with the main chat.
+                    let modified = keystroke.modifiers.modified();
+                    if hero.embedded() {
+                        if modified || !hero.composer_focused(window, cx) {
+                            return;
+                        }
+                    } else if !modified && hero.focused_side_chat(window, cx).is_some() {
+                        return;
+                    }
+                    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+                    if hero.live_view_key(keystroke, window, cx) {
+                        cx.stop_propagation();
+                        return;
+                    }
+                    if hero.quick_search_key(keystroke, window, cx) {
+                        cx.stop_propagation();
+                        return;
+                    }
+                    if hero.model_menu_key(keystroke, window, cx) {
+                        cx.stop_propagation();
+                        return;
+                    }
                     if keystroke.modifiers.modified() {
                         if hero.dispatch_shortcut(keystroke, window, cx) {
                             cx.stop_propagation();
                         }
+                        return;
+                    }
+                    if keystroke.key == "escape"
+                        && (hero.close_object_menu(cx) || hero.close_present_menu(cx))
+                    {
+                        cx.stop_propagation();
+                        return;
+                    }
+                    if keystroke.key == "escape" && hero.dismiss_activity(cx) {
+                        cx.stop_propagation();
+                        return;
+                    }
+                    if keystroke.key == "escape" && hero.close_guide_menu(cx) {
+                        cx.stop_propagation();
+                        return;
+                    }
+                    if keystroke.key == "escape" && hero.dismiss_timeline(window, cx) {
+                        cx.stop_propagation();
+                        return;
+                    }
+                    if keystroke.key == "escape" && hero.cancel_queue_edit(window, cx) {
+                        cx.stop_propagation();
+                        return;
+                    }
+                    // Plain keys typed into a terminal belong to its program.
+                    if hero.terminal_focused(window, cx) && !hero.overlay_open() {
+                        hero.stop_press = None;
                         return;
                     }
                     if keystroke.key == "escape"
@@ -50,18 +107,49 @@ impl Hero {
                         cx.stop_propagation();
                         return;
                     }
+                    if keystroke.key == "escape" && hero.show_quota(false, false, window, cx) {
+                        cx.stop_propagation();
+                        return;
+                    }
                     if keystroke.key == "escape" && hero.permission.is_open() {
                         hero.dismiss_permission(window, cx);
                         cx.stop_propagation();
                         return;
                     }
-                    if keystroke.key == "escape" && let Some(pane) = hero.model_menu {
-                        hero.set_model_menu(
-                            (pane != super::chat::ModelMenuPane::Root)
-                                .then_some(super::chat::ModelMenuPane::Root),
-                            window,
-                            cx,
-                        );
+                    if keystroke.key == "escape"
+                        && let Some(search) = &hero.sessions.search
+                        && search.focused(window, cx)
+                    {
+                        hero.close_search(window, cx);
+                        cx.stop_propagation();
+                        return;
+                    }
+                    if keystroke.key == "escape"
+                        && !hero.settings.open
+                        && hero.pages.active == Some(super::pages::Panel::Schedules)
+                        && let Some(page) = hero.pages.automation.clone()
+                        && page.update(cx, |page, cx| page.escape(cx))
+                    {
+                        cx.stop_propagation();
+                        return;
+                    }
+                    if keystroke.key == "escape" && hero.sessions.view_menu {
+                        hero.toggle_view_menu(cx);
+                        cx.stop_propagation();
+                        return;
+                    }
+                    if keystroke.key == "escape"
+                        && hero.sessions.selection.is_some()
+                        && hero.sessions.rename.is_none()
+                    {
+                        hero.exit_selection(window, cx);
+                        cx.stop_propagation();
+                        return;
+                    }
+                    if keystroke.key == "escape"
+                        && !hero.settings.open
+                        && (hero.dismiss_launcher_menu(cx) || hero.dismiss_turn_usage(cx))
+                    {
                         cx.stop_propagation();
                         return;
                     }
@@ -71,19 +159,9 @@ impl Hero {
                     match keystroke.key.as_str() {
                         "escape" if hero.turn.composer_stat.is_some() => {
                             hero.stop_press = None;
-                            hero.set_composer_stat(None, window, cx);
+                            let sizes = hero.turn.composer_stat == Some(ComposerStat::ContextSizes);
+                            hero.set_composer_stat(sizes.then_some(ComposerStat::Context), window, cx);
                             cx.stop_propagation();
-                        }
-                        "enter" if hero.approval_pending() && hero.turn.draft.trim().is_empty() => {
-                            if hero.answer_first_approval(true, window, cx) {
-                                cx.stop_propagation();
-                            }
-                        }
-                        "escape" if hero.approval_pending() => {
-                            hero.stop_press = None;
-                            if hero.answer_first_approval(false, window, cx) {
-                                cx.stop_propagation();
-                            }
                         }
                         "escape" if hero.voice_escape(window, cx) => {
                             hero.stop_press = None;
@@ -102,13 +180,18 @@ impl Hero {
         self.trigger.open()
             || self.permission.is_open()
             || self.settings.open
-            || self.model_menu.is_some()
+            || self.model_menu.open()
             || self.header_menu.is_some()
+            || self.activity_open()
             || self.sessions.view_menu
             || self.sessions.rename.is_some()
-            || self.sessions.search.is_some()
+            || self.sessions.search.as_ref().is_some_and(|search| search.expanded())
             || self.adding_workspace
+            || self.phone.is_some()
             || self.workspace_open
+            || self.worktree.overlay_open()
+            || self.timeline.dialog_open()
+            || self.lightbox.as_ref().is_some_and(|open| open.is_open())
     }
 
     fn press_stop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -120,7 +203,7 @@ impl Hero {
             self.stop_press = None;
             return;
         }
-        let now = js_sys::Date::now();
+        let now = crate::platform::date_now();
         match self.stop_press.take() {
             Some(first) if first.session == session && now <= first.deadline => {
                 cx.stop_propagation();

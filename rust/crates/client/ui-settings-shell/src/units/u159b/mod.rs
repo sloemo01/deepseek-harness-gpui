@@ -704,7 +704,13 @@ pub fn render_page(
         .line_height(px(19.5))
         .bg(p.alias_label_primary)
         .text_color(p.alias_bg_layer_3)
-        .when(!can_save, |element| element.opacity(0.4).cursor_default())
+        // A disabled button fades as a whole, so its label keeps its color
+        // against the page.
+        .when(!can_save, |element| {
+            element
+                .bg(dsh_ui_prelude::gpui::Hsla::from(p.alias_label_primary).opacity(0.4))
+                .cursor_default()
+        })
         .child(save_label);
 
     let save_el: AnyElement = if can_save {

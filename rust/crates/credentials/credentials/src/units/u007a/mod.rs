@@ -186,6 +186,12 @@ impl CredentialRecord {
     }
 }
 
+/// Whether a key or header holds the token of a Claude.ai login. Its terms keep that
+/// login to Claude's own programs, so DSH sends no such token.
+pub fn is_claude_sign_in(value: &str) -> bool {
+    value.contains("sk-ant-oat")
+}
+
 /// Configuration facts and an optional provider-masked preview; never the full value.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CredentialInfo {

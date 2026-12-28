@@ -254,8 +254,8 @@ fn access_allowed(rows: &HashMap<String, HashMap<String, bool>>, id: &str, endpo
 }
 
 fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
         .map(|duration| duration.as_millis().min(u128::from(u64::MAX)) as u64)
         .unwrap_or(0)
 }
@@ -985,7 +985,16 @@ impl WorkspaceBrowser {
             };
             header = header.child(
                 div()
-                    .flex_none()
+                    // The collapsed label takes the free room, in place of the
+                    // oracle's `.searchSlot { margin-left: auto }`: the layout
+                    // engine drops the row gap next to an auto margin.
+                    .map(|label| {
+                        if expanded {
+                            label.flex_none()
+                        } else {
+                            label.flex_1()
+                        }
+                    })
                     .max_w(if expanded { px(0.0) } else { px(f32::MAX) })
                     .min_w_0()
                     .overflow_hidden()
@@ -3007,24 +3016,19 @@ fn activity_marker(activity: SessionActivityKind, cx: &App) -> Option<AnyElement
     let color = match activity {
         SessionActivityKind::Idle => return None,
         SessionActivityKind::Running => {
-            use dsh_ui_prelude::gpui::{Animation, Transformation, radians, svg};
+            use dsh_ui_prelude::gpui::{Transformation, live, radians, svg};
             use dsh_ui_prelude::icons::{IconWeight, icon_asset_path};
             use std::f32::consts::TAU;
+            let color = p.alias_label_tertiary;
             return Some(
-                svg()
-                    .path(icon_asset_path("loading-outline", IconWeight::Regular))
-                    .size(px(10.0))
-                    .text_color(p.alias_label_tertiary)
-                    .with_animation(
-                        "session-running",
-                        Animation::new(Duration::from_millis(1500)).repeat(),
-                        |glyph, progress| {
-                            glyph.with_transformation(Transformation::rotate(radians(
-                                progress * TAU,
-                            )))
-                        },
-                    )
-                    .into_any_element(),
+                live("session-running", Duration::from_millis(1500), move |turn| {
+                    svg()
+                        .path(icon_asset_path("loading-outline", IconWeight::Regular))
+                        .size(px(10.0))
+                        .text_color(color)
+                        .with_transformation(Transformation::rotate(radians(turn * TAU)))
+                })
+                .into_any_element(),
             );
         }
         SessionActivityKind::Waiting => p.alias_state_warn_primary,
@@ -3064,17 +3068,8 @@ fn render_skeleton_row(index: usize, cx: &App) -> AnyElement {
             .with_animation(
                 SharedString::from(format!("search-skeleton-{index}")),
                 gpui::Animation::new(Duration::from_millis(2000)).repeat(),
-                move |bar, progress| {
-                    // 0%→1, 40%→0.6, 80-100%→1: triangular opacity pulse.
-                    let t = progress;
-                    let opacity = if t < 0.4 {
-                        1.0 - (t / 0.4) * 0.4
-                    } else if t < 0.8 {
-                        0.6 + ((t - 0.4) / 0.4) * 0.4
-                    } else {
-                        1.0
-                    };
-                    bar.opacity(opacity)
+                |bar, progress| {
+                    bar.opacity(dsh_ui_prelude::metrics::states::skeleton_opacity(progress))
                 },
             )
     };

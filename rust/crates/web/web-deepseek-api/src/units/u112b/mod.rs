@@ -31,7 +31,7 @@ pub use search::{
     map_search_response,
 };
 pub use transport::{
-    ABORTED, CredentialFailure, DeepSeekAuthKind, DeepSeekWebAuth, DeepSeekWebAuthSource,
+    ABORTED, CredentialFailure, DeepSeekAuthKind, DeepSeekWebAuth, DeepSeekWebAuthSource, RejectCallback,
     DeepSeekWebAuthorization, DeepSeekWebCredentialCandidate, DeepSeekWebGuidance,
     DeepSeekWebRequest, DeepSeekWebSubject, PROVIDER_ERROR, USER_AGENT, account_rejected_error,
     credential_withdrawn_error, deepseek_web_client, dispatch_deepseek_web,

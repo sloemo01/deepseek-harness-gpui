@@ -2,8 +2,10 @@
 //! order a file shows them in, which threads each filter of the thread list
 //! keeps, and the composer quote of a whole thread.
 
+use std::collections::HashSet;
+
 use crate::units::u044::types::{
-    DiffSide, ForgeAnchor, ForgeCommitRange, ForgeDiffFile, ForgeReviewThread, ReviewThreadSubject,
+    DiffSide, ForgeAnchor, ForgeDiffFile, ForgeReviewThread, ReviewThreadSubject,
 };
 use crate::units::u048a::diff_rows::{DiffRow, hunk_rows};
 
@@ -16,14 +18,26 @@ pub struct QuoteSummary {
     pub body: String,
 }
 
+/// Which commits of a change request a view shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShownCommits {
+    All,
+    /// Consecutive commits.
+    Range,
+    /// Every commit up to one, with the files as they were then.
+    UpTo,
+}
+
 /// The changes a view shows, which decides where a thread can sit.
+#[derive(Clone, Debug)]
 pub struct ThreadView {
     /// Head commit the threads were read at.
     pub head: String,
     /// Commit the shown changes end at: the head, or the last chosen commit.
     pub end: String,
-    /// Chosen consecutive commits, or None for the whole change request.
-    pub commits: Option<ForgeCommitRange>,
+    pub commits: ShownCommits,
+    /// Commits the code host does not have anymore.
+    pub gone: HashSet<String>,
 }
 
 /// Where a thread shows in the changes view: on lines of one side, at the top
@@ -37,7 +51,11 @@ pub enum ThreadPlace {
         end_line: u32,
     },
     File,
-    Outdated,
+    Outdated {
+        /// The commit the thread was written on cannot be shown: the code host
+        /// recorded none, or does not have it anymore.
+        lost: bool,
+    },
     Elsewhere,
 }
 
@@ -68,33 +86,35 @@ fn on_lines(side: DiffSide, anchor: &ForgeAnchor) -> ThreadPlace {
 /// position on the head. Chosen commits show only a new-side thread whose lines
 /// number the file at the last chosen commit: its position on the head when the
 /// commits end at the head, else the lines it was written on at that commit.
+/// Changes up to a commit start where the change request does, so they also
+/// show the old-side threads written on that commit.
 /// The old side of chosen commits starts at the parent of the first commit,
 /// which no thread position numbers.
 pub fn place_thread(thread: &ForgeReviewThread, view: &ThreadView) -> ThreadPlace {
     if thread.subject == ReviewThreadSubject::File {
         return ThreadPlace::File;
     }
-    if view.commits.is_none() {
-        return thread
-            .current
+    let outdated = || ThreadPlace::Outdated {
+        lost: thread
+            .original
             .as_ref()
-            .map_or(ThreadPlace::Outdated, |anchor| {
-                on_lines(thread.side, anchor)
-            });
+            .is_none_or(|original| view.gone.contains(&original.commit)),
+    };
+    if view.commits == ShownCommits::All {
+        let current = thread.current.as_ref();
+        return current.map_or_else(outdated, |anchor| on_lines(thread.side, anchor));
     }
     if thread.side == DiffSide::R && thread.current.is_some() && view.end == view.head {
         return on_lines(DiffSide::R, thread.current.as_ref().expect("checked"));
     }
-    if thread.side == DiffSide::R
-        && thread
-            .original
-            .as_ref()
-            .is_some_and(|original| original.commit == view.end)
+    if (thread.side == DiffSide::R || view.commits == ShownCommits::UpTo)
+        && let Some(original) = &thread.original
+        && original.commit == view.end
     {
-        return on_lines(DiffSide::R, thread.original.as_ref().expect("checked"));
+        return on_lines(thread.side, original);
     }
     if thread.current.is_none() {
-        ThreadPlace::Outdated
+        outdated()
     } else {
         ThreadPlace::Elsewhere
     }
@@ -182,7 +202,7 @@ fn rank(place: &ThreadPlace, file: Option<&ForgeDiffFile>) -> (u32, u32, u32) {
             let (group, row) = row_of(file, *side, *end_line);
             (1, group, row)
         }
-        ThreadPlace::Outdated => (2, 0, 0),
+        ThreadPlace::Outdated { .. } => (2, 0, 0),
         ThreadPlace::Elsewhere => (3, 0, 0),
     }
 }
@@ -398,7 +418,8 @@ mod tests {
         let view = ThreadView {
             head: "h".into(),
             end: "h".into(),
-            commits: None,
+            commits: ShownCommits::All,
+            gone: HashSet::new(),
         };
         let mut t = thread(ReviewThreadSubject::Line, DiffSide::R);
         t.current = Some(anchor("h", 3, 5));
@@ -411,7 +432,23 @@ mod tests {
             }
         );
         t.current = None;
-        assert_eq!(place_thread(&t, &view), ThreadPlace::Outdated);
+        assert_eq!(
+            place_thread(&t, &view),
+            ThreadPlace::Outdated { lost: true }
+        );
+        t.original = Some(anchor("o", 2, 2));
+        assert_eq!(
+            place_thread(&t, &view),
+            ThreadPlace::Outdated { lost: false }
+        );
+        let without = ThreadView {
+            gone: HashSet::from(["o".to_owned()]),
+            ..view.clone()
+        };
+        assert_eq!(
+            place_thread(&t, &without),
+            ThreadPlace::Outdated { lost: true }
+        );
         assert_eq!(
             place_thread(&thread(ReviewThreadSubject::File, DiffSide::R), &view),
             ThreadPlace::File
@@ -420,14 +457,11 @@ mod tests {
 
     #[test]
     fn chosen_commits_place_new_side_at_end_or_original() {
-        let commits = ForgeCommitRange {
-            from: "a".into(),
-            to: "b".into(),
-        };
         let at_head = ThreadView {
             head: "b".into(),
             end: "b".into(),
-            commits: Some(commits.clone()),
+            commits: ShownCommits::Range,
+            gone: HashSet::new(),
         };
         let mut t = thread(ReviewThreadSubject::Line, DiffSide::R);
         t.current = Some(anchor("b", 3, 3));
@@ -438,7 +472,8 @@ mod tests {
         let earlier = ThreadView {
             head: "c".into(),
             end: "b".into(),
-            commits: Some(commits),
+            commits: ShownCommits::Range,
+            gone: HashSet::new(),
         };
         t.original = Some(anchor("b", 2, 2));
         assert_eq!(
@@ -451,6 +486,34 @@ mod tests {
         );
         t.original = Some(anchor("z", 2, 2));
         assert_eq!(place_thread(&t, &earlier), ThreadPlace::Elsewhere);
+    }
+
+    #[test]
+    fn changes_up_to_a_commit_show_the_old_side_threads_written_on_it() {
+        let range = ThreadView {
+            head: "c".into(),
+            end: "b".into(),
+            commits: ShownCommits::Range,
+            gone: HashSet::new(),
+        };
+        let up_to = ThreadView {
+            commits: ShownCommits::UpTo,
+            ..range.clone()
+        };
+        let mut t = thread(ReviewThreadSubject::Line, DiffSide::L);
+        t.original = Some(anchor("b", 2, 2));
+        assert_eq!(
+            place_thread(&t, &range),
+            ThreadPlace::Outdated { lost: false }
+        );
+        assert_eq!(
+            place_thread(&t, &up_to),
+            ThreadPlace::Line {
+                side: DiffSide::L,
+                start_line: 2,
+                end_line: 2
+            }
+        );
     }
 
     #[test]

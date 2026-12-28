@@ -172,12 +172,14 @@ fn collect_event_refs(
             collect_content(data.get("summary"), images, files);
             collect_content(data.get("rawOutput"), images, files);
         }
-        Some("assistant/message") => {
-            collect_content(
-                data.get("message").and_then(|m| m.get("content")),
-                images,
-                files,
-            );
+        Some(kind @ ("assistant/message" | "assistant/attempt")) => {
+            if kind == "assistant/message" {
+                collect_content(
+                    data.get("message").and_then(|m| m.get("content")),
+                    images,
+                    files,
+                );
+            }
             if let Some(stream) = data.get("stream").and_then(Value::as_array) {
                 for record in stream {
                     if record.get("type").and_then(Value::as_str) == Some("chunk")
@@ -199,6 +201,16 @@ fn collect_event_refs(
         }
         _ => {}
     }
+}
+
+/// Avoid parsing a second JSON representation when a client already has the events.
+pub fn attachment_refs_in_events(events: &[Value]) -> (Vec<Value>, Vec<Value>) {
+    let mut images = std::collections::BTreeMap::new();
+    let mut files = std::collections::BTreeMap::new();
+    for event in events {
+        collect_event_refs(event, &mut images, &mut files);
+    }
+    (images.into_values().collect(), files.into_values().collect())
 }
 
 /// Collect distinct image/file references from canonical JSONL artifact text.
@@ -248,61 +260,86 @@ fn le32(out: &mut Vec<u8>, value: u32) {
 /// export contract; integration lanes can layer DEFLATE while preserving this
 /// entry ordering and names.
 pub fn write_zip(entries: &[SessionLogZipEntry]) -> Result<Vec<u8>, String> {
-    let mut out = Vec::new();
-    let mut central = Vec::new();
+    let mut writer = LogZipWriter::default();
     for entry in entries {
-        if entry.path.len() > u16::MAX as usize || entry.data.len() > u32::MAX as usize {
-            return Err(format!("zip entry \"{}\" is too large", entry.path));
-        }
-        let offset = out.len() as u32;
-        let crc = crc32(&entry.data);
-        let size = entry.data.len() as u32;
-        let name = entry.path.as_bytes();
-        le32(&mut out, 0x04034b50);
-        le16(&mut out, 20);
-        le16(&mut out, 0x0800);
-        le16(&mut out, 0);
-        le16(&mut out, 0);
-        le16(&mut out, 0);
-        le32(&mut out, crc);
-        le32(&mut out, size);
-        le32(&mut out, size);
-        le16(&mut out, name.len() as u16);
-        le16(&mut out, 0);
-        out.extend(name);
-        out.extend(&entry.data);
-
-        le32(&mut central, 0x02014b50);
-        le16(&mut central, 20);
-        le16(&mut central, 20);
-        le16(&mut central, 0x0800);
-        le16(&mut central, 0);
-        le16(&mut central, 0);
-        le16(&mut central, 0);
-        le32(&mut central, crc);
-        le32(&mut central, size);
-        le32(&mut central, size);
-        le16(&mut central, name.len() as u16);
-        le16(&mut central, 0);
-        le16(&mut central, 0);
-        le16(&mut central, 0);
-        le16(&mut central, 0);
-        le32(&mut central, 0);
-        le32(&mut central, offset);
-        central.extend(name);
+        writer.push(&entry.path, &entry.data)?;
     }
-    let central_offset = out.len() as u32;
-    let central_size = central.len() as u32;
-    out.extend(central);
-    le32(&mut out, 0x06054b50);
-    le16(&mut out, 0);
-    le16(&mut out, 0);
-    le16(&mut out, entries.len() as u16);
-    le16(&mut out, entries.len() as u16);
-    le32(&mut out, central_size);
-    le32(&mut out, central_offset);
-    le16(&mut out, 0);
-    Ok(out)
+    Ok(writer.finish())
+}
+
+/// Keep only the final ZIP and its directory as each RPC response is consumed.
+#[derive(Default)]
+pub struct LogZipWriter {
+    out: Vec<u8>,
+    central: Vec<u8>,
+    count: u16,
+}
+
+impl LogZipWriter {
+    pub fn push(&mut self, path: &str, data: &[u8]) -> Result<(), String> {
+        // ZIP32 has 16-bit names/counts and 32-bit sizes and offsets.
+        let size = self.out.len() as u64 + self.central.len() as u64
+            + 30 + 46 + 22 + 2 * path.len() as u64 + data.len() as u64;
+        if path.len() > u16::MAX as usize || size > u32::MAX as u64 || self.count == u16::MAX {
+            return Err("archive exceeds ZIP32 limits".to_owned());
+        }
+        self.count += 1;
+        let out = &mut self.out;
+        let central = &mut self.central;
+        let offset = out.len() as u32;
+        let crc = crc32(data);
+        let size = data.len() as u32;
+        let name = path.as_bytes();
+        le32(out, 0x04034b50);
+        le16(out, 20);
+        le16(out, 0x0800);
+        le16(out, 0);
+        le16(out, 0);
+        le16(out, 0);
+        le32(out, crc);
+        le32(out, size);
+        le32(out, size);
+        le16(out, name.len() as u16);
+        le16(out, 0);
+        out.extend(name);
+        out.extend(data);
+
+        le32(central, 0x02014b50);
+        le16(central, 20);
+        le16(central, 20);
+        le16(central, 0x0800);
+        le16(central, 0);
+        le16(central, 0);
+        le16(central, 0);
+        le32(central, crc);
+        le32(central, size);
+        le32(central, size);
+        le16(central, name.len() as u16);
+        le16(central, 0);
+        le16(central, 0);
+        le16(central, 0);
+        le16(central, 0);
+        le32(central, 0);
+        le32(central, offset);
+        central.extend(name);
+        Ok(())
+    }
+
+    pub fn finish(self) -> Vec<u8> {
+        let Self { mut out, central, count } = self;
+        let central_offset = out.len() as u32;
+        let central_size = central.len() as u32;
+        out.extend(central);
+        le32(&mut out, 0x06054b50);
+        le16(&mut out, 0);
+        le16(&mut out, 0);
+        le16(&mut out, count);
+        le16(&mut out, count);
+        le32(&mut out, central_size);
+        le32(&mut out, central_offset);
+        le16(&mut out, 0);
+        out
+    }
 }
 
 /// Build entries in zip order for a root log plus optional already-read descendant logs.
@@ -321,4 +358,38 @@ pub fn session_log_zip_entries(
         });
     }
     out
+}
+
+#[cfg(test)]
+mod archive_tests {
+    use super::*;
+
+    #[test]
+    fn attempted_messages_contribute_only_completed_blocks() {
+        let image = json!({"type":"image","attachment":{"attachmentId":"finished"}});
+        let event = json!({"type":"assistant/attempt", "data":{
+            "message":{"content":[{"type":"image","attachment":{"attachmentId":"ignored"}}]},
+            "stream":[
+                {"type":"chunk","chunk":{"type":"block-start","block":{"type":"file","attachment":{"attachmentId":"unfinished"}}}},
+                {"type":"chunk","chunk":{"type":"block-end","block":image}}
+            ]
+        }});
+        let refs = attachment_refs_in_events(std::slice::from_ref(&event));
+        assert_eq!(refs, attachment_refs_in_artifact(&event.to_string()));
+        assert_eq!(refs.0, vec![json!({"attachmentId":"finished"})]);
+        assert!(refs.1.is_empty());
+    }
+
+    #[test]
+    fn incremental_zip_preserves_offsets_and_rejects_oversize_names() {
+        let mut zip = LogZipWriter::default();
+        assert!(zip.push(&"x".repeat(65536), b"").is_err());
+        zip.push("a", b"one").unwrap();
+        zip.push("b", b"two").unwrap();
+        let bytes = zip.finish();
+        assert_eq!(&bytes[34..38], b"PK\x03\x04");
+        assert_eq!(&bytes[68..72], b"PK\x01\x02");
+        assert_eq!(&bytes[68 + 47 + 42..68 + 47 + 46], &34u32.to_le_bytes());
+        assert_eq!(&bytes[bytes.len() - 12..bytes.len() - 10], &2u16.to_le_bytes());
+    }
 }

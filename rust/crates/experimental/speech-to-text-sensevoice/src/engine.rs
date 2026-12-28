@@ -1,31 +1,66 @@
-//! SenseVoice recognizer and Silero segmentation over the sherpa-onnx C API.
+//! SenseVoice or Qwen3-ASR recognizer and Silero segmentation over the
+//! sherpa-onnx C API.
 //!
 //! The decoding sequence follows the TypeScript `createTranscriber`: feed
 //! 512-sample windows into the VAD, decode each completed segment as its own
 //! stream, restore the dropped onset of the first segment from the recording,
 //! and join the non-empty texts with single spaces.
 
-use std::ffi::{CStr, CString, c_void};
+use std::ffi::{CStr, CString, c_char, c_void};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use crate::ffi::{
-    FeatureConfig, LoadError, OfflineRecognizerConfig, OfflineSenseVoiceModelConfig, SherpaApi,
-    SileroVadModelConfig, SpeechSegment, VadModelConfig,
+    FeatureConfig, LoadError, OfflineQwen3AsrModelConfig, OfflineRecognizerConfig, OfflineSenseVoiceModelConfig,
+    SherpaApi, SileroVadModelConfig, SpeechSegment, VadModelConfig,
 };
 
 const SAMPLE_RATE: i32 = 16_000;
 const VAD_WINDOW_SAMPLES: usize = 512;
 const FEATURE_DIM: i32 = 80;
+/// Qwen3-ASR context limit (prompt, audio and generated tokens), the upstream default.
+const QWEN3_MAX_TOTAL_LEN: i32 = 512;
+/// Most tokens Qwen3-ASR may write for one segment.
+const QWEN3_MAX_NEW_TOKENS: i32 = 200;
+/// Longest segment handed to Qwen3-ASR. Its audio encoder emits about 12.5
+/// tokens per second, so 20 s is about 250 tokens and leaves room in the
+/// 512-token context for the prompt and up to 200 written tokens. A 30 s
+/// segment would not fit and the model would drop the end of the audio.
+const QWEN3_MAX_SEGMENT_SECONDS: f32 = 20.0;
 
-/// Model, token, and VAD files plus the native libraries that run them.
+/// Model and VAD files plus the native libraries that run them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EngineFiles {
     pub onnxruntime: PathBuf,
     pub sherpa_c_api: PathBuf,
-    pub model: PathBuf,
-    pub tokens: PathBuf,
+    pub model: ModelFiles,
     pub vad: PathBuf,
+}
+
+/// The recognizer's own files, by model family.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ModelFiles {
+    SenseVoice {
+        model: PathBuf,
+        tokens: PathBuf,
+    },
+    /// `tokenizer` is a directory holding `vocab.json`, `merges.txt` and
+    /// `tokenizer_config.json`.
+    Qwen3Asr {
+        conv_frontend: PathBuf,
+        encoder: PathBuf,
+        decoder: PathBuf,
+        tokenizer: PathBuf,
+    },
+}
+
+impl ModelFiles {
+    fn label(&self) -> &'static str {
+        match self {
+            Self::SenseVoice { .. } => "SenseVoice",
+            Self::Qwen3Asr { .. } => "Qwen3-ASR",
+        }
+    }
 }
 
 /// Explicit CPU and segmentation limits for one engine instance.
@@ -55,17 +90,23 @@ pub enum EngineError {
 struct Handles {
     recognizer: *const c_void,
     vad: *const c_void,
-    model: CString,
-    tokens: CString,
+    model: ModelStrings,
     vad_model: CString,
     provider: CString,
+}
+
+/// C strings the recognizer config points into, by model family.
+enum ModelStrings {
+    SenseVoice { model: CString, tokens: CString },
+    Qwen3Asr { conv_frontend: CString, encoder: CString, decoder: CString, tokenizer: CString, hotwords: CString },
 }
 
 // SAFETY: the handles are opaque pointers into sherpa-onnx objects that are not
 // thread-affine. `SenseVoiceEngine` serializes every access through its mutex.
 unsafe impl Send for Handles {}
 
-/// One loaded SenseVoice model with its VAD. Recognition calls are serialized.
+/// One loaded recognizer (SenseVoice or Qwen3-ASR) with its VAD. Recognition
+/// calls are serialized.
 pub struct SenseVoiceEngine {
     api: SherpaApi,
     settings: EngineSettings,
@@ -90,11 +131,22 @@ impl SenseVoiceEngine {
     pub fn load(files: &EngineFiles, settings: EngineSettings) -> Result<Self, EngineError> {
         // SAFETY: the files are the pinned sherpa-onnx v1.13.8 release, verified by `assets`.
         let api = unsafe { SherpaApi::load(&files.onnxruntime, &files.sherpa_c_api) }?;
+        let model = match &files.model {
+            ModelFiles::SenseVoice { model, tokens } => {
+                ModelStrings::SenseVoice { model: c_string(model)?, tokens: c_string(tokens)? }
+            }
+            ModelFiles::Qwen3Asr { conv_frontend, encoder, decoder, tokenizer } => ModelStrings::Qwen3Asr {
+                conv_frontend: c_string(conv_frontend)?,
+                encoder: c_string(encoder)?,
+                decoder: c_string(decoder)?,
+                tokenizer: c_string(tokenizer)?,
+                hotwords: CString::default(),
+            },
+        };
         let mut handles = Handles {
             recognizer: std::ptr::null(),
             vad: std::ptr::null(),
-            model: c_string(&files.model)?,
-            tokens: c_string(&files.tokens)?,
+            model,
             vad_model: c_string(&files.vad)?,
             provider: CString::new("cpu").expect("static provider name has no NUL"),
         };
@@ -103,7 +155,7 @@ impl SenseVoiceEngine {
         // SAFETY: the config and the strings it points at outlive this call.
         handles.recognizer = unsafe { (api.create_recognizer)(&recognizer_config) };
         if handles.recognizer.is_null() {
-            return Err(EngineError::Native("sherpa-onnx rejected the SenseVoice model files".into()));
+            return Err(EngineError::Native(format!("sherpa-onnx rejected the {} model files", files.model.label())));
         }
         let vad_config = vad_config(&handles, settings);
         let buffer_seconds = settings.segment_seconds + settings.min_silence_seconds + 1.0;
@@ -117,32 +169,40 @@ impl SenseVoiceEngine {
         Ok(Self { api, settings, handles: Mutex::new(handles) })
     }
 
-    /// Transcribe normalized 16 kHz mono samples with a SenseVoice language hint.
+    /// Transcribe normalized 16 kHz mono samples with a language hint:
+    /// `auto`, `zh`, `en`, `yue`, `ja` or `ko`.
     ///
     /// # Errors
     /// Returns [`EngineError::Native`] when sherpa-onnx fails to create a stream
     /// or returns an unreadable result.
     pub fn transcribe(&self, samples: &[f32], language: &str) -> Result<String, EngineError> {
-        let language = CString::new(language).map_err(|_| EngineError::Native("language hint contains NUL".into()))?;
+        let hint = CString::new(language).map_err(|_| EngineError::Native("language hint contains NUL".into()))?;
         let handles = self.handles.lock().unwrap_or_else(|poison| poison.into_inner());
-        let config = recognizer_config(&handles, &language, self.settings);
-        // SAFETY: the recognizer and VAD are live for the life of `self`; every
-        // config string is held by `handles` or `language` until the call returns.
-        unsafe {
-            (self.api.set_recognizer_config)(handles.recognizer, &config);
-            (self.api.vad_reset)(handles.vad);
-        }
+        let stream_language = match handles.model {
+            ModelStrings::SenseVoice { .. } => {
+                let config = recognizer_config(&handles, &hint, self.settings);
+                // SAFETY: the recognizer is live; the config strings outlive the call.
+                unsafe { (self.api.set_recognizer_config)(handles.recognizer, &config) };
+                None
+            }
+            // Qwen3-ASR takes the hint per stream, as a language name.
+            ModelStrings::Qwen3Asr { .. } => {
+                qwen3_language(language).map(|name| CString::new(name).expect("static language name has no NUL"))
+            }
+        };
+        // SAFETY: the VAD is live for the life of `self`.
+        unsafe { (self.api.vad_reset)(handles.vad) };
         let onset_padding = (f64::from(self.settings.vad_onset_padding_seconds) * f64::from(SAMPLE_RATE)).round() as usize;
         let mut texts = Vec::new();
         let mut first_segment = true;
         for window in samples.chunks(VAD_WINDOW_SAMPLES) {
             // SAFETY: `window` is valid for `len` floats for the duration of the call.
             unsafe { (self.api.vad_accept)(handles.vad, window.as_ptr(), window.len() as i32) };
-            self.drain(&handles, samples, onset_padding, &mut first_segment, &mut texts)?;
+            self.drain(&handles, samples, stream_language.as_deref(), onset_padding, &mut first_segment, &mut texts)?;
         }
         // SAFETY: the detector is live.
         unsafe { (self.api.vad_flush)(handles.vad) };
-        self.drain(&handles, samples, onset_padding, &mut first_segment, &mut texts)?;
+        self.drain(&handles, samples, stream_language.as_deref(), onset_padding, &mut first_segment, &mut texts)?;
         Ok(texts.into_iter().filter(|text| !text.is_empty()).collect::<Vec<_>>().join(" ").trim().to_owned())
     }
 
@@ -150,6 +210,7 @@ impl SenseVoiceEngine {
         &self,
         handles: &Handles,
         samples: &[f32],
+        language: Option<&CStr>,
         onset_padding: usize,
         first_segment: &mut bool,
         texts: &mut Vec<String>,
@@ -182,18 +243,28 @@ impl SenseVoiceEngine {
                     speech = restored;
                 }
             }
-            texts.push(self.decode_segment(handles, &speech)?);
+            texts.push(self.decode_segment(handles, &speech, language)?);
             // SAFETY: the front segment has been consumed.
             unsafe { (self.api.vad_pop)(handles.vad) };
         }
         Ok(())
     }
 
-    fn decode_segment(&self, handles: &Handles, speech: &[f32]) -> Result<String, EngineError> {
+    fn decode_segment(
+        &self,
+        handles: &Handles,
+        speech: &[f32],
+        language: Option<&CStr>,
+    ) -> Result<String, EngineError> {
         // SAFETY: the recognizer is live; the stream is destroyed before returning.
         let stream = unsafe { (self.api.create_stream)(handles.recognizer) };
         if stream.is_null() {
             return Err(EngineError::Native("sherpa-onnx could not create a recognition stream".into()));
+        }
+        if let Some(language) = language {
+            const KEY: &CStr = c"language";
+            // SAFETY: the stream is live and both strings outlive the call, which copies them.
+            unsafe { (self.api.stream_set_option)(stream, KEY.as_ptr(), language.as_ptr()) };
         }
         // SAFETY: `speech` is valid for its length during these calls.
         let result = unsafe {
@@ -228,17 +299,46 @@ impl Drop for SenseVoiceEngine {
     }
 }
 
+/// Qwen3-ASR's name for a DSH language code; `auto` (or anything else) lets it detect.
+fn qwen3_language(code: &str) -> Option<&'static str> {
+    match code {
+        "zh" => Some("Chinese"),
+        "en" => Some("English"),
+        "yue" => Some("Cantonese"),
+        "ja" => Some("Japanese"),
+        "ko" => Some("Korean"),
+        _ => None,
+    }
+}
+
 fn recognizer_config(handles: &Handles, language: &CString, settings: EngineSettings) -> OfflineRecognizerConfig {
     // SAFETY: every field of the C config is a pointer or a number, so all-zero
     // is a valid value for the unused model families.
     let mut config: OfflineRecognizerConfig = unsafe { std::mem::zeroed() };
     config.feat_config = FeatureConfig { sample_rate: SAMPLE_RATE, feature_dim: FEATURE_DIM };
-    config.model_config.sense_voice = OfflineSenseVoiceModelConfig {
-        model: handles.model.as_ptr(),
-        language: language.as_ptr(),
-        use_itn: 1,
-    };
-    config.model_config.tokens = handles.tokens.as_ptr();
+    match &handles.model {
+        ModelStrings::SenseVoice { model, tokens } => {
+            config.model_config.sense_voice =
+                OfflineSenseVoiceModelConfig { model: model.as_ptr(), language: language.as_ptr(), use_itn: 1 };
+            config.model_config.tokens = tokens.as_ptr();
+        }
+        ModelStrings::Qwen3Asr { conv_frontend, encoder, decoder, tokenizer, hotwords } => {
+            // Values from the upstream C example: near-greedy decoding with a fixed seed.
+            config.model_config.qwen3_asr = OfflineQwen3AsrModelConfig {
+                conv_frontend: conv_frontend.as_ptr(),
+                encoder: encoder.as_ptr(),
+                decoder: decoder.as_ptr(),
+                tokenizer: tokenizer.as_ptr(),
+                max_total_len: QWEN3_MAX_TOTAL_LEN,
+                max_new_tokens: QWEN3_MAX_NEW_TOKENS,
+                temperature: 1e-6,
+                top_p: 0.8,
+                seed: 42,
+                hotwords: hotwords.as_ptr() as *const c_char,
+            };
+            config.decoding_method = c"greedy_search".as_ptr();
+        }
+    }
     config.model_config.num_threads = settings.threads as i32;
     config.model_config.debug = 0;
     config.model_config.provider = handles.provider.as_ptr();
@@ -254,7 +354,10 @@ fn vad_config(handles: &Handles, settings: EngineSettings) -> VadModelConfig {
         min_silence_duration: settings.min_silence_seconds,
         min_speech_duration: settings.min_speech_seconds,
         window_size: VAD_WINDOW_SAMPLES as i32,
-        max_speech_duration: settings.segment_seconds,
+        max_speech_duration: match handles.model {
+            ModelStrings::SenseVoice { .. } => settings.segment_seconds,
+            ModelStrings::Qwen3Asr { .. } => settings.segment_seconds.min(QWEN3_MAX_SEGMENT_SECONDS),
+        },
     };
     config.sample_rate = SAMPLE_RATE;
     config.num_threads = settings.threads as i32;

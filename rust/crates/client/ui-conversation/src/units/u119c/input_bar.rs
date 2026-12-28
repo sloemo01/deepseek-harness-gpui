@@ -11,10 +11,11 @@ use std::time::Duration;
 
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
-    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, FocusHandle, Focusable,
-    KeyDownEvent, Render, SharedString, Stateful, Subscription, Transformation, Window, div,
-    prelude::*, px, radians, svg,
+    Animation, AnimationExt, AnyElement, App, Bounds, Context, Div, EventEmitter, FocusHandle,
+    Focusable, KeyDownEvent, Pixels, Point, Render, Rgba, ScrollHandle, SharedString, Stateful, Subscription, Transformation,
+    Window, canvas, div, point, prelude::*, px, radians, svg,
 };
+use dsh_ui_prelude::hint::{Side, hint};
 use dsh_ui_prelude::icons::icon_asset_path;
 use dsh_ui_prelude::metrics::{composer as composer_metrics, radius};
 use dsh_ui_prelude::{ActiveTheme, IconWeight, icon};
@@ -25,13 +26,24 @@ use super::super::u117a::input_machine::{
 use super::super::u117a::l10n;
 use super::layout::{ConversationPresentation, conversation_width_axis};
 use crate::units::u117c::PopoverViewport;
+use dsh_client_ui_core::spring::Spring;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::units::u117c::context_meter::{
     ContextMeterDispatch, ContextMeterGesture, ContextMeterState, render_context_meter,
 };
 
+/// `.primary:disabled`.
+const PRIMARY_DISABLED_OPACITY: f32 = 0.4;
+
 /// Composer bar presentation variant.
 pub type InputBarVariant = ConversationPresentation;
+
+/// A finger's margin around a round button: the full height, and sideways only
+/// half of the narrow toolbar's gap, so that two buttons never overlap.
+fn round_button_slop() -> (dsh_ui_prelude::gpui::Pixels, dsh_ui_prelude::gpui::Pixels) {
+    let tall = dsh_ui_prelude::touch::slop(composer_metrics::ROUND_BUTTON);
+    (tall.min(px(4.0)), tall)
+}
 
 fn toolbar_gap(card_width: f32) -> f32 {
     if card_width - 16.0 <= 560.0 {
@@ -72,6 +84,9 @@ pub struct InputBarFacts {
     pub plan_active: bool,
     pub has_goal: bool,
     pub command_menu_open: bool,
+    /// The plus button was pressed and its menu opens once the chat exists. Keys
+    /// still belong to the draft.
+    pub command_menu_coming: bool,
     /// Live result of the trigger/menu arbitration for Enter. The owner computes
     /// highlight-sensitive arbitration; the native input consumes Enter when set.
     pub enter_claimed: bool,
@@ -89,15 +104,35 @@ pub struct InputBarFacts {
     /// Exact localized explanation shown when Enter is held by pending uploads.
     pub uploads_held_text: SharedString,
     pub notice: Option<(NoticeKind, SharedString, u64)>,
-    pub toast: Option<(SharedString, u64)>,
     pub owner_placeholder: Option<SharedString>,
+    /// Model-suggested next prompt, which an empty composer without an owner
+    /// placeholder shows whole. Space, Tab or its button accepts it into the
+    /// draft.
+    pub suggestion: Option<SharedString>,
+    /// Names the button that accepts the suggestion.
+    pub suggestion_hint: SharedString,
     pub session_present: bool,
     /// Render the Permission and Model seats before a session exists (the
     /// web hero shows the defaults a new session starts with).
     pub hero_seats: bool,
     pub column_width: f32,
     pub user_width: Option<f32>,
+    /// The column is a narrow frame of its own (DSH's small pinned chat):
+    /// the card takes the side-chat clearance, 8px a side, and the column
+    /// less 16px, while the bar stays docked with its dock.
+    pub narrow_frame: bool,
     pub activity_expanded: bool,
+    /// The voice call button, where the owner offers calls.
+    pub voice: Option<VoiceButton>,
+    /// Label of the add button while it cancels the expanded activity.
+    pub activity_cancel_label: SharedString,
+    /// Text scrollport cap in pixels a composer plugin sets; `None` keeps the
+    /// original `--dsh-composer-text-max-height`.
+    pub text_max_height: Option<f32>,
+    /// Text scrollport floor in pixels a composer plugin sets.
+    pub text_scroll_min_height: f32,
+    /// Editable host floor in pixels a composer plugin sets.
+    pub text_input_min_height: f32,
     /// Canonical `contextPressure` projection consumed by the oracle meter.
     #[cfg(not(target_arch = "wasm32"))]
     pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
@@ -163,6 +198,31 @@ pub fn resolve_submit_mode(
         },
         steering_available,
     )
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VoiceButtonState {
+    Idle,
+    Connecting,
+    /// The button ends the call.
+    Live,
+}
+
+/// The voice call button. It takes the send button's place while there is
+/// nothing to send, and keeps it during a call.
+#[derive(Clone, Debug)]
+pub struct VoiceButton {
+    pub state: VoiceButtonState,
+    pub label: SharedString,
+    /// Why the last call did not start.
+    pub note: Option<SharedString>,
+}
+
+impl VoiceButton {
+    fn covers_send(&self, decision: &InputBarDecision) -> bool {
+        self.state != VoiceButtonState::Idle
+            || decision.primary_disabled && decision.empty && !decision.disabled && !decision.machine_busy
+    }
 }
 
 /// Derive every boolean branch and primary-button mode exactly as the TSX does.
@@ -263,6 +323,15 @@ pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
     }
 }
 
+/// Width of the button that accepts a suggestion.
+const ACCEPT_WIDTH: f32 = 42.0;
+
+/// The suggestion an empty composer shows and takes.
+fn shown_suggestion(facts: &InputBarFacts) -> Option<SharedString> {
+    let empty = facts.draft.is_empty() && facts.attachment_count == 0 && facts.owner_placeholder.is_none();
+    facts.suggestion.clone().filter(|_| empty && !derive_input_bar(facts).disabled)
+}
+
 /// Placeholder priority: owner value, unavailable, steer queue, plan, default.
 pub fn input_placeholder(
     language: &str,
@@ -272,9 +341,15 @@ pub fn input_placeholder(
     if let Some(owner) = &facts.owner_placeholder {
         return owner.to_string();
     }
+    if let Some(suggestion) = &facts.suggestion
+        && !decision.disabled
+    {
+        return suggestion.to_string();
+    }
     let key = if decision.disabled {
         "placeholder.unavailable"
-    } else if decision.can_steer_queue {
+    } else if decision.can_steer_queue && !dsh_ui_prelude::touch::is() {
+        // It names a key that a phone does not have.
         "placeholder.steerQueue"
     } else if facts.plan_active {
         "placeholder.plan"
@@ -502,6 +577,9 @@ pub enum InputBarSlot {
     Model,
     Activity,
     Dock,
+    /// While the activity seat is expanded or just collapsed: one line drawn
+    /// above the card (dictated words).
+    ActivityCaption,
 }
 
 /// Renderer bridge supplied by the slot integration layer. It is called during
@@ -523,11 +601,20 @@ pub enum InputBarEvent {
     /// Enter is held by unfinished/failed uploads; payload is the exact localized explanation.
     UploadsHeld(SharedString),
     Stop,
+    /// The voice button was pressed: start a call, or end the live one.
+    Voice,
     RetryContinuation,
     ToggleCommandMenu,
+    /// The pointer came to the composer, where a menu may be opened next.
+    PointerEntered,
     /// Keyboard navigation while a trigger menu owns the composer.
     CommandMenuKey(String),
     RequestWorkspace,
+    /// The shown suggestion was accepted as the draft.
+    AcceptSuggestion(SharedString),
+    /// The add button, turned into a close button, cancels the expanded
+    /// activity (voice capture).
+    CancelActivity,
 }
 
 /// Complete construction/update inputs for the composer bar.
@@ -545,35 +632,40 @@ pub struct InputBar {
     editor: EntityInput,
     subscription: Subscription,
     applied_draft_rev: u64,
+    editor_scroll: ScrollHandle,
     #[cfg(not(target_arch = "wasm32"))]
     context_meter: ContextMeterState,
     can_submit: Rc<Cell<bool>>,
     enter_claimed: Rc<Cell<bool>>,
     workspace_focus: FocusHandle,
     accessory_renderer: Option<Rc<dyn Fn(&App) -> AnyElement>>,
+    model_space: Rc<Cell<f32>>,
+    text_place: Rc<Cell<(Bounds<Pixels>, Point<Pixels>)>>,
     /// Routes menu navigation keys before the editor's key bindings claim them.
     _menu_keys: Subscription,
-}
-
-struct ComposerTooltip(SharedString);
-
-impl Render for ComposerTooltip {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = cx.theme().palette;
-        div()
-            .px(px(8.0))
-            .py(px(4.0))
-            .rounded(px(radius::SM))
-            .bg(palette.alias_tooltip_bg)
-            .text_color(palette.alias_tooltip_label)
-            .text_size(px(12.0))
-            .line_height(px(18.0))
-            .whitespace_nowrap()
-            .child(self.0.clone())
-    }
+    /// Svelte-default spring driving the plus glyph's rotation toward its
+    /// open-state X (45 degrees clockwise, per the interaction spec).
+    plus_motion: Spring,
+    /// Opacity of the controls an expanded activity hides: they fade back in.
+    controls: Spring,
 }
 
 type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
+
+/// Whether the composer's open trigger menu may take `key` away from the editor.
+///
+/// The oracle's trigger controller passes every key to the platform while an
+/// IME composition owns it (`TriggerController.arbitrate`: `if (composing)
+/// return 'pass'`, packages/client/ui-input-trigger/src/client/controller.ts),
+/// so Escape during a composition cancels the composition instead of closing
+/// the menu and stranding the composed characters in the draft.
+pub fn menu_consumes_key(key: &str, composing: bool) -> bool {
+    !composing
+        && matches!(
+            key,
+            "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
+        )
+}
 
 impl EventEmitter<InputBarEvent> for InputBar {}
 
@@ -594,7 +686,15 @@ impl InputBar {
             cx.subscribe_in(&editor, window, |this, editor, event, _, cx| match event {
                 ComposerInputEvent::DraftChanged => {
                     let text = editor.read(cx).draft().text().to_owned();
-                    this.props.facts.draft = text.clone();
+                    // Told by the text, since the keyboard of a phone sends no keys.
+                    if text == " "
+                        && let Some(suggestion) = shown_suggestion(&this.props.facts)
+                        && !editor.read(cx).draft().composition_guard()
+                    {
+                        cx.emit(InputBarEvent::AcceptSuggestion(suggestion));
+                        return;
+                    }
+                    this.props.facts.draft.clone_from(&text);
                     cx.emit(InputBarEvent::DraftChanged(text));
                     cx.notify();
                 }
@@ -618,6 +718,11 @@ impl InputBar {
                 }
             });
         let applied_draft_rev = props.facts.draft_rev;
+        let editor_scroll = ScrollHandle::new();
+        editor.update(cx, |editor, _| {
+            editor.use_accent_caret();
+            editor.follow_caret(editor_scroll.clone());
+        });
         let owner = cx.weak_entity();
         let menu_keys = cx.intercept_keystrokes(move |event, window, cx| {
             let keystroke = &event.keystroke;
@@ -631,11 +736,21 @@ impl InputBar {
                 return;
             }
             let _ = owner.update(cx, |this, cx| {
-                if this.props.facts.command_menu_open
-                    && this.editor.read(cx).focus_handle(cx).is_focused(window)
-                {
+                if !this.editor.read(cx).focus_handle(cx).is_focused(window) {
+                    return;
+                }
+                // An IME composition owns the key; the platform cancels it.
+                if !menu_consumes_key(key, this.editor.read(cx).draft().composition_guard()) {
+                    return;
+                }
+                if this.props.facts.command_menu_open {
                     cx.stop_propagation();
                     cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+                } else if key == "tab"
+                    && let Some(suggestion) = shown_suggestion(&this.props.facts)
+                {
+                    cx.stop_propagation();
+                    cx.emit(InputBarEvent::AcceptSuggestion(suggestion));
                 }
             });
         });
@@ -648,14 +763,38 @@ impl InputBar {
             editor,
             subscription,
             applied_draft_rev,
+            editor_scroll,
+            plus_motion: Spring::from_duration(0.0, 0.3, 0.0),
+            controls: Spring::from_duration(1.0, 0.35, 0.0),
             #[cfg(not(target_arch = "wasm32"))]
             context_meter,
             can_submit,
             enter_claimed,
             workspace_focus: cx.focus_handle(),
             accessory_renderer: None,
+            model_space: Rc::new(Cell::new(f32::INFINITY)),
+            text_place: Rc::default(),
             _menu_keys: menu_keys,
         }
+    }
+
+    /// Width the model seat can take without moving to its own line, as last
+    /// painted; infinite before the first paint.
+    /// Where the draft was last drawn in the window: the visible part of its
+    /// field, and the top left corner of its text.
+    pub fn text_place(&self) -> (Bounds<Pixels>, Point<Pixels>) {
+        self.text_place.get()
+    }
+
+    pub fn model_space(&self) -> Rc<Cell<f32>> {
+        self.model_space.clone()
+    }
+
+    /// The column width and narrow-frame fact the bar was last given: the
+    /// card's width cap follows them, so the owner compares them with the
+    /// column it draws.
+    pub fn laid_out_for(&self) -> (f32, bool) {
+        (self.props.facts.column_width, self.props.facts.narrow_frame)
     }
 
     pub fn editor(&self) -> EntityInput {
@@ -672,6 +811,16 @@ impl InputBar {
     ) {
         self.accessory_renderer = renderer;
         cx.notify();
+    }
+
+    /// Say how much besides its text the message holds, which alone can be sent.
+    pub fn set_attachment_count(&mut self, count: usize, cx: &mut Context<Self>) {
+        self.props.facts.attachment_count = count;
+        cx.notify();
+    }
+
+    pub fn facts(&self) -> &InputBarFacts {
+        &self.props.facts
     }
 
     /// Publish fresh owner facts. External draft revisions replace the native
@@ -696,6 +845,18 @@ impl InputBar {
             .update(props.facts.context_pressure, props.facts.context_breakdown);
         self.props = props;
         cx.notify();
+    }
+
+    /// Publish owner facts with a separately borrowed draft, reusing the
+    /// resident text buffer for both editor echoes and external updates.
+    pub fn update_with_draft(
+        &mut self,
+        mut props: InputBarProps,
+        draft: &str,
+        cx: &mut Context<Self>,
+    ) {
+        props.facts.draft = reuse_draft(&mut self.props.facts.draft, draft);
+        self.update(props, cx);
     }
 
     fn emit_primary(&mut self, cx: &mut Context<Self>) {
@@ -734,8 +895,11 @@ impl InputBar {
     ) -> Stateful<Div> {
         let palette = cx.theme().palette;
         let tooltip_label: SharedString = label.clone().into();
+        let (wide, tall) = round_button_slop();
         let mut button = div()
             .id(id)
+            .debug_selector(move || id.into())
+            .hit_slop(wide, tall)
             .flex()
             .flex_none()
             .w(px(composer_metrics::ROUND_BUTTON))
@@ -744,7 +908,15 @@ impl InputBar {
             .justify_center()
             .rounded(px(composer_metrics::ROUND_BUTTON / 2.0))
             .bg(if primary {
-                palette.alias_button_info_fill
+                let fill = palette.alias_button_info_fill;
+                if disabled && !sending {
+                    Rgba {
+                        a: fill.a * PRIMARY_DISABLED_OPACITY,
+                        ..fill
+                    }
+                } else {
+                    fill
+                }
             } else {
                 palette.specific_selector
             })
@@ -753,13 +925,7 @@ impl InputBar {
             } else {
                 palette.alias_label_primary
             })
-            .when(disabled, |button| {
-                button.opacity(if primary {
-                    if sending { 1.0 } else { 0.4 }
-                } else {
-                    0.5
-                })
-            })
+            .when(disabled && !primary, |button| button.opacity(0.5))
             .when(!disabled, |button| {
                 button.cursor_pointer().hover(move |style| {
                     style.bg(if primary {
@@ -771,9 +937,81 @@ impl InputBar {
             });
         if !disabled {
             button = button
-                .tooltip(move |_, cx| cx.new(|_| ComposerTooltip(tooltip_label.clone())).into());
+                .relative()
+                .child(hint(id, tooltip_label, Side::Top).delay(500));
         }
         button.child(div().hidden().child(label))
+    }
+
+    /// The voice button, with what went wrong above it.
+    fn voice_control(voice: &VoiceButton, reduced_motion: bool, cx: &mut Context<Self>) -> AnyElement {
+        let palette = cx.theme().palette;
+        let connecting = voice.state == VoiceButtonState::Connecting;
+        let fill = palette.alias_button_info_hover;
+        let pressed = |share: f32| Rgba { r: fill.r * share, g: fill.g * share, b: fill.b * share, a: fill.a };
+        let glyph = if voice.state == VoiceButtonState::Live {
+            icon("voice-end").size(14.0)
+        } else {
+            icon("voice-bars").size(20.0)
+        };
+        let mut button = div()
+            .id("composer-voice")
+            .hit_slop(round_button_slop().0, round_button_slop().1)
+            .debug_selector(|| "composer-voice".into())
+            .relative()
+            .flex()
+            .flex_none()
+            .size(px(composer_metrics::ROUND_BUTTON))
+            .items_center()
+            .justify_center()
+            .rounded_full()
+            .bg(fill)
+            .child(glyph.color(palette.alias_label_on_color));
+        if !connecting {
+            button = button
+                .cursor_pointer()
+                .hover(move |style| style.bg(pressed(0.92)))
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Voice)))
+                .child(hint("composer-voice", voice.label.clone(), Side::Top).delay(500));
+        }
+        let button = if connecting && !reduced_motion {
+            button
+                .with_animation(
+                    "composer-voice-pulse",
+                    Animation::new(Duration::from_millis(1100)).repeat(),
+                    |button, t| button.opacity(1.0 - 0.45 * (1.0 - (t * std::f32::consts::TAU).cos()) / 2.0),
+                )
+                .into_any_element()
+        } else {
+            button.into_any_element()
+        };
+        div()
+            .relative()
+            .flex_none()
+            .child(button)
+            .children(voice.note.clone().map(|note| {
+                div()
+                    .absolute()
+                    .right_0()
+                    .bottom(px(composer_metrics::ROUND_BUTTON + 8.0))
+                    .w(px(320.0))
+                    .flex()
+                    .justify_end()
+                    .child(
+                        div()
+                            .max_w_full()
+                            .px(px(10.0))
+                            .py(px(6.0))
+                            .rounded(px(8.0))
+                            .bg(palette.alias_bg_layer_3)
+                            .shadow(cx.theme().elevation_prominent(palette.alias_border_l2))
+                            .text_size(px(12.0))
+                            .line_height(px(16.0))
+                            .text_color(palette.alias_label_primary)
+                            .child(note),
+                    )
+            }))
+            .into_any_element()
     }
 
     fn render_slot(
@@ -790,6 +1028,13 @@ impl InputBar {
     }
 }
 
+fn reuse_draft(current: &mut String, draft: &str) -> String {
+    if current != draft {
+        draft.clone_into(current);
+    }
+    std::mem::take(current)
+}
+
 impl Render for InputBar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let facts = &self.props.facts;
@@ -799,7 +1044,7 @@ impl Render for InputBar {
         let axis = conversation_width_axis(
             facts.column_width.max(1.0),
             facts.user_width,
-            self.props.variant == ConversationPresentation::Embedded,
+            self.props.variant == ConversationPresentation::Embedded || facts.narrow_frame,
         );
         let hero = self.props.variant == ConversationPresentation::Hero;
         let popover_viewport = PopoverViewport::new(
@@ -841,26 +1086,23 @@ impl Render for InputBar {
             );
         }
 
-        if let Some((text, seq)) = &facts.toast {
+        let activity_seated = facts.live_input && (facts.session_present || facts.hero_seats);
+        if activity_seated
+            && let Some(caption) = self.render_slot(
+                InputBarSlot::ActivityCaption,
+                decision.locked,
+                popover_viewport,
+                cx,
+            )
+        {
             root = root.child(
                 div()
-                    .id(SharedString::from(format!("input-toast-{seq}")))
+                    .w_full()
+                    .max_w(px(axis.composer_card_max_width))
                     .mb(px(6.0))
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .px(px(10.0))
-                    .py(px(5.0))
-                    .rounded(px(radius::MD))
-                    .bg(palette.alias_state_error_secondary)
-                    .text_size(px(12.0))
-                    .line_height(px(18.0))
-                    .text_color(palette.alias_state_error_primary)
-                    .child(icon("warning-outline").size(14.0))
-                    .child(text.clone()),
+                    .child(caption),
             );
         }
-
         let input_present = facts.live_input && facts.session_present;
         let overlay = if facts.session_present {
             self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx)
@@ -887,7 +1129,8 @@ impl Render for InputBar {
             && facts.attachment_count == 0
             && !claim_active
             && !self.editor.read(cx).draft().composition_guard();
-        let placeholder_element = if show_placeholder {
+        let suggestion = shown_suggestion(facts).filter(|_| show_placeholder);
+        let placeholder_element = if show_placeholder && suggestion.is_none() {
             // Bare text: a wrapper div collapses to zero width inside the
             // docked nowrap box and ellipsizes the whole placeholder away.
             let fallback = placeholder.clone().into_any_element();
@@ -907,13 +1150,27 @@ impl Render for InputBar {
             None
         };
 
+        let input_min_height = px(if hero {
+            composer_metrics::INPUT_MIN_HERO
+        } else {
+            composer_metrics::INPUT_MIN_DOCKED
+        });
         let mut input = div()
             .w_full()
-            .min_h(px(if hero {
-                composer_metrics::INPUT_MIN_HERO
-            } else {
-                composer_metrics::INPUT_MIN_DOCKED
-            }))
+            .min_h(input_min_height)
+            .relative()
+            .child({
+                let place = self.text_place.clone();
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, (), window, _| {
+                        let field = bounds.intersect(&window.content_mask().bounds);
+                        place.set((field, bounds.origin + point(px(14.0), px(4.0))));
+                    },
+                )
+                .absolute()
+                .inset_0()
+            })
             .pt(px(4.0))
             .pr(px(8.0))
             .pl(px(14.0))
@@ -934,10 +1191,92 @@ impl Render for InputBar {
                     }
                 }));
         } else {
-            input = input.child(self.editor.clone());
+            input = input
+                .cursor_text()
+                .on_mouse_down(
+                    dsh_ui_prelude::gpui::MouseButton::Left,
+                    cx.listener(|this, event, window, cx| {
+                        if derive_input_bar(&this.props.facts).editable {
+                            this.editor
+                                .update(cx, |editor, cx| editor.mouse_down(event, window, cx));
+                        }
+                    }),
+                )
+                .child(self.editor.clone());
         }
 
-        let mut grow = div().relative().w_full().child(input);
+        let card_width = axis
+            .composer_card_max_width
+            .min(facts.column_width - 2.0 * axis.side_clearance);
+        let mut grow = div().relative().w_full().min_h(px(facts.text_input_min_height));
+        grow = match suggestion {
+            // The suggestion gives the height; the caret stands at its start.
+            Some(suggestion) => {
+                let (label, text) = (facts.suggestion_hint.clone(), suggestion.clone());
+                // This copy of the text gives the height. Taffy also measures the
+                // card without a limit on its width and keeps that height for the
+                // card's greatest width, so the text needs a width of its own.
+                let height = div()
+                    .w(px(card_width - composer_metrics::SCROLL_MARGIN_RIGHT))
+                    .max_w_full()
+                    .min_h(input_min_height)
+                    .pt(px(4.0))
+                    .pl(px(14.0))
+                    .pr(px(8.0 + ACCEPT_WIDTH + 8.0))
+                    .invisible()
+                    .child(suggestion.clone());
+                grow.child(input.absolute().top_0().left_0()).child(height).child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .w_full()
+                        .flex()
+                        .items_end()
+                        .gap(px(8.0))
+                        .pt(px(4.0))
+                        .pl(px(14.0))
+                        .pr(px(8.0))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .text_color(palette.alias_label_primary)
+                                .opacity(0.55)
+                                .child(suggestion),
+                        )
+                        .child(
+                            div()
+                                .id("composer-suggestion-accept")
+                                .debug_selector(|| "composer-suggestion-accept".into())
+                                .relative()
+                                .flex()
+                                .flex_none()
+                                .justify_center()
+                                .w(px(ACCEPT_WIDTH))
+                                .mb(px((composer_text.line_height - 17.0).max(0.0) / 2.0))
+                                .py(px(1.0))
+                                .rounded(px(4.0))
+                                .bg(palette.alias_bg_layer_2)
+                                .text_size(px(11.0))
+                                .line_height(px(15.0))
+                                .text_color(palette.alias_label_secondary)
+                                .cursor_pointer()
+                                // The press must not take the caret out of the input.
+                                .on_mouse_down(dsh_ui_prelude::gpui::MouseButton::Left, |_, window, cx| {
+                                    window.prevent_default();
+                                    cx.stop_propagation();
+                                })
+                                .on_click(cx.listener(move |_, _, _, cx| {
+                                    cx.emit(InputBarEvent::AcceptSuggestion(text.clone()));
+                                }))
+                                .hit_slop(px(8.0), dsh_ui_prelude::touch::slop(24.0))
+                                .child("Space")
+                                .child(hint("composer-suggestion-accept", label, Side::Top).delay(500)),
+                        ),
+                )
+            }
+            None => grow.child(input),
+        };
         if let Some(placeholder_element) = placeholder_element {
             let mut placeholder_box = div()
                 .absolute()
@@ -954,9 +1293,7 @@ impl Render for InputBar {
             placeholder_box = if hero {
                 placeholder_box.max_h(px(composer_text.line_height * 2.0))
             } else {
-                // GPUI ellipsis truncation measures this box at zero width and
-                // leaves only "…"; clip the single line instead.
-                placeholder_box.whitespace_nowrap()
+                placeholder_box.block().whitespace_nowrap().text_ellipsis()
             };
             grow = grow.child(placeholder_box);
         }
@@ -964,8 +1301,13 @@ impl Render for InputBar {
             .id("composer-input-surface")
             .debug_selector(|| "composer-input-surface".into())
             .w_full()
-            .max_h(px(composer_metrics::TEXT_MAX_HEIGHT))
+            .flex_none()
+            .min_h(px(facts.text_scroll_min_height))
+            .max_h(px(facts
+                .text_max_height
+                .unwrap_or(composer_metrics::TEXT_MAX_HEIGHT)))
             .overflow_y_scroll()
+            .track_scroll(&self.editor_scroll)
             .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))
             .child(grow);
 
@@ -973,8 +1315,13 @@ impl Render for InputBar {
             .id("composer-card")
             .debug_selector(|| "composer-card".into())
             .group("composer-card")
+            // The card takes the width its seat really gives it, capped at
+            // `card_width`. A fixed `card_width` clamped by `max_w_full` was
+            // measured wider than it was laid out once the seat's gutters made
+            // the column narrower, so a wrapping draft pushed the toolbar out
+            // of the card.
             .w_full()
-            .max_w(px(axis.composer_card_max_width))
+            .max_w(px(card_width))
             .mx_auto()
             .flex()
             .flex_col()
@@ -992,6 +1339,11 @@ impl Render for InputBar {
                 palette.alias_border_l2
             }))
             .when(decision.workspace_trigger, |card| card.cursor_pointer())
+            .on_hover(cx.listener(|_, entered: &bool, _, cx| {
+                if *entered {
+                    cx.emit(InputBarEvent::PointerEntered);
+                }
+            }))
             .when(!decision.workspace_trigger, |card| {
                 card.on_mouse_down(
                     dsh_ui_prelude::gpui::MouseButton::Left,
@@ -1027,10 +1379,9 @@ impl Render for InputBar {
             card = card.child(
                 div()
                     .absolute()
-                    .top(px(0.0))
-                    .left(px(0.0))
-                    .right(px(0.0))
-                    .h(px(0.0))
+                    // The menu stays open on presses inside its seat, so the
+                    // add button's second click reaches the button's toggle.
+                    .inset_0()
                     .child(overlay),
             );
         }
@@ -1045,10 +1396,18 @@ impl Render for InputBar {
                     .child(accessory),
             );
         }
-        if let Some(attachments) = attachments {
-            card = card.child(attachments);
-        }
-        card = card.child(input_surface);
+        // The attachments bring the gap below them, so that they can open and
+        // close without a jump.
+        card = card.child(match attachments {
+            Some(attachments) => div()
+                .flex()
+                .flex_col()
+                .w_full()
+                .child(attachments)
+                .child(input_surface)
+                .into_any_element(),
+            None => input_surface.into_any_element(),
+        });
 
         let permission = if facts.session_present || facts.hero_seats {
             self.render_slot(
@@ -1097,27 +1456,84 @@ impl Render for InputBar {
         } else {
             None
         };
-        let control_gap = toolbar_gap(
-            axis.composer_card_max_width
-                .min(facts.column_width - 2.0 * axis.side_clearance),
-        );
+        let control_gap = toolbar_gap(card_width);
 
+        // The plus glyph rotates a small 45 degrees clockwise into its
+        // open-state X on a svelte-default spring — same glyph, same size,
+        // no shape morph — and springs back on close.
+        // While an activity is expanded the add button stays in place and
+        // turns into its close button.
+        let plus_target = if facts.command_menu_open || facts.command_menu_coming || facts.activity_expanded {
+            1.0
+        } else {
+            0.0
+        };
+        if facts.reduced_motion {
+            self.plus_motion.snap(plus_target);
+        } else {
+            self.plus_motion.set_target(plus_target);
+        }
+        if self.plus_motion.tick() {
+            window.request_frame_here();
+        }
+        let plus_degrees = self.plus_motion.value() * 45.0;
+        if facts.activity_expanded {
+            self.controls.snap(0.0);
+        } else if facts.reduced_motion {
+            self.controls.snap(1.0);
+        } else {
+            self.controls.set_target(1.0);
+            if self.controls.tick() {
+                window.request_frame_here();
+            }
+        }
+        let controls = self.controls.value().clamp(0.0, 1.0);
+        // svg is the only element carrying a transformation channel, so the
+        // glyph is built directly rather than through the Icon wrapper.
+        let plus_glyph = svg()
+            .path(icon_asset_path("plus-outline", IconWeight::Medium))
+            .size(px(14.0))
+            .text_color(cx.theme().palette.alias_label_primary)
+            .with_transformation(Transformation::rotate(radians(
+                plus_degrees * std::f32::consts::PI / 180.0,
+            )));
         let mut add = Self::circular_button(
             "composer-add",
-            command_label,
-            decision.locked,
+            if facts.activity_expanded {
+                facts.activity_cancel_label.to_string()
+            } else {
+                command_label
+            },
+            decision.locked && !facts.activity_expanded,
             false,
             false,
             cx,
         )
-        .child(icon("plus-outline").weight(IconWeight::Medium).size(14.0));
-        if !decision.locked {
+        .child(plus_glyph);
+        if facts.activity_expanded {
             add = add.on_click(cx.listener(|_, _, _, cx| {
-                cx.emit(InputBarEvent::ToggleCommandMenu);
+                cx.emit(InputBarEvent::CancelActivity);
             }));
+        } else if !decision.locked {
+            // The menu follows the press, as menus of the system do. Waiting for
+            // the release adds the time a finger stays down.
+            add = add
+                .on_mouse_down(dsh_ui_prelude::gpui::MouseButton::Left, cx.listener(|_, _, _, cx| {
+                    cx.emit(InputBarEvent::ToggleCommandMenu);
+                }))
+                .on_click(cx.listener(|_, event: &dsh_ui_prelude::gpui::ClickEvent, _, cx| {
+                    if event.is_keyboard() {
+                        cx.emit(InputBarEvent::ToggleCommandMenu);
+                    }
+                }));
         }
 
-        let mut modes = div().flex().min_w_0().items_center().gap(px(control_gap));
+        let mut modes = div()
+            .flex()
+            .min_w_0()
+            .items_center()
+            .gap(px(control_gap))
+            .opacity(controls);
         if let Some(permission) = permission {
             modes = modes.child(permission);
         }
@@ -1129,13 +1545,24 @@ impl Render for InputBar {
             .min_w_0()
             .items_center()
             .gap(px(control_gap))
-            .child(add)
-            .child(modes);
-        if let Some(left) = left {
-            tools = tools.child(left);
+            .child(add);
+        if !facts.activity_expanded {
+            tools = tools.child(modes);
+            if let Some(left) = left {
+                tools = tools.child(div().opacity(controls).child(left));
+            }
         }
-        if facts.activity_expanded {
-            tools = tools.hidden();
+        let tools_end = Rc::new(Cell::new(px(0.0)));
+        if !facts.activity_expanded {
+            let end = tools_end.clone();
+            tools = tools.relative().child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, (), _, _| end.set(bounds.right()),
+                )
+                .absolute()
+                .inset_0(),
+            );
         }
 
         let mut trailing = if facts.activity_expanded {
@@ -1143,7 +1570,7 @@ impl Render for InputBar {
         } else {
             // Oracle `.trailing` uses `margin-left: auto`; taffy keeps a trailing
             // gap beside an auto margin, so grow from the content basis and
-            // pin the controls right on single and wrapped lines.
+            // pin the controls right.
             div().flex().flex_grow().justify_end()
         }
         .min_w_0()
@@ -1153,7 +1580,8 @@ impl Render for InputBar {
             .flex()
             .min_w_0()
             .items_center()
-            .gap(px(composer_metrics::ROW_GAP));
+            .gap(px(dsh_ui_prelude::touch::pick(composer_metrics::ROW_GAP, 6.0)))
+            .opacity(controls);
         if let Some(right) = right {
             standard_controls = standard_controls.child(right);
         }
@@ -1162,6 +1590,24 @@ impl Render for InputBar {
         }
         if facts.activity_expanded {
             standard_controls = standard_controls.hidden();
+        } else {
+            let (space, bar) = (self.model_space.clone(), cx.entity_id());
+            standard_controls = standard_controls.relative().child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, (), window, _| {
+                        let gap = px(composer_metrics::ROW_GAP);
+                        let next = f32::from(bounds.right() - tools_end.get() - gap);
+                        if (space.replace(next) - next).abs() > 0.1 {
+                            window.on_next_frame(move |window, cx| {
+                                window.only_moves(|_| cx.notify(bar));
+                            });
+                        }
+                    },
+                )
+                .absolute()
+                .inset_0(),
+            );
         }
         trailing = trailing.child(standard_controls);
         if activity_present && let Some(activity) = activity {
@@ -1171,7 +1617,8 @@ impl Render for InputBar {
                 div().flex().flex_none().items_center()
             };
             trailing = trailing.child(seat.child(activity));
-        } else if input_present {
+        } else if input_present || activity_present {
+            // Oracle keeps the empty activity seat, and its gap, in the row.
             trailing = trailing.child(div().flex_none());
         }
 
@@ -1189,7 +1636,9 @@ impl Render for InputBar {
             trailing = trailing.child(stop);
         }
 
-        if decision.show_primary {
+        if let Some(voice) = facts.voice.as_ref().filter(|voice| voice.covers_send(&decision)) {
+            trailing = trailing.child(Self::voice_control(voice, facts.reduced_motion, cx));
+        } else if decision.show_primary {
             let icon_element: AnyElement = if decision.primary_stops {
                 Self::stop_glyph(cx).into_any_element()
             } else if decision.sending {
@@ -1225,9 +1674,19 @@ impl Render for InputBar {
                     )))
                     .into_any_element()
             } else {
+                let label = palette.alias_label_on_color;
                 icon("composer-send-exact")
                     .size(16.0)
-                    .color(cx.theme().palette.alias_label_on_color)
+                    .color(if decision.primary_disabled {
+                        // CSS fades the finished button, so the arrow blends
+                        // with the card behind it and not with the fill.
+                        palette.specific_input_major.blend(Rgba {
+                            a: label.a * PRIMARY_DISABLED_OPACITY,
+                            ..label
+                        })
+                    } else {
+                        label
+                    })
                     .into_any_element()
             };
             let mut primary = Self::circular_button(
@@ -1245,12 +1704,15 @@ impl Render for InputBar {
             trailing = trailing.child(primary);
         }
 
+        // One line: the model's room is measured on it, and a model too wide
+        // for that room shows as its icon. A wrapped row would measure a
+        // whole free line and never give the room back.
         let mut control_row = div()
+            .w_full()
             .flex()
-            .flex_wrap()
             .items_center()
             .justify_between()
-            .gap(px(composer_metrics::ROW_GAP))
+            .gap(px(dsh_ui_prelude::touch::pick(composer_metrics::ROW_GAP, 6.0)))
             .pt(px(4.0))
             .px(px(8.0))
             .pb(px(8.0))
@@ -1274,7 +1736,7 @@ impl Render for InputBar {
             .justify_center()
             .gap(px(12.0));
         if !hero {
-            dock_row = dock_row.min_h(px(22.0));
+            dock_row = dock_row.min_h(px(26.0));
         }
         let mut dock_has_content = false;
         if let Some(dock) = dock {
@@ -1313,9 +1775,46 @@ mod tests {
     use super::*;
 
     #[test]
+    fn editor_echo_and_owner_replacement_reuse_the_draft_buffer() {
+        let draft = "first line\nsecond line café".repeat(500);
+        let mut current = draft.clone();
+        let allocation = current.as_ptr();
+        let mut current = reuse_draft(&mut current, &draft);
+        assert_eq!(current, draft);
+        assert_eq!(current.as_ptr(), allocation);
+
+        let current = reuse_draft(&mut current, "replacement\n📝");
+        assert_eq!(current, "replacement\n📝");
+        assert_eq!(current.as_ptr(), allocation);
+    }
+
+    #[test]
+    fn open_menu_passes_every_key_while_an_ime_composition_owns_it() {
+        // Oracle TriggerController.arbitrate: `if (composing) return 'pass'`.
+        // Consuming Escape here would leave the composed characters in the
+        // draft instead of letting the platform cancel the composition.
+        for key in ["up", "down", "home", "end", "enter", "tab", "escape"] {
+            assert!(!menu_consumes_key(key, true), "{key} must reach the IME");
+            assert!(menu_consumes_key(key, false), "{key} belongs to the menu");
+        }
+        assert!(!menu_consumes_key("a", false));
+        assert!(!menu_consumes_key("backspace", false));
+    }
+
+    #[test]
     fn compact_toolbar_gap_uses_content_width_inside_the_row_padding() {
         assert_eq!(toolbar_gap(576.0), 8.0);
         assert_eq!(toolbar_gap(577.0), 12.0);
+    }
+
+    #[test]
+    fn suggestion_is_the_placeholder_below_the_owner_value() {
+        let mut facts = facts();
+        facts.suggestion = Some("Run the tests".into());
+        let decision = derive_input_bar(&facts);
+        assert_eq!(input_placeholder("en", &facts, &decision), "Run the tests");
+        facts.owner_placeholder = Some("Pick a workspace".into());
+        assert_eq!(input_placeholder("en", &facts, &decision), "Pick a workspace");
     }
 
     fn facts() -> InputBarFacts {
@@ -1370,6 +1869,19 @@ mod tests {
         assert!(derive_input_bar(&f).can_steer_queue);
         f.draft = "x".into();
         assert!(!derive_input_bar(&f).can_steer_queue);
+    }
+
+    #[test]
+    fn a_phone_gets_no_hint_that_names_a_key() {
+        let mut f = facts();
+        f.running = true;
+        f.queue_len = 2;
+        let shown = || input_placeholder("en", &f, &derive_input_bar(&f));
+        assert_eq!(shown(), "Cmd/Ctrl+Enter steers all queued messages");
+        dsh_ui_prelude::touch::set(true);
+        let on_a_phone = shown();
+        dsh_ui_prelude::touch::set(false);
+        assert!(on_a_phone.starts_with("Message or run a task"), "{on_a_phone}");
     }
 
     #[test]
@@ -1518,6 +2030,23 @@ mod tests {
                 mode: InputSubmitMode::Steer
             }
         );
+    }
+
+    #[test]
+    fn the_voice_button_stands_in_for_an_idle_send_button() {
+        let button = |state| VoiceButton { state, label: "".into(), note: None };
+        let covers = |state, facts: &InputBarFacts| button(state).covers_send(&derive_input_bar(facts));
+        let idle = InputBarFacts { live_input: true, live_keyboard: true, live_actions: true, ..Default::default() };
+        let draft = InputBarFacts { draft: "hello".into(), ..idle.clone() };
+        let running = InputBarFacts { running: true, ..idle.clone() };
+        let sending = InputBarFacts { phase: InputPhase::Sending, ..idle.clone() };
+        let blocked = InputBarFacts { blocked: true, ..idle.clone() };
+        assert!(covers(VoiceButtonState::Idle, &idle));
+        for other in [&draft, &running, &sending, &blocked] {
+            assert!(!covers(VoiceButtonState::Idle, other));
+            assert!(covers(VoiceButtonState::Connecting, other));
+            assert!(covers(VoiceButtonState::Live, other));
+        }
     }
 
     #[test]

@@ -1,0 +1,880 @@
+//! Input streams: a person's pointer, trackpad and keys from Live View, and
+//! the agent's gestures, delivered in order to one window.
+//!
+//! Each stream gets one thread that owns the driver's interactive input
+//! session, so batches reach the window in the order DSH sent them. The
+//! thread remembers held keys and the pressed button, and releases them when
+//! DSH closes the stream, when the session fails and when the helper exits.
+//!
+//! A stream is the person's or the agent's (`"agent": true`), so closing one
+//! never releases what the other holds. It delivers in the background unless
+//! `"foreground": true`, which moves the real pointer and types through the
+//! keyboard queue. A foreground stream may name a screen `region` (`[x, y,
+//! width, height]` in points) instead of a window, for a drag from one
+//! window to another; its coordinates are then fractions of the region.
+//! Applications built on Chromium never get button presses from the person's
+//! background stream: that press can crash their pages, so DSH keeps its
+//! accessibility press path for them. The agent's background stream presses in
+//! a Chromium browser with the events the driver's background drag uses, and
+//! gets no presses in other applications built on Chromium.
+//!
+//! An agent's request may pace itself: a `{"t": "wait", "ms": N}` between its
+//! events holds the thread that long. The thread looks for a stop between
+//! events, releases what is held when there is one, and answers how many
+//! events it sent. A request across windows may name what must still hold
+//! before every batch of its events (`"check"`): where its windows are and
+//! which window is on top at the points it aims at, as `window_info` gave them.
+
+use std::collections::{BTreeSet, HashMap};
+use std::path::Path;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::thread::JoinHandle;
+use std::time::Duration;
+
+use cua_driver_core::batch_stop::Stop;
+use platform_macos::input::interactive::{
+    GesturePhase, InteractiveDeliveryMode, InteractiveInputBatch, InteractiveInputConfig, InteractiveInputEvent,
+    InteractiveInputSession, KeyState, Modifier, PointerButton, PointerPhase,
+};
+use serde_json::{Value, json};
+
+use crate::macos::{finish, window_info};
+
+/// Events in one batch the driver takes, and the longest text or key name.
+const MAX_EVENTS: usize = 128;
+/// Events and waits in one request of the agent, and its waits together.
+const MAX_PACED: usize = 8192;
+const MAX_WAITS: Duration = Duration::from_secs(90);
+const MAX_TEXT: usize = 4096;
+const MAX_KEY: usize = 32;
+/// What a batch is told when its stream ended first.
+const CLOSED: &str = "Live View stream closed";
+
+/// One request. DSH waits for its answer without a time limit, so a job that
+/// is dropped unanswered, such as one queued while its thread was ending,
+/// answers itself.
+struct Job {
+    id: u64,
+    events: Vec<Value>,
+    close: bool,
+    stop: Stop,
+    check: Value,
+    answer: Option<Answer>,
+}
+
+type Answer = fn(u64, Result<Value, String>);
+
+impl Job {
+    fn answer(mut self, result: Result<Value, String>) {
+        if let Some(answer) = self.answer.take() {
+            answer(self.id, result);
+        }
+    }
+}
+
+impl Drop for Job {
+    fn drop(&mut self) {
+        if let Some(answer) = self.answer.take() {
+            // A stream that already ended holds nothing: it is closed.
+            answer(self.id, if self.close { Ok(json!({})) } else { Err(CLOSED.into()) });
+        }
+    }
+}
+
+/// Who a stream is for and how it delivers. A region is kept in whole
+/// points.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Lane {
+    pid: i32,
+    window: u32,
+    agent: bool,
+    foreground: bool,
+    region: Option<[i64; 4]>,
+}
+
+/// The open streams and their threads.
+#[derive(Default)]
+pub struct Streams {
+    open: HashMap<Lane, Sender<Job>>,
+    threads: Vec<JoinHandle<()>>,
+}
+
+impl Drop for Streams {
+    /// Close every stream and wait while each releases what it holds.
+    fn drop(&mut self) {
+        self.open.clear();
+        for thread in self.threads.drain(..) {
+            _ = thread.join();
+        }
+    }
+}
+
+impl Streams {
+    /// Queue one `stream` request. Called in the order requests arrive, so a
+    /// window's batches keep that order. The thread answers.
+    pub fn handle(&mut self, id: u64, request: &Value, stop: Stop) {
+        let Some(key) = lane(request) else {
+            finish(id, Err("invalid Live View stream".into()));
+            return;
+        };
+        let close = request["close"] == true;
+        let events = request["events"].as_array().cloned().unwrap_or_default();
+        // `open` with no events only opens the stream and reports `buttons`.
+        let open_only = request["open"] == true && events.is_empty();
+        if !close && !open_only && (events.is_empty() || events.len() > if key.agent { MAX_PACED } else { MAX_EVENTS }) {
+            finish(id, Err("invalid Live View stream".into()));
+            return;
+        }
+        if close {
+            match self.open.remove(&key) {
+                Some(stream) => {
+                    // Unsent or unread, the job answers itself.
+                    _ = stream.send(Job { id, events, close, stop, check: Value::Null, answer: Some(finish) });
+                }
+                None => finish(id, Ok(json!({}))),
+            }
+            return;
+        }
+        let mut job = Job { id, events, close, stop, check: request["check"].clone(), answer: Some(finish) };
+        for _ in 0..2 {
+            if !self.open.contains_key(&key) {
+                self.threads.retain(|thread| !thread.is_finished());
+                let (jobs, thread) = open(key);
+                self.threads.extend(thread);
+                self.open.insert(key, jobs);
+            }
+            let stream = &self.open[&key];
+            match stream.send(job) {
+                Ok(()) => return,
+                // The stream ended after a failure: open a new one once.
+                Err(returned) => {
+                    self.open.remove(&key);
+                    job = returned.0;
+                }
+            }
+        }
+        job.answer(Err(CLOSED.into()));
+    }
+}
+
+/// The stream a request names: a window, or for foreground input a screen
+/// region.
+fn lane(request: &Value) -> Option<Lane> {
+    let foreground = request["foreground"] == true;
+    let region = match request["region"].as_array() {
+        None => None,
+        Some(region) if foreground && region.len() == 4 => {
+            let side = |index: usize| region[index].as_f64().filter(|value| value.is_finite());
+            let (x, y, width, height) = (side(0)?, side(1)?, side(2)?, side(3)?);
+            (width >= 1.0 && height >= 1.0)
+                .then(|| [x.round() as i64, y.round() as i64, width.round() as i64, height.round() as i64])
+        }
+        Some(_) => return None,
+    };
+    let pid = request["pid"].as_i64().and_then(|pid| i32::try_from(pid).ok()).filter(|pid| *pid > 0);
+    let window = request["window_id"].as_u64().and_then(|id| u32::try_from(id).ok()).filter(|id| *id > 0);
+    let (pid, window) = match (region, pid, window) {
+        (Some(_), ..) => (0, 0),
+        (None, Some(pid), Some(window)) => (pid, window),
+        _ => return None,
+    };
+    Some(Lane { pid, window, agent: request["agent"] == true, foreground, region })
+}
+
+fn open(lane: Lane) -> (Sender<Job>, Option<JoinHandle<()>>) {
+    let (jobs, queue) = channel();
+    let name = format!("dsh-live-stream-{}-{}", lane.pid, lane.window);
+    // When no thread starts, the receiver is gone with the closure: sends
+    // fail and are answered.
+    let thread = std::thread::Builder::new().name(name).spawn(move || run(lane, &queue)).ok();
+    (jobs, thread)
+}
+
+/// What the person holds down, to release on close.
+#[derive(Default)]
+struct Held {
+    keys: BTreeSet<String>,
+    button: Option<(PointerButton, f64, f64)>,
+    at: (f64, f64),
+    /// The held button was pressed by the pen.
+    pen: bool,
+}
+
+impl Held {
+    fn note(&mut self, event: &InteractiveInputEvent) {
+        match event {
+            InteractiveInputEvent::Key { key, state: KeyState::Down, .. } => {
+                self.keys.insert(key.clone());
+            }
+            InteractiveInputEvent::Key { key, state: KeyState::Up, .. } => {
+                self.keys.remove(key);
+            }
+            InteractiveInputEvent::Pointer { phase, button, x_normalized, y_normalized, pressure, .. } => {
+                self.at = (*x_normalized, *y_normalized);
+                match phase {
+                    PointerPhase::Down => {
+                        self.button = Some((button.unwrap_or(PointerButton::Left), *x_normalized, *y_normalized));
+                        self.pen = pressure.is_some();
+                    }
+                    PointerPhase::Up | PointerPhase::Cancel => self.button = None,
+                    PointerPhase::Move => {}
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Key and button releases for everything still held.
+    fn releases(&mut self) -> Vec<InteractiveInputEvent> {
+        let mut events: Vec<_> = std::mem::take(&mut self.keys)
+            .into_iter()
+            .map(|key| InteractiveInputEvent::Key { key, state: KeyState::Up, modifiers: Vec::new(), repeat: false })
+            .collect();
+        if let Some((button, ..)) = self.button.take() {
+            events.push(InteractiveInputEvent::Pointer {
+                phase: PointerPhase::Up,
+                button: Some(button),
+                x_normalized: self.at.0,
+                y_normalized: self.at.1,
+                modifiers: Vec::new(),
+                pressure: std::mem::take(&mut self.pen).then_some(0.0),
+            });
+        }
+        events
+    }
+}
+
+fn run(lane: Lane, queue: &Receiver<Job>) {
+    let Ok(first) = queue.recv() else { return };
+    let browser_pointer =
+        lane.agent && !lane.foreground && platform_macos::input::mouse::chromium_browser(lane.pid);
+    let session = InteractiveInputSession::open(InteractiveInputConfig {
+        pid: lane.pid,
+        window_id: lane.window,
+        region: lane.region.map(|[x, y, width, height]| (x as f64, y as f64, width as f64, height as f64)),
+        delivery_mode: if lane.foreground {
+            InteractiveDeliveryMode::PersistentForeground
+        } else {
+            InteractiveDeliveryMode::Background
+        },
+        browser_pointer,
+        queue_capacity: 8,
+    });
+    let session = match session {
+        Ok(session) => session,
+        Err(error) => {
+            // Answer what is queued; the next request opens a new stream.
+            first.answer(Err(error.to_string()));
+            while let Ok(job) = queue.try_recv() {
+                job.answer(Err(error.to_string()));
+            }
+            return;
+        }
+    };
+    // The real pointer clicks a Chromium page like a person does.
+    let buttons = lane.foreground || browser_pointer || !chromium(lane.pid);
+    let mut held = Held::default();
+    let mut sequence = 1;
+    let mut next = Some(first);
+    while let Some(job) = next.take().or_else(|| queue.recv().ok()) {
+        if job.close {
+            release(&session, &mut held, &mut sequence);
+            job.answer(Ok(json!({})));
+            return;
+        }
+        let result = parts(&job.events, lane.agent, buttons).and_then(|parts| {
+            let mut guard = |touch: &Touch, sent: usize| match prompt_in_way(lane, touch) {
+                Ok(()) => Ok(()),
+                Err(why) if sent == 0 => Err(format!("{why}, so nothing was sent")),
+                Err(why) => Err(why),
+            };
+            let down = held.button.is_some();
+            let mut send = |events: Vec<InteractiveInputEvent>| {
+                if !job.check.is_null() {
+                    let wanted = json!({
+                        "windows": job.check["windows"].as_object().into_iter().flatten()
+                            .filter_map(|(id, _)| id.parse::<u64>().ok()).collect::<Vec<_>>(),
+                        "points": job.check["aim"].as_array().into_iter().flatten()
+                            .map(|aim| json!([aim[1], aim[2]])).collect::<Vec<_>>(),
+                    });
+                    still_aimed(&job.check, &window_info(&wanted))?;
+                }
+                for event in &events {
+                    held.note(event);
+                }
+                let count = events.len() as u64;
+                let batch = InteractiveInputBatch { first_sequence: sequence, events };
+                sequence += count;
+                session.dispatch(batch).map(drop).map_err(|error| error.to_string())
+            };
+            deliver(parts, down, &job.stop, &mut guard, &mut send)
+        });
+        match result {
+            Ok(sent) => {
+                let stopped = job.stop.asked_now();
+                if stopped {
+                    release(&session, &mut held, &mut sequence);
+                }
+                job.answer(Ok(json!({ "buttons": buttons, "sent": sent, "stopped": stopped })));
+            }
+            Err(error) => {
+                release(&session, &mut held, &mut sequence);
+                job.answer(Err(error));
+                // Jobs still queued, also those that arrive while the session
+                // shuts down, are dropped with the queue and answer themselves.
+                return;
+            }
+        }
+    }
+    // The helper is exiting.
+    release(&session, &mut held, &mut sequence);
+}
+
+/// Whether the windows of a gesture are where they were, and on top where it
+/// aims.
+fn still_aimed(check: &Value, now: &Value) -> Result<(), String> {
+    if now["windows"] != check["windows"] {
+        return Err("its windows changed; read them again".into());
+    }
+    for (index, aim) in check["aim"].as_array().into_iter().flatten().enumerate() {
+        if now["top"][index] != aim[0] {
+            return Err(format!("another window covers window {} where the gesture goes", aim[0]));
+        }
+    }
+    Ok(())
+}
+
+/// What a request asks of its stream, in order.
+enum Part {
+    Events(Vec<InteractiveInputEvent>),
+    Wait(Duration),
+}
+
+/// A request's events in batches the driver takes, split at its waits, which
+/// only the agent may ask for. Everything is read before anything is sent.
+fn parts(values: &[Value], agent: bool, buttons: bool) -> Result<Vec<Part>, String> {
+    let mut parts = Vec::new();
+    let mut waited = Duration::ZERO;
+    let waits = |value: &Value| agent && value["t"] == "wait";
+    for run in values.chunk_by(|a, b| !waits(a) && !waits(b)) {
+        if waits(&run[0]) {
+            let wait = run[0]["ms"].as_u64().map(Duration::from_millis).ok_or("invalid Live View stream")?;
+            waited += wait;
+            if waited > MAX_WAITS {
+                return Err("a gesture may take at most 90 seconds".into());
+            }
+            parts.push(Part::Wait(wait));
+            continue;
+        }
+        for batch in run.chunks(MAX_EVENTS) {
+            parts.push(Part::Events(events(batch, buttons)?));
+        }
+    }
+    Ok(parts)
+}
+
+/// What events do that a window in front of the target would receive.
+#[derive(Default, Debug, PartialEq)]
+struct Touch {
+    /// Where a button goes down, is held or comes up, or something scrolls
+    /// or pinches, as fractions of the target.
+    points: Vec<(f64, f64)>,
+    /// A key goes down or text is typed.
+    types: bool,
+    /// A button goes down.
+    presses: bool,
+}
+
+impl Touch {
+    /// Add `event`; `down` says whether a button is held, before and after.
+    fn add(&mut self, event: &InteractiveInputEvent, down: &mut bool) {
+        match event {
+            InteractiveInputEvent::Pointer { phase, x_normalized, y_normalized, .. } => {
+                let held = std::mem::replace(
+                    down,
+                    match phase {
+                        PointerPhase::Down => true,
+                        PointerPhase::Move => *down,
+                        PointerPhase::Up | PointerPhase::Cancel => false,
+                    },
+                );
+                self.presses |= *phase == PointerPhase::Down;
+                if held || *phase != PointerPhase::Move {
+                    self.points.push((*x_normalized, *y_normalized));
+                }
+            }
+            InteractiveInputEvent::Scroll { x_normalized, y_normalized, .. }
+            | InteractiveInputEvent::Magnify { x_normalized, y_normalized, .. }
+            | InteractiveInputEvent::Rotate { x_normalized, y_normalized, .. } => {
+                self.points.push((*x_normalized, *y_normalized));
+            }
+            InteractiveInputEvent::Key { state, .. } => self.types |= *state == KeyState::Down,
+            InteractiveInputEvent::TextCommit { .. } => self.types = true,
+        }
+    }
+
+    fn of<'a>(events: impl IntoIterator<Item = &'a InteractiveInputEvent>, down: &mut bool) -> Self {
+        let mut touch = Self::default();
+        for event in events {
+            touch.add(event, down);
+        }
+        touch
+    }
+}
+
+/// Send the parts in order until `stop` asks to end; `down` says whether a
+/// button is held already. `guard` refuses a touch, told how many events were
+/// sent before it: it sees the whole request before anything is sent, then
+/// each part again. Returns how many events were sent.
+fn deliver(
+    parts: Vec<Part>,
+    mut down: bool,
+    stop: &Stop,
+    guard: &mut dyn FnMut(&Touch, usize) -> Result<(), String>,
+    send: &mut dyn FnMut(Vec<InteractiveInputEvent>) -> Result<(), String>,
+) -> Result<usize, String> {
+    let all = parts.iter().flat_map(|part| match part {
+        Part::Events(events) => events.as_slice(),
+        Part::Wait(_) => &[],
+    });
+    guard(&Touch::of(all, &mut down.clone()), 0)?;
+    let mut sent = 0;
+    for part in parts {
+        match part {
+            Part::Wait(wait) => _ = stop.wait_blocking(wait),
+            Part::Events(_) if stop.asked_now() => break,
+            Part::Events(events) => {
+                let count = events.len();
+                guard(&Touch::of(&events, &mut down), sent)?;
+                send(events)?;
+                sent += count;
+            }
+        }
+    }
+    Ok(sent)
+}
+
+/// Refuse what would reach a system security or consent prompt. Real input
+/// goes to whatever is on top or in front, not to the window it was aimed
+/// at; the agent's background input goes to its process.
+fn prompt_in_way(lane: Lane, touch: &Touch) -> Result<(), String> {
+    use platform_macos::security_prompt::{refuse_frontmost_keys, refuse_pid, refuse_points};
+    const REFUSE: cua_driver_core::security_prompt::PromptInput = cua_driver_core::security_prompt::PromptInput::Refuse;
+    if touch.points.is_empty() && !touch.types {
+        return Ok(());
+    }
+    if !lane.foreground {
+        return match lane.agent && refuse_pid(REFUSE, lane.pid).is_err() {
+            true => Err("this window is a system security or consent prompt: the person answers it".into()),
+            false => Ok(()),
+        };
+    }
+    if touch.types || touch.presses {
+        refuse_frontmost_keys(REFUSE)
+            .map_err(|_| "a password or permission prompt is in front: the person answers it")?;
+    }
+    if touch.points.is_empty() {
+        return Ok(());
+    }
+    let [x, y, width, height] = match lane.region {
+        Some(region) => region.map(|side| side as f64),
+        None => platform_macos::windows::window_bounds_by_id(lane.window)
+            .map(|b| [b.x, b.y, b.width, b.height])
+            .ok_or("its window is gone")?,
+    };
+    let points: Vec<_> = touch.points.iter().map(|(fx, fy)| (x + fx * width, y + fy * height)).collect();
+    refuse_points(REFUSE, &points).map_err(|prompt| {
+        let owner = prompt.owner;
+        format!("another window, a system security or consent prompt ({owner}), is in front there: the person answers it")
+    })
+}
+
+fn release(session: &InteractiveInputSession, held: &mut Held, sequence: &mut u64) {
+    let events = held.releases();
+    if events.is_empty() {
+        return;
+    }
+    let count = events.len() as u64;
+    _ = session.dispatch(InteractiveInputBatch { first_sequence: *sequence, events });
+    *sequence += count;
+}
+
+/// Whether the application is built on Chromium, such as Chrome, Edge,
+/// Brave, Arc or an Electron application.
+fn chromium(pid: i32) -> bool {
+    if platform_macos::ax::enablement::chromium_web_process(pid) {
+        return true;
+    }
+    let Some(bundle) = platform_macos::apps::bundle_path_for_pid(pid) else { return false };
+    chromium_frameworks(&bundle.join("Contents/Frameworks"))
+}
+
+fn chromium_frameworks(frameworks: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(frameworks) else { return false };
+    entries.filter_map(Result::ok).any(|entry| {
+        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        name.contains("chromium")
+            || name.starts_with("electron framework")
+            || name.starts_with("arccore")
+            || (name.ends_with(" framework.framework")
+                && ["chrome", "edge", "brave", "vivaldi", "opera"].iter().any(|brand| name.contains(brand)))
+    })
+}
+
+fn modifiers(value: &Value) -> Result<Vec<Modifier>, String> {
+    let Some(names) = value.as_array() else { return Ok(Vec::new()) };
+    if names.len() > 5 {
+        return Err("invalid Live View stream".into());
+    }
+    names
+        .iter()
+        .map(|name| match name.as_str() {
+            Some("command") => Ok(Modifier::Command),
+            Some("shift") => Ok(Modifier::Shift),
+            Some("option") => Ok(Modifier::Option),
+            Some("control") => Ok(Modifier::Control),
+            Some("function") => Ok(Modifier::Function),
+            _ => Err("invalid Live View stream".into()),
+        })
+        .collect()
+}
+
+fn phase(value: &Value) -> Result<GesturePhase, String> {
+    match value.as_str().unwrap_or("none") {
+        "none" => Ok(GesturePhase::None),
+        "may_begin" => Ok(GesturePhase::MayBegin),
+        "began" => Ok(GesturePhase::Began),
+        "changed" => Ok(GesturePhase::Changed),
+        "ended" => Ok(GesturePhase::Ended),
+        "cancelled" => Ok(GesturePhase::Cancelled),
+        _ => Err("invalid Live View stream".into()),
+    }
+}
+
+fn button(value: &Value) -> Result<Option<PointerButton>, String> {
+    match value.as_str() {
+        None => Ok(None),
+        Some("left") => Ok(Some(PointerButton::Left)),
+        Some("right") => Ok(Some(PointerButton::Right)),
+        Some("middle") => Ok(Some(PointerButton::Middle)),
+        Some(_) => Err("invalid Live View stream".into()),
+    }
+}
+
+/// The driver events for DSH's stream events. Coordinates are fractions of
+/// the window; the driver refuses any outside it.
+fn events(values: &[Value], buttons: bool) -> Result<Vec<InteractiveInputEvent>, String> {
+    let invalid = || "invalid Live View stream".to_owned();
+    values
+        .iter()
+        .map(|value| {
+            let point = || -> Result<(f64, f64), String> {
+                Ok((value["x"].as_f64().ok_or_else(invalid)?, value["y"].as_f64().ok_or_else(invalid)?))
+            };
+            Ok(match value["t"].as_str().ok_or_else(invalid)? {
+                kind @ ("move" | "down" | "up") => {
+                    let (x, y) = point()?;
+                    let phase = match kind {
+                        "move" => PointerPhase::Move,
+                        "down" => PointerPhase::Down,
+                        _ => PointerPhase::Up,
+                    };
+                    if phase != PointerPhase::Move && !buttons {
+                        return Err("buttons_unavailable".into());
+                    }
+                    InteractiveInputEvent::Pointer {
+                        phase,
+                        button: button(&value["b"])?,
+                        x_normalized: x,
+                        y_normalized: y,
+                        modifiers: modifiers(&value["m"])?,
+                        pressure: match &value["p"] {
+                            Value::Null => None,
+                            p => Some(p.as_f64().filter(|p| (0.0..=1.0).contains(p)).ok_or_else(invalid)?),
+                        },
+                    }
+                }
+                "scroll" => {
+                    let (x, y) = point()?;
+                    InteractiveInputEvent::Scroll {
+                        x_normalized: x,
+                        y_normalized: y,
+                        delta_x: value["dx"].as_f64().unwrap_or(0.0).clamp(-2000.0, 2000.0),
+                        delta_y: value["dy"].as_f64().unwrap_or(0.0).clamp(-2000.0, 2000.0),
+                        phase: phase(&value["phase"])?,
+                        momentum_phase: phase(&value["momentum"])?,
+                        precise: value["precise"] == true,
+                        modifiers: modifiers(&value["m"])?,
+                    }
+                }
+                kind @ ("magnify" | "rotate") => {
+                    let (x, y) = point()?;
+                    let (phase, modifiers) = (phase(&value["phase"])?, modifiers(&value["m"])?);
+                    if kind == "magnify" {
+                        let amount = value["amount"].as_f64().filter(|amount| amount.abs() <= 5.0);
+                        InteractiveInputEvent::Magnify {
+                            x_normalized: x,
+                            y_normalized: y,
+                            amount: amount.ok_or_else(invalid)?,
+                            phase,
+                            modifiers,
+                        }
+                    } else {
+                        let degrees = value["degrees"].as_f64().filter(|degrees| degrees.abs() <= 360.0);
+                        InteractiveInputEvent::Rotate {
+                            x_normalized: x,
+                            y_normalized: y,
+                            degrees: degrees.ok_or_else(invalid)?,
+                            phase,
+                            modifiers,
+                        }
+                    }
+                }
+                "key" => {
+                    let key = value["key"].as_str().filter(|key| !key.is_empty() && key.len() <= MAX_KEY);
+                    InteractiveInputEvent::Key {
+                        key: key.ok_or_else(invalid)?.to_owned(),
+                        state: if value["down"] == true { KeyState::Down } else { KeyState::Up },
+                        modifiers: modifiers(&value["m"])?,
+                        repeat: value["repeat"] == true,
+                    }
+                }
+                "text" => {
+                    let text = value["text"].as_str().filter(|text| !text.is_empty() && text.len() <= MAX_TEXT);
+                    InteractiveInputEvent::TextCommit { text: text.ok_or_else(invalid)?.to_owned() }
+                }
+                _ => return Err(invalid()),
+            })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stream_events_become_driver_events_and_chromium_gets_no_presses() {
+        let batch = [
+            json!({ "t": "move", "x": 0.5, "y": 0.5 }),
+            json!({ "t": "scroll", "x": 0.5, "y": 0.5, "dy": 12.5, "phase": "changed", "precise": true, "m": ["control"] }),
+            json!({ "t": "key", "key": "a", "down": true, "m": ["shift"] }),
+            json!({ "t": "text", "text": "é" }),
+        ];
+        let parsed = events(&batch, false).unwrap();
+        assert_eq!(parsed.len(), 4);
+        assert!(matches!(
+            &parsed[1],
+            InteractiveInputEvent::Scroll { precise: true, phase: GesturePhase::Changed, modifiers, .. }
+                if modifiers == &[Modifier::Control]
+        ));
+        let press = [json!({ "t": "down", "x": 0.5, "y": 0.5, "b": "middle" })];
+        assert_eq!(events(&press, false).unwrap_err(), "buttons_unavailable");
+        assert!(events(&press, true).is_ok());
+        assert!(events(&[json!({ "t": "key", "key": "", "down": true })], true).is_err());
+        assert!(events(&[json!({ "t": "move", "x": 0.5, "y": 0.5, "m": ["hyper"] })], true).is_err());
+        let pinch = [
+            json!({ "t": "magnify", "x": 0.5, "y": 0.5, "amount": 0.2, "phase": "began" }),
+            json!({ "t": "rotate", "x": 0.5, "y": 0.5, "degrees": -15, "phase": "changed", "m": ["option"] }),
+        ];
+        let parsed = events(&pinch, false).unwrap();
+        assert!(
+            matches!(parsed[0], InteractiveInputEvent::Magnify { amount, phase: GesturePhase::Began, .. } if amount == 0.2)
+        );
+        assert!(matches!(parsed[1], InteractiveInputEvent::Rotate { degrees, .. } if degrees == -15.0));
+        assert!(events(&[json!({ "t": "magnify", "x": 0.5, "y": 0.5, "amount": 9 })], true).is_err());
+    }
+
+    #[test]
+    fn a_stream_is_the_person_s_or_the_agent_s_and_a_region_needs_the_real_pointer() {
+        let person = lane(&json!({ "pid": 7, "window_id": 70 })).unwrap();
+        let agent = lane(&json!({ "pid": 7, "window_id": 70, "agent": true })).unwrap();
+        assert!(person != agent && !person.foreground && agent.agent);
+        let across = lane(&json!({ "foreground": true, "agent": true, "region": [0, 25.4, 1440, 875] })).unwrap();
+        assert_eq!((across.pid, across.window, across.region), (0, 0, Some([0, 25, 1440, 875])));
+        assert!(lane(&json!({ "agent": true, "region": [0, 0, 100, 100] })).is_none());
+        assert!(lane(&json!({ "foreground": true, "region": [0, 0, 0, 100] })).is_none());
+        assert!(lane(&json!({ "pid": 7 })).is_none());
+    }
+
+    #[test]
+    fn a_request_queued_while_its_stream_ends_is_still_answered() {
+        static ANSWERS: std::sync::Mutex<Vec<(u64, Result<Value, String>)>> = std::sync::Mutex::new(Vec::new());
+        let job = |id, close| Job {
+            id,
+            events: Vec::new(),
+            close,
+            stop: Stop::default(),
+            check: Value::Null,
+            answer: Some(|id, result| ANSWERS.lock().unwrap().push((id, result))),
+        };
+        let (jobs, queue) = channel();
+        jobs.send(job(1, false)).unwrap();
+        // The thread reads one batch, answers it and ends.
+        queue.recv().unwrap().answer(Err("buttons_unavailable".into()));
+        // DSH's next requests arrive before the queue is gone.
+        jobs.send(job(2, true)).unwrap();
+        jobs.send(job(3, false)).unwrap();
+        drop(queue);
+        // One that arrives later comes back unsent, to open a new stream.
+        drop(jobs.send(job(4, true)));
+        let refused = |text: &str| Err::<Value, _>(text.to_owned());
+        assert_eq!(
+            *ANSWERS.lock().unwrap(),
+            [(1, refused("buttons_unavailable")), (2, Ok(json!({}))), (3, refused(CLOSED)), (4, Ok(json!({})))]
+        );
+    }
+
+    #[test]
+    fn a_paced_request_keeps_its_order_and_waits_and_only_the_agent_paces() {
+        let values: Vec<Value> = [
+            json!({ "t": "down", "x": 0.1, "y": 0.1 }),
+            json!({ "t": "wait", "ms": 30 }),
+            json!({ "t": "wait", "ms": 10 }),
+        ]
+        .into_iter()
+        .chain((0..200).map(|n| json!({ "t": "move", "x": f64::from(n) / 200.0, "y": 0.1 })))
+        .collect();
+        let mut batches = Vec::new();
+        let started = std::time::Instant::now();
+        let sent = deliver(parts(&values, true, true).unwrap(), false, &Stop::default(), &mut |_, _| Ok(()), &mut |events| {
+            batches.push((events.len(), started.elapsed()));
+            Ok(())
+        });
+        assert_eq!(sent, Ok(201));
+        assert_eq!(batches.iter().map(|(count, _)| *count).collect::<Vec<_>>(), [1, MAX_EVENTS, 72]);
+        assert!(batches[1].1 >= Duration::from_millis(40), "{batches:?}");
+        assert!(parts(&values, false, true).is_err());
+        // A mistake late in the list is found before anything is sent.
+        let mut late = values.clone();
+        late.push(json!({ "t": "move" }));
+        assert!(parts(&late, true, true).is_err());
+        assert!(parts(&vec![json!({ "t": "wait", "ms": 60_000 }); 2], true, true).is_err());
+    }
+
+    #[test]
+    fn a_gesture_across_windows_ends_when_one_moves_or_is_covered() {
+        let place = |x: f64| json!({ "80": { "pid": 9, "app": "A", "bounds": [x, 0.0, 9.0, 9.0] } });
+        let check = json!({ "windows": place(1.0), "aim": [[80, 5.0, 5.0], [81, 6.0, 6.0]] });
+        let now = |x: f64, top: Value| json!({ "windows": place(x), "top": top });
+        assert_eq!(still_aimed(&check, &now(1.0, json!([80, 81]))), Ok(()));
+        assert!(still_aimed(&check, &now(2.0, json!([80, 81]))).unwrap_err().contains("changed"));
+        assert!(still_aimed(&check, &now(1.0, json!([80, 5]))).unwrap_err().contains("covers window 81"));
+        assert!(still_aimed(&check, &now(1.0, json!([null, 81]))).is_err());
+    }
+
+    #[test]
+    fn a_stop_between_events_sends_no_more_and_says_how_many_were_sent() {
+        let values: Vec<Value> = (0..50)
+            .flat_map(|_| [json!({ "t": "move", "x": 0.5, "y": 0.5 }), json!({ "t": "wait", "ms": 1500 })])
+            .collect();
+        let stop = Stop::default();
+        let mut count = 0;
+        let started = std::time::Instant::now();
+        let sent = deliver(parts(&values, true, true).unwrap(), false, &stop, &mut |_, _| Ok(()), &mut |_| {
+            count += 1;
+            stop.now();
+            Ok(())
+        });
+        assert_eq!((sent, count), (Ok(1), 1));
+        assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    /// A prompt over (0.4..0.6, 0.4..0.6): `guard` as the thread uses it.
+    fn sent_past_a_prompt(values: &[Value], down: bool, appears_after: usize) -> (Result<usize, String>, usize) {
+        let mut count = 0;
+        let covered = |at: &(f64, f64)| (0.4..0.6).contains(&at.0) && (0.4..0.6).contains(&at.1);
+        let result = deliver(
+            parts(values, true, true).unwrap(),
+            down,
+            &Stop::default(),
+            &mut |touch, sent| match sent >= appears_after && touch.points.iter().any(covered) {
+                true => Err("prompt".into()),
+                false => Ok(()),
+            },
+            &mut |events| {
+                count += events.len();
+                Ok(())
+            },
+        );
+        (result, count)
+    }
+
+    #[test]
+    fn a_prompt_anywhere_a_button_is_down_ends_a_gesture_before_it_starts() {
+        let at = |kind: &str, x: f64| json!({ "t": kind, "x": x, "y": x });
+        let wait = json!({ "t": "wait", "ms": 1 });
+        let refused = (Err("prompt".to_owned()), 0);
+        // Pressed on it, dragged across it, released on it.
+        for path in [[0.5, 0.7, 0.8], [0.1, 0.5, 0.8], [0.1, 0.2, 0.5]] {
+            let gesture = [at("down", path[0]), wait.clone(), at("move", path[1]), wait.clone(), at("up", path[2])];
+            assert_eq!(sent_past_a_prompt(&gesture, false, 0), refused, "{path:?}");
+        }
+        assert_eq!(sent_past_a_prompt(&[at("move", 0.5)], true, 0), refused);
+        assert_eq!(sent_past_a_prompt(&[at("scroll", 0.5)], false, 0), refused);
+        // Moving over it without a button does nothing to it.
+        assert_eq!(sent_past_a_prompt(&[at("move", 0.5)], false, 0), (Ok(1), 1));
+        assert_eq!(sent_past_a_prompt(&[at("down", 0.1), at("up", 0.1), at("move", 0.5)], false, 0), (Ok(3), 3));
+    }
+
+    #[test]
+    fn a_prompt_that_appears_during_a_gesture_ends_it_before_the_next_part() {
+        let at = |kind: &str, x: f64| json!({ "t": kind, "x": x, "y": x });
+        let wait = json!({ "t": "wait", "ms": 1 });
+        let gesture = [at("down", 0.1), wait.clone(), at("move", 0.5), wait, at("up", 0.8)];
+        assert_eq!(sent_past_a_prompt(&gesture, false, 1), (Err("prompt".into()), 1));
+    }
+
+    #[test]
+    fn what_a_gesture_types_and_presses_is_known_before_it_is_sent() {
+        let touch = |values: &[Value]| Touch::of(&events(values, true).unwrap(), &mut false);
+        let up = touch(&[json!({ "t": "key", "key": "a", "down": false })]);
+        assert_eq!(up, Touch::default());
+        assert!(touch(&[json!({ "t": "key", "key": "a", "down": true })]).types);
+        assert!(touch(&[json!({ "t": "text", "text": "a" })]).types);
+        assert!(touch(&[json!({ "t": "down", "x": 0.1, "y": 0.1 })]).presses);
+    }
+
+    #[test]
+    fn everything_held_is_released_once() {
+        let mut held = Held::default();
+        for event in events(
+            &[
+                json!({ "t": "key", "key": "shift", "down": true }),
+                json!({ "t": "key", "key": "a", "down": true }),
+                json!({ "t": "key", "key": "a", "down": false }),
+                json!({ "t": "down", "x": 0.2, "y": 0.3, "b": "middle" }),
+                json!({ "t": "move", "x": 0.4, "y": 0.6 }),
+            ],
+            true,
+        )
+        .unwrap()
+        {
+            held.note(&event);
+        }
+        let releases = held.releases();
+        assert_eq!(releases.len(), 2);
+        assert!(matches!(&releases[0], InteractiveInputEvent::Key { key, state: KeyState::Up, .. } if key == "shift"));
+        assert!(matches!(
+            releases[1],
+            InteractiveInputEvent::Pointer { phase: PointerPhase::Up, button: Some(PointerButton::Middle), x_normalized, .. }
+                if x_normalized == 0.4
+        ));
+        assert!(held.releases().is_empty());
+    }
+
+    #[test]
+    fn chromium_and_electron_bundles_are_recognized_by_their_frameworks() {
+        let root = std::env::temp_dir().join(format!("dsh-stream-test-{}", std::process::id()));
+        for (name, chromium) in [
+            ("Google Chrome Framework.framework", true),
+            ("Electron Framework.framework", true),
+            ("Sparkle.framework", false),
+        ] {
+            let frameworks = root.join(name.replace(' ', "-")).join("Frameworks");
+            std::fs::create_dir_all(frameworks.join(name)).unwrap();
+            assert_eq!(chromium_frameworks(&frameworks), chromium, "{name}");
+        }
+        _ = std::fs::remove_dir_all(root);
+    }
+}

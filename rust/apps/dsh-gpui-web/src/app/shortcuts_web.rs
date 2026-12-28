@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use dsh_client_ui_shortcuts::units::u142c::{
-    self as ui, Chord, ConfigStatus, Modifier, Platform, ReferenceView, Row, SaveResult, Snapshot,
+    self as ui, Chord, ConfigStatus, Group, Modifier, Platform, ReferenceView, Row, SaveResult, Snapshot,
     Write, WriteEvent, gpui_key_identity,
 };
 use dsh_ui_prelude::Locale;
@@ -18,6 +18,9 @@ use super::Hero;
 
 const STORAGE_KEY: &str = "dsh.keybindings.v1";
 
+/// Bound to Control on every platform, unlike the other defaults.
+const TERMINAL_NEW: &str = "terminal.new";
+
 /// One editable command: id, English label, search aliases and default key.
 struct Command {
     id: &'static str,
@@ -27,33 +30,63 @@ struct Command {
     extra: Option<Modifier>,
 }
 
+/// The Browser tab command. The desktop app binds Cmd/Ctrl+T; a web page adds
+/// Alt because the browser keeps Cmd/Ctrl+T for its own tabs.
+const BROWSER_COMMAND: Command = Command {
+    id: "browser.new",
+    label: "Browser",
+    aliases: &["browser", "new browser tab"],
+    code: "KeyT",
+    extra: if cfg!(target_arch = "wasm32") {
+        Some(Modifier::Alt)
+    } else {
+        None
+    },
+};
+
+/// Commands only the desktop app has.
+#[cfg(not(target_arch = "wasm32"))]
+const DESKTOP_COMMANDS: &[Command] = &[
+    #[cfg(all(target_os = "macos", feature = "agentation"))]
+    Command {
+        id: "ui.annotate",
+        label: "Annotate the app's UI",
+        aliases: &["annotate ui", "ui feedback", "inspector"],
+        code: "KeyI",
+        extra: Some(Modifier::Shift),
+    },
+];
+#[cfg(target_arch = "wasm32")]
+const DESKTOP_COMMANDS: &[Command] = &[];
+
+/// Every editable command this client offers.
+fn commands() -> impl Iterator<Item = &'static Command> {
+    COMMANDS
+        .iter()
+        .chain([&BROWSER_COMMAND])
+        .chain(DESKTOP_COMMANDS)
+}
+
 const COMMANDS: &[Command] = &[
     Command {
         id: "shortcuts.open",
-        label: "Show keyboard shortcuts",
+        label: "Open keyboard shortcuts",
         aliases: &["shortcuts", "keyboard shortcuts"],
         code: "Slash",
         extra: None,
     },
     Command {
-        id: "settings.open",
-        label: "Open settings",
-        aliases: &["settings", "preferences"],
-        code: "Comma",
+        id: "session.new",
+        label: "New Session",
+        aliases: &["new chat"],
+        code: "KeyN",
         extra: Some(Modifier::Alt),
     },
     Command {
-        id: "session.fork",
-        label: "Fork session",
-        aliases: &["fork session"],
-        code: "KeyF",
-        extra: Some(Modifier::Shift),
-    },
-    Command {
-        id: "session.new",
-        label: "New session",
-        aliases: &["new chat"],
-        code: "KeyN",
+        id: "sidebar.left.toggle",
+        label: "Toggle left sidebar",
+        aliases: &["sidebar"],
+        code: "KeyB",
         extra: Some(Modifier::Alt),
     },
     Command {
@@ -78,6 +111,13 @@ const COMMANDS: &[Command] = &[
         extra: Some(Modifier::Alt),
     },
     Command {
+        id: "session.fork",
+        label: "Fork session",
+        aliases: &["fork session"],
+        code: "KeyF",
+        extra: Some(Modifier::Shift),
+    },
+    Command {
         id: "session.archive",
         label: "Archive session",
         aliases: &[],
@@ -85,18 +125,18 @@ const COMMANDS: &[Command] = &[
         extra: Some(Modifier::Alt),
     },
     Command {
-        id: "session.toggleRead",
-        label: "Toggle unread",
-        aliases: &["mark as read", "mark as unread"],
-        code: "KeyU",
-        extra: Some(Modifier::Shift),
+        id: "settings.open",
+        label: "Open settings",
+        aliases: &["settings", "preferences"],
+        code: "Comma",
+        extra: Some(Modifier::Alt),
     },
     Command {
-        id: "sidebar.left.toggle",
-        label: "Toggle left sidebar",
-        aliases: &["sidebar"],
-        code: "KeyB",
-        extra: Some(Modifier::Alt),
+        id: "workspace.openLocal",
+        label: "Open locally",
+        aliases: &["open workspace locally", "open in app"],
+        code: "KeyO",
+        extra: Some(Modifier::Shift),
     },
     Command {
         id: "sidebar.right.toggle",
@@ -106,34 +146,76 @@ const COMMANDS: &[Command] = &[
         extra: Some(Modifier::Shift),
     },
     Command {
+        id: "workspace.files",
+        label: "Workspace files",
+        aliases: &["workspace files", "files"],
+        code: "KeyP",
+        extra: Some(Modifier::Alt),
+    },
+    Command {
+        id: TERMINAL_NEW,
+        label: "New terminal",
+        aliases: &["new terminal", "shell"],
+        code: "Backquote",
+        extra: None,
+    },
+    Command {
         id: "pane.split",
-        label: "Split pane",
+        label: "Split",
         aliases: &["split", "panel"],
         code: "Backslash",
         extra: None,
     },
     Command {
         id: "pane.fullscreen.toggle",
-        label: "Toggle pane fullscreen",
+        label: "Toggle panel fullscreen",
         aliases: &["fullscreen", "panel"],
         code: "Enter",
         extra: Some(Modifier::Alt),
     },
     Command {
+        id: "page.refresh",
+        label: "Refresh current page",
+        aliases: &["refresh", "page"],
+        code: "KeyR",
+        extra: Some(Modifier::Alt),
+    },
+    Command {
         id: "page.close",
-        label: "Close page",
+        label: "Close current page or window",
         aliases: &["close", "page"],
         code: "KeyW",
         extra: Some(Modifier::Alt),
     },
     Command {
-        id: "page.refresh",
-        label: "Refresh page",
-        aliases: &["refresh", "page"],
-        code: "KeyR",
-        extra: Some(Modifier::Alt),
+        id: "session.toggleRead",
+        label: "Toggle read/unread",
+        aliases: &["mark as read", "mark as unread"],
+        code: "KeyU",
+        extra: Some(Modifier::Shift),
     },
 ];
+
+thread_local! {
+    static CURRENT: RefCell<Option<Rc<RefCell<State>>>> = const { RefCell::new(None) };
+}
+
+/// Effective keycap labels of command `id`; empty when it is unbound.
+pub(super) fn keys(id: &str) -> Vec<String> {
+    if dsh_ui_prelude::touch::is() {
+        return Vec::new();
+    }
+    CURRENT.with_borrow(|state| {
+        let Some(state) = state else {
+            return Vec::new();
+        };
+        let state = state.borrow();
+        commands()
+            .find(|command| command.id == id)
+            .and_then(|command| state.effective(command))
+            .map_or_else(Vec::new, |chord| ui::present_chord(&chord, state.platform).0)
+    })
+}
 
 /// The dialog entity and its accepted override document.
 pub(super) struct Shortcuts {
@@ -150,11 +232,7 @@ struct State {
 }
 
 fn detect_platform() -> Platform {
-    let platform = web_sys::window()
-        .and_then(|window| js_sys::Reflect::get(&window.navigator(), &"platform".into()).ok())
-        .and_then(|value| value.as_string())
-        .unwrap_or_default()
-        .to_lowercase();
+    let platform = crate::platform::os_platform().to_lowercase();
     if platform.contains("mac") {
         Platform::Mac
     } else if platform.contains("win") {
@@ -181,7 +259,11 @@ fn primary(platform: Platform) -> Modifier {
 }
 
 fn default_chord(command: &Command, platform: Platform) -> Chord {
-    let mut modifiers = BTreeSet::from([primary(platform)]);
+    let mut modifiers = BTreeSet::from([if command.id == TERMINAL_NEW {
+        Modifier::Control
+    } else {
+        primary(platform)
+    }]);
     if let Some(extra) = command.extra {
         modifiers.insert(extra);
     }
@@ -227,8 +309,8 @@ fn json_chord(value: &Value, platform: Platform) -> Option<Chord> {
     })
 }
 
-fn storage() -> Option<web_sys::Storage> {
-    web_sys::window()?.local_storage().ok().flatten()
+fn storage() -> Option<crate::platform::Storage> {
+    crate::platform::local_storage()
 }
 
 fn load_document() -> Value {
@@ -258,8 +340,7 @@ impl State {
     }
 
     fn snapshot(&self) -> Snapshot {
-        let mut rows: Vec<Row> = COMMANDS
-            .iter()
+        let mut rows: Vec<Row> = commands()
             .map(|command| {
                 let chord = self.effective(command);
                 let (keys, aria) = chord
@@ -292,6 +373,30 @@ impl State {
                 fixed.keys.iter().map(|key| (*key).to_string()).collect(),
             )
         }));
+        // Composer and approval keys the original registers as fixed rows of its own plugins.
+        let composer_and_approval: [(&str, &str, Group, &[&str]); 8] = [
+            (
+                "fixed.input.a-queue",
+                "Use the complementary Queue / Steer action",
+                Group::Input,
+                &["Ctrl", "Enter"],
+            ),
+            ("fixed.input.b-reference", "Open reference menu", Group::Input, &["@"]),
+            ("fixed.input.c-newline", "New line", Group::Input, &["Shift", "Enter"]),
+            ("fixed.input.d-send", "Send message", Group::Input, &["Enter"]),
+            ("fixed.input.e-command", "Open command menu", Group::Input, &["/"]),
+            ("response.stop", "Stop generating", Group::Input, &["Esc", "Esc"]),
+            ("fixed.approval.allow", "Allow", Group::Approval, &["Enter"]),
+            ("fixed.approval.reject", "Reject", Group::Approval, &["Esc"]),
+        ];
+        rows.extend(composer_and_approval.into_iter().map(|(id, label, group, keys)| {
+            Row::fixed(
+                id,
+                label,
+                group,
+                keys.iter().map(|key| (*key).to_string()).collect(),
+            )
+        }));
         rows.sort_by(|left, right| ui::row_sort_key(&left.id).cmp(&ui::row_sort_key(&right.id)));
         Snapshot {
             rows,
@@ -318,8 +423,7 @@ impl State {
         {
             return (Some("modifier-required"), Vec::new());
         }
-        let conflicts = COMMANDS
-            .iter()
+        let conflicts = commands()
             .filter(|command| command.id != id)
             .filter(|command| self.effective(command).is_some_and(|other| other == chord))
             .map(|command| command.id.to_owned())
@@ -373,8 +477,7 @@ impl Hero {
         .collect::<BTreeSet<_>>();
         let command = {
             let shortcuts = self.shortcuts.state.borrow();
-            COMMANDS
-                .iter()
+            commands()
                 .find(|command| {
                     shortcuts.effective(command).is_some_and(|chord| {
                         chord.second_code.is_none()
@@ -407,6 +510,10 @@ impl Hero {
                 _ => false,
             };
         }
+        if self.quick_search_open() && command == Some("session.search") {
+            self.close_search(window, cx);
+            return true;
+        }
         if self.overlay_open() {
             return false;
         }
@@ -427,6 +534,12 @@ impl Hero {
             Some(id @ ("pane.split" | "pane.fullscreen.toggle" | "page.close" | "page.refresh")) => {
                 return self.right_panel_shortcut(id, window, cx);
             }
+            Some("workspace.files") if session().is_some() => self.open_files_command(window, cx),
+            Some(TERMINAL_NEW) if session().is_some() => self.open_terminal(None, window, cx),
+            // The Browser needs no session; the home page offers it on its Start page.
+            Some("browser.new") => self.open_browser(window, cx),
+            #[cfg(all(target_os = "macos", feature = "agentation"))]
+            Some("ui.annotate") => super::ui_feedback::toggle(window, cx),
             Some("session.fork") if session().is_some() && !self.turn_running() => {
                 self.fork_session(None, window, cx)
             }
@@ -462,11 +575,15 @@ impl Hero {
 
     pub(super) fn new_shortcuts(window: &mut Window, cx: &mut Context<Self>) -> Shortcuts {
         let platform = detect_platform();
-        let state = Rc::new(RefCell::new(State {
-            platform,
-            document: load_document(),
-            revision: 1,
-        }));
+        let shared = CURRENT.with_borrow(Clone::clone);
+        let state = shared.unwrap_or_else(|| {
+            Rc::new(RefCell::new(State {
+                platform,
+                document: load_document(),
+                revision: 1,
+            }))
+        });
+        CURRENT.set(Some(Rc::clone(&state)));
         let validate_state = Rc::clone(&state);
         let validate: Rc<dyn Fn(&str, &Chord) -> (Option<&'static str>, Vec<String>)> =
             Rc::new(move |id, chord| validate_state.borrow().validate(id, chord));

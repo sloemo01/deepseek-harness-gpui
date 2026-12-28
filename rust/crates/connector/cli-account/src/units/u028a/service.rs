@@ -187,6 +187,7 @@ where
 }
 
 /// Type-erased Plugins page registration crossing the narrow registry facade.
+#[derive(Clone)]
 pub struct ErasedConnectorAccountRegistration {
     pub key: String,
     pub package_name: String,

@@ -8,6 +8,7 @@
 //! the consumer drops it, which is also the consumer-stopped-early cancellation
 //! path.
 
+use dsh_llm_llm::units::u085c::model_fetch::{ModelSendError, send_model_request};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -21,6 +22,7 @@ use dsh_llm_llm::units::u085a::{FinishReason, LlmError, LlmFailure, StreamChunk}
 
 use crate::units::u084a::adapter::{PiAiRuntime, PiAiStreamOptions};
 use crate::units::u084a::model::PiAiModel;
+use crate::units::u084c::anthropic_messages;
 use crate::units::u084c::auth::PiAiAuthResolver;
 use crate::units::u084c::pi::{
     PiAssistantContent, PiAssistantMessage, PiContext, PiCost, PiMessage, PiUsage,
@@ -41,6 +43,7 @@ fn malformed(message: impl Into<String>) -> LlmError {
 pub struct OpenAiSseDecoder {
     utf8: Vec<u8>,
     text: String,
+    event: String,
     data: Vec<String>,
     data_bytes: usize,
 }
@@ -48,6 +51,11 @@ pub struct OpenAiSseDecoder {
 impl OpenAiSseDecoder {
     /// Push one arbitrary network byte slice and return completed `data` frames.
     pub fn push_bytes(&mut self, bytes: &[u8]) -> Result<Vec<String>, LlmError> {
+        Ok(self.push_events(bytes)?.into_iter().map(|(_, data)| data).collect())
+    }
+
+    /// The same with the name of each event, empty without one.
+    pub(super) fn push_events(&mut self, bytes: &[u8]) -> Result<Vec<(String, String)>, LlmError> {
         self.utf8.extend_from_slice(bytes);
         let valid = match std::str::from_utf8(&self.utf8) {
             Ok(_) => self.utf8.len(),
@@ -79,15 +87,16 @@ impl OpenAiSseDecoder {
         Ok(frames)
     }
 
-    fn push_line(&mut self, line: &str) -> Result<Option<String>, LlmError> {
+    fn push_line(&mut self, line: &str) -> Result<Option<(String, String)>, LlmError> {
         if line.is_empty() {
+            let event = std::mem::take(&mut self.event);
             if self.data.is_empty() {
                 return Ok(None);
             }
             let frame = self.data.join("\n");
             self.data.clear();
             self.data_bytes = 0;
-            return Ok(Some(frame));
+            return Ok(Some((event, frame)));
         }
         if let Some(data) = line.strip_prefix("data:") {
             let data = data.strip_prefix(' ').unwrap_or(data);
@@ -98,12 +107,18 @@ impl OpenAiSseDecoder {
                 ));
             }
             self.data.push(data.to_owned());
+        } else if let Some(event) = line.strip_prefix("event:") {
+            self.event = event.strip_prefix(' ').unwrap_or(event).to_owned();
         }
         Ok(None)
     }
 
     /// Finish at EOF. SSE permits the final frame to omit its trailing blank line.
     pub fn finish(&mut self) -> Result<Vec<String>, LlmError> {
+        Ok(self.finish_events()?.into_iter().map(|(_, data)| data).collect())
+    }
+
+    pub(super) fn finish_events(&mut self) -> Result<Vec<(String, String)>, LlmError> {
         if !self.utf8.is_empty() {
             return Err(malformed("pi-ai stream ended inside a UTF-8 sequence"));
         }
@@ -118,7 +133,7 @@ impl OpenAiSseDecoder {
             }
         }
         if !self.data.is_empty() {
-            frames.push(self.data.join("\n"));
+            frames.push((std::mem::take(&mut self.event), self.data.join("\n")));
             self.data.clear();
             self.data_bytes = 0;
         }
@@ -135,8 +150,13 @@ struct OpenAiCompat {
     supports_store: bool,
     max_tokens_field: &'static str,
     requires_tool_result_name: bool,
+    requires_assistant_after_tool_result: bool,
     requires_reasoning_content_on_assistant_messages: bool,
     thinking_format: String,
+    chat_template_kwargs: Map<String, Value>,
+    chat_template_args: Map<String, Value>,
+    supports_thinking_token_budget: bool,
+    thinking_token_budget_field: Option<String>,
     supports_strict_mode: bool,
     supports_mid_convo_system_messages: bool,
     supports_mid_convo_tool_additions: bool,
@@ -148,6 +168,15 @@ fn compat_bool(model: &PiAiModel, key: &str, default: bool) -> bool {
         .and_then(|compat| compat.get(key))
         .and_then(Value::as_bool)
         .unwrap_or(default)
+}
+
+fn compat_object(model: &PiAiModel, key: &str) -> Map<String, Value> {
+    model
+        .compat()
+        .and_then(|compat| compat.get(key))
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default()
 }
 
 fn openai_compat(model: &PiAiModel) -> OpenAiCompat {
@@ -165,6 +194,12 @@ fn openai_compat(model: &PiAiModel) -> OpenAiCompat {
     let ant_ling = model.provider == "ant-ling" || lower.contains("api.ant-ling.com");
     let xai = model.provider == "xai" || lower.contains("api.x.ai");
     let cloudflare = model.provider.starts_with("cloudflare-") || lower.contains("cloudflare.com");
+    let cloudflare_ai_gateway = model.provider == "cloudflare-ai-gateway"
+        || lower.contains("gateway.ai.cloudflare.com");
+    let openrouter = model.provider == "openrouter" || lower.contains("openrouter.ai");
+    // pi-ai gives the developer role only to OpenAI's own API: other hosts'
+    // chat templates often reject it, and every host accepts `system`.
+    let openai = model.provider == "openai" || lower.contains("api.openai.com");
     let gmi = model.provider == "gmi-cloud" || lower.contains("api.gmi-serving.com");
     let nonstandard = nvidia
         || gmi
@@ -189,7 +224,7 @@ fn openai_compat(model: &PiAiModel) -> OpenAiCompat {
         || together
         || ant_ling
         || lower.contains("chutes.ai")
-        || model.provider == "cloudflare-ai-gateway";
+        || cloudflare_ai_gateway;
     let explicit_field = model
         .compat()
         .and_then(|compat| compat.get("maxTokensField"))
@@ -206,9 +241,9 @@ fn openai_compat(model: &PiAiModel) -> OpenAiCompat {
                 || together
                 || ant_ling
                 || nvidia
-                || model.provider == "cloudflare-ai-gateway"),
+                || cloudflare_ai_gateway),
         ),
-        supports_developer_role: compat_bool(model, "supportsDeveloperRole", !nonstandard),
+        supports_developer_role: compat_bool(model, "supportsDeveloperRole", openai),
         supports_store: compat_bool(model, "supportsStore", !nonstandard),
         max_tokens_field: match explicit_field {
             Some("max_tokens") => "max_tokens",
@@ -217,17 +252,38 @@ fn openai_compat(model: &PiAiModel) -> OpenAiCompat {
             _ => "max_completion_tokens",
         },
         requires_tool_result_name: compat_bool(model, "requiresToolResultName", false),
+        requires_assistant_after_tool_result: compat_bool(
+            model,
+            "requiresAssistantAfterToolResult",
+            false,
+        ),
         requires_reasoning_content_on_assistant_messages: compat_bool(
             model,
             "requiresReasoningContentOnAssistantMessages",
             deepseek,
         ),
-        thinking_format: model
+        thinking_format: match model
             .compat()
             .and_then(|compat| compat.get("thinkingFormat"))
             .and_then(Value::as_str)
-            .unwrap_or(if deepseek { "deepseek" } else { "openai" })
-            .to_owned(),
+        {
+            Some("ant-ling") => "deepseek",
+            Some(format) => format,
+            None if deepseek || ant_ling => "deepseek",
+            None if zai => "zai",
+            None if together => "together",
+            None if openrouter => "openrouter",
+            None => "openai",
+        }
+        .to_owned(),
+        chat_template_kwargs: compat_object(model, "chatTemplateKwargs"),
+        chat_template_args: compat_object(model, "chatTemplateArgs"),
+        supports_thinking_token_budget: compat_bool(model, "supportsThinkingTokenBudget", false),
+        thinking_token_budget_field: model
+            .compat()
+            .and_then(|compat| compat.get("thinkingTokenBudgetField"))
+            .and_then(Value::as_str)
+            .map(str::to_owned),
         supports_strict_mode: compat_bool(model, "supportsStrictMode", false),
         supports_mid_convo_system_messages: compat_bool(
             model,
@@ -242,14 +298,14 @@ fn openai_compat(model: &PiAiModel) -> OpenAiCompat {
     }
 }
 
-fn now_ms() -> f64 {
+pub(super) fn now_ms() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_secs_f64() * 1000.0)
         .unwrap_or(0.0)
 }
 
-fn initial_output(model: &PiAiModel) -> PiAssistantMessage {
+pub(super) fn initial_output(model: &PiAiModel) -> PiAssistantMessage {
     PiAssistantMessage {
         role: "assistant".into(),
         content: Vec::new(),
@@ -796,9 +852,9 @@ impl OpenAiCompletionsAssembler {
     }
 }
 
-struct ParsedToolArguments {
-    arguments: Value,
-    error: Option<String>,
+pub(super) struct ParsedToolArguments {
+    pub(super) arguments: Value,
+    pub(super) error: Option<String>,
 }
 
 fn repair_json(input: &str) -> String {
@@ -867,7 +923,7 @@ fn repair_json(input: &str) -> String {
     repaired
 }
 
-fn parse_json_with_repair(raw: &str) -> Result<Value, serde_json::Error> {
+pub(super) fn parse_json_with_repair(raw: &str) -> Result<Value, serde_json::Error> {
     match serde_json::from_str::<Value>(raw) {
         Ok(value) => Ok(value),
         Err(error) => {
@@ -881,7 +937,7 @@ fn parse_json_with_repair(raw: &str) -> Result<Value, serde_json::Error> {
     }
 }
 
-fn parse_tool_arguments(raw: &str) -> ParsedToolArguments {
+pub(super) fn parse_tool_arguments(raw: &str) -> ParsedToolArguments {
     if raw.trim().is_empty() {
         return ParsedToolArguments {
             arguments: json!({}),
@@ -1108,7 +1164,7 @@ fn map_openai_stop_reason(reason: &str) -> (&'static str, Option<String>) {
     }
 }
 
-fn text_of_content(content: &Value) -> String {
+pub(super) fn text_of_content(content: &Value) -> String {
     match content {
         Value::String(text) => text.clone(),
         Value::Array(parts) => parts
@@ -1121,6 +1177,13 @@ fn text_of_content(content: &Value) -> String {
     }
 }
 
+fn image_wire_part(part: &Value) -> Value {
+    let field = |name: &str| part.get(name).and_then(Value::as_str);
+    let media_type = field("mimeType").unwrap_or("application/octet-stream");
+    let data = field("data").unwrap_or_default();
+    json!({"type":"image_url","image_url":{"url":format!("data:{media_type};base64,{data}")}})
+}
+
 fn user_wire_content(content: &Value) -> Value {
     match content {
         Value::String(_) => content.clone(),
@@ -1128,7 +1191,7 @@ fn user_wire_content(content: &Value) -> Value {
             match part.get("type").and_then(Value::as_str) {
                 Some("text") => part.get("text").and_then(Value::as_str).filter(|text| !text.is_empty())
                     .map(|text| json!({"type":"text","text":text})),
-                Some("image") => Some(json!({"type":"image_url","image_url":{"url":format!("data:{};base64,{}", part.get("mimeType").and_then(Value::as_str).unwrap_or("application/octet-stream"), part.get("data").and_then(Value::as_str).unwrap_or_default())}})),
+                Some("image") => Some(image_wire_part(part)),
                 _ => None,
             }
         }).collect()),
@@ -1136,7 +1199,7 @@ fn user_wire_content(content: &Value) -> Value {
     }
 }
 
-fn tool_name(tool: &Value) -> Option<&str> {
+pub(super) fn tool_name(tool: &Value) -> Option<&str> {
     tool.get("name").and_then(Value::as_str)
 }
 
@@ -1169,7 +1232,7 @@ fn normalize_context_messages(context: &PiContext) -> Vec<PiMessage> {
     messages
 }
 
-fn current_tools(messages: &[PiMessage]) -> Vec<Value> {
+pub(super) fn current_tools(messages: &[PiMessage]) -> Vec<Value> {
     let mut order = Vec::<String>::new();
     let mut values = BTreeMap::<String, Value>::new();
     for message in messages {
@@ -1238,7 +1301,7 @@ fn collapse_system_messages(messages: &[PiMessage]) -> Vec<PiMessage> {
     collapsed
 }
 
-fn resolve_transcript_messages(context: &PiContext, supports_mid_convo: bool) -> Vec<PiMessage> {
+pub(super) fn resolve_transcript_messages(context: &PiContext, supports_mid_convo: bool) -> Vec<PiMessage> {
     let normalized = normalize_context_messages(context);
     if supports_mid_convo {
         normalized
@@ -1275,7 +1338,7 @@ fn has_non_additive_tool_changes(messages: &[PiMessage]) -> bool {
     false
 }
 
-fn initial_tools(messages: &[PiMessage]) -> Vec<Value> {
+pub(super) fn initial_tools(messages: &[PiMessage]) -> Vec<Value> {
     match messages.first() {
         Some(PiMessage::System {
             tools_added: Some(tools),
@@ -1357,8 +1420,23 @@ fn openai_messages_from_transcript(
     } else {
         "system"
     };
+    let accepts_images = model
+        .input
+        .contains(&dsh_llm_llm::units::u085a::ModelModality::Image);
+    let bridge = || json!({"role":"assistant","content":"I have processed the tool results."});
     let mut out = Vec::new();
+    // A tool message carries text only, so the images of consecutive results
+    // follow them in one user message.
+    let mut result_images = Vec::new();
+    let mut after_results = false;
     for (index, message) in transcript.messages.iter().enumerate() {
+        if compat.requires_assistant_after_tool_result
+            && after_results
+            && matches!(message, PiMessage::User { .. })
+        {
+            out.push(bridge());
+        }
+        after_results = false;
         match message {
             PiMessage::System {
                 content,
@@ -1514,17 +1592,47 @@ fn openai_messages_from_transcript(
                 content,
                 ..
             } => {
+                let is_image = |part: &Value| part.get("type").and_then(Value::as_str) == Some("image");
+                let mut images = content.iter().filter(|part| is_image(part)).peekable();
                 let text = content
                     .iter()
-                    .map(text_of_content)
+                    .filter(|part| part.get("type").and_then(Value::as_str) == Some("text"))
+                    .filter_map(|part| part.get("text").and_then(Value::as_str))
                     .filter(|text| !text.is_empty())
                     .collect::<Vec<_>>()
                     .join("\n");
-                let mut wire = json!({"role":"tool","content":if text.is_empty() { "(no tool output)".into() } else { text },"tool_call_id":tool_call_id});
+                let text = if !text.trim().is_empty() {
+                    text
+                } else if images.peek().is_some() {
+                    "(see attached image)".into()
+                } else {
+                    "(no tool output)".into()
+                };
+                let mut wire = json!({"role":"tool","content":text,"tool_call_id":tool_call_id});
                 if compat.requires_tool_result_name && !tool_name.is_empty() {
                     wire["name"] = Value::String(tool_name.clone());
                 }
                 out.push(wire);
+                if accepts_images {
+                    result_images.extend(images.map(image_wire_part));
+                }
+                let more = matches!(
+                    transcript.messages.get(index + 1),
+                    Some(PiMessage::ToolResult { .. })
+                );
+                if more {
+                    continue;
+                }
+                after_results = result_images.is_empty();
+                if !after_results {
+                    if compat.requires_assistant_after_tool_result {
+                        out.push(bridge());
+                    }
+                    let mut parts =
+                        vec![json!({"type":"text","text":"Attached image(s) from tool result:"})];
+                    parts.append(&mut result_images);
+                    out.push(json!({"role":"user","content":parts}));
+                }
             }
         }
     }
@@ -1563,32 +1671,237 @@ pub fn openai_request_body(
     } else if has_tool_history(&transcript.messages) {
         body["tools"] = Value::Array(Vec::new());
     }
-    if model.reasoning && compat.thinking_format == "deepseek" {
-        if options.reasoning.is_some() {
-            body["thinking"] = json!({"type":"enabled"});
-        } else if !matches!(
-            model.thinking_level_map().and_then(|map| map.get("off")),
-            Some(off) if off.is_null()
-        ) {
-            body["thinking"] = json!({"type":"disabled"});
-        }
-    } else if model.reasoning
-        && compat.supports_reasoning_effort
-        && let Some(effort) = &options.reasoning
+    apply_reasoning_fields(&mut body, model, &compat, options);
+    // Last, so model sampling parameters override named request fields.
+    let level = options.reasoning.as_deref().unwrap_or("off");
+    for (key, value) in super::simple_options::resolve_sampling_params(model, level)
+        .into_iter()
+        .flatten()
     {
-        let mapped = model
-            .thinking_level_map()
-            .and_then(|map| map.get(effort))
-            .and_then(Value::as_str)
-            .unwrap_or(effort);
-        body["reasoning_effort"] = Value::String(mapped.to_owned());
-    }
-    if let Some(sampling) = model.extra.get("samplingParams").and_then(Value::as_object) {
-        for (key, value) in sampling {
-            body[key] = value.clone();
-        }
+        body[key] = value;
     }
     body
+}
+
+/// pi-ai `thinkingLevelMap[level]`: `None` when absent, `Some(Null)` when the
+/// map pins the level unsupported.
+fn mapped_level<'a>(model: &'a PiAiModel, level: &str) -> Option<&'a Value> {
+    model.thinking_level_map().and_then(|map| map.get(level))
+}
+
+/// pi-ai `thinkingLevelMap[level] ?? level`.
+fn mapped_or_level(model: &PiAiModel, level: &str) -> Value {
+    match mapped_level(model, level) {
+        Some(value) if !value.is_null() => value.clone(),
+        _ => Value::String(level.to_owned()),
+    }
+}
+
+/// pi-ai `mapped === undefined ? level : mapped`, kept only when a string: an
+/// explicit `null` mapping omits the field.
+fn mapped_string(level: Option<&str>, mapped: Option<&Value>) -> Option<Value> {
+    match mapped {
+        None => level.map(|level| Value::String(level.to_owned())),
+        Some(value @ Value::String(_)) => Some(value.clone()),
+        Some(_) => None,
+    }
+}
+
+/// Whether `thinkingLevelMap.off !== null`: an absent map or key still counts.
+fn off_not_null(model: &PiAiModel) -> bool {
+    !matches!(mapped_level(model, "off"), Some(Value::Null))
+}
+
+/// pi-ai `thinkingLevelMap.off ?? "none"`.
+fn off_or_none(model: &PiAiModel) -> Value {
+    match mapped_level(model, "off") {
+        Some(value) if !value.is_null() => value.clone(),
+        _ => Value::String("none".into()),
+    }
+}
+
+/// A JavaScript number the way `JSON.stringify` prints it: integral values
+/// without a fraction.
+fn js_number(value: f64) -> Value {
+    if value.fract() == 0.0 && value.abs() < 9_007_199_254_740_992.0 {
+        json!(value as i64)
+    } else {
+        json!(value)
+    }
+}
+
+fn js_truthy(value: Option<&Value>) -> bool {
+    match value {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(value)) => *value,
+        Some(Value::Number(number)) => number.as_f64().is_some_and(|n| n != 0.0 && !n.is_nan()),
+        Some(Value::String(text)) => !text.is_empty(),
+        Some(Value::Array(_) | Value::Object(_)) => true,
+    }
+}
+
+/// pi-ai `resolveThinkingTokenBudgetField`.
+fn thinking_token_budget_field(compat: &OpenAiCompat) -> Option<&str> {
+    compat
+        .thinking_token_budget_field
+        .as_deref()
+        .filter(|field| !field.is_empty())
+        .or(compat.supports_thinking_token_budget.then_some("thinking_token_budget"))
+}
+
+/// pi-ai `resolveClampedThinkingBudget`: the level's budget capped to leave
+/// answer room under the request's output ceiling, omitted when not positive.
+fn clamped_thinking_budget(model: &PiAiModel, options: &PiAiStreamOptions, body: &Value) -> Option<f64> {
+    let effort = options.reasoning.as_deref()?;
+    if !model.reasoning {
+        return None;
+    }
+    let ceiling = body
+        .get("max_tokens")
+        .and_then(Value::as_f64)
+        .or_else(|| body.get("max_completion_tokens").and_then(Value::as_f64))
+        .or(model.max_tokens)?;
+    let budget = super::simple_options::thinking_budget_for_level(
+        effort,
+        options.thinking_budgets.as_ref(),
+    )?;
+    let budget = super::simple_options::clamp_thinking_budget_to_answer_room(budget, ceiling);
+    (budget > 0.0).then_some(budget)
+}
+
+/// pi-ai `resolveChatTemplateKwargValue`.
+fn chat_template_value(
+    model: &PiAiModel,
+    options: &PiAiStreamOptions,
+    value: &Value,
+    budget: Option<f64>,
+) -> Option<Value> {
+    let (Value::Object(_) | Value::Array(_)) = value else {
+        return Some(value.clone());
+    };
+    let effort = options.reasoning.as_deref();
+    if effort.is_none() && js_truthy(value.get("omitWhenOff")) {
+        return None;
+    }
+    match value.get("$var").and_then(Value::as_str) {
+        Some("thinking.enabled") => return Some(Value::Bool(effort.is_some())),
+        Some("thinking.budget") => return budget.map(js_number),
+        _ => {}
+    }
+    let mapped = mapped_level(model, effort.unwrap_or("off"));
+    mapped_string(effort, mapped)
+}
+
+/// pi-ai `buildChatTemplateValues`: resolved entries, or `None` when none remain.
+fn chat_template_values(
+    model: &PiAiModel,
+    options: &PiAiStreamOptions,
+    values: &Map<String, Value>,
+    budget: Option<f64>,
+) -> Option<Value> {
+    let resolved = values
+        .iter()
+        .filter_map(|(key, value)| {
+            chat_template_value(model, options, value, budget).map(|value| (key.clone(), value))
+        })
+        .collect::<Map<_, _>>();
+    (!resolved.is_empty()).then_some(Value::Object(resolved))
+}
+
+/// pi-ai `buildParams` reasoning dispatch: one branch per `thinkingFormat`,
+/// then the generic OpenAI `reasoning_effort`, then the budget field, which is
+/// independent of the format.
+fn apply_reasoning_fields(
+    body: &mut Value,
+    model: &PiAiModel,
+    compat: &OpenAiCompat,
+    options: &PiAiStreamOptions,
+) {
+    let effort = options.reasoning.as_deref();
+    let budget_field = thinking_token_budget_field(compat);
+    let budget = clamped_thinking_budget(model, options, body);
+    let format = compat.thinking_format.as_str();
+    if !model.reasoning {
+        // Every branch below requires a reasoning model; only the budget
+        // field remains, and it also requires one.
+    } else if format == "zai" {
+        body["thinking"] = match effort {
+            Some(_) => json!({"type":"enabled","clear_thinking":false}),
+            None => json!({"type":"disabled"}),
+        };
+        if let Some(effort) = effort.filter(|_| compat.supports_reasoning_effort)
+            && let Some(value) = mapped_string(Some(effort), mapped_level(model, effort))
+        {
+            body["reasoning_effort"] = value;
+        }
+    } else if format == "qwen" {
+        body["enable_thinking"] = Value::Bool(effort.is_some());
+        if let Some(effort) = effort.filter(|_| compat.supports_reasoning_effort)
+            && let value @ Value::String(_) = mapped_or_level(model, effort)
+        {
+            body["reasoning_effort"] = value;
+        }
+    } else if format == "qwen-chat-template" {
+        body["chat_template_kwargs"] =
+            json!({"enable_thinking": effort.is_some(), "preserve_thinking": true});
+    } else if format == "chat-template" {
+        if let Some(values) =
+            chat_template_values(model, options, &compat.chat_template_kwargs, budget)
+        {
+            body["chat_template_kwargs"] = values;
+        }
+    } else if format == "baseten" {
+        if let Some(values) =
+            chat_template_values(model, options, &compat.chat_template_args, budget)
+        {
+            body["chat_template_args"] = values;
+        }
+        if compat.supports_reasoning_effort
+            && let Some(value) =
+                mapped_string(effort, mapped_level(model, effort.unwrap_or("off")))
+        {
+            body["reasoning_effort"] = value;
+        }
+    } else if format == "deepseek" {
+        if effort.is_some() {
+            body["thinking"] = json!({"type":"enabled"});
+        } else if off_not_null(model) {
+            body["thinking"] = json!({"type":"disabled"});
+        }
+        if let Some(effort) = effort.filter(|_| compat.supports_reasoning_effort) {
+            body["reasoning_effort"] = mapped_or_level(model, effort);
+        }
+    } else if format == "openrouter" {
+        if let Some(effort) = effort {
+            body["reasoning"] = json!({"effort": mapped_or_level(model, effort)});
+        } else if off_not_null(model) {
+            body["reasoning"] = json!({"effort": off_or_none(model)});
+        }
+    } else if format == "together" {
+        body["reasoning"] = json!({"enabled": effort.is_some()});
+        if let Some(effort) = effort.filter(|_| compat.supports_reasoning_effort) {
+            body["reasoning_effort"] = mapped_or_level(model, effort);
+        }
+    } else if format == "string-thinking" {
+        if let Some(effort) = effort {
+            body["thinking"] = mapped_or_level(model, effort);
+        } else if off_not_null(model) {
+            body["thinking"] = off_or_none(model);
+        }
+    } else if compat.supports_reasoning_effort {
+        // OpenAI-style `reasoning_effort`; Off sends the map's `off` string.
+        match effort {
+            Some(effort) => body["reasoning_effort"] = mapped_or_level(model, effort),
+            None => {
+                if let Some(off @ Value::String(_)) = mapped_level(model, "off") {
+                    body["reasoning_effort"] = off.clone();
+                }
+            }
+        }
+    }
+    if let (Some(field), Some(budget)) = (budget_field, budget) {
+        body[field] = js_number(budget);
+    }
 }
 
 /// Compose the OpenAI SDK/pi-ai terminal error string for one non-2xx body.
@@ -1649,7 +1962,7 @@ fn format_openai_http_error(status: u16, body: &str) -> String {
     }
 }
 
-async fn bounded_error_body(response: reqwest::Response) -> String {
+pub(super) async fn bounded_error_body(response: reqwest::Response) -> String {
     const MAX_ERROR_BODY_BYTES: usize = 64 * 1024;
     let mut bytes = response.bytes_stream();
     let mut body = Vec::new();
@@ -1671,7 +1984,23 @@ async fn bounded_error_body(response: reqwest::Response) -> String {
     String::from_utf8_lossy(&body).into_owned()
 }
 
-fn finish_error_chunk(message: impl Into<String>, code: &str) -> StreamChunk {
+/// Words a failed connection so that it classifies as `TIMEOUT` or `TRANSPORT`.
+/// reqwest names only the stage that failed and keeps the reason in its sources.
+pub(super) fn transport_message(prefix: &str, error: reqwest::Error) -> String {
+    let kind = if error.is_timeout() {
+        "timed out"
+    } else {
+        "connection error"
+    };
+    let error = error.without_url();
+    let mut cause: &dyn std::error::Error = &error;
+    while let Some(source) = cause.source() {
+        cause = source;
+    }
+    format!("{prefix}: {kind}: {cause}")
+}
+
+pub(super) fn finish_error_chunk(message: impl Into<String>, code: &str) -> StreamChunk {
     StreamChunk::Finish {
         reason: FinishReason::Error {
             failure: LlmFailure::new(message, code),
@@ -1705,8 +2034,7 @@ impl NativeOpenAiPiAiRuntime {
     pub fn with_auth(auth: PiAiAuthResolver) -> Self {
         Self {
             client: reqwest::Client::new(),
-            user_agent: "deepseek-harness/0 (+https://github.com/deepseek-ai/deepseek-harness)"
-                .into(),
+            user_agent: dsh_llm_llm::units::u085a::harness_user_agent(),
             auth,
         }
     }
@@ -1716,8 +2044,7 @@ impl Default for NativeOpenAiPiAiRuntime {
     fn default() -> Self {
         Self {
             client: reqwest::Client::new(),
-            user_agent: "deepseek-harness/0 (+https://github.com/deepseek-ai/deepseek-harness)"
-                .into(),
+            user_agent: dsh_llm_llm::units::u085a::harness_user_agent(),
             auth: PiAiAuthResolver::new(
                 crate::units::u084a::auth::PiAiCredentialStore::new(None),
                 crate::units::u084a::auth::PiAiAuthContext::new(
@@ -1747,11 +2074,12 @@ impl PiAiRuntime for NativeOpenAiPiAiRuntime {
         context: PrefixBoundContext,
         mut stream_options: PiAiStreamOptions,
     ) -> Result<BoxStream<'static, StreamChunk>, LlmError> {
-        if model.api != "openai-completions" {
+        let anthropic = model.api == anthropic_messages::API;
+        if !anthropic && model.api != "openai-completions" || anthropic && model.provider == "github-copilot" {
             return Err(LlmError::new(
                 format!(
-                    "pi-ai protocol \"{}\" has no Rust streaming implementation in the OpenAI completions runtime",
-                    model.api
+                    "pi-ai protocol \"{}\" has no Rust streaming implementation for provider \"{}\"",
+                    model.api, model.provider
                 ),
                 "UNSUPPORTED_PROTOCOL",
             ));
@@ -1787,6 +2115,30 @@ impl PiAiRuntime for NativeOpenAiPiAiRuntime {
                 "INVALID_CONFIG",
             )
         })?;
+        if anthropic {
+            let sign_in = crate::units::u084b::login::is_claude_sign_in;
+            if stream_options.api_key.as_deref().is_some_and(sign_in)
+                || stream_options.headers.iter().flatten().any(|(_, value)| sign_in(value))
+            {
+                return Err(LlmError::new("Claude sign-in tokens are not supported here; use an API key", "UNSUPPORTED_PROTOCOL"));
+            }
+            if stream_options.api_key.is_none() && !anthropic_messages::has_own_auth(&stream_options) {
+                return Err(LlmError::new(format!("No API key for provider: {}", model.provider), "MISSING_CREDENTIAL"));
+            }
+            return anthropic_messages::stream_messages(
+                &self.client,
+                &self.user_agent,
+                &base_url,
+                &model,
+                &context,
+                stream_options,
+            );
+        }
+        stream_options.max_tokens = super::simple_options::resolve_max_tokens(
+            &model,
+            &context.context,
+            stream_options.max_tokens,
+        );
         if stream_options.api_key.is_none() && !has_authorization(stream_options.headers.as_ref()) {
             return Err(LlmError::new(
                 format!("No API key for provider: {}", model.provider),
@@ -1838,16 +2190,23 @@ impl PiAiRuntime for NativeOpenAiPiAiRuntime {
                         }
                         return;
                     }
-                    response = request.send() => response,
+                    response = send_model_request(request) => response,
                 }
             } else {
-                request.send().await
+                send_model_request(request).await
             };
             let response = match response {
                 Ok(response) => response,
                 Err(error) => {
                     let aborted = cancellation.as_ref().is_some_and(CancellationToken::is_cancelled);
-                    let message = if aborted { "Request was aborted".into() } else { format!("pi-ai request failed: {error}") };
+                    let message = if aborted {
+                        "Request was aborted".into()
+                    } else {
+                        match error {
+                            ModelSendError::Native(error) => transport_message("pi-ai request failed", error),
+                            ModelSendError::Bridged(message) => format!("pi-ai request failed: {message}"),
+                        }
+                    };
                     match assembler.finish_error(message, aborted) {
                         Ok(chunks) => for chunk in chunks { yield chunk; },
                         Err(error) => yield finish_error_chunk(error.failure.message, &error.failure.code),
@@ -2027,7 +2386,7 @@ impl PiAiRuntime for NativeOpenAiPiAiRuntime {
                     }
                     Err(error) => {
                         let aborted = cancellation.as_ref().is_some_and(CancellationToken::is_cancelled);
-                        let message = if aborted { "Request was aborted".into() } else { format!("pi-ai stream transport failed: {error}") };
+                        let message = if aborted { "Request was aborted".into() } else { transport_message("pi-ai stream transport failed", error) };
                         match assembler.finish_error(message, aborted) {
                             Ok(chunks) => for chunk in chunks { yield chunk; },
                             Err(inner) => yield finish_error_chunk(inner.failure.message, &inner.failure.code),
@@ -2197,6 +2556,30 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn dropped_and_refused_connections_are_transport_failures() {
+        use super::super::stream::classify_pi_ai_error;
+        use std::io::{Read, Write};
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            let _ = socket.read(&mut [0; 1024]);
+            socket
+                .write_all(b"HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n5\r\nhello\r\n")
+                .unwrap();
+        });
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let response = client.get(&url).send().await.unwrap();
+        server.join().unwrap();
+        let dropped = transport_message("stream", response.bytes().await.unwrap_err());
+        assert_eq!(classify_pi_ai_error(&dropped), "TRANSPORT", "{dropped}");
+
+        let refused = transport_message("request", client.get(&url).send().await.unwrap_err());
+        assert_eq!(classify_pi_ai_error(&refused), "TRANSPORT", "{refused}");
+    }
+
     #[test]
     fn midstream_error_preserves_usage_and_omits_block_end() {
         let mut assembler = OpenAiCompletionsAssembler::new(&model(), None, None, None);
@@ -2250,6 +2633,92 @@ mod tests {
             },
             digest: None,
         }
+    }
+
+    #[test]
+    fn tool_results_reach_the_model() {
+        let model = compat_model("nvidia", "m", json!({}));
+        let result = |id: &str, content: Vec<Value>| PiMessage::ToolResult {
+            tool_call_id: id.into(),
+            tool_name: "bash".into(),
+            content,
+            is_error: false,
+            timestamp: 0.0,
+        };
+        let context = request_context(
+            None,
+            Vec::new(),
+            vec![
+                result(
+                    "a",
+                    vec![
+                        json!({"type":"text","text":"one"}),
+                        json!({"type":"text","text":"two"}),
+                    ],
+                ),
+                result("b", Vec::new()),
+            ],
+        );
+        let body = openai_request_body(&model, &context, &PiAiStreamOptions::default());
+        assert_eq!(
+            body["messages"],
+            json!([
+                {"role":"tool","content":"one\ntwo","tool_call_id":"a"},
+                {"role":"tool","content":"(no tool output)","tool_call_id":"b"},
+            ])
+        );
+    }
+
+    #[test]
+    fn tool_result_images_follow_their_results() {
+        let image = |data: &str| json!({"type":"image","data":data,"mimeType":"image/png"});
+        let url = |data: &str| {
+            json!({"type":"image_url","image_url":{"url":format!("data:image/png;base64,{data}")}})
+        };
+        let result = |id: &str, content: Vec<Value>| PiMessage::ToolResult {
+            tool_call_id: id.into(),
+            tool_name: "read_image".into(),
+            content,
+            is_error: false,
+            timestamp: 0.0,
+        };
+        let context = request_context(
+            None,
+            Vec::new(),
+            vec![
+                result("a", vec![json!({"type":"text","text":"shot"}), image("AA")]),
+                result("b", vec![image("BB")]),
+                PiMessage::User {
+                    content: json!("Next"),
+                    timestamp: 0.0,
+                },
+                result("c", vec![image("CC")]),
+            ],
+        );
+        let messages = |compat: Value, vision: bool| {
+            let mut model = compat_model("cmdcode", "m", compat);
+            model.input = vec![dsh_llm_llm::units::u085a::ModelModality::Text];
+            if vision {
+                model.input.push(dsh_llm_llm::units::u085a::ModelModality::Image);
+            }
+            openai_request_body(&model, &context, &PiAiStreamOptions::default())["messages"].clone()
+        };
+        let a = json!({"role":"tool","content":"shot","tool_call_id":"a"});
+        let b = json!({"role":"tool","content":"(see attached image)","tool_call_id":"b"});
+        let c = json!({"role":"tool","content":"(see attached image)","tool_call_id":"c"});
+        let next = json!({"role":"user","content":"Next"});
+        let bridge = json!({"role":"assistant","content":"I have processed the tool results."});
+        let label = json!({"type":"text","text":"Attached image(s) from tool result:"});
+        let first = json!({"role":"user","content":[label, url("AA"), url("BB")]});
+        let last = json!({"role":"user","content":[label, url("CC")]});
+        assert_eq!(messages(json!({}), true), json!([a, b, first, next, c, last]));
+        assert_eq!(messages(json!({}), false), json!([a, b, next, c]));
+        let strict = json!({"requiresAssistantAfterToolResult": true});
+        assert_eq!(
+            messages(strict.clone(), true),
+            json!([a, b, bridge, first, next, c, bridge, last])
+        );
+        assert_eq!(messages(strict, false), json!([a, b, bridge, next, c]));
     }
 
     #[test]
@@ -2636,6 +3105,48 @@ mod tests {
         )));
     }
 
+    /// The cmdcode route the user actually runs (openai-completions with
+    /// `thinkingFormat: deepseek` and `supportsReasoningEffort`): every saved
+    /// effort level must reach the wire as pi-ai's deepseek branch builds it.
+    #[test]
+    fn cmdcode_deepseek_effort_levels_build_the_exact_request_fields() {
+        let mut model = compat_model(
+            "cmdcode",
+            "deepseek/deepseek-v4.1-flash",
+            json!({
+                "thinkingFormat": "deepseek",
+                "supportsReasoningEffort": true,
+            }),
+        );
+        model.base_url = Some("https://api.commandcode.ai/provider/v1".into());
+        model.reasoning = true;
+        model.extra.insert("thinkingLevelMap".into(), json!({"off":"none"}));
+        let context = request_context(
+            Some("sys"),
+            Vec::new(),
+            vec![PiMessage::User {
+                content: json!("hi"),
+                timestamp: 0.0,
+            }],
+        );
+
+        // Off: the switch alone disables thinking; no effort field is sent.
+        let off = openai_request_body(&model, &context, &PiAiStreamOptions::default());
+        assert_eq!(off["thinking"], json!({"type":"disabled"}));
+        assert!(off.get("reasoning_effort").is_none());
+
+        // Every other level keeps thinking on and carries its exact id.
+        for level in ["low", "medium", "high", "max"] {
+            let options = PiAiStreamOptions {
+                reasoning: Some(level.to_owned()),
+                ..PiAiStreamOptions::default()
+            };
+            let body = openai_request_body(&model, &context, &options);
+            assert_eq!(body["thinking"], json!({"type":"enabled"}), "{level}");
+            assert_eq!(body["reasoning_effort"], json!(level), "{level}");
+        }
+    }
+
     #[test]
     fn nvidia_deepseek_reasoning_wire_uses_oracle_thinking_switch() {
         let mut model = compat_model(
@@ -2667,6 +3178,75 @@ mod tests {
         let enabled = openai_request_body(&model, &context, &options);
         assert_eq!(enabled["thinking"], json!({"type":"enabled"}));
         assert!(enabled.get("reasoning_effort").is_none());
+
+        // A route that supports `reasoning_effort` carries the mapped level too,
+        // as pi-ai's deepseek branch does.
+        let mut model = compat_model(
+            "cmdcode",
+            "deepseek/deepseek-v4.1-flash",
+            json!({"thinkingFormat":"deepseek"}),
+        );
+        model.base_url = Some("https://api.commandcode.ai/provider/v1".into());
+        model.reasoning = true;
+        model.extra.insert("thinkingLevelMap".into(), json!({"off":"none","max":"max"}));
+        options.reasoning = Some("max".into());
+        let max = openai_request_body(&model, &context, &options);
+        assert_eq!(max["thinking"], json!({"type":"enabled"}));
+        assert_eq!(max["reasoning_effort"], json!("max"));
+    }
+
+    /// Request bodies captured from installed pi-ai 1.9.0 `streamSimple`
+    /// through its `onPayload` hook (messages reduced to their roles), one
+    /// scenario per thinking format, detection rule, budget field and
+    /// sampling table. Every scenario uses a reasoning model with
+    /// `contextWindow` 1e6 and `maxTokens` 32000 unless it names `maxTokens`.
+    #[test]
+    fn reasoning_bodies_match_installed_pi_ai() {
+        let scenarios: Vec<Value> =
+            serde_json::from_str(include_str!("reasoning_bodies.expected.json")).expect("expected bodies");
+        let context = request_context(Some("sys"), Vec::new(), vec![PiMessage::User {
+            content: json!("hi"),
+            timestamp: 0.0,
+        }]);
+        for scenario in &scenarios {
+            let name = scenario["name"].as_str().expect("name");
+            let mut model = model();
+            model.provider = scenario["provider"].as_str().unwrap_or("custom").into();
+            model.base_url = Some(
+                scenario["baseUrl"].as_str().unwrap_or("https://example.test/v1").into(),
+            );
+            model.reasoning = true;
+            model.context_window = Some(1_000_000.0);
+            model.max_tokens = Some(32000.0);
+            if let Some(compat) = scenario.get("compat") {
+                model.extra.insert("compat".into(), compat.clone());
+            }
+            if let Some(map) = scenario.get("map") {
+                model.extra.insert("thinkingLevelMap".into(), map.clone());
+            }
+            for (key, value) in scenario.get("extra").and_then(Value::as_object).into_iter().flatten() {
+                model.extra.insert(key.clone(), value.clone());
+            }
+            for case in scenario["cases"].as_array().expect("cases") {
+                let level = case["level"].as_str().expect("level");
+                let options = PiAiStreamOptions {
+                    reasoning: (level != "default").then(|| level.to_owned()),
+                    max_tokens: Some(scenario["maxTokens"].as_f64().unwrap_or(32000.0)),
+                    thinking_budgets: scenario.get("thinkingBudgets").cloned(),
+                    ..PiAiStreamOptions::default()
+                };
+                let mut body = openai_request_body(&model, &context, &options);
+                let messages = body.as_object_mut().expect("body").remove("messages");
+                let roles = messages
+                    .and_then(|messages| messages.as_array().cloned())
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|message| message["role"].clone())
+                    .collect::<Vec<_>>();
+                assert_eq!(body, case["body"], "{name} at {level}");
+                assert_eq!(Value::Array(roles), case["roles"], "{name} roles at {level}");
+            }
+        }
     }
 
     #[test]
@@ -2728,7 +3308,7 @@ mod tests {
                 .await
                 .unwrap();
             let _ = headers_tx.send(());
-            // A dropped connection ends as a close or as a reset.
+            // A close with unread data arrives as a reset.
             while socket.read(&mut buffer).await.is_ok_and(|read| read > 0) {}
             let _ = closed_tx.send(());
         });

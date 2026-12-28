@@ -275,24 +275,9 @@ impl DeepSeekOnboardingDialog {
         cx: &mut Context<Self>,
     ) -> Self {
         let key = cx.new(|cx| ApiKeyField::new(window, cx));
-        let subscription = cx.subscribe(&key, |view: &mut Self, input, event, cx| {
+        let subscription = cx.subscribe(&key, |view: &mut Self, _, event, cx| {
             match event {
-                FieldChange::Changed => {
-                    let empty = input.read(cx).value(cx).is_empty();
-                    let saved = view.target.as_ref().and_then(|target| target.saved.clone());
-                    if empty && let Some((preview, writable)) = saved {
-                        view.pending_removal = writable;
-                        if !writable {
-                            cx.defer(move |cx| {
-                                input.update(cx, |key, cx| {
-                                    key.set_saved_preview(Some((preview, false)), cx)
-                                })
-                            });
-                        }
-                    } else {
-                        view.pending_removal = false;
-                    }
-                }
+                FieldChange::Changed => view.pending_removal = false,
                 FieldChange::ClearSaved => view.pending_removal = true,
                 _ => return,
             }

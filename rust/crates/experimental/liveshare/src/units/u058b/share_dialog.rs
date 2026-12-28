@@ -74,6 +74,8 @@ pub struct ShareDialogController {
     pub relay: ShareRelayAddressController,
     pub owner_identity: ClientOwnerIdentityStatus,
     pub login: Option<OwnerLoginAttempt>,
+    login_link: Option<(String, String)>,
+    login_link_copied: bool,
     pub edit: ShareEditController,
     pub form: ShareCreateFormModel,
     pub create_capabilities: Vec<ViewerPluginPolicy>,
@@ -97,6 +99,8 @@ impl ShareDialogController {
             relay: ShareRelayAddressController::new(default_relay, locale),
             owner_identity: unknown_owner_identity(),
             login: None,
+            login_link: None,
+            login_link_copied: false,
             edit: ShareEditController::new(locale),
             form: ShareCreateFormModel::default(),
             create_capabilities: Vec::new(),
@@ -159,6 +163,23 @@ impl ShareDialogController {
                 renewed: false,
             },
         };
+    }
+
+    pub fn report_login(&mut self, relay: &str, phase: OwnerLoginPhase, failure: Option<OwnerLoginFailure>, link: Option<String>) {
+        if self.relay.effective_relay() != Some(relay) { return; }
+        self.login = Some(OwnerLoginAttempt { phase, failure });
+        self.login_link_copied = false;
+        self.login_link = link.filter(|_| phase == OwnerLoginPhase::Waiting).and_then(|link| {
+            let address = reqwest::Url::parse(&link).ok()?;
+            if !matches!(address.scheme(), "https" | "http") { return None; }
+            Some((self.relay.effective_relay()?.to_owned(), link))
+        });
+    }
+
+    pub fn manual_login(&self) -> Option<&str> {
+        let (relay, link) = self.login_link.as_ref()?;
+        (self.active_login()?.phase == OwnerLoginPhase::Waiting && self.relay.effective_relay()? == relay.as_str())
+            .then_some(link.as_str())
     }
 
     pub fn login_busy(&self) -> bool {
@@ -431,7 +452,15 @@ pub struct LiveshareShareDialogView {
     pub controller: ShareDialogController,
     pub has_manage: bool,
     pub creating: bool,
+    login_attempt: Option<(String, super::owner_login::OwnerLoginAttemptHandle)>,
+    login_generation: u64,
     _relay_focus_events: [gpui::Subscription; 1],
+}
+
+impl Drop for LiveshareShareDialogView {
+    fn drop(&mut self) {
+        if let Some((_, attempt)) = self.login_attempt.take() { attempt.cancel(); }
+    }
 }
 
 impl LiveshareShareDialogView {
@@ -463,8 +492,52 @@ impl LiveshareShareDialogView {
             ),
             has_manage: true,
             creating: false,
+            login_attempt: None,
+            login_generation: 0,
             _relay_focus_events: [relay_blur],
         }
+    }
+
+    /// The caller supplies the action's owner-only page and host ports. Deliver
+    /// reports on the GPUI thread, never from the HTTP task.
+    pub fn start_login(&mut self, host: std::sync::Arc<dyn super::owner_login::OwnerLoginHost>,
+        page: std::sync::Arc<dyn super::owner_login::OwnerLoginPage>, cx: &mut Context<Self>)
+        -> Option<()> {
+        use futures::StreamExt;
+        if self.controller.login_busy() || !self.controller.may_verify() { return None; }
+        // A GPUI caller must enter the Host runtime before initiating the transaction.
+        if tokio::runtime::Handle::try_current().is_err() {
+            self.controller.login = Some(OwnerLoginAttempt { phase: OwnerLoginPhase::Failed, failure: Some(OwnerLoginFailure::Unavailable) });
+            cx.notify();
+            return None;
+        }
+        let relay = self.controller.relay.effective_relay()?.to_owned();
+        if let Some((_, old)) = self.login_attempt.take() { old.cancel(); }
+        self.login_generation = self.login_generation.wrapping_add(1);
+        let generation = self.login_generation;
+        let bound_relay = relay.clone();
+        self.controller.report_login(&relay, OwnerLoginPhase::Opening, None, None);
+        let (sender, mut reports) = futures::channel::mpsc::unbounded();
+        cx.spawn(async move |this, cx| {
+            while let Some((phase, failure, link)) = reports.next().await {
+                let terminal = matches!(phase, OwnerLoginPhase::Failed | OwnerLoginPhase::Verified);
+                if this.update(cx, |view, cx| {
+                    if generation != view.login_generation || view.controller.relay.effective_relay() != Some(relay.as_str()) { return; }
+                    view.controller.report_login(&relay, phase, failure, link);
+                    if phase == OwnerLoginPhase::Verified { Self::emit_action(cx, LiveshareShareDialogAction::RefreshIdentity); }
+                    cx.notify();
+                }).is_err() || terminal { break; }
+            }
+        }).detach();
+        cx.notify();
+        let attempt = super::owner_login::begin_owner_login(super::owner_login::BeginOwnerLoginOptions {
+            host, page, now: None,
+            report: std::sync::Arc::new(move |phase, failure, link| {
+                let _ = sender.unbounded_send((phase, failure, link));
+            }),
+        });
+        self.login_attempt = Some((bound_relay, attempt));
+        Some(())
     }
 
     fn text(&self, key: &str) -> String {
@@ -1237,6 +1310,12 @@ fn humanize_plugin_name(value: &str) -> String {
 
 impl Render for LiveshareShareDialogView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.login_attempt.as_ref().is_some_and(|(bound, _)| self.controller.relay.effective_relay() != Some(bound.as_str())) {
+            self.login_generation = self.login_generation.wrapping_add(1);
+            if let Some((_, old)) = self.login_attempt.take() { old.cancel(); }
+            self.controller.login = None;
+            self.controller.login_link = None;
+        }
         self.controller.drain_edit_links();
         let p = cx.theme().palette;
         let entity = cx.entity();
@@ -1244,6 +1323,7 @@ impl Render for LiveshareShareDialogView {
         let manage_entity = entity.clone();
         let copy_entity = entity.clone();
         let login_entity = entity.clone();
+        let manual_entity = entity.clone();
         let refresh_entity = entity.clone();
         let cancel_entity = entity.clone();
         let create_entity = entity.clone();
@@ -1595,6 +1675,27 @@ impl Render for LiveshareShareDialogView {
                             .text_color(status_color)
                             .child(controller.status_line()),
                     )
+                    .when_some(controller.manual_login(), |body, link| {
+                        body.child(div().flex().flex_col().gap(px(4.0))
+                            .child(div().text_size(px(12.0)).child(self.text("dialog.identity.loginLink")))
+                            .child(div().flex().items_center().gap(px(8.0))
+                                .child(div().flex_1().min_w(px(0.0)).px(px(8.0)).h(px(28.0))
+                                    .border(px(0.5)).border_color(p.alias_border_l2).rounded(px(6.0))
+                                    .text_size(px(13.0)).overflow_hidden().text_ellipsis().whitespace_nowrap().child(link.to_owned()))
+                                .child(div().flex_none().h(px(28.0)).px(px(12.0)).rounded(px(8.0))
+                                    .border(px(0.5)).border_color(p.alias_border_l2).flex().items_center().text_size(px(13.0))
+                                    .cursor_pointer().on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                        let _ = manual_entity.update(cx, |view, cx| {
+                                            if let Some(link) = view.controller.manual_login() {
+                                                cx.write_to_clipboard(ClipboardItem::new_string(link.to_owned()));
+                                                view.controller.login_link_copied = true;
+                                                cx.notify();
+                                            }
+                                        });
+                                    })
+                                    .child(self.text(if controller.login_link_copied { "dialog.copied" } else { "dialog.copy" }))))
+                            .child(div().text_size(px(12.0)).text_color(p.alias_label_secondary).child(self.text("dialog.identity.loginManual"))))
+                    })
                     .when(!link_exists, |body| {
                         body.child(
                             div()
@@ -1775,6 +1876,24 @@ mod tests {
             ShareCloseDecision::WarnDiscard
         );
         assert_eq!(controller.request_close(false), ShareCloseDecision::Close);
+    }
+
+    #[test]
+    fn manual_login_is_bound_to_the_pending_relay_and_cleared_on_settlement() {
+        let mut controller = ShareDialogController::new("s", "title", "", Locale::En);
+        controller.relay.state = Some(crate::units::u058c::RelayState {
+            override_: None, effective: Some("https://relay.example".into()),
+        });
+        controller.report_login("https://relay.example", OwnerLoginPhase::Waiting, None, Some("file:///bad".into()));
+        assert_eq!(controller.manual_login(), None);
+        let url = "https://relay.example/fixture";
+        controller.report_login("https://relay.example", OwnerLoginPhase::Waiting, None, Some(url.into()));
+        assert_eq!(controller.manual_login(), Some(url));
+        controller.relay.edit_draft("https://other.example");
+        assert_eq!(controller.manual_login(), None);
+        controller.relay.edit_draft("https://relay.example");
+        controller.report_login("https://relay.example", OwnerLoginPhase::Verified, None, None);
+        assert_eq!(controller.manual_login(), None);
     }
 
     #[test]

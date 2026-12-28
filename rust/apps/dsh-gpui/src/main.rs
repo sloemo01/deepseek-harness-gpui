@@ -2,7 +2,6 @@
 
 mod launch;
 mod model_picker;
-mod models_settings;
 mod plugin_manager;
 mod qr;
 mod questions;
@@ -234,6 +233,7 @@ use dsh_client_ui_settings_general::units::u158b::{
     composition as settings_composition,
     views::{SettingsPanelFocus, render_settings_panel},
 };
+use dsh_client_ui_settings_models::section::{HostRpc, HostRpcFailure, NativeModelsSection};
 use dsh_client_ui_settings_models::units::u155b::{
     CredentialOnboardingHost, DeepSeekOnboardingDialog, ModelsCopy, ModelsReply,
     OfficialCredentialTarget, OnboardingComplete,
@@ -342,7 +342,7 @@ use dsh_client_ui_workspace::units::u165c::{
     BrowserSnapshot, WorkspaceBrowser, WorkspaceBrowserEvent,
 };
 use dsh_client_web::units::u143c::{BrowserActivationReport, activate_static_settings_manifest};
-use dsh_host::supervisor::{BackendController, ProcessBackend};
+use dsh_host::supervisor::BackendController;
 use dsh_prelude::anyhow;
 use dsh_ui_prelude::components::{
     icon_button, list_scroll_area, scroll_area, switch_visual, truncated,
@@ -370,7 +370,6 @@ use dsh_util_workspace_path::units::u076c::{FileAddress, file_address_for, parse
 use futures::future::{FutureExt, LocalBoxFuture};
 use futures::{SinkExt, StreamExt};
 use model_picker::{ModelPicker, ModelPickerEvent};
-use models_settings::NativeModelsSection;
 use resilience::ResidencyLimits;
 use serde_json::{Value, json};
 use settings_integrations::{
@@ -1439,7 +1438,7 @@ fn composer_image_media_type(path: &std::path::Path) -> Option<UploadImageMediaT
 /// Upload through the migrated file-upload client and its Reqwest transport,
 /// authenticating the native client with the supervised Host's loopback cookie.
 async fn upload_composer_path(
-    backend: Arc<BackendController<ProcessBackend>>,
+    backend: Arc<BackendController<launch::DesktopBackend>>,
     session_id: String,
     path: std::path::PathBuf,
     name: String,
@@ -2530,7 +2529,7 @@ fn file_workspace_target_with_hint(
 
 #[derive(Clone)]
 pub(crate) struct HostBridge {
-    pub(crate) backend: Option<Arc<BackendController<ProcessBackend>>>,
+    pub(crate) backend: Option<Arc<BackendController<launch::DesktopBackend>>>,
     pub(crate) backend_error: Option<String>,
     pub(crate) runtime: tokio::runtime::Handle,
     http: reqwest::Client,
@@ -3601,21 +3600,14 @@ fn start_host_event_listener(
 }
 
 async fn host_origin(
-    backend: &Arc<BackendController<ProcessBackend>>,
+    backend: &Arc<BackendController<launch::DesktopBackend>>,
 ) -> Result<String, HostRpcError> {
-    let (_, process_backend) = backend
+    let (_, host) = backend
         .host()
         .ok_or_else(|| HostRpcError::transport("desktop backend is not ready"))?;
-    let process = process_backend
-        .process()
-        .ok_or_else(|| HostRpcError::transport("desktop host process is not ready"))?;
-    let mut ready_receiver = process.ready_receiver();
-    let ready = ready_receiver
-        .wait_for(Option::is_some)
+    let ready = host
+        .ready()
         .await
-        .map_err(|_| HostRpcError::transport("desktop host readiness channel closed"))?
-        .clone()
-        .expect("ready receiver settled")
         .map_err(|error| HostRpcError::transport(error.to_string()))?;
     let url = reqwest::Url::parse(&ready.url)
         .map_err(|error| HostRpcError::transport(format!("invalid Host URL: {error}")))?;
@@ -3632,22 +3624,12 @@ const BOOT_PROBE_BUDGET: usize = 1024 * 1024;
 /// the read Host publishes no release identity.
 async fn host_boot_release(
     http: &reqwest::Client,
-    backend: &Arc<BackendController<ProcessBackend>>,
+    backend: &Arc<BackendController<launch::DesktopBackend>>,
 ) -> Result<Option<WebBootRelease>, String> {
-    let (_, process_backend) = backend
+    let (_, host) = backend
         .host()
         .ok_or_else(|| "desktop backend is not ready".to_owned())?;
-    let process = process_backend
-        .process()
-        .ok_or_else(|| "desktop host process is not ready".to_owned())?;
-    let mut ready_receiver = process.ready_receiver();
-    let ready = ready_receiver
-        .wait_for(Option::is_some)
-        .await
-        .map_err(|_| "desktop host readiness channel closed".to_owned())?
-        .clone()
-        .expect("ready receiver settled")
-        .map_err(|error| error.to_string())?;
+    let ready = host.ready().await.map_err(|error| error.to_string())?;
     let url = format!("{}/", ready.url.trim_end_matches('/'));
     let response = http
         .get(url)
@@ -3672,7 +3654,7 @@ async fn host_boot_release(
 
 async fn host_rpc(
     http: &reqwest::Client,
-    backend: &Arc<BackendController<ProcessBackend>>,
+    backend: &Arc<BackendController<launch::DesktopBackend>>,
     method: &str,
     args: Vec<Value>,
 ) -> Result<Value, String> {
@@ -3685,7 +3667,7 @@ async fn host_rpc(
 /// Positional arrays are retained only for legacy non-settings compatibility callers.
 async fn host_rpc_named(
     http: &reqwest::Client,
-    backend: &Arc<BackendController<ProcessBackend>>,
+    backend: &Arc<BackendController<launch::DesktopBackend>>,
     method: &str,
     args: Value,
 ) -> Result<Value, String> {
@@ -3695,7 +3677,7 @@ async fn host_rpc_named(
 }
 
 async fn host_ready_metadata(
-    backend: &Arc<BackendController<ProcessBackend>>,
+    backend: &Arc<BackendController<launch::DesktopBackend>>,
 ) -> Result<(String, String), HostRpcError> {
     // Startup races the supervised Host child: the shell issues its first
     // reads before the backend reaches Ready, and an instant failure here was
@@ -3713,16 +3695,9 @@ async fn host_ready_metadata(
         }
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     };
-    let process = process_backend
-        .process()
-        .ok_or_else(|| HostRpcError::transport("desktop host process is not ready"))?;
-    let mut ready_receiver = process.ready_receiver();
-    let ready = ready_receiver
-        .wait_for(Option::is_some)
+    let ready = process_backend
+        .ready()
         .await
-        .map_err(|_| HostRpcError::transport("desktop host readiness channel closed"))?
-        .clone()
-        .expect("ready receiver settled")
         .map_err(|error| HostRpcError::transport(error.to_string()))?;
     Ok((ready.url, ready.authentication_cookie))
 }
@@ -3789,7 +3764,7 @@ fn positional_rpc_args(method: &str, args: Vec<Value>) -> Result<Value, HostRpcE
 
 pub(crate) async fn host_rpc_typed(
     http: &reqwest::Client,
-    backend: &Arc<BackendController<ProcessBackend>>,
+    backend: &Arc<BackendController<launch::DesktopBackend>>,
     method: &str,
     args: Vec<Value>,
 ) -> Result<Value, HostRpcError> {
@@ -3800,7 +3775,7 @@ pub(crate) async fn host_rpc_typed(
 /// Generated Typert unary call with its exact named-argument object.
 pub(crate) async fn host_rpc_named_typed(
     http: &reqwest::Client,
-    backend: &Arc<BackendController<ProcessBackend>>,
+    backend: &Arc<BackendController<launch::DesktopBackend>>,
     method: &str,
     args: Value,
 ) -> Result<Value, HostRpcError> {
@@ -3809,7 +3784,7 @@ pub(crate) async fn host_rpc_named_typed(
 
 async fn host_rpc_args_typed(
     http: &reqwest::Client,
-    backend: &Arc<BackendController<ProcessBackend>>,
+    backend: &Arc<BackendController<launch::DesktopBackend>>,
     method: &str,
     args: Value,
 ) -> Result<Value, HostRpcError> {
@@ -5188,6 +5163,11 @@ impl HarnessShell {
                     this.handle_command_menu_key(key, cx);
                 }
                 InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
+                // The native shell sets no prompt suggestion, so Tab never offers one.
+                InputBarEvent::AcceptSuggestion(_)
+                | InputBarEvent::Voice
+                | InputBarEvent::PointerEntered
+                | InputBarEvent::CancelActivity => {}
             },
         );
 
@@ -5708,7 +5688,18 @@ impl HarnessShell {
         let settings_sections = SettingsSectionRegistry::new();
         let settings_section_registrations = register_product_settings_sections(&settings_sections);
 
-        let models_section = cx.new(|cx| NativeModelsSection::new(host_bridge.clone(), window, cx));
+        let models_bridge = host_bridge.clone();
+        let models_rpc: HostRpc = Rc::new(move |method, args| {
+            let call = models_bridge.rpc_local_object(method, args);
+            async move {
+                call.await.map_err(|error| HostRpcFailure {
+                    code: error.code,
+                    message: error.message,
+                })
+            }
+            .boxed_local()
+        });
+        let models_section = cx.new(|cx| NativeModelsSection::new(models_rpc, window, cx));
         let browser_settings_report = activate_static_settings_manifest();
         let manual_workspace = WorkspaceBackend::current();
         let (workspace, workspace_error) = match &manual_workspace {
@@ -5805,7 +5796,7 @@ impl HarnessShell {
                 this.pending_trajectory_inspect_call_id = None;
                 this.trajectory_table.update(cx, |table, cx| {
                     let mut snapshot = table.snapshot().clone();
-                    snapshot.inspect_call_id = None;
+                    snapshot.inspect_target = None;
                     table.update_snapshot(snapshot, cx);
                 });
                 cx.notify();
@@ -8497,9 +8488,11 @@ impl HarnessShell {
             | AccountCommand::OpenPlatform { .. }
             | AccountCommand::PlatformBounds { .. }
             | AccountCommand::ClosePlatform { .. }
+            | AccountCommand::OpenInBrowser
             | AccountCommand::HoldQuota
             | AccountCommand::ReleaseQuota
             | AccountCommand::DismissQuota
+            | AccountCommand::UseOnPhone
             | AccountCommand::Track { .. } => {}
             AccountCommand::CompleteModelOnboarding => {
                 self.persist_setting("ui-settings-account", "modelOnboarding", json!(false));
@@ -8992,7 +8985,7 @@ impl HarnessShell {
             "models" => {
                 self.ensure_models_loaded(cx);
                 self.models_section
-                    .update(cx, |section, cx| section.ensure_loaded(cx));
+                    .update(cx, |section, cx| section.refresh_if_loaded(cx));
             }
             "agent-presets" if self.agent_presets.is_none() => self.host_bridge.spawn_rpc_named(
                 "agentPresets/list",
@@ -9763,7 +9756,7 @@ impl HarnessShell {
         self.sync_live_trajectory(cx);
         self.trajectory_table.update(cx, |table, cx| {
             let mut snapshot = table.snapshot().clone();
-            snapshot.inspect_call_id = self.pending_trajectory_inspect_call_id.clone();
+            snapshot.inspect_target = self.pending_trajectory_inspect_call_id.as_deref().map(Into::into);
             table.update_snapshot(snapshot, cx);
         });
         cx.notify();
@@ -9778,7 +9771,7 @@ impl HarnessShell {
             table.update_snapshot(
                 TrajectoryTableSnapshot {
                     turns,
-                    inspect_call_id: self.pending_trajectory_inspect_call_id.clone(),
+                    inspect_target: self.pending_trajectory_inspect_call_id.as_deref().map(Into::into),
                     string_wrapping_default: true,
                     ..TrajectoryTableSnapshot::default()
                 },
@@ -13345,7 +13338,7 @@ impl HarnessShell {
         name: String,
         media: Option<UploadImageMediaType>,
         session_id: String,
-        backend: Arc<BackendController<ProcessBackend>>,
+        backend: Arc<BackendController<launch::DesktopBackend>>,
     ) {
         let events = self.host_events.clone();
         let progress_id = id.clone();
@@ -14179,9 +14172,7 @@ impl HarnessShell {
     fn sync_browser_host(&mut self) {
         let host = self.host_bridge.backend.as_ref().and_then(|backend| {
             let (_, host) = backend.host()?;
-            let ready = host.process()?.ready_receiver();
-            let ready = ready.borrow();
-            reqwest::Url::parse(&ready.as_ref()?.as_ref().ok()?.url).ok()
+            reqwest::Url::parse(&host.ready_now()?.url).ok()
         });
         if host != self.browser_host {
             self.browser_views.clear();
@@ -19249,6 +19240,7 @@ impl HarnessShell {
             pending_human_input,
             history_open: open_state == Some(api::OpenState::Open),
             submission_pending: pending_submissions,
+            reduced_motion: false,
             subagent: subagent.is_some(),
             continuable_subagent,
             plan_active,
@@ -19258,7 +19250,6 @@ impl HarnessShell {
             busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
             workspace_trigger_available: true,
             workspace_picker_open: self.workspace_picker_open,
-            reduced_motion: false,
             prompt_denied: false,
             cancel_denied: false,
             upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
@@ -19266,14 +19257,19 @@ impl HarnessShell {
             uploads_pending: composer_uploads_pending,
             uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
             notice: None,
-            toast: None,
             owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+            suggestion: None,
+            suggestion_hint: Default::default(),
             session_present,
             column_width: column,
             user_width: None,
             activity_expanded: false,
+            text_max_height: None,
+            text_scroll_min_height: 0.0,
+            text_input_min_height: 0.0,
             context_pressure: projections.context_pressure,
             context_breakdown: projections.context_breakdown,
+            ..Default::default()
         };
         let permission_current = self.permission_session_current(cx);
         self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
@@ -19422,7 +19418,17 @@ impl HarnessShell {
 
     fn main_panel(&self, panel_id: &str, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         match panel_id {
-            "plugins" => Some(self.plugin_manager_surface.clone().into_any_element()),
+            "plugins" => Some(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .overflow_hidden()
+                    .bg(cx.theme().palette.alias_bg_base)
+                    .child(self.plugin_manager_surface.clone())
+                    .into_any_element(),
+            ),
             "schedules" => {
                 let locale = cx.global::<Catalog>().locale();
                 let copy = TaskManagerCopy::new(locale);
@@ -21074,6 +21080,7 @@ impl Render for HarnessShell {
             .flex()
             .size_full()
             .bg(background)
+            .font_family(theme.typography.text_family.clone())
             .key_context("HarnessShell")
             .on_action(cx.listener(Self::toggle_sidebar))
             .on_action(cx.listener(Self::new_session))
@@ -21425,6 +21432,7 @@ impl Render for HarnessShell {
             .account_ui
             .update(cx, |ui, cx| ui.render_shell_overlay(window, cx));
         root.child(account_overlay)
+            .child(dsh_ui_prelude::hint::overlay())
     }
 }
 
@@ -21729,6 +21737,7 @@ fn main() {
     // runtime's worker threads, never on the main thread itself.
     let _runtime_context = host_bridge.runtime.enter();
     let runtime_slot: Rc<RefCell<Option<Entity<ChatRuntime>>>> = Rc::new(RefCell::new(None));
+    gpui_platform::install();
     let application = Application::new().with_assets(DshAssets::new());
     {
         let launch = launch.clone();
@@ -21827,8 +21836,7 @@ fn main() {
                                 handle.spawn(async move {
                                     let result = async {
                                         let (_, host) = backend.host().ok_or("backend host unavailable")?;
-                                        let process = host.process().ok_or("backend process unavailable")?;
-                                        let ready = process.ready().await.map_err(|e| e.to_string())?;
+                                        let ready = host.ready().await.map_err(|e| e.to_string())?;
                                         let client = remote::HostUnaryClient::new(
                                             ready.url,
                                             ready.authentication_cookie,

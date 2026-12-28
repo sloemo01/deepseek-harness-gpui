@@ -39,6 +39,22 @@ pub trait AgentRuntime: Send + Sync {
     fn inbox_contains_user_question_reply(&self, call_id: &ToolCallId) -> bool;
     /// Steer a user message into the running turn. Failure must occur before admission.
     fn steer(&self, message: UserMessage) -> Result<(), crate::units::u006c::error::ErrorFacts>;
+
+    /// The concrete live object, for allocation-identity comparison.
+    fn as_any(&self) -> &dyn std::any::Any;
+}
+
+/// Live-agent authority the service reads an `AgentRuntime` from.
+///
+/// The TypeScript service resolves `ctx.agents.get(id)` on every call and
+/// compares object identity, so a replaced agent makes the caller stale. Both
+/// the in-process registry below and a host registry bridged by a composition
+/// implement this one lookup.
+pub trait AgentResolver: Send + Sync {
+    /// The exact live object for one id, if any.
+    fn get(&self, id: &AgentId) -> Option<Arc<dyn AgentRuntime>>;
+    /// Whether `agent` is that exact live object.
+    fn is_exact_live(&self, agent: &Arc<dyn AgentRuntime>) -> bool;
 }
 
 /// Native object-identity registry facade for live agents.
@@ -49,6 +65,16 @@ pub trait AgentRuntime: Send + Sync {
 #[derive(Default)]
 pub struct LiveAgentRegistry {
     agents: RwLock<HashMap<AgentId, Arc<dyn AgentRuntime>>>,
+}
+
+impl AgentResolver for LiveAgentRegistry {
+    fn get(&self, id: &AgentId) -> Option<Arc<dyn AgentRuntime>> {
+        LiveAgentRegistry::get(self, id)
+    }
+
+    fn is_exact_live(&self, agent: &Arc<dyn AgentRuntime>) -> bool {
+        LiveAgentRegistry::is_exact_live(self, agent)
+    }
 }
 
 impl LiveAgentRegistry {
@@ -158,6 +184,8 @@ pub struct AskUserQuestionRequest {
     pub signal: Option<AbortSignal>,
     /// Tool call the Client card is keyed by, plus timedness.
     pub wait: Option<AskUserQuestionWait>,
+    /// Host-owned blocking deadline. Observing it does not claim a foreground wait.
+    pub timeout: Option<super::types::QuestionTimeout>,
 }
 
 impl AskUserQuestionRequest {
@@ -168,6 +196,7 @@ impl AskUserQuestionRequest {
             agent: None,
             signal: None,
             wait: None,
+            timeout: None,
         }
     }
 }

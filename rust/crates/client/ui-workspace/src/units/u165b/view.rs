@@ -11,8 +11,8 @@ use std::time::Duration;
 
 use dsh_ui_prelude::components::truncated;
 use dsh_ui_prelude::gpui::{
-    self, Animation, AnimationExt, AnyElement, App, Div, SharedString, Stateful, Transformation,
-    Visibility, Window, div, prelude::*, px, radians, svg,
+    self, AnyElement, App, Div, SharedString, Stateful, Transformation, Visibility, Window, div,
+    live, prelude::*, px, radians, svg,
 };
 use dsh_ui_prelude::icons::{IconWeight, icon_asset_path};
 use dsh_ui_prelude::{ActiveTheme, FocusRing, icon, metrics::radius};
@@ -137,18 +137,15 @@ fn slot() -> Div {
 fn state_dot(state: StateDotState, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
     if state == StateDotState::Ongoing {
-        return svg()
-            .path(icon_asset_path("loading-outline", IconWeight::Regular))
-            .size(px(14.0))
-            .text_color(p.alias_label_tertiary)
-            .with_animation(
-                "workspace-row-state-running",
-                Animation::new(Duration::from_millis(1500)).repeat(),
-                |glyph, progress| {
-                    glyph.with_transformation(Transformation::rotate(radians(progress * 360.0)))
-                },
-            )
-            .into_any_element();
+        let color = p.alias_label_tertiary;
+        return live("workspace-row-state-running", Duration::from_millis(1500), move |turn| {
+            svg()
+                .path(icon_asset_path("loading-outline", IconWeight::Regular))
+                .size(px(14.0))
+                .text_color(color)
+                .with_transformation(Transformation::rotate(radians(turn * std::f32::consts::TAU)))
+        })
+        .into_any_element();
     }
     let color = match state {
         StateDotState::Done => p.alias_state_success_primary,

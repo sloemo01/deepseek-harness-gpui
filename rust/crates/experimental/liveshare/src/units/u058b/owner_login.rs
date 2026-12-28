@@ -100,6 +100,8 @@ pub trait OwnerLoginPage: Send + Sync {
 #[async_trait]
 pub trait OwnerLoginHost: Send + Sync {
     async fn start(&self) -> OwnerLoginResult<OwnerLoginTicket>;
+    /// None means the host has not settled the transaction yet.
+    async fn status(&self, state: &str) -> Option<OwnerLoginResult<OwnerIdentityStatus>>;
     async fn redeem(&self, code: &str, state: &str) -> OwnerLoginResult<OwnerIdentityStatus>;
     async fn cancel(&self, state: &str);
 }
@@ -197,6 +199,7 @@ pub struct HttpOwnerLoginHost {
     relay: String,
     client: reqwest::Client,
     start_url: Option<String>,
+    status_url: Option<String>,
     redeem_url: Option<String>,
     cancel_url: Option<String>,
 }
@@ -207,11 +210,40 @@ impl HttpOwnerLoginHost {
         let route = |path| origin.as_ref().and_then(|url| route_url(url, path));
         Self {
             relay: relay.into(),
-            client: reqwest::Client::new(),
+            // Never forward transaction bodies to a redirected origin.
+            client: reqwest::Client::builder().redirect(reqwest::redirect::Policy::none())
+                .timeout(std::time::Duration::from_secs(15)).build().expect("owner login client"),
             start_url: route(OWNER_ROUTES.owner_login_start),
+            status_url: route(OWNER_ROUTES.owner_login_status),
             redeem_url: route(OWNER_ROUTES.owner_login_redeem),
             cancel_url: route(OWNER_ROUTES.owner_login_cancel),
         }
+    }
+
+    fn verified_identity(&self, value: &Value) -> OwnerLoginResult<OwnerIdentityStatus> {
+        let stated_relay = value.as_object().and_then(|body| read_text(body, "relay"));
+        let Some(stated_relay) = stated_relay else {
+            return OwnerLoginResult::Err(OwnerLoginFailure::Failed);
+        };
+        if stated_relay != self.relay {
+            return OwnerLoginResult::Err(OwnerLoginFailure::Mismatch);
+        }
+        let status = read_owner_identity(Some(value), &self.relay);
+        if status.state != crate::units::u049a::ClientOwnerIdentityState::Verified {
+            return OwnerLoginResult::Err(OwnerLoginFailure::Failed);
+        }
+        // Convert the browser-safe client projection back into the wire vocabulary used by the
+        // native facade.  All fields are copied verbatim; credentials never appear in either type.
+        OwnerLoginResult::Ok(OwnerIdentityStatus {
+            state: crate::units::u049d::OwnerIdentityState::Verified,
+            relay: status.relay,
+            display_name: status.display_name,
+            subject_id: status.subject_id,
+            avatar_url: status.avatar_url,
+            expires_at: status.expires_at,
+            renewed: status.renewed.then_some(true),
+            claim: None,
+        })
     }
 
     async fn post(&self, url: Option<&str>, body: Option<&Value>) -> Option<(u16, Value)> {
@@ -234,7 +266,7 @@ impl HttpOwnerLoginHost {
 #[async_trait]
 impl OwnerLoginHost for HttpOwnerLoginHost {
     async fn start(&self) -> OwnerLoginResult<OwnerLoginTicket> {
-        let Some((status, value)) = self.post(self.start_url.as_deref(), None).await else {
+        let Some((status, value)) = self.post(self.start_url.as_deref(), Some(&serde_json::json!({}))).await else {
             return OwnerLoginResult::Err(OwnerLoginFailure::Unavailable);
         };
         let Some(body) = value.as_object() else {
@@ -247,10 +279,11 @@ impl OwnerLoginHost for HttpOwnerLoginHost {
         }
         let authorize_url = read_login_url(read_text(body, "authorizeUrl"));
         let state = read_text(body, "state").map(str::to_owned);
-        let message_origin = read_text(body, "messageOrigin").map(str::to_owned);
+        // rc.4 settles on the host and has no opener. Retain the message-bound path
+        // only for older hosts that explicitly provided their Relay origin.
+        let message_origin = read_text(body, "messageOrigin").unwrap_or_default().to_owned();
         let expires_at = read_text(body, "expiresAt").map(str::to_owned);
-        let (Some(authorize_url), Some(state), Some(message_origin)) =
-            (authorize_url, state, message_origin)
+        let (Some(authorize_url), Some(state)) = (authorize_url, state)
         else {
             return OwnerLoginResult::Err(OwnerLoginFailure::Unavailable);
         };
@@ -265,6 +298,16 @@ impl OwnerLoginHost for HttpOwnerLoginHost {
         })
     }
 
+    async fn status(&self, state: &str) -> Option<OwnerLoginResult<OwnerIdentityStatus>> {
+        let body = serde_json::json!({"state":state});
+        let (status, answer) = self.post(self.status_url.as_deref(), Some(&body)).await?;
+        if status == 200 && answer["status"] == "pending" { return None; }
+        if status != 200 || answer["status"] != "verified" {
+            return Some(OwnerLoginResult::Err(read_owner_login_failure(&answer).unwrap_or(OwnerLoginFailure::Failed)));
+        }
+        Some(self.verified_identity(&answer["identity"]))
+    }
+
     async fn redeem(&self, code: &str, state: &str) -> OwnerLoginResult<OwnerIdentityStatus> {
         let body = serde_json::json!({ "code": code, "state": state });
         let Some((status, value)) = self.post(self.redeem_url.as_deref(), Some(&body)).await else {
@@ -275,29 +318,7 @@ impl OwnerLoginHost for HttpOwnerLoginHost {
                 read_owner_login_failure(&value).unwrap_or(OwnerLoginFailure::Failed),
             );
         }
-        let stated_relay = value.as_object().and_then(|body| read_text(body, "relay"));
-        let Some(stated_relay) = stated_relay else {
-            return OwnerLoginResult::Err(OwnerLoginFailure::Failed);
-        };
-        if stated_relay != self.relay {
-            return OwnerLoginResult::Err(OwnerLoginFailure::Mismatch);
-        }
-        let status = read_owner_identity(Some(&value), &self.relay);
-        if status.state != crate::units::u049a::ClientOwnerIdentityState::Verified {
-            return OwnerLoginResult::Err(OwnerLoginFailure::Failed);
-        }
-        // Convert the browser-safe client projection back into the wire vocabulary used by the
-        // native facade.  All fields are copied verbatim; credentials never appear in either type.
-        OwnerLoginResult::Ok(OwnerIdentityStatus {
-            state: crate::units::u049d::OwnerIdentityState::Verified,
-            relay: status.relay,
-            display_name: status.display_name,
-            subject_id: status.subject_id,
-            avatar_url: status.avatar_url,
-            expires_at: status.expires_at,
-            renewed: status.renewed.then_some(true),
-            claim: None,
-        })
+        self.verified_identity(&value)
     }
 
     async fn cancel(&self, state: &str) {
@@ -330,10 +351,9 @@ pub struct OwnerLoginAttemptMachine {
 }
 
 impl OwnerLoginAttemptMachine {
-    /// Reserve the popup inside the invoking gesture.  `popup_reserved=false` is the named
-    /// blocked failure before any transaction exists.
-    pub fn new(popup_reserved: bool) -> (Self, Vec<OwnerLoginEffect>) {
-        let mut machine = Self {
+    /// A blocked popup need not prevent a manual login with a host-settled ticket.
+    pub fn new(_popup_reserved: bool) -> (Self, Vec<OwnerLoginEffect>) {
+        let machine = Self {
             phase: OwnerLoginPhase::Opening,
             failure: None,
             ticket: None,
@@ -341,12 +361,12 @@ impl OwnerLoginAttemptMachine {
             waiting: false,
             deadline_ms: None,
         };
-        if popup_reserved {
-            (machine, Vec::new())
-        } else {
-            machine.finish(OwnerLoginPhase::Failed, Some(OwnerLoginFailure::Blocked));
-            (machine, Vec::new())
-        }
+        (machine, Vec::new())
+    }
+
+    pub fn manual_link(&self) -> Option<&str> {
+        self.ticket.as_ref().filter(|ticket| self.waiting && ticket.message_origin.is_empty())
+            .map(|ticket| ticket.authorize_url.as_str())
     }
 
     fn finish(&mut self, phase: OwnerLoginPhase, failure: Option<OwnerLoginFailure>) -> bool {
@@ -369,7 +389,7 @@ impl OwnerLoginAttemptMachine {
     ) -> Vec<OwnerLoginEffect> {
         match started {
             OwnerLoginResult::Err(reason) => {
-                let mut effects = vec![OwnerLoginEffect::ClosePopup];
+                let effects = vec![OwnerLoginEffect::ClosePopup];
                 self.finish(OwnerLoginPhase::Failed, Some(reason));
                 effects
             }
@@ -378,7 +398,7 @@ impl OwnerLoginAttemptMachine {
                     state: ticket.state,
                 }]
             }
-            OwnerLoginResult::Ok(ticket) if popup_closed => {
+            OwnerLoginResult::Ok(ticket) if popup_closed && !ticket.message_origin.is_empty() => {
                 self.finish(OwnerLoginPhase::Failed, Some(OwnerLoginFailure::Cancelled));
                 vec![OwnerLoginEffect::DropTransaction {
                     state: ticket.state,
@@ -401,8 +421,25 @@ impl OwnerLoginAttemptMachine {
         }
     }
 
-    /// A window that cannot be navigated is a dead end like a refused popup.
+    // The Host defaults to five minutes. A missing or malformed deadline must
+    // not leave polling alive forever, nor can a remote extend this limit.
+    fn bound_deadline(&mut self, now: i64) {
+        let limit = now.saturating_add(5 * 60 * 1000);
+        self.deadline_ms = Some(self.deadline_ms.unwrap_or(limit).min(limit));
+    }
+
+    fn settle_status(&mut self, now: i64, result: OwnerLoginResult<OwnerIdentityStatus>) -> Option<bool> {
+        if !self.waiting { return None; }
+        if self.deadline_ms.is_some_and(|deadline| now >= deadline) {
+            self.finish(OwnerLoginPhase::Failed, Some(OwnerLoginFailure::Expired));
+            return Some(true);
+        }
+        Some(self.redeem_finished(result) == OwnerLoginPhase::Failed)
+    }
+
+    /// A failed navigation does not invalidate the manual link.
     pub fn navigation_failed(&mut self) -> Vec<OwnerLoginEffect> {
+        if self.manual_link().is_some() { return vec![OwnerLoginEffect::ClosePopup]; }
         let mut effects = Vec::new();
         if let Some(ticket) = &self.ticket {
             effects.push(OwnerLoginEffect::DropTransaction {
@@ -420,7 +457,7 @@ impl OwnerLoginAttemptMachine {
         event: &OwnerLoginMessageEvent,
         popup_source: usize,
     ) -> Vec<OwnerLoginEffect> {
-        if self.done || !self.waiting {
+        if self.done || !self.waiting || self.manual_link().is_some() {
             return Vec::new();
         }
         let Some(ticket) = self.ticket.clone() else {
@@ -477,7 +514,7 @@ impl OwnerLoginAttemptMachine {
             return Vec::new();
         }
         let expired = self.deadline_ms.is_some_and(|deadline| now_ms >= deadline);
-        if !expired && !popup_closed {
+        if !expired && (!popup_closed || self.manual_link().is_some()) {
             return Vec::new();
         }
         let failure = if expired {
@@ -523,25 +560,27 @@ impl OwnerLoginAttemptMachine {
 pub struct BeginOwnerLoginOptions {
     pub host: Arc<dyn OwnerLoginHost>,
     pub page: Arc<dyn OwnerLoginPage>,
-    pub report: Arc<dyn Fn(OwnerLoginPhase, Option<OwnerLoginFailure>) + Send + Sync>,
+    pub report: Arc<dyn Fn(OwnerLoginPhase, Option<OwnerLoginFailure>, Option<String>) + Send + Sync>,
     pub now: Option<Arc<dyn Fn() -> i64 + Send + Sync>>,
 }
 
 struct OwnerLoginShared {
     host: Arc<dyn OwnerLoginHost>,
     page: Arc<dyn OwnerLoginPage>,
-    popup: Arc<dyn OwnerLoginPopup>,
+    popup: Option<Arc<dyn OwnerLoginPopup>>,
+    asking: std::sync::atomic::AtomicBool,
+    runtime: tokio::runtime::Handle,
     machine: Arc<Mutex<OwnerLoginAttemptMachine>>,
-    report: Arc<dyn Fn(OwnerLoginPhase, Option<OwnerLoginFailure>) + Send + Sync>,
+    report: Arc<dyn Fn(OwnerLoginPhase, Option<OwnerLoginFailure>, Option<String>) + Send + Sync>,
     now: Arc<dyn Fn() -> i64 + Send + Sync>,
     registrations: Mutex<(Option<usize>, Option<usize>)>,
     reported: Mutex<Option<(OwnerLoginPhase, Option<OwnerLoginFailure>)>>,
 }
 
 fn report_machine(shared: &OwnerLoginShared) {
-    let (phase, failure) = {
+    let (phase, failure, link) = {
         let machine = shared.machine.lock().expect("owner login machine");
-        (machine.phase, machine.failure)
+        (machine.phase, machine.failure, machine.manual_link().map(str::to_owned))
     };
     let mut reported = shared.reported.lock().expect("owner login reports");
     if reported.as_ref() == Some(&(phase, failure)) {
@@ -549,7 +588,7 @@ fn report_machine(shared: &OwnerLoginShared) {
     }
     *reported = Some((phase, failure));
     drop(reported);
-    (shared.report)(phase, failure);
+    (shared.report)(phase, failure, link);
 }
 
 fn stop_waiting(shared: &OwnerLoginShared) {
@@ -572,9 +611,19 @@ fn execute_effects(shared: &Arc<OwnerLoginShared>, effects: Vec<OwnerLoginEffect
     let mut queue = std::collections::VecDeque::from(effects);
     while let Some(effect) = queue.pop_front() {
         match effect {
-            OwnerLoginEffect::ClosePopup => shared.popup.close(),
+            OwnerLoginEffect::ClosePopup => { if let Some(popup) = &shared.popup { popup.close(); } },
             OwnerLoginEffect::NavigatePopup { url } => {
-                if shared.popup.navigate(&url).is_err() {
+                if shared.machine.lock().unwrap().manual_link().is_some() {
+                    // A host-settled ticket never needs access to its opener.
+                    if let Some(popup) = &shared.popup { popup.close(); }
+                    shared.page.open(&url, "_blank", "noopener");
+                    continue;
+                }
+                let Some(popup) = &shared.popup else {
+                    shared.page.open(&url, "_blank", "noopener");
+                    continue;
+                };
+                if popup.navigate(&url).is_err() {
                     let more = {
                         shared
                             .machine
@@ -588,19 +637,20 @@ fn execute_effects(shared: &Arc<OwnerLoginShared>, effects: Vec<OwnerLoginEffect
             }
             OwnerLoginEffect::DropTransaction { state } => {
                 let host = shared.host.clone();
-                tokio::spawn(async move {
+                shared.runtime.spawn(async move {
                     host.cancel(&state).await;
                 });
             }
             OwnerLoginEffect::Acknowledge { state, origin } => {
-                shared.popup.post_message(
+                let Some(popup) = &shared.popup else { continue };
+                popup.post_message(
                     serde_json::json!({ "type": OWNER_LOGIN_ACK_TYPE, "state": state }),
                     &origin,
                 );
             }
             OwnerLoginEffect::Redeem { code, state } => {
                 let nested = shared.clone();
-                tokio::spawn(async move {
+                shared.runtime.spawn(async move {
                     let redeemed = nested.host.redeem(&code, &state).await;
                     {
                         nested
@@ -617,6 +667,41 @@ fn execute_effects(shared: &Arc<OwnerLoginShared>, effects: Vec<OwnerLoginEffect
 }
 
 fn install_waiting_listeners(shared: &Arc<OwnerLoginShared>) {
+    let manual = shared.machine.lock().unwrap().manual_link().is_some();
+    if manual {
+        let handle = shared.clone();
+        let timer = shared.page.set_interval(Box::new(move || {
+            use std::sync::atomic::Ordering;
+            let (effects, state) = {
+                let mut machine = handle.machine.lock().unwrap();
+                let effects = machine.tick((handle.now)(), false);
+                let state = machine.ticket.as_ref().filter(|_| machine.waiting).map(|ticket| ticket.state.clone());
+                (effects, state)
+            };
+            let Some(state) = state else {
+                stop_waiting(&handle);
+                execute_effects(&handle, effects);
+                report_machine(&handle);
+                return;
+            };
+            if handle.asking.swap(true, Ordering::AcqRel) { return; }
+            let poll = handle.clone();
+            handle.runtime.spawn(async move {
+                if let Some(result) = poll.host.status(&state).await {
+                    let settlement = poll.machine.lock().unwrap().settle_status((poll.now)(), result);
+                    let Some(failed) = settlement else { return; };
+                    stop_waiting(&poll);
+                    report_machine(&poll);
+                    if failed { poll.host.cancel(&state).await; }
+                } else { poll.asking.store(false, Ordering::Release); }
+            });
+        }), 1000);
+        shared.registrations.lock().unwrap().1 = Some(timer);
+        if !shared.machine.lock().unwrap().waiting { stop_waiting(shared); }
+        return;
+    }
+    let Some(popup) = &shared.popup else { return };
+    let source = popup.source_id();
     let listener_shared = shared.clone();
     let listener = shared.page.add_message_listener(Box::new(move |event| {
         let effects = {
@@ -624,7 +709,7 @@ fn install_waiting_listeners(shared: &Arc<OwnerLoginShared>) {
                 .machine
                 .lock()
                 .expect("owner login machine")
-                .message(&event, listener_shared.popup.source_id())
+                .message(&event, source)
         };
         if !effects.is_empty() {
             stop_waiting(&listener_shared);
@@ -636,7 +721,7 @@ fn install_waiting_listeners(shared: &Arc<OwnerLoginShared>) {
     let timer = shared.page.set_interval(
         Box::new(move || {
             let now = (timer_shared.now)();
-            let closed = timer_shared.popup.closed();
+            let closed = timer_shared.popup.as_ref().is_none_or(|popup| popup.closed());
             let effects = {
                 timer_shared
                     .machine
@@ -689,15 +774,13 @@ pub fn begin_owner_login(options: BeginOwnerLoginOptions) -> OwnerLoginAttemptHa
         "liveshare-owner-login",
         "popup=yes,width=520,height=720",
     );
-    let Some(popup) = popup else {
-        (options.report)(OwnerLoginPhase::Failed, Some(OwnerLoginFailure::Blocked));
-        return OwnerLoginAttemptHandle { shared: None };
-    };
-    let (machine, _) = OwnerLoginAttemptMachine::new(true);
+    let (machine, _) = OwnerLoginAttemptMachine::new(popup.is_some());
     let shared = Arc::new(OwnerLoginShared {
         host: options.host,
         page: options.page,
         popup,
+        asking: std::sync::atomic::AtomicBool::new(false),
+        runtime: tokio::runtime::Handle::current(),
         machine: Arc::new(Mutex::new(machine)),
         report: options.report,
         now: options
@@ -710,13 +793,14 @@ pub fn begin_owner_login(options: BeginOwnerLoginOptions) -> OwnerLoginAttemptHa
     let started_shared = shared.clone();
     tokio::spawn(async move {
         let started = started_shared.host.start().await;
-        let popup_closed = started_shared.popup.closed();
+        let popup_closed = started_shared.popup.as_ref().is_none_or(|popup| popup.closed());
         let effects = {
-            started_shared
-                .machine
-                .lock()
-                .expect("owner login machine")
-                .start_finished(started, popup_closed)
+            let mut machine = started_shared.machine.lock().expect("owner login machine");
+            let effects = machine.start_finished(started, popup_closed);
+            let now = (started_shared.now)();
+            machine.bound_deadline(now);
+            let expired = machine.tick(now, false);
+            if expired.is_empty() { effects } else { expired }
         };
         execute_effects(&started_shared, effects);
         let (phase, waiting) = {
@@ -780,6 +864,36 @@ mod tests {
         event = valid.clone();
         event.data = json!({"type": OWNER_LOGIN_CODE_TYPE, "state": "other", "code": "code"});
         assert_eq!(read_owner_login_code(&event, &expected), None);
+    }
+
+    #[test]
+    fn manual_link_survives_blocked_window_until_expiry() {
+        let (mut machine, _) = OwnerLoginAttemptMachine::new(false);
+        let mut ticket = ticket();
+        ticket.message_origin.clear();
+        ticket.expires_at = Some("1970-01-01T00:00:01Z".into());
+        machine.start_finished(OwnerLoginResult::Ok(ticket), true);
+        assert_eq!(machine.navigation_failed(), vec![OwnerLoginEffect::ClosePopup]);
+        assert!(machine.tick(999, true).is_empty());
+        assert_eq!(machine.manual_link(), Some("https://relay.example/auth"));
+        assert!(matches!(machine.tick(1000, false).as_slice(), [OwnerLoginEffect::DropTransaction { .. }]));
+        assert!(machine.manual_link().is_none());
+        assert_eq!(machine.failure, Some(OwnerLoginFailure::Expired));
+    }
+
+    #[test]
+    fn late_poll_cannot_override_expiry_or_cancellation() {
+        let (mut machine, _) = OwnerLoginAttemptMachine::new(false);
+        let mut ticket = ticket();
+        ticket.message_origin.clear();
+        ticket.expires_at = Some("invalid".into());
+        machine.start_finished(OwnerLoginResult::Ok(ticket), true);
+        machine.bound_deadline(10);
+        let mut cancelled = machine.clone();
+        cancelled.cancel();
+        assert_eq!(cancelled.settle_status(11, OwnerLoginResult::Err(OwnerLoginFailure::Mismatch)), None);
+        assert_eq!(machine.settle_status(300_010, OwnerLoginResult::Err(OwnerLoginFailure::Mismatch)), Some(true));
+        assert_eq!(machine.failure, Some(OwnerLoginFailure::Expired));
     }
 
     #[test]

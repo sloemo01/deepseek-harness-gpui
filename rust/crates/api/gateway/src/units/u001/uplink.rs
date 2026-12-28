@@ -46,6 +46,8 @@ impl Default for State {
 pub struct UplinkInbox {
     state: Arc<Mutex<State>>,
     notify: Arc<Notify>,
+    /// Told whenever the consumer takes an item or the queue ends.
+    taken: Arc<Notify>,
     max_bytes: usize,
     endpoint: String,
     on_violation: Arc<dyn Fn(RemoteFailure) + Send + Sync>,
@@ -73,6 +75,7 @@ impl UplinkInbox {
         Self {
             state: Arc::new(Mutex::new(State::default())),
             notify: Arc::new(Notify::new()),
+            taken: Arc::new(Notify::new()),
             max_bytes,
             endpoint: endpoint.into(),
             on_violation: Arc::new(on_violation),
@@ -127,6 +130,28 @@ impl UplinkInbox {
         }
     }
 
+    /// Wait until the consumer took every item. False once it reads no more.
+    pub async fn drained(&self) -> bool {
+        loop {
+            let taken = self.taken.notified();
+            {
+                let Ok(state) = self.state.lock() else {
+                    return false;
+                };
+                if state.closed || state.failure.is_some() || self.cancellation.is_cancelled() {
+                    return false;
+                }
+                if state.queue.is_empty() {
+                    return true;
+                }
+            }
+            tokio::select! {
+                () = taken => {}
+                () = self.cancellation.wait() => return false,
+            }
+        }
+    }
+
     /// Client half-close; idempotent.
     pub fn end(&self) {
         if let Ok(mut state) = self.state.lock() {
@@ -153,6 +178,7 @@ impl UplinkInbox {
             }
         };
         self.notify.notify_one();
+        self.taken.notify_one();
         if should_notify {
             (self.on_violation)(error);
         }
@@ -168,6 +194,7 @@ impl UplinkInbox {
             state.bytes = 0;
         }
         self.notify.notify_one();
+        self.taken.notify_one();
     }
 
     /// Consumer stopped reading: later items are dropped and a pending read ends.
@@ -178,6 +205,7 @@ impl UplinkInbox {
             state.bytes = 0;
         }
         self.notify.notify_one();
+        self.taken.notify_one();
     }
 
     /// Mark the single consumer as taken. Returns false on a second consumer.
@@ -229,7 +257,10 @@ impl UplinkInbox {
                 }
             };
             match step {
-                Step::Item(value) => return Ok(Some(value)),
+                Step::Item(value) => {
+                    self.taken.notify_one();
+                    return Ok(Some(value));
+                }
                 Step::End => return Ok(None),
                 Step::Fail(error) => return Err(error),
                 Step::Wait => {
@@ -279,5 +310,23 @@ mod tests {
         );
         assert_eq!(inbox.next().await.unwrap(), Some(None));
         assert_eq!(inbox.next().await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn a_sender_waits_until_its_item_is_taken() {
+        let inbox = UplinkInbox::new(100, "test/stream", CancelToken::new(), |_| {});
+        inbox.push(None, 1);
+        let sender = inbox.clone();
+        let mut waiting = tokio::spawn(async move { sender.drained().await });
+        tokio::task::yield_now().await;
+        assert!(!waiting.is_finished());
+        inbox.next().await.unwrap();
+        assert!((&mut waiting).await.unwrap());
+        inbox.push(None, 1);
+        let sender = inbox.clone();
+        let waiting = tokio::spawn(async move { sender.drained().await });
+        tokio::task::yield_now().await;
+        inbox.close();
+        assert!(!waiting.await.unwrap());
     }
 }

@@ -607,44 +607,7 @@ pub fn has_prompt_content(content: &[PromptContentPart]) -> bool {
     })
 }
 
-/// Validate the wire shape and canonical spelling of a client time zone.
-///
-/// Integration note: this validates UTC plus IANA `Area/Location` structure.
-/// The final time-util owner must replace the synthetic-name acceptance with
-/// the complete ICU/IANA canonicalization table used by the TypeScript oracle.
-pub fn canonical_client_time_zone(value: &str) -> Option<String> {
-    if value == "UTC" || value == "Etc/UTC" {
-        return Some("UTC".to_owned());
-    }
-    let mut parts = value.split('/');
-    let area = parts.next()?;
-    let location = parts.next()?;
-    if parts.next().is_some() && value.split('/').count() > 3 {
-        return None;
-    }
-    let valid_area = matches!(
-        area,
-        "Africa"
-            | "America"
-            | "Antarctica"
-            | "Arctic"
-            | "Asia"
-            | "Atlantic"
-            | "Australia"
-            | "Europe"
-            | "Indian"
-            | "Pacific"
-            | "Etc"
-    );
-    let valid_part = |part: &str| {
-        !part.is_empty()
-            && part
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
-    };
-    (valid_area && valid_part(location) && value.split('/').all(valid_part))
-        .then(|| value.to_owned())
-}
+pub use dsh_util_time::units::u078b::canonical_client_time_zone;
 
 fn normalize_host_path(path: &str) -> String {
     // Preserve absolute paths and perform only lexical `.`/`..` normalization;

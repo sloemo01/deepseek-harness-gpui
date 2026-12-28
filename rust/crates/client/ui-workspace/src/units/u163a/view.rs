@@ -79,6 +79,7 @@ fn session_row(
         title: node.title.clone().into(),
         depth,
         row: SessionRow {
+            decoration: None,
             selected,
             archived: node.archived,
             pinned: node.pinned,
@@ -86,6 +87,7 @@ fn session_row(
             activity: activity(node),
             trailing,
             card: None,
+            checked: None,
         },
     }
 }
@@ -226,7 +228,11 @@ impl WorkspaceBrowser {
                 | NavigationEvent::SessionMenu { .. }
                 | NavigationEvent::ArchiveSession(_)
                 | NavigationEvent::SetPinned { .. }
+                | NavigationEvent::RenameSession(_)
+                | NavigationEvent::MoveSession { .. }
+                | NavigationEvent::MoveWorkspace { .. }
                 | NavigationEvent::WorkspaceMenu { .. }
+                | NavigationEvent::ToggleOverflow(_)
                 | NavigationEvent::NewSessionIn(_) => {}
             }
             cx.notify();

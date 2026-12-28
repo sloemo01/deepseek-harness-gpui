@@ -6,5 +6,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
+dsh-cordis = { path = "../../cordis" }
 dsh-prelude = { path = "../../prelude" }
 dsh-browser-use-browser-use = { path = "../../browser-use/browser-use" }
+tokio = { workspace = true }

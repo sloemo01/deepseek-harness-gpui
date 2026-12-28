@@ -18,7 +18,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use dsh_cordis::js_bridge::{
-    JsBridge, JsCommandCapture, JsCommandInvocationFacts, JsCommandMirror,
+    JsBridge, JsCommandCapture, JsCommandInvocationFacts, JsCommandMirror, parse_lazy_callback_id,
 };
 use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::{self, Value};
@@ -54,13 +54,50 @@ fn command_error(message: impl Into<String>) -> Box<dyn Error + Send + Sync> {
     Box::new(BridgeCommandError(message.into()))
 }
 
+/// What a plugin's handler returned, read as the original's `normalizeResult`
+/// reads it, with the same messages.
+fn command_result(command: &str, outcome: Value) -> Result<CommandResult, String> {
+    let Some(kind) = outcome.get("kind") else {
+        return Err(format!("command \"{command}\" handler must return a CommandResult"));
+    };
+    let text = outcome.get("text");
+    match kind.as_str() {
+        Some("success") => {
+            if text.is_some_and(|text| !text.is_string()) {
+                return Err(format!("command \"{command}\" success text must be a string when supplied"));
+            }
+            if outcome.get("sourceEventSeq").is_some_and(|seq| seq.as_u64().is_none()) {
+                return Err(format!(
+                    "command \"{command}\" success sourceEventSeq must be a non-negative safe integer when supplied"
+                ));
+            }
+        }
+        Some("error") if text.is_some_and(Value::is_string) => {}
+        Some("error") => return Err(format!("command \"{command}\" error text must be a non-empty string")),
+        other => {
+            let kind = other.map_or_else(|| kind.to_string(), str::to_owned);
+            return Err(format!("command \"{command}\" returned unknown result kind \"{kind}\""));
+        }
+    }
+    serde_json::from_value(outcome).map_err(|error| error.to_string())
+}
+
 struct MirroredCommandHandler {
+    command: String,
     callback_id: String,
     bridge: Arc<dyn JsBridge>,
 }
 
 #[async_trait]
 impl CommandHandler for MirroredCommandHandler {
+    fn runs_in_worker(&self) -> bool {
+        !self.is_stand_in()
+    }
+
+    fn is_stand_in(&self) -> bool {
+        parse_lazy_callback_id(&self.callback_id).is_some()
+    }
+
     async fn invoke(
         &self,
         invocation: CommandInvocation,
@@ -113,8 +150,7 @@ impl CommandHandler for MirroredCommandHandler {
                 ));
             }
         };
-        serde_json::from_value::<CommandResult>(outcome)
-            .map_err(|error| command_error(format!("malformed command result: {error}")))
+        command_result(&self.command, outcome).map_err(command_error)
     }
 }
 
@@ -140,13 +176,18 @@ impl JsCommandMirror for CommandRuntimeMirror {
             input,
             record_input: capture.record_input,
             handler: Arc::new(MirroredCommandHandler {
+                command: capture.name.clone(),
                 callback_id: capture.callback_id.clone(),
                 bridge,
             }),
         };
+        let scope = match &capture.agent_id {
+            Some(agent) => Some(ScopeKey::new(agent.as_str())),
+            None => capture.routing_key.map(ScopeKey::preset),
+        };
         let registration = self
             .runtime
-            .register(definition, capture.routing_key.map(ScopeKey::preset))
+            .register(definition, scope)
             .map_err(|error| error.to_string())?;
         Ok(Box::new(move || drop(registration)))
     }
@@ -159,12 +200,41 @@ mod tests {
     use dsh_prelude::serde_json::json;
     use std::sync::Arc;
 
+    /// dsh-preset-doctor's `/preset-doctor` returns `{ ok, text }`.
+    #[test]
+    fn a_wrong_command_result_is_named_as_in_the_original() {
+        for (outcome, message) in [
+            (json!(null), "handler must return a CommandResult"),
+            (json!("done"), "handler must return a CommandResult"),
+            (json!({ "ok": true, "text": "fine" }), "handler must return a CommandResult"),
+            (json!({ "kind": "done" }), "returned unknown result kind \"done\""),
+            (json!({ "kind": 3 }), "returned unknown result kind \"3\""),
+            (json!({ "kind": "success", "text": 1 }), "success text must be a string when supplied"),
+            (
+                json!({ "kind": "success", "sourceEventSeq": -1 }),
+                "success sourceEventSeq must be a non-negative safe integer when supplied",
+            ),
+            (json!({ "kind": "error" }), "error text must be a non-empty string"),
+        ] {
+            assert_eq!(command_result("doctor", outcome).unwrap_err(), format!("command \"doctor\" {message}"));
+        }
+        let read = |outcome| command_result("doctor", outcome).unwrap();
+        assert_eq!(read(json!({ "kind": "error", "text": "no" })), CommandResult::Error { text: "no".to_owned() });
+        let CommandResult::Success { text, source_event_seq } =
+            read(json!({ "kind": "success", "text": "yes", "sourceEventSeq": 7, "extra": true }))
+        else {
+            panic!("a success")
+        };
+        assert_eq!((text.as_deref(), json!(source_event_seq)), (Some("yes"), json!(7)));
+    }
+
     #[test]
     fn mirrored_capture_registers_oracle_descriptor_shape() {
         let runtime = Arc::new(CommandRuntime::new());
         let mirror = CommandRuntimeMirror::new(runtime.clone());
         let mut capture = JsCommandCapture {
             callback_id: "command-cb-1".into(),
+            agent_id: None,
             routing_key: None,
             definition_id: Some("deja-command".into()),
             name: "deja".into(),

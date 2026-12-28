@@ -9,3 +9,7 @@ publish = false
 dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
 serde = { workspace = true, features = ["derive"] }
+
+# The Host plugin; the browser client links this crate without it.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dsh-cordis = { path = "../../cordis" }

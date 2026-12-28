@@ -55,6 +55,7 @@ pub fn read_error(failure: &ForgeFailure) -> RemoteError {
         | ForgeFailureCode::Unauthenticated
         | ForgeFailureCode::RateLimited
         | ForgeFailureCode::Unsupported
+        | ForgeFailureCode::ToolMissing
         | ForgeFailureCode::Unavailable => {
             RemoteError::new("forgePanel/diff-failed", failure.message.clone())
         }
@@ -80,6 +81,7 @@ pub fn review_error(failure: &ForgeFailure) -> RemoteError {
         | ForgeFailureCode::Unauthenticated
         | ForgeFailureCode::TooLarge
         | ForgeFailureCode::RateLimited
+        | ForgeFailureCode::ToolMissing
         | ForgeFailureCode::Unavailable => {
             RemoteError::new("forgePanel/review-failed", failure.message.clone())
         }

@@ -25,6 +25,10 @@ const args = Object.fromEntries(
 );
 const steadyFrames = Number(args.frames ?? 300);
 const maxGrowth = Number(args["max-growth-bytes"] ?? 0);
+const warmupFrames = Number(args["warmup-frames"] ?? 60);
+const settleSamples = Number(args["settle-samples"] ?? 3);
+const settleIntervalMs = Number(args["settle-interval-ms"] ?? 500);
+const settleTimeoutMs = Number(args["settle-timeout-ms"] ?? 30_000);
 
 const MIME = {
   ".html": "text/html",
@@ -184,18 +188,36 @@ try {
     requestAnimationFrame(() => requestAnimationFrame(resolve));
   }));
   const firstPaint = await report();
+  // Late startup data (session list, catalogs, fonts) grows linear memory once
+  // after first paint. The steady-state window starts only after memory has
+  // stopped changing for `settleSamples` consecutive samples.
+  await page.evaluate(async (count) => {
+    for (let frame = 0; frame < count; frame++) {
+      window.dshGpui.repaint();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  }, warmupFrames);
+  let settled = await report();
+  for (let stable = 0, waited = 0; stable < settleSamples; waited += settleIntervalMs) {
+    if (waited > settleTimeoutMs) throw new Error("linear memory did not settle before the steady-state window");
+    await new Promise((resolve) => setTimeout(resolve, settleIntervalMs));
+    const sample = await report();
+    stable = sample.linearMemoryBytes === settled.linearMemoryBytes ? stable + 1 : 0;
+    settled = sample;
+  }
   await page.evaluate(async (count) => {
     for (let frame = 0; frame < count; frame++) {
       window.dshGpui.repaint();
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
   }, steadyFrames);
-  await waitForFrames(firstPaint.frames + steadyFrames, 5_000);
+  await waitForFrames(settled.frames + steadyFrames, 5_000);
   const steady = await report();
   if (args.screenshot && !textMode) await page.screenshot({ path: args.screenshot });
-  const growth = steady.linearMemoryBytes - firstPaint.linearMemoryBytes;
-  console.log(JSON.stringify({ boot, atlasTest, firstPaint, steady, steadyGrowthBytes: growth }, null, 2));
-  if (steady.frames < firstPaint.frames + steadyFrames) {
+  const growth = steady.linearMemoryBytes - settled.linearMemoryBytes;
+  const warmupGrowthBytes = settled.linearMemoryBytes - firstPaint.linearMemoryBytes;
+  console.log(JSON.stringify({ boot, atlasTest, firstPaint, settled, steady, warmupGrowthBytes, steadyGrowthBytes: growth }, null, 2));
+  if (steady.frames < settled.frames + steadyFrames) {
     console.error("FAIL: frame loop did not advance");
     exitCode = 1;
   }
@@ -204,9 +226,9 @@ try {
     exitCode = 1;
   }
   if (textMode && (
-    steady.gpuBufferBytes !== firstPaint.gpuBufferBytes
-    || steady.gpuAtlasTextureBytes !== firstPaint.gpuAtlasTextureBytes
-    || steady.scratchCapacityBytes !== firstPaint.scratchCapacityBytes
+    steady.gpuBufferBytes !== settled.gpuBufferBytes
+    || steady.gpuAtlasTextureBytes !== settled.gpuAtlasTextureBytes
+    || steady.scratchCapacityBytes !== settled.scratchCapacityBytes
   )) {
     console.error("FAIL: renderer allocations changed during steady-state text repaint");
     exitCode = 1;

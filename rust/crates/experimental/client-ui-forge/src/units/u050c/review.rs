@@ -259,6 +259,7 @@ mod tests {
             binary: false,
             oversized: false,
             untracked: false,
+            submodule: false,
             additions: 1,
             deletions: 1,
             hunks: vec![ForgeDiffHunk {

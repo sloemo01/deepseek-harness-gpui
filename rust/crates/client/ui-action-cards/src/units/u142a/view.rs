@@ -1,7 +1,7 @@
+use web_time::{Duration, Instant};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
-    time::{Duration, Instant},
 };
 
 use dsh_ui_prelude::{
@@ -475,22 +475,26 @@ impl ActionCard {
     }
 }
 
+/// The frame around a card's body.
+pub fn card_frame(cx: &App) -> Div {
+    let p = cx.theme().palette;
+    div()
+        .rounded(px(radius::LG))
+        .overflow_hidden()
+        .bg(p.alias_bg_layer_1)
+        .border(px(0.5))
+        .border_color(p.alias_border_l2)
+        .font_family(cx.theme().typography.text_family.clone())
+        .text_color(p.alias_label_primary)
+}
+
 impl Render for ActionCard {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(proposal) = &self.proposal else {
             self.folded_slots.borrow_mut().clear();
             return div();
         };
-        let p = cx.theme().palette;
-        let card = div()
-            .my(px(16.))
-            .rounded(px(radius::LG))
-            .overflow_hidden()
-            .bg(p.alias_bg_layer_1)
-            .border(px(0.5))
-            .border_color(p.alias_border_l2)
-            .font_family(cx.theme().typography.text_family.clone())
-            .text_color(p.alias_label_primary);
+        let card = card_frame(cx);
         let slot_store = self.folded_slots.clone();
         if let Some(registered) = self.bodies.registered(&proposal.action) {
             let factory_slots = slot_store.clone();
@@ -531,7 +535,7 @@ impl Render for ActionCard {
             };
             let content = (registered.render)(frame, cx);
             slot_store.borrow_mut().truncate(cursor.get());
-            return card.child(content);
+            return if registered.bare { div().child(content) } else { card.child(content) };
         }
 
         slot_store.borrow_mut().clear();

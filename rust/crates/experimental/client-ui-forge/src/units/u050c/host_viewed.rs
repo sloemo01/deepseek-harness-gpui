@@ -256,6 +256,7 @@ mod tests {
             binary: false,
             oversized: false,
             untracked: false,
+            submodule: false,
             additions: 1,
             deletions: 0,
             hunks: vec![],

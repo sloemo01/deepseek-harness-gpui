@@ -46,8 +46,23 @@ impl WorktreeNameDialogState {
         }
     }
 
+    /// The field names no branch yet: it is empty or holds only the prefix.
     pub fn blank(&self) -> bool {
-        self.value == self.prefix
+        self.value.is_empty() || self.value == self.prefix
+    }
+
+    /// Whether the field starts with a prefix, which the dialog's checkbox shows.
+    pub fn prefixed(&self) -> bool {
+        !self.prefix.is_empty() && self.value.starts_with(&self.prefix)
+    }
+
+    /// The field after the prefix checkbox was set to `next`.
+    pub fn with_prefix(&self, next: bool) -> String {
+        if next {
+            format!("{}{}", self.prefix, self.value)
+        } else {
+            self.value.strip_prefix(&self.prefix).unwrap_or(&self.value).to_owned()
+        }
     }
 
     pub fn problem(&self) -> Option<BranchNameProblem> {
@@ -78,7 +93,7 @@ impl WorktreeNameDialogState {
 
     /// Hint shown while the field has no error.
     pub fn hint(&self) -> (&'static str, Option<String>) {
-        if self.blank() && !self.prefix.is_empty() {
+        if self.blank() && self.prefixed() {
             ("nameDialog.prefixOnly", None)
         } else if let Some(base) = self.base_label() {
             ("nameDialog.hint", Some(base.to_string()))
@@ -155,6 +170,12 @@ mod tests {
         assert_eq!(state.hint(), ("nameDialog.prefixOnly", None));
         assert!(state.offers_generated_names());
         assert!(!state.enter_submits("Enter", false));
+
+        state.edit(state.with_prefix(false));
+        assert!(state.blank() && !state.prefixed() && state.problem().is_none());
+        assert_eq!(state.hint(), ("nameDialog.hint", Some("main".into())));
+        state.edit("topic");
+        assert_eq!(state.with_prefix(true), "forge/topic");
 
         state.edit("forge/a..b");
         assert_eq!(state.error_key().as_deref(), Some("branchName.double-dot"));

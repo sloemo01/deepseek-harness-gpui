@@ -3,7 +3,7 @@
 const PATCH_SIZE: u64 = 14;
 const DOWNSAMPLE_RATIO: u64 = 3;
 const MAX_IMAGE_TOKENS: u64 = 1024;
-const MIN_PIXELS: u64 = 544 * 544;
+pub const MIN_IMAGE_PIXELS: u64 = 544 * 544;
 const CELL_SIZE: u64 = PATCH_SIZE * DOWNSAMPLE_RATIO;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -166,8 +166,8 @@ fn resize_once(width: u64, height: u64) -> GridResize {
     let mut scaled_width = width;
     let mut scaled_height = height;
     let pixels = scaled_width * scaled_height;
-    if pixels < MIN_PIXELS && pixels > 0 {
-        let scale = (MIN_PIXELS as f64 / pixels as f64).sqrt();
+    if pixels < MIN_IMAGE_PIXELS && pixels > 0 {
+        let scale = (MIN_IMAGE_PIXELS as f64 / pixels as f64).sqrt();
         scaled_width = (scaled_width as f64 * scale).trunc() as u64;
         scaled_height = (scaled_height as f64 * scale).trunc() as u64;
     }

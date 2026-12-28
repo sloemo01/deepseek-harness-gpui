@@ -41,7 +41,7 @@ fn push_inline(
     for node in nodes {
         let start = out.text.len();
         match &node.kind {
-            MarkdownKind::Text(text) => out.text.push_str(text),
+            MarkdownKind::Text(text) | MarkdownKind::Math { tex: text, .. } => out.text.push_str(text),
             MarkdownKind::InlineCode(code) => {
                 out.text.push_str(code);
                 let end = out.text.len();
@@ -367,7 +367,7 @@ pub fn markdown_block(
                 }
             }
         }
-        MarkdownKind::Text(text) => div().child(text.clone()).into_any_element(),
+        MarkdownKind::Text(text) | MarkdownKind::Math { tex: text, .. } => div().child(text.clone()).into_any_element(),
         MarkdownKind::InlineCode(code) => div()
             .font_family(cx.theme().typography.code_family.clone())
             .bg(p.alias_markdown_inline_code)

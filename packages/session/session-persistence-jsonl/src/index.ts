@@ -1259,9 +1259,11 @@ export class JsonlSessionPersistence extends SessionPersistence {
       const { selected, revision, identity, metadata } = outcome.value
       revisions.push([selected.sourcePath, revision])
       if (identity === undefined || metadata === undefined) continue
-      if (ids.has(metadata.header.id)) {
-        throw new Error(`duplicate JSONL session id "${metadata.header.id}" appears in multiple project directories`)
-      }
+      // A duplicated id is one session, not a list-breaking fault: the first
+      // scanned artifact stands for it and later copies are skipped, so a
+      // stray or restored copy can never take down boot or session listing.
+      // Open-time lookup still refuses the ambiguity loudly.
+      if (ids.has(metadata.header.id)) continue
       ids.add(metadata.header.id)
       artifacts.push({ ...metadata, path: selected.sourcePath, sourceVersion: selected.sourceVersion, identity })
     }
@@ -1312,9 +1314,10 @@ export class JsonlSessionPersistence extends SessionPersistence {
     assertNoRetiredHeaderFields(value)
     const result = sessionFormatCatalog.readHeader(value)
     if ('storedVersion' in result && result.storedVersion !== selected.sourceVersion) {
-      throw new Error(
+      throw new SessionPersistenceCorruptionError(
         `session generation filename identifies v${selected.sourceVersion}, `
         + `but its header identifies v${result.storedVersion}`,
+        {},
       )
     }
     if (result.status === 'unsupported') {
@@ -1725,7 +1728,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
   ): Promise<void> {
     signal?.throwIfAborted()
     if (expectedId !== undefined && meta.id !== expectedId) {
-      throw new Error(`corrupt session log "${path}": requested id "${expectedId}" does not match header id "${meta.id}"`)
+      throw new SessionPersistenceCorruptionError(`corrupt session log "${path}": requested id "${expectedId}" does not match header id "${meta.id}"`, {})
     }
     let expectedPath: string
     try {
@@ -1737,10 +1740,10 @@ export class JsonlSessionPersistence extends SessionPersistence {
         this.compression,
       )
     } catch (error) {
-      throw new Error(`corrupt session log "${path}": header id cannot name a storage path`, { cause: error })
+      throw new SessionPersistenceCorruptionError(`corrupt session log "${path}": header id cannot name a storage path`, { cause: error })
     }
     if (path !== expectedPath && !await this.sameFile(path, expectedPath, signal)) {
-      throw new Error(`corrupt session log "${path}": header id "${meta.id}" and cwd identify "${expectedPath}"`)
+      throw new SessionPersistenceCorruptionError(`corrupt session log "${path}": header id "${meta.id}" and cwd identify "${expectedPath}"`, {})
     }
     signal?.throwIfAborted()
   }

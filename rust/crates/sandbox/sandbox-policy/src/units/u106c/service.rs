@@ -14,8 +14,8 @@ use std::sync::{Arc, Mutex};
 use dsh_core_agent::Agent;
 use dsh_core_session::units::u023a::LiveSession;
 use dsh_prelude::anyhow::{Result, anyhow};
-use dsh_prelude::serde_json::Value;
-use dsh_sandbox_sandbox::units::u110b::SandboxMode;
+use dsh_prelude::serde_json::{self, Value};
+pub use dsh_sandbox_sandbox::units::u110b::SandboxMode;
 use dsh_session_session_projection::integration::SessionProjectionRuntime;
 use dsh_session_session_projection::units::u038a::ProjectionDefinition;
 
@@ -35,6 +35,36 @@ pub struct ComposedSandboxPolicy {
     pub workspace_root: PathBuf,
     pub additional_writable_roots: Vec<PathBuf>,
     pub session_id: Option<String>,
+}
+
+impl ComposedSandboxPolicy {
+    /// What the model is told about this policy. It does not say which
+    /// capabilities are mounted.
+    pub fn render_context(&self) -> String {
+        match self.mode {
+            SandboxMode::ReadOnly => "Current DSH file policy: read-only. Any available operation enforced by the DSH file sandbox cannot modify files in the standing mode. Do not refuse a required modification from this policy alone: try an available tool normally and follow any denial and escalation guidance it returns.".into(),
+            SandboxMode::WorkspaceWrite => {
+                let extra = if self.additional_writable_roots.is_empty() {
+                    String::new()
+                } else {
+                    let rendered = self
+                        .additional_writable_roots
+                        .iter()
+                        .map(|root| root.to_string_lossy())
+                        .collect::<Vec<_>>();
+                    format!(
+                        " Additional writable directories: {}. On Windows, these additional grants apply to file tools only, not sandboxed processes.",
+                        serde_json::to_string(&rendered).unwrap_or_else(|_| "[]".into())
+                    )
+                };
+                format!(
+                    "Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: {}.{extra} Some platform temporary areas may also be writable.",
+                    serde_json::to_string(&self.workspace_root.to_string_lossy()).unwrap_or_else(|_| "\"\"".into())
+                )
+            }
+            SandboxMode::DangerFullAccess => "Current DSH file policy: danger-full-access. The DSH file sandbox does not restrict file modifications by available operations.".into(),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -150,6 +180,11 @@ impl SandboxPolicyService {
         })
     }
 
+    /// Read one session's mode override without applying the deployment default.
+    pub fn override_of(&self, session: &LiveSession) -> Option<SandboxMode> {
+        self.projected_mode(session)
+    }
+
     fn projected_mode(&self, session: &LiveSession) -> Option<SandboxMode> {
         if self.projections.facade_of(&session.id()).is_none() {
             self.projections.attach_retained(session);
@@ -192,7 +227,7 @@ impl SandboxPolicyService {
         }
         let roots = unique_roots;
         let workspace_root = if let Some(session) = &session {
-            match session.header().cwd.as_deref() {
+            match session.working_directory().as_deref() {
                 Some(cwd) => {
                     let path = PathBuf::from(cwd);
                     if !is_execution_world_path(&path) {
@@ -223,6 +258,7 @@ impl SandboxPolicyService {
 /// publishing the service.
 pub fn sandbox_mode_projection_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        fold: None,
         key: SANDBOX_MODE_PROJECTION_KEY.into(),
         init: Box::new(|_, _| Value::Null),
         apply: Box::new(|state, event| {

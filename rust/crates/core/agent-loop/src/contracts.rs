@@ -1,5 +1,6 @@
 use crate::{CancelCause, Cancellation, units::u029a::AssistantStreamRecord};
 use dsh_core::{SessionId, SessionSeq, ToolCallId, events::Message};
+use dsh_prelude::shared::{SharedJson, SharedText};
 use dsh_prelude::{async_trait, futures::stream::BoxStream, serde_json::Value};
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +28,10 @@ pub struct ProviderFailureDetails {
     pub request_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub offload_images: Option<u64>,
+    /// Thrown by a plugin around the model call: the worker's key of the error.
+    /// Unlike a provider's failure it is never asked about or retried.
+    #[serde(skip)]
+    pub thrown: Option<String>,
 }
 
 impl Failure {
@@ -65,8 +70,8 @@ pub enum WorkStage {
     ToolDisposal,
 }
 
-/// The driver reports work failures once. A journal failure closes admission
-/// because the next turn cannot assume that the previous boundary committed.
+/// The driver reports each failure once and still commits the open step and
+/// turn boundaries, so a later turn can start after any failure.
 #[derive(Debug, thiserror::Error)]
 pub enum TurnError {
     #[error("a turn is already active")]
@@ -108,20 +113,9 @@ impl TurnError {
             _ => unreachable!("only work and session errors are reported by the driver"),
         }
     }
-
-    pub(crate) fn session_failed(&self) -> bool {
-        match self {
-            Self::Session { .. } => true,
-            Self::Settlement {
-                primary,
-                settlement,
-            } => primary.session_failed() || settlement.session_failed(),
-            _ => false,
-        }
-    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelRoute {
     pub provider: String,
@@ -142,8 +136,8 @@ pub struct TurnInput {
 #[serde(rename_all = "camelCase")]
 pub struct ToolDefinition {
     pub name: String,
-    pub description: String,
-    pub parameters: Value,
+    pub description: SharedText,
+    pub parameters: SharedJson,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub defer_loading: Option<bool>,
 }
@@ -196,6 +190,8 @@ pub struct ModelRequest {
     pub position: StepPosition,
     pub header: RequestHeader,
     pub messages: Vec<ModelMessage>,
+    /// The Session's tool declarations over time, for a request that continues it.
+    pub tool_history: Option<SharedJson>,
 }
 
 /// A projected message with the metadata needed to replay an assistant
@@ -248,7 +244,12 @@ pub enum ContentBlock {
 pub enum FinishReason {
     Stop,
     ToolCalls,
-    MaxTokens,
+    MaxTokens {
+        /// The cap the reply was cut at, when the model call lowered the
+        /// configured one to the room left in the context window.
+        #[serde(default, rename = "maxTokens", skip_serializing_if = "Option::is_none")]
+        max_tokens: Option<u64>,
+    },
     Aborted { failure: Failure },
     Error { failure: Failure },
 }
@@ -488,6 +489,13 @@ pub enum TurnEvent {
         reason: HeaderReason,
         starts_series: bool,
     },
+    /// The offered tools differ from those of the previous header, by name.
+    ToolsChanged {
+        position: StepPosition,
+        header_seq: SessionSeq,
+        added: Vec<String>,
+        removed: Vec<String>,
+    },
     AssistantMessage(AssistantMessage),
     AssistantAttempt {
         position: StepPosition,
@@ -526,6 +534,7 @@ impl TurnEvent {
                 MessageRole::Tool => "tool/result",
             },
             Self::RequestHeader { .. } => "request/header",
+            Self::ToolsChanged { .. } => "developer/message",
             Self::AssistantMessage(_) => "assistant/message",
             Self::AssistantAttempt { .. } => "assistant/attempt",
             Self::LlmRetry(_) => "llm/retry",
@@ -567,6 +576,13 @@ pub struct RequestErrorHookInput {
     pub provider: String,
     pub failure: Failure,
     pub retry_policy: Option<Value>,
+    pub signal: Cancellation,
+}
+
+/// A reply cut at an output cap that the model call had lowered.
+#[derive(Clone)]
+pub struct CutReplyHookInput {
+    pub position: StepPosition,
     pub signal: Cancellation,
 }
 
@@ -614,6 +630,18 @@ pub trait TurnHooks: Send + Sync {
         Ok(None)
     }
 
+    /// Whether to discard a cut reply and send its request again. The reply
+    /// is kept and ends the turn otherwise.
+    async fn resend_cut_reply(&self, input: CutReplyHookInput) -> bool {
+        let _ = input;
+        false
+    }
+
+    /// Runs once the discarded reply is logged, before the request goes out again.
+    async fn before_resend(&self, input: CutReplyHookInput) {
+        let _ = input;
+    }
+
     async fn turn_stopping(&self, input: TurnStoppingHookInput) -> Result<(), Failure> {
         let _ = input;
         Ok(())
@@ -650,6 +678,10 @@ pub trait TurnSession: Send + Sync {
     async fn commit(&self, event: TurnEvent) -> Result<SessionSeq, Failure>;
     async fn current_header(&self) -> Result<Option<RequestHeader>, Failure>;
     async fn model_messages(&self) -> Result<Vec<ModelMessage>, Failure>;
+    /// Oracle `Session.toolHistory()`.
+    async fn tool_history(&self) -> Result<Option<SharedJson>, Failure> {
+        Ok(None)
+    }
 
     /// Persist changed route metadata after admitting an attempt.
     async fn record_request_context(
@@ -659,6 +691,22 @@ pub trait TurnSession: Send + Sync {
         _system_prompt_in_history: bool,
     ) -> Result<(), Failure> {
         Ok(())
+    }
+
+    /// Why no step can run at all, such as an agent without a model.
+    fn step_refusal(&self) -> Option<Failure> {
+        None
+    }
+
+    /// Give back the input claimed for a step that never started.
+    async fn return_claimed_input(&self) -> Result<(), Failure> {
+        Ok(())
+    }
+
+    /// The model of the next step, given the one of the step before it. A switch
+    /// during a turn applies to the steps that follow.
+    fn step_route(&self, previous: &ModelRoute) -> ModelRoute {
+        previous.clone()
     }
 
     /// Session-owned additions offered to the pre-step waterfall fallback.
@@ -702,6 +750,12 @@ pub trait TurnSession: Send + Sync {
     /// calls this only after the previous step has settled.
     async fn claim_step_input(&self, position: StepPosition) -> Result<Vec<Message>, Failure>;
 
+    /// Record an error result for each tool call of the failed open step that
+    /// has none. The driver calls this before it commits `step/end`.
+    async fn settle_open_tool_calls(&self) -> Result<(), Failure> {
+        Ok(())
+    }
+
     /// Ordered transient notification. The observer must return promptly and without panicking.
     fn publish_assistant_frame(&self, frame: AssistantFrame);
 
@@ -710,6 +764,10 @@ pub trait TurnSession: Send + Sync {
 }
 
 pub type ModelStream = BoxStream<'static, Result<StreamChunk, Failure>>;
+
+/// Picks a reasoning effort from the resolved model's supported effort ids,
+/// listed in the route's declared order; `None` keeps the route's own effort.
+pub type ReasoningEffortSelector = dyn Fn(&[String]) -> Option<String> + Send + Sync;
 
 #[async_trait]
 pub trait ModelAdapter: Send + Sync {
@@ -720,6 +778,20 @@ pub trait ModelAdapter: Send + Sync {
         route: &ModelRoute,
         signal: &Cancellation,
     ) -> Result<Box<dyn PreparedModel>, Failure>;
+
+    /// Binds the route after `select` chooses its reasoning effort from the
+    /// resolved model's supported efforts, as the oracle's `prepareCall`
+    /// configure callback does. Defaults and validation apply to the result.
+    /// An adapter without model reasoning metadata prepares the route as given.
+    async fn prepare_selecting_effort(
+        &self,
+        route: &ModelRoute,
+        select: &ReasoningEffortSelector,
+        signal: &Cancellation,
+    ) -> Result<Box<dyn PreparedModel>, Failure> {
+        let _ = select;
+        self.prepare(route, signal).await
+    }
 }
 
 pub trait PreparedModel: Send + Sync {

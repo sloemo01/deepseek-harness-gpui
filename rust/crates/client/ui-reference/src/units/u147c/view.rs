@@ -447,7 +447,7 @@ impl Render for Reference {
                 .items_center()
                 .justify_center()
                 .bg(p.alias_bg_mask_1)
-                .child(panel)
+                .child(dsh_ui_prelude::surface::surface("reference-failure", dsh_ui_prelude::surface::From::Center, panel))
                 .on_click(cx.listener(|this, _, window, cx| this.close(window, cx)))
                 .on_key_down(cx.listener(|this, key: &KeyDownEvent, window, cx| {
                     let modifiers = key.keystroke.modifiers;
@@ -487,7 +487,7 @@ impl Render for Reference {
                     window.focus(&target);
                 }));
             root = root.child(deferred(
-                anchored().position(point(px(0.), px(0.))).child(overlay),
+                anchored().position(point(px(0.), px(0.))).child(dsh_ui_prelude::surface::surface("reference-failure-mask", dsh_ui_prelude::surface::From::Fade, overlay)),
             ));
         }
         root

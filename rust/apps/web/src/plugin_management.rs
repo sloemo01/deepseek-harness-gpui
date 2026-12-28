@@ -42,7 +42,7 @@ pub const PLUGIN_MANAGER_PARAMETERS: &[(&str, &[&str])] = &[
         &["packageVersion", "runtimeVersion", "enabled", "acceptRisk"],
     ),
     ("listPlugins", &[]),
-    ("listBundles", &[]),
+    ("listBundles", &["options"]),
     ("registries", &[]),
     ("inspect", &["spec", "options"]),
     ("listVersions", &["name", "options"]),
@@ -179,6 +179,13 @@ fn seed_profile_dir(profile_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn bundle_version(bundle: &str) -> &'static str {
+    bundle_fact(bundle)
+        .and_then(|fact| fact.get("version"))
+        .and_then(Value::as_str)
+        .unwrap_or(dsh_boot_app_boot::units::u093a::compatibility::DEFAULT_RUNTIME_VERSION)
+}
+
 /// Seed one installation-owned bundle package from the same embedded patch
 /// bytes the inventory projection composes. These files model shipped,
 /// immutable installation assets, so a stale legacy-generated copy is replaced
@@ -192,10 +199,7 @@ fn seed_bundle_package(installation: &Path, bundle: &str) -> Result<(), String> 
         ));
     }
     let fact = bundle_fact(bundle).cloned().unwrap_or(Value::Null);
-    let version = fact
-        .get("version")
-        .and_then(Value::as_str)
-        .unwrap_or("0.2.3-alpha.2");
+    let version = bundle_version(bundle);
     let patch_values = patches
         .iter()
         .map(|(path, _)| format!("{path:?}"))
@@ -245,7 +249,7 @@ fn seed_installation(install_anchor: &Path) -> Result<(), String> {
     let bundles = installation_bundles();
     let dependencies = bundles
         .iter()
-        .map(|bundle| format!("{bundle:?}: \"0.2.3-alpha.2\""))
+        .map(|bundle| format!("{bundle:?}: {:?}", bundle_version(bundle)))
         .collect::<Vec<_>>()
         .join(", ");
     write_text_if_changed(
@@ -317,9 +321,20 @@ impl dsh_boot_plugin_manager::units::u094b::manager::PluginHmrFacade for Startup
     }
 }
 
-/// Compose the persistent plugin manager over the host state root.
+/// Compose the persistent plugin manager over the host state root's own
+/// managed profile.
 pub fn compose_plugin_management(state_root: &Path) -> Result<PluginManagement, String> {
-    let profile_dir = state_root.join("profile");
+    compose_plugin_management_in(state_root, &state_root.join("profile"))
+}
+
+/// Compose the persistent plugin manager over `profile_dir`, seeding its
+/// manifest files when absent; the installation anchor stays below the state
+/// root.
+pub fn compose_plugin_management_in(
+    state_root: &Path,
+    profile_dir: &Path,
+) -> Result<PluginManagement, String> {
+    let profile_dir = profile_dir.to_path_buf();
     let install_anchor = state_root.join("installation").join("package.json");
     seed_profile(&profile_dir, &install_anchor)?;
     let catalog = RustOfficialCatalog;
@@ -346,6 +361,10 @@ pub fn compose_plugin_management(state_root: &Path) -> Result<PluginManagement, 
 }
 
 impl PluginManagement {
+    pub(crate) fn shared_manager(&self) -> Arc<PluginManager> {
+        self.manager.clone()
+    }
+
     pub(crate) fn manager(&self) -> &PluginManager {
         &self.manager
     }
@@ -459,9 +478,15 @@ mod tests {
                 .as_object()
                 .expect("deps")
                 .len(),
-            23,
+            25,
             "the oracle web installation ships every installation-availability bundle"
         );
+        for (bundle, version) in installation["dependencies"].as_object().unwrap() {
+            let path = root.join("installation/node_modules").join(bundle).join("package.json");
+            let package: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+            assert_eq!(version, "0.3.0-rc.4", "{bundle}");
+            assert_eq!(&package["version"], version, "{bundle}");
+        }
         let base_patch = std::fs::read_to_string(
             root.join("installation")
                 .join("node_modules/@deepseek-ai/dsh-base/cordis.patch.yml"),
@@ -469,6 +494,13 @@ mod tests {
         .expect("base bundle patch");
         assert!(base_patch.contains("tool-bash"));
         assert!(base_patch.contains("plugin-manager"));
+        for bundle in ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-sdk-minimal"] {
+            let native = dsh_boot_app_boot::units::u093a::embedded_bundle_patches(bundle).unwrap();
+            for (file, body) in native {
+                let path = root.join("installation/node_modules").join(bundle).join(file);
+                assert_eq!(std::fs::read_to_string(path).unwrap(), *body, "{bundle}");
+            }
+        }
         let web_patch = std::fs::read_to_string(
             root.join("installation")
                 .join("node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml"),
@@ -556,6 +588,17 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn management_uses_the_given_profile_directory() {
+        let root = test_root();
+        let profile = root.join("home").join("profiles").join("web");
+        let management = compose_plugin_management_in(&root, &profile).expect("compose");
+        assert_eq!(management.profile_dir, profile);
+        assert!(profile.join("package.json").is_file());
+        assert!(!root.join("profile").exists(), "no second managed profile is seeded");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[tokio::test]
     async fn manager_inventory_is_the_read_surface_inventory() {
         let root = test_root();
         let management = compose_plugin_management(&root).expect("compose");
@@ -573,7 +616,7 @@ mod tests {
             actual, expected,
             "manager rows must be byte-identical to the read surface rows"
         );
-        assert_eq!(actual.as_array().expect("rows").len(), 218);
+        assert_eq!(actual.as_array().expect("rows").len(), 223);
         assert!(
             actual
                 .as_array()
@@ -685,7 +728,7 @@ mod tests {
         let bundle = "@deepseek-ai/dsh-experimental-plugin-market-bundle";
         let before = crate::plugin_inventory::inventory_snapshot(&root.join("profile"), picker)
             .expect("before inventory");
-        assert_eq!(before["entries"].as_array().expect("entries").len(), 218);
+        assert_eq!(before["entries"].as_array().expect("entries").len(), 223);
 
         let enabled = management
             .invoke(
@@ -715,7 +758,7 @@ mod tests {
             .expect("disabled inventory");
         assert_eq!(
             without["entries"].as_array().expect("entries").len(),
-            218,
+            223,
             "deselecting the real two-row market bundle changes the inventory reads expose"
         );
         let listed = crate::plugin_inventory::list_bundles(&root.join("profile"), picker)
@@ -740,7 +783,7 @@ mod tests {
         assert_eq!(enabled["changed"], json!(true));
         let restored = crate::plugin_inventory::inventory_snapshot(&root.join("profile"), picker)
             .expect("restored inventory");
-        assert_eq!(restored["entries"].as_array().expect("entries").len(), 220);
+        assert_eq!(restored["entries"].as_array().expect("entries").len(), 225);
 
         let remove = management
             .invoke(

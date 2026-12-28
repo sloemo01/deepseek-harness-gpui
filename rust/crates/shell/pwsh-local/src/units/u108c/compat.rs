@@ -97,6 +97,7 @@ impl PwshExecutor {
                 stdin: request.stdin,
                 stdout_limit,
                 stderr_limit: config.output_limit,
+                spill_limit: None,
                 drain_grace: config.drain_grace,
                 cancellation: request.cancellation,
                 deadline: None,

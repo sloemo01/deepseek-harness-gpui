@@ -1,14 +1,15 @@
+use dsh_ui_prelude::caret::{Caret, paint_caret, selection_color};
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing,
     composer::{Draft, Motion},
     div,
     gpui::prelude::*,
     gpui::{
-        self, App, Bounds, ClipboardItem, Context, CursorStyle, Div, Element, ElementId,
-        ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
-        GlobalElementId, InspectorElementId, KeyDownEvent, LayoutId, MouseButton, ParentElement,
-        Pixels, Point, Render, ShapedLine, Stateful, Style, Styled, TextRun, UTF16Selection,
-        UnderlineStyle, Window, fill, point, relative, size,
+        self, App, Bounds, ClickEvent, ClipboardItem, Context, CursorStyle, Div, Element,
+        ElementId, ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle,
+        Focusable, GlobalElementId, InspectorElementId, KeyDownEvent, LayoutId, MouseButton,
+        ParentElement, Pixels, Point, Render, ShapedLine, Stateful, Style, Styled, TextRun,
+        UTF16Selection, UnderlineStyle, Window, fill, point, relative, size,
     },
     icon,
     metrics::radius,
@@ -53,6 +54,7 @@ pub struct FieldInput {
     layout: Option<FieldLayout>,
     selecting: bool,
     offset: Pixels,
+    caret: Caret,
     _focus_events: [gpui::Subscription; 2],
 }
 
@@ -80,6 +82,7 @@ impl FieldInput {
             layout: None,
             selecting: false,
             offset: px(0.),
+            caret: Caret::default(),
             _focus_events: events,
         }
     }
@@ -166,7 +169,7 @@ impl FieldInput {
         }
         let key = event.keystroke.key.as_str();
         let mods = event.keystroke.modifiers;
-        let mac = cfg!(target_os = "macos");
+        let mac = gpui::is_macos();
         let shortcut = if mac {
             mods.platform && !mods.control
         } else {
@@ -298,7 +301,7 @@ impl Render for FieldInput {
             .text_size(px(if self.code { 13. } else { 14. }))
             .line_height(px(22.));
         if self.code {
-            element = element.font_family(dsh_ui_prelude::theme::CODE_FAMILY_STACK[0]);
+            element = element.font_family(cx.theme().typography.code_family.clone());
         }
         if self.disabled {
             element = element.opacity(0.6);
@@ -482,11 +485,15 @@ impl Element for FieldElement {
             let caret = layout.x(input.draft.caret()) - bounds.left();
             let width = (bounds.size.width - px(1.)).max(px(0.));
             let mut offset = input.offset.min((layout.line.width - width).max(px(0.)));
-            if caret < offset {
-                offset = caret;
-            }
-            if caret > offset + width {
-                offset = caret - width;
+            // Like a browser input, only a focused field scrolls to its caret;
+            // an idle one shows the start of its text.
+            if input.focus.is_focused(window) {
+                if caret < offset {
+                    offset = caret;
+                }
+                if caret > offset + width {
+                    offset = caret - width;
+                }
             }
             layout.origin.x -= offset;
         }
@@ -510,7 +517,7 @@ impl Element for FieldElement {
         if focused {
             window.handle_input(&focus, ElementInputHandler::new(bounds, self.0.clone()), cx);
         }
-        let palette = cx.theme().palette;
+        let highlight = selection_color(cx.theme());
         let color = window.text_style().color;
         window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
             if focused && !selection.is_empty() {
@@ -521,21 +528,20 @@ impl Element for FieldElement {
                         point(a.min(b), bounds.top()),
                         size((b - a).abs(), bounds.size.height),
                     ),
-                    palette.alias_bg_document_selection,
+                    highlight,
                 ));
             }
             let _ = layout
                 .line
                 .paint(layout.origin, bounds.size.height, window, cx);
-            if focused && selection.is_empty() {
+            let active = focused && selection.is_empty() && window.is_window_active();
+            let shown = self.0.update(cx, |input, cx| {
+                let at = (input.draft.caret(), input.draft.text().len());
+                input.caret.blink(active, at, |input| &mut input.caret, cx)
+            });
+            if shown {
                 let x = layout.x(selection.start);
-                window.paint_quad(fill(
-                    Bounds::new(
-                        point(x, bounds.top() + px(2.)),
-                        size(px(1.), bounds.size.height - px(4.)),
-                    ),
-                    color,
-                ));
+                paint_caret(point(x, bounds.top()), bounds.size.height, color, window);
             }
         });
         self.0.update(cx, |input, _| {
@@ -647,6 +653,56 @@ impl EntityInputHandler for FieldInput {
         layout.bounds.localize(&position)?;
         Some(self.draft.utf16_offset(layout.index(position)))
     }
+
+    fn select_range(&mut self, range: Range<usize>, _: &mut Window, cx: &mut Context<Self>) -> bool {
+        let range = self.draft.range_from_utf16(range);
+        self.draft.select_to(range.start, false);
+        self.draft.select_to(range.end, true);
+        cx.notify();
+        true
+    }
+}
+
+/// A page-local replacement, never initialized with a saved value. Unlike the
+/// account editor there is no reveal action: the inner field masks layout and
+/// IME queries, and its copy/cut handlers cannot export the draft.
+pub struct MaskedInput {
+    input: Entity<FieldInput>,
+    _changes: gpui::Subscription,
+}
+
+impl MaskedInput {
+    pub fn new(placeholder: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let input = cx.new(|cx| {
+            let mut field = FieldInput::new("", window, cx);
+            field.placeholder = placeholder;
+            field.secret = Secret::Draft { revealed: false };
+            field
+        });
+        let changes = cx.subscribe(&input, |_, _, event, cx| {
+            if *event == FieldChange::Changed {
+                cx.emit(());
+            }
+        });
+        Self { input, _changes: changes }
+    }
+
+    pub fn has_value(&self, cx: &App) -> bool {
+        !self.input.read(cx).value().is_empty()
+    }
+
+    /// Borrow only while constructing a confirmed write, not a view snapshot.
+    pub fn replacement<'a>(&self, cx: &'a App) -> &'a str {
+        self.input.read(cx).value()
+    }
+}
+
+impl EventEmitter<()> for MaskedInput {}
+
+impl Render for MaskedInput {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        self.input.clone()
+    }
 }
 
 /// A credential editor; saved values enter only as masked placeholders.
@@ -719,6 +775,8 @@ impl Render for ApiKeyField {
         let field = self.input.clone();
         div()
             .relative()
+            .flex()
+            .flex_col()
             .child(self.input.clone())
             .children(shown.map(|shown| {
                 let title = copy.text(if shown { "keyHide" } else { "keyReveal" });
@@ -921,8 +979,17 @@ pub(crate) struct SelectInput {
     value: String,
     disabled: bool,
     active: Option<usize>,
+    /// Where the press that dismissed the menu landed; the click completing
+    /// that press on the trigger closes the menu instead of reopening it.
+    dismissed_at: Option<Point<Pixels>>,
+    /// Letters typed within [`TYPEAHEAD`] of each other, and when the last
+    /// one arrived, like a native `<select>`.
+    typed: (String, Option<gpui::Instant>),
     _blur: gpui::Subscription,
 }
+
+/// Pause after which typed letters start a new search, as in a native `<select>`.
+const TYPEAHEAD: std::time::Duration = std::time::Duration::from_secs(1);
 
 #[derive(Clone)]
 pub(crate) struct Selected(pub String);
@@ -943,6 +1010,8 @@ impl SelectInput {
             value: String::new(),
             disabled: false,
             active: None,
+            dismissed_at: None,
+            typed: (String::new(), None),
             _blur: blur,
         }
     }
@@ -1000,7 +1069,6 @@ impl Render for SelectInput {
             .items_center()
             .justify_between()
             .gap(px(8.))
-            .w_full()
             .max_w(px(240.))
             .h(px(32.))
             .px(px(10.))
@@ -1014,6 +1082,7 @@ impl Render for SelectInput {
             .child(div().min_w(px(0.)).truncate().child(title))
             .child(
                 icon("chevron-down-outline")
+                    .medium()
                     .size(12.)
                     .color(gpui::rgb(0x81858c)),
             );
@@ -1024,9 +1093,16 @@ impl Render for SelectInput {
                 .track_focus(&self.focus)
                 .cursor_pointer()
                 .focus(move |s| s.border_color(p.alias_state_business_primary))
-                .on_click(cx.listener(move |this, _, window, cx| {
+                .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                    // The key handler owns Enter and Space.
+                    if matches!(event, ClickEvent::Keyboard(_)) {
+                        return;
+                    }
                     this.focus.focus(window);
-                    this.active = if this.active.is_some() {
+                    let dismissed = this.dismissed_at.take();
+                    let same_press = matches!(event, ClickEvent::Mouse(click)
+                        if dismissed == Some(click.down.position));
+                    this.active = if this.active.is_some() || same_press {
                         None
                     } else {
                         Some(current)
@@ -1069,10 +1145,20 @@ impl Render for SelectInput {
                             && !event.keystroke.modifiers.platform
                             && !event.keystroke.modifiers.control =>
                         {
-                            let Some(index) = (1..=this.options.len())
+                            let now = cx.background_executor().now();
+                            let (typed, at) = &mut this.typed;
+                            if at.is_none_or(|at| now.duration_since(at) > TYPEAHEAD) {
+                                typed.clear();
+                            }
+                            *at = Some(now);
+                            typed.push_str(&key.to_lowercase());
+                            // One letter moves past the current option; more
+                            // letters keep it while it still matches.
+                            let first = usize::from(typed.chars().count() == 1);
+                            let Some(index) = (first..first + this.options.len())
                                 .map(|step| (current + step) % this.options.len())
                                 .find(|index| {
-                                    this.options[*index].1.to_lowercase().starts_with(key)
+                                    this.options[*index].1.to_lowercase().starts_with(typed.as_str())
                                 })
                             else {
                                 return;
@@ -1117,8 +1203,9 @@ impl Render for SelectInput {
                 .text_size(px(14.))
                 .text_color(p.alias_label_primary)
                 .children(options)
-                .on_mouse_down_out(cx.listener(|view, _: &gpui::MouseDownEvent, _, cx| {
+                .on_mouse_down_out(cx.listener(|view, event: &gpui::MouseDownEvent, _, cx| {
                     view.active = None;
+                    view.dismissed_at = Some(event.position);
                     cx.notify();
                 }));
             div().absolute().top(px(34.)).left(px(0.)).child(
@@ -1132,8 +1219,9 @@ impl Render for SelectInput {
         });
         div()
             .relative()
+            .flex()
+            .flex_col()
             .min_w(px(0.))
-            .w_full()
             .child(trigger)
             .children(menu)
     }

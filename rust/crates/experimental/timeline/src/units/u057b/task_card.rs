@@ -441,7 +441,9 @@ mod tests {
 
     #[test]
     fn progress_change_hides_rounding_identity() {
-        assert_eq!(progress_change(0.99001, 0.99999, 2), "99.99%");
+        // Both values display as 99.99% (below 100% stays capped short of it).
+        assert_eq!(progress_change(0.99991, 0.99999, 2), "99.99%");
+        assert_eq!(progress_change(0.99001, 0.99999, 2), "99.00% → 99.99%");
         assert_eq!(progress_change(0.1, 0.5, 0), "10% → 50%");
     }
 

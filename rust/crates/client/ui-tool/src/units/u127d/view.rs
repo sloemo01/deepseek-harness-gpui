@@ -10,7 +10,7 @@
 //! its disclosure, lifecycle status, exit capsule, terminal/generic body split,
 //! keyboard shortcuts and Inspect pill.
 
-use std::time::Instant;
+use dsh_ui_prelude::gpui::Instant;
 
 use dsh_ui_prelude::{
     ActiveTheme, Elevation, FocusRing,

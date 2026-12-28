@@ -328,7 +328,8 @@ pub fn html_asset_references(source: &str) -> (bool, Vec<HtmlReference>) {
     let mut has_base = false;
     let mut references = Vec::new();
     while index < bytes.len() {
-        if source[index..].starts_with("<!--") {
+        // `index` advances by bytes and can sit inside a multi-byte character.
+        if bytes[index..].starts_with(b"<!--") {
             let end = source[index + 4..]
                 .find("-->")
                 .map_or(bytes.len(), |pos| index + 4 + pos + 3);
@@ -627,6 +628,16 @@ mod tests {
         assert_eq!(html.matches("</script>").count(), 1);
         assert!(!html.contains('你'));
         assert!(html.contains("document.open();document.write(html);document.close();"));
+    }
+
+    #[test]
+    fn discovery_steps_over_non_ascii_text() {
+        let source = "<p>你好 — café</p><!-- 注释 --><script src=\"./ü.js\"></script>é";
+        let (_, refs) = html_asset_references(source);
+        assert_eq!(
+            refs,
+            vec![HtmlReference { kind: HtmlAssetKind::Script, reference: "./ü.js".into() }]
+        );
     }
 
     #[test]

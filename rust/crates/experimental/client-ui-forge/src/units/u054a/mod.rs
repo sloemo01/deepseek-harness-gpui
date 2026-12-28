@@ -11,4 +11,5 @@
 
 pub mod controller;
 pub mod errors;
+pub mod projection;
 pub mod validation;

@@ -6,6 +6,7 @@
 //! localized labels carry their command-name alias, and source breadcrumbs
 //! stay outside the scrollable option list.
 
+use dsh_ui_prelude::menu_style::{self, MenuStyle};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -17,7 +18,7 @@ use dsh_ui_prelude::gpui::{
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, ScrollHandle, SharedString, Window,
     canvas, div, fill, linear_color_stop, linear_gradient, point, prelude::*, px, relative, size,
 };
-use dsh_ui_prelude::metrics::{motion::cubic_bezier, radius};
+use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::theme::Appearance;
 use dsh_ui_prelude::{ActiveTheme, Localize, icon};
 
@@ -159,12 +160,7 @@ enum ViewportItem<'a> {
 }
 
 fn skeleton_opacity(progress: f32) -> f32 {
-    let ease = |t| cubic_bezier((0.36, 0.0, 0.64, 1.0), t);
-    if progress < 0.4 {
-        1.0 - 0.4 * ease(progress / 0.4)
-    } else {
-        0.6 + 0.4 * ease((progress - 0.4) / 0.4)
-    }
+    dsh_ui_prelude::metrics::states::skeleton_opacity(progress)
 }
 
 /// Project the reducer and header stores through the same rules as MenuView.
@@ -369,36 +365,26 @@ pub fn render_trigger_menu(
     let theme = cx.theme();
     let p = theme.palette;
     let mut surface = div()
-        .flex()
-        .flex_col()
+        .menu_card()
         .w_full()
         .max_h(px(max_height))
         .overflow_hidden()
-        .p(px(4.0))
-        .rounded(px(radius::LG))
         .backdrop_filter(px(40.0), 1.5)
-        .bg(if cfg!(target_arch = "wasm32") {
-            p.menu_surface_fill
-        } else {
-            p.alias_bg_base
-        })
+        .bg(p.alias_bg_base)
         .shadow(theme.elevation_prominent(match theme.appearance {
             Appearance::Light => p.alias_border_l1,
             Appearance::Dark => p.alias_border_l3,
         }));
 
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        surface = surface.child(
-            div()
-                .absolute()
-                .size_full()
-                .top_0()
-                .left_0()
-                .rounded(px(radius::LG))
-                .bg(p.specific_menu),
-        );
-    }
+    surface = surface.child(
+        div()
+            .absolute()
+            .size_full()
+            .top_0()
+            .left_0()
+            .rounded(px(radius::LG))
+            .bg(p.specific_menu),
+    );
     for header in &model.headers {
         let mut trail = div()
             .flex_none()
@@ -446,11 +432,15 @@ pub fn render_trigger_menu(
                         p.alias_label_tertiary
                     })
                     .when(!current, |element| {
-                        element.cursor_pointer().hover(move |style| {
-                            style
-                                .bg(p.alias_interactive_bg_hover)
-                                .text_color(p.alias_label_primary)
-                        })
+                        dsh_ui_prelude::hover_fade::fade_bg_detached(
+                            element,
+                            format!("trigger-crumb-fade-{}-{index}", crumb.source),
+                            dsh_ui_prelude::gpui::transparent_black(),
+                            p.alias_interactive_bg_hover.into(),
+                            100,
+                        )
+                        .cursor_pointer()
+                        .hover(move |style| style.text_color(p.alias_label_primary))
                     })
                     .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                         cx.stop_propagation();
@@ -468,6 +458,7 @@ pub fn render_trigger_menu(
         .id("trigger-menu-listbox")
         .flex()
         .flex_col()
+        .gap(px(menu_style::GAP))
         .min_h_0()
         .overflow_y_scroll()
         .track_scroll(&scroll.handle);
@@ -477,10 +468,7 @@ pub fn render_trigger_menu(
             ViewportItem::Group(title) => {
                 viewport = viewport.child(
                     div()
-                        .px(px(8.0))
-                        .py(px(6.0))
-                        .text_size(px(11.0))
-                        .line_height(px(15.0))
+                        .menu_label()
                         .text_color(p.alias_label_tertiary)
                         .child(title.to_owned()),
                 );
@@ -500,20 +488,14 @@ pub fn render_trigger_menu(
                         Animation::new(Duration::from_secs(2)).repeat(),
                         |bar, progress| bar.opacity(skeleton_opacity(progress)),
                     );
-                viewport = viewport.child(div().min_h(px(34.0)).px(px(8.0)).py(px(6.0)).child(bar));
+                viewport = viewport.child(div().menu_row().child(bar));
                 continue;
             }
             ViewportItem::Section(section, spaced) => {
                 viewport = viewport.child(
                     div()
-                        .flex_none()
-                        .min_h(px(30.0))
-                        .px(px(8.0))
-                        .pt(px(5.0))
-                        .pb(px(2.0))
-                        .when(spaced, |heading| heading.mt(px(3.0)))
-                        .text_size(px(11.0))
-                        .line_height(px(16.0))
+                        .menu_label()
+                        .when(spaced, |heading| heading.mt(px(4.0)))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(p.alias_label_tertiary)
                         .child(section.to_owned()),
@@ -532,17 +514,9 @@ pub fn render_trigger_menu(
         let index = row.index;
         let mut element = div()
             .id(SharedString::from(row.id.clone()))
-            .flex()
-            .items_center()
-            .gap(px(6.0))
+            .menu_row()
             .w_full()
-            .min_h(px(34.0))
-            .px(px(8.0))
-            .py(px(6.0))
-            .rounded(px(radius::MD))
             .cursor_pointer()
-            .text_size(px(13.0))
-            .line_height(px(20.0))
             .text_color(p.alias_label_primary)
             .when(active, |element| element.bg(p.alias_interactive_bg_hover))
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {

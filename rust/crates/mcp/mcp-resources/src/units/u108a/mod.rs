@@ -954,10 +954,10 @@ mod tests {
             },
             "required":["server"]
         });
-        assert_eq!(Value::Object(tools[0].schema().parameters), list_schema);
-        assert_eq!(Value::Object(tools[1].schema().parameters), list_schema);
+        assert_eq!(Value::Object(tools[0].schema().parameters.into()), list_schema);
+        assert_eq!(Value::Object(tools[1].schema().parameters.into()), list_schema);
         assert_eq!(
-            Value::Object(tools[2].schema().parameters),
+            Value::Object(tools[2].schema().parameters.into()),
             json!({
                 "type":"object",
                 "properties":{

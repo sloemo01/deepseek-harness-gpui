@@ -6,6 +6,14 @@ license = "MIT"
 publish = false
 
 [dependencies]
+dsh-prelude = { path = "../../prelude" }
 serde.workspace = true
 serde_json.workspace = true
 async-trait.workspace = true
+
+# The Host plugin; the browser client links this crate without it.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dsh-cordis = { path = "../../cordis" }
+
+[dev-dependencies]
+tokio = { workspace = true }

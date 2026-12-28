@@ -302,6 +302,16 @@ pub static ZH: [&str; KEY_COUNT] = [
     "插件声明的详细介绍文件无效",
     "无法读取详细介绍",
     "脚注",
+    "正在检查更新 {current}/{total}",
+    "{current}/{total}",
+    "此插件仅支持 {platforms}",
+    "、",
+    " 和 ",
+    "macOS",
+    "Windows",
+    "Linux",
+    "WSL",
+    "插件",
 ];
 
 /// English dictionary.
@@ -603,6 +613,16 @@ pub static EN: [&str; KEY_COUNT] = [
     "The plugin declares an invalid details file.",
     "Could not read the details.",
     "Footnotes",
+    "Checking for updates {current}/{total}",
+    "{current}/{total}",
+    "This plugin only supports {platforms}.",
+    ", ",
+    " and ",
+    "macOS",
+    "Windows",
+    "Linux",
+    "WSL",
+    "Plugins",
 ];
 
 /// Japanese dictionary.
@@ -904,6 +924,16 @@ pub static JA: [&str; KEY_COUNT] = [
     "プラグインが無効な詳細ファイルを宣言しています。",
     "詳細を読み込めませんでした。",
     "脚注",
+    "アップデートを確認中 {current}/{total}",
+    "{current}/{total}",
+    "このプラグインは {platforms} にのみ対応しています。",
+    "、",
+    " と ",
+    "macOS",
+    "Windows",
+    "Linux",
+    "WSL",
+    "プラグイン",
 ];
 
 /// Spanish dictionary.
@@ -1205,6 +1235,16 @@ pub static ES: [&str; KEY_COUNT] = [
     "El complemento declara un archivo de detalles no válido.",
     "No se pudieron leer los detalles.",
     "Notas a pie de página",
+    "Buscando actualizaciones {current}/{total}",
+    "{current}/{total}",
+    "Este complemento solo es compatible con {platforms}.",
+    ", ",
+    " y ",
+    "macOS",
+    "Windows",
+    "Linux",
+    "WSL",
+    "Complementos",
 ];
 
 /// French dictionary.
@@ -1506,6 +1546,16 @@ pub static FR: [&str; KEY_COUNT] = [
     "Le plugin déclare un fichier de détails invalide.",
     "Impossible de lire les détails.",
     "Notes de bas de page",
+    "Recherche de mises à jour {current}/{total}",
+    "{current}/{total}",
+    "Ce plugin est uniquement compatible avec {platforms}.",
+    ", ",
+    " et ",
+    "macOS",
+    "Windows",
+    "Linux",
+    "WSL",
+    "Plugins",
 ];
 
 /// German dictionary.
@@ -1807,6 +1857,16 @@ pub static DE: [&str; KEY_COUNT] = [
     "Das Plugin deklariert eine ungültige Detaildatei.",
     "Die Details konnten nicht gelesen werden.",
     "Fußnoten",
+    "Suche nach Updates {current}/{total}",
+    "{current}/{total}",
+    "Dieses Plugin unterstützt nur {platforms}.",
+    ", ",
+    " und ",
+    "macOS",
+    "Windows",
+    "Linux",
+    "WSL",
+    "Plugins",
 ];
 
 /// Russian dictionary.
@@ -2108,6 +2168,16 @@ pub static RU: [&str; KEY_COUNT] = [
     "Плагин объявляет неверный файл сведений.",
     "Подробности прочитать не удалось.",
     "Сноски",
+    "Проверка обновлений {current}/{total}",
+    "{current}/{total}",
+    "Этот плагин поддерживает только {platforms}.",
+    ", ",
+    " и ",
+    "macOS",
+    "Windows",
+    "Linux",
+    "WSL",
+    "Плагины",
 ];
 
 /// Portuguese dictionary.
@@ -2409,6 +2479,16 @@ pub static PT: [&str; KEY_COUNT] = [
     "O plugin declara um arquivo de detalhes inválido.",
     "Não foi possível ler os detalhes.",
     "Notas de rodapé",
+    "Verificando atualizações {current}/{total}",
+    "{current}/{total}",
+    "Este plugin é compatível apenas com {platforms}.",
+    ", ",
+    " e ",
+    "macOS",
+    "Windows",
+    "Linux",
+    "WSL",
+    "Plug-ins",
 ];
 
 /// Git template a field still holding it reports as needing the actual address; no guide entry shows it.

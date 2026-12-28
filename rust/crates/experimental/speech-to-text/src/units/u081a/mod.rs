@@ -104,7 +104,9 @@ pub struct SpeechDownloadFailure {
     /// Sanitized origin: credentials and query strings are never stored here.
     pub source: String,
     pub reason: SpeechDownloadFailureReason,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<u16>,
 }
 
@@ -158,7 +160,9 @@ pub enum SpeechPreparationPhase {
 pub struct SpeechPreparationState {
     #[serde(flatten)]
     pub phase: SpeechPreparationPhase,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step: Option<SpeechPreparationStepKind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub steps: Option<Vec<SpeechPreparationStep>>,
 }
 
@@ -479,6 +483,13 @@ impl SpeechToText {
                 .expect("speech selection poisoned")
                 .clone(),
         }
+    }
+
+    /// Re-notify readiness observers without changing the selection. The
+    /// oracle calls `changed()` from its `loader/volatile-update` listener, so a
+    /// volatile settings rewrite reaches every `follow()` observer.
+    pub fn notify_changed(&self) {
+        self.inner.notify();
     }
 
     /// Subscribe to complete readiness invalidations. The callback is synchronous

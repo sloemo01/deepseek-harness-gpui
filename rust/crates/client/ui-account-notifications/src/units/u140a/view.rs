@@ -1,5 +1,5 @@
 use std::rc::Rc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing, Locale,
@@ -258,9 +258,7 @@ impl NoticeStack {
 }
 
 fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_millis() as i64)
+    super::platform::now_ms()
 }
 
 /// The server-notice bell artwork from `AccountNotifications.tsx`, drawn in

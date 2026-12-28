@@ -10,3 +10,5 @@ pub mod pressure_projection;
 pub mod surface_projection;
 pub mod units;
 pub mod usage_projection;
+
+pub mod plugin;

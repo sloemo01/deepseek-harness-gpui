@@ -387,6 +387,31 @@ pub trait PluginManagerAuthorization: Send + Sync {
     ) -> Result<(), dsh_core_tools::units::u022b::HarnessError>;
 }
 
+/// The composed authorization: the session's `sandboxPolicy` mode, else
+/// approval from the `approval` service for this call only, as in the oracle.
+struct SessionPolicyAuthorization(dsh_cordis::WeakServices);
+
+#[dsh_prelude::async_trait]
+impl PluginManagerAuthorization for SessionPolicyAuthorization {
+    async fn authorize(
+        &self,
+        args: &Value,
+        exec: &dsh_core_tools::units::u022b::ToolRunContext,
+    ) -> Result<(), dsh_core_tools::units::u022b::HarnessError> {
+        dsh_boot_app_boot::units::u093a::authorize_sandbox_mode(
+            &self.0,
+            exec,
+            "danger-full-access",
+            "plugin management operation",
+            format!(
+                "plugin_manager {args}. Profile changes persist across sessions; installed Host code runs outside the workspace sandbox."
+            ),
+            "plugin_manager",
+        )
+        .await
+    }
+}
+
 /// Concrete Cordis service wrapper for the authorization trait object.
 pub struct PluginManagerAuthorizationService(pub std::sync::Arc<dyn PluginManagerAuthorization>);
 
@@ -512,7 +537,11 @@ impl dsh_cordis::Plugin for PluginManagerToolPlugin {
             })?;
         let authorization = ctx
             .get::<PluginManagerAuthorizationService>(PLUGIN_MANAGER_AUTHORIZATION_SERVICE)
-            .map(|service| service.0.clone());
+            .map(|service| service.0.clone())
+            .unwrap_or_else(|| {
+                std::sync::Arc::new(SessionPolicyAuthorization(ctx.weak_services()))
+            });
+        let authorization = Some(authorization);
         let definition = plugin_manager_tool_definition(manager, authorization)
             .map_err(|error| dsh_prelude::anyhow::anyhow!(error.to_string()))?;
         let mut registration = tools

@@ -312,12 +312,7 @@ pub fn panel_fold(
                         .justify_center()
                         .size(px(row_metrics::ICON_BOX))
                         .child(
-                            icon(if expanded {
-                                "chevron-up-outline"
-                            } else {
-                                "chevron-down-outline"
-                            })
-                            .size(14.0)
+                            dsh_ui_prelude::icons::disclosure("session-panel-fold-chevron", expanded, 14.0)
                             .color(p.alias_label_tertiary),
                         ),
                 )

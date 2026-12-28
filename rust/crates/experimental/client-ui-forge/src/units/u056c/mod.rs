@@ -17,5 +17,6 @@ pub mod review_mount;
 pub mod review_page;
 pub mod review_queue;
 pub mod review_status;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod source;
 pub mod types;

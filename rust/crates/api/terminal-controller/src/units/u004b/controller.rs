@@ -568,6 +568,16 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             .map_err(|error| TerminalControllerError::Cancelled(error.0))
     }
 
+    /// Return input to the agent that opened this session's terminal.
+    pub async fn hand_back(
+        &self,
+        session: &SessionId,
+        id: &WebTerminalId,
+        confirmed: bool,
+    ) -> ControllerResult<super::types::TerminalHandBackOutcome> {
+        Ok(self.terminal(session, id)?.hand_back(confirmed).await)
+    }
+
     /// Rename a terminal without changing its shell.
     pub fn rename(
         &self,
@@ -1153,6 +1163,7 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
                 error: None,
                 origin: TerminalParty::User,
                 control: TerminalParty::User,
+                agent_released: None,
                 sandbox_mode: None,
             },
             release: None,
@@ -1243,6 +1254,7 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
                 error: None,
                 origin: TerminalParty::Agent,
                 control: TerminalParty::Agent,
+                agent_released: None,
                 sandbox_mode: Some(request.policy.mode),
             },
             release,

@@ -155,8 +155,12 @@ impl ContextPressureProjectionUnit {
                 next.context_window = context_window;
             }
         }
-        if let Some(usage) = usage_of(event) {
-            let pressure_tokens = usage.prompt_side_tokens();
+        // Every request has a prompt: a sample of none is a stopped or failed
+        // attempt whose provider never reported, and the last one still stands.
+        if let Some(pressure_tokens) = usage_of(event)
+            .map(|usage| usage.prompt_side_tokens())
+            .filter(|tokens| *tokens > 0 || next.pressure_tokens.is_none())
+        {
             let sampled_matches = next.sampled_surface_tokens == Some(next.surface_tokens);
             if next.pressure_tokens != Some(pressure_tokens) || !sampled_matches {
                 next.pressure_tokens = Some(pressure_tokens);
@@ -450,6 +454,28 @@ mod tests {
         assert_eq!(
             view.get("pressureTokens"),
             Some(&json!(9_007_199_254_740_992_u64))
+        );
+    }
+
+    #[test]
+    fn a_stopped_request_without_usage_keeps_the_last_sample() {
+        let unit = ContextPressureProjectionUnit::new();
+        let stopped = event(
+            1,
+            "assistant/attempt",
+            json!({
+                "turn": 2, "step": 1,
+                "stream": [{ "type": "chunk", "chunk": { "type": "usage", "usage": { "inputTokens": 0, "outputTokens": 0, "totalTokens": 0 } } }],
+            }),
+            None,
+        );
+        let before = apply_all(&unit, &[append_assistant(0, "hi", 900, 5, 1, 1)]);
+        assert_eq!(unit.apply(&before, &stopped), before);
+
+        let first = apply_all(&unit, &[stopped]);
+        assert_eq!(
+            unit.wire_view(&first).unwrap().get("pressureTokens"),
+            Some(&json!(0))
         );
     }
 

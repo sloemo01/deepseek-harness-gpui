@@ -115,7 +115,7 @@ impl TryFrom<Request> for DeepSeekAuthRequest {
     }
 }
 
-fn snapshot(auth: &DeepSeekAuth, route: Option<&str>) -> Value {
+pub(super) fn snapshot(auth: &DeepSeekAuth, route: Option<&str>) -> Value {
     let mut bindings = Map::new();
     for (kind, billing) in [
         (DeepSeekAuthKind::ApiKey, DeepSeekAuthBilling::ApiKey),
@@ -159,6 +159,31 @@ fn authorization(value: Option<DeepSeekAuthorization>) -> Value {
 
 fn auth_error(error: AuthorizeFailure) -> String {
     error.to_string()
+}
+
+/// Answers `deepseekAuth/...` for plugins that ask while they start, before
+/// the agent plane has its own owner: balance-dsh searches the web then.
+pub(super) struct DeepSeekAuthBridgeHandler(pub dsh_cordis::WeakServices);
+
+#[dsh_prelude::async_trait]
+impl dsh_cordis::js_bridge::JsHostServiceHandler for DeepSeekAuthBridgeHandler {
+    async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String> {
+        let Some(method) = service.strip_prefix("deepseekAuth/") else {
+            return Ok(None);
+        };
+        match self.0.get::<DeepSeekAuth>("deepseekAuth") {
+            Some(auth) => call(&auth, method, params).await,
+            None => Ok(None),
+        }
+    }
+
+    fn call_sync(&self, service: &str, params: &Value) -> Option<Result<Value, String>> {
+        if service != "deepseekAuth/snapshot" {
+            return None;
+        }
+        let auth = self.0.get::<DeepSeekAuth>("deepseekAuth")?;
+        Some(Ok(snapshot(&auth, params["route"].as_str())))
+    }
 }
 
 pub(super) async fn call(
@@ -220,6 +245,8 @@ mod tests {
     use dsh_account_deepseek_auth::units::u004a::facades::{
         BoxedResultFuture, CredentialRefResolver, LaunchEnvironment,
     };
+    #[cfg(unix)]
+    use dsh_cordis::js_bridge::NodeJsBridge;
     use std::sync::Arc;
 
     struct TestCredentials;
@@ -242,21 +269,103 @@ mod tests {
         }
     }
 
+    fn model_connection() -> dsh_account_deepseek_auth::units::u004a::ConnectionFactory {
+        Arc::new(|| {
+            Ok(DeepSeekAuthConnection {
+                base_url: "https://model.example/v1".into(),
+                ..Default::default()
+            })
+        })
+    }
+
+    /// dsh-codex-subscription's settings page asks which web sources can be
+    /// used, and the source of DeepSeek answers from its sign-in.
+    #[cfg(unix)]
+    #[dsh_prelude::tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_plugin_reads_the_sign_in_outside_a_tool_call() {
+        let directory = tempfile::tempdir().unwrap();
+        let (subagents, agents, _) =
+            super::super::subagent_service::tests::service_with_registry(&directory.path().join("sessions")).await;
+        let (auth, _connection) = signed_in();
+        let bridge = Arc::new(NodeJsBridge::default());
+        super::super::agent_plane_bridge::install_agent_plane_bridge(&bridge, agents, subagents, None, Some(auth), None, None);
+        reads_its_sources(&bridge).await;
+    }
+
+    /// balance-dsh searches the web as it starts, before the agent plane.
+    #[cfg(unix)]
+    #[dsh_prelude::tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_starting_plugin_reads_the_sign_in() {
+        let (auth, _connection) = signed_in();
+        let bridge = Arc::new(NodeJsBridge::default());
+        let host = Host(auth, bridge.clone());
+        let mut runtime = dsh_cordis::Runtime::new();
+        runtime.mount(&host).await.unwrap();
+        reads_its_sources(&bridge).await;
+    }
+
+    #[cfg(unix)]
+    struct Host(Arc<DeepSeekAuth>, Arc<NodeJsBridge>);
+
+    #[cfg(unix)]
+    #[dsh_prelude::async_trait]
+    impl dsh_cordis::Plugin for Host {
+        fn name(&self) -> &'static str {
+            "host"
+        }
+
+        async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+            ctx.provide("deepseekAuth", self.0.clone())?;
+            self.1.add_host_service_handler(Arc::new(DeepSeekAuthBridgeHandler(ctx.weak_services())));
+            Ok(())
+        }
+    }
+
+    #[cfg(unix)]
+    fn signed_in() -> (Arc<DeepSeekAuth>, impl Sized) {
+        let auth = Arc::new(DeepSeekAuth::new(Arc::new(TestCredentials), Arc::new(TestEnvironment), None));
+        let connection = auth.connect(DeepSeekAuthKind::ApiKey, "deepseek-official", model_connection()).unwrap();
+        (auth, connection)
+    }
+
+    #[cfg(unix)]
+    async fn reads_its_sources(bridge: &NodeJsBridge) {
+        use dsh_cordis::js_bridge::{EvalScope, JsBridge, JsPluginSpec};
+        let directory = tempfile::tempdir().unwrap();
+        let (seen, plugin) = (directory.path().join("seen.json"), directory.path().join("sources.mjs"));
+        let source = r#"
+import { writeFileSync } from 'node:fs';
+export const inject = ['deepseekAuth'];
+export function apply(ctx) {
+  const request = { consumer: 'web', accepts: ['api-key', 'account'], billing: 'auto', destination: { path: '/fetch' } };
+  setTimeout(() => {
+    let seen;
+    try {
+      const { deepseekAuth } = ctx;
+      seen = [deepseekAuth.candidates(request).map(({ kind, endpoint }) => [kind, endpoint]), deepseekAuth.routeKind('deepseek-official'), deepseekAuth.routeKind('nim') ?? null];
+    } catch (error) { seen = String(error.stack); }
+    writeFileSync(SEEN, JSON.stringify(seen));
+  });
+}
+"#;
+        std::fs::write(&plugin, source.replace("SEEN", &json!(seen.to_string_lossy()).to_string())).unwrap();
+        let scope = EvalScope { service_names: vec!["deepseekAuth".to_owned()], ..EvalScope::default() };
+        bridge.activate_plugin(&JsPluginSpec::new("sources", plugin.to_string_lossy()), &scope).await.unwrap();
+        let mut answer = Value::Null;
+        for _ in 0..500 {
+            match std::fs::read(&seen).ok().and_then(|text| dsh_prelude::serde_json::from_slice(&text).ok()) {
+                Some(value) => { answer = value; break }
+                None => dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(10)).await,
+            }
+        }
+        let sources = json!([["api-key", "https://model.example/fetch"], ["account", "https://api.deepseek.com/fetch"]]);
+        assert_eq!(answer, json!([sources, "api-key", null]));
+    }
+
     #[dsh_prelude::tokio::test]
     async fn snapshot_and_candidate_operations_use_native_route_and_overrides() {
         let auth = DeepSeekAuth::new(Arc::new(TestCredentials), Arc::new(TestEnvironment), None);
-        let _connection = auth
-            .connect(
-                DeepSeekAuthKind::ApiKey,
-                "deepseek-official",
-                Arc::new(|| {
-                    Ok(DeepSeekAuthConnection {
-                        base_url: "https://model.example/v1".into(),
-                        ..Default::default()
-                    })
-                }),
-            )
-            .unwrap();
+        let _connection = auth.connect(DeepSeekAuthKind::ApiKey, "deepseek-official", model_connection()).unwrap();
         let official = snapshot(&auth, Some("deepseek-official"));
         assert_eq!(official["kind"], "api-key");
         assert_eq!(

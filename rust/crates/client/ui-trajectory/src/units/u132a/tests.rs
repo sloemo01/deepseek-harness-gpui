@@ -43,7 +43,7 @@ fn duration_formatting_uses_thousands_separators_and_dash() {
 }
 
 #[test]
-fn locales_cover_all_199_keys_in_eight_languages() {
+fn locales_cover_all_209_keys_in_eight_languages() {
     for locale in [
         TrajectoryLocale::Zh,
         TrajectoryLocale::En,
@@ -54,7 +54,7 @@ fn locales_cover_all_199_keys_in_eight_languages() {
         TrajectoryLocale::Ru,
         TrajectoryLocale::Pt,
     ] {
-        assert_eq!(locale.table().len(), 199, "{locale:?}");
+        assert_eq!(locale.table().len(), 209, "{locale:?}");
     }
     let zh = Translator::new(TrajectoryLocale::Zh);
     assert_eq!(zh.t("group.step", &[("step", "2")]), "第 2 步");
@@ -546,6 +546,8 @@ fn fold_system_prompt_entries_sort_before_everything() {
         time: 100.0,
         text: "you are a helper".to_string(),
         update: false,
+        sections: None,
+        message: None,
     });
     let turns = derive_trajectory_layout(&input, &en());
     let first = turns

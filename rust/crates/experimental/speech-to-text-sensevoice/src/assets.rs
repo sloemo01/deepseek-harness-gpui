@@ -1,4 +1,5 @@
-//! Release-pinned SenseVoice runtime files: download, verify, and extract.
+//! Release-pinned speech runtime files (SenseVoice or Qwen3-ASR): download,
+//! verify, and extract.
 //!
 //! Each managed file is checked against a SHA-256 digest fixed in this module.
 //! Archives are verified as they stream to disk and deleted after their
@@ -13,13 +14,31 @@ use futures::StreamExt;
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 
-use crate::engine::EngineFiles;
-use crate::units::u077b::{SenseVoiceConfig, SenseVoicePrecision};
+use crate::engine::{EngineFiles, ModelFiles};
+use crate::units::u077b::{SenseVoiceConfig, SenseVoicePrecision, SpeechModel};
 
 /// sherpa-onnx native library directory name under the data root.
 const NATIVE_DIR: &str = "native/sherpa-onnx-v1.13.8";
 /// Model directory name under the data root.
 const MODEL_DIR: &str = "models/sensevoice-onnx";
+/// Qwen3-ASR model directory name under the data root.
+const QWEN3_MODEL_DIR: &str = "models/qwen3-asr-0.6b-int8-2026-03-25";
+/// Qwen3-ASR int8 archive digest, as GitHub publishes it for the `asr-models` release asset.
+const QWEN3_ARCHIVE_SHA256: &str = "393f8a14e2f5fb96746aaab342997a40641001fbd5bf9592a080a8329178ee96";
+/// Qwen3-ASR model files, each with its digest inside the archive.
+const QWEN3_ONNX_FILES: [(&str, Option<&str>); 3] = [
+    ("conv_frontend.onnx", Some("d22dc4423e0940e49884e903d2ea2f7e5567c14fc1aed97e4e26d6b8f208ef9e")),
+    ("encoder.int8.onnx", Some("60748d3e6744a57c9c91e1b17424a6c2990567e8adceb0783940c03ed98fa9d9")),
+    ("decoder.int8.onnx", Some("4f6885be5959ae26af3089d38ee7972c5fafbeeb1cf8d5e76eab6d8b61ca5771")),
+];
+/// Files sherpa-onnx requires in the Qwen3-ASR `tokenizer/` directory.
+const QWEN3_TOKENIZER_FILES: [(&str, Option<&str>); 3] = [
+    ("vocab.json", Some("ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910")),
+    ("merges.txt", Some("8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5")),
+    ("tokenizer_config.json", Some("4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c")),
+];
+/// Written after a verified extraction; its content is the archive digest.
+const QWEN3_COMPLETE_MARKER: &str = ".complete";
 /// VAD model path under the data root.
 const VAD_RELATIVE_PATH: &str = "models/silero/silero_vad.onnx";
 /// SenseVoice model archive digest, pinned to the 2024-07-17 release.
@@ -68,7 +87,7 @@ pub struct DownloadProgress {
 /// Failure while acquiring or verifying a runtime file.
 #[derive(Debug, thiserror::Error)]
 pub enum AssetError {
-    #[error("SenseVoice is not supported on {os}/{arch}")]
+    #[error("Local speech recognition is not supported on {os}/{arch}")]
     UnsupportedPlatform { os: &'static str, arch: &'static str },
     #[error("download of {resource} failed: {message}")]
     Network { resource: String, message: String },
@@ -90,6 +109,91 @@ pub enum AssetError {
 
 fn io_error(path: &Path, source: io::Error) -> AssetError {
     AssetError::Io { path: path.display().to_string(), source }
+}
+
+/// Whether every managed runtime and model file is already present, without
+/// hashing them (oracle `inspectRuntime` at startup). `ensure_files` still
+/// verifies each file before loading.
+pub fn installed(config: &SenseVoiceConfig) -> bool {
+    let Some(native) = native_release() else {
+        return false;
+    };
+    let data_root = PathBuf::from(&config.data_root);
+    let native_dir = data_root.join(NATIVE_DIR);
+    let vad = match &config.vad_model_path {
+        Some(path) => PathBuf::from(path),
+        None => data_root.join(VAD_RELATIVE_PATH),
+    };
+    let model_ready = match model_files(config) {
+        ModelFiles::SenseVoice { model, tokens } => model.is_file() && tokens.is_file(),
+        files @ ModelFiles::Qwen3Asr { .. } => {
+            qwen3_paths(&files).iter().all(|path| path.is_file())
+                && (config.model_directory.is_some() || qwen3_marker_matches(&model_root(config)))
+        }
+    };
+    model_ready
+        && [native_dir.join(native.onnxruntime), native_dir.join(native.sherpa_c_api), vad]
+            .iter()
+            .all(|path| path.is_file())
+}
+
+/// Every model and VAD file the selected model loads, as absolute paths.
+pub fn model_paths(config: &SenseVoiceConfig) -> Vec<PathBuf> {
+    let mut paths = match model_files(config) {
+        ModelFiles::SenseVoice { model, tokens } => vec![model, tokens],
+        files @ ModelFiles::Qwen3Asr { .. } => qwen3_paths(&files),
+    };
+    paths.push(match &config.vad_model_path {
+        Some(path) => PathBuf::from(path),
+        None => PathBuf::from(&config.data_root).join(VAD_RELATIVE_PATH),
+    });
+    paths
+}
+
+/// Directory holding the selected model's files.
+fn model_root(config: &SenseVoiceConfig) -> PathBuf {
+    match &config.model_directory {
+        Some(directory) => PathBuf::from(directory),
+        None => PathBuf::from(&config.data_root).join(match config.model {
+            SpeechModel::Qwen3Asr => QWEN3_MODEL_DIR,
+            SpeechModel::SenseVoice => MODEL_DIR,
+        }),
+    }
+}
+
+/// Where the selected model's files live.
+fn model_files(config: &SenseVoiceConfig) -> ModelFiles {
+    let root = model_root(config);
+    match config.model {
+        SpeechModel::SenseVoice => ModelFiles::SenseVoice {
+            model: root.join(match config.precision {
+                SenseVoicePrecision::Int8 => "model.int8.onnx",
+                SenseVoicePrecision::Fp32 => "model.onnx",
+            }),
+            tokens: root.join("tokens.txt"),
+        },
+        SpeechModel::Qwen3Asr => ModelFiles::Qwen3Asr {
+            conv_frontend: root.join(QWEN3_ONNX_FILES[0].0),
+            encoder: root.join(QWEN3_ONNX_FILES[1].0),
+            decoder: root.join(QWEN3_ONNX_FILES[2].0),
+            tokenizer: root.join("tokenizer"),
+        },
+    }
+}
+
+/// Every file a Qwen3-ASR load needs, including the tokenizer's.
+fn qwen3_paths(files: &ModelFiles) -> Vec<PathBuf> {
+    let ModelFiles::Qwen3Asr { conv_frontend, encoder, decoder, tokenizer } = files else {
+        return Vec::new();
+    };
+    let mut paths = vec![conv_frontend.clone(), encoder.clone(), decoder.clone()];
+    paths.extend(QWEN3_TOKENIZER_FILES.iter().map(|(name, _)| tokenizer.join(name)));
+    paths
+}
+
+/// Whether the managed Qwen3-ASR directory came from the pinned archive.
+fn qwen3_marker_matches(root: &Path) -> bool {
+    fs::read_to_string(root.join(QWEN3_COMPLETE_MARKER)).is_ok_and(|text| text.trim() == QWEN3_ARCHIVE_SHA256)
 }
 
 /// Make the native library, model, tokens, and VAD available under the configured
@@ -115,30 +219,77 @@ pub async fn ensure_files(
         let archive = data_root.join("downloads").join("sherpa-onnx-native.tar.bz2");
         download_verified(&client, &config.native_library_url, &archive, native.sha256, "sherpa-onnx runtime", report).await?;
         let members = vec![
-            Member { name: native.onnxruntime.into(), destination: onnxruntime.clone(), sha256: None },
-            Member { name: native.sherpa_c_api.into(), destination: sherpa_c_api.clone(), sha256: None },
+            Member { name: native.onnxruntime.into(), parent: None, destination: onnxruntime.clone(), sha256: None },
+            Member { name: native.sherpa_c_api.into(), parent: None, destination: sherpa_c_api.clone(), sha256: None },
         ];
         extract_members(archive.clone(), members).await?;
     }
 
-    let model_root = match &config.model_directory {
-        Some(directory) => PathBuf::from(directory),
-        None => data_root.join(MODEL_DIR),
-    };
-    let (model_name, model_sha) = match config.precision {
-        SenseVoicePrecision::Int8 => ("model.int8.onnx", MODEL_INT8_SHA256),
-        SenseVoicePrecision::Fp32 => ("model.onnx", MODEL_FP32_SHA256),
-    };
-    let model = model_root.join(model_name);
-    let tokens = model_root.join("tokens.txt");
-    if config.model_directory.is_none() && !(file_matches(&model, model_sha).await? && file_matches(&tokens, TOKENS_SHA256).await?) {
-        let archive = data_root.join("downloads").join("sensevoice-model.tar.bz2");
-        download_verified(&client, &config.model_archive_url, &archive, MODEL_ARCHIVE_SHA256, "SenseVoice model", report).await?;
-        let members = vec![
-            Member { name: model_name.into(), destination: model.clone(), sha256: Some(model_sha) },
-            Member { name: "tokens.txt".into(), destination: tokens.clone(), sha256: Some(TOKENS_SHA256) },
-        ];
-        extract_members(archive.clone(), members).await?;
+    let model = model_files(config);
+    match &model {
+        ModelFiles::SenseVoice { model, tokens } => {
+            let model_sha = match config.precision {
+                SenseVoicePrecision::Int8 => MODEL_INT8_SHA256,
+                SenseVoicePrecision::Fp32 => MODEL_FP32_SHA256,
+            };
+            if config.model_directory.is_none()
+                && !(file_matches(model, model_sha).await? && file_matches(tokens, TOKENS_SHA256).await?)
+            {
+                let archive = data_root.join("downloads").join("sensevoice-model.tar.bz2");
+                download_verified(
+                    &client,
+                    &config.model_archive_url,
+                    &archive,
+                    MODEL_ARCHIVE_SHA256,
+                    "SenseVoice model",
+                    report,
+                )
+                .await?;
+                let member = |path: &Path, sha256| Member {
+                    name: file_name(path),
+                    parent: None,
+                    destination: path.to_path_buf(),
+                    sha256: Some(sha256),
+                };
+                extract_members(archive.clone(), vec![member(model, model_sha), member(tokens, TOKENS_SHA256)]).await?;
+            }
+        }
+        ModelFiles::Qwen3Asr { tokenizer, .. } => {
+            let root = model_root(config);
+            let present = qwen3_paths(&model).iter().all(|path| path.is_file());
+            if config.model_directory.is_none() && !(present && qwen3_marker_matches(&root)) {
+                // A partial or older extraction is replaced as a whole.
+                let _ = fs::remove_file(root.join(QWEN3_COMPLETE_MARKER));
+                let archive = data_root.join("downloads").join("qwen3-asr-model.tar.bz2");
+                download_verified(
+                    &client,
+                    &config.model_archive_url,
+                    &archive,
+                    QWEN3_ARCHIVE_SHA256,
+                    "Qwen3-ASR model",
+                    report,
+                )
+                .await?;
+                let mut members: Vec<Member> = QWEN3_ONNX_FILES
+                    .iter()
+                    .map(|(name, sha256)| Member {
+                        name: (*name).into(),
+                        parent: None,
+                        destination: root.join(name),
+                        sha256: *sha256,
+                    })
+                    .collect();
+                members.extend(QWEN3_TOKENIZER_FILES.iter().map(|(name, sha256)| Member {
+                    name: (*name).into(),
+                    parent: Some("tokenizer"),
+                    destination: tokenizer.join(name),
+                    sha256: *sha256,
+                }));
+                extract_members(archive.clone(), members).await?;
+                let marker = root.join(QWEN3_COMPLETE_MARKER);
+                tokio::fs::write(&marker, QWEN3_ARCHIVE_SHA256).await.map_err(|error| io_error(&marker, error))?;
+            }
+        }
     }
 
     let vad = match &config.vad_model_path {
@@ -149,7 +300,7 @@ pub async fn ensure_files(
         download_verified(&client, &config.vad_model_url, &vad, VAD_SHA256, "Silero VAD model", report).await?;
     }
 
-    Ok(EngineFiles { onnxruntime, sherpa_c_api, model, tokens, vad })
+    Ok(EngineFiles { onnxruntime, sherpa_c_api, model, vad })
 }
 
 /// Hash a file on a blocking thread. A missing file is a mismatch, not an error.
@@ -213,8 +364,14 @@ async fn download_verified(
 /// One archive member to extract. A digest, when present, is verified before publishing.
 struct Member {
     name: String,
+    /// Name of the directory the member must sit in, when the file name alone is ambiguous.
+    parent: Option<&'static str>,
     destination: PathBuf,
     sha256: Option<&'static str>,
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
 /// Extract the named members of a `.tar.bz2` archive, then delete the archive.
@@ -232,7 +389,12 @@ async fn extract_members(archive: PathBuf, members: Vec<Member>) -> Result<(), A
             if path.components().any(|component| component.as_os_str() == "test_wavs") {
                 continue;
             }
-            let Some(index) = members.iter().position(|member| member.name == file_name) else { continue };
+            let parent = path.parent().and_then(Path::file_name).and_then(|name| name.to_str());
+            let Some(index) = members.iter().position(|member| {
+                member.name == file_name && member.parent.is_none_or(|expected| parent == Some(expected))
+            }) else {
+                continue;
+            };
             if found[index] {
                 continue;
             }

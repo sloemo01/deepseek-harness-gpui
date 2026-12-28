@@ -23,10 +23,11 @@ use super::share_operations::OwnerShareOperations;
 pub const LIVESHARE_SHARES_NAMESPACE: &str = "liveshareShares";
 
 /// Every method name the surface exposes, in declaration order.
-pub const LIVESHARE_SHARES_METHODS: [&str; 13] = [
+pub const LIVESHARE_SHARES_METHODS: [&str; 14] = [
     "create",
     "addSessions",
     "list",
+    "reconnect",
     "stop",
     "updatePermissions",
     "setCapabilities",
@@ -98,6 +99,10 @@ impl LiveshareShares {
                 encode(method, &self.operations.add_sessions(request).await?)
             }
             "list" => encode(method, &self.operations.list().await?),
+            "reconnect" => {
+                self.operations.reconnect(decode(method, payload)?).await?;
+                Ok(Value::Null)
+            }
             "stop" => {
                 let request: StopShareRequest = decode(method, payload)?;
                 encode(method, &self.operations.stop(request).await?)
@@ -158,6 +163,10 @@ mod tests {
         async fn list(&self) -> LiveshareResult<crate::units::u049d::OwnerShareList> {
             unreachable!()
         }
+        async fn reconnect(&self, request: crate::units::u049d::ReconnectShareRequest) -> LiveshareResult<()> {
+            assert_eq!(request.share_id, "fixture");
+            Ok(())
+        }
         async fn stop(
             &self,
             _request: StopShareRequest,
@@ -208,6 +217,13 @@ mod tests {
         ) -> LiveshareResult<crate::units::u049d::RelayPublishView> {
             unreachable!()
         }
+    }
+
+    #[tokio::test]
+    async fn reconnect_requires_a_share_id_and_returns_void() {
+        let shares = LiveshareShares::new(Arc::new(NoopOperations));
+        assert_eq!(shares.call("reconnect", &serde_json::json!({"shareId":"fixture"})).await.unwrap(), Value::Null);
+        assert!(shares.call("reconnect", &serde_json::json!({})).await.is_err());
     }
 
     #[tokio::test]

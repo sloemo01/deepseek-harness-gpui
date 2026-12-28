@@ -87,7 +87,7 @@ mod tests {
             kind: "user/message".into(),
             seq: SessionSeq::try_from(3).unwrap(),
             time: 100,
-            data: json!({"content": "hi"}),
+            data: json!({"content": "hi"}).into(),
             ignorable: None,
             surface_op: Some(json!({"op": "replace", "startSeq": 0, "endSeq": 2})),
             source_event_seqs: Some(json!([0, 1, 2])),

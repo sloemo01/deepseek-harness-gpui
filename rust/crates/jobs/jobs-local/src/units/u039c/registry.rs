@@ -204,12 +204,17 @@ impl OwnerDirectory {
 
 /// Producer declaration passed to `LocalJobRegistry::start`.
 pub struct JobSpec {
+    /// Id `prepare` issued for a producer that started before registration.
+    pub id: Option<JobId>,
     pub kind: String,
     pub label: String,
     pub owner: Option<SessionId>,
     pub tool_call: Option<JobToolCall>,
     pub output_limit_bytes: Option<u64>,
     pub output: Vec<JobOutputSource>,
+    /// The owner hears of the end from the producer, so its settlement counts as
+    /// awaited.
+    pub reported: bool,
     pub run: Box<dyn FnOnce(JobHandle) -> Result<JobHooks, String> + Send>,
 }
 
@@ -220,12 +225,14 @@ impl JobSpec {
         run: impl FnOnce(JobHandle) -> Result<JobHooks, String> + Send + 'static,
     ) -> Self {
         Self {
+            id: None,
             kind: kind.into(),
             label: label.into(),
             owner: None,
             tool_call: None,
             output_limit_bytes: None,
             output: Vec::new(),
+            reported: false,
             run: Box::new(run),
         }
     }
@@ -243,6 +250,7 @@ struct JobShared {
     ring: OutputRing,
     model_cursor: u64,
     result_delivered: bool,
+    reported: bool,
     progress: Option<String>,
     detail: Option<String>,
     exit_code: Option<f64>,
@@ -511,8 +519,7 @@ impl LocalJobRegistry {
             .register(owner)
     }
 
-    /// Preflight, start producer work, atomically register it, and return its id.
-    pub fn start(&self, spec: JobSpec) -> Result<JobId, JobError> {
+    fn admit(&self, spec: &JobSpec) -> Result<Option<JobOwner>, JobError> {
         let owner = self.resolve_owner(spec.owner.as_ref())?;
         if !self.serves_owner(owner.as_ref()) {
             return Err(JobError::coded(
@@ -537,19 +544,47 @@ impl LocalJobRegistry {
                 "invalid outputLimitBytes: expected a positive safe integer, got {limit}"
             )));
         }
+        Ok(owner)
+    }
+
+    fn limit_reached(&self) -> JobError {
+        JobError::coded(
+            JobErrorCode::LimitReached,
+            format!(
+                "background job limit reached for this owner (limit: {}); use job_kill to stop an unneeded job, wait for it to finish, then retry",
+                self.config.max_concurrent_jobs_per_owner
+            ),
+        )
+    }
+
+    /// Run the checks of `start` and issue an id, for a producer that has to
+    /// begin its work before it can register. It reserves nothing: `start`
+    /// with that id repeats the checks.
+    pub fn prepare(&self, spec: &JobSpec) -> Result<JobId, JobError> {
+        let owner = self.admit(spec)?;
+        let reservation = owner_bucket_key(owner.as_ref());
+        if !self.reserve_active_slot(reservation, owner.as_ref()) {
+            return Err(self.limit_reached());
+        }
+        self.release_active_slot(reservation);
+        Ok(self.allocate_id(&spec.kind))
+    }
+
+    /// How often pull sources are read while their job runs.
+    pub fn pump_poll_ms(&self) -> u64 {
+        self.config.pump_poll_ms as u64
+    }
+
+    /// Preflight, start producer work, atomically register it, and return its id.
+    pub fn start(&self, spec: JobSpec) -> Result<JobId, JobError> {
+        let owner = self.admit(&spec)?;
 
         let reservation = owner_bucket_key(owner.as_ref());
         if !self.reserve_active_slot(reservation, owner.as_ref()) {
-            return Err(JobError::coded(
-                JobErrorCode::LimitReached,
-                format!(
-                    "background job limit reached for this owner (limit: {}); use job_kill to stop an unneeded job, wait for it to finish, then retry",
-                    self.config.max_concurrent_jobs_per_owner
-                ),
-            ));
+            return Err(self.limit_reached());
         }
 
-        let id = self.allocate_id(&spec.kind);
+        let id = spec.id.clone().unwrap_or_else(|| self.allocate_id(&spec.kind));
         let shared = Arc::new(Mutex::new(JobShared {
             id: id.clone(),
             tool_call: spec.tool_call.clone(),
@@ -561,6 +596,7 @@ impl LocalJobRegistry {
             ring: OutputRing::new(),
             model_cursor: 0,
             result_delivered: false,
+            reported: spec.reported,
             progress: None,
             detail: None,
             exit_code: None,
@@ -1165,7 +1201,7 @@ impl LocalJobRegistry {
                 .settled_retain_bytes
                 .max(job.ring.total.saturating_sub(job.model_cursor));
             job.ring.trim(trim_to);
-            let awaited = !job.waiter_ids.is_empty();
+            let awaited = job.reported || !job.waiter_ids.is_empty();
             job.waiter_ids.clear();
             (job_view(&job), job.owner.clone().or(owner), awaited)
         };

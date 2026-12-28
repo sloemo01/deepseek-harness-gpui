@@ -419,6 +419,7 @@ pub fn apply_entry_patches(data: &[Value], patches: &[Value]) -> (PatchApplicati
         }
     }
 
+    dsh_vendor_include::units::u102a::compose::gate_computer_use(&mut data);
     (PatchApplication { data, owners, keys }, warnings)
 }
 
@@ -704,6 +705,25 @@ mod tests {
                 key: "insert"
             }
         );
+    }
+
+    #[test]
+    fn switching_computer_use_off_disables_its_rows() {
+        let rows = |enabled: Value| {
+            vec![
+                json!({"id": "ui-cua", "name": "@deepseek-ai/dsh-cua", "config": {"enabled": enabled}}),
+                json!({"id": "cua-provider-registry", "name": "@deepseek-ai/dsh-computer-use"}),
+                json!({"id": "g", "group": true, "config": [{"id": "cua-macos", "name": "@deepseek-ai/dsh-cua-macos", "disabled": false}]}),
+            ]
+        };
+        let off = apply_entry_patches(&rows(json!(false)), &[]).0.data;
+        assert_eq!(off[1]["disabled"], json!(true));
+        assert_eq!(off[2]["config"][0]["disabled"], json!(true));
+        let on = apply_entry_patches(&rows(json!(true)), &[]).0.data;
+        assert!(on[1].get("disabled").is_none());
+        assert_eq!(on[2]["config"][0]["disabled"], json!(false));
+        let switched = apply_entry_patches(&rows(json!(true)), &[json!({"id": "ui-cua", "config": {"enabled": false}})]).0.data;
+        assert_eq!(switched[1]["disabled"], json!(true));
     }
 
     #[test]

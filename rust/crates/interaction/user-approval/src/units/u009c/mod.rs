@@ -22,9 +22,12 @@ pub mod service;
 pub mod types;
 
 pub use facades::{
-    ApprovalAgent, ApprovalAgentKey, ApprovalSession, ApprovalSessionEvent, MemoryApprovalSession,
+    ApprovalAgent, ApprovalAgentKey, ApprovalSession, ApprovalSessionEvent, AskingSubagent,
+    MemoryApprovalSession,
 };
-pub use integration::{JsApprovalBridgeHandler, LiveApprovalSession, ToolPipelineApprovalService};
+pub use integration::{
+    JsApprovalBridgeHandler, LiveApprovalSession, ToolPipelineApprovalService, asking_subagent,
+};
 pub use projection::{APPROVAL_STATE_VERSION, ApprovalState, approval_state_of};
 pub use registry::{
     AnswererResponse, AnswererResult, ApprovalAnswerer, ApprovalAnswererNext,

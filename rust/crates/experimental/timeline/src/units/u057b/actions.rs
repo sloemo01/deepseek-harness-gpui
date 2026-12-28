@@ -208,7 +208,9 @@ pub struct SessionActionSnapshot {
 
 /// Host operations needed by Timeline user actions. Errors are already user-readable;
 /// the oracle intentionally propagates RPC/prompt messages without wrapping them.
-#[dsh_prelude::async_trait]
+/// A browser client's fetches are not `Send`, so there the futures are local.
+#[cfg_attr(not(target_arch = "wasm32"), dsh_prelude::async_trait)]
+#[cfg_attr(target_arch = "wasm32", dsh_prelude::async_trait(?Send))]
 pub trait TimelineActionTransport: Send + Sync {
     async fn session_snapshot(&self, session_id: &str) -> TimelineResult<SessionActionSnapshot>;
     async fn prompt(&self, session_id: &str, text: &str, mode: PromptMode) -> TimelineResult<()>;

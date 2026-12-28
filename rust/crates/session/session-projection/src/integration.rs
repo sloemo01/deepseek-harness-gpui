@@ -28,12 +28,19 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use dsh_core::events::EventEnvelope;
-use dsh_core::ids::{SessionId, SessionSeq};
+use dsh_core::ids::{SessionId, SessionLogOffset, SessionSeq};
 use dsh_core_agent::units::u031b::ModelSelectionProjectionState;
+use dsh_core_agent_loop::units::u029a::inbox::{InboxSpliceEvent, InboxState, apply_inbox_splice};
 use dsh_core_session::units::u023a::LiveSession;
 use dsh_experimental_timeline::units::u057a::{
     TIMELINE_PROJECTION_KEY, TIMELINE_STATE_VERSION, TimelineProjection, TimelineSessionEvent,
     TimelineSessionHeader, TimelineState,
+};
+use dsh_interaction_action_cards::units::u011a::projection::{
+    self as action_cards_projection, ActionCardState, CardContentBlock, CardSessionEvent,
+};
+use dsh_interaction_user_questions::units::u006c::projection::{
+    UserQuestionProjectionDefinition, parse_projection_state,
 };
 use dsh_llm_token_meter::units::u090b::{
     MeasurementProjectionDefinition, MeasurementState, TokenMeterEvent,
@@ -51,6 +58,8 @@ use dsh_session_working_directory::units::u030c::projection::{
     WORKING_DIRECTORY_PROJECTION_KEY, WORKING_DIRECTORY_STATE_VERSION,
     apply_working_directory_event, validate_directory_state,
 };
+use dsh_subagent_subagent::units::u021a::catalog::SubagentCatalogState;
+use dsh_subagent_subagent::units::u021a::projection::{IdentityState, TimingState};
 use dsh_todo_tool_todo::units::u026c::projection as todos_projection;
 use dsh_todo_tool_todo::units::u026c::types::TODOS_PROJECTION_KEY;
 
@@ -61,6 +70,7 @@ use crate::units::u038a::{
 
 fn title_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        fold: None,
         key: "title".to_owned(),
         init: Box::new(|_, _| Value::Null),
         apply: Box::new(|state, event| {
@@ -82,6 +92,90 @@ fn title_definition() -> ProjectionDefinition {
         }),
         state_version: 1,
     }
+}
+
+/// Adapt one subagent fold, which reads whole envelopes, onto the registry.
+/// `apply` answers `None` when the event leaves the state as it was.
+fn subagent_definition<S>(
+    key: &str,
+    state_version: u64,
+    init: impl Fn(SessionLogOffset) -> S + Send + Sync + 'static,
+    apply: impl Fn(&S, &EventEnvelope) -> Option<S> + Send + Sync + 'static,
+    view: impl Fn(&S) -> Value + Send + Sync + 'static,
+) -> ProjectionDefinition
+where
+    S: serde::Serialize + serde::de::DeserializeOwned + 'static,
+{
+    ProjectionDefinition {
+        fold: None,
+        key: key.to_owned(),
+        init: Box::new(move |_, inherited| {
+            let inherited = SessionLogOffset::try_from(inherited).unwrap_or_default();
+            serde_json::to_value(init(inherited)).unwrap_or(Value::Null)
+        }),
+        apply: Box::new(move |state, event| {
+            let next = || {
+                let decoded = serde_json::from_value::<S>(state.clone()).ok()?;
+                let envelope = EventEnvelope {
+                    kind: event.kind.clone(),
+                    seq: SessionSeq::try_from(event.seq).ok()?,
+                    time: event.time,
+                    data: event.data.clone(),
+                    ignorable: None,
+                    surface_op: None,
+                    source_event_seqs: None,
+                };
+                serde_json::to_value(apply(&decoded, &envelope)?).ok()
+            };
+            next().unwrap_or_else(|| state.clone())
+        }),
+        wire: Some(ProjectionWire {
+            view: Box::new(move |state| {
+                serde_json::from_value::<S>(state.clone())
+                    .map(|state| view(&state))
+                    .unwrap_or(Value::Null)
+            }),
+            summary: true,
+        }),
+        state_version,
+    }
+}
+
+/// `subagent`: the mode and label of a descriptor-backed child, else `null`.
+fn subagent_identity_definition() -> ProjectionDefinition {
+    subagent_definition(
+        "subagent",
+        2,
+        |_| IdentityState::default(),
+        |state, event| (event.kind == "subagent/descriptor").then(|| state.apply(event)),
+        |state| serde_json::to_value(state.projection()).unwrap_or(Value::Null),
+    )
+}
+
+/// `subagentTiming`: active-turn duration and the latest completion.
+fn subagent_timing_definition() -> ProjectionDefinition {
+    subagent_definition(
+        "subagentTiming",
+        3,
+        |_| TimingState::default(),
+        |state, event| Some(state.apply(event)),
+        |state| serde_json::to_value(state.projection()).unwrap_or(Value::Null),
+    )
+}
+
+/// `subagentCatalog`: the direct children this session started, in order.
+fn subagent_catalog_definition() -> ProjectionDefinition {
+    subagent_definition(
+        "subagentCatalog",
+        6,
+        SubagentCatalogState::new,
+        |state, event| {
+            (event.kind == "subagent/catalog")
+                .then(|| state.apply(event).ok())
+                .flatten()
+        },
+        |state| serde_json::to_value(state.entries()).unwrap_or(Value::Null),
+    )
 }
 
 /// Convert one committed session-log envelope into the registry's reduced
@@ -141,11 +235,10 @@ impl ProjectionSession for LiveProjectionSession {
         self.session.len() as u64
     }
 
-    fn events_since(&self, from: u64) -> Vec<ProjectionEvent> {
+    fn events_in(&self, start: u64, end: u64) -> Vec<ProjectionEvent> {
         self.session
-            .events()
+            .events_from(start as usize, end.saturating_sub(start) as usize)
             .iter()
-            .skip(from as usize)
             .map(projection_event)
             .collect()
     }
@@ -236,20 +329,26 @@ impl SessionProjectionRuntime {
     }
 
     /// Register every implementation-ready projection unit: `workingDirectory`
-    /// (working-directory `u030c`), `todos` (tool-todo `u026c`), `turnOutline`
+    /// and `workingDirectoryHost` (working-directory `u030c`), `actionCards` (action-cards `u011a`),
+    /// `userQuestions` (user-questions `u006c`), `inbox` (agent-loop `u029a`),
+    /// `todos` (tool-todo `u026c`), `turnOutline`
     /// (session-turn-outline `u032b`), `sessionStats` (session-stats `u028c`),
-    /// `timeline` (timeline `u057a`), token-meter's measurement/usage/pressure/
+    /// token-meter's measurement/usage/pressure/
     /// breakdown units, `sessionListMetadata` (session-query), and
-    /// `modelSelection` (core-agent `u031b`). Returns the registered keys in
+    /// `modelSelection` (core-agent `u031b`), and the subagent `subagent`,
+    /// `subagentTiming` and `subagentCatalog` units (`u021a`). Returns the registered keys in
     /// registration order.
     pub fn register_ready_units(&self) -> Result<Vec<String>, String> {
         let mut keys = Vec::new();
         for definition in [
             working_directory_definition(),
+            working_directory_host_definition(),
+            action_cards_definition(),
+            user_questions_definition(),
+            inbox_definition(),
             todos_definition(),
             turn_outline_definition(),
             session_stats_definition(),
-            timeline_definition(),
             token_measurement_definition(),
             token_usage_definition(),
             context_pressure_definition(),
@@ -257,6 +356,9 @@ impl SessionProjectionRuntime {
             session_list_metadata_definition(),
             title_definition(),
             model_selection_definition(),
+            subagent_identity_definition(),
+            subagent_timing_definition(),
+            subagent_catalog_definition(),
         ] {
             keys.push(self.register(definition)?.key);
         }
@@ -366,6 +468,7 @@ impl SessionProjectionRuntime {
 /// client view is exactly `{ lastUsed, next }` with `next = pending ?? lastUsed`.
 pub fn model_selection_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        fold: None,
         key: "modelSelection".to_string(),
         init: Box::new(|_, _| {
             serde_json::to_value(ModelSelectionProjectionState::default()).unwrap_or(Value::Null)
@@ -407,6 +510,7 @@ pub fn model_selection_definition() -> ProjectionDefinition {
 /// directory string itself. Its summary inclusion is the oracle default.
 pub fn working_directory_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        fold: None,
         key: WORKING_DIRECTORY_PROJECTION_KEY.to_string(),
         init: Box::new(|header, _| {
             serde_json::to_value(header.get("cwd").and_then(Value::as_str).map(str::to_owned))
@@ -431,6 +535,216 @@ pub fn working_directory_definition() -> ProjectionDefinition {
     }
 }
 
+/// The `workingDirectoryHost` projection unit of `dsh-working-directory`: the
+/// machine an execution host moved the Session to, `null` on this one.
+fn working_directory_host_definition() -> ProjectionDefinition {
+    ProjectionDefinition {
+        fold: None,
+        key: "workingDirectoryHost".to_owned(),
+        init: Box::new(|_, _| Value::Null),
+        apply: Box::new(|state, event| {
+            if event.kind != "workspace-root/change" {
+                return state.clone();
+            }
+            let host = event.data.get("host");
+            let field = |name: &str| host.and_then(|host| host.get(name)).and_then(Value::as_str);
+            match (field("id"), field("cwd")) {
+                (Some(id), Some(cwd)) => serde_json::json!({ "id": id, "cwd": cwd }),
+                _ => Value::Null,
+            }
+        }),
+        wire: Some(ProjectionWire { view: Box::new(|state| state.clone()), summary: false }),
+        state_version: 1,
+    }
+}
+
+fn card_content_blocks(message: &Value) -> Vec<CardContentBlock> {
+    message
+        .get("content")
+        .and_then(Value::as_array)
+        .map(|blocks| {
+            blocks
+                .iter()
+                .map(|block| {
+                    if block.get("type").and_then(Value::as_str) == Some("text") {
+                        CardContentBlock::Text(
+                            block
+                                .get("text")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default()
+                                .to_owned(),
+                        )
+                    } else {
+                        CardContentBlock::NonText
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Reconstruct the narrow event vocabulary the action-cards lane folds from
+/// the registry's generic committed-event view.
+fn card_session_event(event: &ProjectionEvent) -> CardSessionEvent {
+    match event.kind.as_str() {
+        "user/message" => {
+            let source = event.data.get("source");
+            CardSessionEvent::UserMessage {
+                seq: event.seq,
+                source_kind: source
+                    .and_then(|source| source.get("kind"))
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                action_card_through: source
+                    .and_then(|source| source.get("through"))
+                    .and_then(Value::as_u64),
+            }
+        }
+        "assistant/message" => {
+            let message = event.data.get("message").cloned().unwrap_or(Value::Null);
+            CardSessionEvent::AssistantMessage {
+                seq: event.seq,
+                turn: event.data.get("turn").and_then(Value::as_u64).unwrap_or(0),
+                interrupted: event
+                    .data
+                    .get("interrupted")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                message_id: message
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                content: card_content_blocks(&message),
+            }
+        }
+        "action-cards/decision" => CardSessionEvent::Decision {
+            seq: event.seq,
+            data: event.data.clone().into(),
+        },
+        kind if kind.starts_with("plugin:") => CardSessionEvent::PluginRecord {
+            seq: event.seq,
+            record_type: kind.to_owned(),
+            data: event.data.clone().into(),
+        },
+        _ => CardSessionEvent::Other { seq: event.seq },
+    }
+}
+
+/// The `actionCards` projection unit of interaction action-cards (`u011a`)
+/// adapted onto the central registration contract without reimplementing its
+/// fold. The wire value is the lane's card view; it is not a list summary.
+pub fn action_cards_definition() -> ProjectionDefinition {
+    ProjectionDefinition {
+        fold: None,
+        key: "actionCards".to_string(),
+        init: Box::new(|header, inherited| {
+            let subagent = header.get("origin").and_then(Value::as_str) == Some("subagent");
+            serde_json::to_value(ActionCardState::init(inherited, subagent)).unwrap_or(Value::Null)
+        }),
+        apply: Box::new(|state, event| {
+            let Ok(decoded) = serde_json::from_value::<ActionCardState>(state.clone()) else {
+                return state.clone();
+            };
+            let next = action_cards_projection::apply(decoded, &card_session_event(event));
+            serde_json::to_value(next).unwrap_or_else(|_| state.clone())
+        }),
+        wire: Some(ProjectionWire {
+            view: Box::new(|state| {
+                let Ok(decoded) = serde_json::from_value::<ActionCardState>(state.clone()) else {
+                    return Value::Null;
+                };
+                serde_json::to_value(decoded.view).unwrap_or(Value::Null)
+            }),
+            summary: false,
+        }),
+        state_version: u64::from(action_cards_projection::STATE_VERSION),
+    }
+}
+
+fn projection_envelope(event: &ProjectionEvent) -> Option<EventEnvelope> {
+    Some(EventEnvelope {
+        kind: event.kind.clone(),
+        seq: SessionSeq::try_from(event.seq).ok()?,
+        time: event.time,
+        data: event.data.clone(),
+        surface_op: event.surface_op.clone(),
+        source_event_seqs: None,
+        ignorable: None,
+    })
+}
+
+/// The `userQuestions` projection unit of interaction user-questions
+/// (`u006c`) adapted onto the central registration contract. Its checkpointed
+/// state remains the strict owner schema; its wire value is only the question
+/// view, as in the oracle.
+pub fn user_questions_definition() -> ProjectionDefinition {
+    ProjectionDefinition {
+        fold: None,
+        key: UserQuestionProjectionDefinition::KEY.to_string(),
+        init: Box::new(|_, inherited| {
+            let inherited = SessionLogOffset::try_from(inherited).unwrap_or_default();
+            serde_json::to_value(UserQuestionProjectionDefinition::init(inherited))
+                .unwrap_or(Value::Null)
+        }),
+        apply: Box::new(|state, event| {
+            let Ok(decoded) = parse_projection_state(state) else {
+                return state.clone();
+            };
+            let Some(envelope) = projection_envelope(event) else {
+                return state.clone();
+            };
+            let next = UserQuestionProjectionDefinition::apply(&decoded, &envelope);
+            serde_json::to_value(next).unwrap_or_else(|_| state.clone())
+        }),
+        wire: Some(ProjectionWire {
+            view: Box::new(|state| {
+                let Ok(decoded) = parse_projection_state(state) else {
+                    return Value::Null;
+                };
+                serde_json::to_value(UserQuestionProjectionDefinition::wire_view(&decoded))
+                    .unwrap_or(Value::Null)
+            }),
+            summary: true,
+        }),
+        state_version: u64::from(UserQuestionProjectionDefinition::STATE_VERSION),
+    }
+}
+
+/// The `inbox` projection unit of core agent-loop (`u029a`) adapted onto the
+/// central registration contract. The fold state itself is the oracle wire
+/// value. Invalid durable splices keep the previous total-fold state here;
+/// durable validation remains responsible for rejecting malformed logs.
+pub fn inbox_definition() -> ProjectionDefinition {
+    ProjectionDefinition {
+        fold: None,
+        key: "inbox".to_string(),
+        init: Box::new(|_, _| serde_json::to_value(InboxState::default()).unwrap_or(Value::Null)),
+        apply: Box::new(|state, event| {
+            if event.kind != "agent/inbox/spliced" {
+                return state.clone();
+            }
+            let Ok(decoded) = serde_json::from_value::<InboxState>(state.clone()) else {
+                return state.clone();
+            };
+            let Ok(splice) = serde_json::from_value::<InboxSpliceEvent>(event.data.clone().into())
+            else {
+                return state.clone();
+            };
+            let Ok(next) = apply_inbox_splice(&decoded, &splice, event.seq) else {
+                return state.clone();
+            };
+            serde_json::to_value(next).unwrap_or_else(|_| state.clone())
+        }),
+        wire: Some(ProjectionWire {
+            view: Box::new(|state| state.clone()),
+            summary: true,
+        }),
+        state_version: 1,
+    }
+}
+
 /// The `todos` projection unit of `dsh-todo-tool-todo` (`u026c`) adapted onto
 /// the central registration contract. Key, state version, summary exclusion,
 /// and fold semantics are the unit lane's own.
@@ -442,6 +756,7 @@ pub fn working_directory_definition() -> ProjectionDefinition {
 /// events.
 pub fn todos_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        fold: None,
         key: TODOS_PROJECTION_KEY.to_string(),
         init: Box::new(|_, _| {
             serde_json::to_value(todos_projection::init()).unwrap_or(Value::Null)
@@ -485,6 +800,15 @@ fn turn_outline_envelope(event: &ProjectionEvent) -> Option<EventEnvelope> {
 /// that admits the event.
 pub fn turn_outline_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        fold: Some(Box::new(|state, events| {
+            let Ok(mut decoded) = turn_outline::decode_state(&state) else {
+                return state;
+            };
+            for envelope in events.iter().filter_map(turn_outline_envelope) {
+                let _ = turn_outline::apply_event_in_place(&mut decoded, &envelope);
+            }
+            serde_json::to_value(decoded).unwrap_or(state)
+        })),
         key: turn_outline::PROJECTION_KEY.to_string(),
         init: Box::new(|_, _| {
             serde_json::to_value(turn_outline::TurnOutlineProjectionDefinition.init())
@@ -524,6 +848,7 @@ pub fn turn_outline_definition() -> ProjectionDefinition {
 /// consume the committed envelope timestamp carried by [`ProjectionEvent`].
 pub fn session_stats_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        fold: None,
         key: SessionStatsProjectionDefinition::KEY.to_string(),
         init: Box::new(|_, _| {
             serde_json::to_value(SessionStatsProjectionDefinition::init()).unwrap_or(Value::Null)
@@ -560,7 +885,7 @@ fn token_meter_event(event: &ProjectionEvent) -> TokenMeterEvent {
         kind: event.kind.clone(),
         seq: event.seq,
         time: event.time,
-        data: event.data.clone(),
+        data: event.data.clone().into(),
         surface_op: event.surface_op.clone(),
         source_event_seqs: None,
         ignorable: None,
@@ -570,6 +895,7 @@ fn token_meter_event(event: &ProjectionEvent) -> TokenMeterEvent {
 /// The host-only `tokenMeasurement` projection of token-meter (`u090b`).
 pub fn token_measurement_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        fold: None,
         key: MeasurementProjectionDefinition::KEY.to_string(),
         init: Box::new(|_, _| {
             serde_json::to_value(MeasurementProjectionDefinition::init()).unwrap_or(Value::Null)
@@ -590,6 +916,7 @@ pub fn token_measurement_definition() -> ProjectionDefinition {
 pub fn token_usage_definition() -> ProjectionDefinition {
     let unit = dsh_llm_token_meter::usage_projection::token_usage_projection_definition();
     ProjectionDefinition {
+        fold: None,
         key: unit.id().to_string(),
         init: Box::new(move |_, _| unit.initial_state()),
         apply: Box::new(move |state, event| unit.apply(state, &token_meter_event(event))),
@@ -605,6 +932,7 @@ pub fn token_usage_definition() -> ProjectionDefinition {
 pub fn context_pressure_definition() -> ProjectionDefinition {
     let unit = dsh_llm_token_meter::pressure_projection::context_pressure_projection_definition();
     ProjectionDefinition {
+        fold: None,
         key: unit.id().to_string(),
         init: Box::new(move |_, _| unit.initial_state()),
         apply: Box::new(move |state, event| unit.apply(state, &token_meter_event(event))),
@@ -620,6 +948,7 @@ pub fn context_pressure_definition() -> ProjectionDefinition {
 pub fn context_breakdown_definition() -> ProjectionDefinition {
     let unit = dsh_llm_token_meter::breakdown_projection::context_breakdown_projection_definition();
     ProjectionDefinition {
+        fold: None,
         key: unit.id().to_string(),
         init: Box::new(move |_, _| unit.initial_state()),
         apply: Box::new(move |state, event| unit.apply(state, &token_meter_event(event))),
@@ -635,6 +964,7 @@ pub fn context_breakdown_definition() -> ProjectionDefinition {
 /// the same central runtime as the other session folds.
 pub fn session_list_metadata_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        fold: None,
         key: SESSION_LIST_METADATA_PROJECTION_KEY.to_string(),
         init: Box::new(|_, _| {
             serde_json::to_value(initial_session_list_metadata_state()).unwrap_or(Value::Null)
@@ -693,7 +1023,7 @@ pub fn timeline_session_event(event: &ProjectionEvent) -> TimelineSessionEvent {
         kind if kind.starts_with("plugin:") => TimelineSessionEvent::PluginRecord {
             seq,
             type_name: kind.to_string(),
-            data: event.data.clone(),
+            data: event.data.clone().into(),
         },
         _ => TimelineSessionEvent::Other { seq },
     }
@@ -706,6 +1036,20 @@ pub fn timeline_session_event(event: &ProjectionEvent) -> TimelineSessionEvent {
 pub fn timeline_definition() -> ProjectionDefinition {
     let projection = TimelineProjection;
     ProjectionDefinition {
+        fold: Some(Box::new(|state, events| {
+            let Ok(mut decoded) = serde_json::from_value::<TimelineState>(state.clone()) else {
+                return state;
+            };
+            for event in events {
+                let event = timeline_session_event(event);
+                if !matches!(event, TimelineSessionEvent::Other { .. }) {
+                    decoded = dsh_experimental_timeline::units::u057a::apply_session_event(
+                        &decoded, &event,
+                    );
+                }
+            }
+            serde_json::to_value(decoded).unwrap_or(state)
+        })),
         key: TIMELINE_PROJECTION_KEY.to_string(),
         init: Box::new(move |header, inherited| {
             let lane_header = TimelineSessionHeader {
@@ -927,16 +1271,23 @@ mod tests {
             keys,
             vec![
                 "workingDirectory",
+                "workingDirectoryHost",
+                "actionCards",
+                "userQuestions",
+                "inbox",
                 "todos",
                 "turnOutline",
                 "sessionStats",
-                "timeline",
                 "tokenMeasurement",
                 "tokenUsage",
                 "contextPressure",
                 "contextBreakdown",
                 "sessionListMetadata",
+                "title",
                 "modelSelection",
+                "subagent",
+                "subagentTiming",
+                "subagentCatalog",
             ]
         );
 
@@ -974,12 +1325,164 @@ mod tests {
             snapshot.values["workingDirectory"],
             json!("/workspace/moved")
         );
+        assert_eq!(snapshot.values["workingDirectoryHost"], Value::Null);
         let todos = &snapshot.values["todos"];
         assert_eq!(todos[0]["content"], json!("wire it"));
         let stats = &snapshot.values["sessionStats"];
         assert_eq!(stats["steps"], json!(0));
-        let timeline = &snapshot.values["timeline"];
-        assert!(timeline.is_object());
+    }
+
+    #[test]
+    fn the_host_of_the_working_directory_follows_each_move() {
+        let runtime = SessionProjectionRuntime::new();
+        runtime.register_ready_units().expect("register");
+        let session = LiveSession::new(header("018f4f3c-9b7a-7c8a-8f3a-2c9a1b4d5e72"), Vec::new())
+            .expect("session");
+        let attached = runtime.attach(&session);
+        let host_after = |data: Value| {
+            session.append(input("workspace-root/change", data)).expect("append");
+            let snapshot = runtime.registry().snapshot(attached.facade().as_ref(), None);
+            snapshot.values["workingDirectoryHost"].clone()
+        };
+        let remote = json!({ "id": "devbox", "cwd": "/srv/project" });
+        assert_eq!(host_after(json!({ "cwd": "/w", "host": remote })), remote);
+        // A move without a host is a move back to this machine.
+        assert_eq!(host_after(json!({ "cwd": "/w" })), Value::Null);
+    }
+
+    #[test]
+    fn action_cards_projection_folds_card_blocks_and_decisions() {
+        let runtime = SessionProjectionRuntime::new();
+        runtime.register_ready_units().expect("register");
+        let session = LiveSession::new(header("018f4f3c-9b7a-7c8a-8f3a-2c9a1b4d5e71"), Vec::new())
+            .expect("session");
+        let attached = runtime.attach(&session);
+
+        session
+            .append(surface_input(
+                "assistant/message",
+                json!({
+                    "turn": 1,
+                    "step": 1,
+                    "message": {
+                        "id": "card-message",
+                        "role": "assistant",
+                        "content": [{ "type": "text", "text": "```action-card\n{\"action\":\"continue\",\"title\":\"Offer\",\"brief\":\"Act on it\",\"details\":{}}\n```" }],
+                        "source": { "kind": "model", "provider": "fixture", "model": "fixture" }
+                    },
+                    "usage": { "inputTokens": 1, "outputTokens": 1 },
+                    "stream": []
+                }),
+            ))
+            .expect("append assistant");
+        session
+            .append(input(
+                "action-cards/decision",
+                json!({ "cardId": "card-message", "action": "continue", "phase": "accepted" }),
+            ))
+            .expect("append decision");
+
+        let snapshot = runtime
+            .registry()
+            .snapshot(attached.facade().as_ref(), None);
+        assert_eq!(
+            snapshot.values["actionCards"]["proposals"]["card-message"]["title"],
+            json!("Offer")
+        );
+        assert_eq!(
+            snapshot.values["actionCards"]["decisions"]["card-message"]["phase"],
+            json!("accepted")
+        );
+    }
+
+    #[test]
+    fn user_questions_projection_folds_timed_calls() {
+        let runtime = SessionProjectionRuntime::new();
+        runtime.register_ready_units().expect("register");
+        let session = LiveSession::new(header("018f4f3c-9b7a-7c8a-8f3a-2c9a1b4d5e72"), Vec::new())
+            .expect("session");
+        let attached = runtime.attach(&session);
+
+        session
+            .append(input(
+                "request/header",
+                json!({
+                    "header": {
+                        "config": { "provider": "fixture", "model": "fixture-1" },
+                        "tools": [{
+                            "name": "ask_user_question",
+                            "description": "Ask the user questions",
+                            "parameters": {
+                                "type": "object",
+                                "properties": {
+                                    "questions": { "type": "array" },
+                                    "timeout": { "type": "integer" }
+                                }
+                            }
+                        }]
+                    },
+                    "reason": "initial"
+                }),
+            ))
+            .expect("append header");
+        session
+            .append(input(
+                "tool/call",
+                json!({
+                    "turn": 1,
+                    "step": 1,
+                    "name": "ask_user_question",
+                    "callId": "call-1",
+                    "arguments": "{\"questions\":[{\"id\":\"q1\",\"question\":\"Choose\"}]}"
+                }),
+            ))
+            .expect("append call");
+
+        let snapshot = runtime
+            .registry()
+            .snapshot(attached.facade().as_ref(), None);
+        assert_eq!(
+            snapshot.values["userQuestions"]["active"][0]["callId"],
+            json!("call-1")
+        );
+        assert_eq!(
+            snapshot.values["userQuestions"]["active"][0]["questions"][0]["question"],
+            json!("Choose")
+        );
+    }
+
+    #[test]
+    fn inbox_projection_folds_durable_splices() {
+        let runtime = SessionProjectionRuntime::new();
+        runtime.register_ready_units().expect("register");
+        let session = LiveSession::new(header("018f4f3c-9b7a-7c8a-8f3a-2c9a1b4d5e73"), Vec::new())
+            .expect("session");
+        let attached = runtime.attach(&session);
+
+        session
+            .append(input(
+                "agent/inbox/spliced",
+                json!({
+                    "target": "next-turn",
+                    "start": 0,
+                    "inserted": [{
+                        "id": "queued-message",
+                        "role": "user",
+                        "content": [{ "type": "text", "text": "later" }],
+                        "source": { "kind": "user" }
+                    }]
+                }),
+            ))
+            .expect("append splice");
+
+        let snapshot = runtime
+            .registry()
+            .snapshot(attached.facade().as_ref(), None);
+        assert_eq!(
+            snapshot.values["inbox"]["next-turn"][0]["id"],
+            json!("queued-message")
+        );
+        assert_eq!(snapshot.values["inbox"]["next-step"], json!([]));
     }
 
     #[test]
@@ -1013,7 +1516,8 @@ mod tests {
                 json!({
                     "header": {
                         "config": { "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" }
-                    }
+                    },
+                    "reason": "initial"
                 }),
             ))
             .expect("append request header");
@@ -1351,5 +1855,123 @@ mod tests {
             .registry()
             .snapshot(attached.facade().as_ref(), None);
         assert_eq!(snapshot.values["todos"][0]["content"], json!("via facade"));
+    }
+
+    #[test]
+    fn subagent_units_list_children_and_time_the_child() {
+        let runtime = SessionProjectionRuntime::new();
+        runtime.register_ready_units().expect("register");
+        let session = LiveSession::new(header("018f4f3c-9b7a-7c8a-8f3a-2c9a1b4d5e6f"), Vec::new())
+            .expect("session");
+        let attached = runtime.attach(&session);
+        for (kind, data) in [
+            (
+                "subagent/descriptor",
+                json!({"version": 3, "mode": "continuable", "provider": "spawn", "label": "Scan"}),
+            ),
+            ("turn/start", json!({ "turn": 1 })),
+            (
+                "subagent/catalog",
+                json!({"version": 3, "childId": "c1", "childCreatedAt": 7, "mode": "continuable",
+                       "label": "Dig", "name": "digger"}),
+            ),
+            (
+                "turn/end",
+                json!({ "turn": 1, "reason": { "kind": "completed" } }),
+            ),
+        ] {
+            session.append(input(kind, data)).expect("append");
+        }
+        let values = runtime
+            .registry()
+            .snapshot(attached.facade().as_ref(), None)
+            .values;
+        assert_eq!(values["subagent"]["label"], "Scan");
+        assert_eq!(values["subagentTiming"]["lastTurnCompleted"], true);
+        assert_eq!(
+            values["subagentCatalog"],
+            json!([{"id": "c1", "createdAt": 7, "mode": "continuable", "label": "Dig", "name": "digger"}])
+        );
+    }
+
+    /// A unit that folds a whole log at once must land on the state it reaches
+    /// one event at a time, wherever the log is cut.
+    #[test]
+    fn folding_a_log_at_once_equals_folding_each_event() {
+        let id = "018f4f3c-9b7a-7c8a-8f3a-2c9a1b4d5e75";
+        let mut events = Vec::new();
+        let mut push = |kind: &str, data: Value| {
+            let seq = events.len() as u64;
+            events.push(ProjectionEvent {
+                kind: kind.to_string(),
+                seq,
+                time: 2000 + seq as i64 * 700,
+                data: data.into(),
+                surface_op: None,
+            });
+        };
+        for turn in 1..=40 {
+            push("turn/start", json!({ "turn": turn }));
+            push(
+                "user/message",
+                json!({"id": "m", "role": "user", "source": {"kind": "user"},
+                "content": [{"type": "text", "text": format!("question {turn}")}]}),
+            );
+            push(
+                "agent/inbox/spliced",
+                json!({ "inserted": [{ "id": format!("i{turn}") }] }),
+            );
+            push(
+                "tool/call",
+                json!({ "turn": turn, "step": 0, "callId": "c", "name": "bash", "arguments": "{}" }),
+            );
+            push(
+                "assistant/message",
+                json!({"turn": turn, "step": 1, "stream": [], "message": {"id": "a",
+                "role": "assistant", "source": {"kind": "model"},
+                "content": [{"type": "text", "text": format!("answer {turn}")}]}}),
+            );
+            // Malformed and unknown records leave the state as it was.
+            push("assistant/message", json!({ "turn": turn }));
+            push(
+                "plugin:timeline/select",
+                json!({ "version": 1, "sessionId": id }),
+            );
+            push("plugin:other/record", json!({}));
+            if turn == 20 {
+                push("session/end-seed", json!({ "inherited": true }));
+            }
+            push(
+                "turn/end",
+                json!({ "turn": turn, "reason": { "kind": "completed" } }),
+            );
+        }
+        let header = json!({ "id": id, "createdAt": 1000, "isSeeded": false });
+        for definition in [turn_outline_definition(), timeline_definition()] {
+            let fold = definition.fold.as_ref().expect("folds at once");
+            for inherited in [0, 90] {
+                let start = (definition.init)(&header, inherited);
+                let mut state = start.clone();
+                for (index, event) in events.iter().enumerate() {
+                    state = (definition.apply)(&state, event);
+                    if index % 37 == 0 {
+                        assert_eq!(
+                            fold(start.clone(), &events[..=index]),
+                            state,
+                            "{} to {index}",
+                            definition.key
+                        );
+                        assert_eq!(
+                            fold(state.clone(), &events[index + 1..]),
+                            fold(start.clone(), &events),
+                            "{} from {index}",
+                            definition.key
+                        );
+                    }
+                }
+                assert_ne!(state, start);
+                assert_eq!(fold(start, &events), state, "{}", definition.key);
+            }
+        }
     }
 }

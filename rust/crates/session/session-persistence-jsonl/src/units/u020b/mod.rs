@@ -58,6 +58,11 @@ pub const DEFAULT_COMPRESSION: JsonlCompression = JsonlCompression::Zstd;
 /// Default maximum listing operations in flight in the TypeScript implementation.
 pub const DEFAULT_LIST_CONCURRENCY: usize = 3;
 const COLD_LOG_MEMO_MAX_ENTRIES: usize = 2;
+/// How long a decoded log nobody asks for stays in memory. The memo serves the
+/// resume that follows an observation at once; a long chat takes hundreds of
+/// megabytes decoded.
+const COLD_LOG_MEMO_KEEP: std::time::Duration =
+    std::time::Duration::from_millis(if cfg!(test) { 60 } else { 20_000 });
 const LEASE_FILENAME: &str = "session.lock";
 
 /// Plugin configuration for the JSONL backend.
@@ -567,7 +572,7 @@ impl std::fmt::Debug for PreparedStoredLog {
 
 #[derive(Debug, Clone)]
 enum StoredLog {
-    Current(CurrentStoredLog),
+    Current(Arc<CurrentStoredLog>),
     Prepared(Arc<PreparedStoredLog>),
 }
 
@@ -892,6 +897,8 @@ fn current_header(
         .unwrap_or(false);
     let origin = match header.get("origin").and_then(Value::as_str) {
         Some("subagent") => Some(dsh_core::session_header::SessionOrigin::Subagent),
+        Some("side") => Some(dsh_core::session_header::SessionOrigin::Side),
+        Some("rewind") => Some(dsh_core::session_header::SessionOrigin::Rewind),
         _ => None,
     };
     Ok(SessionHeader {
@@ -1162,6 +1169,23 @@ impl Drop for SessionWriteLease {
     }
 }
 
+// A read handle must not keep a prepared migration (including its publish
+// closure) alive. Only durable, immutable current logs share memo storage.
+#[derive(Clone, Debug)]
+enum PrimedEvents {
+    Current(Arc<CurrentStoredLog>),
+    Historical(Arc<StoredEvents>),
+}
+
+impl PrimedEvents {
+    fn parts(&self) -> (SessionSeedEventState, &[EventEnvelope]) {
+        match self {
+            Self::Current(log) => (log.event_state, &log.events),
+            Self::Historical(log) => (log.event_state, &log.events),
+        }
+    }
+}
+
 #[derive(Debug)]
 struct HandleState {
     cursor: u64,
@@ -1169,7 +1193,7 @@ struct HandleState {
     torn_truncate_to: Option<usize>,
     recovered_tail: Option<Vec<EventEnvelope>>,
     inherited_event_count: SessionLogOffset,
-    primed: Option<StoredEvents>,
+    primed: Option<PrimedEvents>,
     lease: Option<SessionWriteLease>,
     closed: bool,
     observed_length: usize,
@@ -1362,17 +1386,18 @@ impl SessionHandle for JsonlSessionHandle {
         let mut state = self.state.lock().await;
         Self::ensure_open(&state, &self.id, "read")?;
         let result = if let Some(primed) = state.primed.clone() {
+            let (event_state, events) = primed.parts();
             if self.access == SessionAccess::Write {
-                state.observed_length = state.observed_length.max(primed.events.len());
+                state.observed_length = state.observed_length.max(events.len());
                 SessionHandleReadResult {
-                    event_state: primed.event_state,
-                    events: Self::slice_events(&primed.events, offset, length),
+                    event_state,
+                    events: Self::slice_events(events, offset, length),
                 }
             } else if let Some(current_path) = self.service.resolve_current_log(&self.id).await? {
                 state.primed = None;
                 let stored = self
                     .service
-                    .read_stored_log(&current_path, &self.id)
+                    .read_shared_log(&current_path, &self.id)
                     .await?;
                 if stored.events.len() < state.observed_length {
                     return Err(corruption(format!(
@@ -1388,10 +1413,10 @@ impl SessionHandle for JsonlSessionHandle {
                     events: Self::slice_events(&stored.events, offset, length),
                 }
             } else {
-                state.observed_length = state.observed_length.max(primed.events.len());
+                state.observed_length = state.observed_length.max(events.len());
                 SessionHandleReadResult {
-                    event_state: primed.event_state,
-                    events: Self::slice_events(&primed.events, offset, length),
+                    event_state,
+                    events: Self::slice_events(events, offset, length),
                 }
             }
         } else if self.access == SessionAccess::Write && !state.materialized {
@@ -1402,7 +1427,7 @@ impl SessionHandle for JsonlSessionHandle {
         } else if let Some(current_path) = self.service.resolve_current_log(&self.id).await? {
             let stored = self
                 .service
-                .read_stored_log(&current_path, &self.id)
+                .read_shared_log(&current_path, &self.id)
                 .await?;
             if stored.events.len() < state.observed_length {
                 return Err(corruption(format!(
@@ -1502,6 +1527,8 @@ struct PersistenceInner {
     tracker: JsonlBackendTracker,
     cold_log_memo: Mutex<HashMap<String, StoredLog>>,
     cold_log_order: Mutex<VecDeque<String>>,
+    /// Counts the uses of the memo, so that only the last one empties it.
+    cold_log_uses: std::sync::atomic::AtomicU64,
     listed_headers: Mutex<HashMap<PathBuf, ListedHeader>>,
     root_encoding_checked: Mutex<bool>,
 }
@@ -1531,6 +1558,7 @@ impl JsonlSessionPersistence {
                 tracker: JsonlBackendTracker::default(),
                 cold_log_memo: Mutex::new(HashMap::new()),
                 cold_log_order: Mutex::new(VecDeque::new()),
+                cold_log_uses: Default::default(),
                 listed_headers: Mutex::new(HashMap::new()),
                 root_encoding_checked: Mutex::new(false),
             }),
@@ -1614,6 +1642,44 @@ impl JsonlSessionPersistence {
         Ok(self.find_log(id)?.is_some())
     }
 
+    /// Permanently remove every stored generation of one Session, together with
+    /// its directory. The caller must have closed its own write handle first.
+    ///
+    /// Takes the cross-process write lock before removing anything, so a Session
+    /// another process is writing fails with `AlreadyOwned` and stays intact.
+    /// Returns whether a stored directory existed.
+    pub async fn delete_session(&self, id: &SessionId) -> Result<bool, SessionPersistenceError> {
+        self.inner.tracker.claim_write(id)?;
+        let removed = self.remove_session_directories(id);
+        self.inner.tracker.release_claim(id);
+        self.invalidate_stored_log(id);
+        removed
+    }
+
+    fn remove_session_directories(&self, id: &SessionId) -> Result<bool, SessionPersistenceError> {
+        let encoded = crate::encode_segment(id.as_str())?;
+        let mut removed = false;
+        for project in self.list_project_dirs()? {
+            let dir = project.join(&encoded);
+            match fs::symlink_metadata(&dir) {
+                Ok(metadata) if metadata.is_dir() => {}
+                Ok(_) => continue,
+                Err(error) if is_enoent(&error) => continue,
+                Err(error) => return Err(error.into()),
+            }
+            let _lease = SessionWriteLease::acquire(&dir, id)?;
+            fs::remove_dir_all(&dir)?;
+            sync_dir(&project)?;
+            self.inner
+                .listed_headers
+                .lock()
+                .expect("jsonl listed-header mutex poisoned")
+                .retain(|path, _| !path.starts_with(&dir));
+            removed = true;
+        }
+        Ok(removed)
+    }
+
     fn target_path(&self, header: &SessionHeader) -> Result<PathBuf, SessionPersistenceError> {
         log_path(
             &self.inner.root,
@@ -1681,9 +1747,11 @@ impl JsonlSessionPersistence {
             self.memoize_stored_log(id, StoredLog::Current(memoized.clone()));
             return Ok(StoredLog::Current(memoized));
         }
-        let (bytes, identity) = read_stable_jsonl_file(&selected.source_path)?;
-        self.decode_stored_log(&selected.source_path, id, &bytes, file_revision(&identity))
-            .map(StoredLog::Current)
+        dsh_session_session_persistence::off_worker(|| {
+            let (bytes, identity) = read_stable_jsonl_file(&selected.source_path)?;
+            self.decode_stored_log(&selected.source_path, id, &bytes, file_revision(&identity))
+        })
+        .map(StoredLog::Current)
     }
 
     /// Decode one historical generation through the format catalog without
@@ -1859,7 +1927,7 @@ impl JsonlSessionPersistence {
         &self,
         id: &SessionId,
         stored: &Arc<PreparedStoredLog>,
-    ) -> Result<CurrentStoredLog, SessionPersistenceError> {
+    ) -> Result<Arc<CurrentStoredLog>, SessionPersistenceError> {
         let identity = match stored.prepared.publish().await {
             Ok(identity) => identity,
             Err(error) => {
@@ -1897,6 +1965,7 @@ impl JsonlSessionPersistence {
             inherited_event_count: stored.inherited_event_count,
             revision: file_revision(&identity),
         };
+        let published = Arc::new(published);
         self.memoize_stored_log(id, StoredLog::Current(published.clone()));
         Ok(published)
     }
@@ -1942,6 +2011,14 @@ impl JsonlSessionPersistence {
         path: &Path,
         expected_id: &SessionId,
     ) -> Result<CurrentStoredLog, SessionPersistenceError> {
+        self.read_shared_log(path, expected_id).await.map(Arc::unwrap_or_clone)
+    }
+
+    async fn read_shared_log(
+        &self,
+        path: &Path,
+        expected_id: &SessionId,
+    ) -> Result<Arc<CurrentStoredLog>, SessionPersistenceError> {
         let probe = file_revision(&identity_from_metadata(&fs::metadata(path)?));
         let memoized = self
             .inner
@@ -1956,8 +2033,10 @@ impl JsonlSessionPersistence {
             self.memoize_stored_log(expected_id, StoredLog::Current(memoized.clone()));
             return Ok(memoized);
         }
-        let (bytes, identity) = read_stable_jsonl_file(path)?;
-        self.decode_stored_log(path, expected_id, &bytes, file_revision(&identity))
+        dsh_session_session_persistence::off_worker(|| {
+            let (bytes, identity) = read_stable_jsonl_file(path)?;
+            self.decode_stored_log(path, expected_id, &bytes, file_revision(&identity))
+        })
     }
 
     fn decode_stored_log(
@@ -1966,7 +2045,7 @@ impl JsonlSessionPersistence {
         expected_id: &SessionId,
         buffer: &[u8],
         revision: SessionPersistenceRevision,
-    ) -> Result<CurrentStoredLog, SessionPersistenceError> {
+    ) -> Result<Arc<CurrentStoredLog>, SessionPersistenceError> {
         let parsed = if self.inner.compression == JsonlCompression::Zstd {
             self.decode_zstd_log(buffer)
         } else {
@@ -2012,6 +2091,7 @@ impl JsonlSessionPersistence {
             inherited_event_count,
             revision,
         };
+        let stored = Arc::new(stored);
         self.memoize_stored_log(expected_id, StoredLog::Current(stored.clone()));
         Ok(stored)
     }
@@ -2108,6 +2188,60 @@ impl JsonlSessionPersistence {
                 break;
             }
         }
+        drop((memo, order));
+        self.forget_stored_logs_later();
+    }
+
+    /// Empty the memo once nobody used it for [`COLD_LOG_MEMO_KEEP`].
+    fn forget_stored_logs_later(&self) {
+        use std::sync::atomic::Ordering;
+        let Ok(runtime) = dsh_prelude::tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let used = self.inner.cold_log_uses.fetch_add(1, Ordering::SeqCst) + 1;
+        let inner = Arc::downgrade(&self.inner);
+        runtime.spawn(async move {
+            dsh_prelude::tokio::time::sleep(COLD_LOG_MEMO_KEEP).await;
+            let Some(inner) = inner.upgrade() else { return };
+            if inner.cold_log_uses.load(Ordering::SeqCst) != used {
+                return;
+            }
+            inner.cold_log_order.lock().expect("jsonl memo-order mutex poisoned").clear();
+            let logs = std::mem::take(&mut *inner.cold_log_memo.lock().expect("jsonl memo mutex poisoned"));
+            dsh_session_session_persistence::off_worker(|| drop(logs));
+        });
+    }
+
+    /// Give each line of a stored log to `each`, the header first, without
+    /// decoding its events or keeping more than one line in memory. Returns
+    /// `false`, having given nothing, for a log of an older format.
+    ///
+    /// # Errors
+    /// Fails for a log that is missing, damaged or torn; `each` may have had
+    /// some lines by then.
+    pub fn scan_stored_lines(
+        &self,
+        id: &SessionId,
+        each: &mut dyn FnMut(&str),
+    ) -> Result<bool, SessionPersistenceError> {
+        use std::io::BufRead;
+        let selected = self.find_log(id)?.ok_or_else(|| SessionPersistenceError::NotFound {
+            session_id: id.clone(),
+        })?;
+        if selected.source_version != u64::from(SESSION_FORMAT_VERSION) {
+            return Ok(false);
+        }
+        let file = File::open(&selected.source_path)?;
+        let mut text: Box<dyn BufRead> = match self.inner.compression {
+            JsonlCompression::Zstd => Box::new(std::io::BufReader::new(zstd::stream::read::Decoder::new(file)?)),
+            _ => Box::new(std::io::BufReader::new(file)),
+        };
+        let mut line = String::new();
+        while text.read_line(&mut line)? > 0 {
+            each(&line);
+            line.clear();
+        }
+        Ok(true)
     }
 
     /// Resolve the current-generation artifact path, or `None` while only a
@@ -2916,6 +3050,17 @@ struct ListedArtifact {
 
 #[async_trait]
 impl SessionPersistence for JsonlSessionPersistence {
+    fn locate(&self, header: &SessionHeader) -> Option<SessionLocation> {
+        JsonlSessionPersistence::locate(self, header).ok()
+    }
+
+    async fn resolve_current_log(
+        &self,
+        id: &SessionId,
+    ) -> Result<Option<PathBuf>, SessionPersistenceError> {
+        JsonlSessionPersistence::resolve_current_log(self, id).await
+    }
+
     async fn create(
         &self,
         header: SessionHeader,
@@ -3000,9 +3145,12 @@ impl SessionPersistence for JsonlSessionPersistence {
                 return Ok(Box::new(handle));
             }
             let stored = self.require_stored_log(id).await?;
-            let primed = StoredEvents {
-                event_state: stored.event_state(),
-                events: stored.events().to_vec(),
+            let primed = match &stored {
+                StoredLog::Current(log) => PrimedEvents::Current(log.clone()),
+                StoredLog::Prepared(_) => PrimedEvents::Historical(Arc::new(StoredEvents {
+                    event_state: stored.event_state(),
+                    events: stored.events().to_vec(),
+                })),
             };
             let handle = JsonlSessionHandle::new(
                 self.clone(),
@@ -3049,10 +3197,7 @@ impl SessionPersistence for JsonlSessionPersistence {
                     self.publish_stored_migration(id, &prepared).await?
                 }
             };
-            let primed = StoredEvents {
-                event_state: stored.event_state,
-                events: stored.events.clone(),
-            };
+            let primed = PrimedEvents::Current(stored.clone());
             let handle = JsonlSessionHandle::new(
                 self.clone(),
                 id.clone(),
@@ -3239,7 +3384,7 @@ mod tests {
             kind: "turn/start".into(),
             seq: SessionSeq::try_from(seq).unwrap(),
             time: 100 + seq as i64,
-            data: json!({"turn": seq}),
+            data: json!({"turn": seq}).into(),
             ignorable: None,
             surface_op: None,
             source_event_seqs: None,
@@ -3249,7 +3394,7 @@ mod tests {
     fn event_line(seq: u64, noise: usize) -> String {
         let mut event = event(seq);
         if noise != 0 {
-            event.data = json!({"turn": seq, "noise": deterministic_noise(noise)});
+            event.data = json!({"turn": seq, "noise": deterministic_noise(noise)}).into();
         }
         serde_json::to_string(&event).unwrap()
     }
@@ -3367,6 +3512,87 @@ mod tests {
             sha256_hex(b"abc"),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
+    }
+
+    #[tokio::test]
+    async fn primed_reader_rechecks_current_log_after_append() {
+        let root = tempdir("shared-reader");
+        let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::Zstd).unwrap();
+        let id = SessionId::from("shared");
+        let writer = service
+            .create(SessionHeader::new(id.clone(), 100), SessionPersistenceCreateOptions::default())
+            .await
+            .unwrap();
+        writer.append(&[event(0)]).await.unwrap();
+        let reader = service.open(&id, SessionAccess::Read).await.unwrap();
+        writer.append(&[event(1)]).await.unwrap();
+        let mut snapshot = reader.read(1, Some(1)).await.unwrap().events;
+        assert_eq!(snapshot.len(), 1);
+        snapshot[0].data = json!(null).into();
+        assert_eq!(reader.read(1, None).await.unwrap().events[0].data, event(1).data);
+        reader.close().await.unwrap();
+        writer.close().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_decoded_log_leaves_memory_once_nobody_asks_for_it() {
+        let root = tempdir("memo-keep");
+        let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::Zstd).unwrap();
+        let id = SessionId::from("kept");
+        let writer = service
+            .create(SessionHeader::new(id.clone(), 100), SessionPersistenceCreateOptions::default())
+            .await
+            .unwrap();
+        writer.append(&[event(0), event(1)]).await.unwrap();
+        writer.close().await.unwrap();
+        let held = || service.inner.cold_log_memo.lock().unwrap().len();
+        let read = || async {
+            let reader = service.open(&id, SessionAccess::Read).await.unwrap();
+            assert_eq!(reader.read(0, None).await.unwrap().events.len(), 2);
+            reader.close().await.unwrap();
+        };
+        read().await;
+        assert_eq!(held(), 1, "the resume that follows reuses it");
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            while held() > 0 {
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("the memo is emptied");
+        assert!(service.inner.cold_log_order.lock().unwrap().is_empty());
+        read().await;
+        assert_eq!(held(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_stored_log_can_be_read_line_by_line_without_decoding_it() {
+        for compression in [JsonlCompression::Zstd, JsonlCompression::None] {
+            let root = tempdir("scan-lines");
+            let service = JsonlSessionPersistence::open_root(&root, compression).unwrap();
+            let id = SessionId::from("lines");
+            let writer = service
+                .create(SessionHeader::new(id.clone(), 100), SessionPersistenceCreateOptions::default())
+                .await
+                .unwrap();
+            writer.append(&[event(0)]).await.unwrap();
+            writer.append(&[event(1)]).await.unwrap();
+            writer.close().await.unwrap();
+            let mut lines = Vec::new();
+            assert!(service.scan_stored_lines(&id, &mut |line| lines.push(line.to_owned())).unwrap());
+            assert_eq!(lines.len(), 3);
+            assert!(lines[0].contains("\"id\":\"lines\"") && lines[2].contains("\"seq\":1"));
+            assert!(service.inner.cold_log_memo.lock().unwrap().is_empty());
+            let missing = service.scan_stored_lines(&SessionId::from("none"), &mut |_| {});
+            assert!(matches!(missing, Err(SessionPersistenceError::NotFound { .. })));
+
+            if compression == JsonlCompression::Zstd {
+                let path = log_path(&root, None, &id, compression).unwrap();
+                let bytes = fs::read(&path).unwrap();
+                fs::write(&path, &bytes[..bytes.len() - 4]).unwrap();
+                assert!(service.scan_stored_lines(&id, &mut |_| {}).is_err(), "a torn end is not a whole log");
+            }
+        }
     }
 
     #[tokio::test]
@@ -4092,6 +4318,46 @@ mod tests {
         let reader = second.open(&header.id, SessionAccess::Read).await.unwrap();
         assert_eq!(reader.read(0, None).await.unwrap().events.len(), 3);
         reader.close().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn deleting_a_session_removes_its_directory_and_refuses_an_open_writer() {
+        let root = tempdir("delete-session");
+        let first = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let second = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let (doomed, kept) = (
+            SessionHeader::new(SessionId::from("doomed"), 100),
+            SessionHeader::new(SessionId::from("kept"), 100),
+        );
+        for header in [&doomed, &kept] {
+            let handle = first
+                .create(header.clone(), SessionPersistenceCreateOptions::default())
+                .await
+                .unwrap();
+            handle.append(&[event(0)]).await.unwrap();
+            if header.id == kept.id {
+                handle.close().await.unwrap();
+                continue;
+            }
+            assert!(matches!(
+                first.delete_session(&header.id).await,
+                Err(SessionPersistenceError::AlreadyOwned { .. })
+            ));
+            assert!(matches!(
+                second.delete_session(&header.id).await,
+                Err(SessionPersistenceError::AlreadyOwned { .. })
+            ));
+            assert!(first.has_stored_jsonl(&header.id).await.unwrap());
+            handle.close().await.unwrap();
+        }
+
+        let dir = session_dir(&root, doomed.cwd.as_deref(), &doomed.id).unwrap();
+        assert!(first.delete_session(&doomed.id).await.unwrap());
+        assert!(!dir.exists());
+        assert!(!first.delete_session(&doomed.id).await.unwrap());
+        let listed = first.list().await.unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].header.id, kept.id);
     }
 
     #[test]

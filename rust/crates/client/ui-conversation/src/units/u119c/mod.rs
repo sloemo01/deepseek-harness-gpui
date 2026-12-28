@@ -11,7 +11,7 @@ pub use conversation_root::{
 pub use input_bar::{
     EnterSubmissionEffect, ImageAttachmentLimits, InputBar, InputBarDecision, InputBarEvent,
     InputBarFacts, InputBarProps, InputBarSlot, InputBarSlotRenderer, InputBarVariant, IntakeFile,
-    NoticeKind, attachment_error_text, claim_hint, derive_input_bar, enter_submission_effect,
+    NoticeKind, VoiceButton, VoiceButtonState, attachment_error_text, claim_hint, derive_input_bar, enter_submission_effect,
     image_size_text, input_placeholder, intake_rejection, is_image_media_type, resolve_submit_mode,
 };
 pub use layout::{

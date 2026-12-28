@@ -713,7 +713,7 @@ mod tests {
     fn subject(files: Vec<ForgeLensFile>, text: &'static str) -> LensSubject {
         LensSubject {
             source: ForgeLensSource::Local {
-                scope: ForgeLocalScope::Unstaged,
+                scope: ForgeLocalScope::Unstaged { head: None },
             },
             files,
             read: Box::new(move |_side, file, _signal| {

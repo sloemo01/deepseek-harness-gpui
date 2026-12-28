@@ -54,6 +54,16 @@ impl JobsCopy {
         message.into()
     }
 
+    /// The hover title names familiar shells and preserves plugin job kinds.
+    pub fn hover_title(&self, kind: &str) -> String {
+        match kind {
+            "bash" => self.t("hover.title.bash"),
+            "pwsh" => self.t("hover.title.pwsh"),
+            other => self.t_with("hover.title.other", &[("kind", other)]),
+        }
+        .to_string()
+    }
+
     /// `t` with one integer placeholder formatted in ASCII digits.
     pub fn t_count(&self, key: &str, name: &str, count: usize) -> SharedString {
         self.t_with(key, &[(name, &count.to_string())])
@@ -63,6 +73,18 @@ impl JobsCopy {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hover_title_names_shells_and_retains_custom_kinds() {
+        let copy = JobsCopy::new(Locale::En);
+        assert_eq!(copy.hover_title("bash"), "Bash job");
+        assert_eq!(copy.hover_title("pwsh"), "PowerShell job");
+        assert_eq!(copy.hover_title("plugin"), "plugin job");
+        for locale in Locale::ALL {
+            let copy = JobsCopy::new(locale);
+            assert!(copy.hover_title("plugin").contains("plugin"));
+        }
+    }
 
     #[test]
     fn every_dictionary_covers_every_key() {

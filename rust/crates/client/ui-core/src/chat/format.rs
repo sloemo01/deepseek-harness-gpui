@@ -162,7 +162,17 @@ pub fn preview_text<'a>(parts: impl IntoIterator<Item = &'a str>, limit: usize) 
             break;
         }
         let clipped = part.len() > limit * 2;
-        let chunk = if clipped { &part[..limit * 2] } else { part };
+        let chunk = if clipped {
+            let boundary = part
+                .char_indices()
+                .map(|(index, _)| index)
+                .take_while(|index| *index <= limit * 2)
+                .last()
+                .unwrap_or(0);
+            &part[..boundary]
+        } else {
+            part
+        };
         if !text.is_empty() {
             text.push(' ');
         }
@@ -310,6 +320,13 @@ mod tests {
             "visible"
         );
         assert_eq!(reasoning_text("plain"), "plain");
+    }
+
+    #[test]
+    fn preview_text_never_slices_inside_a_multibyte_character() {
+        let em_dash_run = "a".repeat(100) + "\u{2014}" + &"b".repeat(400);
+        let preview = preview_text([em_dash_run.as_str()], 60);
+        assert!(preview.len() <= 121);
     }
 
     #[test]

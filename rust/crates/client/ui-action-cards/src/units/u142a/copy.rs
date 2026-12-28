@@ -68,7 +68,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "Mostrar menos",
             "Afficher moins",
             "Weniger anzeigen",
-            "Показать меньше",
+            "Свернуть",
             "Mostrar menos",
         ],
         "dismiss" => [

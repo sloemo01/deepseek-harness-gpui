@@ -10,3 +10,4 @@ dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
 dsh-client-ui-settings = { path = "../ui-settings" }
 ryu-js = "1"
+url = "2"

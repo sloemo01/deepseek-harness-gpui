@@ -16,7 +16,7 @@ pub mod views;
 pub use copy::{JobsCopy, NAMESPACE};
 pub use model::*;
 pub use views::{
-    JobsSectionActions, JobsSectionView, StreamStop, jobs_running_indicator, watch_indicator_rows,
+    JobsSectionActions, JobsSectionView, StreamStop, job_hover_card, jobs_running_indicator, watch_indicator_rows,
 };
 
 /// Host plugin body (`src/index.ts`): the node half has no behavior.

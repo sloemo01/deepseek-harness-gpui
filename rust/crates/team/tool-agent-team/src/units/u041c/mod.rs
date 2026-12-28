@@ -1091,45 +1091,44 @@ impl ConditionalTeamTool {
         self.dispatcher.enabled(agent)
     }
 
-    /// Execute one schema-validated JSON argument object. Conversion failures
-    /// are reported as `ToolArgsError` because the registry boundary owns the
-    /// full schema walk; valid model input follows the exact typed body path.
+    /// Execute one schema-validated JSON argument object and render its result.
     pub async fn execute(
         &self,
         agent: Option<&TeamCaller>,
         args: Value,
         signal: Option<&dyn CancellationSignal>,
     ) -> Result<Vec<TextContent>, TeamToolError> {
+        let value = self.execute_value(agent, args.clone(), signal).await?;
+        Ok(self.spec().output().render(&args, &value))
+    }
+
+    /// Execute one schema-validated JSON argument object. Conversion failures
+    /// are reported as `ToolArgsError` because the registry boundary owns the
+    /// full schema walk; valid model input follows the exact typed body path.
+    pub async fn execute_value(
+        &self,
+        agent: Option<&TeamCaller>,
+        args: Value,
+        signal: Option<&dyn CancellationSignal>,
+    ) -> Result<Value, TeamToolError> {
         fn decode<T: dsh_prelude::serde::de::DeserializeOwned>(
-            args: &Value,
+            args: Value,
         ) -> Result<T, TeamToolError> {
-            dsh_prelude::serde_json::from_value(args.clone())
+            serde_json::from_value(args)
                 .map_err(|error| TeamToolError::invalid_args(error.to_string()))
         }
 
-        let spec = self.spec();
-        match self.kind {
+        let value = match self.kind {
             TeamToolKind::Create => {
-                let typed: CreateTaskArgs = decode(&args)?;
-                let value = self.dispatcher.create(agent, typed, signal).await?;
-                Ok(spec.output().render(&args, &value))
+                json!(self.dispatcher.create(agent, decode(args)?, signal).await?)
             }
-            TeamToolKind::List => {
-                let typed: ListTasksArgs = decode(&args)?;
-                let value = self.dispatcher.list(agent, typed, signal).await?;
-                Ok(spec.output().render(&args, &value))
-            }
-            TeamToolKind::Get => {
-                let typed: GetTaskArgs = decode(&args)?;
-                let value = self.dispatcher.get(agent, typed)?;
-                Ok(spec.output().render(&args, &value))
-            }
+            TeamToolKind::List => json!(self.dispatcher.list(agent, decode(args)?, signal).await?),
+            TeamToolKind::Get => json!(self.dispatcher.get(agent, decode(args)?)?),
             TeamToolKind::Update => {
-                let typed: UpdateTaskArgs = decode(&args)?;
-                let value = self.dispatcher.update(agent, typed, signal).await?;
-                Ok(spec.output().render(&args, &value))
+                json!(self.dispatcher.update(agent, decode(args)?, signal).await?)
             }
-        }
+        };
+        Ok(value)
     }
 }
 

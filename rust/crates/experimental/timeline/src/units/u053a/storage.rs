@@ -6,14 +6,44 @@
 //! unit exposes the same semantics over a narrow storage facade: callers supply the live
 //! session identity and receive deterministic in-order records suitable for that adapter.
 
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use super::super::u053b::*;
 
-fn sha256(text: &str) -> String {
-    let digest = Sha256::digest(text.as_bytes());
-    digest.iter().map(|byte| format!("{byte:02x}")).collect()
+// The wire identity is based on JSON.stringify(checkpoint.toJson()), not a
+// sorted JSON map or serde_json's default 1.0 spelling for integer-valued f64s.
+struct CheckpointFormat;
+
+impl serde_json::ser::Formatter for CheckpointFormat {
+    fn write_f64<W: std::io::Write + ?Sized>(&mut self, out: &mut W, n: f64) -> std::io::Result<()> {
+        if n == 0.0 {
+            out.write_all(b"0")
+        } else if n.abs() < 1e-6 {
+            write!(out, "{n:e}")
+        } else if n.abs() >= 1e21 {
+            out.write_all(format!("{n:e}").replace('e', "e+").as_bytes())
+        } else {
+            write!(out, "{n}")
+        }
+    }
+}
+
+fn import_id(checkpoint: &Checkpoint, id: &str, copy: bool) -> TimelineResult<String> {
+    if id.is_empty() || id.encode_utf16().count() > 128 {
+        return Err(TimelineError::invalid_argument("Invalid Timeline import request id"));
+    }
+    let digest = if copy {
+        format!("{:x}", Sha256::digest(id.as_bytes()))
+    } else {
+        let mut bytes = Vec::new();
+        let mut serializer = serde_json::Serializer::with_formatter(&mut bytes, CheckpointFormat);
+        checkpoint.to_json().serialize(&mut serializer)
+            .map_err(|error| TimelineError::new(error.to_string()))?;
+        format!("{:x}", Sha256::digest(bytes))
+    };
+    Ok(new_id("tree", &digest))
 }
 
 /// A committed Timeline mutation in exact Session-record form.
@@ -429,10 +459,7 @@ impl TimelineStore {
                 ..
             } => {
                 let checkpoint = Checkpoint::from_string(&content)?;
-                let canonical = serde_json::to_string(&checkpoint.to_json())
-                    .map_err(|error| TimelineError::new(error.to_string()))?;
-                let digest_input = if copy { id.clone() } else { sha256(&canonical) };
-                let tree_id = new_id("tree", &sha256(&digest_input));
+                let tree_id = import_id(&checkpoint, &id, copy)?;
                 let max_trees = self.config.max_trees;
                 let max_tasks = self.config.max_tasks;
                 let mut reused = false;
@@ -491,9 +518,10 @@ impl TimelineStore {
                         call_id: id.clone(),
                     })))
                 })?;
-                let call = self.state.calls.iter().find(|call| call.id == id);
-                let notified = call
-                    .is_some_and(|call| call.continuation.is_some() && call.notified == Some(true));
+                let call = self.state.calls.iter().find(|call| call.id == id && call.tree == tree_id)
+                    .filter(|_| self.state.view.trees.iter().any(|tree| tree.id == tree_id))
+                    .ok_or_else(|| TimelineError::new("Timeline import was not published"))?;
+                let notified = continue_work && call.continuation.is_some() && call.notified == Some(true);
                 Ok(UserEditResult::Import {
                     tree: tree_id,
                     reused,
@@ -603,3 +631,6 @@ fn record_enters_or_leaves_p0(
     let after_priority = after_priorities.get(&change.task_id).copied().flatten();
     (before_priority == Some(Priority::P0)) != (after_priority == Some(Priority::P0))
 }
+
+#[cfg(test)]
+mod transfer_tests;

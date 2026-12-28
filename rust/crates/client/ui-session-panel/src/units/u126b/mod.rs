@@ -5,6 +5,7 @@
 //! ordering/reordering semantics, project path presentation, fold/details
 //! factories, localized copy, and the panel/toggle visual structure.
 
+pub mod activities;
 pub mod behavior;
 pub mod details;
 pub mod geometry;

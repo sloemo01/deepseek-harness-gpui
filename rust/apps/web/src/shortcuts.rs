@@ -12,7 +12,6 @@
 use std::sync::{Arc, Mutex as SyncMutex};
 
 use async_trait::async_trait;
-use dsh_api_settings_controller::units::u006b::SettingsFormsPort;
 use dsh_client_shortcuts::units::u144a::{
     ShortcutConfigSnapshot, ShortcutDefinition, ShortcutEdit, ShortcutPersistence,
     ShortcutPlatform, ShortcutRuntime, ShortcutSaveResult, ShortcutStorage,
@@ -110,14 +109,10 @@ impl ShortcutStorage for SettingsShortcutStorage {
             .observed_revision
             .lock()
             .map_err(|_| "shortcut settings revision poisoned".to_owned())?;
-        <SettingsBackend as SettingsFormsPort>::replace(
-            &self.settings,
-            SHORTCUTS_SETTINGS_NAMESPACE,
-            section,
-            expected,
-        )
-        .await
-        .map_err(|error| error.to_string())?;
+        self.settings
+            .replace(SHORTCUTS_SETTINGS_NAMESPACE.into(), Value::Object(section), expected)
+            .await
+            .map_err(|error| error.message)?;
         *self
             .accepted
             .lock()

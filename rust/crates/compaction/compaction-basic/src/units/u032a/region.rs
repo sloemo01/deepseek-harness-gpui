@@ -1,6 +1,11 @@
 //! Surface retention selection and the shared log-recorded compaction transaction.
 
-use std::{future::Future, pin::Pin, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    future::Future,
+    pin::Pin,
+    sync::Arc,
+};
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -8,14 +13,20 @@ use serde_json::{Value, json};
 use thiserror::Error;
 use uuid::Uuid;
 
+use super::config::{
+    DEFAULT_MAX_SUMMARY_OMISSIONS, DEFAULT_SUMMARY_TOOL_RESULT_LIMITS, TargetPressureConfigError,
+};
 use super::session::{
     CommandId, CompactionId, EpochHeader, Session, SessionEvent, SessionSeq, SurfaceOp,
     TokenMeasurement, TokenMeter, compact_checkpoint_source, create_user_message,
-    tool_pairing_balanced_after, tool_pairing_balanced_before,
+    is_compact_checkpoint_source, tool_pairing_balanced_after, tool_pairing_balanced_before,
+    tool_pairing_cuts,
 };
 use super::summarizer::{
     CancellationToken, ContentBlock, HarnessError, Message, SummarizationInput, SummaryResult,
+    omission_note,
 };
+use super::types::ToolResultLimits;
 
 /// Expected failure classes for an explicit idle-session compaction request.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,6 +67,9 @@ pub enum CompactionError {
     Harness(#[from] HarnessError),
     #[error("{0}")]
     Invariant(String),
+    /// The policy does not suit the model: nothing was tried.
+    #[error("{}: {}", .0.target_key, .0.message)]
+    TargetPressure(TargetPressureConfigError),
 }
 
 impl CompactionError {
@@ -117,29 +131,42 @@ pub trait CompactionSummarizer: Send + Sync {
 }
 
 /// Recovery listener seam for `compaction/summary-error`.  Return true only after
-/// synchronously recording a durable change to the selected input.
+/// recording a durable change to the selected input. An error ends the
+/// compaction in place of the summarizer's.
+#[async_trait]
 pub trait SummaryRecovery: Send + Sync {
-    fn recover(
+    async fn recover(
         &self,
         error: &HarnessError,
         session: &Session,
         source_event_seqs: &[SessionSeq],
         signal: Option<&CancellationToken>,
-    ) -> bool;
+    ) -> Result<bool, HarnessError>;
 }
 
 struct NoRecovery;
 
+#[async_trait]
 impl SummaryRecovery for NoRecovery {
-    fn recover(
+    async fn recover(
         &self,
         _error: &HarnessError,
         _session: &Session,
         _source_event_seqs: &[SessionSeq],
         _signal: Option<&CancellationToken>,
-    ) -> bool {
-        false
+    ) -> Result<bool, HarnessError> {
+        Ok(false)
     }
+}
+
+/// Cuts a long tool result for one summary request; the log keeps the whole result.
+pub trait ToolResultShortener: Send + Sync {
+    /// The content within `limits`, or `None` when it already is.
+    fn shorten(
+        &self,
+        content: &[ContentBlock],
+        limits: &ToolResultLimits,
+    ) -> Option<Vec<ContentBlock>>;
 }
 
 pub type FlushCallback = Arc<
@@ -153,6 +180,7 @@ pub struct RegionDependencies {
     pub meter: Arc<dyn TokenMeter>,
     pub summarizer: Arc<dyn CompactionSummarizer>,
     pub recovery: Arc<dyn SummaryRecovery>,
+    pub shortener: Option<Arc<dyn ToolResultShortener>>,
 }
 
 impl RegionDependencies {
@@ -161,6 +189,7 @@ impl RegionDependencies {
             meter,
             summarizer,
             recovery: Arc::new(NoRecovery),
+            shortener: None,
         }
     }
 
@@ -188,7 +217,32 @@ struct PreparedCompaction {
     selected_nodes: Vec<super::session::TokenNode>,
     shadowed_token_count: u64,
     shadowed_route_token_count: u64,
+    /// What this request leaves out of the span; the replacement still covers all of it.
+    cut: RequestCut,
+    /// Selected nodes the request carries, in surface order.
+    input_seqs: Vec<SessionSeq>,
+    /// Price of each selected node as the request carries it.
+    node_tokens: Vec<u64>,
+    /// Tool schemas and system head, which every request of this compaction carries.
+    fixed_tokens: u64,
+    /// The meter's request total over the heuristic size of tools and surface,
+    /// at least `1`; fixed by the first request.
+    input_scale: f64,
     input: SummarizationInput,
+}
+
+/// How one summary request is smaller than the span it summarizes.
+#[derive(Clone, Debug, Default)]
+struct RequestCut {
+    /// Oldest selected nodes left out.
+    omitted_seqs: Vec<SessionSeq>,
+    /// Budgets under which at least one tool result was cut.
+    tool_result_limits: Option<ToolResultLimits>,
+}
+
+/// Estimated input of a request carrying nodes priced `node_tokens` in total.
+fn scaled_input_tokens(scale: f64, fixed_tokens: u64, node_tokens: u64) -> u64 {
+    (scale * (fixed_tokens + node_tokens) as f64).ceil() as u64
 }
 
 #[derive(Clone, Debug)]
@@ -209,6 +263,10 @@ pub struct CompactionTransactionOptions {
     pub flush: Option<FlushCallback>,
     /// Manual command that initiated this transaction, when present.
     pub source_command_id: Option<CommandId>,
+    /// How often one summary may drop its oldest messages to fit the window.
+    pub max_summary_omissions: u64,
+    /// Budgets for the one resend that cuts long tool results.
+    pub tool_result_limits: ToolResultLimits,
 }
 
 impl CompactionTransactionOptions {
@@ -218,6 +276,8 @@ impl CompactionTransactionOptions {
             stability: CompactionStability::WholeSurface,
             flush: None,
             source_command_id: None,
+            max_summary_omissions: DEFAULT_MAX_SUMMARY_OMISSIONS,
+            tool_result_limits: DEFAULT_SUMMARY_TOOL_RESULT_LIMITS,
         }
     }
 
@@ -227,6 +287,8 @@ impl CompactionTransactionOptions {
             stability: CompactionStability::SelectedSpan,
             flush,
             source_command_id,
+            max_summary_omissions: DEFAULT_MAX_SUMMARY_OMISSIONS,
+            tool_result_limits: DEFAULT_SUMMARY_TOOL_RESULT_LIMITS,
         }
     }
 }
@@ -376,14 +438,14 @@ pub async fn compact_surface_region(
     let mut stage = "summary";
 
     let transaction = async {
-        let mut prepared = prepare_compaction(dependencies, session, selection)?;
+        let mut prepared =
+            prepare_compaction(dependencies, session, selection, RequestCut::default(), None)?;
         let summarized = summarize_compaction(
             dependencies,
             &mut prepared,
             session,
             &compaction_id,
-            options.source_command_id.as_deref(),
-            options.stability,
+            &options,
             signal.clone(),
         )
         .await?;
@@ -567,15 +629,17 @@ fn validate_surface_region(
     })
 }
 
-/// Snapshot pricing and replay input for a validated surface range.
+/// Snapshot pricing and replay input for a validated surface range. A later
+/// request of the same compaction passes the first one's `input_scale`.
 fn prepare_compaction(
     dependencies: &RegionDependencies,
     session: &Session,
     selection: SurfaceSelection,
+    cut: RequestCut,
+    input_scale: Option<f64>,
 ) -> CompactionResult<PreparedCompaction> {
-    let measurement = dependencies
-        .meter
-        .measure(session, session.request_header().as_ref());
+    let header = session.request_header();
+    let measurement = dependencies.meter.measure(session, header.as_ref());
     let selected_nodes = measurement.nodes[selection.start_idx..=selection.end_idx].to_vec();
     if selected_nodes.len() != selection.shadowed_seqs.len()
         || selected_nodes
@@ -592,15 +656,171 @@ fn prepare_compaction(
         .map(|node| node.heuristic_tokens)
         .sum();
     let shadowed_route_token_count = selected_nodes.iter().map(|node| node.tokens).sum();
-    let input = build_summarization_input(session, &selection.shadowed_seqs);
+
+    let omitted: HashSet<SessionSeq> = cut.omitted_seqs.iter().copied().collect();
+    let mut shortened = HashMap::new();
+    let mut node_tokens = Vec::with_capacity(selected_nodes.len());
+    let mut input_seqs = Vec::with_capacity(selected_nodes.len());
+    let mut request_tokens = 0;
+    for node in &selected_nodes {
+        let mut tokens = node.tokens;
+        if !omitted.contains(&node.seq) {
+            let short = cut
+                .tool_result_limits
+                .and_then(|limits| shortened_result(dependencies, session, node.seq, &limits));
+            if let Some(message) = short {
+                let price = dependencies.meter.estimate_message(&message);
+                tokens = (tokens + price).saturating_sub(node.heuristic_tokens);
+                shortened.insert(node.seq, message);
+            }
+            input_seqs.push(node.seq);
+            request_tokens += tokens;
+        }
+        node_tokens.push(tokens);
+    }
+
+    let tools = header.as_ref().and_then(|header| header.tools.as_deref());
+    let tools_tokens = tools.map_or(0, |tools| dependencies.meter.estimate_tools(tools));
+    let head_tokens = match measurement.nodes.first() {
+        Some(head) if system_head(session, head.seq).is_some() => head.tokens,
+        _ => 0,
+    };
+    let fixed_tokens = tools_tokens + head_tokens;
+    let input_scale = input_scale.unwrap_or_else(|| {
+        let surface_tokens: u64 = measurement.nodes.iter().map(|node| node.tokens).sum();
+        (measurement.total_tokens as f64 / (tools_tokens + surface_tokens).max(1) as f64).max(1.0)
+    });
+
+    let mut input = build_summarization_input(session, &input_seqs, &shortened);
+    let region_at =
+        usize::from(input.messages.first().is_some_and(|message| message.role == "system"));
+    if !omitted.is_empty()
+        && input.messages.get(region_at).is_none_or(|message| message.role != "user")
+    {
+        let note = omission_note();
+        request_tokens += dependencies.meter.estimate_message(&note);
+        input.messages.insert(region_at, note);
+    }
+    input.input_tokens = scaled_input_tokens(input_scale, fixed_tokens, request_tokens);
     Ok(PreparedCompaction {
         selection,
         measurement,
         selected_nodes,
         shadowed_token_count,
         shadowed_route_token_count,
+        cut: RequestCut {
+            tool_result_limits: cut.tool_result_limits.filter(|_| !shortened.is_empty()),
+            omitted_seqs: cut.omitted_seqs,
+        },
+        input_seqs,
+        node_tokens,
+        fixed_tokens,
+        input_scale,
         input,
     })
+}
+
+/// The tool result at `seq` cut to `limits`, or `None` when it is within them
+/// or the node is no tool result.
+fn shortened_result(
+    dependencies: &RegionDependencies,
+    session: &Session,
+    seq: SessionSeq,
+    limits: &ToolResultLimits,
+) -> Option<Message> {
+    let shortener = dependencies.shortener.as_ref()?;
+    let event = session.event_at(seq).filter(|event| event.is_type("tool/result"))?;
+    let message = session.derive_event_message(&event)?;
+    let content = shortener.shorten(&message.content, limits)?;
+    Some(Message { content, ..message })
+}
+
+/// Input budget for the next request after a failure for lack of space: the
+/// one the summarizer reported, or half of the estimate a provider rejected.
+fn input_limit(error: &HarnessError, prepared: &PreparedCompaction) -> Option<u64> {
+    error.is_size_failure().then(|| {
+        error
+            .input_budget_tokens
+            .unwrap_or(prepared.input.input_tokens / 2)
+    })
+}
+
+/// The oldest selected nodes to leave out so that the newest ones fit
+/// `limit_tokens`, never between a tool call and its result. A leading
+/// checkpoint stays, since it stands for everything before it. `None` when
+/// nothing needs to go or nothing would fit.
+fn oldest_to_omit(
+    dependencies: &RegionDependencies,
+    session: &Session,
+    prepared: &PreparedCompaction,
+    limit_tokens: u64,
+) -> CompactionResult<Option<Vec<SessionSeq>>> {
+    let nodes = &prepared.selected_nodes;
+    let surface = session.surface_nodes();
+    let Some(offset) = surface.iter().position(|seq| *seq == prepared.selection.start) else {
+        return Ok(None);
+    };
+    let cuts = tool_pairing_cuts(session, &surface).map_err(CompactionError::Invariant)?;
+    let lead = usize::from(session.event_at(prepared.selection.start).is_some_and(|event| {
+        event.is_type("user/message")
+            && event.data.get("source").is_some_and(is_compact_checkpoint_source)
+    }));
+    let mut kept_tokens = match lead {
+        0 => dependencies.meter.estimate_message(&omission_note()),
+        _ => prepared.node_tokens[0],
+    };
+    let mut keep_from = lead;
+    for index in (lead..nodes.len()).rev() {
+        kept_tokens += prepared.node_tokens[index];
+        let input = scaled_input_tokens(prepared.input_scale, prepared.fixed_tokens, kept_tokens);
+        if input > limit_tokens {
+            break;
+        }
+        if index == lead {
+            return Ok(None);
+        }
+        if cuts[offset + index] {
+            keep_from = index;
+        }
+    }
+    Ok((keep_from > lead).then(|| nodes[lead..keep_from].iter().map(|node| node.seq).collect()))
+}
+
+/// A smaller request after one failed for lack of space: first with long tool
+/// results cut, then without its oldest messages. `None` when no smaller one
+/// is left to try.
+fn smaller_request(
+    dependencies: &RegionDependencies,
+    session: &Session,
+    prepared: &PreparedCompaction,
+    limit_tokens: u64,
+    limits: &mut Option<ToolResultLimits>,
+    omissions_left: &mut u64,
+) -> CompactionResult<Option<PreparedCompaction>> {
+    let prepare = |cut| {
+        let selection =
+            validate_surface_region(session, prepared.selection.start, prepared.selection.end)?;
+        prepare_compaction(dependencies, session, selection, cut, Some(prepared.input_scale))
+    };
+    if let Some(limits) = limits.take() {
+        let shortened = prepare(RequestCut {
+            tool_result_limits: Some(limits),
+            ..prepared.cut.clone()
+        })?;
+        if shortened.input.input_tokens < prepared.input.input_tokens {
+            return Ok(Some(shortened));
+        }
+    }
+    if *omissions_left == 0 {
+        return Ok(None);
+    }
+    *omissions_left -= 1;
+    match oldest_to_omit(dependencies, session, prepared, limit_tokens)? {
+        Some(omitted_seqs) if omitted_seqs.len() > prepared.cut.omitted_seqs.len() => {
+            prepare(RequestCut { omitted_seqs, ..prepared.cut.clone() }).map(Some)
+        }
+        _ => Ok(None),
+    }
 }
 
 fn surface_changed(message: impl Into<String>) -> CompactionError {
@@ -613,10 +833,11 @@ async fn summarize_compaction(
     prepared: &mut PreparedCompaction,
     session: &Session,
     compaction_id: &str,
-    source_command_id: Option<&str>,
-    stability: CompactionStability,
+    options: &CompactionTransactionOptions,
     signal: Option<CancellationToken>,
 ) -> CompactionResult<SummarizedCompaction> {
+    let mut limits = Some(options.tool_result_limits);
+    let mut omissions_left = options.max_summary_omissions;
     let summary_result = loop {
         if let Some(signal) = &signal {
             signal.throw_if_cancelled()?;
@@ -631,27 +852,39 @@ async fn summarize_compaction(
                 if signal.as_ref().is_some_and(CancellationToken::is_cancelled) {
                     return Err(error.into());
                 }
-                assert_stable(dependencies, session, prepared, stability)?;
-                if !dependencies.recovery.recover(
-                    &error,
-                    session,
-                    &prepared.selection.shadowed_seqs,
-                    signal.as_ref(),
-                ) {
-                    return Err(error.into());
+                assert_stable(dependencies, session, prepared, options.stability)?;
+                let recovered = dependencies
+                    .recovery
+                    .recover(&error, session, &prepared.input_seqs, signal.as_ref())
+                    .await?;
+                if recovered {
+                    let selection = validate_surface_region(
+                        session,
+                        prepared.selection.start,
+                        prepared.selection.end,
+                    )?;
+                    let (cut, scale) = (prepared.cut.clone(), Some(prepared.input_scale));
+                    *prepared = prepare_compaction(dependencies, session, selection, cut, scale)?;
+                    continue;
                 }
-                let selection = validate_surface_region(
+                let Some(limit) = input_limit(&error, prepared) else {
+                    return Err(error.into());
+                };
+                *prepared = smaller_request(
+                    dependencies,
                     session,
-                    prepared.selection.start,
-                    prepared.selection.end,
-                )?;
-                *prepared = prepare_compaction(dependencies, session, selection)?;
+                    prepared,
+                    limit,
+                    &mut limits,
+                    &mut omissions_left,
+                )?
+                .ok_or(error)?;
             }
         }
     };
     let checkpoint_message = create_user_message(
         super::summarizer::frame_summary(&summary_result.summary),
-        compact_checkpoint_source(compaction_id, source_command_id),
+        compact_checkpoint_source(compaction_id, options.source_command_id.as_deref()),
     );
     // The checkpoint is text-only, so its fixed-heuristic price IS its route price.
     let framed_summary_token_count = dependencies.meter.estimate_message(&checkpoint_message);
@@ -750,6 +983,13 @@ fn commit_compaction_body(
     if let Some(command) = &source_command_id {
         summary_payload["sourceCommandId"] = json!(command);
     }
+    let cut = &summarized.prepared.cut;
+    if !cut.omitted_seqs.is_empty() {
+        summary_payload["omittedSeqs"] = json!(cut.omitted_seqs);
+    }
+    if let Some(limits) = &cut.tool_result_limits {
+        summary_payload["toolResultLimits"] = json!(limits);
+    }
     if let Some(raw) = &summary.raw_output {
         summary_payload["rawOutput"] = json!(raw);
     }
@@ -826,6 +1066,7 @@ fn complete_compaction(
 fn build_summarization_input(
     session: &Session,
     shadowed_seqs: &[SessionSeq],
+    shortened: &HashMap<SessionSeq, Message>,
 ) -> SummarizationInput {
     let header: Option<EpochHeader> = session.request_header();
     let system = session
@@ -838,7 +1079,9 @@ fn build_summarization_input(
         messages.push(system);
     }
     for seq in shadowed_seqs {
-        if let Some(event) = session.event_at(*seq) {
+        if let Some(message) = shortened.get(seq) {
+            messages.push(message.clone());
+        } else if let Some(event) = session.event_at(*seq) {
             if let Some(message) = session.derive_event_message(&event) {
                 messages.push(message);
             }
@@ -847,6 +1090,7 @@ fn build_summarization_input(
     SummarizationInput {
         tools: header.and_then(|header| header.tools),
         messages,
+        input_tokens: 0,
     }
 }
 

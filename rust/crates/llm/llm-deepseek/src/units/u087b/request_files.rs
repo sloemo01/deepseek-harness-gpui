@@ -344,6 +344,7 @@ mod tests {
                 bytes: 30,
                 media_type: ImageMediaType::Png,
                 name: Some("cat.png".into()),
+                coordinate_space: None,
                 original_dimensions: None,
             },
             data_base64: String::new(),

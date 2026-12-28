@@ -214,8 +214,8 @@ fn render_sdk(host: &dyn PtcHost, tools: &[Arc<ToolDefinition>]) -> String {
             let schema = project_tool_schema(definition, false);
             ToolSdkSchema {
                 name: schema.name,
-                description: schema.description,
-                parameters: serde_json_object(schema.parameters),
+                description: schema.description.into(),
+                parameters: serde_json_object(schema.parameters.into()),
                 output: definition.output.schema.clone(),
             }
         })

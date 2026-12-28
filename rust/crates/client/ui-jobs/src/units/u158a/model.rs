@@ -351,6 +351,19 @@ pub fn folded(rows: &[JobView], unfolded: bool) -> (&[JobView], bool, usize) {
     }
 }
 
+/// Clip only the hover preview, measuring JavaScript string length while
+/// keeping a scalar that straddles the cut out of the UTF-8 result.
+pub fn truncate_job_command(command: &str) -> String {
+    let mut units = 0;
+    for (offset, ch) in command.char_indices() {
+        units += ch.len_utf16();
+        if units > 200 {
+            return format!("{}…", &command[..offset]);
+        }
+    }
+    command.to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -366,6 +379,15 @@ mod tests {
             finished_at: finished,
             ..JobView::default()
         }
+    }
+
+    #[test]
+    fn hover_command_counts_utf16_without_splitting_a_scalar() {
+        let full = "🌱".repeat(100);
+        assert_eq!(super::truncate_job_command(&full), full);
+        assert_eq!(super::truncate_job_command(&format!("{full}x")), format!("{full}…"));
+        let prefix = "字".repeat(199);
+        assert_eq!(super::truncate_job_command(&format!("{prefix}🌱")), format!("{prefix}…"));
     }
 
     #[test]

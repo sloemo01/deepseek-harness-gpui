@@ -60,6 +60,7 @@ pub enum SystemPermissionState {
 pub struct LaunchApplication {
     pub name: String,
     pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
 }
 

@@ -163,6 +163,16 @@ impl<Input: Send + Sync + 'static> Event<Input> {
         })
     }
 
+    /// Add a listener that stays for the life of the plane, for a Host seam that
+    /// belongs to no activation.
+    pub fn observe(&self, listener: impl EventListener<Input> + 'static) {
+        let token = NEXT_LISTENER_ID.fetch_add(1, Ordering::Relaxed);
+        self.listeners
+            .lock()
+            .expect("event listeners poisoned")
+            .push((token, Arc::new(listener)));
+    }
+
     /// Dispatch synchronously in registration order. As in the TypeScript
     /// `emit` mode, the first listener failure stops the dispatch and is
     /// propagated to the emitter.
@@ -399,16 +409,18 @@ impl EventPlane {
 
     /// Resolve or create a typed notification event.
     pub fn event<Input: Send + Sync + 'static>(&self, name: &'static str) -> Arc<Event<Input>> {
-        self.events
-            .lock()
-            .expect("event plane poisoned")
-            .entry(name)
-            .or_insert_with(|| Arc::new(Event::<Input>::named(name)))
-            .clone()
-            .downcast::<Event<Input>>()
-            .unwrap_or_else(|_| {
-                panic!("event {name:?} is already registered with another input type")
-            })
+        let stored = {
+            let mut events = self.events.lock().expect("event plane poisoned");
+            events
+                .entry(name)
+                .or_insert_with(|| Arc::new(Event::<Input>::named(name)))
+                .clone()
+        };
+        // Drop the map lock before the type check: a collision panics, and a
+        // panic while the guard is held would poison every other channel.
+        stored.downcast::<Event<Input>>().unwrap_or_else(|_| {
+            panic!("event {name:?} is already registered with another input type")
+        })
     }
 
     /// Resolve or create a typed shared waterfall.
@@ -420,12 +432,14 @@ impl EventPlane {
         Input: Clone + Send + Sync + 'static,
         Output: Send + 'static,
     {
-        self.waterfalls
-            .lock()
-            .expect("event plane poisoned")
-            .entry(name)
-            .or_insert_with(|| Arc::new(SharedWaterfall::<Input, Output>::default()))
-            .clone()
+        let stored = {
+            let mut waterfalls = self.waterfalls.lock().expect("event plane poisoned");
+            waterfalls
+                .entry(name)
+                .or_insert_with(|| Arc::new(SharedWaterfall::<Input, Output>::default()))
+                .clone()
+        };
+        stored
             .downcast::<SharedWaterfall<Input, Output>>()
             .unwrap_or_else(|_| {
                 panic!("waterfall {name:?} is already registered with another type")
@@ -512,6 +526,18 @@ mod tests {
         fn call(&self, input: u32, next: SharedNext<u32, u32>) -> BoxFuture<'static, u32> {
             Box::pin(async move { next.run().await + input })
         }
+    }
+
+    #[test]
+    fn type_collision_does_not_poison_other_channels() {
+        let plane = EventPlane::new();
+        let original = plane.event::<u32>("same");
+        assert!(std::panic::catch_unwind(|| plane.event::<String>("same")).is_err());
+        assert!(Arc::ptr_eq(&original, &plane.event::<u32>("same")));
+
+        let waterfall = plane.shared_waterfall::<u32, u32>("chain");
+        assert!(std::panic::catch_unwind(|| plane.shared_waterfall::<u32, String>("chain")).is_err());
+        assert!(Arc::ptr_eq(&waterfall, &plane.shared_waterfall::<u32, u32>("chain")));
     }
 
     #[test]

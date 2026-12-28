@@ -16,6 +16,8 @@ use dsh_credentials_authorization::units::u005b::{
 use dsh_credentials_credentials::units::u007a::CredentialKey;
 
 use crate::runtime_boot::PermissionPresetComposition;
+use dsh_app_web::webhost::desktop_browser::DesktopBrowser;
+use dsh_host_webserver::units::u007c::WebServer;
 use dsh_api_gateway::units::u001::host_api::{CarrierUnaryResult, TypertGatewayRuntime};
 use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
 use dsh_api_gateway::units::u001::protocol::REMOTE_EVENT_RESULT_ENDPOINT;
@@ -441,9 +443,44 @@ struct AuthorizationListEndpoint {
 impl RemoteEndpoint for AuthorizationListEndpoint {
     async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
         empty_arguments("authorization/list", &payload)?;
-        serde_json::to_value(json!({ "entries": self.service.list() }))
-            .map(Some)
-            .map_err(|error| authorization_failure("invalid", error.to_string()))
+        let signed_in = self.service.signed_in().await.map_err(sign_out_failure)?;
+        let entries = self
+            .service
+            .list()
+            .into_iter()
+            .map(|entry| {
+                let stored = signed_in.contains(&entry.key);
+                let mut value = serde_json::to_value(entry)?;
+                value["signedIn"] = json!(stored);
+                Ok(value)
+            })
+            .collect::<Result<Vec<Value>, serde_json::Error>>()
+            .map_err(|error| authorization_failure("invalid", error.to_string()))?;
+        Ok(Some(json!({ "entries": entries })))
+    }
+}
+
+fn sign_out_failure(error: AuthorizationError) -> RemoteFailure {
+    let code = match error.code {
+        "NO_FLOW" => "no-flow",
+        "ALREADY_IN_FLIGHT" => "already-in-flight",
+        _ => "store-failed",
+    };
+    authorization_failure(code, error.message)
+}
+
+struct AuthorizationSignOutEndpoint {
+    service: Arc<AuthorizationService>,
+}
+
+#[async_trait]
+impl RemoteEndpoint for AuthorizationSignOutEndpoint {
+    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        let key = authorization_string_arg(&payload, "authorization/signOut", "key")?;
+        let key = CredentialKey::parse(key)
+            .map_err(|error| authorization_failure("arguments-invalid", error.to_string()))?;
+        self.service.sign_out(&key).await.map_err(sign_out_failure)?;
+        Ok(Some(json!({ "signedOut": true })))
     }
 }
 
@@ -671,7 +708,15 @@ pub fn install_authorization_remote(
     register(
         router,
         "authorization/cancel",
-        Arc::new(AuthorizationCancelEndpoint { service, attempts }),
+        Arc::new(AuthorizationCancelEndpoint {
+            service: service.clone(),
+            attempts,
+        }),
+    )?;
+    register(
+        router,
+        "authorization/signOut",
+        Arc::new(AuthorizationSignOutEndpoint { service }),
     )?;
     Ok(())
 }
@@ -693,6 +738,94 @@ fn empty_arguments(endpoint: &str, payload: &Option<Value>) -> Result<(), Remote
         message: format!("{endpoint} accepts no arguments"),
         details: Default::default(),
     })
+}
+
+struct DesktopActivateEndpoint {
+    activation: tokio::sync::watch::Sender<bool>,
+}
+
+#[async_trait]
+impl RemoteEndpoint for DesktopActivateEndpoint {
+    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        empty_arguments("desktop/activate", &payload)?;
+        self.activation.send_replace(true);
+        Ok(None)
+    }
+}
+
+#[async_trait]
+impl dsh_host::rpc::EarlyEndpoint for DesktopActivateEndpoint {
+    async fn try_call(&self, payload: &Option<Value>) -> Option<RemoteResult> {
+        if let Err(error) = empty_arguments("desktop/activate", payload) {
+            return Some(Err(error));
+        }
+        self.activation.send_replace(true);
+        Some(Ok(None))
+    }
+}
+
+/// Register the shell's post-first-content activation signal. This private
+/// endpoint exists only on the staged early router: it starts deferred profile
+/// composition without making ambient startup subscriptions do so.
+pub fn install_desktop_activation_remote(
+    router: &mut RpcRouter,
+    activation: tokio::sync::watch::Sender<bool>,
+) -> anyhow::Result<()> {
+    router
+        .register_early(
+            "desktop/activate",
+            Arc::new(DesktopActivateEndpoint { activation }),
+        )
+        .map_err(|error| anyhow::anyhow!("{error}"))
+}
+
+struct BrowserLinkEndpoint {
+    browser: Arc<DesktopBrowser>,
+    webserver: Arc<WebServer>,
+    window: &'static str,
+}
+
+#[async_trait]
+impl RemoteEndpoint for BrowserLinkEndpoint {
+    async fn call(&self, invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        empty_arguments("desktop/browserLink", &payload)?;
+        let refused = |code: &str, message: &str| RemoteFailure {
+            code: code.into(),
+            message: message.into(),
+            details: Default::default(),
+        };
+        if invocation.peer.as_str() != self.window {
+            return Err(refused(
+                "desktop/window-only",
+                "Only the app's own window can open a browser.",
+            ));
+        }
+        if !crate::desktop::serves_browser_page() {
+            return Err(refused(
+                "desktop/browser-missing",
+                "This build does not include the browser version.",
+            ));
+        }
+        let Some(port) = self.webserver.port() else {
+            return Err(refused("desktop/starting", "The app is still starting."));
+        };
+        let url = self.browser.link(&format!("http://127.0.0.1:{port}"));
+        Ok(Some(json!({ "url": url })))
+    }
+}
+
+/// Register the endpoint that answers `window` with a one-time address of the
+/// browser version. Every other peer is refused.
+pub fn install_browser_link_remote(
+    router: &mut RpcRouter,
+    browser: Arc<DesktopBrowser>,
+    webserver: Arc<WebServer>,
+    window: &'static str,
+) -> anyhow::Result<()> {
+    let endpoint = BrowserLinkEndpoint { browser, webserver, window };
+    router
+        .register("desktop/browserLink", Arc::new(endpoint))
+        .map_err(|error| anyhow::anyhow!("{error}"))
 }
 
 struct AgentPresetListEndpoint {
@@ -796,17 +929,44 @@ fn permission_service(
     composition: PermissionPresetComposition,
     backend: &Arc<dsh_app_web::backend::BrowserBackend>,
 ) -> anyhow::Result<Arc<PermissionPresetService>> {
-    let file: PermissionPresetsConfigFile = serde_json::from_value(composition.config)?;
-    let configured_default = file.default_preset.clone();
     let live = Arc::downgrade(backend);
     let defaults = live.clone();
-    let config =
-        PermissionPresetsConfig::from_file(file).with_volatile_default(Arc::new(move || {
-            defaults
-                .upgrade()
-                .and_then(|backend| backend.permission_default_preset())
-                .or_else(|| configured_default.clone())
-        }));
+    permission_service_with(
+        composition,
+        move || defaults.upgrade()?.permission_default_preset(),
+        Arc::new(DesktopLiveSessions(live)),
+    )
+}
+
+/// The presets while the profile boots, for plugins that read them in `apply`:
+/// the backend that knows the live Sessions opens after every plugin.
+pub(crate) fn starting_permission_service(
+    composition: PermissionPresetComposition,
+    saved_settings: Option<&Value>,
+) -> anyhow::Result<Arc<PermissionPresetService>> {
+    struct NoSessions;
+    impl LiveSessions for NoSessions {
+        fn get(&self, _id: &dsh_core::ids::SessionId) -> Option<Arc<dyn PermissionSession>> {
+            None
+        }
+    }
+    let saved = saved_settings
+        .and_then(|saved| saved.pointer("/permission/value/defaultPreset"))
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned);
+    permission_service_with(composition, move || saved.clone(), Arc::new(NoSessions))
+}
+
+fn permission_service_with(
+    composition: PermissionPresetComposition,
+    saved_default: impl Fn() -> Option<String> + Send + Sync + 'static,
+    live: Arc<dyn LiveSessions>,
+) -> anyhow::Result<Arc<PermissionPresetService>> {
+    let file: PermissionPresetsConfigFile = serde_json::from_value(composition.config)?;
+    let configured_default = file.default_preset.clone();
+    let config = PermissionPresetsConfig::from_file(file)
+        .with_volatile_default(Arc::new(move || saved_default().or_else(|| configured_default.clone())));
     let sandbox = match composition.shell_sandbox_mode.as_deref() {
         Some("read-only") => Some(SandboxMode::ReadOnly),
         Some("workspace-write") => Some(SandboxMode::WorkspaceWrite),
@@ -824,24 +984,38 @@ fn permission_service(
         config,
         sandbox,
         approval,
-        Arc::new(DesktopLiveSessions(live)),
+        live,
     )
     .map(Arc::new)
     .map_err(|error| anyhow::anyhow!("{error}"))
 }
 
 pub(crate) struct DesktopProfileRuntime {
+    /// Directory of the booted profile (its `package.json` and patch file).
+    /// Backend services that read the composed profile, such as the plugin
+    /// market and speech, must read this one, not a backend-local copy.
+    pub profile_dir: Option<std::path::PathBuf>,
     pub tools: Arc<ToolRegistry>,
     pub agents: LiveAgentRegistry,
     pub commands: Arc<CommandRuntime>,
     pub approval: Option<Arc<ApprovalService>>,
     pub event_broker: Option<RemoteEventBroker>,
     pub provider_settings: Option<dsh_api_settings_controller::units::u006b::SettingsFormsAdapter>,
+    /// The booted profile's `$DSH_HOME/.credentials.yaml` store.
+    pub credentials:
+        Option<Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>>,
+    /// JavaScript compatibility bridge of the booted profile, when it has one.
+    pub web_bridge: Option<Arc<dsh_cordis::js_bridge::JsCompatFacade>>,
+    /// Cordis event plane the profile's api-remotes source forwards onto `$events`.
+    pub event_plane: Option<Arc<dsh_cordis::EventPlane>>,
+    /// Late lookups into the booted profile's services (background jobs).
+    pub services: Option<dsh_cordis::WeakServices>,
 }
 
 /// Compose the native browser/desktop command plane and register its unary
 /// Remote endpoints on the desktop Host router. The returned gateway is also
 /// installed as the `/api/remote.mux` stream owner.
+#[allow(clippy::too_many_arguments)]
 pub async fn install_desktop_remote(
     router: &mut RpcRouter,
     state_root: &Path,
@@ -852,24 +1026,195 @@ pub async fn install_desktop_remote(
     plugin_manager: Option<Arc<PluginManager>>,
     profile: Option<DesktopProfileRuntime>,
 ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+    install_desktop_remote_with(
+        router,
+        state_root,
+        llm_runtime,
+        default_model,
+        agent_presets,
+        permission_presets,
+        plugin_manager,
+        profile,
+        DesktopEarlyState::default(),
+    )
+    .await
+}
+
+/// The endpoints and streams a staged desktop Host serves before its profile
+/// has booted: `session/list` from the verified list index once the booted
+/// composition's fingerprint is known, and `workspace/follow` from the stores
+/// the backend later owns.
+pub fn install_desktop_early_remote(
+    router: RpcRouter,
+    state_root: &Path,
+    stores: Arc<dsh_app_web::backend::BackendStores>,
+    composition: tokio::sync::watch::Receiver<Option<Option<String>>>,
+    agent_presets: tokio::sync::watch::Receiver<Option<Value>>,
+) -> anyhow::Result<RpcRouter> {
+    let surface = Arc::new(dsh_app_web::backend::EarlySurface::new(state_root, stores));
+    let mut router = router.with_early_streams(
+        surface.workspace_gateway(),
+        vec!["workspace/follow".to_owned()],
+    );
+    router
+        .register_early(
+            "agentPresets/list",
+            Arc::new(EarlyAgentPresetList {
+                roster: agent_presets,
+            }),
+        )
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
+    router
+        .register_early(
+            "session/events",
+            Arc::new(EarlySessionEvents {
+                surface: surface.clone(),
+            }),
+        )
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
+    router
+        .register_early(
+            "session/list",
+            Arc::new(EarlySessionList {
+                surface,
+                composition,
+            }),
+        )
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
+    Ok(router)
+}
+
+/// `agentPresets/list` before the backend opens. The roster is derived from
+/// the composed declarations; activation later replaces it with mount health.
+struct EarlyAgentPresetList {
+    roster: tokio::sync::watch::Receiver<Option<Value>>,
+}
+
+#[async_trait]
+impl dsh_host::rpc::EarlyEndpoint for EarlyAgentPresetList {
+    async fn try_call(&self, payload: &Option<Value>) -> Option<RemoteResult> {
+        if payload.as_ref() != Some(&json!({ "args": {} })) {
+            return None;
+        }
+        let mut roster = self.roster.clone();
+        let value = roster.wait_for(Option::is_some).await.ok()?.clone()?;
+        Some(Ok(Some(value)))
+    }
+}
+
+/// `session/list` before the backend opens. It answers only the argument-free
+/// request (`{"args": {}}`) and only while every row is served by the verified index under the
+/// record of the composition being booted; otherwise the backend answers.
+struct EarlySessionList {
+    surface: Arc<dsh_app_web::backend::EarlySurface>,
+    composition: tokio::sync::watch::Receiver<Option<Option<String>>>,
+}
+
+#[async_trait]
+impl dsh_host::rpc::EarlyEndpoint for EarlySessionList {
+    async fn try_call(&self, payload: &Option<Value>) -> Option<RemoteResult> {
+        if payload.as_ref() != Some(&json!({ "args": {} })) {
+            return None;
+        }
+        let mut composition = self.composition.clone();
+        // A boot that fails before composing drops the sender; the request
+        // then defers to the (abandoned) full surface.
+        let fingerprint = composition
+            .wait_for(Option::is_some)
+            .await
+            .ok()?
+            .clone()
+            .flatten()?;
+        let value = self.surface.session_list(&fingerprint).await?;
+        Some(Ok(Some(value)))
+    }
+}
+
+/// `session/events` before the backend opens: the newest history page of a
+/// top-level Session from its stored log, so a client can show the
+/// transcript while its `session/follow` waits for the backend. Other
+/// requests defer to the backend.
+struct EarlySessionEvents {
+    surface: Arc<dsh_app_web::backend::EarlySurface>,
+}
+
+#[async_trait]
+impl dsh_host::rpc::EarlyEndpoint for EarlySessionEvents {
+    async fn try_call(&self, payload: &Option<Value>) -> Option<RemoteResult> {
+        let args = payload.as_ref()?.get("args")?.as_object()?;
+        if args.len() != 1 {
+            return None;
+        }
+        let value = self.surface.session_events(args.get("request")?).await?;
+        Some(Ok(Some(value)))
+    }
+}
+
+/// State a staged desktop Host shares with its full Remote surface.
+#[derive(Default)]
+pub struct DesktopEarlyState {
+    /// Stores the Host opened before its profile booted.
+    pub stores: Option<Arc<dsh_app_web::backend::BackendStores>>,
+    /// Fingerprint of the booted composition, under which the backend
+    /// records the inputs its list rows are keyed on.
+    pub composition_fingerprint: Option<String>,
+    /// Receives the opened backend, which the Host keeps to refresh the
+    /// Session-list index at shutdown.
+    pub backend: Option<Arc<std::sync::OnceLock<Arc<dsh_app_web::backend::BrowserBackend>>>>,
+    /// Late-bound facade published before worker activation; the opened
+    /// backend is installed into it as soon as it exists.
+    pub session_controller: Option<
+        Arc<
+            dsh_boot_app_boot::units::u093a::session_controller_bridge::SessionControllerBridgeService,
+        >,
+    >,
+}
+
+/// [`install_desktop_remote`] over stores and a composition fingerprint the
+/// Host prepared before its profile booted.
+#[allow(clippy::too_many_arguments)]
+pub async fn install_desktop_remote_with(
+    router: &mut RpcRouter,
+    state_root: &Path,
+    llm_runtime: Option<Arc<LlmRuntime>>,
+    default_model: Option<Arc<AgentDefaultModelConfig>>,
+    agent_presets: Option<Arc<AgentPresetRegistry>>,
+    permission_presets: Option<PermissionPresetComposition>,
+    plugin_manager: Option<Arc<PluginManager>>,
+    profile: Option<DesktopProfileRuntime>,
+    early: DesktopEarlyState,
+) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+    let session_controller = early.session_controller.clone();
     let profile_tooling = profile
         .as_ref()
-        .map(|profile| {
-            let presets = agent_presets.clone().ok_or_else(|| {
-                anyhow::anyhow!("booted desktop profile does not provide agentPresets")
-            })?;
-            Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling {
-                tools: profile.tools.clone(),
-                presets,
-                agents: profile.agents.clone(),
-            })
-        })
-        .transpose()?;
+        .map(|profile| dsh_app_web::backend::ProfileTooling {
+            tools: profile.tools.clone(),
+            presets: agent_presets.clone(),
+            agents: profile.agents.clone(),
+        });
+    let harness_home = crate::runtime_boot::harness_home(None).ok();
+    // Uploads go where the profile's model routes read them. The default home
+    // belongs to every Harness on this account, and this store is swept, so
+    // only a home given to this Host is shared.
+    let attachment_home = std::env::var_os("DSH_HOME")
+        .filter(|home| profile.is_some() && !home.is_empty())
+        .and(harness_home.clone());
     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
         state_root,
         dsh_app_web::backend::BrowserBackendOptions {
             compose_plugin_manager: false,
+            plugin_profile_dir: profile
+                .as_ref()
+                .and_then(|profile| profile.profile_dir.clone()),
             profile_tooling,
+            profile_services: profile.as_ref().and_then(|profile| profile.services.clone()),
+            schedule_row: profile
+                .as_ref()
+                .filter(|profile| profile.web_bridge.is_some())
+                .and_then(|profile| profile.services.as_ref())
+                .and_then(dsh_app_web::schedule::ScheduleRow::of_profile),
+            harness_session_root: harness_home.map(|home| home.join("sessions")),
+            attachment_home,
             profile_llm: llm_runtime,
             profile_default_model: default_model,
             command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
@@ -885,11 +1230,20 @@ pub async fn install_desktop_remote(
                             >,
                     )
                 }),
+            profile_credentials: profile
+                .as_ref()
+                .and_then(|profile| profile.credentials.clone()),
+            stores: early.stores,
             ..dsh_app_web::backend::BrowserBackendOptions::default()
         },
     )
     .await
     .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+    if let Some(service) = session_controller {
+        if !service.install_backend(backend.clone().session_controller_backend()) {
+            tracing::warn!("sessionController backend was already installed");
+        }
+    }
     if let Some(manager) = plugin_manager {
         backend.install_plugin_manager(manager);
     }
@@ -898,7 +1252,19 @@ pub async fn install_desktop_remote(
         .and_then(|profile| profile.event_broker.clone())
         .unwrap_or_default();
     backend.install_settings_event_broker(events.clone());
-    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend(backend.clone());
+    if let Some(plane) = profile
+        .as_ref()
+        .and_then(|profile| profile.event_plane.clone())
+    {
+        backend.install_host_event_bus(Arc::new(
+            dsh_app_web::backend::WebHostEventBus::forwarding_to_event_plane(plane),
+        ));
+    }
+    let web_bridge = profile
+        .as_ref()
+        .and_then(|profile| profile.web_bridge.clone());
+    let dispatcher =
+        dsh_app_web::backend::compose_desktop_dispatcher_with_backend(backend.clone(), web_bridge);
     let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
 
@@ -918,6 +1284,7 @@ pub async fn install_desktop_remote(
     }
     if let Some(composition) = permission_presets {
         let service = permission_service(composition.clone(), &backend)?;
+        crate::runtime_boot::set_desktop_permission_presets(&service);
         let approval = match profile {
             Some(profile) => profile.approval.ok_or_else(|| {
                 anyhow::anyhow!("booted desktop permission presets require the approval service")
@@ -971,6 +1338,13 @@ pub async fn install_desktop_remote(
         });
         register(router, &endpoint, target)?;
     }
+    if let Some(fingerprint) = &early.composition_fingerprint {
+        backend.record_list_profile(fingerprint);
+    }
+    if let Some(slot) = &early.backend {
+        // One install per Host: the slot is empty here.
+        let _ = slot.set(backend.clone());
+    }
 
     Ok(gateway)
 }
@@ -985,6 +1359,8 @@ mod tests {
     use dsh_host::rpc::{Admission, Rejection};
     use dsh_prelude::serde_json::{from_slice, json};
     use tower::Service;
+
+    mod plugin_remotes;
 
     struct Admit;
 
@@ -1063,6 +1439,174 @@ mod tests {
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         from_slice(&to_bytes(response.into_body(), 64 * 1024).await.unwrap()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn early_desktop_activate_opens_the_activation_gate_before_install() {
+        let (activation, gate) = tokio::sync::watch::channel(false);
+        let mut early = RpcRouter::new(Arc::new(Admit));
+        install_desktop_activation_remote(&mut early, activation).unwrap();
+        let (state, _installer) = HostState::staged(early);
+        let state = Arc::new(state);
+        let response = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            unary(state, "desktop/activate", json!({})),
+        )
+        .await
+        .expect("the activation signal answers without the full surface");
+        assert_eq!(response["result"], json!({"ok": true}));
+        assert!(*gate.borrow());
+    }
+
+    #[tokio::test]
+    async fn early_session_list_answers_the_client_request_before_install() {
+        let root = tempfile::tempdir().unwrap();
+        let stores = dsh_app_web::backend::BackendStores::open(root.path())
+            .await
+            .expect("stores open");
+        // A full boot of composition "booted" records its list inputs.
+        let mut full = RpcRouter::new(Arc::new(Admit));
+        install_desktop_remote_with(
+            &mut full,
+            root.path(),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            DesktopEarlyState {
+                stores: Some(stores.clone()),
+                composition_fingerprint: Some("booted".into()),
+                backend: None,
+                session_controller: None,
+            },
+        )
+        .await
+        .expect("desktop remote composition installs");
+        let (composed, composition) = tokio::sync::watch::channel(None);
+        let (preset_roster_writer, preset_roster) = tokio::sync::watch::channel(None);
+        let early = install_desktop_early_remote(
+            RpcRouter::new(Arc::new(Admit)),
+            root.path(),
+            stores,
+            composition,
+            preset_roster,
+        )
+        .expect("early surface installs");
+        let (state, installer) = HostState::staged(early);
+        let state = Arc::new(state);
+        composed.send_replace(Some(Some("booted".into())));
+        preset_roster_writer.send_replace(Some(json!({"presets": []})));
+        let presets = unary(state.clone(), "agentPresets/list", json!({})).await;
+        assert_eq!(
+            presets["result"],
+            json!({"ok": true, "value": {"presets": []}})
+        );
+        let listed = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            unary(state.clone(), "session/list", json!({})),
+        )
+        .await
+        .expect("the early surface answers without the full surface");
+        assert_eq!(
+            listed["result"],
+            json!({"ok": true, "value": {"items": []}})
+        );
+        // A composition without a record defers to the installed surface.
+        composed.send_replace(Some(Some("changed".into())));
+        let deferred = tokio::spawn(unary(state.clone(), "session/list", json!({})));
+        tokio::task::yield_now().await;
+        assert!(!deferred.is_finished());
+        installer.install(full, None);
+        assert_eq!(
+            deferred.await.unwrap()["result"],
+            json!({"ok": true, "value": {"items": []}})
+        );
+    }
+
+    #[tokio::test]
+    async fn early_session_events_answer_the_newest_page_as_the_backend_does() {
+        let root = tempfile::tempdir().unwrap();
+        let stores = dsh_app_web::backend::BackendStores::open(root.path())
+            .await
+            .expect("stores open");
+        let mut full = RpcRouter::new(Arc::new(Admit));
+        install_desktop_remote_with(
+            &mut full,
+            root.path(),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            DesktopEarlyState {
+                stores: Some(stores.clone()),
+                ..DesktopEarlyState::default()
+            },
+        )
+        .await
+        .expect("desktop remote composition installs");
+        let full = Arc::new(HostState::new(full));
+        let created = unary(
+            full.clone(),
+            "session/create",
+            json!({"request":{"cwd":root.path()}}),
+        )
+        .await;
+        let id = created["result"]["value"]["sessionId"]
+            .as_str()
+            .unwrap_or_else(|| panic!("session/create failed: {created}"))
+            .to_owned();
+        for title in ["First", "Second"] {
+            let renamed = unary(
+                full.clone(),
+                "session/rename",
+                json!({"request":{"sessionId":id,"title":title}}),
+            )
+            .await;
+            assert_eq!(renamed["result"]["ok"], json!(true), "{renamed}");
+        }
+        let newest =
+            json!({"request":{"address":{"kind":"session","sessionId":id},"maxMessages":8}});
+        let expected = unary(full.clone(), "session/events", newest.clone()).await;
+        assert!(
+            expected["result"]["value"]["records"]
+                .as_array()
+                .is_some_and(|records| !records.is_empty()),
+            "{expected}"
+        );
+
+        let (_composed, composition) = tokio::sync::watch::channel(None);
+        let (_preset_roster_writer, preset_roster) = tokio::sync::watch::channel(None);
+        let early = install_desktop_early_remote(
+            RpcRouter::new(Arc::new(Admit)),
+            root.path(),
+            stores,
+            composition,
+            preset_roster,
+        )
+        .expect("early surface installs");
+        let (state, _installer) = HostState::staged(early);
+        let state = Arc::new(state);
+        let answered = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            unary(state.clone(), "session/events", newest),
+        )
+        .await
+        .expect("the early surface answers without the full surface");
+        assert_eq!(answered["result"], expected["result"]);
+        // An older page and an unknown Session wait for the backend.
+        for request in [
+            json!({"request":{"address":{"kind":"session","sessionId":id},"beforeSeq":1}}),
+            json!({"request":{"address":{"kind":"session","sessionId":"missing"}}}),
+        ] {
+            let deferred = tokio::spawn(unary(state.clone(), "session/events", request));
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            assert!(!deferred.is_finished());
+            deferred.abort();
+        }
     }
 
     #[tokio::test]
@@ -1212,7 +1756,7 @@ mod tests {
         let plane_provider = EventPlaneProvider::new(plane);
         let remotes =
             dsh_api_remotes::units::u010b::host::ApiRemotesPlugin::new(profile_gateway.clone());
-        let boot = activate_with(
+        let mut boot = activate_with(
             rows.clone(),
             &registry,
             bridge.clone(),
@@ -1230,7 +1774,7 @@ mod tests {
             home: root.path().into(),
             overlays: Vec::new(),
         }
-        .forms(&boot.runtime, &JsCompatFacade::new(bridge), &scope)
+        .forms(&mut boot.runtime, &JsCompatFacade::new(bridge), &scope, &boot.activations)
         .await
         .unwrap();
         let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
@@ -1406,7 +1950,7 @@ mod tests {
             "oracle empty path addresses the section root: {root_set}"
         );
         assert_eq!(
-            root_set["result"]["value"]["value"],
+            root_set["result"]["value"]["user"],
             json!({"performanceUsage":"compact"})
         );
 
@@ -1730,6 +2274,22 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_starting_plugin_reads_the_saved_default_preset() {
+        let presets = PermissionPresetComposition {
+            config: json!({ "defaultPreset": "workspace-write" }),
+            shell_sandbox_mode: Some("workspace-write".into()),
+            approval_default_policy: Some("ask".into()),
+        };
+        let default = |saved: Option<&Value>| {
+            let service = starting_permission_service(presets.clone(), saved).unwrap();
+            serde_json::to_value(service.catalog().unwrap()).unwrap()["defaultPreset"].clone()
+        };
+        assert_eq!(default(None), "workspace-write");
+        let saved = json!({ "permission": { "revision": 1, "value": { "defaultPreset": "danger-full-access" } } });
+        assert_eq!(default(Some(&saved)), "danger-full-access");
+    }
+
     #[tokio::test]
     async fn desktop_remote_serves_agent_and_permission_preset_catalogs() {
         let root = tempfile::tempdir().unwrap();
@@ -2046,6 +2606,88 @@ mod tests {
         boot.runtime.shutdown().await;
     }
 
+    struct CaptureContext(Arc<std::sync::Mutex<Option<dsh_cordis::Context>>>);
+
+    #[async_trait]
+    impl dsh_cordis::Plugin for CaptureContext {
+        fn name(&self) -> &'static str {
+            "capture-context"
+        }
+
+        async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+            *self.0.lock().unwrap() = Some(ctx.clone());
+            Ok(())
+        }
+    }
+
+    struct EmptyPresetMounter;
+
+    struct EmptyPreset;
+
+    #[async_trait]
+    impl dsh_preset_agent_preset_registry::units::u103b::PresetMounter for EmptyPresetMounter {
+        async fn mount(
+            &self,
+            _ctx: &dsh_cordis::Context,
+            _definition: &dsh_preset_agent_preset_registry::units::u103b::Definition,
+        ) -> dsh_prelude::anyhow::Result<
+            Arc<dyn dsh_preset_agent_preset_registry::units::u103b::MountedPreset>,
+        > {
+            Ok(Arc::new(EmptyPreset))
+        }
+    }
+
+    #[async_trait]
+    impl dsh_preset_agent_preset_registry::units::u103b::MountedPreset for EmptyPreset {
+        async fn diagnostic(&self) -> Option<String> {
+            None
+        }
+
+        fn bind(&self, _agent: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+            Ok(())
+        }
+
+        async fn dispose(&self) {}
+    }
+
+    #[tokio::test]
+    async fn a_profile_without_presets_still_opens_chats() {
+        let root = tempfile::tempdir().unwrap();
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        // A plugin's patch can disable `agent-preset-registry`.
+        let gateway = install_desktop_remote(
+            &mut router,
+            root.path(),
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some(DesktopProfileRuntime {
+                profile_dir: None,
+                tools: Arc::new(ToolRegistry::new()),
+                agents: LiveAgentRegistry::default(),
+                commands: Arc::new(CommandRuntime::new()),
+                approval: None,
+                event_broker: None,
+                provider_settings: None,
+                credentials: None,
+                web_bridge: None,
+                event_plane: None,
+                services: None,
+            }),
+        )
+        .await
+        .expect("desktop remote composition installs without a preset registry");
+        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+        let created = unary(state, "session/create", json!({"request": {}})).await;
+        assert_eq!(created["result"]["ok"], true, "{created}");
+        assert!(
+            created["result"]["value"]["agentPreset"].is_null(),
+            "{created}"
+        );
+    }
+
     #[tokio::test]
     async fn desktop_mux_delivers_forwarded_user_questions() {
         use std::time::Duration;
@@ -2071,25 +2713,51 @@ mod tests {
             .mount(&ApiRemotesPlugin::new(profile_gateway.clone()))
             .await
             .unwrap();
+        let host = Arc::new(std::sync::Mutex::new(None));
+        runtime.mount(&CaptureContext(host.clone())).await.unwrap();
+        let host = host
+            .lock()
+            .unwrap()
+            .clone()
+            .expect("plugin context captured");
+        let presets = Arc::new(AgentPresetRegistry::new(
+            Arc::new(EmptyPresetMounter),
+            "standard".into(),
+            None,
+        ));
+        presets
+            .register(
+                &host,
+                dsh_preset_agent_preset_registry::units::u103b::Definition {
+                    id: "standard".into(),
+                    name: None,
+                    description: None,
+                    order: None,
+                    plugins: json!([]),
+                },
+            )
+            .await
+            .unwrap();
         let gateway = install_desktop_remote(
             &mut router,
             root.path(),
             None,
             None,
-            Some(Arc::new(AgentPresetRegistry::new(
-                Arc::new(UnusedPresetMounter),
-                "standard".into(),
-                None,
-            ))),
+            Some(presets),
             None,
             None,
             Some(DesktopProfileRuntime {
+                profile_dir: None,
                 tools: Arc::new(ToolRegistry::new()),
                 agents: LiveAgentRegistry::default(),
                 commands: Arc::new(CommandRuntime::new()),
                 approval: None,
                 event_broker: Some(profile_gateway.remote_event_broker()),
                 provider_settings: None,
+                credentials: None,
+                web_bridge: None,
+                event_plane: Some(plane.clone()),
+                services: None,
             }),
         )
         .await
@@ -2199,7 +2867,7 @@ mod tests {
         assert!(!event_id.is_empty());
         let answer = json!({"answers": [{"selected": ["Alpha"]}]});
         let result = unary(
-            state,
+            state.clone(),
             "$events/result",
             json!({
                 "clientId": ready["value"]["clientId"],
@@ -2216,6 +2884,29 @@ mod tests {
                 .unwrap(),
             Some(answer)
         );
+
+        let created = unary(
+            state.clone(),
+            "session/create",
+            json!({"request":{"cwd":root.path()}}),
+        )
+        .await;
+        let id = created["result"]["value"]["sessionId"]
+            .as_str()
+            .unwrap_or_else(|| panic!("session/create failed: {created}"))
+            .to_owned();
+        let added = tokio::time::timeout(deadline, async {
+            loop {
+                let frame = read_frame(&mut socket).await;
+                if frame["value"]["event"] == "api-session/added" {
+                    break frame;
+                }
+            }
+        })
+        .await
+        .expect("backend host events reach the desktop mux");
+        assert_eq!(added["value"]["type"], "emit", "{added}");
+        assert_eq!(added["value"]["args"][0]["sessionId"], id, "{added}");
         socket.close(None).await.unwrap();
         drop(socket);
         stop.send(()).unwrap();
@@ -2606,11 +3297,11 @@ mod tests {
                 .records
                 .lock()
                 .expect("records poisoned")
-                .keys()
+                .iter()
                 .map(
-                    |key| dsh_credentials_credentials::units::u007a::CredentialRecordEntry {
+                    |(key, record)| dsh_credentials_credentials::units::u007a::CredentialRecordEntry {
                         key: key.clone(),
-                        kind: "grant".into(),
+                        kind: record.kind().into(),
                     },
                 )
                 .collect())
@@ -2785,6 +3476,33 @@ mod tests {
                 .contains_key(&key),
             "flow commit reached the credential store"
         );
+
+        let entry = |listed: &Value| listed["result"]["value"]["entries"][0]["signedIn"].clone();
+        let listed = unary(state.clone(), "authorization/list", json!({})).await;
+        assert_eq!(entry(&listed), true, "{listed}");
+        let unknown = json!({ "key": "llm-pi-ai/unregistered" });
+        let refused = unary(state.clone(), "authorization/signOut", unknown).await;
+        assert_eq!(refused["result"]["ok"], false, "{refused}");
+        assert!(!credentials.records.lock().unwrap().is_empty());
+        for _ in 0..2 {
+            let payload = json!({ "key": key.as_str() });
+            let signed_out = unary(state.clone(), "authorization/signOut", payload).await;
+            assert_eq!(signed_out["result"]["ok"], true, "{signed_out}");
+            assert!(credentials.records.lock().unwrap().is_empty());
+        }
+        let listed = unary(state.clone(), "authorization/list", json!({})).await;
+        assert_eq!(entry(&listed), false, "{listed}");
+
+        let typed = dsh_credentials_credentials::units::u007a::CredentialRecord::ApiKey {
+            key: Some("typed-by-hand".into()),
+            env: None,
+        };
+        credentials.records.lock().unwrap().insert(key.clone(), typed);
+        let listed = unary(state.clone(), "authorization/list", json!({})).await;
+        assert_eq!(entry(&listed), false, "an API key is no sign-in: {listed}");
+        let payload = json!({ "key": key.as_str() });
+        unary(state.clone(), "authorization/signOut", payload).await;
+        assert!(credentials.records.lock().unwrap().contains_key(&key), "an API key stays");
     }
 
     /// Durable route-coverage guard for the missing-unary-route defect class

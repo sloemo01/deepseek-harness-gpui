@@ -55,8 +55,14 @@ fn from_token_record(
     }
 }
 
-struct CredentialAdapter {
+pub struct CredentialAdapter {
     provider: Arc<dyn CredentialProvider>,
+}
+
+impl CredentialAdapter {
+    pub fn new(provider: Arc<dyn CredentialProvider>) -> Self {
+        Self { provider }
+    }
 }
 
 #[async_trait]
@@ -266,9 +272,7 @@ impl Plugin for AuthenticationTokenPlugin {
         let secure = webserver
             .as_deref()
             .is_some_and(|server| server.protocol() == "https:");
-        let adapter = CredentialAdapter {
-            provider: credentials.0.clone(),
-        };
+        let adapter = CredentialAdapter::new(credentials.0.clone());
         let runtime =
             AuthenticationTokenRuntime::create(process_owner.as_ref(), &adapter, self.config)
                 .await

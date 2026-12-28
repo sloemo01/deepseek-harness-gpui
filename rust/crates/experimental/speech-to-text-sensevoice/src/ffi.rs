@@ -252,6 +252,7 @@ type SetRecognizerConfig = unsafe extern "C" fn(*const c_void, *const OfflineRec
 type CreateStream = unsafe extern "C" fn(*const c_void) -> *const c_void;
 type AcceptWaveform = unsafe extern "C" fn(*const c_void, c_int, *const c_float, c_int);
 type DecodeStream = unsafe extern "C" fn(*const c_void, *const c_void);
+type StreamSetOption = unsafe extern "C" fn(*const c_void, *const c_char, *const c_char);
 type StreamResultJson = unsafe extern "C" fn(*const c_void) -> *const c_char;
 type DestroyResultJson = unsafe extern "C" fn(*const c_char);
 type CreateVad = unsafe extern "C" fn(*const VadModelConfig, c_float) -> *const c_void;
@@ -274,6 +275,7 @@ pub struct SherpaApi {
     pub(crate) destroy_stream: DestroyHandle,
     pub(crate) accept_waveform: AcceptWaveform,
     pub(crate) decode_stream: DecodeStream,
+    pub(crate) stream_set_option: StreamSetOption,
     pub(crate) stream_result_json: StreamResultJson,
     pub(crate) destroy_result_json: DestroyResultJson,
     pub(crate) create_vad: CreateVad,
@@ -330,6 +332,7 @@ impl SherpaApi {
             destroy_stream: symbol!(sherpa, b"SherpaOnnxDestroyOfflineStream\0", DestroyHandle),
             accept_waveform: symbol!(sherpa, b"SherpaOnnxAcceptWaveformOffline\0", AcceptWaveform),
             decode_stream: symbol!(sherpa, b"SherpaOnnxDecodeOfflineStream\0", DecodeStream),
+            stream_set_option: symbol!(sherpa, b"SherpaOnnxOfflineStreamSetOption\0", StreamSetOption),
             stream_result_json: symbol!(sherpa, b"SherpaOnnxGetOfflineStreamResultAsJson\0", StreamResultJson),
             destroy_result_json: symbol!(sherpa, b"SherpaOnnxDestroyOfflineStreamResultJson\0", DestroyResultJson),
             create_vad: symbol!(sherpa, b"SherpaOnnxCreateVoiceActivityDetector\0", CreateVad),

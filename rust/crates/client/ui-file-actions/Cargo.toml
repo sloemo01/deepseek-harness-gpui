@@ -9,7 +9,7 @@ publish = false
 dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
 base64 = "0.22"
-image = "0.25"
+image = { version = "0.25", default-features = false, features = ["bmp", "dds", "exr", "ff", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "rayon", "tga", "tiff", "webp"] }
 reqwest = { workspace = true }
 thiserror = { workspace = true }
 url = "2"

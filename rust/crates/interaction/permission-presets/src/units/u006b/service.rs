@@ -289,6 +289,16 @@ pub struct PermissionPresetService {
 }
 
 impl PermissionPresetService {
+    /// Every input besides the projection state that [`Self::derive`] reads,
+    /// rendered for comparison: two services with equal strings derive equal
+    /// `permissions` views from equal states within one build.
+    pub fn derivation_inputs(&self) -> String {
+        format!(
+            "{:?}|{:?}|{:?}",
+            self.presets, self.shell_sandbox_mode, self.approval_default_policy
+        )
+    }
+
     /// Validate the composition and compute the immutable pieces of the service.
     ///
     /// `shell_sandbox_mode` of `None` means the mounted executor does not
@@ -435,14 +445,39 @@ impl PermissionPresetService {
         Ok(self.derive(&self.permission_state(session)?.knobs()))
     }
 
-    /// Resolve the preset for one folded knob state (the shared mathematics of
-    /// `current` and the projection unit).
-    pub fn derive(&self, state: &KnobState) -> String {
+    /// The preset of one live Session by id, or `None` when no live Session
+    /// has that id or its permission state cannot be read.
+    pub fn current_for(&self, session_id: &dsh_core::ids::SessionId) -> Option<String> {
+        let session = self.sessions.get(session_id)?;
+        self.current(session.as_ref()).ok()
+    }
+
+    /// Where a live Session may change files and whether it asks for more, also
+    /// where no preset stands for that, as in the subagents of a chat that asks.
+    /// `None` when no live Session has the id or its state cannot be read.
+    pub fn limits_for(
+        &self,
+        session_id: &dsh_core::ids::SessionId,
+    ) -> Option<(SandboxMode, ApprovalPolicy)> {
+        let session = self.sessions.get(session_id)?;
+        let state = self.permission_state(session.as_ref()).ok()?;
+        Some(self.limits(&state.knobs()))
+    }
+
+    /// The limits of one folded knob state, with the defaults for unset knobs.
+    fn limits(&self, state: &KnobState) -> (SandboxMode, ApprovalPolicy) {
         let sandbox = state.sandbox.unwrap_or(self.shell_sandbox_mode);
         let approval = state
             .approval
             .or(self.approval_default_policy)
             .unwrap_or(ApprovalPolicy::Ask);
+        (sandbox, approval)
+    }
+
+    /// Resolve the preset for one folded knob state (the shared mathematics of
+    /// `current` and the projection unit).
+    pub fn derive(&self, state: &KnobState) -> String {
+        let (sandbox, approval) = self.limits(state);
         let matches = |spec: &PresetSpec| spec.sandbox == sandbox && spec.approval == approval;
         if let Some(preset) = &state.preset {
             let spec = self.spec_of(preset);

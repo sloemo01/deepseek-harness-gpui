@@ -1059,7 +1059,20 @@ struct ShellCall {
     background: bool,
 }
 
-fn shell_call(name: &str, args: &Map<String, Value>) -> Option<ShellCall> {
+/// Whether a result comes from the one-shot Bash or PowerShell tool, the only shell
+/// tools that record `cwd`. Without it, a command alone may have run in a persistent
+/// shell, which has no exit status of its own.
+pub fn is_one_shot_shell_result(block: &ToolCallBlock) -> bool {
+    block
+        .result()
+        .is_some_and(|result| recorded_absolute_path(result.meta.as_ref(), "cwd").is_some())
+}
+
+fn shell_call(
+    block: &ToolCallBlock,
+    name: &str,
+    args: &Map<String, Value>,
+) -> Option<ShellCall> {
     if name != "bash" && name != "pwsh" {
         return None;
     }
@@ -1083,28 +1096,32 @@ fn shell_call(name: &str, args: &Map<String, Value>) -> Option<ShellCall> {
         None => false,
         Some(value) => value.as_bool()?,
     };
-    match args.get("description") {
-        None => Some(ShellCall {
-            command: command.to_string(),
-            description: None,
-            workdir: None,
-            persistent: true,
-            background: false,
-        }),
+    let description = match args.get("description") {
+        None => None,
         Some(description) => {
             let description = description.as_str()?;
             if description.trim().is_empty() {
                 return None;
             }
-            Some(ShellCall {
-                command: command.to_string(),
-                description: Some(description.to_string()),
-                workdir,
-                persistent: false,
-                background,
-            })
+            Some(description.to_string())
         }
+    };
+    if description.is_none() && !is_one_shot_shell_result(block) {
+        return Some(ShellCall {
+            command: command.to_string(),
+            description: None,
+            workdir: None,
+            persistent: true,
+            background: false,
+        });
     }
+    Some(ShellCall {
+        command: command.to_string(),
+        description,
+        workdir,
+        persistent: false,
+        background,
+    })
 }
 
 struct TerminalSendCall {
@@ -1141,7 +1158,7 @@ fn terminal_send_call(name: &str, args: &Map<String, Value>) -> Option<TerminalS
 /// Identify a background shell launch whose result acknowledges a job.
 pub fn is_background_shell_call(block: &ToolCallBlock) -> bool {
     parsed_tool_call(block)
-        .and_then(|(name, args)| shell_call(&name, &args))
+        .and_then(|(name, args)| shell_call(block, &name, &args))
         .is_some_and(|call| call.background)
 }
 
@@ -1151,25 +1168,41 @@ pub fn is_settled_persistent_shell_call(block: &ToolCallBlock) -> bool {
         return false;
     }
     parsed_tool_call(block)
-        .and_then(|(name, args)| shell_call(&name, &args))
+        .and_then(|(name, args)| shell_call(block, &name, &args))
         .is_some_and(|call| call.persistent)
 }
 
-/// Identify a settled foreground shell preview whose spill footer can hide the exit marker.
-pub fn is_spilled_shell_call(block: &ToolCallBlock) -> bool {
+/// Whether `text` ends with the marker of a foreground command that outlived its
+/// timeout and goes on as a background job. The Bash and PowerShell tools write it.
+fn ends_as_background_job(text: &str) -> bool {
+    text.rsplit('\n')
+        .next()
+        .and_then(|line| line.strip_prefix("[still running after "))
+        .and_then(|rest| rest.strip_suffix(']'))
+        .and_then(|rest| rest.split_once("ms; moved to background job "))
+        .is_some_and(|(time, job)| {
+            !time.is_empty() && !time.contains(';') && !job.is_empty() && !job.contains(']')
+        })
+}
+
+/// Identify a settled foreground shell result whose text cannot say how the command
+/// ended: a preview whose spill footer can hide the exit marker, or the output so far
+/// of a command that goes on as a background job.
+pub fn is_statusless_shell_call(block: &ToolCallBlock) -> bool {
     let Some(result) = block.result() else {
         return false;
     };
     let Some((name, args)) = parsed_tool_call(block) else {
         return false;
     };
-    let Some(call) = shell_call(&name, &args) else {
+    let Some(call) = shell_call(block, &name, &args) else {
         return false;
     };
     if call.background {
         return false;
     }
-    single_result_text(result).is_some_and(has_spill_notice)
+    single_result_text(result)
+        .is_some_and(|text| has_spill_notice(text) || ends_as_background_job(text))
 }
 
 fn parse_exit_status(text: &str) -> (String, Option<Option<i64>>, Option<String>) {
@@ -1209,7 +1242,7 @@ pub fn terminal_card_model(
         Shell(ShellCall),
         TerminalSend(TerminalSendCall),
     }
-    let call = shell_call(&name, &args)
+    let call = shell_call(block, &name, &args)
         .map(Call::Shell)
         .or_else(|| terminal_send_call(&name, &args).map(Call::TerminalSend))?;
     if matches!(&call, Call::TerminalSend(send) if send.background) {
@@ -1259,7 +1292,7 @@ pub fn terminal_card_model(
     }
     let result = block.result()?;
     let persistent = matches!(&call, Call::Shell(shell) if shell.persistent);
-    if result.is_error || persistent || is_spilled_shell_call(block) {
+    if result.is_error || persistent || is_statusless_shell_call(block) {
         return None;
     }
     if let Call::Shell(shell) = &call {
@@ -1294,4 +1327,92 @@ pub fn terminal_card_model(
             background: None,
         },
     })
+}
+
+#[cfg(test)]
+mod shell_description_tests {
+    use super::*;
+    use crate::units::u127a::{ToolArgs, ToolCallHead, ToolContentBlock, ToolResultNode};
+    use crate::units::u127d::terminal as chat;
+    use serde_json::json;
+
+    fn result(name: &str, args: &str, cwd: Option<&str>) -> ToolCallBlock {
+        ToolCallBlock::Result(ToolResultNode {
+            kind: "tool-result".into(),
+            seq: 10,
+            time: 2_000,
+            call_id: "c1".into(),
+            parent_call_id: None,
+            name: name.into(),
+            args: ToolArgs::from_text(args),
+            call: Some(ToolCallHead {
+                name: name.into(),
+                args_raw: args.into(),
+            }),
+            call_time: Some(1_000),
+            content: vec![ToolContentBlock::text("failed\n[exit code: 2]")],
+            is_error: false,
+            error: None,
+            meta: cwd.map(|cwd| json!({ "cwd": cwd })),
+            sub_calls: Vec::new(),
+        })
+    }
+
+    #[test]
+    fn a_command_without_a_description_keeps_its_exit_code() {
+        for name in ["bash", "pwsh"] {
+            let block = result(name, r#"{"command":"ls"}"#, Some("/work"));
+            let card = terminal_card_model(&block, None).expect("terminal card").card;
+            assert_eq!(card.exit_code, Some(Some(2)));
+            assert_eq!(card.cwd.as_deref(), Some("/work"));
+            assert!(!is_settled_persistent_shell_call(&block));
+            assert!(!chat::is_settled_persistent_shell_call(&block));
+        }
+    }
+
+    #[test]
+    fn a_command_moved_to_a_background_job_has_no_exit_status() {
+        let marker = "[still running after 120000ms; moved to background job bash-7]";
+        let says = |name: &str, args: &str, text: String| {
+            let ToolCallBlock::Result(mut node) = result(name, args, Some("/work")) else {
+                unreachable!()
+            };
+            node.content = vec![ToolContentBlock::text(&text)];
+            ToolCallBlock::Result(node)
+        };
+        for name in ["bash", "pwsh"] {
+            for args in [r#"{"command":"ls"}"#, r#"{"command":"ls","description":"List"}"#] {
+                for text in [marker.to_owned(), format!("partial\n{marker}")] {
+                    let block = says(name, args, text);
+                    assert!(is_statusless_shell_call(&block));
+                    assert!(terminal_card_model(&block, None).is_none());
+                }
+                let earlier = says(name, args, format!("{marker}\nordinary output"));
+                assert!(!is_statusless_shell_call(&earlier));
+                assert!(terminal_card_model(&earlier, None).is_some());
+            }
+        }
+    }
+
+    #[test]
+    fn a_command_that_may_be_persistent_stays_generic() {
+        let args = r#"{"command":"ls"}"#;
+        for block in [
+            result("bash", args, None),
+            result("bash", args, Some("relative")),
+            result("pwsh", args, None),
+        ] {
+            assert!(terminal_card_model(&block, None).is_none());
+            assert!(is_settled_persistent_shell_call(&block));
+            assert!(chat::is_settled_persistent_shell_call(&block));
+        }
+    }
+
+    #[test]
+    fn an_empty_description_is_not_a_shell_call() {
+        let block = result("bash", r#"{"command":"ls","description":" "}"#, Some("/work"));
+        assert!(terminal_card_model(&block, None).is_none());
+        assert!(!is_settled_persistent_shell_call(&block));
+        assert!(!chat::is_settled_persistent_shell_call(&block));
+    }
 }

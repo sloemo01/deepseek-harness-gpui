@@ -654,3 +654,24 @@ fn query_encoding_and_receipt_parsing_match_the_wire() {
         .contains("invalid image receipt")
     );
 }
+
+#[test]
+fn staged_images_serialize_as_prompt_admission_parts() {
+    let image = json!({
+        "attachmentId": "sha256:ab",
+        "mediaType": "image/png",
+        "bytes": 3,
+        "width": 1,
+        "height": 1,
+    });
+    let part = json!({ "type": "image", "attachment": image, "encodedBytes": 9 });
+    let staged: StagedAttachment = serde_json::from_value(part.clone()).unwrap();
+    assert!(matches!(
+        staged,
+        StagedAttachment::Image {
+            encoded_bytes: 9,
+            ..
+        }
+    ));
+    assert_eq!(serde_json::to_value(&staged).unwrap(), part);
+}

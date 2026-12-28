@@ -343,10 +343,12 @@ mod tests {
             remote: vec![ForgeBaseBranch {
                 r#ref: "refs/remotes/origin/main".into(),
                 name: "origin/main".into(),
+                worktree: None,
             }],
             local: vec![ForgeBaseBranch {
                 r#ref: "refs/heads/main".into(),
                 name: "main".into(),
+                worktree: None,
             }],
         };
         let groups = base_groups(Some(&value), "", |key| key.into());

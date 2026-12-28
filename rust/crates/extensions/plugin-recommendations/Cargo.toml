@@ -7,5 +7,7 @@ publish = false
 
 [dependencies]
 dsh-cordis = { path = "../../cordis" }
+dsh-interaction-action-cards = { path = "../../interaction/action-cards" }
 dsh-prelude = { path = "../../prelude" }
+dsh-skill-skill = { path = "../../skill/skill" }
 serde = { workspace = true }

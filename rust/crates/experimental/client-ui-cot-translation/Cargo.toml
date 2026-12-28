@@ -6,9 +6,12 @@ license = "MIT"
 publish = false
 
 [dependencies]
+dsh-api-gateway = { path = "../../api/gateway" }
+dsh-cordis = { path = "../../cordis" }
 dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
 dsh-experimental-translator = { path = "../translator" }
+dsh-settings-settings = { path = "../../settings/settings" }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

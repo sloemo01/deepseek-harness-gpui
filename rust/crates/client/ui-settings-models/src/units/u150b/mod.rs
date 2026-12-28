@@ -15,4 +15,5 @@ pub use logic::{
     AddMode, EditorTarget, ProviderIdentity, key_configured_of, needs_setup, provider_copy,
     provider_target_label, remove_provider_profile, target_of,
 };
+pub(crate) use section::delete_modal;
 pub use section::{EmptySlots, ModelsSection, ModelsSlotHost};

@@ -2,17 +2,15 @@
 
 use std::cell::{Cell, RefCell};
 use std::fmt::Write as _;
-use wasm_bindgen::{JsCast, JsValue, closure::Closure};
-
-/// Bytes in one wasm linear-memory page.
-const WASM_PAGE_BYTES: usize = 65_536;
 
 /// Current wasm linear-memory size in bytes.
 pub(crate) fn linear_memory_bytes() -> usize {
-    core::arch::wasm32::memory_size(0) * WASM_PAGE_BYTES
+    crate::platform::memory_bytes()
 }
 
 thread_local! {
+    #[cfg(target_arch = "wasm32")]
+    static TURN_RAIL: RefCell<String> = const { RefCell::new(String::new()) };
     static BACKEND_READY: Cell<bool> = const { Cell::new(false) };
     static PRESETS_LOADED: Cell<bool> = const { Cell::new(false) };
     pub(crate) static TEXT_PAGE: Cell<u32> = const { Cell::new(0) };
@@ -178,8 +176,11 @@ pub(crate) fn set_theme_preference(preference: dsh_ui_prelude::ThemePreference) 
     THEME_PREFERENCE.set(preference);
 }
 
-pub(crate) fn set_panel_data(rows: usize, preview_bytes: usize) {
+pub(crate) fn set_file_rows(rows: usize) {
     FILE_ROWS.set(rows);
+}
+
+pub(crate) fn set_panel_data(preview_bytes: usize) {
     PREVIEW_BYTES.set(preview_bytes);
 }
 
@@ -243,12 +244,10 @@ impl log::Log for ConsoleLogger {
         if !self.enabled(record.metadata()) {
             return;
         }
-        let message = JsValue::from_str(&format!("[{}] {}", record.target(), record.args()));
-        match record.level() {
-            log::Level::Error => web_sys::console::error_1(&message),
-            log::Level::Warn => web_sys::console::warn_1(&message),
-            _ => web_sys::console::log_1(&message),
-        }
+        crate::platform::console_log(
+            record.level(),
+            &format!("[{}] {}", record.target(), record.args()),
+        );
     }
 
     fn flush(&self) {}
@@ -257,6 +256,32 @@ impl log::Log for ConsoleLogger {
 static LOGGER: ConsoleLogger = ConsoleLogger;
 
 /// Routes `log` records to the browser console and panics to `console.error`.
+#[cfg(not(target_arch = "wasm32"))]
+struct StderrLogger;
+
+#[cfg(not(target_arch = "wasm32"))]
+impl log::Log for StderrLogger {
+    fn enabled(&self, metadata: &log::Metadata) -> bool {
+        metadata.level() <= log::Level::Info
+    }
+
+    fn log(&self, record: &log::Record) {
+        if self.enabled(record.metadata()) {
+            eprintln!("[{}] {}: {}", record.level(), record.target(), record.args());
+        }
+    }
+
+    fn flush(&self) {}
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn init_logging() {
+    if log::set_logger(&StderrLogger).is_ok() {
+        log::set_max_level(log::LevelFilter::Info);
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
 pub(crate) fn init_logging() {
     console_error_panic_hook::set_once();
     if log::set_logger(&LOGGER).is_ok() {
@@ -399,7 +424,7 @@ pub(crate) fn set_workspace_list_frame(id: &'static str, opacity: f32) {
 
 /// JSON report of linear memory and renderer counters, in bytes.
 pub(crate) fn report() -> String {
-    let stats = gpui::web::last_renderer_stats();
+    let stats = crate::platform::renderer_stats();
     let (dock_width, dock_sliding) = DOCK_SLIDE.get();
     let (sidebar_width, sidebar_wide, sidebar_opacity) = SIDEBAR_SLIDE.get();
     let mut json = String::with_capacity(512);
@@ -463,6 +488,13 @@ pub(crate) fn report() -> String {
     json.pop();
     write!(
         json,
+        ",\"pluginSurfaces\":{},\"pluginUnhosted\":{}",
+        crate::app::plugin_bridge::surfaces_report(),
+        crate::app::plugin_bridge::unhosted_report(),
+    )
+    .expect("writing to a String cannot fail");
+    write!(
+        json,
         ",\"compactionCenter\":{},\"triggerMenuBounds\":{}",
         serde_json::json!(center(COMPACTION_BOUNDS.get())),
         serde_json::json!(TRIGGER_MENU_BOUNDS.get()),
@@ -521,31 +553,52 @@ pub(crate) fn report() -> String {
     json
 }
 
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    static PROJECTION_REFRESHES: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn note_projection_refresh(result: Result<(), &str>) {
+    PROJECTION_REFRESHES.with_borrow_mut(|log| log.push(match result {
+        Ok(()) => "ok".to_owned(),
+        Err(error) => error.chars().take(300).collect(),
+    }));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn note_projection_refresh(_: Result<(), &str>) {}
+
+/// Publish the turn rail's state for `window.dshGpui.turnRail()`, its only reader.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn set_turn_rail(build: impl FnOnce() -> serde_json::Value) {
+    let mut state = build();
+    state["refreshes"] = PROJECTION_REFRESHES.with_borrow(|log| serde_json::json!(log));
+    TURN_RAIL.set(state.to_string());
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn set_turn_rail(_: impl FnOnce() -> serde_json::Value) {}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn install_global_hook(window: gpui::AsyncWindowContext) {
+    crate::inspection::install(window, report, || BACKEND_READY.get());
+}
+
+#[cfg(not(any(target_arch = "wasm32", target_os = "macos")))]
+pub(crate) fn install_global_hook(_: gpui::AsyncWindowContext) {}
+
 /// Installs `window.dshGpui.report()`, which smoke tests poll.
+#[cfg(target_arch = "wasm32")]
 pub(crate) fn install_global_hook(window_handle: gpui::AsyncWindowContext) {
-    let Some(window) = web_sys::window() else {
-        return;
-    };
-    let hook = js_sys::Object::new();
-    let report = Closure::<dyn Fn() -> String>::new(report);
-    js_sys::Reflect::set(&hook, &"report".into(), report.as_ref().unchecked_ref())
-        .expect("setting a property on a fresh object cannot fail");
-    let repaint = Closure::<dyn FnMut()>::new(move || {
-        let _ = window_handle.clone().update(|window, _| window.refresh());
-    });
-    js_sys::Reflect::set(&hook, &"repaint".into(), repaint.as_ref().unchecked_ref())
-        .expect("setting a property on a fresh object cannot fail");
-    let text_page = Closure::<dyn Fn(u32)>::new(|page| TEXT_PAGE.set(page));
-    js_sys::Reflect::set(
-        &hook,
-        &"setTextPage".into(),
-        text_page.as_ref().unchecked_ref(),
-    )
-    .expect("setting a property on a fresh object cannot fail");
-    // The diagnostics hooks live for the page.
-    report.forget();
-    repaint.forget();
-    text_page.forget();
-    js_sys::Reflect::set(&window, &"dshGpui".into(), &hook)
-        .expect("setting window.dshGpui cannot fail");
+    crate::platform::install_diagnostics_hook(
+        window_handle,
+        report,
+        |page| TEXT_PAGE.set(page),
+        || {
+            TURN_RAIL.with_borrow(|state| {
+                if state.is_empty() { "null".to_owned() } else { state.clone() }
+            })
+        },
+    );
 }

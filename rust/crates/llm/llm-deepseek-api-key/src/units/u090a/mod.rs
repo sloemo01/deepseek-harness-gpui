@@ -26,6 +26,8 @@ use dsh_llm_llm_deepseek::units::u087b::types::DeepSeekRequestAuth;
 use dsh_util_launch_environment::LaunchEnvironmentSnapshot;
 
 pub const PLUGIN_NAME: &str = "llm-deepseek-api-key";
+/// Id of the plugin's row, which names its settings.
+pub const SETTINGS_NAMESPACE: &str = "llm-deepseek";
 pub const PROVIDER: &str = "deepseek-official";
 pub const DISPLAY_NAME: &str = "DeepSeek API";
 pub const DEFAULT_CREDENTIAL_REFERENCE: &str = "DEEPSEEK_API_KEY";
@@ -123,6 +125,7 @@ pub struct DeepSeekApiKeyPlugin {
     environment: Option<LaunchEnvironmentSnapshot>,
     client_version: String,
     extensions: Option<Arc<deepseek::types::RequestExtensionsHub>>,
+    images: Option<deepseek::images::MountImages>,
 }
 
 impl DeepSeekApiKeyPlugin {
@@ -132,6 +135,13 @@ impl DeepSeekApiKeyPlugin {
     /// Share the request-extension hub every DeepSeek route adapter reads per request.
     pub fn with_extensions(mut self, hub: Arc<deepseek::types::RequestExtensionsHub>) -> Self {
         self.extensions = Some(hub);
+        self
+    }
+
+    /// Accept pictures, reading stored ones through `mount`. Without it a
+    /// request containing a picture fails as unsupported.
+    pub fn with_images(mut self, mount: deepseek::images::MountImages) -> Self {
+        self.images = Some(mount);
         self
     }
 
@@ -155,6 +165,7 @@ impl DeepSeekApiKeyPlugin {
             client_version: dsh_llm_llm::units::u085a::attribution::AttributionIdentity::default()
                 .version,
             extensions: None,
+            images: None,
         };
         // Fail loud at load, exactly as the oracle resolves one generation in `apply`.
         plugin.resolved()?;
@@ -615,7 +626,7 @@ impl DeepSeekApiKeyPlugin {
         let entry = canonical_types::LlmConfigurableProvider {
             provider: PROVIDER.into(),
             display_name: DISPLAY_NAME.into(),
-            settings_ns: PLUGIN_NAME.into(),
+            settings_ns: SETTINGS_NAMESPACE.into(),
             settings_path: vec![],
             declared: None,
             default_base_url: None,
@@ -638,7 +649,8 @@ impl DeepSeekApiKeyPlugin {
                 resolve_auth,
                 missing_credential: missing,
                 discover_models: discover,
-                prepare_extensions: self.extensions.as_ref().map(|hub| hub.prepare_fn()),
+                prepare_extensions: self.extensions.as_ref().map(|hub| hub.prepare_fn(ctx.weak_services())),
+                images: self.images.as_ref().map(|mount| mount(ctx)),
             },
         )
         .map_err(|error| anyhow::anyhow!(error.failure.message))?;
@@ -690,6 +702,7 @@ impl dsh_cordis::Plugin for DeepSeekApiKeyPlugin {
             environment: self.environment.clone(),
             client_version: self.client_version.clone(),
             extensions: self.extensions.clone(),
+            images: self.images.clone(),
         });
         let handles = this.apply(ctx)?;
         ctx.effect(move || async move {

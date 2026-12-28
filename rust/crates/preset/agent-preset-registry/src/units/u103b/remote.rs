@@ -38,7 +38,7 @@ impl LookupProvider for AgentPresetAgentLookup {
         "agents"
     }
     fn wire(&self) -> &str {
-        "agent"
+        "agentId"
     }
     fn wire_type_symbol(&self) -> Option<&str> {
         None
@@ -123,6 +123,40 @@ impl RemoteMethodHandler for ReadHandler {
     }
 }
 
+async fn live_agent(
+    agents: &dyn AgentPresetAgentResolver,
+    session_id: &str,
+) -> Result<Arc<dyn AgentPresetSelectionAgent>, RemoteFailure> {
+    agents.agent(session_id).await.ok_or_else(|| {
+        RemoteFailure::with_details(
+            "gateway/lookup-not-found",
+            "lookup provider \"agents\" did not resolve the requested identity",
+            json!({"field":"agent"}).as_object().cloned().unwrap_or_default(),
+        )
+    })
+}
+
+struct ComposedHandler {
+    registry: Arc<Registry>,
+    agents: Arc<dyn AgentPresetAgentResolver>,
+}
+
+#[async_trait]
+impl RemoteMethodHandler for ComposedHandler {
+    async fn invoke(
+        &self,
+        args: Vec<Value>,
+        _invocation: Arc<GatewayInvocation>,
+    ) -> Result<Value, RemoteFailure> {
+        let session_id = args.first().and_then(Value::as_str).ok_or_else(|| {
+            RemoteFailure::new("gateway/input-invalid", "agentPresets/composed requires an agent lookup identity")
+        })?;
+        let agent = live_agent(self.agents.as_ref(), session_id).await?;
+        Ok(self.registry.composed_preset_for_scope(agent.scope_key())
+            .map_or(Value::Null, Value::String))
+    }
+}
+
 struct SelectHandler {
     registry: Arc<Registry>,
     agents: Arc<dyn AgentPresetAgentResolver>,
@@ -147,26 +181,16 @@ impl RemoteMethodHandler for SelectHandler {
                 "agentPresets/select requires an agentPreset string",
             )
         })?;
-        let agent = self.agents.agent(session_id).await.ok_or_else(|| {
-            RemoteFailure::with_details(
-                "gateway/lookup-not-found",
-                "lookup provider \"agents\" did not resolve the requested identity",
-                json!({"field":"agent"})
-                    .as_object()
-                    .cloned()
-                    .unwrap_or_default(),
-            )
-        })?;
+        let agent = live_agent(self.agents.as_ref(), session_id).await?;
+        let target = agent.clone();
         let selected = self
             .registry
-            .select_external(
+            .select_with_facts(
                 &agent.session_id(),
                 agent.scope_key(),
-                agent.open_turn_start_seq(),
-                agent.last_turn(),
-                agent.recorded_agent_preset(),
+                || agent.selection_facts(),
                 requested,
-                |kind, data| async move { agent.append_event(kind, data).await },
+                |kind, data| async move { target.append_event(kind, data).await },
             )
             .await
             .map_err(remote_failure)?;
@@ -175,26 +199,19 @@ impl RemoteMethodHandler for SelectHandler {
 }
 
 /// Exact unary endpoint registrations owned by `AgentPresetRegistry`:
-/// `list`, `read`, and blank-session `select`.
+/// `list`, `read`, live `composed`, and `select`.
 pub fn registered_remote_methods(
     registry: Arc<Registry>,
     agents: Arc<dyn AgentPresetAgentResolver>,
 ) -> Vec<RegisteredRemoteMethod> {
-    let mut select = direct_descriptor(
-        "select",
-        vec![
-            InvocationParameterDescriptor {
-                name: "agent".to_owned(),
-                wire: "agent".to_owned(),
-                source: InvocationParameterSource::Lookup,
-                lookup: Some("agents".to_owned()),
-                codec: TypertCodec::SrcJson,
-                accepts_undefined: false,
-            },
-            json_parameter("agentPreset"),
-        ],
-    );
-    select.scope = None;
+    let agent = InvocationParameterDescriptor {
+        name: "agent".to_owned(),
+        wire: "agentId".to_owned(),
+        source: InvocationParameterSource::Lookup,
+        lookup: Some("agents".to_owned()),
+        codec: TypertCodec::SrcJson,
+        accepts_undefined: false,
+    };
     vec![
         RegisteredRemoteMethod {
             descriptor: direct_descriptor("list", Vec::new()),
@@ -207,7 +224,12 @@ pub fn registered_remote_methods(
             handler: Arc::new(ReadHandler(registry.clone())),
         },
         RegisteredRemoteMethod {
-            descriptor: select,
+            descriptor: direct_descriptor("composed", vec![agent.clone()]),
+            resources: Vec::new(),
+            handler: Arc::new(ComposedHandler { registry: registry.clone(), agents: agents.clone() }),
+        },
+        RegisteredRemoteMethod {
+            descriptor: direct_descriptor("select", vec![agent, json_parameter("agentPreset")]),
             resources: Vec::new(),
             handler: Arc::new(SelectHandler { registry, agents }),
         },

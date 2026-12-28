@@ -253,6 +253,7 @@ impl TranscriptViewRowView {
                 .flex_col()
                 .min_w(px(180.0))
                 .rounded(px(radius::MD))
+                .backdrop_filter(px(40.0), 1.5)
                 .bg(p.menu_surface_fill)
                 .shadow(cx.theme().elevation_soft(p.alias_border_l3))
                 .child(items)

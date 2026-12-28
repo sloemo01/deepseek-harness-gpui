@@ -54,6 +54,14 @@ pub enum ImportOutcomeReason {
     NoConversations,
     WorkspaceNotFound,
     Busy,
+    SignedOut,
+    NoChatAccount,
+    AccountRequestFailed,
+    ExportFailed,
+    ExportTimeout,
+    DownloadFailed,
+    StagingFailed,
+    RequestFailed,
     UploadFailed,
     Unknown,
 }
@@ -69,6 +77,14 @@ impl From<DeepseekChatImportFailureReason> for ImportOutcomeReason {
             DeepseekChatImportFailureReason::NoConversations => Self::NoConversations,
             DeepseekChatImportFailureReason::WorkspaceNotFound => Self::WorkspaceNotFound,
             DeepseekChatImportFailureReason::Busy => Self::Busy,
+            DeepseekChatImportFailureReason::SignedOut => Self::SignedOut,
+            DeepseekChatImportFailureReason::NoChatAccount => Self::NoChatAccount,
+            DeepseekChatImportFailureReason::AccountRequestFailed => Self::AccountRequestFailed,
+            DeepseekChatImportFailureReason::ExportFailed => Self::ExportFailed,
+            DeepseekChatImportFailureReason::ExportTimeout => Self::ExportTimeout,
+            DeepseekChatImportFailureReason::DownloadFailed => Self::DownloadFailed,
+            DeepseekChatImportFailureReason::StagingFailed => Self::StagingFailed,
+
         }
     }
 }
@@ -78,6 +94,7 @@ impl From<DeepseekChatImportFailureReason> for ImportOutcomeReason {
 pub enum DeepseekChatImportOutcome {
     Ok {
         result: DeepseekChatImportResult,
+        reused_export_at: Option<i64>,
     },
     Err {
         reason: ImportOutcomeReason,
@@ -101,8 +118,8 @@ pub fn outcome_from_upload_answer(answer: UploadAnswer) -> DeepseekChatImportOut
             message,
             limit: None,
         },
-        UploadAnswer::Response(DeepseekChatImportResponse::Ok { value }) => {
-            DeepseekChatImportOutcome::Ok { result: value }
+        UploadAnswer::Response(DeepseekChatImportResponse::Ok { value, reused_export_at }) => {
+            DeepseekChatImportOutcome::Ok { result: value, reused_export_at }
         }
         UploadAnswer::Response(DeepseekChatImportResponse::Err { error }) => {
             DeepseekChatImportOutcome::Err {
@@ -146,6 +163,7 @@ pub enum DialogState {
     },
     Done {
         result: DeepseekChatImportResult,
+        reused_export_at: Option<i64>,
         workspace: String,
     },
 }
@@ -234,7 +252,8 @@ impl ImportDialogModel {
             return;
         }
         self.state = match outcome {
-            DeepseekChatImportOutcome::Ok { result } => DialogState::Done {
+            DeepseekChatImportOutcome::Ok { result, reused_export_at } => DialogState::Done {
+                reused_export_at,
                 result,
                 workspace: workspace_title.to_owned(),
             },
@@ -288,6 +307,12 @@ pub fn running_text(progress: UploadProgress, copy: ImportCopy) -> String {
             let percent = (fraction * 100.0).floor().to_string();
             copy.t_with("dialog.uploading", &[("percent", &percent)])
         }
+        UploadProgress::Requesting => copy.t("dialog.requestingExport"),
+        UploadProgress::Waiting => copy.t("dialog.waitingExport"),
+        UploadProgress::Downloading { received, total } => match total {
+            Some(n) if n > 0 => copy.t_with("dialog.downloading", &[("percent", &(u128::from(received)*100/u128::from(n)).to_string())]),
+            _ => copy.t_with("dialog.downloadingSize", &[("size", &file_size_text(received))]),
+        },
         UploadProgress::Reading => copy.t("dialog.importing").to_owned(),
         UploadProgress::Importing { done, total } => copy.t_with(
             "dialog.importingCount",
@@ -317,11 +342,12 @@ pub fn progress_value(progress: UploadProgress) -> ProgressValue {
             value: fraction,
             max: 1.0,
         },
-        UploadProgress::Importing { done, total } => ProgressValue::Determinate {
+        UploadProgress::Downloading { received, total: Some(n) } if n > 0 => ProgressValue::Determinate { value: received as f64, max: n as f64 },
+        UploadProgress::Importing { done, total } if done > 0.0 && total > 0.0 => ProgressValue::Determinate {
             value: done,
             max: total,
         },
-        UploadProgress::Reading => ProgressValue::Indeterminate,
+        _ => ProgressValue::Indeterminate,
     }
 }
 
@@ -348,6 +374,14 @@ pub fn failure_text(outcome: &DeepseekChatImportOutcome, copy: ImportCopy) -> St
         ImportOutcomeReason::NoConversations => copy.t("error.no-conversations").to_owned(),
         ImportOutcomeReason::WorkspaceNotFound => copy.t("error.workspace-not-found").to_owned(),
         ImportOutcomeReason::Busy => copy.t("error.busy").to_owned(),
+        ImportOutcomeReason::SignedOut => copy.t("error.signed-out"),
+        ImportOutcomeReason::NoChatAccount => copy.t("error.no-chat-account"),
+        ImportOutcomeReason::AccountRequestFailed => copy.t("error.account-request-failed"),
+        ImportOutcomeReason::ExportFailed => copy.t("error.export-failed"),
+        ImportOutcomeReason::ExportTimeout => copy.t("error.export-timeout"),
+        ImportOutcomeReason::DownloadFailed => copy.t("error.download-failed"),
+        ImportOutcomeReason::StagingFailed => copy.t("error.staging-failed"),
+        ImportOutcomeReason::RequestFailed => copy.t_with("error.request-failed", &[("message", message)]),
         ImportOutcomeReason::UploadFailed => {
             copy.t_with("error.upload-failed", &[("message", message)])
         }
@@ -470,5 +504,28 @@ mod tests {
         model.pick_workspace("w");
         assert_eq!(model.state, DialogState::Editing { error: None });
         assert!(!model.picker_open);
+    }
+
+    #[test]
+    fn account_errors_use_the_locale_not_host_diagnostics() {
+        for reason in ["signed-out", "no-chat-account", "account-request-failed", "export-failed", "export-timeout", "download-failed", "staging-failed"] {
+            let response = super::super::wire::response_of(&serde_json::json!({"ok":false, "error":{"reason":reason, "message":"detail"}})).unwrap();
+            let outcome = outcome_from_upload_answer(UploadAnswer::Response(response));
+            for lang in ["zh", "en", "ja", "es", "fr", "de", "ru", "pt"] {
+                let copy = ImportCopy::new(lang);
+                assert_eq!(failure_text(&outcome, copy), copy.t(&format!("error.{reason}")));
+            }
+        }
+    }
+
+    #[test]
+    fn download_progress_without_total_uses_size() {
+        let copy = ImportCopy::new("en");
+        let step = UploadProgress::Downloading { received: 1024, total: None };
+        assert_eq!(progress_value(step), ProgressValue::Indeterminate);
+        assert!(running_text(step, copy).contains("1.0KB"));
+        let step = UploadProgress::Downloading { received: 1, total: Some(3) };
+        assert!(running_text(step, copy).contains("33%"));
+        assert_eq!(progress_value(UploadProgress::Importing { done: 0.0, total: 5.0 }), ProgressValue::Indeterminate);
     }
 }

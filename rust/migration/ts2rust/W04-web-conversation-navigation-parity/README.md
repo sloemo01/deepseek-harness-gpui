@@ -1,5 +1,7 @@
 # TypeScript-to-Rust migration bundle
 
+English | [中文](README.zh.md)
+
 Generated from `9` TypeScript source file(s).
 
 - `types.generated.rs`: mechanically translated interfaces/enums/type aliases; review variance, nullability, branded types, and exact serde representation before use.

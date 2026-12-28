@@ -1,10 +1,13 @@
 //! Cordis plugin for declarative agent preset definitions.
 
-use dsh_cordis::{Context, Plugin};
+use dsh_cordis::{
+    Context, Plugin,
+    js_bridge::{JS_BRIDGE_SERVICE_KEY, JsCompatFacade},
+};
 use dsh_prelude::{
     anyhow::{Result, anyhow, bail},
     async_trait,
-    serde_json::{self, Map, Value},
+    serde_json::{self, Map, Value, json},
 };
 use dsh_preset_agent_preset_registry::units::u103b::{Definition, Registry, SERVICE};
 use dsh_vendor_loader::units::u101b::NativeFactory;
@@ -161,12 +164,27 @@ impl NativeFactory for Factory {
     fn requires_settled_host(&self) -> bool {
         true
     }
+    /// A plugin may copy a preset while it starts. The original registers a
+    /// preset's document before it starts the preset's rows.
+    fn declare(&self, config: &Value, context: &Context) {
+        if let (Some(registry), Ok(definition)) = (context.get::<Registry>(SERVICE), parse_config(config.clone())) {
+            registry.declare(definition);
+        }
+    }
     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
         Ok(Arc::new(AgentPreset(parse_config(config)?)))
     }
 }
 
 pub struct AgentPreset(pub Definition);
+
+/// The definition as its row's config held it.
+fn definition_value(definition: &Definition) -> Value {
+    let Definition { id, name, description, order, plugins } = definition;
+    let mut value = json!({ "id": id, "name": name, "description": description, "order": order, "plugins": plugins });
+    value.as_object_mut().expect("preset object").retain(|_, field| !field.is_null());
+    value
+}
 
 #[async_trait]
 impl Plugin for AgentPreset {
@@ -178,7 +196,19 @@ impl Plugin for AgentPreset {
         let registry = ctx
             .get::<Registry>(SERVICE)
             .ok_or_else(|| anyhow!("agentPresets service is unavailable"))?;
-        registry.register(ctx, self.0.clone()).await
+        let rewritten = match ctx.get::<JsCompatFacade>(JS_BRIDGE_SERVICE_KEY) {
+            Some(plugins) => plugins.bridge().rewrite_preset(&definition_value(&self.0)).await.map_err(|error| anyhow!(error))?,
+            None => None,
+        };
+        let definition = match rewritten {
+            None => self.0.clone(),
+            Some(Value::Null) => {
+                registry.withdraw(&self.0.id);
+                return Ok(());
+            }
+            Some(definition) => parse_config(definition)?,
+        };
+        registry.register(ctx, definition).await
     }
 }
 
@@ -418,6 +448,38 @@ mod tests {
             Ok(())
         }
         async fn dispose(&self) {}
+    }
+
+    struct Declares;
+
+    #[async_trait]
+    impl Plugin for Declares {
+        fn name(&self) -> &'static str {
+            "declares"
+        }
+        async fn apply(&self, ctx: &Context) -> Result<()> {
+            Factory::default().declare(&valid_config(), ctx);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_declared_preset_can_be_read_before_it_is_registered() {
+        let runtime = dsh_prelude::tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        runtime.block_on(async {
+            let registry = Arc::new(Registry::new(Arc::new(ImmediateMounter), "standard".into(), None));
+            let mut runtime = dsh_cordis::Runtime::new();
+            runtime.mount(&RegistryPlugin(registry.clone())).await.unwrap();
+            assert!(registry.remote_read("standard").is_err());
+            runtime.mount(&Declares).await.unwrap();
+            assert_eq!(registry.remote_read("standard").unwrap().name.as_deref(), Some("Standard"));
+            assert!(registry.roster().await.is_empty());
+            assert!(registry.resolve(Some("standard")).await.is_err());
+            runtime.mount(&AgentPreset(parse_config(valid_config()).unwrap())).await.unwrap();
+            assert_eq!(registry.roster().await.len(), 1);
+            runtime.shutdown().await;
+            assert!(registry.remote_read("standard").is_err());
+        });
     }
 
     #[test]

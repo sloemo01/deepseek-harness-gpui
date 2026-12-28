@@ -12,14 +12,12 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::units::u085b::retry_policy::ResolvedRetryPolicy;
-use crate::units::u085b::types::{
-    GenerateOptions, LlmConfigurableProvider, LlmModelInfo, LlmProviderInfo, LlmResolvedModelInfo,
-    StreamChunk,
-};
+use crate::units::u085b::types::*;
 
 use super::error::LlmError;
 use super::runtime::{
-    AdapterRegistrationHandle, DirectoryRegistrationHandle, LlmAdapter, LlmRuntime, LlmStream,
+    AdapterRegistrationHandle, BoxFutureSend, DispatchFn, LlmAdapter, LlmRuntime, LlmStream,
+    PreparedAdapterCall,
 };
 
 struct AdapterEntry {
@@ -30,7 +28,6 @@ struct AdapterEntry {
 struct SharedMirrorState {
     runtime: LlmRuntime,
     adapters: Mutex<HashMap<String, AdapterEntry>>,
-    directory_handles: Mutex<Vec<DirectoryRegistrationHandle>>,
 }
 
 pub struct JsLlmRuntimeMirror {
@@ -43,7 +40,6 @@ impl JsLlmRuntimeMirror {
             shared: Arc::new(SharedMirrorState {
                 runtime,
                 adapters: Mutex::new(HashMap::new()),
-                directory_handles: Mutex::new(Vec::new()),
             }),
         }
     }
@@ -95,6 +91,13 @@ impl JsLlmTopologyHandler for SharedMirrorState {
         entry.handle.dispose();
         Ok(())
     }
+
+    fn worker_exited(&self) {
+        let ended = std::mem::take(&mut *self.adapters.lock().expect("js llm adapters poisoned"));
+        for entry in ended.into_values() {
+            entry.handle.dispose();
+        }
+    }
 }
 
 impl JsLlmMirror for JsLlmRuntimeMirror {
@@ -131,7 +134,7 @@ impl JsLlmMirror for JsLlmRuntimeMirror {
         &self,
         capture: &JsLlmDirectoryCapture,
         _bridge: Arc<dyn JsBridge>,
-    ) -> Result<(), String> {
+    ) -> Result<Box<dyn FnOnce() + Send>, String> {
         let mut entries = Vec::with_capacity(capture.entries.len());
         for value in &capture.entries {
             entries.push(
@@ -144,12 +147,7 @@ impl JsLlmMirror for JsLlmRuntimeMirror {
             .runtime
             .register_configurable_providers(&entries)
             .map_err(|err| err.to_string())?;
-        self.shared
-            .directory_handles
-            .lock()
-            .expect("js llm directory handles poisoned")
-            .push(handle);
-        Ok(())
+        Ok(Box::new(move || handle.dispose()))
     }
 }
 
@@ -187,7 +185,7 @@ async fn invoke_cancellable(
     };
     match outcome {
         Err(error) => Err(error),
-        Ok(Ok(value)) => Ok(value),
+        Ok(Ok(mut value)) => LlmError::from_worker(&mut value).map_or(Ok(value), Err),
         Ok(Err(err)) => Err(LlmError::new(err.to_string(), "TRANSPORT")),
     }
 }
@@ -196,6 +194,108 @@ impl JsRemoteLlmAdapter {
     async fn invoke(&self, operation: &str, payload: Value) -> Result<Value, LlmError> {
         invoke_cancellable(&self.bridge, &self.callback_id, operation, payload, None).await
     }
+}
+
+/// Answer for `provider` with the adapter a plugin set for it in the registry.
+pub fn replace_with_plugin_adapter(
+    runtime: &LlmRuntime,
+    provider: &str,
+    callback_id: &str,
+    bridge: Arc<dyn JsBridge>,
+) {
+    let adapter = PluginReplacement {
+        provider: provider.to_owned(),
+        own: runtime.with_own_adapters(),
+        plugin: Arc::new(JsRemoteLlmAdapter {
+            callback_id: callback_id.to_owned(),
+            provider_names: Mutex::default(),
+            retry_policies: Mutex::default(),
+            bridge,
+        }),
+    };
+    runtime.replace_adapter(provider, Some(Arc::new(adapter)));
+}
+
+/// A plugin's adapter around the one registered for a route. The plugin
+/// answers for the models; a stream it left as it was stays in this process.
+struct PluginReplacement {
+    provider: String,
+    own: LlmRuntime,
+    plugin: Arc<JsRemoteLlmAdapter>,
+}
+
+#[async_trait]
+impl LlmAdapter for PluginReplacement {
+    fn call_retry_policy(&self) -> Option<ResolvedRetryPolicy> {
+        self.own.adapter(&self.provider).ok()?.call_retry_policy()
+    }
+
+    fn image_request_pricing(&self, provider: &str, model: &str) -> Option<Arc<dyn LlmImageRequestPricing>> {
+        self.own.adapter(provider).ok()?.image_request_pricing(provider, model)
+    }
+
+    fn image_request_target(&self, provider: &str, model: &str, image: &ImageAttachmentRef) -> ImageRequestTarget {
+        match self.own.adapter(provider) {
+            Ok(own) => own.image_request_target(provider, model, image),
+            Err(_) => self.plugin.image_request_target(provider, model, image),
+        }
+    }
+
+    async fn list_models(&self, provider: &str) -> Result<Vec<LlmModelInfo>, LlmError> {
+        self.plugin.list_models(provider).await
+    }
+
+    fn configured_models(&self, provider: &str) -> Result<Vec<LlmModelInfo>, LlmError> {
+        self.own.adapter(provider)?.configured_models(provider)
+    }
+
+    async fn resolve_model(
+        &self,
+        provider: &str,
+        model: &str,
+        signal: Option<CancellationToken>,
+    ) -> Result<LlmResolvedModelInfo, LlmError> {
+        self.plugin.resolve_model(provider, model, signal).await
+    }
+
+    fn stream(&self, options: GenerateOptions) -> LlmStream {
+        self.plugin.stream(options)
+    }
+
+    fn prepare_call(
+        self: Arc<Self>,
+        provider: String,
+        model: String,
+        signal: Option<CancellationToken>,
+    ) -> BoxFutureSend<Result<PreparedAdapterCall, LlmError>> {
+        Box::pin(async move {
+            let answer = invoke_cancellable(
+                &self.plugin.bridge,
+                &self.plugin.callback_id,
+                "prepareCall",
+                json!({ "provider": provider, "model": model }),
+                signal.clone(),
+            )
+            .await?;
+            let resolved = resolved_model(&answer)?;
+            let dispatch: DispatchFn = if answer["own"] == true {
+                let plugin = self.plugin.clone();
+                Arc::new(move |options| plugin.stream(options))
+            } else {
+                self.own.adapter(&provider)?.prepare_call(provider, model, signal).await?.dispatch
+            };
+            Ok(PreparedAdapterCall { model: resolved, dispatch })
+        })
+    }
+}
+
+fn resolved_model(answer: &Value) -> Result<LlmResolvedModelInfo, LlmError> {
+    serde_json::from_value(answer.get("model").cloned().unwrap_or(Value::Null)).map_err(|err| {
+        LlmError::new(
+            format!("invalid remote llm resolveModel response: {err}"),
+            "MALFORMED_RESPONSE",
+        )
+    })
 }
 
 struct StreamCloseGuard {
@@ -272,12 +372,7 @@ impl LlmAdapter for JsRemoteLlmAdapter {
             signal,
         )
         .await?;
-        serde_json::from_value(value.get("model").cloned().unwrap_or(Value::Null)).map_err(|err| {
-            LlmError::new(
-                format!("invalid remote llm resolveModel response: {err}"),
-                "MALFORMED_RESPONSE",
-            )
-        })
+        resolved_model(&value)
     }
 
     fn stream(&self, options: GenerateOptions) -> LlmStream {
@@ -289,7 +384,10 @@ impl LlmAdapter for JsRemoteLlmAdapter {
                 &bridge,
                 &callback_id,
                 "streamStart",
-                json!({ "options": options }),
+                json!({
+                    "options": options,
+                    "scopeId": super::model_fetch::current_scope_id(),
+                }),
                 signal.clone(),
             )
             .await
@@ -375,6 +473,162 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn js_adapter_streams_inside_llm_stream_listeners() {
+        let dir = std::env::temp_dir().join(format!("dsh-js-llm-listener-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("plugin.mjs"),
+            r#"import { AsyncLocalStorage } from 'node:async_hooks'
+export const name = 'js-llm-listener'
+export const inject = ['llm']
+const als = new AsyncLocalStorage()
+export function apply(ctx) {
+  ctx.on('llm/stream', (options, next) => {
+    const inner = next()[Symbol.asyncIterator]()
+    return { [Symbol.asyncIterator]() { return {
+      next: () => als.run(options.sessionId, () => inner.next()),
+      return: (value) => inner.return?.(value) ?? { done: true, value },
+    } } }
+  })
+  ctx.llm.registerAdapter(['js-scoped'], {
+    providerInfo(provider) { return { id: provider, name: 'Scoped' } },
+    providerRetryPolicy() { return undefined },
+    async listModels(provider) { return [{ provider, id: 'm', name: 'M' }] },
+    async resolveModel(provider, model) {
+      return { provider, id: model, name: 'M', inputModalities: ['text'], context: { contextWindow: 128 } }
+    },
+    async *stream() {
+      yield { type: 'text-delta', index: 0, text: String(als.getStore()) }
+    },
+  })
+}
+"#,
+        )
+        .unwrap();
+        let mut cordis = Runtime::new();
+        cordis
+            .mount(&JsBridgeProvider::shared(Arc::new(NodeJsBridge::default())))
+            .await
+            .unwrap();
+        let llm = LlmRuntime::new();
+        cordis.mount(&MountLlm { runtime: llm.clone() }).await.unwrap();
+        cordis
+            .mount(&JsBridgePlugin::new(JsPluginSpec {
+                id: "js-llm-listener".into(),
+                specifier: "./plugin.mjs".into(),
+                base_url: Some(dir.to_string_lossy().into_owned()),
+                config: Value::Null,
+                inject: vec!["llm".into()],
+                disabled: None,
+                keep_failed: false,
+            }))
+            .await
+            .unwrap();
+        let mut stream = llm.stream(GenerateOptions {
+            provider: "js-scoped".into(),
+            model: "m".into(),
+            reasoning_effort: None,
+            messages: Vec::new(),
+            system: None,
+            tools: None,
+            tool_history: None,
+            temperature: None,
+            max_tokens: None,
+            stop: None,
+            signal: None,
+            session_id: Some("s-9".into()),
+            purpose: None,
+        });
+        match stream.next().await {
+            Some(Ok(StreamChunk::TextDelta { text, .. })) => assert_eq!(text, "s-9"),
+            other => panic!("unexpected chunk {other:?}"),
+        }
+        drop(stream);
+        cordis.shutdown().await;
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Gives the test a context to mount rows under, as the loader does.
+    struct TakeContext(std::sync::OnceLock<dsh_cordis::Context>);
+
+    #[async_trait]
+    impl Plugin for TakeContext {
+        fn name(&self) -> &'static str {
+            "take-context"
+        }
+
+        async fn apply(&self, ctx: &dsh_cordis::Context) -> anyhow::Result<()> {
+            let _ = self.0.set(ctx.clone());
+            Ok(())
+        }
+    }
+
+    /// What a plugin offered is free again once it is unloaded, and once the
+    /// worker it ran in has ended.
+    #[tokio::test]
+    async fn js_providers_leave_with_their_plugin_and_its_worker() {
+        let dir = std::env::temp_dir().join(format!("dsh-js-llm-leave-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("plugin.mjs"),
+            r#"export const name = 'js-llm-leave'
+export const inject = ['llm']
+export function apply(ctx, config) {
+  ctx.llm.registerConfigurableProviders([{ provider: 'js-own', displayName: 'Own', settingsNs: 'own', settingsPath: ['own'] }])
+  ctx.llm.registerAdapter(['js-own'], {
+    providerInfo(provider) { return { id: provider, name: 'Own' } },
+    providerRetryPolicy() { return undefined },
+    async listModels() { return [] },
+    async resolveModel(provider, model) { return { provider, id: model, name: 'M' } },
+    async *stream() {},
+  })
+  if (config?.crash) setTimeout(() => { throw new Error('test crash') }, 200)
+}
+"#,
+        )
+        .unwrap();
+        let mut cordis = Runtime::new();
+        cordis
+            .mount(&JsBridgeProvider::shared(Arc::new(NodeJsBridge::default())))
+            .await
+            .unwrap();
+        let llm = LlmRuntime::new();
+        cordis.mount(&MountLlm { runtime: llm.clone() }).await.unwrap();
+        let root = TakeContext(Default::default());
+        cordis.mount(&root).await.unwrap();
+        let context = root.0.into_inner().unwrap();
+        let offered = || (llm.list_providers().len(), llm.list_configurable_providers().len());
+        for crash in [false, true, false] {
+            let mut row = context.child_runtime();
+            row.mount(&JsBridgePlugin::new(JsPluginSpec {
+                id: "js-llm-leave".into(),
+                specifier: "./plugin.mjs".into(),
+                base_url: Some(dir.to_string_lossy().into_owned()),
+                config: serde_json::json!({ "crash": crash }),
+                inject: vec!["llm".into()],
+                disabled: None,
+                keep_failed: false,
+            }))
+            .await
+            .unwrap();
+            assert_eq!(offered(), (1, 1));
+            if crash {
+                for _ in 0..500 {
+                    if offered().0 == 0 {
+                        break;
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                }
+                assert_eq!(offered().0, 0, "the ended worker cannot remove its adapter");
+            }
+            row.shutdown().await;
+            assert_eq!(offered(), (0, 0));
+        }
+        cordis.shutdown().await;
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
     async fn js_adapter_mirrors_into_native_runtime_and_streams() {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -437,6 +691,7 @@ export function apply(ctx) {{
                 config: Value::Null,
                 inject: vec!["llm".into()],
                 disabled: None,
+                keep_failed: false,
             }))
             .await
             .unwrap();

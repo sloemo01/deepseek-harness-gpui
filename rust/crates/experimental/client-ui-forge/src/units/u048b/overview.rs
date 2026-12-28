@@ -583,6 +583,8 @@ mod tests {
             closing_issues_truncated: false,
             updated_at: "2024-01-01T00:00:00Z".into(),
             closed_at: None,
+            state_changes: Vec::new(),
+            auto_merge: None,
         }
     }
 

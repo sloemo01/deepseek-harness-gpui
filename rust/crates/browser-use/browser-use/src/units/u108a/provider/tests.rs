@@ -66,7 +66,8 @@ async fn validates_actions_and_results_without_changing_provider_cards_or_failur
         parameters: json!({"type":"object","required":["action"],"properties":{"action":{"enum":["ok","malformed","unavailable"]}}})
             .as_object()
             .expect("fixture parameters object")
-            .clone(),
+            .clone()
+            .into(),
     };
     let tool = DriverTool::new(schema, json!({"type":"array"}), Arc::new(Fixture)).unwrap();
     let call = json!({"action":"ok"});

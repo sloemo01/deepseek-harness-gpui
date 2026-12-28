@@ -300,13 +300,17 @@ pub enum TypertCodec {
     /// A unary method whose business result is JavaScript `undefined`. This
     /// variant is valid only in result position; the carrier omits `value`.
     Void,
+    /// A unary method whose business result is a JSON value or JavaScript
+    /// `undefined`, never `null`. Valid only in result position: the handler
+    /// answers `null` for `undefined`, and the carrier omits `value` for it.
+    ValueOrVoid,
 }
 
 impl TypertCodec {
     /// Decode one input using the codec contract.
     pub fn decode(&self, value: Value) -> Result<Value, String> {
         match self {
-            Self::SrcJson => Ok(value),
+            Self::SrcJson | Self::ValueOrVoid => Ok(value),
             Self::Strict(codec) => codec.parse(value),
             Self::Void => Err("void result codec cannot decode an input value".to_owned()),
         }
@@ -316,7 +320,7 @@ impl TypertCodec {
     /// fallback admits top-level undefined exactly as the wire protocol does.
     pub fn decode_uplink(&self, value: Option<Value>) -> Result<Option<Value>, String> {
         match self {
-            Self::SrcJson => Ok(value),
+            Self::SrcJson | Self::ValueOrVoid => Ok(value),
             Self::Strict(codec) => codec.parse_uplink(value),
             Self::Void => Err("void result codec cannot decode an uplink item".to_owned()),
         }
@@ -325,7 +329,7 @@ impl TypertCodec {
     /// Encode one output using the codec contract.
     pub fn encode(&self, value: Value) -> Result<Value, String> {
         match self {
-            Self::SrcJson => Ok(value),
+            Self::SrcJson | Self::ValueOrVoid => Ok(value),
             Self::Strict(codec) => codec.encode(value),
             Self::Void => Err("void result codec cannot encode a present JSON value".to_owned()),
         }
@@ -334,7 +338,7 @@ impl TypertCodec {
     /// Decode one carrier output using the codec contract.
     pub fn decode_output(&self, value: Value) -> Result<Value, String> {
         match self {
-            Self::SrcJson => Ok(value),
+            Self::SrcJson | Self::ValueOrVoid => Ok(value),
             Self::Strict(codec) => codec.decode_output(value),
             Self::Void => Err("void result codec cannot decode a present JSON value".to_owned()),
         }
@@ -343,7 +347,7 @@ impl TypertCodec {
     /// Strict generated type identity, when present.
     pub fn type_symbol(&self) -> Option<&str> {
         match self {
-            Self::SrcJson | Self::Void => None,
+            Self::SrcJson | Self::Void | Self::ValueOrVoid => None,
             Self::Strict(codec) => Some(codec.type_symbol()),
         }
     }
@@ -353,9 +357,14 @@ impl TypertCodec {
         matches!(self, Self::SrcJson)
     }
 
-    /// Whether this is a result-only `undefined` codec.
-    pub fn is_void_result(&self) -> bool {
-        matches!(self, Self::Void)
+    /// Whether a handler's `answer` stands for `undefined`, which the carrier
+    /// sends by leaving `value` out.
+    pub fn is_undefined(&self, answer: &Value) -> bool {
+        match self {
+            Self::Void => true,
+            Self::ValueOrVoid => answer.is_null(),
+            Self::SrcJson | Self::Strict(_) => false,
+        }
     }
 }
 

@@ -94,6 +94,9 @@ pub fn inspect_system_prompt(
             update: op == Some(SurfaceOp::Append)
                 && previous
                     .is_some_and(|state| state.nodes.iter().any(|item| !item.node.text.is_empty())),
+            rebuilt: false,
+            sections: None,
+            message: None,
         });
     }
     if let Some(node) = introduced.clone() {
@@ -123,6 +126,9 @@ pub fn inspect_system_prompt(
             step: surviving.map_or(0, |node| node.step),
             text,
             update: introduced.as_ref().is_some_and(|node| node.update),
+            rebuilt: false,
+            sections: None,
+            message: None,
         });
     }
     SystemPromptState {

@@ -10,12 +10,15 @@
 
 pub mod controller;
 pub mod frame;
+pub mod holes;
 pub mod locales;
+#[cfg(target_os = "macos")]
+mod missed;
 pub mod model;
 pub mod navigation;
 pub mod view;
 #[cfg(target_os = "macos")]
-mod webkit;
+pub mod webkit;
 
 pub use controller::{
     BrowserController, BrowserControllerState, BrowserControllers, BrowserState, SharedBrowserStore,

@@ -31,11 +31,12 @@ pub use executor::{
     TOOL_EXECUTOR_UNAVAILABLE, ToolExecutor, ToolExecutorUnavailableError, ToolModelInput,
     ToolPromptSection, ToolPromptSectionText,
 };
+pub(crate) use pipeline::fuse_tool_signals;
 pub use pipeline::{
     ApprovalRequest, ApprovalService, ExecuteListener, ExecuteOutput, Next, PostExecuteInput,
     PostExecuteListener, PostExecuteOutput, PreExecuteListener, PreExecuteOutput,
     ScheduledToolDispatch, ScheduledToolPreparation, ToolExecutionPipeline, ToolExecutionSource,
-    ToolGuard, ToolResultObserver, WaterfallListener, tool_aborted_before_dispatch_result,
+    PluginToolGuards, ToolGuard, ToolResultObserver, WaterfallListener, tool_aborted_before_dispatch_result,
     tool_aborted_result, tool_error_message, tool_error_result,
 };
 pub use presentation::{

@@ -65,7 +65,12 @@ impl versions::CopyContext for VersionCopy {
             "bundle-in-use" => "reasonBundleInUse",
             "stale-approval" => "reasonStaleApproval",
             "incompatible-version" => "reasonIncompatibleVersionUnnamed",
-            "unsupported-platform" => "reasonUnsupportedPlatform",
+            "unsupported-platform" => {
+                return crate::units::u153b::presentation::platform_text(
+                    &error.platforms,
+                    &|name, args| tr(self.locale, name, args),
+                );
+            }
             "unexpected-package" => "reasonUnexpectedPackage",
             "operation-error" => {
                 return error
@@ -220,6 +225,7 @@ fn change(change: &ChangeResult) -> versions::Change {
         },
         error: change.error.as_ref().map(|error| ManagementError {
             code: error.code.as_str().to_owned(),
+            platforms: error.platforms.clone(),
             fields: error
                 .diagnostic
                 .as_ref()

@@ -1,7 +1,27 @@
-//! Rust migration crate for `packages/experimental/computer-use-cua-driver-native`.
+//! Computer use through trycua's Cua Driver Rust SDK.
 //!
-//! Implementation ownership during the migration is split by generated unit
-//! directories. Integration passes are expected to replace this compatibility
-//! layout with idiomatic crate modules after the behavior is available.
+//! The SDK runs in a helper program of DSH's application bundle
+//! (`rust/computer-use`), because it needs a main thread of its own and its
+//! memory is given back when it is not used. This crate owns the connection
+//! ([`helper`]), the user's consent for each application ([`access`]), the
+//! tools offered to the model ([`catalog`], [`steps`], [`windows`]) and the
+//! provider that joins them ([`provider`]).
 
-pub mod units;
+pub mod access;
+pub mod catalog;
+mod gestures;
+pub mod helper;
+pub mod interrupt;
+mod looks;
+mod marks;
+mod observation;
+mod outcome;
+pub mod provider;
+mod retries;
+pub mod rollout;
+mod text_marks;
+pub use provider::{apps, live};
+pub mod grants;
+mod steps;
+pub mod timing;
+mod windows;

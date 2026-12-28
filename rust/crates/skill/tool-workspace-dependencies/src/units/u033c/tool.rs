@@ -106,12 +106,59 @@ pub fn parameters_schema() -> Value {
     json!({})
 }
 
+/// Output fields in the oracle's declaration order. `JSON.stringify` walks an
+/// object in insertion order, so the rendered text lists them in this order
+/// regardless of the map implementation this build links.
+pub const OUTPUT_FIELDS: [&str; 6] = [
+    "python",
+    "node",
+    "pnpm",
+    "pythonPackages",
+    "nodePackages",
+    "pythonDistributions",
+];
+
 /// Render the tool output exactly as `output.render` does:
-/// `JSON.stringify(value, undefined, 2)` as one text content item.
+/// `JSON.stringify(value, undefined, 2)`.
+pub fn render_output_value(value: &Value) -> String {
+    let mut fields = Vec::new();
+    for field in OUTPUT_FIELDS {
+        let Some(field_value) = value.get(field) else {
+            continue;
+        };
+        let rendered = if field == "pythonDistributions" {
+            render_distributions(field_value)
+        } else {
+            dsh_prelude::serde_json::to_string(field_value).unwrap_or_default()
+        };
+        let key = dsh_prelude::serde_json::to_string(field).unwrap_or_default();
+        fields.push(format!("  {key}: {rendered}"));
+    }
+    if fields.is_empty() {
+        return "{}".to_owned();
+    }
+    format!("{{\n{}\n}}", fields.join(",\n"))
+}
+
+/// Render the `pythonDistributions` map at its two-space nesting depth.
+fn render_distributions(value: &Value) -> String {
+    let Some(entries) = value.as_object().filter(|entries| !entries.is_empty()) else {
+        return "{}".to_owned();
+    };
+    let rows: Vec<String> = entries
+        .iter()
+        .map(|(name, version)| {
+            let name = dsh_prelude::serde_json::to_string(name).unwrap_or_default();
+            let version = dsh_prelude::serde_json::to_string(version).unwrap_or_default();
+            format!("    {name}: {version}")
+        })
+        .collect();
+    format!("{{\n{}\n  }}", rows.join(",\n"))
+}
+
+/// Render the tool output from its typed value.
 pub fn render_output(value: &WorkspaceDependencies) -> String {
-    // `serde_json::to_string_pretty` uses the same two-space indentation as
-    // `JSON.stringify(value, undefined, 2)`.
-    dsh_prelude::serde_json::to_string_pretty(value).unwrap_or_default()
+    render_output_value(&dsh_prelude::serde_json::to_value(value).unwrap_or(Value::Null))
 }
 
 type SharedPreparation =

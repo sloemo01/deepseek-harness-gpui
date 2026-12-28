@@ -313,6 +313,7 @@ impl Actor {
             .collect();
         for (share_id, registration_token) in exits {
             self.emit(TunnelWorkerEvent::ShareError {
+                reconnect_stopped: false,
                 registration_token,
                 share_id,
                 message: message.clone(),

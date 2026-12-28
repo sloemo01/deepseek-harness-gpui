@@ -167,12 +167,20 @@ pub struct DeepSeekAccountPlugin {
     client_version: String,
     tasks: Option<Arc<dyn AccountTaskFacade>>,
     extensions: Option<Arc<deepseek::types::RequestExtensionsHub>>,
+    images: Option<deepseek::images::MountImages>,
 }
 
 impl DeepSeekAccountPlugin {
     /// Share the request-extension hub every DeepSeek route adapter reads per request.
     pub fn with_extensions(mut self, hub: Arc<deepseek::types::RequestExtensionsHub>) -> Self {
         self.extensions = Some(hub);
+        self
+    }
+
+    /// Accept pictures, reading stored ones through `mount`. Without it a
+    /// request containing a picture fails as unsupported.
+    pub fn with_images(mut self, mount: deepseek::images::MountImages) -> Self {
+        self.images = Some(mount);
         self
     }
 
@@ -196,6 +204,7 @@ impl DeepSeekAccountPlugin {
                 .version,
             tasks,
             extensions: None,
+            images: None,
         };
         // Fail loud at load, exactly as the oracle resolves one generation in `apply`.
         plugin.resolved()?;
@@ -698,7 +707,8 @@ impl DeepSeekAccountPlugin {
                 resolve_auth,
                 missing_credential: missing,
                 discover_models: discover,
-                prepare_extensions: self.extensions.as_ref().map(|hub| hub.prepare_fn()),
+                prepare_extensions: self.extensions.as_ref().map(|hub| hub.prepare_fn(ctx.weak_services())),
+                images: self.images.as_ref().map(|mount| mount(ctx)),
             },
         )
         .map_err(|error| anyhow::anyhow!(error.failure.message))?;
@@ -740,6 +750,7 @@ impl dsh_cordis::Plugin for DeepSeekAccountPlugin {
             client_version: self.client_version.clone(),
             tasks: self.tasks.clone(),
             extensions: self.extensions.clone(),
+            images: self.images.clone(),
         });
         let handles = this.apply(ctx)?;
         ctx.effect(move || async move {

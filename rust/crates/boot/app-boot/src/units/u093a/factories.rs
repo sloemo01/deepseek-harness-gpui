@@ -11,28 +11,29 @@ use std::sync::Arc;
 use super::subagent_service::{NativeSubagentService, SubagentProviderDescriptor};
 use dsh_account_deepseek_auth::units::u004a::facades::BoxedResultFuture;
 use dsh_account_deepseek_auth::units::u004a::{
-    CredentialRef, CredentialRefResolver, DeepSeekAuth, LaunchEnvironment,
+    AccountCredentialProvider, AccountRequestCredential, CredentialRef, CredentialRefResolver, DeepSeekAuth, LaunchEnvironment,
 };
 use dsh_api_session_controller::units::u002::composer::TurnCompositionServices;
 use dsh_bundle_headless::units::u103a::runner::HeadlessTreeWorkService;
 use dsh_client_modules::units::u137b::{
-    BundleRequest, ClientModuleRegistry, boot_injections, release_for_version,
+    BundleRequest, ClientModuleRegistry, Principal, boot_injections, release_for_version,
 };
 use dsh_cordis::{
     Context, Plugin,
     js_bridge::{JS_BRIDGE_SERVICE_KEY, JsBridge, JsCompatFacade},
 };
+use dsh_core_scope::units::u041a::ScopeKey;
 use dsh_core_agent::{Agent, LiveAgentRegistry};
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
-use dsh_core_agent_loop::units::u029a::{
-    ConfiguredAgentIdentity, DEFAULT_MAX_PARALLEL_TOOL_CALLS, assert_agent_max_tokens,
-    validate_configured_agents,
-};
-use dsh_core_scope::units::u041a::ScopeKey;
+use dsh_core_agent_loop::units::u029a::DEFAULT_MAX_PARALLEL_TOOL_CALLS;
+mod agent_loop;
+pub use agent_loop::NativeAgentLoopService;
+pub(super) use agent_loop::AgentLoopBridge;
 use dsh_core_session::units::u023a::SessionStore;
-use dsh_core_session::{SESSION_FORMAT_VERSION, SessionHeader};
+#[cfg(test)]
+use dsh_core_session::SessionHeader;
 use dsh_core_system_prompt::units::u042a::{
-    PromptSection, SystemPrompt,
+    ContributionText, PromptSection, SystemPrompt,
     render::{
         DEPLOYMENT_PERSONA_PREFIX_ORDER, DEPLOYMENT_PERSONA_SUFFIX_ORDER, HARNESS_IDENTITY_ORDER,
         PERSONA_PREFIX_SECTION, PERSONA_SUFFIX_SECTION,
@@ -51,11 +52,12 @@ use dsh_extensions_tool_cordis::units::u101a::{
     InspectPlatform, InspectQueryFailure, RegistrationDisposer, ToolExecutionContext,
 };
 use dsh_host_webserver::units::u007c::{
-    IndexInjection, IndexInjectionPlacement, WebAuthPolicy, WebAuthenticationRule,
-    WebResourceRoute, WebResponse, WebRouteKind, WebServer, WebServerConfig, resource,
+    IndexInjection, IndexInjectionPlacement, RegistrationGuard, WebAuthPolicy, WebAuthenticationRule,
+    WebPeer, WebResourceRoute, WebResponse, WebRouteKind, WebServer, WebServerConfig, resource,
 };
 use dsh_interaction_commands::units::u007c::CommandRuntime;
 use dsh_interaction_commands::units::u007c::js_mirror::CommandRuntimeMirror;
+use super::host_events::{EARLY_CREDENTIAL_CHANGES, EarlyCredentialChanges};
 use dsh_interaction_user_approval::units::u009c::{
     ApprovalConfig, ApprovalPlugin, ApprovalService as UserApprovalService,
     ToolPipelineApprovalService,
@@ -87,7 +89,7 @@ use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
 #[path = "authentication_token.rs"]
 pub(crate) mod authentication_token;
 
-struct CredentialsLocalFactory;
+pub(crate) struct CredentialsLocalFactory;
 
 impl NativeFactory for CredentialsLocalFactory {
     fn required_services(&self) -> &[String] {
@@ -125,6 +127,11 @@ impl Plugin for CredentialsLocalPlugin {
             "credentials",
             Arc::new(dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService(erased)),
         )?;
+        // The same store, concrete, for hosts that also relay its change events
+        // (the web backend's credentials Remote), so Settings and the model
+        // routes read and write one file.
+        ctx.provide("credentials.local", provider.clone())?;
+        ctx.provide(EARLY_CREDENTIAL_CHANGES, Arc::new(EarlyCredentialChanges::of(&provider)))?;
         ctx.effect(move || async move {
             provider.close().await;
         })?;
@@ -210,7 +217,15 @@ impl Plugin for AgentDefaultModelPlugin {
     }
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
+        super::plugin_default_model::register(&self.service);
         ctx.provide("agentDefaultModel", Arc::new(self.service.clone()))?;
+        let service = self.service.clone();
+        ctx.provide(
+            "agentDefaultModelSelection",
+            Arc::new(dsh_cordis::js_bridge::JsServiceSource(Box::new(move || {
+                super::plugin_default_model::scope_value(&service)
+            }))),
+        )?;
         Ok(())
     }
 }
@@ -236,7 +251,9 @@ impl NativeFactory for PiAiFactory {
         let config: dsh_llm_llm_pi_ai::units::u084b::config::Config =
             serde_json::from_value(config)?;
         Ok(Arc::new(
-            PiAiPlugin::new(config).map_err(dsh_prelude::anyhow::Error::msg)?,
+            PiAiPlugin::new(config)
+                .map_err(dsh_prelude::anyhow::Error::msg)?
+                .with_images(super::model_images::mount),
         ))
     }
 }
@@ -267,6 +284,33 @@ impl LaunchEnvironment for ProcessLaunchEnvironment {
     }
 }
 
+/// Service key of the account credential seat the Host binds after boot.
+pub const ACCOUNT_CREDENTIALS_SERVICE: &str = "deepseekAccount.credentials";
+
+/// Late-bound account credential provider: the profile boots before the Host
+/// opens its account store, so `deepseekAuth` reads the provider per request.
+#[derive(Default)]
+pub struct AccountCredentialSeat(std::sync::OnceLock<Arc<dyn AccountCredentialProvider>>);
+
+impl AccountCredentialSeat {
+    /// Bind the Host's account service; later binds are ignored.
+    pub fn bind(&self, provider: Arc<dyn AccountCredentialProvider>) {
+        let _ = self.0.set(provider);
+    }
+}
+
+impl AccountCredentialProvider for AccountCredentialSeat {
+    fn resolve_request_credential<'a>(
+        &'a self,
+        endpoint: &'a str,
+    ) -> BoxedResultFuture<Option<AccountRequestCredential>> {
+        match self.0.get() {
+            Some(provider) => provider.resolve_request_credential(endpoint),
+            None => Box::pin(async { Ok(None) }),
+        }
+    }
+}
+
 struct DeepSeekAuthPlugin;
 
 #[async_trait]
@@ -276,12 +320,14 @@ impl Plugin for DeepSeekAuthPlugin {
     }
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
+        let seat = Arc::new(AccountCredentialSeat::default());
+        ctx.provide(ACCOUNT_CREDENTIALS_SERVICE, seat.clone())?;
         ctx.provide(
             "deepseekAuth",
             Arc::new(DeepSeekAuth::new(
                 Arc::new(EnvironmentCredentialResolver),
                 Arc::new(ProcessLaunchEnvironment),
-                None,
+                Some(seat),
             )),
         )?;
         Ok(())
@@ -330,7 +376,8 @@ impl NativeFactory for DeepSeekApiKeyFactory {
                 Some(process_launch_environment_snapshot()),
             )
             .map_err(dsh_prelude::anyhow::Error::msg)?
-            .with_extensions(self.1.clone()),
+            .with_extensions(self.1.clone())
+            .with_images(Arc::new(super::model_images::mount_deepseek)),
         ))
     }
 }
@@ -369,7 +416,8 @@ impl NativeFactory for DeepSeekAccountFactory {
                 None,
             )
             .map_err(dsh_prelude::anyhow::Error::msg)?
-            .with_extensions(self.1.clone()),
+            .with_extensions(self.1.clone())
+            .with_images(Arc::new(super::model_images::mount_deepseek)),
         ))
     }
 }
@@ -510,6 +558,130 @@ impl NativeFactory for WebRuntimeFactory {
     }
 }
 
+/// Authenticated route serving the composed client entry graph (the value the
+/// index carries as `window.__DSH_BOOT__`) as JSON.
+pub const CLIENT_BOOT_ROUTE: &str = "/plugins-boot.json";
+
+/// Whose settings a page's graph carries: the owner's only for the owner. A
+/// Peer whose principal is not known counts as someone else.
+fn page_principal(peer: Option<&WebPeer>) -> Option<Principal> {
+    peer.map(|peer| Principal { kind: peer.principal_kind.clone().unwrap_or_default() })
+}
+
+/// Response of [`CLIENT_BOOT_ROUTE`]: the current graph, never cached.
+async fn client_boot_response(
+    registry: &Arc<ClientModuleRegistry>,
+    method: &str,
+    principal: Option<Principal>,
+) -> WebResponse {
+    registry.activate_deferred_entries().await;
+    if method != "GET" && method != "HEAD" {
+        return WebResponse::empty(405).header("allow", "GET, HEAD");
+    }
+    match serde_json::to_vec(&registry.graph_for(principal.as_ref())) {
+        Ok(body) => {
+            let mut response = WebResponse::empty(200)
+                .header("content-type", "application/json; charset=utf-8")
+                .header("cache-control", "no-store");
+            if method == "GET" {
+                response.body = body;
+            }
+            response
+        }
+        Err(error) => {
+            dsh_prelude::tracing::warn!(%error, "client-modules: boot graph does not serialize");
+            WebResponse::empty(500)
+        }
+    }
+}
+
+/// Register the client-modules routes on `webserver`: anonymous bundle, chunk
+/// and asset bytes under `/plugins`, and the authenticated
+/// [`CLIENT_BOOT_ROUTE`] for pages whose script policy admits no inline boot
+/// rows. Each returned guard removes its route when disposed.
+/// @param webserver - server the routes are added to.
+/// @param registry - the registry whose graph and bundles they serve.
+/// @returns one guard per registered route.
+pub fn register_client_module_routes(
+    webserver: &WebServer,
+    registry: &Arc<ClientModuleRegistry>,
+) -> Result<Vec<RegistrationGuard>> {
+    let bundles = registry.clone();
+    let route = WebResourceRoute {
+        kind: WebRouteKind::Prefix,
+        path: dsh_client_modules::units::u137b::PLUGIN_ROUTE.to_owned(),
+        auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
+        resource: resource(move |request, _peer| {
+            let registry = bundles.clone();
+            async move {
+                let if_none_match = request
+                    .headers
+                    .iter()
+                    .find(|(name, _)| name.eq_ignore_ascii_case("if-none-match"))
+                    .map(|(_, value)| value.clone());
+                let response = registry
+                    .fetch_bundle(&BundleRequest {
+                        method: request.method,
+                        url: request.url,
+                        if_none_match,
+                    })
+                    .await;
+                let mut out = WebResponse::empty(response.status);
+                for (name, value) in response.headers {
+                    out = out.header(name, value);
+                }
+                out.body = response.body.unwrap_or_default();
+                out
+            }
+        }),
+    };
+    let route_guard = webserver
+        .register(route)
+        .map_err(|error| anyhow!("{error}"))?;
+    let graph = registry.clone();
+    let boot_route = WebResourceRoute {
+        kind: WebRouteKind::Exact,
+        path: CLIENT_BOOT_ROUTE.to_owned(),
+        auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Required),
+        resource: resource(move |request, peer| {
+            let registry = graph.clone();
+            async move { client_boot_response(&registry, &request.method, page_principal(peer.as_ref())).await }
+        }),
+    };
+    let boot_guard = match webserver.register(boot_route) {
+        Ok(guard) => guard,
+        Err(error) => {
+            route_guard.dispose();
+            return Err(anyhow!("{error}"));
+        }
+    };
+    Ok(vec![route_guard, boot_guard])
+}
+
+/// Complete the deferred client-entry scan before an index page reads the
+/// graph, so a page loaded directly gets the same rows as
+/// [`CLIENT_BOOT_ROUTE`]. The scan runs once; later calls return at once.
+/// On a multi-thread runtime it runs under `block_in_place` so the worker's
+/// other tasks move to another thread while it enumerates packages.
+fn scan_deferred_before_index(registry: &ClientModuleRegistry) {
+    if !registry.has_deferred_entries() {
+        return;
+    }
+    let scan = || {
+        if let Err(error) = registry.scan_deferred_entries() {
+            dsh_prelude::tracing::warn!(%error, "client-modules: deferred scan before index failed");
+        }
+    };
+    match dsh_prelude::tokio::runtime::Handle::try_current() {
+        Ok(handle)
+            if handle.runtime_flavor() == dsh_prelude::tokio::runtime::RuntimeFlavor::MultiThread =>
+        {
+            dsh_prelude::tokio::task::block_in_place(scan)
+        }
+        _ => scan(),
+    }
+}
+
 struct ClientModulesPlugin {
     registry: Arc<ClientModuleRegistry>,
 }
@@ -523,45 +695,17 @@ impl Plugin for ClientModulesPlugin {
     async fn apply(&self, ctx: &Context) -> Result<()> {
         ctx.provide("clientModules", self.registry.clone())?;
         if let Some(webserver) = ctx.get::<WebServer>("webServer") {
-            let registry = self.registry.clone();
-            let route = WebResourceRoute {
-                kind: WebRouteKind::Prefix,
-                path: dsh_client_modules::units::u137b::PLUGIN_ROUTE.to_owned(),
-                auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
-                resource: resource(move |request, _peer| {
-                    let registry = registry.clone();
-                    async move {
-                        let if_none_match = request
-                            .headers
-                            .iter()
-                            .find(|(name, _)| name.eq_ignore_ascii_case("if-none-match"))
-                            .map(|(_, value)| value.clone());
-                        let response = registry
-                            .fetch_bundle(&BundleRequest {
-                                method: request.method,
-                                url: request.url,
-                                if_none_match,
-                            })
-                            .await;
-                        let mut out = WebResponse::empty(response.status);
-                        for (name, value) in response.headers {
-                            out = out.header(name, value);
-                        }
-                        out.body = response.body.unwrap_or_default();
-                        out
-                    }
-                }),
-            };
-            let route_guard = webserver
-                .register(route)
-                .map_err(|error| anyhow!("{error}"))?;
+            let guards = register_client_module_routes(&webserver, &self.registry)?;
             ctx.effect(move || async move {
-                route_guard.dispose();
+                for guard in guards {
+                    guard.dispose();
+                }
             })?;
 
             let registry = self.registry.clone();
-            let injection_guard = webserver.on_index_inject(Arc::new(move |rows, _peer| {
-                for row in boot_injections(&registry.graph_for(None)) {
+            let injection_guard = webserver.on_index_inject(Arc::new(move |rows, peer| {
+                scan_deferred_before_index(&registry);
+                for row in boot_injections(&registry.graph_for(page_principal(Some(peer)).as_ref())) {
                     let converted = match row.kind.as_str() {
                         "global" => row
                             .name
@@ -893,6 +1037,12 @@ impl RegistrationDisposer for CordisToolRegistration {
     }
 }
 
+/// The parameter object a Cordis tool declares. JSON Schema also permits a
+/// boolean schema, and a plugin that declares one must not panic the Host.
+fn tool_parameter_object(parameters: &Value) -> serde_json::Map<String, Value> {
+    parameters.as_object().cloned().unwrap_or_default()
+}
+
 impl CordisToolsFacade for CordisToolRegistry {
     fn register_cordis_inspect(
         &self,
@@ -904,11 +1054,7 @@ impl CordisToolsFacade for CordisToolRegistry {
         let definition = Arc::new(ToolDefinition {
             name: schema.name.to_owned(),
             description: schema.description.to_owned(),
-            parameters: schema
-                .parameters
-                .as_object()
-                .expect("tool parameter object")
-                .clone(),
+            parameters: tool_parameter_object(&schema.parameters),
             defer_loading: None,
             timeout_ms: None,
             output: ToolOutputDefinition {
@@ -1112,6 +1258,13 @@ impl Plugin for SessionProjectionPlugin {
     }
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
+        if let Some(persistence) = ctx
+            .get::<dsh_session_session_persistence::SessionPersistenceRuntime>(
+                "sessionPersistenceRuntime",
+            )
+        {
+            persistence.install_projection_runtime(self.runtime.clone());
+        }
         ctx.provide("sessionProjections", self.service.clone())?;
         ctx.provide("sessionProjectionRuntime", self.runtime.clone())?;
         Ok(())
@@ -1161,6 +1314,26 @@ impl Default for SystemPromptConfig {
     }
 }
 
+/// Service of the persona a `system-prompt` row configures.
+pub const PERSONA_TEXTS_SERVICE: &str = "systemPrompt.persona";
+
+/// One persona text. Every prompt assembly reads it anew, so a saved setting
+/// reaches the next one.
+#[derive(Default)]
+pub struct PersonaText(Arc<std::sync::RwLock<String>>);
+
+impl PersonaText {
+    pub fn set(&self, text: &str) {
+        text.clone_into(&mut self.0.write().expect("persona text poisoned"));
+    }
+}
+
+#[derive(Default)]
+pub struct PersonaTexts {
+    pub prefix: PersonaText,
+    pub suffix: PersonaText,
+}
+
 struct SystemPromptPlugin {
     service: SystemPrompt,
     config: SystemPromptConfig,
@@ -1185,24 +1358,25 @@ impl Plugin for SystemPromptPlugin {
                 ),
             )?;
         }
-        self.service.section(
-            ctx,
-            None,
-            PromptSection::static_text(
-                PERSONA_PREFIX_SECTION,
-                DEPLOYMENT_PERSONA_PREFIX_ORDER,
-                self.config.persona_prefix.clone(),
-            ),
-        )?;
-        self.service.section(
-            ctx,
-            None,
-            PromptSection::static_text(
-                PERSONA_SUFFIX_SECTION,
-                DEPLOYMENT_PERSONA_SUFFIX_ORDER,
-                self.config.persona_suffix.clone(),
-            ),
-        )?;
+        let persona = PersonaTexts::default();
+        for (section, order, text, configured) in [
+            (PERSONA_PREFIX_SECTION, DEPLOYMENT_PERSONA_PREFIX_ORDER, &persona.prefix, &self.config.persona_prefix),
+            (PERSONA_SUFFIX_SECTION, DEPLOYMENT_PERSONA_SUFFIX_ORDER, &persona.suffix, &self.config.persona_suffix),
+        ] {
+            text.set(configured);
+            let text = text.0.clone();
+            self.service.section(
+                ctx,
+                None,
+                PromptSection {
+                    text: ContributionText::Dynamic(Arc::new(move |_| {
+                        Ok(text.read().expect("persona text poisoned").clone())
+                    })),
+                    ..PromptSection::static_text(section, order, "")
+                },
+            )?;
+        }
+        ctx.provide(PERSONA_TEXTS_SERVICE, Arc::new(persona))?;
         if !self.config.include_runtime_context {
             self.service.suppress_runtime_context(ctx, None)?;
         }
@@ -1294,12 +1468,10 @@ impl NativeFactory for CommandsFactory {
 }
 
 /// Native execution plugin for the mounting scope, ported from
-/// `packages/core/tool-executor-native`. The oracle `apply` selects the native
-/// executor on the `tools` service; the Rust `ToolRegistry` owns execution
-/// through `execution_pipeline` directly, so the scope-selection indirection
-/// has no slot to reproduce. The plugin still requires `tools` so activation
-/// ordering matches the oracle inject contract, and verifies the service is
-/// the canonical registry before mounting.
+/// `packages/core/tool-executor-native`. A preset selects native execution for
+/// its scope, whatever root the app has. The app's own row has nothing to
+/// select, as the Rust `ToolRegistry` executes natively by default; it connects
+/// the approval service.
 struct NativeToolExecutorPlugin;
 
 #[async_trait]
@@ -1312,6 +1484,11 @@ impl Plugin for NativeToolExecutorPlugin {
         let registry = ctx
             .get::<ToolRegistry>("tools")
             .ok_or_else(|| anyhow!("native-tool-executor requires the tools service"))?;
+        if let Some(scope) = ctx.get::<ScopeKey>(TOOL_REGISTRATION_SCOPE_SERVICE).as_deref().copied() {
+            let selection = dsh_core_tool_executor_native::units::u024a::apply(&registry, Some(scope))
+                .map_err(|error| anyhow!(error.message))?;
+            return Ok(ctx.effect(move || async move { drop(selection) })?);
+        }
         if let Some(approval) = ctx.get::<UserApprovalService>("approval") {
             registry.set_approval(Some(Arc::new(ToolPipelineApprovalService::new(approval))));
             let registry = registry.clone();
@@ -1325,9 +1502,23 @@ impl Plugin for NativeToolExecutorPlugin {
 
 struct ToolExecutorNativeFactory([String; 2]);
 
+/// Whether a row states no setting but these.
+pub(super) fn has_only(config: &Value, settings: &[&str]) -> bool {
+    match config {
+        Value::Null => true,
+        Value::Object(config) => config.keys().all(|key| settings.contains(&key.as_str())),
+        _ => false,
+    }
+}
+
 impl NativeFactory for ToolExecutorNativeFactory {
     fn required_services(&self) -> &[String] {
         &self.0
+    }
+
+    /// A list of allowed tools is the package's own to apply.
+    fn covers(&self, config: &Value) -> bool {
+        has_only(config, &[])
     }
 
     fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
@@ -1386,59 +1577,9 @@ impl NativeFactory for ToolsFactory {
 #[derive(Debug, Clone, Default, dsh_prelude::serde::Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct AgentLoopConfig {
-    agents: Vec<ConfiguredAgent>,
+    // rc.4 accepts arbitrary legacy startup entries but never starts them.
+    agents: Value,
     max_parallel_tool_calls: Option<u64>,
-}
-
-#[derive(Debug, Clone, dsh_prelude::serde::Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-struct ConfiguredAgent {
-    id: String,
-    session_id: Option<String>,
-    provider: Option<String>,
-    model: Option<String>,
-    reasoning_effort: Option<String>,
-    max_tokens: Option<u64>,
-    cwd: Option<String>,
-    resume_session_id: Option<String>,
-}
-
-impl Default for ConfiguredAgent {
-    fn default() -> Self {
-        Self {
-            id: String::new(),
-            session_id: None,
-            provider: None,
-            model: None,
-            reasoning_effort: None,
-            max_tokens: None,
-            cwd: None,
-            resume_session_id: None,
-        }
-    }
-}
-
-/// Native agent-factory service shell. Configured-agent materialization uses
-/// the canonical live Session and Agent registries; turn driving remains owned
-/// by the agent-loop runtime lane.
-pub struct NativeAgentLoopService {
-    agents: Arc<LiveAgentRegistry>,
-    sessions: Arc<SessionStore>,
-    max_parallel_tool_calls: u64,
-}
-
-impl NativeAgentLoopService {
-    pub fn agents(&self) -> &LiveAgentRegistry {
-        &self.agents
-    }
-
-    pub fn sessions(&self) -> &SessionStore {
-        &self.sessions
-    }
-
-    pub fn max_parallel_tool_calls(&self) -> u64 {
-        self.max_parallel_tool_calls
-    }
 }
 
 struct AgentLoopPlugin {
@@ -1458,80 +1599,21 @@ impl Plugin for AgentLoopPlugin {
         let sessions = ctx.get::<SessionStore>("sessions").ok_or_else(|| {
             dsh_prelude::anyhow::anyhow!("agent-loop requires injected service sessions")
         })?;
-        let service = Arc::new(NativeAgentLoopService {
-            agents,
-            sessions,
-            max_parallel_tool_calls: self
-                .config
-                .max_parallel_tool_calls
-                .unwrap_or(DEFAULT_MAX_PARALLEL_TOOL_CALLS as u64),
-        });
-        ctx.provide("agentLoop", service.clone())?;
-        for configured in &self.config.agents {
-            if let Some(resume_session_id) = configured
-                .resume_session_id
-                .as_deref()
-                .filter(|id| !id.is_empty())
-            {
-                if !ctx.has("sessionPersistence") {
-                    return Err(dsh_prelude::anyhow::anyhow!(
-                        "cannot resume: session persistence is not configured (load a dsh-session-persistence backend)"
-                    ));
-                }
-                let runtime = ctx
-                    .get::<dsh_session_session_persistence::SessionPersistenceRuntime>(
-                        "sessionPersistenceRuntime",
-                    )
-                    .ok_or_else(|| {
-                        dsh_prelude::anyhow::anyhow!(
-                            "cannot resume: session persistence runtime is not configured"
-                        )
-                    })?;
-                let options = dsh_core_agent::units::u031b::AgentOptions {
-                    provider: configured.provider.clone(),
-                    model: configured.model.clone(),
-                    reasoning_effort: configured.reasoning_effort.clone(),
-                    max_tokens: configured.max_tokens,
-                };
-                runtime
-                    .resume_agent(&resume_session_id.into(), options)
-                    .await
-                    .map_err(|error| dsh_prelude::anyhow::anyhow!(error.to_string()))?;
-                continue;
-            }
-            let session_id = configured.session_id.clone().unwrap_or_else(|| {
-                format!(
-                    "{}-session-{}",
-                    configured.id,
-                    dsh_prelude::uuid::Uuid::new_v4()
-                )
-            });
-            let header = SessionHeader {
-                version: SESSION_FORMAT_VERSION,
-                id: session_id.into(),
-                created_at: dsh_prelude::chrono::Utc::now().timestamp_millis().max(0) as u64,
-                is_seeded: false,
-                cwd: configured.cwd.clone(),
-                parent_session: None,
-                origin: None,
-                delegation_depth: Some(0),
-                agent_preset: None,
-            };
-            let session = service
-                .sessions
-                .create(header, Vec::new())
-                .map_err(|error| dsh_prelude::anyhow::anyhow!(error.to_string()))?;
-            let options = dsh_core_agent::units::u031b::AgentOptions {
-                provider: configured.provider.clone(),
-                model: configured.model.clone(),
-                reasoning_effort: configured.reasoning_effort.clone(),
-                max_tokens: configured.max_tokens,
-            };
-            service
-                .agents
-                .activate(session, options)
-                .map_err(|error| dsh_prelude::anyhow::anyhow!(error.to_string()))?;
+        if match &self.config.agents {
+            Value::Null | Value::Bool(false) => false,
+            Value::Array(rows) => !rows.is_empty(),
+            Value::String(value) => !value.is_empty(),
+            Value::Number(n) => n.as_f64() != Some(0.0),
+            _ => true,
+        } {
+            dsh_prelude::tracing::warn!("agent-loop.agents is deprecated and ignored. Create and resume Agents through ctx.agents.");
         }
+        let service = Arc::new(NativeAgentLoopService::new(
+            ctx.weak_services(), agents, sessions,
+            self.config.max_parallel_tool_calls.unwrap_or(DEFAULT_MAX_PARALLEL_TOOL_CALLS as u64),
+        ));
+        ctx.provide("agentLoop", service.clone())?;
+        ctx.effect(move || async move { service.shutdown().await })?;
         Ok(())
     }
 }
@@ -1615,9 +1697,27 @@ impl Plugin for SubagentPlugin {
             self.config.max_active_subagents,
         );
         service.set_approval_pinned(ctx.has("approval"));
+        service.bind_services(ctx.weak_services());
+        // A provider registers synchronously while its plugin is being applied,
+        // before the late agent-plane bridge has a roster to publish.
+        if let Some(facade) = ctx.get::<dsh_cordis::js_bridge::JsCompatFacade>(
+            dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY,
+        ) {
+            service.install_provider_bridge(facade.bridge().as_ref());
+        }
         let tree_work: Arc<dyn dsh_bundle_headless::units::u103a::runner::HeadlessTreeWork> =
             service.clone();
         ctx.provide("subagents", Arc::new(HeadlessTreeWorkService(tree_work)))?;
+        // Delegation tools register for the providers they find when they load.
+        let mirrored = Arc::downgrade(&service);
+        ctx.provide(
+            "subagentSnapshot",
+            Arc::new(dsh_cordis::js_bridge::JsServiceSource(Box::new(move || {
+                mirrored
+                    .upgrade()
+                    .map_or(Value::Null, |service| service.mirror_snapshot())
+            }))),
+        )?;
         ctx.provide("subagents.runtime", service)?;
         Ok(())
     }
@@ -1707,23 +1807,10 @@ impl NativeFactory for AgentLoopFactory {
 
     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
         let config: AgentLoopConfig = serde_json::from_value(config)?;
-        let identities: Vec<_> = config
-            .agents
-            .iter()
-            .map(|agent| ConfiguredAgentIdentity {
-                id: &agent.id,
-                session_id: agent.session_id.as_deref(),
-                resume_session_id: agent.resume_session_id.as_deref(),
-            })
-            .collect();
-        validate_configured_agents(&identities)?;
         if config.max_parallel_tool_calls == Some(0) {
             return Err(dsh_prelude::anyhow::anyhow!(
                 "maxParallelToolCalls must be a positive integer"
             ));
-        }
-        for agent in &config.agents {
-            assert_agent_max_tokens(agent.max_tokens)?;
         }
         Ok(Arc::new(AgentLoopPlugin { config }))
     }
@@ -1755,13 +1842,16 @@ pub fn register_core_factories(registry: &mut Registry) {
         "@deepseek-ai/dsh-tool-todo",
         Arc::new(TodoToolFactory(["tools".into()])),
     );
-    registry.register_default(
-        "@deepseek-ai/dsh-tool-executor-native",
-        Arc::new(ToolExecutorNativeFactory([
-            "tools".into(),
-            "approval".into(),
-        ])),
-    );
+    // Plugins still compose rows of the name the package had before rc.4.
+    for name in ["@deepseek-ai/dsh-tool-registry-native", "@deepseek-ai/dsh-tool-executor-native"] {
+        registry.register_default(
+            name,
+            Arc::new(ToolExecutorNativeFactory([
+                "tools".into(),
+                "approval".into(),
+            ])),
+        );
+    }
     registry.register_default(
         "@deepseek-ai/dsh-agent-loop",
         Arc::new(AgentLoopFactory([
@@ -1796,7 +1886,9 @@ pub fn register_core_factories(registry: &mut Registry) {
     );
     // One hub per registry: the session-log contributor and every DeepSeek
     // route plugin meet through it regardless of activation order.
-    let request_extensions = dsh_llm_llm_deepseek::units::u087b::types::RequestExtensionsHub::new();
+    let request_extensions = dsh_llm_llm_deepseek::units::u087b::types::RequestExtensionsHub::with_plugins(
+        Arc::new(super::llm_request_extensions::prepare),
+    );
     super::session_log_factory::register_session_log_factory(registry, request_extensions.clone());
     registry.register_default(
         "@deepseek-ai/dsh-llm-deepseek-api-key",
@@ -1882,6 +1974,15 @@ pub fn register_core_factories(registry: &mut Registry) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_boolean_tool_parameter_schema_registers_as_an_empty_object() {
+        assert!(tool_parameter_object(&serde_json::json!(true)).is_empty());
+        assert_eq!(
+            tool_parameter_object(&serde_json::json!({"path": {"type": "string"}})).len(),
+            1
+        );
+    }
+
     use super::*;
     use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
     use dsh_prelude::serde_json::json;
@@ -1900,6 +2001,110 @@ mod tests {
             ctx.provide("webStartup", Arc::new(()))?;
             Ok(())
         }
+    }
+
+    #[tokio::test]
+    async fn client_module_routes_serve_the_boot_graph_until_disposed() {
+        use dsh_client_modules::units::u137b::{ClientModuleRegistry, release_for_version};
+        use dsh_host_webserver::units::u007c::{WebCompression, WebPeer, WebResourceRequest};
+        let server = WebServer::new(WebServerConfig {
+            host: "127.0.0.1".into(),
+            port: 0,
+            tls: None,
+            compression: WebCompression::None,
+            compression_level: 1,
+            compression_threshold_bytes: 1024,
+        })
+        .unwrap();
+        let registry = ClientModuleRegistry::new_arc(release_for_version("0.0.0-test")).unwrap();
+        let guards = register_client_module_routes(&server, &registry).unwrap();
+        assert_eq!(guards.len(), 2);
+        let peer = WebPeer {
+            id: "p".into(),
+            signal: tokio_util::sync::CancellationToken::new(),
+            principal_kind: None,
+        };
+        let read = |method: &str, url: &str| WebResourceRequest {
+            method: method.into(),
+            url: url.into(),
+            headers: vec![],
+            body: vec![],
+            signal: None,
+            remote_addr: None,
+            local_addr: None,
+        };
+        let url = format!("http://x{CLIENT_BOOT_ROUTE}");
+        let get = server.read_resource(read("GET", &url), peer.clone()).await.unwrap();
+        assert_eq!(get.status, 200);
+        let graph: dsh_prelude::serde_json::Value = dsh_prelude::serde_json::from_slice(&get.body).unwrap();
+        assert!(graph["entries"].is_array());
+        assert!(graph["batches"].is_array());
+        let head = server.read_resource(read("HEAD", &url), peer.clone()).await.unwrap();
+        assert_eq!(head.status, 200);
+        assert!(head.body.is_empty());
+        let post = server.read_resource(read("POST", &url), peer.clone()).await.unwrap();
+        assert_eq!(post.status, 405);
+        for guard in guards {
+            guard.dispose();
+        }
+        let gone = server.read_resource(read("GET", &url), peer).await;
+        assert!(gone.is_err() || gone.is_ok_and(|response| response.status == 404));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn index_page_runs_the_deferred_entry_scan_before_reading_the_graph() {
+        use dsh_client_modules::units::u137b::{ClientModuleRegistry, release_for_version};
+        use dsh_host_webserver::units::u007c::{WebCompression, WebPeer};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let server = WebServer::new(WebServerConfig {
+            host: "127.0.0.1".into(),
+            port: 0,
+            tls: None,
+            compression: WebCompression::None,
+            compression_level: 1,
+            compression_threshold_bytes: 1024,
+        })
+        .unwrap();
+        let registry = ClientModuleRegistry::new_arc(release_for_version("0.0.0-test")).unwrap();
+        struct ServerProvider(Arc<WebServer>);
+        #[async_trait]
+        impl Plugin for ServerProvider {
+            fn name(&self) -> &'static str {
+                "test-web-server"
+            }
+            async fn apply(&self, ctx: &Context) -> Result<()> {
+                ctx.provide("webServer", self.0.clone())?;
+                Ok(())
+            }
+        }
+        let mut runtime = dsh_cordis::Runtime::new();
+        runtime.mount(&ServerProvider(server.clone())).await.unwrap();
+        runtime
+            .mount(&ClientModulesPlugin { registry: registry.clone() })
+            .await
+            .unwrap();
+        let peer = WebPeer {
+            id: "p".into(),
+            signal: tokio_util::sync::CancellationToken::new(),
+            principal_kind: None,
+        };
+        // An index rendered before the provider is set must not mark the scan done.
+        server.render_index("<html><head></head><body></body></html>", &peer).await.unwrap();
+        let calls = Arc::new(AtomicUsize::new(0));
+        registry.defer_entries({
+            let calls = calls.clone();
+            move || {
+                calls.fetch_add(1, Ordering::SeqCst);
+                Vec::new()
+            }
+        });
+        assert!(registry.has_deferred_entries());
+        server.render_index("<html><head></head><body></body></html>", &peer).await.unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert!(!registry.has_deferred_entries());
+        server.render_index("<html><head></head><body></body></html>", &peer).await.unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        runtime.shutdown().await;
     }
 
     #[tokio::test]
@@ -2127,6 +2332,53 @@ mod core_chain_tests {
         assert!(!agent_loop.is_tree);
         boot.runtime.shutdown().await;
     }
+    /// Plan mode and goals fail every model step of a Session whose state the
+    /// projections do not hold, so each profile joins the two services itself.
+    #[dsh_prelude::tokio::test]
+    async fn a_profiles_stored_sessions_reach_its_projections_in_either_mount_order() {
+        let root = tempfile::tempdir().unwrap();
+        let storage = serde_json::json!({"id":"session-persistence","name":"@deepseek-ai/dsh-session-persistence-jsonl","config":{"root":root.path().to_string_lossy()}});
+        let projection = serde_json::json!({"id":"session-projection","name":"@deepseek-ai/dsh-session-projection"});
+        for (name, joined) in [
+            ("storage-first", [storage.clone(), projection.clone()]),
+            ("projections-first", [projection, storage]),
+        ] {
+            let mut registry = Registry::default();
+            register_core_factories(&mut registry);
+            super::super::persistence::register_persistence_backends(&mut registry);
+            let mut rows = vec![
+                serde_json::json!({"id":"session","name":"@deepseek-ai/dsh-session"}),
+                serde_json::json!({"id":"agent","name":"@deepseek-ai/dsh-agent"}),
+            ];
+            rows.extend(joined);
+            let boot = activate(
+                rows,
+                &registry,
+                Arc::new(DisabledJsBridge::default()),
+                EvalScope::default(),
+                &["session-persistence".into(), "session-projection".into()],
+            )
+            .await
+            .expect("storage and projections boot");
+            let storage = boot
+                .runtime
+                .get::<dsh_session_session_persistence::SessionPersistenceRuntime>(
+                    "sessionPersistenceRuntime",
+                )
+                .expect("runtime service");
+            let projections = boot
+                .runtime
+                .get::<SessionProjectionRuntime>("sessionProjectionRuntime")
+                .expect("projection service");
+            let session = storage
+                .create_session(SessionHeader::new(name.into(), 100))
+                .await
+                .expect("create durable");
+            assert!(projections.facade_of(&session.id()).is_some(), "{name}");
+            boot.runtime.shutdown().await;
+        }
+    }
+
     #[dsh_prelude::tokio::test]
     async fn persistence_runtime_shares_profile_session_and_agent_stores() {
         let mut registry = Registry::default();
@@ -2246,7 +2498,8 @@ mod core_chain_tests {
                 .iter()
                 .map(|method| method.id.as_str())
                 .collect::<Vec<_>>(),
-            vec!["oauth", "api-key"]
+            ["api-key"],
+            "Claude Code signs in by itself"
         );
         let openai = flows
             .iter()

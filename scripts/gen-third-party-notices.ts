@@ -816,6 +816,18 @@ ${patchedLines.join('\n')}
 
 The optional experimental Inspector distributes a locally compiled copy of [chrome-devtools-frontend ${DEVTOOLS_NPM_VERSION}](https://www.npmjs.com/package/chrome-devtools-frontend/v/${DEVTOOLS_NPM_VERSION}), from upstream revision [${DEVTOOLS_SOURCE_REVISION}](https://chromium.googlesource.com/devtools/devtools-frontend/+/${DEVTOOLS_SOURCE_REVISION}). The build includes the Chromium [BSD-3-Clause license](packages/experimental/inspector/assets/devtools/LICENSE) and the third-party license and notice files supplied by the npm source. The Chromium root license does not replace those dependencies' licenses.
 
+## Native client page annotator
+
+The native macOS client's Browser page annotator ([\`annotate.js\`](rust/crates/client/ui-sidebar-browser/src/units/u169b/annotate.js)) follows the interaction design of [Agentation](https://www.agentation.com/) by Benji Taylor: point at page elements, attach notes, and hand the agent Markdown with selectors and positions. The annotator is written independently for this repository and contains no Agentation code; Agentation itself is licensed under PolyForm Shield 1.0.0 and is not distributed.
+
+## Native client UI annotator
+
+The native macOS client's developer build (the \`agentation\` Cargo feature, not in release builds) adapts [gpui-agentation](https://github.com/emmanuel-defreitas/gpui-agentation) at commit \`6a958c2\` in [\`rust/crates/client/agentation\`](rust/crates/client/agentation/UPSTREAM.md): it picks an element of the client's own UI and describes its Rust call site, bounds and written style for the agent. The floating annotation toolbar follows gpui-agentation's toolbar in the DSH design system. The crate keeps these MIT notices:
+
+\`\`\`text
+${readFileSync(resolve(root, 'rust/crates/client/agentation/LICENSE'), 'utf8').trimEnd()}
+\`\`\`
+
 ${renderClaudeDistribution(claudeDistribution)}
 ${kitRuntime ? `
 ## LibreOffice conversion kit
@@ -847,6 +859,10 @@ The [shared runtime lock](scripts/primary-runtime/lock.json) records each distri
 | Distribution | Locked version | Project license |
 | --- | --- | --- |
 ${bundledPython.map(dep => `| [\`${dep.name}\`](${dep.repo}) | ${dep.version} | ${dep.license} |`).join('\n')}
+
+## Cua Driver
+
+The DSH computer use helper (\`rust/computer-use/\`) contains a modified copy of [Cua Driver](https://github.com/trycua/cua) 0.75.4 under the MIT license. The license text and copyright notice are in [rust/computer-use/vendor/cua-driver/LICENSE.md](rust/computer-use/vendor/cua-driver/LICENSE.md).
 
 ## First-party native packages
 

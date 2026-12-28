@@ -1,7 +1,7 @@
 //! Rust migration crate for `packages/experimental/translator`.
 //!
-//! Implementation ownership during the migration is split by generated unit
-//! directories. Integration passes are expected to replace this compatibility
-//! layout with idiomatic crate modules after the behavior is available.
+//! The behaviour library lives in [`units::u075b`]; [`plugin`] is the Cordis
+//! face that publishes it as the `translator` service.
 
+pub mod plugin;
 pub mod units;

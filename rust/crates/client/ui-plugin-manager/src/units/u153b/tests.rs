@@ -91,6 +91,90 @@ fn chunk(request: RequestId, text: &str) -> Event {
 }
 
 #[test]
+fn the_switch_asks_the_host_directly_with_no_confirmation_step() {
+    // `setEnabled` calls `pluginManager.setBundleEnabled` straight from the
+    // switch (`PluginManagerPage.tsx:1670-1673`, `manager-store.ts:826-836`);
+    // the reducer holds no confirmation state for a toggle, so the first
+    // action is already the Host call.
+    let mut manager = manager();
+    let effects = manager.act(
+        Action::SetEnabled {
+            package: "example".into(),
+            enabled: true,
+        },
+        0,
+    );
+    let [
+        Effect::SetEnabled {
+            package, enabled, ..
+        },
+    ] = effects.as_slice()
+    else {
+        panic!("{effects:?}");
+    };
+    assert_eq!(package, "example");
+    assert!(*enabled);
+    // Busy until the Host answers, the fact the activation entry waits on
+    // (`PluginManagerPage.tsx:1669`).
+    assert!(manager.snapshot().busy.iter().any(|name| name == "example"));
+    // A disable is the same one-step call, for another bundle.
+    let off = manager.act(
+        Action::SetEnabled {
+            package: "other".into(),
+            enabled: false,
+        },
+        1,
+    );
+    let [
+        Effect::SetEnabled {
+            package, enabled, ..
+        },
+    ] = off.as_slice()
+    else {
+        panic!("{off:?}");
+    };
+    assert_eq!(package, "other");
+    assert!(!*enabled);
+}
+
+#[test]
+fn a_switch_stays_busy_until_the_list_after_the_change_is_shown() {
+    let mut manager = manager();
+    let busy = |manager: &Manager| manager.snapshot().busy.clone();
+    // A read that began before the change does not release the switch.
+    let started = manager.act(Action::Ensure, 0);
+    let [Effect::ReadInventory(before)] = started.as_slice() else {
+        panic!("{started:?}");
+    };
+    let effects = manager.act(
+        Action::SetEnabled {
+            package: "example".into(),
+            enabled: true,
+        },
+        1,
+    );
+    let [Effect::SetEnabled { ticket, .. }] = effects.as_slice() else {
+        panic!("{effects:?}");
+    };
+    let answered = manager.receive(
+        Event::Changed(*ticket, Ok(download_result(Application::Applied))),
+        2,
+    );
+    assert!(!answered.iter().any(|e| matches!(e, Effect::ReadInventory(_))));
+    assert_eq!(busy(&manager), ["example"]);
+    manager.receive(Event::Inventory(*before, Ok(true)), 3);
+    let rerun = manager.receive(Event::Packages(*before, Ok((Vec::new(), Vec::new()))), 4);
+    assert_eq!(busy(&manager), ["example"]);
+    let [Effect::ReadInventory(after)] = rerun.as_slice() else {
+        panic!("{rerun:?}");
+    };
+    manager.receive(Event::Inventory(*after, Ok(true)), 5);
+    assert_eq!(busy(&manager), ["example"]);
+    manager.receive(Event::Packages(*after, Ok((Vec::new(), Vec::new()))), 6);
+    assert!(busy(&manager).is_empty());
+}
+
+#[test]
 fn coalesces_inventory_and_keeps_empty_cached_success_on_refresh_failure() {
     let mut manager = manager();
     assert_eq!(manager.host_changed(), vec![Effect::InvalidateDetails]);
@@ -364,6 +448,7 @@ fn bundle(name: &str, availability: Availability) -> Bundle<BundleRow> {
 fn refresh_checks_registry_packages_serially_in_display_order() {
     let mut manager = manager();
     let started = manager.act(Action::Refresh, 0);
+    assert_eq!(manager.snapshot().refresh_progress, Some(RefreshProgress::Loading));
     let [Effect::ReadInventory(first)] = started.as_slice() else {
         panic!("{started:?}");
     };
@@ -373,6 +458,7 @@ fn refresh_checks_registry_packages_serially_in_display_order() {
             *first,
             Ok((
                 vec![
+                    Bundle { update: None, ..bundle("untracked", Availability::Profile) },
                     bundle("@example/dsh-host-zed", Availability::Profile),
                     bundle("dsh-ui-alpha", Availability::Profile),
                 ],
@@ -385,14 +471,22 @@ fn refresh_checks_registry_packages_serially_in_display_order() {
         panic!("{effects:?}");
     };
     assert_eq!(package, "dsh-ui-alpha");
+    assert_eq!(manager.snapshot().refresh_check(), Some(RefreshCheck { current: 1, total: 2 }));
     let effects = manager.receive(Event::Versions(*ticket, Err(error("lookup failed"))), 3);
     let [Effect::ListVersions { ticket, package }] = effects.as_slice() else {
         panic!("{effects:?}");
     };
     assert_eq!(package, "@example/dsh-host-zed");
-    let effects = manager.receive(Event::Versions(*ticket, Err(error("lookup failed"))), 500);
-    assert!(effects.is_empty());
+    assert_eq!(manager.snapshot().refresh_check(), Some(RefreshCheck { current: 2, total: 2 }));
+    let effects = manager.receive(Event::Versions(*ticket, Err(error("lookup failed"))), 50);
+    let [Effect::WaitRefresh { ticket, delay_ms: 350 }] = effects.as_slice() else {
+        panic!("{effects:?}");
+    };
+    assert_eq!(manager.snapshot().refresh_progress, None);
+    assert_eq!(manager.snapshot().refresh_status, RefreshStatus::Refreshing);
+    manager.receive(Event::RefreshTimer(*ticket), 400);
     assert_eq!(manager.snapshot().refresh_status, RefreshStatus::Idle);
+    assert_eq!(manager.snapshot().refresh_check(), None);
 }
 
 #[test]
@@ -547,4 +641,20 @@ fn add_menu_toggle_close_and_open_install_collapse_in_order() {
     let effects = manager.act(Action::OpenInstall, 5);
     assert!(!manager.snapshot().add_menu_open);
     assert!(matches!(effects.as_slice(), [Effect::ReadRegistries(_)]));
+}
+
+#[test]
+fn an_opened_page_looks_versions_up_once() {
+    // The page asks at every draw; only the first may reach the registry, and
+    // a lookup that failed is repeated only by "Check for updates".
+    let mut manager = manager();
+    let effects = manager.act(Action::EnsureVersions("example".into()), 0);
+    let [Effect::ListVersions { ticket, .. }] = effects.as_slice() else {
+        panic!("{effects:?}");
+    };
+    let ticket = *ticket;
+    assert!(manager.act(Action::EnsureVersions("example".into()), 1).is_empty());
+    manager.receive(Event::Versions(ticket, Err(error("offline"))), 2);
+    assert!(manager.act(Action::EnsureVersions("example".into()), 3).is_empty());
+    assert_eq!(manager.act(Action::CheckVersions("example".into()), 4).len(), 1);
 }

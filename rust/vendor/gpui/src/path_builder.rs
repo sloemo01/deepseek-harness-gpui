@@ -92,6 +92,20 @@ impl PathBuilder {
         }
     }
 
+    /// A stroke with round ends and corners, as a brush leaves.
+    pub fn round_stroke(width: Pixels) -> Self {
+        use lyon::tessellation::{LineCap, LineJoin};
+        Self {
+            style: PathStyle::Stroke(
+                StrokeOptions::default()
+                    .with_line_width(width.0)
+                    .with_line_cap(LineCap::Round)
+                    .with_line_join(LineJoin::Round),
+            ),
+            ..Self::default()
+        }
+    }
+
     /// Creates a new [`PathBuilder`] to build a Fill path.
     pub fn fill() -> Self {
         Self::default()

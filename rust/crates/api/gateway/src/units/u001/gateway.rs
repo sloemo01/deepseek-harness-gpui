@@ -388,6 +388,13 @@ impl TypertGatewayDispatcher {
             || self.withdrawn.contains_key(endpoint)
     }
 
+    /// Whether `endpoint` is only served as a stream.
+    pub fn streams_endpoint(&self, endpoint: &str) -> bool {
+        self.methods.get(endpoint).is_some_and(|methods| {
+            methods.iter().all(|method| method.descriptor.mode.is_some())
+        })
+    }
+
     /// Invoke one unary method and return its business result before output encoding.
     pub async fn invoke(&self, request: InvokeRemoteRequest) -> Result<Value, RemoteFailure> {
         let (value, _) = self.invoke_with_result_codec(request).await?;

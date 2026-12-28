@@ -406,6 +406,7 @@ mod tests {
                 preparation: SpeechPreparationState::simple(SpeechPreparationPhase::Ready),
             }],
             selection: SpeechSelection {
+                mode: crate::units::u077a::types::SpeechSelectionMode::Explicit,
                 provider_id: SpeechProviderId::from("local"),
                 language: "auto".into(),
             },

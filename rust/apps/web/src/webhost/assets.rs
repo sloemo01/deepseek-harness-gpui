@@ -19,7 +19,7 @@ use dsh_host_frontend_static::units::u009b::{
 };
 use dsh_host_webserver::units::u007c::{
     IndexInjection, IndexInjectionPlacement, RegistrationGuard, WebAuthPolicy,
-    WebAuthenticationRule, WebPeer, WebResourceRequest, WebServer, resource,
+    WebAuthenticationRule, WebPeer, WebResourceRequest, WebServer, render_index_injections, resource,
 };
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncReadExt;
@@ -39,6 +39,7 @@ pub struct InstalledAssetService {
 pub struct AssetService {
     fallback: FallbackResource,
     webserver: Arc<WebServer>,
+    desktop_bridge: Option<Arc<dsh_cordis::js_bridge::JsCompatFacade>>,
 }
 
 struct StaticPeer(WebPeer);
@@ -51,6 +52,7 @@ impl StaticPeerScope for StaticPeer {
 
 struct WebIndexRenderer {
     webserver: Arc<WebServer>,
+    desktop_bridge: Option<Arc<dsh_cordis::js_bridge::JsCompatFacade>>,
 }
 
 impl IndexRenderer<StaticPeer> for WebIndexRenderer {
@@ -59,12 +61,16 @@ impl IndexRenderer<StaticPeer> for WebIndexRenderer {
         html: &str,
         peer: &StaticPeer,
     ) -> Result<String, dsh_prelude::anyhow::Error> {
-        // The Rust/WASM product has no handwritten JavaScript bootstrap; only
-        // extension-owned rows use the full injection renderer.
-        if self.webserver.collect_index_injections(&peer.0).is_empty() {
+        let mut rows = self.webserver.collect_index_injections(&peer.0);
+        if let Some(bridge) = &self.desktop_bridge {
+            let table = rows.iter().map(serde_json::to_value).collect::<Result<_, _>>()?;
+            let table = bridge.bridge().collect_desktop_index_injections(&peer.0.id, table).await?;
+            rows = table.into_iter().map(serde_json::from_value).collect::<Result<_, _>>()?;
+        }
+        if rows.is_empty() {
             self.webserver.apply_index_taps(html).await
         } else {
-            self.webserver.render_index(html, &peer.0).await
+            self.webserver.apply_index_taps(&render_index_injections(html, &rows)).await
         }
     }
 }
@@ -120,10 +126,20 @@ impl AssetService {
         webserver: Arc<WebServer>,
         dist_index: String,
     ) -> Result<InstalledAssetService, String> {
+        Self::install_with_bridge(webserver, dist_index, None)
+    }
+
+    /// Use the oracle Web document with the desktop worker's boot listeners.
+    pub fn install_with_bridge(
+        webserver: Arc<WebServer>,
+        dist_index: String,
+        desktop_bridge: Option<Arc<dsh_cordis::js_bridge::JsCompatFacade>>,
+    ) -> Result<InstalledAssetService, String> {
         let fallback = FallbackResource::new(StaticConfig { dist_index });
         let service = Arc::new(Self {
             fallback: fallback.clone(),
             webserver: webserver.clone(),
+            desktop_bridge,
         });
         let selector = {
             let fallback = fallback.clone();
@@ -155,7 +171,7 @@ impl AssetService {
         self.fallback.authorization(&placeholder_url(target)?)
     }
 
-    async fn serve_web(
+    pub(super) async fn serve_web(
         &self,
         request: WebResourceRequest,
         peer: Option<WebPeer>,
@@ -167,9 +183,11 @@ impl AssetService {
         let peer = StaticPeer(peer.unwrap_or_else(|| WebPeer {
             id: "static-anonymous".into(),
             signal: tokio_util::sync::CancellationToken::new(),
+            principal_kind: None,
         }));
         let renderer = WebIndexRenderer {
             webserver: self.webserver.clone(),
+            desktop_bridge: self.desktop_bridge.clone(),
         };
         let abort = RequestAbort {
             token: request.signal.clone(),
@@ -179,32 +197,88 @@ impl AssetService {
             .serve(&static_request, &peer, &renderer, &abort)
             .await;
         match outcome {
-            Ok(response) => dsh_host_webserver::units::u007c::WebResponse {
-                status: response.status,
-                status_text: None,
-                headers: response.headers,
-                body: response.body,
-                body_file: response.body_file.map(|file| {
-                    dsh_host_webserver::units::u007c::WebFileBody {
-                        path: file.path,
-                        len: file.len,
-                    }
-                }),
-            },
+            Ok(response) => {
+                let response = dsh_host_webserver::units::u007c::WebResponse {
+                    status: response.status,
+                    status_text: None,
+                    headers: response.headers,
+                    body: response.body,
+                    body_file: response.body_file.map(|file| {
+                        dsh_host_webserver::units::u007c::WebFileBody {
+                            path: file.path,
+                            len: file.len,
+                        }
+                    }),
+                    body_stream: None,
+                };
+                packed(response, &request.headers).await
+            }
             Err(error) => serve_error_response(error),
         }
     }
 }
 
-async fn web_response(response: dsh_host_webserver::units::u007c::WebResponse) -> Response<Body> {
+/// The encodings the client build writes beside its large files, smallest
+/// first, with the suffix of the copy. Browsers take brotli over HTTPS and from
+/// this Mac alone; a phone in the local network gets gzip.
+const PACKED: [(&str, &str); 2] = [("br", "br"), ("gzip", "gz")];
+
+/// `response`, with the copy of its file that the request's `Accept-Encoding`
+/// admits. Ranges and other bodies stay as they are.
+async fn packed(
+    mut response: dsh_host_webserver::units::u007c::WebResponse,
+    request: &[(String, String)],
+) -> dsh_host_webserver::units::u007c::WebResponse {
+    let Some(file) = response.body_file.as_mut().filter(|_| response.status == 200) else {
+        return response;
+    };
+    let mut copy = None;
+    for (coding, suffix) in PACKED {
+        if accepts(request, coding) {
+            copy = sibling(std::path::Path::new(&file.path), file.len, suffix)
+                .await
+                .map(|copy| (coding, copy));
+        }
+        if copy.is_some() {
+            break;
+        }
+    }
+    let Some((coding, (path, len))) = copy else {
+        return response;
+    };
+    file.path = path.to_string_lossy().into_owned();
+    file.len = len;
+    let headers = &mut response.headers;
+    headers.retain(|(name, _)| !name.eq_ignore_ascii_case("content-length"));
+    // The encoded body is a different representation, so its validator differs.
+    for (name, value) in headers.iter_mut() {
+        if name.eq_ignore_ascii_case("etag") {
+            *value = match value.strip_suffix('"') {
+                Some(open) => format!("{open}-{coding}\""),
+                None => format!("{value}-{coding}"),
+            };
+        }
+    }
+    headers.push(("content-encoding".to_owned(), coding.to_owned()));
+    headers.push(("content-length".to_owned(), len.to_string()));
+    headers.push(("vary".to_owned(), "Accept-Encoding".to_owned()));
+    response
+}
+
+pub(super) async fn web_response(
+    response: dsh_host_webserver::units::u007c::WebResponse,
+) -> Response<Body> {
     let dsh_host_webserver::units::u007c::WebResponse {
         status,
         headers,
         body,
         body_file,
+        body_stream,
         ..
     } = response;
-    let body = if let Some(file) = body_file {
+    let body = if let Some(stream) = body_stream {
+        Body::from_stream(futures::stream::poll_fn(move |cx| stream.poll_piece(cx)))
+    } else if let Some(file) = body_file {
         match tokio::fs::File::open(&file.path).await {
             Ok(opened) => {
                 Body::from_stream(tokio_util::io::ReaderStream::new(opened.take(file.len)))
@@ -231,6 +305,39 @@ async fn web_response(response: dsh_host_webserver::units::u007c::WebResponse) -
 
 use axum::response::IntoResponse;
 
+/// The copy of a served file with `suffix`, if it is at least as new as the
+/// file and the file is served whole.
+async fn sibling(
+    path: &std::path::Path,
+    len: u64,
+    suffix: &str,
+) -> Option<(std::path::PathBuf, u64)> {
+    let original = tokio::fs::metadata(path).await.ok()?;
+    if original.len() != len {
+        return None;
+    }
+    let mut name = path.file_name()?.to_os_string();
+    name.push(".");
+    name.push(suffix);
+    let packed = path.with_file_name(name);
+    let meta = tokio::fs::metadata(&packed).await.ok()?;
+    (meta.is_file() && meta.modified().ok()? >= original.modified().ok()?)
+        .then_some((packed, meta.len()))
+}
+
+/// Whether `Accept-Encoding` names `coding` with a non-zero weight.
+fn accepts(headers: &[(String, String)], coding: &str) -> bool {
+    headers
+        .iter()
+        .filter(|(name, _)| name.eq_ignore_ascii_case("accept-encoding"))
+        .flat_map(|(_, value)| value.split(','))
+        .any(|offer| {
+            let mut parts = offer.split(';').map(str::trim);
+            parts.next().is_some_and(|name| name.eq_ignore_ascii_case(coding))
+                && !parts.any(|param| param.replace(' ', "") == "q=0")
+        })
+}
+
 /// Axum fallback seam. Transport-independent matching, method behavior,
 /// traversal rejection, MIME, ETag, HEAD, and index rendering all happen in
 /// the integrated webserver/static owners.
@@ -253,6 +360,19 @@ pub async fn handle(
     if !admission.is_trusted(&parts.method, &target, &parts.headers) {
         return (StatusCode::FORBIDDEN, "forbidden").into_response();
     }
+    if let Some(server) = super::plugin_routes::upgrade_owner(&state, &parts) {
+        return super::plugin_routes::upgrade(&admission, server, Request::from_parts(parts, body)).await;
+    }
+    if let Some(server) = state.plugin_route_owner(parts.uri.path()).cloned() {
+        return super::plugin_routes::serve(&admission, &server, parts, body).await;
+    }
+    let (parts, body) = match state.plugin_request_listener().cloned() {
+        Some(server) => match super::plugin_routes::offer(&server, parts, body).await {
+            Ok(response) => return response,
+            Err(request) => request,
+        },
+        None => (parts, body),
+    };
 
     let auth_requirement = match assets.authorization_for(&target) {
         Ok(requirement) => requirement,
@@ -330,6 +450,8 @@ mod tests {
             std::fs::write(root.join("index.html"), "<head></head><body>shell</body>").unwrap();
             std::fs::create_dir(root.join("gpui")).unwrap();
             std::fs::write(root.join("gpui/index.html"), "<body>GPUI</body>").unwrap();
+            std::fs::write(root.join("gpui/plugin-runtime.html"), "<body>plugins</body>").unwrap();
+            std::fs::write(root.join("gpui/plugin-surface.html"), "<body></body>").unwrap();
             std::fs::write(root.join("client-12345678_bg.wasm"), b"\0asm").unwrap();
             std::fs::write(root.join("large-12345678.wasm"), vec![b'x'; 300 * 1024]).unwrap();
             std::fs::write(root.join("app.js"), "export {}").unwrap();
@@ -352,6 +474,12 @@ mod tests {
     use axum::Router;
 
     async fn fixture() -> Fixture {
+        fixture_with_plugins(None).await
+    }
+
+    async fn fixture_with_plugins(
+        plugins: Option<Arc<dsh_host_webserver::units::u007c::WebServer>>,
+    ) -> Fixture {
         let dist = Dist::new();
         let mut config = WebHostConfig::ephemeral();
         config.dist_index = Some(dist.0.join("index.html").to_string_lossy().into_owned());
@@ -376,6 +504,9 @@ mod tests {
         let admission = AdmissionController::from_runtime(&config, runtime);
         let state = WebHostState::with_admission(config, None, Some(admission)).unwrap();
         state.install_pairing(crate::pairing::PairingRequests::new(Default::default()));
+        if let Some(plugins) = plugins {
+            state.install_plugin_routes(plugins);
+        }
         Fixture {
             router: router(state),
             launch_target,
@@ -464,6 +595,144 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn plugin_upgrade_routes_switch_protocols_for_admitted_callers() {
+        use dsh_host_webserver::units::u007c::{
+            WebAuthenticationRule, WebCompression, WebServer, WebServerConfig, WebUpgradeRoute,
+        };
+        let plugins = WebServer::new(WebServerConfig {
+            host: "127.0.0.1".into(),
+            port: 0,
+            tls: None,
+            compression: WebCompression::None,
+            compression_level: 1,
+            compression_threshold_bytes: 1024,
+        })
+        .unwrap();
+        let _route = plugins
+            .register_upgrade(WebUpgradeRoute {
+                path: "/plugin/ws".into(),
+                handler: Arc::new(|_invocation| Box::pin(async {})),
+                auth: WebAuthenticationRule::default(),
+            })
+            .unwrap();
+        let Fixture {
+            mut router,
+            launch_target,
+            _dist,
+        } = fixture_with_plugins(Some(plugins)).await;
+        let exchange = router.call(get(&launch_target)).await.unwrap();
+        let set_cookie = exchange.headers()[header::SET_COOKIE]
+            .to_str()
+            .unwrap()
+            .to_owned();
+        let upgrade = |cookie: Option<&str>| {
+            let mut request = get("/plugin/ws");
+            let headers = request.headers_mut();
+            headers.insert(header::CONNECTION, HeaderValue::from_static("Upgrade"));
+            headers.insert(header::UPGRADE, HeaderValue::from_static("websocket"));
+            headers.insert("sec-websocket-version", HeaderValue::from_static("13"));
+            headers.insert(
+                "sec-websocket-key",
+                HeaderValue::from_static("dGhlIHNhbXBsZSBub25jZQ=="),
+            );
+            if let Some(cookie) = cookie {
+                headers.insert(header::COOKIE, HeaderValue::from_str(cookie).unwrap());
+            }
+            request
+        };
+        let anonymous = router.call(upgrade(None)).await.unwrap();
+        assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
+        let admitted = router
+            .call(upgrade(Some(cookie_pair(&set_cookie))))
+            .await
+            .unwrap();
+        assert_eq!(admitted.status(), StatusCode::SWITCHING_PROTOCOLS);
+        assert_eq!(
+            admitted.headers()["sec-websocket-accept"],
+            "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+        );
+        let missing = router
+            .call({
+                let mut request = upgrade(Some(cookie_pair(&set_cookie)));
+                *request.uri_mut() = "/plugin/other".parse().unwrap();
+                request
+            })
+            .await
+            .unwrap();
+        assert_ne!(missing.status(), StatusCode::SWITCHING_PROTOCOLS);
+    }
+
+    #[tokio::test]
+    async fn plugin_runtime_document_alone_gets_the_framed_plugin_policy() {
+        let Fixture {
+            mut router,
+            launch_target,
+            _dist,
+        } = fixture().await;
+        let exchange = router.call(get(&launch_target)).await.unwrap();
+        let set_cookie = exchange.headers()[header::SET_COOKIE]
+            .to_str()
+            .unwrap()
+            .to_owned();
+        let authenticated = |path: &str| {
+            let mut request = get(path);
+            request.headers_mut().insert(
+                header::COOKIE,
+                HeaderValue::from_str(cookie_pair(&set_cookie)).unwrap(),
+            );
+            request
+        };
+        let runtime = router
+            .call(authenticated(super::super::security::PLUGIN_RUNTIME_PATH))
+            .await
+            .unwrap();
+        assert!(runtime.headers()["permissions-policy"].to_str().unwrap().contains("fullscreen=(self)"));
+        assert_eq!(runtime.status(), StatusCode::OK);
+        assert_eq!(
+            runtime.headers()[header::CONTENT_SECURITY_POLICY],
+            super::super::security::PLUGIN_RUNTIME_CSP
+        );
+        assert_eq!(runtime.headers()["x-frame-options"], "SAMEORIGIN");
+        let surface = router
+            .call(authenticated(super::super::security::PLUGIN_SURFACE_PATH))
+            .await
+            .unwrap();
+        assert_eq!(
+            surface.headers()[header::CONTENT_SECURITY_POLICY],
+            super::super::security::PLUGIN_RUNTIME_CSP
+        );
+        assert_eq!(surface.headers()["x-frame-options"], "SAMEORIGIN");
+        let mut revalidate = authenticated(super::super::security::PLUGIN_SURFACE_PATH);
+        revalidate
+            .headers_mut()
+            .insert(header::IF_NONE_MATCH, surface.headers()[header::ETAG].clone());
+        let cached = router.call(revalidate).await.unwrap();
+        assert_eq!(cached.status(), StatusCode::NOT_MODIFIED);
+        assert_eq!(
+            cached.headers()[header::CONTENT_SECURITY_POLICY],
+            super::super::security::PLUGIN_RUNTIME_CSP
+        );
+        assert_eq!(cached.headers()["x-frame-options"], "SAMEORIGIN");
+        let voice = router.call(authenticated(super::super::voice_page::PATH)).await.unwrap();
+        assert_eq!(voice.status(), StatusCode::OK);
+        assert_eq!(
+            voice.headers()[header::CONTENT_SECURITY_POLICY],
+            super::super::voice_page::CONTENT_SECURITY_POLICY
+        );
+        assert_eq!(voice.headers()["x-frame-options"], "DENY");
+        assert!(voice.headers()["permissions-policy"].to_str().unwrap().contains("microphone=(self)"));
+        let script = router.call(authenticated(super::super::voice_page::SCRIPT_PATH)).await.unwrap();
+        assert!(script.headers()["permissions-policy"].to_str().unwrap().contains("microphone=()"));
+        let shell = router.call(authenticated("/gpui/")).await.unwrap();
+        assert_eq!(shell.status(), StatusCode::OK);
+        assert_eq!(
+            shell.headers()[header::CONTENT_SECURITY_POLICY],
+            super::super::security::CONTENT_SECURITY_POLICY
+        );
+        assert_eq!(shell.headers()["x-frame-options"], "DENY");
+    }
+
+    #[tokio::test]
     async fn launch_token_redirects_to_cookie_authenticated_index() {
         let Fixture {
             mut router,
@@ -542,6 +811,11 @@ mod tests {
                     .unwrap()
                     .contains("microphone=(self)")
             );
+            let policy = app.headers()["permissions-policy"].to_str().unwrap();
+            for feature in ["autoplay", "fullscreen", "local-fonts", "screen-wake-lock"] {
+                assert!(policy.contains(&format!("{feature}=(self)")), "{feature}");
+            }
+            assert!(policy.contains("payment=()"));
             let mut revalidate = get(path);
             revalidate
                 .headers_mut()
@@ -593,6 +867,32 @@ mod tests {
         let post = router.call(post).await.unwrap();
         assert_eq!(post.status(), StatusCode::METHOD_NOT_ALLOWED);
         assert_eq!(post.headers()[header::ALLOW], "GET, HEAD");
+    }
+
+    #[tokio::test]
+    async fn a_large_file_is_sent_in_the_smallest_form_the_browser_takes() {
+        let Fixture {
+            mut router, _dist, ..
+        } = fixture().await;
+        for (suffix, body) in [("br", "brotli copy"), ("gz", "gzip copy")] {
+            std::fs::write(_dist.0.join(format!("large-12345678.wasm.{suffix}")), body).unwrap();
+        }
+        for (accept, coding, length) in [
+            ("gzip, deflate, br", Some("br"), 11),
+            ("gzip, deflate", Some("gzip"), 9),
+            ("br;q=0, gzip", Some("gzip"), 9),
+            ("identity", None, 300 * 1024),
+        ] {
+            let mut request = get("/large-12345678.wasm");
+            request.headers_mut().insert(header::ACCEPT_ENCODING, accept.parse().unwrap());
+            let response = router.call(request).await.unwrap();
+            assert_eq!(response.status(), StatusCode::OK, "{accept}");
+            assert_eq!(response.headers()[header::CONTENT_TYPE], "application/wasm", "{accept}");
+            let sent = response.headers().get(header::CONTENT_ENCODING).map(|name| name.to_str().unwrap());
+            assert_eq!(sent, coding, "{accept}");
+            let body = to_bytes(response.into_body(), 400 * 1024).await.unwrap();
+            assert_eq!(body.len(), length, "{accept}");
+        }
     }
 
     #[tokio::test]

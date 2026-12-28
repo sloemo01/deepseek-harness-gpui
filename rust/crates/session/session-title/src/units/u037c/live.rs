@@ -10,7 +10,6 @@ use std::sync::Arc;
 
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::SessionId;
-use dsh_core::session_header::SessionOrigin;
 use dsh_core_agent::{Agent, LiveAgentRegistry};
 use dsh_prelude::serde_json::Value;
 
@@ -61,7 +60,7 @@ pub fn title_event_of(event: &EventEnvelope) -> TitleEvent {
             text: text_content(event.data.get("content")),
         },
         "session/title" => {
-            match dsh_prelude::serde_json::from_value::<SessionTitleEventData>(event.data.clone()) {
+            match dsh_prelude::serde_json::from_value::<SessionTitleEventData>(event.data.clone().into()) {
                 Ok(data) => TitleEvent::Title {
                     seq,
                     time: event.time as f64,
@@ -146,10 +145,7 @@ impl TitleSession for LiveTitleSession {
     }
 
     fn origin(&self) -> Option<String> {
-        match self.agent.header().origin {
-            Some(SessionOrigin::Subagent) => Some("subagent".to_owned()),
-            None => None,
-        }
+        self.agent.header().origin.map(|origin| origin.as_str().to_owned())
     }
 
     fn request_route(&self) -> Option<SessionTitleModelIdentity> {
@@ -157,6 +153,13 @@ impl TitleSession for LiveTitleSession {
             .request_header_config()
             .as_ref()
             .and_then(route_from_config)
+    }
+
+    fn last_step_is_start(&self) -> bool {
+        self.agent
+            .turn_boundary()
+            .last_step_boundary
+            .is_some_and(|boundary| boundary.kind == dsh_core_agent::units::u031b::StepBoundaryKind::Start)
     }
 }
 
@@ -218,7 +221,10 @@ mod tests {
                     "source":{"kind":"user"},
                     "content":[
                         {"type":"text","text":"first"},
-                        {"type":"image","attachment":"ignored"},
+                        {"type":"image","attachment":{
+                            "attachmentId": format!("sha256:{}", "a".repeat(64)),
+                            "mediaType":"image/png","bytes":1,"width":1,"height":1
+                        }},
                         {"type":"text","text":"second"}
                     ]
                 }),
@@ -229,7 +235,7 @@ mod tests {
         agent
             .append_event(
                 "request/header",
-                json!({"header":{"config":{"provider":"p","model":"m"}},"reason":"test"}),
+                json!({"header":{"config":{"provider":"p","model":"m"}},"reason":"initial"}),
             )
             .expect("request header");
         let session = LiveTitleSession::new(agent);

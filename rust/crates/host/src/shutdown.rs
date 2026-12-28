@@ -5,6 +5,31 @@ use std::{future::Future, time::Duration};
 /// Grace allowed for the application tree to dispose before forced exit.
 pub const PROCESS_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// How long the HTTP server may finish open requests before plugins are torn down.
+///
+/// The oracle cuts every connection at once (`packages/host/webserver/src/index.ts`,
+/// `closeAllConnections`). Here a request that is being answered may finish.
+/// An answer its plugin is still writing ends when the Host stops; a long poll
+/// ends only with its plugin, so waiting the whole [`PROCESS_SHUTDOWN_TIMEOUT`]
+/// for it would only delay the exit.
+pub const HTTP_DRAIN_GRACE: Duration = Duration::from_secs(2);
+
+/// Wait for a stopping HTTP server, at most `grace`. A server still busy then
+/// keeps running beside the rest of the shutdown and ends with the process.
+pub async fn drain_http<E: std::fmt::Display, J: std::fmt::Display>(
+    server: impl Future<Output = Result<Result<(), E>, J>>,
+    grace: Duration,
+) -> Result<(), String> {
+    match tokio::time::timeout(grace, server).await {
+        Ok(Ok(served)) => served.map_err(|error| error.to_string()),
+        Ok(Err(joined)) => Err(joined.to_string()),
+        Err(_) => {
+            tracing::info!(?grace, "requests still open at shutdown are cut");
+            Ok(())
+        }
+    }
+}
+
 /// How the process should end after a shutdown request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Exit {

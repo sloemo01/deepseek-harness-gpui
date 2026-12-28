@@ -16,21 +16,6 @@ pub const MAX_BADGE_TEXT_LENGTH: usize = 12;
 pub const LISTING_TIMEOUT: &str = "MODEL_LISTING_TIMEOUT";
 pub const APP_PRODUCT: &str = "deepseek-harness";
 
-fn deepseek_attribution_user_agent() -> String {
-    // The TypeScript oracle reads the harness package version (0.2.3-alpha.2);
-    // the migration crate's placeholder Rust version is not provider-facing identity.
-    let base = "deepseek-harness/0.2.3-alpha.2 (+https://github.com/deepseek-ai/deepseek-harness)";
-    match std::env::var("DSH_USER_AGENT_SUFFIX")
-        .ok()
-        .filter(|value| !value.is_empty())
-    {
-        Some(suffix) if dsh_llm_llm::units::u085a::valid_product_token(&suffix) => {
-            format!("{base} {suffix}")
-        }
-        _ => base.into(),
-    }
-}
-
 /// The listing endpoint of a Messages root: `/models` at its origin.
 pub fn model_listing_url(base_url: &str) -> String {
     let mut origin = url::Url::parse(base_url).expect("validated DeepSeek baseURL must be a URL");
@@ -481,7 +466,7 @@ pub async fn request_model_listing(
         .get(url)
         .header(
             reqwest::header::USER_AGENT,
-            deepseek_attribution_user_agent(),
+            dsh_llm_llm::units::u085a::harness_user_agent(),
         )
         .header(reqwest::header::ACCEPT, "application/json");
     for (name, value) in headers {

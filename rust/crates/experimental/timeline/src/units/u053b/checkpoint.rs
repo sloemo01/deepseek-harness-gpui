@@ -17,9 +17,9 @@ pub const CHECKPOINT_BYTES: usize = 2 * 1024 * 1024;
 #[serde(deny_unknown_fields)]
 pub struct CheckpointTask {
     pub id: String,
+    pub title: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
-    pub title: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -95,65 +95,14 @@ impl Checkpoint {
 
     /// Normalize file values through the same graph and progress checks as task edits.
     pub fn from_json(input: Value) -> TimelineResult<Self> {
-        let data: CheckpointData =
-            serde_json::from_value(input).map_err(|error| invalid("Timeline checkpoint", error))?;
-        if data.format != "dsh-timeline-tree" || data.version != 1 {
-            return Err(invalid(
-                "Timeline checkpoint",
-                "expected format dsh-timeline-tree version 1",
-            ));
-        }
-        if data.tasks.len() > 1000 {
-            return Err(invalid("Timeline checkpoint", "at most 1000 tasks"));
-        }
-        if data
-            .discussions
-            .as_ref()
-            .is_some_and(|rows| rows.len() > 10000)
-        {
-            return Err(invalid("Timeline checkpoint", "at most 10000 discussions"));
-        }
-        let mut patches = Vec::new();
-        let mut priorities = std::collections::HashMap::new();
-        let mut histories = std::collections::HashMap::new();
-        for task in &data.tasks {
-            priorities.insert(task.id.clone(), task.priority.clone().flatten());
-            histories.insert(task.id.clone(), task.history.clone().unwrap_or_default());
-            patches.push(TaskPatch {
-                id: task.id.clone(),
-                parent: task.parent.clone().map(Some),
-                title: Some(task.title.clone()),
-                description: task.description.clone(),
-                status: task.status,
-                done: task.done,
-                time_share: task.weight,
-                note: task.note.clone(),
-                details: task.details.clone(),
-                ..Default::default()
-            });
-        }
-        let mut tasks = if patches.is_empty() {
-            vec![]
-        } else {
-            patch_tasks(&[], &patches, 0.0, 1000, "checkpoint")?
-        };
-        for task in &mut tasks {
-            task.priority = priorities.get(&task.id).copied().flatten();
-            task.history = histories.get(&task.id).cloned().unwrap_or_default();
-        }
-        let ids: std::collections::HashSet<&str> =
-            tasks.iter().map(|task| task.id.as_str()).collect();
-        if data.discussions.as_ref().is_some_and(|rows| {
-            rows.iter().any(|note| {
-                note.task
-                    .as_ref()
-                    .is_some_and(|task| !ids.contains(task.as_str()))
-            })
-        }) {
-            return Err(TimelineError::new(
-                "Timeline checkpoint discussion refers to an unknown task",
-            ));
-        }
+        // Use the projection domain's full schema, including trimmed identifiers,
+        // UTF-16 bounds, timestamps, history, discussions and graph validation.
+        // The two domains share wire types, not Rust structs.
+        let validated = crate::units::u057a::Checkpoint::from_json(input)
+            .map_err(|error| TimelineError::new(error.message))?;
+        let (data, tasks) = serde_json::to_value((validated.data, validated.tasks))
+            .and_then(serde_json::from_value)
+            .map_err(|error| invalid("Timeline checkpoint", error))?;
         Ok(Self { data, tasks })
     }
 

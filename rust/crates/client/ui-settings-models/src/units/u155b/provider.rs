@@ -1,27 +1,23 @@
-use std::{collections::HashSet, future::Future, pin::Pin, rc::Rc};
+use std::{future::Future, pin::Pin, rc::Rc};
 
 use dsh_ui_prelude::{
-    ActiveTheme, div,
+    div,
     gpui::prelude::*,
     gpui::{
-        App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, Render,
-        Subscription, Window,
+        App, AppContext, Context, Entity, EventEmitter, FocusHandle, Render, Subscription, Window,
     },
-    icon,
-    metrics::radius,
     px,
     serde::Serialize,
-    serde_json::json,
 };
 
 use super::{
-    ApiKeyField, CatalogChange, CatalogOptions, DeepSeekModelsEditor, FieldChange, FieldInput,
-    InputField, ModelDraft, ModelFailure, ModelsCopy,
-    controls::{
-        SelectInput, Selected, button, check, control, editor_footer, error, field, label, tooltip,
-    },
+    ApiKeyField, FieldChange, FieldInput, ModelDraft, ModelFailure, ModelsCopy,
+    controls::{SelectInput, Selected, editor_footer, error, field, label},
     copy::js_trim,
     validate_models, validate_reasoning,
+};
+use crate::units::u150a::{
+    ModelListEditor, ModelListEvent, ModelListHost, ModelListOptions, ProbeTarget,
 };
 
 const NAMESPACE: &str = "llm-pi-ai";
@@ -31,7 +27,7 @@ const GEMINI: &str = "google-generative-ai";
 pub type ModelsReply<T> = Pin<Box<dyn Future<Output = T> + 'static>>;
 
 /// Exact profile shape for the value of the `providers.<route>` set operation.
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(crate = "dsh_ui_prelude::serde")]
 pub struct NewProviderProfile {
     #[serde(rename = "displayName", skip_serializing_if = "Option::is_none")]
@@ -66,21 +62,6 @@ pub struct DiscoveredModel {
     pub context_window: Option<u64>,
     pub max_tokens: Option<u64>,
     pub input_modalities: Option<Vec<String>>,
-}
-
-impl DiscoveredModel {
-    fn draft(&self) -> ModelDraft {
-        let mut model = ModelDraft::default();
-        model.set("id", Some(json!(self.id)));
-        model.set("name", self.name.as_ref().map(|name| json!(name)));
-        model.set("contextWindow", self.context_window.map(|n| json!(n)));
-        model.set("maxTokens", self.max_tokens.map(|n| json!(n)));
-        model.set(
-            "input",
-            self.input_modalities.as_ref().map(|items| json!(items)),
-        );
-        model
-    }
 }
 
 /// Models writes map to normal settings, credentials and LLM dispatch, not a second store.
@@ -181,52 +162,6 @@ fn protocol_label(copy: ModelsCopy, protocol: &str) -> String {
     copy.text(key)
 }
 
-fn id(model: &ModelDraft) -> &str {
-    model
-        .fields
-        .get("id")
-        .and_then(|id| id.as_str())
-        .unwrap_or("")
-}
-
-struct Picker {
-    candidates: Vec<DiscoveredModel>,
-    flipped: HashSet<String>,
-    focuses: Vec<FocusHandle>,
-    previous_focus: Option<FocusHandle>,
-}
-
-impl Picker {
-    fn picked(&self, id: &str, configured: &HashSet<&str>) -> bool {
-        (configured.is_empty() || configured.contains(id)) != self.flipped.contains(id)
-    }
-
-    fn plan(&self, rows: &[ModelDraft]) -> (Vec<bool>, Vec<ModelDraft>) {
-        let configured: HashSet<_> = rows.iter().map(id).filter(|x| !x.is_empty()).collect();
-        let listed: HashSet<_> = self.candidates.iter().map(|c| c.id.as_str()).collect();
-        let keep: Vec<_> = rows
-            .iter()
-            .map(|model| {
-                let id = id(model);
-                !listed.contains(id) || self.picked(id, &configured)
-            })
-            .collect();
-        let kept: HashSet<_> = rows
-            .iter()
-            .zip(&keep)
-            .filter(|(_, keep)| **keep)
-            .map(|(row, _)| id(row))
-            .collect();
-        let append = self
-            .candidates
-            .iter()
-            .filter(|c| self.picked(&c.id, &configured) && !kept.contains(c.id.as_str()))
-            .map(DiscoveredModel::draft)
-            .collect();
-        (keep, append)
-    }
-}
-
 /// Inputs supplied by the add-provider owner, from the live schema and directory snapshot.
 pub struct CustomProviderOptions {
     pub taken: Vec<String>,
@@ -251,16 +186,15 @@ pub struct CustomProviderCard {
     inputs: [Entity<FieldInput>; 3],
     select: Entity<SelectInput>,
     key: Entity<ApiKeyField>,
-    catalog: Entity<DeepSeekModelsEditor>,
-    query: Entity<FieldInput>,
+    catalog: Entity<ModelListEditor>,
+    /// The rows as the list editor last reported them.
+    models: Vec<ModelDraft>,
     protocol: String,
     busy: bool,
     list_busy: bool,
     committed: bool,
     failure: Option<String>,
-    fetch_failure: Option<String>,
-    picker: Option<Picker>,
-    focuses: [FocusHandle; 6],
+    focuses: [FocusHandle; 2],
     _subscriptions: Vec<Subscription>,
 }
 
@@ -270,6 +204,7 @@ impl CustomProviderCard {
     pub fn new(
         options: CustomProviderOptions,
         host: Rc<dyn CustomProviderHost>,
+        list_host: Rc<dyn ModelListHost>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -278,21 +213,18 @@ impl CustomProviderCard {
         let select = cx.new(|cx| SelectInput::new(window, cx));
         let key = cx.new(|cx| ApiKeyField::new(window, cx));
         let catalog = cx.new(|cx| {
-            DeepSeekModelsEditor::new(
+            ModelListEditor::new(
                 Vec::new(),
                 None,
                 false,
-                CatalogOptions {
-                    input_field: InputField::PiAi,
-                    ..CatalogOptions::default()
-                },
+                ModelListOptions::default(),
+                list_host,
                 window,
                 cx,
             )
         });
-        let query = cx.new(|cx| FieldInput::new("", window, cx));
         let mut subscriptions = Vec::new();
-        for input in inputs.iter().chain([&query]) {
+        for input in &inputs {
             subscriptions.push(cx.subscribe(input, |_, _, event, cx| {
                 if *event == FieldChange::Changed {
                     cx.notify();
@@ -310,7 +242,17 @@ impl CustomProviderCard {
                 cx.notify();
             }
         }));
-        subscriptions.push(cx.subscribe(&catalog, |_, _, _: &CatalogChange, cx| cx.notify()));
+        subscriptions.push(cx.subscribe(
+            &catalog,
+            |view, _, event: &ModelListEvent, cx| match event {
+                ModelListEvent::Changed(models) => {
+                    view.models = models.clone();
+                    cx.notify();
+                }
+                ModelListEvent::Reset => {}
+                ModelListEvent::Busy(busy) => view.set_busy(false, *busy, cx),
+            },
+        ));
         Self {
             host,
             options,
@@ -318,23 +260,37 @@ impl CustomProviderCard {
             select,
             key,
             catalog,
-            query,
+            models: Vec::new(),
             protocol,
             busy: false,
             list_busy: false,
             committed: false,
             failure: None,
-            fetch_failure: None,
-            picker: None,
             focuses: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
             _subscriptions: subscriptions,
         }
     }
 
-    /// Update live affordances without replacing the opened-at revision.
-    pub fn set_read_only(&mut self, read_only: bool, cx: &mut Context<Self>) {
-        self.options.read_only = read_only;
-        cx.notify();
+    /// Update the live directory facts without replacing the opened-at revision.
+    pub fn set_live(
+        &mut self,
+        taken: Vec<String>,
+        protocols: Vec<String>,
+        reasoning_levels: Vec<String>,
+        read_only: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if self.options.taken != taken
+            || self.options.protocols != protocols
+            || self.options.reasoning_levels != reasoning_levels
+            || self.options.read_only != read_only
+        {
+            self.options.taken = taken;
+            self.options.protocols = protocols;
+            self.options.reasoning_levels = reasoning_levels;
+            self.options.read_only = read_only;
+            cx.notify();
+        }
     }
 
     fn disabled(&self) -> bool {
@@ -401,7 +357,7 @@ impl CustomProviderCard {
     }
 
     fn create(&mut self, cx: &mut Context<Self>) {
-        let rows = self.catalog.read(cx).models();
+        let rows = self.models.clone();
         if self.disabled() || !self.gates(&rows, cx).ready {
             return;
         }
@@ -462,245 +418,16 @@ impl CustomProviderCard {
         })
         .detach();
     }
-
-    fn fetch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.profile_disabled() || self.list_busy {
-            return;
-        }
-        let base_url = js_trim(self.inputs[2].read(cx).value()).to_owned();
-        let gates = self.gates(&[], cx);
-        if base_url.is_empty() || gates.endpoint || gates.key.is_some() {
-            return;
-        }
-        let draft = js_trim(self.key.read(cx).value(cx));
-        let request = DiscoveryRequest {
-            base_url,
-            api: self.protocol.clone(),
-            api_key: (!draft.is_empty()).then(|| draft.to_owned()),
-        };
-        let host = self.host.clone();
-        let handle = window.window_handle();
-        let previous_focus = window.focused(cx);
-        self.fetch_failure = None;
-        self.set_busy(false, true, cx);
-        cx.spawn(async move |view, cx| {
-            let result = host.discover(NAMESPACE, request).await;
-            let opened = view
-                .update(cx, |view, cx| {
-                    view.set_busy(false, false, cx);
-                    match result {
-                        Err(message) => {
-                            view.fetch_failure = Some(message);
-                            false
-                        }
-                        Ok(items) if items.is_empty() => {
-                            view.fetch_failure = Some(ModelsCopy::current(cx).text("fetchEmpty"));
-                            false
-                        }
-                        Ok(items) => {
-                            let mut candidates: Vec<DiscoveredModel> = Vec::new();
-                            for candidate in items {
-                                if let Some(prior) =
-                                    candidates.iter_mut().find(|prior| prior.id == candidate.id)
-                                {
-                                    *prior = candidate;
-                                } else {
-                                    candidates.push(candidate);
-                                }
-                            }
-                            let focuses = (0..candidates.len())
-                                .map(|_| cx.focus_handle().tab_stop(true))
-                                .collect();
-                            view.query.update(cx, |field, cx| field.set_value("", cx));
-                            view.picker = Some(Picker {
-                                candidates,
-                                flipped: HashSet::new(),
-                                focuses,
-                                previous_focus,
-                            });
-                            true
-                        }
-                    }
-                })
-                .unwrap_or(false);
-            if opened {
-                let _ = cx.update_window(handle, |_, window, cx| {
-                    let _ = view.update(cx, |view, cx| {
-                        view.query.read(cx).focus_handle(cx).focus(window);
-                    });
-                });
-            }
-        })
-        .detach();
-    }
-
-    fn close_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(picker) = self.picker.take()
-            && let Some(focus) = picker.previous_focus
-        {
-            focus.focus(window);
-        }
-        cx.notify();
-    }
-
-    fn picker_body(&self, picker: &Picker, rows: &[ModelDraft], cx: &mut Context<Self>) -> Div {
-        let copy = ModelsCopy::current(cx);
-        let p = cx.theme().palette;
-        let query = self.query.read(cx).value();
-        let visible = if js_trim(query).is_empty() {
-            (0..picker.candidates.len()).collect()
-        } else {
-            self.host.search_candidates(&picker.candidates, query)
-        };
-        let configured: HashSet<_> = rows.iter().map(id).filter(|x| !x.is_empty()).collect();
-        let all = !visible.is_empty()
-            && visible
-                .iter()
-                .all(|index| picker.picked(&picker.candidates[*index].id, &configured));
-        let selected: Vec<_> = visible
-            .iter()
-            .map(|index| {
-                let id = picker.candidates[*index].id.clone();
-                let flipped = (configured.is_empty() || configured.contains(id.as_str())) == all;
-                (id, flipped)
-            })
-            .collect();
-        let weak = cx.weak_entity();
-        let toolbar = div()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .child(div().flex_1().child(self.query.clone()))
-            .child(button(
-                copy.text(if all {
-                    "fetchDeselectAll"
-                } else {
-                    "fetchSelectAll"
-                }),
-                &self.focuses[3],
-                visible.is_empty(),
-                false,
-                cx,
-                move |_, cx| {
-                    let _ = weak.update(cx, |view, cx| {
-                        if let Some(picker) = &mut view.picker {
-                            for (id, flip) in &selected {
-                                if *flip {
-                                    picker.flipped.insert(id.clone());
-                                } else {
-                                    picker.flipped.remove(id);
-                                }
-                            }
-                            cx.notify();
-                        }
-                    });
-                },
-            ));
-        let mut list = div()
-            .id("models-discovery-list")
-            .max_h(px(320.))
-            .overflow_y_scroll()
-            .flex()
-            .flex_col()
-            .gap(px(2.));
-        if visible.is_empty() {
-            list = list.child(
-                label(copy.text("fetchNoMatches"), cx)
-                    .my(px(24.))
-                    .text_center()
-                    .text_size(px(13.))
-                    .line_height(px(20.)),
-            );
-        }
-        for index in visible {
-            let candidate = &picker.candidates[index];
-            let id = candidate.id.clone();
-            let hint = candidate.name.clone().unwrap_or_else(|| id.clone());
-            let selected = picker.picked(&id, &configured);
-            let weak = cx.weak_entity();
-            list = list.child(tooltip(
-                check(
-                    id.clone(),
-                    &picker.focuses[index],
-                    selected,
-                    false,
-                    cx,
-                    move |_, cx| {
-                        let _ = weak.update(cx, |view, cx| {
-                            if let Some(picker) = &mut view.picker
-                                && !picker.flipped.remove(&id)
-                            {
-                                picker.flipped.insert(id.clone());
-                            }
-                            cx.notify();
-                        });
-                    },
-                )
-                .px(px(8.))
-                .py(px(6.))
-                .truncate()
-                .rounded(px(radius::MD))
-                .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                .font_family(dsh_ui_prelude::theme::CODE_FAMILY_STACK[0]),
-                hint,
-            ));
-        }
-        let (keep, append) = picker.plan(rows);
-        let empty = !rows.is_empty() && !keep.iter().any(|keep| *keep) && append.is_empty();
-        let weak = cx.weak_entity();
-        let cancel = button(
-            copy.text("cancel"),
-            &self.focuses[4],
-            false,
-            false,
-            cx,
-            move |window, cx| {
-                let _ = weak.update(cx, |view, cx| view.close_picker(window, cx));
-            },
-        );
-        let weak = cx.weak_entity();
-        let adopt = button(
-            copy.text("fetchAdopt"),
-            &self.focuses[5],
-            empty,
-            false,
-            cx,
-            move |window, cx| {
-                let _ = weak.update(cx, |view, cx| {
-                    view.catalog.update(cx, |catalog, cx| {
-                        catalog.adopt(&keep, append.clone(), window, cx)
-                    });
-                    view.close_picker(window, cx);
-                });
-            },
-        );
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(6.))
-            .child(label(copy.text("fetchDescription"), cx))
-            .child(toolbar)
-            .child(list)
-            .child(
-                div()
-                    .flex()
-                    .justify_end()
-                    .gap(px(8.))
-                    .child(cancel)
-                    .child(adopt),
-            )
-    }
 }
 
 impl Render for CustomProviderCard {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = cx.theme().palette;
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let copy = ModelsCopy::current(cx);
         let disabled = self.disabled();
         let profile_disabled = self.profile_disabled();
         let route = self.inputs[0].read(cx).value().to_owned();
         let base = self.inputs[2].read(cx).value().to_owned();
-        let rows = self.catalog.read(cx).models();
+        let rows = self.models.clone();
         let gates = self.gates(&rows, cx);
         let url_key = match self.protocol.as_str() {
             "anthropic-messages" => "customAnthropicBaseUrlPlaceholder",
@@ -743,26 +470,33 @@ impl Render for CustomProviderCard {
         });
         let (reasoning_levels, reasoning_levels_only) =
             protocol_reasoning(&self.protocol, &self.options.reasoning_levels);
-        self.catalog.update(cx, |view, cx| {
-            view.configure(
-                CatalogOptions {
-                    input_field: InputField::PiAi,
-                    reasoning_levels,
-                    reasoning_levels_only,
-                    disabled: profile_disabled,
-                    ..CatalogOptions::default()
-                },
-                cx,
-            )
-        });
+        let key_value = js_trim(self.key.read(cx).value(cx)).to_owned();
+        let list_options = ModelListOptions {
+            catalog_provider: None,
+            reasoning_levels,
+            reasoning_levels_only,
+            default_input: None,
+            probe: ProbeTarget {
+                settings_ns: NAMESPACE.to_owned(),
+                provider: None,
+                base_url: Some(js_trim(&base).to_owned()),
+                api: Some(self.protocol.clone()),
+                api_key: (!key_value.is_empty()).then_some(key_value),
+            },
+            probe_blocked: if gates.endpoint {
+                Some("customBaseUrlInvalid")
+            } else {
+                gates.key
+            },
+            disabled: profile_disabled,
+        };
+        self.catalog
+            .update(cx, |list, cx| list.configure(list_options, cx));
+        // The add card this form sits in supplies the surface and padding.
         let mut card = div()
             .flex()
             .flex_col()
             .gap(px(14.))
-            .rounded(px(radius::LG))
-            .py(px(14.))
-            .px(px(16.))
-            .bg(p.alias_bg_module_platform)
             .child(field(copy.text("customRoute"), self.inputs[0].clone(), cx))
             .child(if let Some(key) = gates.route {
                 error(copy.text(key), cx)
@@ -789,44 +523,7 @@ impl Render for CustomProviderCard {
         card = card
             .child(field(copy.text("customApi"), self.select.clone(), cx))
             .child(key_field);
-        let weak = cx.weak_entity();
-        let blocked = if gates.endpoint {
-            Some("customBaseUrlInvalid")
-        } else {
-            gates
-                .key
-                .or_else(|| js_trim(&base).is_empty().then_some("fetchNeedsBaseUrl"))
-        };
-        let mut fetch = control(
-            "fetch-models",
-            &self.focuses[2],
-            profile_disabled || self.list_busy || blocked.is_some(),
-            cx,
-            move |window, cx| {
-                let _ = weak.update(cx, |view, cx| view.fetch(window, cx));
-            },
-        )
-        .absolute()
-        .top(px(12.))
-        .right(px(0.))
-        .rounded(px(radius::SM))
-        .h(px(26.))
-        .px(px(8.))
-        .text_color(p.alias_label_primary)
-        .text_size(px(12.))
-        .line_height(px(18.))
-        .child(copy.text(if self.list_busy {
-            "fetching"
-        } else {
-            "fetchModels"
-        }));
-        if let Some(key) = blocked {
-            fetch = tooltip(fetch, copy.text(key));
-        }
-        card = card.child(div().relative().child(self.catalog.clone()).child(fetch));
-        if let Some(message) = &self.fetch_failure {
-            card = card.child(error(message.clone(), cx));
-        }
+        card = card.child(self.catalog.clone());
         if let Some(message) = &self.failure {
             card = card.child(error(message.clone(), cx));
         } else if !gates.ready
@@ -876,51 +573,6 @@ impl Render for CustomProviderCard {
             ],
             cx,
         ));
-        if let Some(picker) = &self.picker {
-            self.query.update(cx, |field, cx| {
-                field.configure(copy.text("fetchSearch"), false, false, false, cx)
-            });
-            let weak = cx.weak_entity();
-            let close = control(
-                copy.text("close"),
-                &self.focuses[4],
-                false,
-                cx,
-                move |window, cx| {
-                    let _ = weak.update(cx, |view, cx| view.close_picker(window, cx));
-                },
-            )
-            .size(px(28.))
-            .child(
-                icon("close-outline")
-                    .size(14.)
-                    .color(p.alias_label_secondary),
-            );
-            let body = div()
-                .flex()
-                .flex_col()
-                .gap(px(8.))
-                .child(
-                    div()
-                        .flex()
-                        .justify_between()
-                        .items_center()
-                        .child(div().text_size(px(20.)).child(copy.text("fetchTitle")))
-                        .child(close),
-                )
-                .child(self.picker_body(picker, &rows, cx));
-            let weak = cx.weak_entity();
-            card = card.child(super::onboarding::dialog_layer(
-                body,
-                520.,
-                true,
-                window,
-                cx,
-                move |window, cx| {
-                    let _ = weak.update(cx, |view, cx| view.close_picker(window, cx));
-                },
-            ));
-        }
         card
     }
 }

@@ -27,7 +27,8 @@ pub const DSH_INSTALL_DIR_KEY: &str = "DSH_INSTALL_DIR";
 /// Built-in Node executable key.
 pub const DSH_NODE_EXECUTABLE_KEY: &str = "DSH_NODE_EXECUTABLE";
 
-const RESERVED: &[&str] = &[
+/// Keys only the registry itself may set.
+pub const RESERVED: &[&str] = &[
     DSH_HOME_ENV,
     DSH_SHELL_KEY,
     DSH_SESSION_ID_KEY,

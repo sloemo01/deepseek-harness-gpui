@@ -798,7 +798,7 @@ pub struct PreciseSessionEvent {
 impl PreciseSessionEvent {
     /// Interpret one raw persistence/event envelope through the precise core contracts.
     pub fn from_envelope(event: &EventEnvelope) -> Result<Self, String> {
-        let payload = SessionEventPayload::from_value(&event.kind, event.data.clone())?;
+        let payload = SessionEventPayload::from_value(&event.kind, event.data.clone().into())?;
         let surface_op = event
             .surface_op
             .clone()
@@ -833,7 +833,7 @@ impl PreciseSessionEvent {
             kind: self.payload.kind().to_owned(),
             seq: self.seq,
             time: self.time,
-            data: self.payload.to_value()?,
+            data: self.payload.to_value()?.into(),
             surface_op: self
                 .surface_op
                 .map(|op| dsh_prelude::serde_json::to_value(op).map_err(|error| error.to_string()))
@@ -1052,7 +1052,7 @@ mod tests {
             kind: "turn/start".into(),
             seq: SessionSeq::try_from(0).unwrap(),
             time: 7,
-            data: json!({"turn": 1}),
+            data: json!({"turn": 1}).into(),
             ignorable: None,
             surface_op: None,
             source_event_seqs: None,

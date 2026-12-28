@@ -602,6 +602,24 @@ fn team_task_items(value: &Value, t: &TranslateFn<'_>) -> Vec<ToolDetailItem> {
         .collect()
 }
 
+/// The name the tool keeps for the root agent. Older lists can name agents by
+/// Session id only.
+const ROOT_AGENT_NAME: &str = "lead";
+
+/// How many agents a list holds; the root does not count as a subagent.
+fn agent_summary(total: usize, has_root: bool, t: &TranslateFn<'_>) -> String {
+    if !has_root && total > 0 {
+        return trp(t, "detail.agents.count", &[("count", total.to_string())]);
+    }
+    let count = total.saturating_sub(1);
+    let key = if count == 1 { "detail.subagents.count.one" } else { "detail.subagents.count.other" };
+    trp(t, key, &[("count", count.to_string())])
+}
+
+fn has_root(agents: &[Value]) -> bool {
+    agents.iter().any(|agent| agent["name"] == ROOT_AGENT_NAME)
+}
+
 fn agent_list(text: &str, json: Option<&Value>, t: &TranslateFn<'_>) -> Option<ToolDetailsModel> {
     let agents = json.and_then(|json| {
         json.as_object()
@@ -620,15 +638,7 @@ fn agent_list(text: &str, json: Option<&Value>, t: &TranslateFn<'_>) -> Option<T
                 item
             })
             .collect();
-        let mut model = detail_list(
-            items,
-            trp(
-                t,
-                "detail.agents.count",
-                &[("count", agents.len().to_string())],
-            ),
-            t,
-        );
+        let mut model = detail_list(items, agent_summary(agents.len(), has_root(agents), t), t);
         model.compact = Some(true);
         return Some(model);
     }
@@ -637,17 +647,15 @@ fn agent_list(text: &str, json: Option<&Value>, t: &TranslateFn<'_>) -> Option<T
         .replace(text, "")
         .to_string();
     if member_text == "(no subagents)" {
-        return Some(detail_list(
-            Vec::new(),
-            trp(t, "detail.agents.count", &[("count", "0".to_string())]),
-            t,
-        ));
+        return Some(detail_list(Vec::new(), agent_summary(0, false, t), t));
     }
     let pattern = Regex::new(r"^(\S+) \[([^\]]+)\](?: parent=\S+ depth=\d+)?(?: — (.*))?$").ok()?;
     let mut items = Vec::new();
+    let mut root = false;
     for line in member_text.lines() {
         let captures = pattern.captures(line)?;
         let agent = captures.get(1)?.as_str();
+        root |= agent == ROOT_AGENT_NAME;
         let state = captures.get(2)?.as_str();
         let title = captures
             .get(3)
@@ -661,15 +669,8 @@ fn agent_list(text: &str, json: Option<&Value>, t: &TranslateFn<'_>) -> Option<T
         item.badge = Some(detail_badge(state, t));
         items.push(item);
     }
-    let mut model = detail_list(
-        items,
-        trp(
-            t,
-            "detail.agents.count",
-            &[("count", member_text.lines().count().to_string())],
-        ),
-        t,
-    );
+    let summary = agent_summary(items.len(), root, t);
+    let mut model = detail_list(items, summary, t);
     model.compact = Some(true);
     Some(model)
 }
@@ -2434,4 +2435,50 @@ pub fn plan_summary(items: &[PlanItemLike]) -> (usize, usize, Option<String>, us
     };
     let active_extra = active.len().saturating_sub(1);
     (done, total, active_content, active_extra)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LIST: &str = "Subagent capacity: running=1, limit=8\nlead [inactive] — root agent\nreview [running]\nreview/ui [inactive]\ndocs [inactive]\nold-id [unavailable]";
+
+    fn list(text: &str) -> ToolDetailsModel {
+        let translate = |key: &str, values: &[(&str, String)]| {
+            values.iter().fold(key.to_owned(), |text, (_, value)| format!("{text} {value}"))
+        };
+        let json = detail_json(text);
+        control_details("list_agents", &Default::default(), text, json.as_ref(), &translate).unwrap()
+    }
+
+    #[test]
+    fn the_root_is_listed_but_not_counted_as_a_subagent() {
+        let rows = r#"{"running":1,"limit":8,"agents":[
+            {"name":"lead","status":"inactive","description":"root agent"},
+            {"name":"review","status":"running"},
+            {"name":"review/ui","status":"inactive"},
+            {"name":"docs","status":"inactive"},
+            {"name":"old-id","status":"unavailable"}
+        ]}"#;
+        for text in [LIST, rows] {
+            let model = list(text);
+            assert_eq!(model.summary.as_deref(), Some("detail.subagents.count.other 4"), "{text}");
+            assert_eq!(model.items.len(), 5, "{text}");
+            assert_eq!(model.items[0].title.as_deref(), Some("root agent"));
+            assert_eq!(model.items[0].subtitle.as_deref(), Some("lead"));
+        }
+    }
+
+    #[test]
+    fn a_list_without_a_root_counts_its_agents() {
+        for (text, summary) in [
+            ("lead [running] — root agent", "detail.subagents.count.other 0"),
+            ("(no subagents)", "detail.subagents.count.other 0"),
+            ("[]", "detail.subagents.count.other 0"),
+            (r#"[{"name":"lead"},{"name":"check"}]"#, "detail.subagents.count.one 1"),
+            (r#"[{"name":"check","description":"lead"},{"name":"review"}]"#, "detail.agents.count 2"),
+        ] {
+            assert_eq!(list(text).summary.as_deref(), Some(summary), "{text}");
+        }
+    }
 }

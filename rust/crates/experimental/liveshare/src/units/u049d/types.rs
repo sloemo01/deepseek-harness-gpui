@@ -161,6 +161,8 @@ pub struct OwnerShareView {
     #[serde(default)]
     pub viewer_plugins: Vec<ViewerPluginPolicy>,
     pub online: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reconnect_stopped: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub access: Option<ShareAccess>,
 }
@@ -224,6 +226,9 @@ pub struct ShareSessions {
 pub struct StopShareRequest {
     pub share_id: String,
 }
+
+/// Reconnect an existing publication without changing its identity.
+pub type ReconnectShareRequest = StopShareRequest;
 
 /// One stopped share; `unreachable` means the Relay row is still owed.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -92,6 +92,7 @@ pub mod context_meter {
     pub const RING_STROKE: f32 = 2.0;
     pub const PANEL_WIDTH: f32 = 264.0;
     pub const PANEL_VIEWPORT_MARGIN: f32 = 12.0;
+    pub const PANEL_GAP: f32 = 8.0;
     pub const PANEL_PADDING: f32 = 12.0;
     pub const PANEL_RADIUS: f32 = 16.0;
     pub const PANEL_FONT_SIZE: f32 = 12.0;

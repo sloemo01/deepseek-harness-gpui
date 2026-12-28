@@ -45,8 +45,17 @@ impl HostPeer {
         principal: Value,
         interactions: crate::units::u139b::ConnectionInteractions,
     ) -> Self {
+        Self::with_id(uuid::Uuid::new_v4().to_string(), principal, interactions)
+    }
+
+    /// A Peer whose identity its login method assigned.
+    pub fn with_id(
+        id: impl Into<String>,
+        principal: Value,
+        interactions: crate::units::u139b::ConnectionInteractions,
+    ) -> Self {
         Self {
-            id: uuid::Uuid::new_v4().to_string(),
+            id: id.into(),
             principal,
             interactions,
             signal: CancellationToken::new(),
@@ -114,6 +123,7 @@ impl HostPeer {
         WebPeer {
             id: self.id.clone(),
             signal: self.signal.clone(),
+            principal_kind: self.principal.get("kind").and_then(|kind| kind.as_str()).map(str::to_owned),
         }
     }
 }
@@ -144,6 +154,13 @@ struct ProviderEntry {
 pub struct HostAuthenticationRegistration {
     registry: Weak<Mutex<Vec<ProviderEntry>>>,
     id: u64,
+}
+
+impl HostAuthenticationRegistration {
+    /// Identity for [`ConnectionAuthentication::authenticate_except`].
+    pub fn id(&self) -> u64 {
+        self.id
+    }
 }
 
 impl Drop for HostAuthenticationRegistration {
@@ -218,6 +235,16 @@ impl ConnectionAuthentication {
     /// Peer wins; provider failures are logged and produce 503 when no later
     /// provider succeeds.
     pub fn authenticate(&self, request: &ConnectionTrustRequest) -> HostPeerAdmission {
+        self.authenticate_except(request, None)
+    }
+
+    /// [`Self::authenticate`] without one provider, for that provider's own
+    /// process asking what the others decide.
+    pub fn authenticate_except(
+        &self,
+        request: &ConnectionTrustRequest,
+        skip: Option<u64>,
+    ) -> HostPeerAdmission {
         if self.disposed.load(Ordering::SeqCst) || request.aborted || request.socket_destroyed {
             return HostPeerAdmission::Rejection(401);
         }
@@ -228,7 +255,7 @@ impl ConnectionAuthentication {
             .expect("connection authentication poisoned")
             .clone();
         for entry in entries {
-            if !self.contains_provider(entry.id) {
+            if skip == Some(entry.id) || !self.contains_provider(entry.id) {
                 continue;
             }
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -299,6 +326,11 @@ impl HostConnectionService {
         })
     }
 
+    /// The configured authorities, as written.
+    pub fn trusted_hosts(&self) -> &[String] {
+        &self.trusted_hosts
+    }
+
     /// Whether any validated authority names a non-loopback remote host.
     pub fn allows_remote_authorities(&self) -> bool {
         self.trusted_hosts
@@ -330,7 +362,8 @@ impl HostConnectionService {
         self.authentication.dispose();
     }
 
-    fn is_trusted(
+    /// Whether the request passes the Host/Origin checks.
+    pub fn is_trusted(
         &self,
         request: &ConnectionTrustRequest,
         bind_host: Option<&str>,

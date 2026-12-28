@@ -18,6 +18,8 @@ use super::{
     visible_entries,
 };
 
+const PANEL_RADIUS: f32 = 16.;
+
 pub enum Selection {
     Open(String),
     Cancel,
@@ -62,6 +64,12 @@ pub struct DirectoryDialog {
     parent_timer: Option<Task<()>>,
     slow: bool,
     busy: bool,
+    /// A submitted path from the open editor is pending: the editor closes
+    /// only when that listing lands, and a failure keeps the draft.
+    closing_editor: bool,
+    refocus: bool,
+    /// Sideways position of the path.
+    crumbs: dsh_ui_prelude::gpui::ScrollHandle,
 }
 
 impl EventEmitter<Request> for DirectoryDialog {}
@@ -83,6 +91,9 @@ impl DirectoryDialog {
             parent_timer: None,
             slow: false,
             busy: false,
+            closing_editor: false,
+            refocus: false,
+            crumbs: dsh_ui_prelude::gpui::ScrollHandle::new(),
         }
     }
 
@@ -128,6 +139,10 @@ impl DirectoryDialog {
                 self.scan_timer = None;
                 self.parent_timer = None;
                 self.slow = false;
+                if std::mem::take(&mut self.closing_editor) && self.browser.error.is_none() {
+                    self.editor = None;
+                    self.refocus = true;
+                }
             }
             Step::LoadChildren { request } => {
                 // The chained pick scan restarts the silence window like any
@@ -149,6 +164,10 @@ impl DirectoryDialog {
                         let _ = this.update(cx, |this, cx| {
                             if this.browser.parent_wait_expired(ticket) {
                                 this.slow = false;
+                                if std::mem::take(&mut this.closing_editor) {
+                                    this.editor = None;
+                                    this.refocus = true;
+                                }
                                 cx.notify();
                             }
                         });
@@ -185,9 +204,8 @@ impl DirectoryDialog {
         if self.busy {
             return;
         }
-        if self.editor.take().is_some() {
-            window.focus(&self.focus);
-        }
+        let _ = window;
+        self.closing_editor = self.editor.is_some();
         self.preview_timer = None;
         let request = self.browser.navigate(Some(path), false);
         self.request(request, cx);
@@ -249,6 +267,7 @@ impl DirectoryDialog {
             match event {
                 ComposerInputEvent::DraftChanged => {
                     editor.value = draft;
+                    this.closing_editor = false;
                     // Every keystroke re-arms the debounce; the target is
                     // decided when it fires, off the panes as they stand then.
                     let timer = cx
@@ -495,8 +514,10 @@ impl DirectoryDialog {
                                 .items_center()
                                 .gap(px(4.))
                                 .w_full()
+                                .flex_none()
                                 .h(px(28.))
-                                .px(px(4.))
+                                // 4px oracle padding less the 2px focus-ring border.
+                                .px(px(2.))
                                 .rounded(px(8.))
                                 .text_size(px(13.))
                                 .line_height(px(20.))
@@ -540,6 +561,9 @@ impl DirectoryDialog {
 
 impl Render for DirectoryDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if std::mem::take(&mut self.refocus) {
+            window.focus(&self.focus);
+        }
         if !self.browser.open {
             return div();
         }
@@ -569,14 +593,23 @@ impl Render for DirectoryDialog {
                             .gap(px(4.))
                             .items_center()
                             .when(index > 0, |row| {
-                                row.child(icon("chevron-right-outline").size(12.))
+                                row.child(
+                                    icon("chevron-right-outline")
+                                        .size(12.)
+                                        .color(p.alias_label_caption),
+                                )
                             })
                             .child(Self::act(
+                                // Oracle `.crumb`: 13px/20px medium caption text.
                                 div()
-                                    .px(px(4.))
+                                    // Cancels the 2px focus-ring border.
+                                    .mx(px(-2.))
                                     .rounded(px(4.))
                                     .max_w(px(160.))
                                     .text_size(px(13.))
+                                    .line_height(px(20.))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(p.alias_label_caption)
                                     .child(truncated(crumb.name)),
                                 ("directory-crumb", index),
                                 self.busy || self.create.is_some(),
@@ -601,10 +634,16 @@ impl Render for DirectoryDialog {
                 .items_center()
                 .min_w_0()
                 .gap(px(4.))
-                .child(crumbs.flex_1())
+                .child(dsh_ui_prelude::edge_fade::strip(
+                    div().flex().flex_1().min_w_0(),
+                    crumbs.flex_1(),
+                    &self.crumbs,
+                    p.alias_bg_layer_2,
+                ))
                 .child(Self::act(
                     div()
                         .size(px(24.))
+                        .hit_slop(dsh_ui_prelude::touch::slop(24.), dsh_ui_prelude::touch::slop(24.))
                         .rounded(px(6.))
                         .flex()
                         .items_center()
@@ -622,13 +661,13 @@ impl Render for DirectoryDialog {
         let columns = div()
             .id("directory-columns")
             .flex()
-            .gap(px(8.))
+            .gap(px(12.))
             .flex_1()
             .min_h_0()
             .overflow_x_scroll()
             .pl(px(24.))
             .pr(px(16.))
-            .pt(px(16.))
+            .py(px(16.))
             .children(
                 self.browser
                     .left
@@ -636,7 +675,7 @@ impl Render for DirectoryDialog {
                     .map(|listing| self.entries(listing, false, cx)),
             )
             .when(self.browser.selected.is_some(), |row| {
-                row.child(div().w(px(0.5)).flex_none().bg(p.alias_border_l3))
+                row.child(div().w(px(1.)).flex_none().bg(p.alias_border_l3))
                     .child(
                         div().min_w(px(256.)).min_h_0().flex_1().flex().children(
                             self.browser
@@ -673,7 +712,7 @@ impl Render for DirectoryDialog {
             .max_w_full()
             .h(px(500.))
             .max_h((window.viewport_size().height - px(32.)).max(px(0.)))
-            .rounded(px(16.))
+            .rounded(px(PANEL_RADIUS))
             .bg(p.alias_bg_layer_2)
             .text_color(p.alias_label_primary)
             .shadow(theme.elevation_panel(p.alias_border_l1))
@@ -699,8 +738,8 @@ impl Render for DirectoryDialog {
                     .flex()
                     .flex_col()
                     .flex_none()
-                    .gap(px(3.))
-                    .pt(px(21.))
+                    .gap(px(8.))
+                    .pt(px(16.))
                     .pl(px(24.))
                     .pr(px(14.))
                     .pb(px(8.))
@@ -708,6 +747,8 @@ impl Render for DirectoryDialog {
                     .border_color(p.alias_border_l3)
                     .child(
                         div()
+                            .flex()
+                            .items_end()
                             .min_h(px(28.))
                             .text_size(px(16.))
                             .line_height(px(24.))
@@ -783,8 +824,11 @@ impl Render for DirectoryDialog {
                             .flex()
                             .items_center()
                             .gap(px(4.))
-                            .px(px(4.))
                             .rounded(px(6.))
+                            .text_size(px(13.))
+                            .line_height(px(20.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(p.alias_label_tertiary)
                             .child(label("showHidden"))
                             .child(div().w(px(14.)).when(self.browser.show_hidden, |row| {
                                 row.child(icon("check-outline").size(14.))
@@ -854,6 +898,7 @@ impl Render for DirectoryDialog {
                 .flex()
                 .items_center()
                 .justify_center()
+                .rounded(px(PANEL_RADIUS))
                 .bg(dsh_ui_prelude::gpui::black().opacity(0.35))
                 .child(
                     div()

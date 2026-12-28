@@ -1,3 +1,5 @@
+mod worker;
+
 use super::{NativeFactory, Registry};
 use dsh_cordis::{Context, Plugin, WeakServices};
 use dsh_core::ids::SessionId as CoreSessionId;
@@ -246,17 +248,22 @@ impl JobsService {
         &self.registry
     }
 
-    pub fn start(&self, spec: JobSpec) -> std::result::Result<JobId, jobs_local::JobError> {
+    /// Connect the registry to the live agents and register `owner`'s.
+    fn ready(&self, owner: Option<&str>) {
         if !self.bound.load(Ordering::SeqCst)
             && let Some(me) = self.me.get().and_then(Weak::upgrade)
         {
             me.bind_agents();
         }
-        if let (Some(owner), Some(agents)) = (&spec.owner, self.live_agents())
-            && let Some(agent) = agents.get(&CoreSessionId::from(owner.as_str()))
+        if let (Some(owner), Some(agents)) = (owner, self.live_agents())
+            && let Some(agent) = agents.get(&CoreSessionId::from(owner))
         {
             self.register_agent(&agent);
         }
+    }
+
+    pub fn start(&self, spec: JobSpec) -> std::result::Result<JobId, jobs_local::JobError> {
+        self.ready(spec.owner.as_ref().map(SessionId::as_str));
         self.registry.start(spec)
     }
 }
@@ -457,6 +464,7 @@ impl Plugin for JobsLocalPlugin {
         );
         service.bind_agents();
         ctx.provide("jobs", service.clone())?;
+        worker::install(ctx, &service)?;
         ctx.effect(move || async move {
             service.registry.dispose_all().await;
         })?;
@@ -854,7 +862,11 @@ async fn deliver_settlement(
     let Some(owner) = event.job.owner.clone() else {
         return;
     };
-    let Some(agents) = &jobs.agents else { return };
+    // Resolved now, not captured at apply: the agent registry may be
+    // provided after this plugin, and a settlement is never delivered then.
+    let Some(agents) = jobs.live_agents() else {
+        return;
+    };
     let Some(agent) = agents.get(&CoreSessionId::from(owner.as_str())) else {
         return;
     };

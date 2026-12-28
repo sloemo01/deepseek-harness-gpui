@@ -97,7 +97,8 @@ pub enum TranscriptRowKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TranscriptRowContent {
     Raw(String),
-    UserMessage { text: String, attachments: usize },
+    /// A person's message with its `image` and `file` content blocks.
+    UserMessage { text: String, attachments: Vec<Value> },
     ToolRunning { name: String },
     ToolResult { text: Option<String> },
     ToolLifecycle { event: String },
@@ -118,6 +119,8 @@ pub enum TranscriptRowContent {
     },
     ToolCalling {
         name: String,
+        /// Argument text received so far.
+        arguments: String,
     },
     Group(Vec<TranscriptRowContent>),
 }
@@ -167,6 +170,8 @@ pub struct TranscriptRow {
     /// Session-event time in Unix milliseconds; live stream rows have none.
     pub time: Option<i64>,
     pub streaming: bool,
+    /// `message.id` of the durable assistant message a text row came from; read aloud addresses replies by it.
+    pub message_id: Option<String>,
 }
 
 impl TranscriptRow {
@@ -185,6 +190,7 @@ impl TranscriptRow {
             seq: Some(seq),
             time: None,
             streaming: false,
+            message_id: None,
         }
     }
 }
@@ -244,7 +250,7 @@ fn content_bytes(content: &TranscriptRowContent) -> usize {
             id.as_ref().map_or(0, String::len) + text.as_ref().map_or(0, String::len)
         }
         TranscriptRowContent::AgentError { message } => message.as_ref().map_or(0, String::len),
-        TranscriptRowContent::ToolCalling { name } => name.len(),
+        TranscriptRowContent::ToolCalling { name, arguments } => name.len() + arguments.len(),
         TranscriptRowContent::Group(entries) => entries.iter().map(content_bytes).sum(),
     }
 }
@@ -288,6 +294,7 @@ pub struct TranscriptProjection {
     pub budget: TranscriptMemoryBudget,
     seen_sequences: HashSet<i64>,
     turn_starts: BTreeMap<u64, i64>,
+    turn_ends: BTreeMap<u64, i64>,
     live_attempt_id: Option<String>,
     live_blocks: BTreeMap<usize, LiveStreamBlock>,
     dropped_rows: usize,
@@ -301,6 +308,7 @@ impl Default for TranscriptProjection {
             budget: TranscriptMemoryBudget::default(),
             seen_sequences: HashSet::new(),
             turn_starts: BTreeMap::new(),
+            turn_ends: BTreeMap::new(),
             live_attempt_id: None,
             live_blocks: BTreeMap::new(),
             dropped_rows: 0,
@@ -317,20 +325,28 @@ impl TranscriptProjection {
                 assistant_stream,
                 ..
             } => {
-                self.rows.clear();
-                self.seen_sequences.clear();
-                self.turn_starts.clear();
-                self.live_attempt_id = None;
-                self.live_blocks.clear();
-                for record in records {
-                    self.append_event(&record.event);
-                }
+                self.replace_events(records.iter().map(|record| &record.event));
                 if let Some(stream) = assistant_stream {
                     self.apply_assistant_baseline(&stream);
                 }
             }
             SessionFollowFrame::Event { event } => self.append_event(&event),
             SessionFollowFrame::AssistantStream { frame } => self.apply_assistant_frame(&frame),
+        }
+    }
+
+    /// Replace the durable rows with `events`, ascending by sequence, and drop
+    /// any live assistant stream; a follow snapshot does this before applying
+    /// its assistant baseline.
+    pub fn replace_events<'a>(&mut self, events: impl IntoIterator<Item = &'a SessionWireEvent>) {
+        self.rows.clear();
+        self.seen_sequences.clear();
+        self.turn_starts.clear();
+        self.turn_ends.clear();
+        self.live_attempt_id = None;
+        self.live_blocks.clear();
+        for event in events {
+            self.append_event(event);
         }
     }
 
@@ -357,15 +373,75 @@ impl TranscriptProjection {
         self.enforce_memory_budget();
     }
 
+    /// Insert an older history page ahead of the projected window. `events`
+    /// ascend by sequence and end before the window's first event; already
+    /// projected sequences are skipped. The reader asked for the page, so the
+    /// memory budget grows to hold it beside the default window.
+    pub fn prepend_events(&mut self, events: &[SessionWireEvent]) {
+        let mut older = Self {
+            budget: TranscriptMemoryBudget {
+                max_rows: usize::MAX,
+                max_bytes: usize::MAX,
+                ..self.budget
+            },
+            ..Self::default()
+        };
+        for event in events {
+            if event.seq >= 0 && self.seen_sequences.contains(&event.seq) {
+                continue;
+            }
+            older.append_event(event);
+        }
+        // A turn that began in the older page and ended in the window gets
+        // its duration once both ends are known.
+        let mut rows = std::mem::take(&mut older.rows);
+        rows.append(&mut self.rows);
+        self.rows = rows;
+        self.seen_sequences.extend(older.seen_sequences);
+        self.turn_ends.extend(older.turn_ends);
+        for (turn, start) in older.turn_starts {
+            if self.turn_starts.insert(turn, start).is_none()
+                && let Some(end) = self.turn_ends.get(&turn).copied()
+            {
+                self.set_turn_duration(turn, start, end);
+            }
+        }
+        let default = TranscriptMemoryBudget::default();
+        self.budget.max_rows = self.budget.max_rows.max(self.rows.len() + default.max_rows);
+        self.budget.max_bytes =
+            self.budget.max_bytes.max(projection_bytes(&self.rows) + default.max_bytes);
+    }
+
+    /// Whether the memory budget dropped rows from the start of the window.
+    pub fn dropped(&self) -> bool {
+        self.dropped_rows > 0
+    }
+
+    /// Forget which events the rows the budget dropped came from, so
+    /// [`Self::prepend_events`] can project them again.
+    pub fn reopen_dropped(&mut self) {
+        if std::mem::take(&mut self.dropped_rows) == 0 {
+            return;
+        }
+        match self.rows.iter().find_map(|row| row.seq) {
+            Some(first) => self.seen_sequences.retain(|seq| *seq >= first),
+            None => self.seen_sequences.clear(),
+        }
+    }
+
     fn complete_turn_stats(&mut self, event: &SessionWireEvent) {
         let Some(turn) = event.data.get("turn").and_then(Value::as_u64) else {
             return;
         };
+        self.turn_ends.insert(turn, event.time);
         let Some(start) = self.turn_starts.get(&turn).copied() else {
             return;
         };
-        let duration_ms = event
-            .time
+        self.set_turn_duration(turn, start, event.time);
+    }
+
+    fn set_turn_duration(&mut self, turn: u64, start: i64, end: i64) {
+        let duration_ms = end
             .saturating_sub(start)
             .max(1000)
             .try_into()
@@ -479,8 +555,13 @@ impl TranscriptProjection {
                 if self.live_attempt_id.as_deref() != Some(id) {
                     self.start_live_attempt(id);
                 }
-                self.apply_stream_chunk(frame.get("chunk").unwrap_or(&Value::Null));
-                self.sync_live_rows();
+                let chunk = frame.get("chunk").unwrap_or(&Value::Null);
+                self.apply_stream_chunk(chunk);
+                if chunk.get("type").and_then(Value::as_str) != Some("text-delta")
+                    || !self.extend_single_live_row(id)
+                {
+                    self.sync_live_rows();
+                }
             }
             Some("end") => {
                 let id = frame
@@ -554,22 +635,13 @@ impl TranscriptProjection {
             }
             Some("tool-call-delta") => {
                 block.kind = Some(TranscriptRowKind::Process);
-                if block.text.is_empty() {
-                    let name = chunk.get("name").and_then(Value::as_str).unwrap_or("tool");
-                    let (text, dropped) = truncate_utf8_bytes(
-                        &format!("Calling {name}"),
-                        budget.max_live_block_bytes,
-                    );
-                    block.text = text;
-                    truncated += dropped;
+                if let Some(name) = chunk.get("name").and_then(Value::as_str) {
+                    block.tool_name = Some(name.into());
                 }
-                block.tool_name = Some(
-                    chunk
-                        .get("name")
-                        .and_then(Value::as_str)
-                        .unwrap_or("tool")
-                        .into(),
-                );
+                block.tool_name.get_or_insert_with(|| "tool".into());
+                if let Some(text) = chunk.get("argumentsDelta").and_then(Value::as_str) {
+                    truncated += Self::push_live_text(block, text, budget);
+                }
             }
             Some("block-end") => {
                 let end_block = chunk.get("block").unwrap_or(&Value::Null);
@@ -600,16 +672,13 @@ impl TranscriptProjection {
                     }
                     Some("tool-call") => {
                         block.kind = Some(TranscriptRowKind::Process);
-                        let (text, dropped) = truncate_utf8_bytes(
-                            &format!(
-                                "Calling {}",
-                                end_block
-                                    .get("name")
-                                    .and_then(Value::as_str)
-                                    .unwrap_or("tool")
-                            ),
-                            budget.max_live_block_bytes,
-                        );
+                        let arguments = match end_block.get("arguments") {
+                            Some(Value::String(text)) => text.clone(),
+                            Some(value) => value.to_string(),
+                            None => std::mem::take(&mut block.text),
+                        };
+                        let (text, dropped) =
+                            truncate_utf8_bytes(&arguments, budget.max_live_block_bytes);
                         block.tool_name = Some(
                             end_block
                                 .get("name")
@@ -628,6 +697,43 @@ impl TranscriptProjection {
         self.truncated_bytes += truncated;
     }
 
+    // A single text block normally extends the final row. Rows and budgets are
+    // public, so verify the old projection before reusing its buffer. Keep the
+    // full rebuild for changed rows, empty content and multi-block streams.
+    fn extend_single_live_row(&mut self, id: &str) -> bool {
+        if self.live_blocks.len() != 1 {
+            return false;
+        }
+        let Some((index, block)) = self.live_blocks.first_key_value() else {
+            return false;
+        };
+        let Some((row, history)) = self.rows.split_last_mut() else {
+            return false;
+        };
+        if !row.streaming
+            || row.kind != TranscriptRowKind::Assistant
+            || block.kind != Some(TranscriptRowKind::Assistant)
+            || row.seq.is_some()
+            || row.time.is_some()
+            || row.stats.is_some()
+            || row.detail != Some(TranscriptRowDetail::Streaming)
+            || row.key != format!("live:{id}:{index}")
+            || history.iter().any(|older| older.key.starts_with("live:"))
+            || block.text.trim_start().is_empty()
+        {
+            return false;
+        }
+        let TranscriptRowContent::Raw(text) = &mut row.content else {
+            return false;
+        };
+        let Some(suffix) = block.text.strip_prefix(text.as_str()) else {
+            return false;
+        };
+        text.push_str(suffix);
+        self.enforce_memory_budget();
+        true
+    }
+
     fn sync_live_rows(&mut self) {
         let Some(attempt_id) = self.live_attempt_id.clone() else {
             return;
@@ -641,6 +747,7 @@ impl TranscriptProjection {
             let content = if kind == TranscriptRowKind::Process {
                 TranscriptRowContent::ToolCalling {
                     name: block.tool_name.clone().unwrap_or_else(|| "tool".into()),
+                    arguments: block.text.clone(),
                 }
             } else {
                 TranscriptRowContent::Raw(block.text.clone())
@@ -654,6 +761,7 @@ impl TranscriptProjection {
                 seq: None,
                 time: None,
                 streaming: true,
+                message_id: None,
             });
         }
         self.enforce_memory_budget();
@@ -1036,6 +1144,7 @@ fn project_assistant_message(event: &SessionWireEvent) -> Vec<TranscriptRow> {
                 if row.stats.is_none() {
                     row.stats = turn_stats.take();
                 }
+                row.message_id = event.data.pointer("/message/id").and_then(Value::as_str).map(str::to_owned);
                 rows.push(row);
             }
             Some("reasoning") => rows.push(TranscriptRow::durable(
@@ -1060,6 +1169,7 @@ fn project_assistant_message(event: &SessionWireEvent) -> Vec<TranscriptRow> {
                         .and_then(Value::as_str)
                         .unwrap_or("tool")
                         .into(),
+                    arguments: String::new(),
                 },
             )),
             _ => {}
@@ -1070,13 +1180,13 @@ fn project_assistant_message(event: &SessionWireEvent) -> Vec<TranscriptRow> {
 
 struct MessageContent {
     text: String,
-    files: usize,
+    files: Vec<Value>,
 }
 
-fn content_parts(content: Option<&Value>) -> Option<(String, usize)> {
+fn content_parts(content: Option<&Value>) -> Option<(String, Vec<Value>)> {
     let items = content?.as_array()?;
     let mut text = String::new();
-    let mut files = 0usize;
+    let mut files = Vec::new();
     for item in items {
         match item.get("type").and_then(Value::as_str) {
             Some("text") => {
@@ -1085,11 +1195,11 @@ fn content_parts(content: Option<&Value>) -> Option<(String, usize)> {
                 }
                 text.push_str(item.get("text").and_then(Value::as_str).unwrap_or_default());
             }
-            Some("image") | Some("file") => files += 1,
+            Some("image") | Some("file") => files.push(item.clone()),
             _ => {}
         }
     }
-    (!text.trim().is_empty() || files > 0).then_some((text, files))
+    (!text.trim().is_empty() || !files.is_empty()).then_some((text, files))
 }
 
 fn message_content(content: Option<&Value>) -> Option<MessageContent> {
@@ -1135,6 +1245,45 @@ mod tests {
 
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn live_text_extension_matches_a_rebuild_after_each_chunk() {
+        let mut p = TranscriptProjection::default();
+        p.budget.max_live_block_bytes = 11;
+        let mut oracle = p.clone();
+        oracle.start_live_attempt("x");
+        for (i, chunk) in [
+            json!({"type":"text-delta","text":" "}),
+            json!({"type":"text-delta","text":"abc"}),
+            json!({"type":"text-delta","text":"東京"}),
+            json!({"type":"text-delta","text":"🌙"}),
+            json!({"type":"text-delta","text":"!"}),
+            json!({"type":"text-delta","text":"too long"}),
+            json!({"type":"reasoning-delta","index":1,"text":"thought"}),
+            json!({"type":"text-delta","index":0,"text":"another"}),
+            json!({"type":"block-start","index":2,"blockType":"tool-call"}),
+            json!({"type":"text-delta","index":2,"text":"argument"}),
+        ].into_iter().enumerate() {
+            if i == 4 {
+                p.rows[0].content = TranscriptRowContent::Raw("stale".into());
+            }
+            if i == 5 {
+                p.budget.max_bytes = 4;
+                oracle.budget = p.budget;
+            }
+            if i == 6 {
+                p.budget.max_bytes = 1024;
+                oracle.budget = p.budget;
+            }
+            oracle.apply_stream_chunk(&chunk);
+            oracle.sync_live_rows();
+            p.apply_assistant_frame(&json!({"type":"chunk","attemptId":"x","chunk":chunk}));
+            assert_eq!(p.rows, oracle.rows, "chunk {i}");
+            assert_eq!(p.memory_report(), oracle.memory_report(), "chunk {i}");
+        }
+        p.apply_assistant_frame(&json!({"type":"end","attemptId":"x"}));
+        assert!(p.rows.is_empty());
+    }
 
     #[test]
     fn follow_frame_accepts_central_assistant_stream_wire_tag() {
@@ -1214,6 +1363,26 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_reply_row_carries_its_message_id() {
+        let mut projection = TranscriptProjection::default();
+        projection.append_event(&SessionWireEvent {
+            event_type: "assistant/message".into(),
+            seq: 2,
+            time: 2_500,
+            data: json!({
+                "turn": 1,
+                "step": 1,
+                "message": {"id": "reply-1", "content": [{"type": "text", "text": "answer"}]}
+            }),
+            ignorable: None,
+        });
+        let row = &projection.rows[0];
+        assert_eq!(row.message_id.as_deref(), Some("reply-1"));
+        assert!(!row.streaming);
+        assert_eq!(row.seq, Some(2));
+    }
+
+    #[test]
     fn assistant_usage_stats_complete_at_turn_end() {
         let mut projection = TranscriptProjection::default();
         for (event_type, seq, time, data) in [
@@ -1248,6 +1417,81 @@ mod tests {
         assert_eq!(stats.output_tokens, 5);
         assert_eq!(stats.total_tokens, 8);
         assert_eq!(stats.duration_ms, Some(3_500));
+    }
+
+    #[test]
+    fn prepended_history_precedes_the_window_and_completes_its_turn() {
+        let wire = |event_type: &str, seq, time, data| SessionWireEvent {
+            event_type: event_type.into(),
+            seq,
+            time,
+            data,
+            ignorable: None,
+        };
+        let reply = |seq, text: &str| {
+            wire(
+                "assistant/message",
+                seq,
+                2_500,
+                json!({
+                    "turn": 1,
+                    "step": 1,
+                    "message": {"content": [{"type": "text", "text": text}]},
+                    "usage": {"inputTokens": 1, "outputTokens": 1, "totalTokens": 2}
+                }),
+            )
+        };
+        let mut projection = TranscriptProjection::default();
+        projection.append_event(&reply(3, "window"));
+        projection.append_event(&wire("turn/end", 4, 4_500, json!({"turn": 1})));
+        assert_eq!(projection.rows[0].stats.as_ref().unwrap().duration_ms, None);
+
+        projection.prepend_events(&[
+            wire("turn/start", 1, 1_000, json!({"turn": 1})),
+            reply(2, "older"),
+            // Already projected: skipped rather than duplicated.
+            reply(3, "window"),
+        ]);
+        let texts: Vec<_> = projection
+            .rows
+            .iter()
+            .filter_map(|row| match &row.content {
+                TranscriptRowContent::Raw(text) => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(texts, ["older", "window"]);
+        let window = projection
+            .rows
+            .iter()
+            .rfind(|row| row.stats.is_some())
+            .and_then(|row| row.stats.as_ref())
+            .unwrap();
+        assert_eq!(window.duration_ms, Some(3_500));
+    }
+
+    #[test]
+    fn older_history_stays_beyond_the_default_budget() {
+        let reply = |seq: i64| SessionWireEvent {
+            event_type: "assistant/message".into(),
+            seq,
+            time: 0,
+            data: json!({"turn": 1, "step": 1, "message": {"content": [{"type": "text", "text": format!("reply {seq}")}]}}),
+            ignorable: None,
+        };
+        let mut projection = TranscriptProjection::default();
+        projection.budget.max_rows = 3;
+        for seq in 10..15 {
+            projection.append_event(&reply(seq));
+        }
+        assert!(projection.dropped());
+        projection.reopen_dropped();
+        let events: Vec<_> = (5..15).map(reply).collect();
+        projection.prepend_events(&events);
+        let seqs: Vec<_> = projection.rows.iter().filter_map(|row| row.seq).collect();
+        assert_eq!(seqs, (5..15).collect::<Vec<i64>>());
+        projection.append_event(&reply(15));
+        assert_eq!(projection.rows.first().and_then(|row| row.seq), Some(5));
     }
 
     #[test]
@@ -1290,13 +1534,17 @@ mod tests {
             frame: json!({"type":"start","attemptId":"a1","revision":1,"startedAfterSeq":0,"turn":1,"step":1}),
         });
         projection.apply_frame(SessionFollowFrame::AssistantStream {
-            frame: json!({"type":"chunk","attemptId":"a1","revision":1,"index":0,"time":1,"chunk":{"type":"tool-call-delta","index":0,"name":"read"}}),
+            frame: json!({"type":"chunk","attemptId":"a1","revision":1,"index":0,"time":1,"chunk":{"type":"tool-call-delta","index":0,"name":"read","argumentsDelta":"{\"file_path\""}}),
+        });
+        projection.apply_frame(SessionFollowFrame::AssistantStream {
+            frame: json!({"type":"chunk","attemptId":"a1","revision":2,"index":1,"time":2,"chunk":{"type":"tool-call-delta","index":0,"argumentsDelta":":\"a.rs"}}),
         });
         assert_eq!(projection.rows.len(), 1);
         assert_eq!(
             projection.rows[0].content,
             TranscriptRowContent::ToolCalling {
-                name: "read".into()
+                name: "read".into(),
+                arguments: r#"{"file_path":"a.rs"#.into(),
             }
         );
         assert!(projection.rows[0].streaming);
@@ -1316,7 +1564,7 @@ mod tests {
             rows[0].content,
             TranscriptRowContent::UserMessage {
                 text: "look".into(),
-                attachments: 1,
+                attachments: vec![json!({"type":"image","url":"https://example.test/image.png"})],
             }
         );
     }

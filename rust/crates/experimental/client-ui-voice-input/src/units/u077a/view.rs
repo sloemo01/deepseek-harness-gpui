@@ -8,6 +8,8 @@
 
 use std::collections::BTreeMap;
 
+pub use crate::units::u077a::controller::{VoiceGuidance, voice_guidance};
+
 use crate::units::u077a::{
     audio::WaveformBar,
     controller::{VoiceInputController, VoiceUiPhase, speech_usable},
@@ -17,7 +19,10 @@ use crate::units::u077a::{
         download_source_label, language_name, preparation_failure_lines, preparation_metric,
         preparation_summary, preparation_tone, step_tone,
     },
-    types::{SpeechPreparationPhase, SpeechProviderLocation, SpeechProviderView, SpeechReadiness},
+    types::{
+        SpeechPreparationPhase, SpeechProviderLocation, SpeechProviderView, SpeechReadiness,
+        SpeechSelectionMode,
+    },
 };
 
 /// Exact logical stylesheet values from `VoiceInput.module.css`. Colors refer
@@ -170,17 +175,10 @@ pub fn voice_input_presentation(
 ) -> VoiceInputPresentation {
     let usable = speech_usable(readiness);
     if controller.phase == VoiceUiPhase::Idle {
-        let needs_installation = readiness.connected
-            && readiness
-                .catalog
-                .as_ref()
-                .and_then(|catalog| catalog.selected_provider())
-                .is_some_and(|provider| {
-                    provider.location == SpeechProviderLocation::HostLocal
-                        && provider.preparation.phase == SpeechPreparationPhase::Unprepared
-                });
+        let cloud = readiness.catalog.as_ref().and_then(|c| c.selected_provider())
+            .is_some_and(|p| p.location == SpeechProviderLocation::Cloud);
         return VoiceInputPresentation::Trigger(TriggerPresentation {
-            tooltip: translate(locale, "dictate", &[]),
+            tooltip: translate(locale, if cloud { "dictateCloud" } else { "dictate" }, &[]),
             tooltip_enabled: usable,
             aria_label: translate(
                 locale,
@@ -196,9 +194,9 @@ pub fn voice_input_presentation(
             prevent_default_on_mouse_down: true,
             icon: VoiceIcon::MicrophoneOutline,
             width_px: css::TRIGGER_WIDTH,
-            setup_dialog: setup_dialog_presentation(
+            setup_dialog: guidance_dialog_presentation(
                 controller.setup_open && !usable,
-                needs_installation,
+                voice_guidance(readiness).unwrap_or(VoiceGuidance::Unavailable),
                 plugin_navigation,
                 locale,
             ),
@@ -225,6 +223,8 @@ pub fn voice_input_presentation(
             translate(locale, "requesting", &[])
         } else if provider_waking {
             translate(locale, "wakingShort", &[])
+        } else if controller.active().is_some_and(|capture| capture.cloud) {
+            translate(locale, "transcribingCloud", &[])
         } else {
             translate(locale, "transcribingShort", &[])
         };
@@ -273,40 +273,41 @@ pub fn setup_dialog_presentation(
     navigation_available: bool,
     locale: VoiceLocale,
 ) -> SetupDialogPresentation {
+    guidance_dialog_presentation(
+        open,
+        if needs_installation { VoiceGuidance::Install } else { VoiceGuidance::Unavailable },
+        navigation_available,
+        locale,
+    )
+}
+
+/// Shared activation and composer dialog. Account and local-provider actions
+/// are supplied by the caller only when those capabilities exist.
+pub fn guidance_dialog_presentation(
+    open: bool,
+    guidance: VoiceGuidance,
+    navigation_available: bool,
+    locale: VoiceLocale,
+) -> SetupDialogPresentation {
+    let (title, description, details) = match guidance {
+        VoiceGuidance::Install => ("setupPrompt.title", "setupPrompt.body", Some("setupPrompt.open")),
+        VoiceGuidance::InstallOrSignIn => (
+            "choicePrompt.title", "choicePrompt.body", Some("choicePrompt.download"),
+        ),
+        VoiceGuidance::SignIn => ("signInPrompt.title", "signInPrompt.body", None),
+        VoiceGuidance::Unavailable => (
+            "setupPrompt.unavailableTitle", "setupPrompt.unavailableBody", Some("setupPrompt.details"),
+        ),
+    };
+    let details_label = details.filter(|_| navigation_available).map(|id| translate(locale, id, &[]));
     SetupDialogPresentation {
         open,
-        title: translate(
-            locale,
-            if needs_installation {
-                "setupPrompt.title"
-            } else {
-                "setupPrompt.unavailableTitle"
-            },
-            &[],
-        ),
-        description: translate(
-            locale,
-            if needs_installation {
-                "setupPrompt.body"
-            } else {
-                "setupPrompt.unavailableBody"
-            },
-            &[],
-        ),
+        title: translate(locale, title, &[]),
+        description: translate(locale, description, &[]),
         close_label: translate(locale, "cancel", &[]),
         later_label: translate(locale, "setupPrompt.later", &[]),
-        details_label: navigation_available.then(|| {
-            translate(
-                locale,
-                if needs_installation {
-                    "setupPrompt.open"
-                } else {
-                    "setupPrompt.details"
-                },
-                &[],
-            )
-        }),
-        autofocus_details: true,
+        autofocus_details: details_label.is_some(),
+        details_label,
     }
 }
 
@@ -557,7 +558,7 @@ pub fn preparation_card_presentation(
     });
     PreparationCardPresentation {
         provider_id: provider.id.to_string(),
-        provider_name: provider.name.clone(),
+        provider_name: provider_label(provider, locale),
         setup_estimate: estimate,
         disclosure: DisclosurePresentation {
             open: expanded,
@@ -608,10 +609,38 @@ pub struct VoicePreferencesPresentation {
     pub language_options: Vec<(String, String)>,
     pub selected_language: String,
     pub location_copy: String,
+    pub current_provider: Option<String>,
+    pub auto_help: Option<String>,
+    pub language_fallback: Option<String>,
+    pub cloud_billing: Option<String>,
+    pub cloud_guide: Option<String>,
+    pub cloud_guide_url: Option<String>,
     pub disabled: bool,
 }
 
-/// Build provider/language select contents exactly in Host catalog order.
+pub fn provider_label(provider: &SpeechProviderView, locale: VoiceLocale) -> String {
+    let label = match provider.location {
+        SpeechProviderLocation::Cloud => "providerCloud",
+        SpeechProviderLocation::HostLocal => "providerLocal",
+    };
+    translate(locale, label, &[("name", &provider.name)])
+}
+
+/// Offer the union, not just the resolved provider's languages. Unknown
+/// language codes follow the preferred order in first-seen provider order.
+fn offered_languages(catalog: &crate::units::u077a::types::SpeechCatalog) -> Vec<&str> {
+    const ORDER: [&str; 11] = ["auto", "zh", "en", "ja", "es", "fr", "de", "ru", "pt", "yue", "ko"];
+    let mut languages = Vec::new();
+    for code in catalog.providers.iter().flat_map(|p| &p.languages) {
+        if !languages.contains(&code.as_str()) {
+            languages.push(code.as_str());
+        }
+    }
+    languages.sort_by_key(|code| ORDER.iter().position(|known| known == code).unwrap_or(ORDER.len()));
+    languages
+}
+
+/// The menu stores intent, while the hint and recording use the resolved id.
 pub fn voice_preferences_presentation(
     readiness: &SpeechReadiness,
     saving: bool,
@@ -619,34 +648,33 @@ pub fn voice_preferences_presentation(
 ) -> Option<VoicePreferencesPresentation> {
     let catalog = readiness.catalog.as_ref()?;
     let selected = catalog.selected_provider();
+    let automatic = catalog.selection.mode == SpeechSelectionMode::Auto;
+    let cloud = selected.is_some_and(|p| p.location == SpeechProviderLocation::Cloud);
+    let billed = cloud || (automatic && catalog.providers.iter().any(|p| p.location == SpeechProviderLocation::Cloud));
+    let language = &catalog.selection.language;
+    let mut provider_options = vec![("auto".to_owned(), translate(locale, "providerAuto", &[]))];
+    provider_options.extend(catalog.providers.iter().map(|p| (p.id.to_string(), provider_label(p, locale))));
     Some(VoicePreferencesPresentation {
         provider_label: translate(locale, "provider", &[]),
-        provider_options: catalog
-            .providers
-            .iter()
-            .map(|provider| (provider.id.to_string(), provider.name.clone()))
-            .collect(),
-        selected_provider: catalog.selection.provider_id.to_string(),
+        provider_options,
+        selected_provider: if automatic { "auto".into() } else { catalog.selection.provider_id.to_string() },
         language_label: translate(locale, "language", &[]),
-        language_options: selected
-            .map(|provider| {
-                provider
-                    .languages
-                    .iter()
-                    .map(|language| (language.clone(), language_name(language, locale)))
-                    .collect()
-            })
-            .unwrap_or_default(),
-        selected_language: catalog.selection.language.clone(),
-        location_copy: translate(
-            locale,
-            if selected.is_some_and(|provider| provider.location == SpeechProviderLocation::Cloud) {
-                "cloud"
-            } else {
-                "local"
-            },
-            &[],
-        ),
+        language_options: offered_languages(catalog).into_iter()
+            .map(|code| (code.to_owned(), language_name(code, locale))).collect(),
+        selected_language: language.clone(),
+        location_copy: translate(locale, if cloud { "cloud" } else { "local" }, &[]),
+        current_provider: selected.map(|p| {
+            translate(locale, "selection.current", &[("name", &provider_label(p, locale))])
+        }),
+        // A local-only installation cannot switch to the cloud after sign-in.
+        auto_help: (automatic && billed).then(|| translate(locale, "selection.autoHelp", &[])),
+        language_fallback: selected.filter(|p| !p.languages.contains(language)).map(|_| {
+            let id = if cloud { "languageFallback.cloud" } else { "languageFallback.host-local" };
+            translate(locale, id, &[("language", &language_name(language, locale))])
+        }),
+        cloud_billing: billed.then(|| translate(locale, "cloudBilling", &[])),
+        cloud_guide: billed.then(|| translate(locale, "cloudGuide", &[])),
+        cloud_guide_url: billed.then(|| translate(locale, "cloudGuideUrl", &[])),
         disabled: !readiness.connected || saving,
     })
 }
@@ -763,8 +791,8 @@ pub fn voice_preparation_page_presentation(
         .as_ref()
         .map(|catalog| {
             catalog
-                .providers
-                .iter()
+                .preparation_providers()
+                .into_iter()
                 .map(|provider| {
                     let key = provider.id.to_string();
                     let interaction = interactions.get(&key).cloned().unwrap_or_default();
@@ -821,6 +849,7 @@ mod tests {
                     preparation: SpeechPreparationState::simple(phase),
                 }],
                 selection: SpeechSelection {
+                    mode: crate::units::u077a::types::SpeechSelectionMode::Explicit,
                     provider_id: SpeechProviderId::from("local"),
                     language: "auto".into(),
                 },

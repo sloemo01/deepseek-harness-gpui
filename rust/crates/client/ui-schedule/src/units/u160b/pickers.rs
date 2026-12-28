@@ -208,6 +208,7 @@ pub fn render_picker_popover(
         .rounded(px(16.0))
         .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l2)
+        .backdrop_filter(px(40.0), 1.5)
         .bg(p.menu_surface_fill)
         .shadow_lg()
         .on_click(|_, _, cx| cx.stop_propagation())

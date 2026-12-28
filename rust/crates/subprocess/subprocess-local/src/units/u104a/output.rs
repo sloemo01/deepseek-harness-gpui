@@ -1,8 +1,20 @@
 //! Bounded output tails and private spill files shared by process providers.
 
+use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::PathBuf;
+use std::sync::OnceLock;
+
+/// This process's private folder for spill files. A spill makes it on first use.
+pub fn process_spill_dir() -> PathBuf {
+    static DIR: OnceLock<PathBuf> = OnceLock::new();
+    DIR.get_or_init(|| {
+        let name = format!("dsh-subprocess-{}-{}", std::process::id(), uuid::Uuid::new_v4().simple());
+        std::env::temp_dir().join(name)
+    })
+    .clone()
+}
 
 /// Spill storage for one collected stream; `None` means tail-only collection.
 pub struct SpillOptions {
@@ -49,7 +61,7 @@ impl CollectedOutput {
 pub struct OutputCollector {
     max_bytes: usize,
     label: String,
-    chunks: Vec<Vec<u8>>,
+    chunks: VecDeque<Vec<u8>>,
     bytes: usize,
     dropped: bool,
     spill_file: Option<PathBuf>,
@@ -63,7 +75,7 @@ impl OutputCollector {
         Self {
             max_bytes,
             label: label.into(),
-            chunks: Vec::new(),
+            chunks: VecDeque::new(),
             bytes: 0,
             dropped: false,
             spill_file: None,
@@ -85,16 +97,14 @@ impl OutputCollector {
         {
             self.spill_all(spill, chunk);
         }
-        self.chunks.push(chunk.to_vec());
+        self.chunks.push_back(chunk.to_vec());
         self.bytes += chunk.len();
         while self.bytes > self.max_bytes {
             let excess = self.bytes - self.max_bytes;
-            let head_len = self.chunks.first().map_or(0, Vec::len);
+            let head_len = self.chunks.front().map_or(0, Vec::len);
             if head_len <= excess {
-                if let Some(head) = self.chunks.first() {
-                    self.bytes -= head.len();
-                }
-                self.chunks.remove(0);
+                self.chunks.pop_front();
+                self.bytes -= head_len;
             } else {
                 self.chunks[0].drain(..excess);
                 self.bytes -= excess;
@@ -110,6 +120,14 @@ impl OutputCollector {
         }
         let result = (|| -> io::Result<()> {
             if self.spill_writer.is_none() {
+                let mut folder = fs::DirBuilder::new();
+                folder.recursive(true);
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::DirBuilderExt;
+                    folder.mode(0o700);
+                }
+                folder.create(&spill.dir)?;
                 let file = spill.dir.join(format!(
                     "dsh-subprocess-{}-{}-{}.log",
                     std::process::id(),
@@ -173,6 +191,16 @@ impl OutputCollector {
         }
     }
 
+    /// Bytes pushed so far, kept or not.
+    pub fn total(&self) -> u64 {
+        self.total
+    }
+
+    /// The file with the complete stream, while it is complete.
+    pub fn spill_path(&self) -> Option<PathBuf> {
+        self.spill_file.clone()
+    }
+
     /// Copy the retained raw tail with the complete observed stream length.
     pub fn snapshot(&self) -> (Vec<u8>, u64) {
         (self.tail_bytes(), self.total)
@@ -195,7 +223,7 @@ impl OutputCollector {
     }
 
     fn tail_bytes(&self) -> Vec<u8> {
-        self.chunks.concat()
+        self.chunks.iter().flatten().copied().collect()
     }
 }
 

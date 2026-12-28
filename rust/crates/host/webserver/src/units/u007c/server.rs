@@ -13,12 +13,17 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use dsh_prelude::serde::{Deserialize, Serialize};
 use tokio::sync::{Notify, mpsc};
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::injections::{IndexInjection, render_index_injections};
+
+/// How long a request waits for a route that a plugin is about to add.
+const ROUTE_WAIT: Duration = Duration::from_secs(3);
 
 /// Boxed future used by route resources and upgrade handlers.
 pub type BoxedWebFuture<T> = Pin<Box<dyn Future<Output = T> + Send + 'static>>;
@@ -32,6 +37,9 @@ pub struct WebPeer {
     pub id: String,
     /// Live/dead state of the remote peer.
     pub signal: CancellationToken,
+    /// Kind of the admitted principal (such as `owner`), when the protocol
+    /// owner knows it; routes read it as `peer.principal.kind`.
+    pub principal_kind: Option<String>,
 }
 
 /// A route permits anonymous access, requires a live Peer, or refuses all access.
@@ -54,6 +62,8 @@ pub struct WebAuthRequest {
     pub transport: WebTransport,
     pub signal: Option<CancellationToken>,
     pub socket_destroyed: bool,
+    /// The caller's socket address, `ip:port`; `None` without a socket.
+    pub remote_addr: Option<String>,
 }
 
 impl WebAuthRequest {
@@ -98,11 +108,14 @@ impl WebAdmission {
     }
 }
 
-/// Fixed route policy or a synchronous policy selector.
+/// Fixed route policy, a synchronous policy selector, or a rule that only the
+/// route's own code can apply: such a route gets every request that is not
+/// refused outright, with the Peer it has, and refuses callers itself.
 #[derive(Clone)]
 pub enum WebAuthenticationRule {
     Fixed(WebAuthPolicy),
     Selector(Arc<dyn Fn(&WebAuthRequest) -> WebAuthPolicy + Send + Sync + 'static>),
+    Route,
 }
 
 impl fmt::Debug for WebAuthenticationRule {
@@ -110,6 +123,7 @@ impl fmt::Debug for WebAuthenticationRule {
         match self {
             Self::Fixed(policy) => f.debug_tuple("Fixed").field(policy).finish(),
             Self::Selector(_) => f.write_str("Selector(..)"),
+            Self::Route => f.write_str("Route"),
         }
     }
 }
@@ -142,6 +156,83 @@ pub struct WebFileBody {
     pub len: u64,
 }
 
+/// A body its plugin is still writing, in the pieces it writes. The writer
+/// waits while they are not read. A clone is the same body.
+#[derive(Clone)]
+pub struct WebBodyStream(Arc<Mutex<WebBodyReader>>);
+
+struct WebBodyReader {
+    outbound: mpsc::Receiver<WebUpgradeSocketCommand>,
+    over: bool,
+    closed: Option<Box<dyn FnOnce(bool) + Send>>,
+}
+
+impl WebBodyStream {
+    /// `closed` is called once nobody reads any more, and learns whether the
+    /// body had come to its end.
+    pub fn new(
+        outbound: mpsc::Receiver<WebUpgradeSocketCommand>,
+        closed: impl FnOnce(bool) + Send + 'static,
+    ) -> Self {
+        Self(Arc::new(Mutex::new(WebBodyReader { outbound, over: false, closed: Some(Box::new(closed)) })))
+    }
+
+    /// The next piece, `None` after the last. An error stands for a body that
+    /// was broken off, which the client must not take for a whole one.
+    pub fn poll_piece(&self, cx: &mut std::task::Context<'_>) -> std::task::Poll<Option<std::io::Result<Vec<u8>>>> {
+        use std::task::Poll;
+        let mut reader = self.0.lock().expect("web body poisoned");
+        if reader.over {
+            return Poll::Ready(None);
+        }
+        let command = std::task::ready!(reader.outbound.poll_recv(cx));
+        if let Some(WebUpgradeSocketCommand::Write(bytes)) = command {
+            return Poll::Ready(Some(Ok(bytes)));
+        }
+        reader.over = true;
+        Poll::Ready(match command {
+            Some(WebUpgradeSocketCommand::End) => None,
+            _ => Some(Err(std::io::Error::other("the plugin broke off its answer"))),
+        })
+    }
+
+    /// The rest of the body.
+    pub async fn read_to_end(&self) -> std::io::Result<Vec<u8>> {
+        let mut body = Vec::new();
+        while let Some(piece) = std::future::poll_fn(|cx| self.poll_piece(cx)).await {
+            body.extend(piece?);
+        }
+        Ok(body)
+    }
+
+    /// Nothing will come through here: the answer was given whole.
+    pub(super) fn unused(self) {
+        self.0.lock().expect("web body poisoned").over = true;
+    }
+}
+
+impl Drop for WebBodyReader {
+    fn drop(&mut self) {
+        if let Some(closed) = self.closed.take() {
+            closed(self.over);
+        }
+    }
+}
+
+impl PartialEq for WebBodyStream {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for WebBodyStream {}
+
+impl fmt::Debug for WebBodyStream {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("WebBodyStream")
+    }
+}
+
 /// One HTTP response produced by a resource. Small bodies are inline bytes;
 /// large regular files are carried as `body_file` so host adapters can stream
 /// them without changing routing or retaining file-sized heap allocations.
@@ -152,6 +243,8 @@ pub struct WebResponse {
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
     pub body_file: Option<WebFileBody>,
+    /// A body that is still being written, read instead of `body`.
+    pub body_stream: Option<WebBodyStream>,
 }
 
 impl WebResponse {
@@ -162,10 +255,15 @@ impl WebResponse {
             headers: Vec::new(),
             body: body.into(),
             body_file: None,
+            body_stream: None,
         }
     }
     pub fn empty(status: u16) -> Self {
         Self::new(status, Vec::new())
+    }
+    /// A plain text answer, labelled as a Fetch `Response` labels a string.
+    pub fn text(status: u16, body: &str) -> Self {
+        Self::new(status, body).header("content-type", "text/plain;charset=UTF-8")
     }
     pub fn header(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
         self.headers.push((name.into(), value.into()));
@@ -184,7 +282,7 @@ pub struct WebResourceRequest {
     /// Socket peer/authority facts as observed by the HTTP owner. Handler-style
     /// plugin routes receive these through the node:http facade; resource-style
     /// Fetch routes do not depend on them. They are optional because in-process
-    /// readers and tests have no socket.
+    /// readers and tests have no socket. Both are `ip:port`.
     pub remote_addr: Option<String>,
     pub local_addr: Option<String>,
 }
@@ -200,6 +298,22 @@ where
     Fut: Future<Output = WebResponse> + Send + 'static,
 {
     Arc::new(move |request, peer| Box::pin(f(request, peer)))
+}
+
+/// A resource that answers the owner and refuses every other Peer with 403, as
+/// the original's exact Fetch routes do. A Peer whose principal is not known
+/// counts as someone else.
+pub fn owner_resource<F, Fut>(f: F) -> WebResource
+where
+    F: Fn(WebResourceRequest) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = WebResponse> + Send + 'static,
+{
+    Arc::new(move |request, peer| {
+        if peer.and_then(|peer| peer.principal_kind).as_deref() != Some("owner") {
+            return Box::pin(std::future::ready(WebResponse::text(403, "forbidden")));
+        }
+        Box::pin(f(request))
+    })
 }
 
 /// One named route answered by a resource.
@@ -665,6 +779,22 @@ type AuthorizeHook =
 /// exchange; returning `None` delegates to the next listener and then routes.
 pub type WebRequestHook =
     Arc<dyn Fn(WebResourceRequest) -> BoxedWebFuture<Option<WebResponse>> + Send + Sync>;
+
+/// Where a request the host has admitted may still be held back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WebGate {
+    /// Before the shared `/api` calls: the oracle's `connection/request`.
+    Api,
+    /// Before a protocol change: the oracle's `webserver/upgrade`.
+    Upgrade,
+}
+
+/// A listener at a [`WebGate`]; the response it returns refuses the request.
+pub type WebGateHook = Arc<
+    dyn Fn(WebResourceRequest, Option<WebPeer>) -> BoxedWebFuture<Option<WebResponse>>
+        + Send
+        + Sync,
+>;
 type IndexInjectionHook = Arc<dyn Fn(&mut Vec<IndexInjection>, &WebPeer) + Send + Sync>;
 
 /// One externally openable application entry URL.
@@ -697,6 +827,10 @@ struct Tables {
     /// resource answers only GET/HEAD. The fallback seat's marker key is the
     /// empty path it is stored under.
     handler_routes: HashSet<(WebRouteKind, String)>,
+    /// When the listener began to serve while plugins may still be starting.
+    opened: Option<Instant>,
+    /// Routes that went away within the last [`ROUTE_WAIT`].
+    gone: HashMap<String, Instant>,
     // Hook rows carry monotonically allocated registration tokens. Disposal
     // is identity-based, as in the oracle: removing an earlier listener must
     // never strand a later one because its vector position shifted. The vec
@@ -706,10 +840,26 @@ struct Tables {
     next_hook_id: u64,
     authorize_hooks: Vec<(u64, AuthorizeHook)>,
     request_hooks: Vec<(u64, WebRequestHook)>,
+    gates: Vec<(u64, WebGate, WebGateHook)>,
     entry_url_hooks: Vec<(u64, EntryUrlHook)>,
     injection_hooks: Vec<(u64, IndexInjectionHook)>,
     index_taps: Vec<(u64, AsyncIndexTap)>,
     upgrade_hooks: Vec<(u64, WebUpgradeHook)>,
+}
+
+impl Tables {
+    fn names(&self, pathname: &str) -> bool {
+        self.exact.contains_key(pathname) || self.prefixes.keys().any(|prefix| under(pathname, prefix))
+    }
+
+    fn note_gone(&mut self, path: &str) {
+        self.gone.retain(|_, gone| gone.elapsed() < ROUTE_WAIT);
+        self.gone.insert(path.to_owned(), Instant::now());
+    }
+}
+
+fn under(pathname: &str, prefix: &str) -> bool {
+    pathname.strip_prefix(prefix).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 /// Registration disposer. Dropping it removes the contribution; `dispose` is
@@ -762,6 +912,7 @@ impl Drop for RegistrationGuard {
 pub struct WebServer {
     config: WebServerConfig,
     tables: Arc<Mutex<Tables>>,
+    route_added: Notify,
     listened_port: Mutex<Option<u16>>,
 }
 
@@ -782,6 +933,7 @@ impl WebServer {
         Ok(Arc::new(Self {
             config,
             tables: Arc::new(Mutex::new(Tables::default())),
+            route_added: Notify::new(),
             listened_port: Mutex::new(None),
         }))
     }
@@ -862,10 +1014,12 @@ impl WebServer {
                 tables.handler_routes.insert((kind, path.clone()));
             }
         }
+        self.route_added.notify_waiters();
         Ok(RegistrationGuard::new(move || {
             if let Some(tables) = tables.upgrade()
                 && let Ok(mut tables) = tables.lock()
             {
+                tables.note_gone(&path);
                 tables.handler_routes.remove(&(kind, path.clone()));
                 match kind {
                     WebRouteKind::Exact => tables.exact.remove(&path),
@@ -889,10 +1043,12 @@ impl WebServer {
             }
             tables.upgrades.insert(path.clone(), Arc::new(route));
         }
+        self.route_added.notify_waiters();
         Ok(RegistrationGuard::new(move || {
             if let Some(tables) = weak.upgrade()
                 && let Ok(mut tables) = tables.lock()
             {
+                tables.note_gone(&path);
                 tables.upgrades.remove(&path);
             }
         }))
@@ -1007,6 +1163,48 @@ impl WebServer {
         })
     }
 
+    /// Add a listener at a gate. The embedding host calls [`Self::pass_gate`]
+    /// only for requests it has admitted.
+    pub fn on_gate(&self, gate: WebGate, hook: WebGateHook) -> RegistrationGuard {
+        let weak = Arc::downgrade(&self.tables);
+        let mut tables = self.tables.lock().expect("webserver route mutex poisoned");
+        let id = tables.next_hook_id;
+        tables.next_hook_id += 1;
+        tables.gates.push((id, gate, hook));
+        drop(tables);
+        RegistrationGuard::new(move || {
+            if let Some(tables) = weak.upgrade()
+                && let Ok(mut tables) = tables.lock()
+            {
+                tables.gates.retain(|(candidate, ..)| *candidate != id);
+            }
+        })
+    }
+
+    /// Whether a listener waits at `gate`.
+    pub fn has_gate(&self, gate: WebGate) -> bool {
+        let tables = self.tables.lock().expect("webserver route mutex poisoned");
+        tables.gates.iter().any(|(_, at, _)| *at == gate)
+    }
+
+    /// The answer of the first listener at `gate` that refuses `request`.
+    pub async fn pass_gate(
+        &self,
+        gate: WebGate,
+        request: &WebResourceRequest,
+        peer: Option<&WebPeer>,
+    ) -> Option<WebResponse> {
+        let gates = self.tables.lock().expect("webserver route mutex poisoned").gates.clone();
+        for (_, at, hook) in gates {
+            if at == gate
+                && let Some(response) = hook(request.clone(), peer.cloned()).await
+            {
+                return Some(response);
+            }
+        }
+        None
+    }
+
     /// Add an entry-url collector. Rows append in listener order for the base URL.
     pub fn on_entry_url(&self, hook: EntryUrlHook) -> RegistrationGuard {
         let weak = Arc::downgrade(&self.tables);
@@ -1111,6 +1309,7 @@ impl WebServer {
         match auth {
             WebAuthenticationRule::Fixed(policy) => *policy,
             WebAuthenticationRule::Selector(selector) => selector(request),
+            WebAuthenticationRule::Route => WebAuthPolicy::Required,
         }
     }
 
@@ -1169,12 +1368,51 @@ impl WebServer {
     /// must be able to distinguish a real plugin/connection route from the
     /// fallback owner without reimplementing the oracle's longest-prefix match.
     pub fn has_named_route(&self, pathname: &str) -> bool {
-        let tables = self.tables.lock().expect("webserver route mutex poisoned");
-        tables.exact.contains_key(pathname)
-            || tables
-                .prefixes
-                .keys()
-                .any(|prefix| pathname == prefix || pathname.starts_with(&format!("{prefix}/")))
+        self.tables.lock().expect("webserver route mutex poisoned").names(pathname)
+    }
+
+    /// The listener begins to serve now, and plugins may still be starting.
+    pub fn open_to_late_routes(&self) {
+        self.tables.lock().expect("webserver route mutex poisoned").opened = Some(Instant::now());
+    }
+
+    /// Whether a route names `pathname`, now or after a short wait. It waits
+    /// only while a plugin may be about to add one: just after the listener
+    /// opened, as a plugin that found no `webServer` yet tries again, and just
+    /// after a route of that path went away, as when a plugin reloads. The page
+    /// takes a 404 as final.
+    pub async fn route_arrives(&self, pathname: &str) -> bool {
+        self.arrives(pathname, |tables| tables.names(pathname)).await
+    }
+
+    /// As [`Self::route_arrives`], for an upgrade route.
+    pub async fn upgrade_arrives(&self, pathname: &str) -> bool {
+        self.arrives(pathname, |tables| tables.upgrades.contains_key(pathname)).await
+    }
+
+    async fn arrives(&self, pathname: &str, there: impl Fn(&Tables) -> bool) -> bool {
+        loop {
+            let added = self.route_added.notified();
+            tokio::pin!(added);
+            added.as_mut().enable();
+            let since = {
+                let tables = self.tables.lock().expect("webserver route mutex poisoned");
+                if there(&tables) {
+                    return true;
+                }
+                tables
+                    .gone
+                    .iter()
+                    .filter(|(path, _)| under(pathname, path))
+                    .map(|(_, gone)| *gone)
+                    .chain(tables.opened)
+                    .max()
+            };
+            let Some(since) = since else { return false };
+            if tokio::time::timeout_at(since + ROUTE_WAIT, added).await.is_err() {
+                return false;
+            }
+        }
     }
 
     /// Read the response an HTTP request for the same URL would receive, as
@@ -1213,6 +1451,7 @@ impl WebServer {
             transport: WebTransport::Http,
             signal: request.signal.clone(),
             socket_destroyed: false,
+            remote_addr: request.remote_addr.clone(),
         };
         if Self::auth_policy(&responder.auth, &auth_request) == WebAuthPolicy::Deny {
             return Ok(WebResponse::empty(403));
@@ -1221,6 +1460,7 @@ impl WebServer {
         if request.method == "HEAD" {
             response.body.clear();
             response.body_file = None;
+            response.body_stream = None;
         }
         Ok(response)
     }
@@ -1233,19 +1473,20 @@ impl WebServer {
     /// owner. Oracle: the request listener in
     /// `packages/host/webserver/src/index.ts`.
     pub async fn serve_http(&self, request: WebResourceRequest) -> WebResponse {
-        let request_hooks = self
-            .tables
-            .lock()
-            .expect("webserver route mutex poisoned")
-            .request_hooks
-            .clone();
-        for (_, hook) in request_hooks {
-            if let Some(response) = hook(request.clone()).await {
-                return response;
-            }
+        if let Some(response) = self.run_request_hooks(&request).await {
+            return response;
         }
         let pathname = url_pathname(&request.url);
-        let Some(responder) = self.responder_for(&pathname) else {
+        let named = self.has_named_route(&pathname);
+        let response = self.answer(&request, &pathname).await;
+        if response.status == 404 && !named && self.route_arrives(&pathname).await {
+            return self.answer(&request, &pathname).await;
+        }
+        response
+    }
+
+    async fn answer(&self, request: &WebResourceRequest, pathname: &str) -> WebResponse {
+        let Some(responder) = self.responder_for(pathname) else {
             return WebResponse::empty(404);
         };
         let auth_request = WebAuthRequest {
@@ -1255,8 +1496,15 @@ impl WebServer {
             transport: WebTransport::Http,
             signal: request.signal.clone(),
             socket_destroyed: false,
+            remote_addr: request.remote_addr.clone(),
         };
-        match self.authorize(&auth_request, &responder.auth) {
+        let admission = match self.authorize(&auth_request, &responder.auth) {
+            WebAdmission::Deny { status: 401 | 503 } if matches!(responder.auth, WebAuthenticationRule::Route) => {
+                WebAdmission::allow(None)
+            }
+            admission => admission,
+        };
+        match admission {
             WebAdmission::Deny { status } => {
                 let body = match status {
                     401 => "unauthorized",
@@ -1280,9 +1528,114 @@ impl WebServer {
                 if request.method == "HEAD" {
                     response.body.clear();
                     response.body_file = None;
+                    response.body_stream = None;
                 }
                 response
             }
+        }
+    }
+
+    /// Whether a request hook wants to see requests.
+    pub fn has_request_hooks(&self) -> bool {
+        !self
+            .tables
+            .lock()
+            .expect("webserver route mutex poisoned")
+            .request_hooks
+            .is_empty()
+    }
+
+    /// The answer of the first request hook that completes the exchange.
+    pub async fn run_request_hooks(&self, request: &WebResourceRequest) -> Option<WebResponse> {
+        let hooks = self
+            .tables
+            .lock()
+            .expect("webserver route mutex poisoned")
+            .request_hooks
+            .clone();
+        for (_, hook) in hooks {
+            if let Some(response) = hook(request.clone()).await {
+                return Some(response);
+            }
+        }
+        None
+    }
+
+    /// Serve one HTTP exchange whose socket owner already authenticated the
+    /// caller as `peer` (`None`: no valid credential) instead of consulting
+    /// the authorization hooks. Request hooks, exact then longest-prefix
+    /// matching, the fallback seat, and method enforcement are as in
+    /// [`Self::serve_http`]; a deny route answers 403 and a route requiring a
+    /// Peer answers 401 without one.
+    pub async fn serve_admitted(
+        &self,
+        request: WebResourceRequest,
+        peer: Option<WebPeer>,
+    ) -> WebResponse {
+        if let Some(response) = self.run_request_hooks(&request).await {
+            return response;
+        }
+        let pathname = url_pathname(&request.url);
+        let Some(responder) = self.responder_for(&pathname) else {
+            return WebResponse::empty(404);
+        };
+        let auth_request = WebAuthRequest {
+            headers: request.headers.clone(),
+            method: Some(request.method.clone()),
+            url: request.url.clone(),
+            transport: WebTransport::Http,
+            signal: request.signal.clone(),
+            socket_destroyed: false,
+            remote_addr: request.remote_addr.clone(),
+        };
+        let peer = match Self::auth_policy(&responder.auth, &auth_request) {
+            WebAuthPolicy::Deny => {
+                return WebResponse::new(403, b"forbidden".to_vec())
+                    .header("cache-control", "no-store");
+            }
+            WebAuthPolicy::Required => match peer {
+                Some(peer) if !peer.signal.is_cancelled() => Some(peer),
+                _ if matches!(responder.auth, WebAuthenticationRule::Route) => None,
+                _ => {
+                    return WebResponse::new(401, b"unauthorized".to_vec())
+                        .header("cache-control", "no-store");
+                }
+            },
+            WebAuthPolicy::Anonymous => peer,
+        };
+        let handler_style = self
+            .tables
+            .lock()
+            .expect("webserver route mutex poisoned")
+            .handler_routes
+            .contains(&(responder.kind, responder.path.clone()));
+        if !handler_style && request.method != "GET" && request.method != "HEAD" {
+            return WebResponse::empty(405).header("allow", "GET, HEAD");
+        }
+        let mut response = (responder.resource)(request.clone(), peer).await;
+        if request.method == "HEAD" {
+            response.body.clear();
+            response.body_file = None;
+            response.body_stream = None;
+        }
+        response
+    }
+
+    /// Apply `auth` to a caller the embedding host already authenticated, as
+    /// [`Self::serve_admitted`] does for HTTP routes.
+    /// @returns the Peer the route receives, or the status that refuses it.
+    pub fn admit_peer(
+        auth: &WebAuthenticationRule,
+        request: &WebAuthRequest,
+        peer: Option<WebPeer>,
+    ) -> Result<Option<WebPeer>, u16> {
+        match Self::auth_policy(auth, request) {
+            WebAuthPolicy::Deny => Err(403),
+            WebAuthPolicy::Required => match peer {
+                Some(peer) if !peer.signal.is_cancelled() => Ok(Some(peer)),
+                _ => Err(401),
+            },
+            WebAuthPolicy::Anonymous => Ok(peer),
         }
     }
 
@@ -1417,6 +1770,51 @@ mod tests {
         }
     }
 
+    /// The page takes a 404 as final, so a request waits for a route that a
+    /// starting or reloading plugin adds a moment later, and for no other.
+    #[tokio::test]
+    async fn a_request_waits_for_a_route_that_is_about_to_come() {
+        let server = WebServer::new(config()).unwrap();
+        let get = |url: &str| WebResourceRequest {
+            method: "GET".into(),
+            url: format!("http://x{url}"),
+            headers: Vec::new(),
+            body: Vec::new(),
+            signal: None,
+            remote_addr: None,
+            local_addr: None,
+        };
+        let add = |path: &str| {
+            let route = WebResourceRoute {
+                kind: WebRouteKind::Prefix,
+                path: path.into(),
+                auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
+                resource: resource(|_, _| async { WebResponse::new(200, "here") }),
+            };
+            server.register(route).unwrap()
+        };
+        let soon = async |path: &str| {
+            tokio::time::sleep(Duration::from_millis(40)).await;
+            add(path)
+        };
+        let started = Instant::now();
+        assert_eq!(server.serve_http(get("/late/state")).await.status, 404);
+        assert!(started.elapsed() < Duration::from_millis(500));
+
+        let first = add("/late");
+        first.dispose();
+        let (reloaded, _route) = tokio::join!(server.serve_http(get("/late/state")), soon("/late"));
+        assert_eq!(reloaded.status, 200);
+        assert_eq!(server.serve_http(get("/later")).await.status, 404);
+        assert!(started.elapsed() < Duration::from_millis(500));
+
+        server.open_to_late_routes();
+        let (starting, _route) = tokio::join!(server.serve_http(get("/later")), soon("/later"));
+        assert_eq!(starting.status, 200);
+        assert_eq!(server.serve_http(get("/never")).await.status, 404);
+        assert!(started.elapsed() > ROUTE_WAIT);
+    }
+
     #[test]
     fn registration_guard_is_sync_with_send_once_cleanup() {
         fn assert_send_sync<T: Send + Sync>() {}
@@ -1475,6 +1873,7 @@ mod tests {
         let peer = WebPeer {
             id: "p".into(),
             signal: CancellationToken::new(),
+            principal_kind: None,
         };
         let read = |url: &str| WebResourceRequest {
             method: "GET".into(),
@@ -1512,6 +1911,44 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn serve_admitted_applies_route_policy_to_the_supplied_peer() {
+        let server = WebServer::new(config()).unwrap();
+        let seen = resource(|_, peer: Option<WebPeer>| async move {
+            WebResponse::new(200, peer.map_or_else(|| b"none".to_vec(), |peer| peer.id.into_bytes()))
+        });
+        let route = |path: &str, policy| WebResourceRoute {
+            kind: WebRouteKind::Prefix,
+            path: path.into(),
+            resource: seen.clone(),
+            auth: WebAuthenticationRule::Fixed(policy),
+        };
+        let _required = server.register(route("/req", WebAuthPolicy::Required)).unwrap();
+        let _open = server.register(route("/open", WebAuthPolicy::Anonymous)).unwrap();
+        let _denied = server.register(route("/deny", WebAuthPolicy::Deny)).unwrap();
+        let get = |url: &str| WebResourceRequest {
+            method: "GET".into(),
+            url: url.into(),
+            headers: vec![],
+            body: vec![],
+            signal: None,
+            remote_addr: None,
+            local_addr: None,
+        };
+        let peer = WebPeer {
+            id: "p".into(),
+            signal: CancellationToken::new(),
+            principal_kind: None,
+        };
+        let required = server.serve_admitted(get("http://x/req/a"), Some(peer.clone())).await;
+        assert_eq!((required.status, required.body), (200, b"p".to_vec()));
+        assert_eq!(server.serve_admitted(get("http://x/req/a"), None).await.status, 401);
+        let open = server.serve_admitted(get("http://x/open"), None).await;
+        assert_eq!((open.status, open.body), (200, b"none".to_vec()));
+        assert_eq!(server.serve_admitted(get("http://x/deny"), Some(peer)).await.status, 403);
+        assert!(server.has_named_route("/req/a") && !server.has_named_route("/other"));
+    }
+
+    #[tokio::test]
     async fn read_resource_never_answers_handler_owned_paths() {
         let server = WebServer::new(config()).unwrap();
         let anonymous = WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous);
@@ -1531,6 +1968,7 @@ mod tests {
         let peer = WebPeer {
             id: "reader".into(),
             signal: CancellationToken::new(),
+            principal_kind: None,
         };
         let read = |url: &str| WebResourceRequest {
             method: "GET".into(),
@@ -1605,6 +2043,7 @@ mod tests {
                     transport: WebTransport::Upgrade,
                     signal: None,
                     socket_destroyed: false,
+                    remote_addr: None,
                 },
                 peer: None,
                 socket: server_pair.1.clone(),
@@ -1642,6 +2081,7 @@ mod tests {
         let peer = WebPeer {
             id: "peer".into(),
             signal: CancellationToken::new(),
+            principal_kind: None,
         };
 
         // Entry-url listeners are synchronous and make the positional-disposal
@@ -1693,6 +2133,7 @@ mod tests {
             transport: WebTransport::Http,
             signal: None,
             socket_destroyed: false,
+            remote_addr: None,
         };
         assert!(matches!(
             server.authorize(&auth_request, &WebAuthenticationRule::default()),

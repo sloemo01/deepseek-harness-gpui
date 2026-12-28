@@ -29,6 +29,8 @@ pub struct CatalogOptions {
     pub reasoning_levels: Vec<String>,
     pub reasoning_levels_only: bool,
     pub disabled: bool,
+    /// The owner overlays an action on the heading row, which makes room for it.
+    pub header_action: bool,
 }
 
 impl Default for CatalogOptions {
@@ -40,6 +42,7 @@ impl Default for CatalogOptions {
             reasoning_levels: Vec::new(),
             reasoning_levels_only: false,
             disabled: false,
+            header_action: false,
         }
     }
 }
@@ -97,12 +100,16 @@ impl Render for ModelGhost {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = cx.theme().palette;
         div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
             .px(px(12.))
             .py(px(6.))
             .rounded(px(radius::LG))
             .bg(palette.alias_bg_module_platform)
             .text_color(palette.alias_label_primary)
             .text_size(px(14.))
+            .child(icon("drag-dots-fill").color(palette.alias_label_tertiary))
             .child(self.0.clone())
     }
 }
@@ -507,11 +514,6 @@ impl DeepSeekModelsEditor {
              danger,
              action: fn(&mut Self, usize, &mut Window, &mut Context<Self>)| {
                 let weak = cx.weak_entity();
-                let color = if danger {
-                    p.alias_state_error_primary
-                } else {
-                    p.alias_label_tertiary
-                };
                 let control = control(
                     format!("{} {position}", copy.text(word)),
                     &row.controls[index],
@@ -524,23 +526,30 @@ impl DeepSeekModelsEditor {
                 .size(px(28.))
                 .flex_none()
                 .rounded(px(radius::SM))
-                .child(icon(glyph).size(size).color(color));
+                // `.iconButton`: tertiary, primary on hover; the delete glyph
+                // takes the danger tint only on hover.
+                .text_color(p.alias_label_tertiary)
+                .child(icon(glyph).size(size));
                 if blocked {
                     control
                 } else {
                     control.hover(move |style| {
-                        style.bg(if danger {
-                            p.alias_interactive_bg_hover_danger
+                        if danger {
+                            style
+                                .bg(p.alias_interactive_bg_hover_danger)
+                                .text_color(p.alias_state_error_primary)
                         } else {
-                            p.alias_interactive_bg_hover
-                        })
+                            style
+                                .bg(p.alias_interactive_bg_hover)
+                                .text_color(p.alias_label_primary)
+                        }
                     })
                 }
             };
         let mut drag = icon_control(
             0,
             "reorderModel",
-            "drag-handle-outline",
+            "drag-dots-fill",
             14.,
             disabled,
             false,
@@ -603,16 +612,25 @@ impl DeepSeekModelsEditor {
                 view.changed(cx);
             },
         );
-        let mut line = div().flex().items_center().gap(px(6.)).child(drag).child(
-            div()
-                .min_w(px(0.))
-                .flex_grow()
-                .flex_basis(px(0.))
-                .child(element(0, copy.text("modelId"), cx)),
-        );
+        // `.modelEntry` columns: the ID takes 1.4 shares and the name 1.
+        let mut id_cell = div()
+            .flex()
+            .flex_col()
+            .min_w(px(0.))
+            .flex_basis(px(0.))
+            .child(element(0, copy.text("modelId"), cx));
+        id_cell.style().flex_grow = Some(if narrow { 1.0 } else { 1.4 });
+        let mut line = div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .child(drag)
+            .child(id_cell);
         if !narrow {
             line = line.child(
                 div()
+                    .flex()
+                    .flex_col()
                     .min_w(px(0.))
                     .flex_basis(px(0.))
                     .flex_grow()
@@ -908,8 +926,22 @@ impl DeepSeekModelsEditor {
                     .flex()
                     .items_center()
                     .gap(px(6.))
-                    .child(div().flex_1().min_w(px(0.)).child(input.select.clone()))
-                    .child(div().flex_1().min_w(px(0.)).child(input.value.clone()))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .child(input.select.clone()),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .child(input.value.clone()),
+                    )
                     .child(remove),
             );
         }
@@ -999,7 +1031,12 @@ impl Render for DeepSeekModelsEditor {
                 cx,
             ));
         }
-        let mut header = div().flex().justify_between().gap(px(12.)).child(heading);
+        let mut header = div()
+            .flex()
+            .justify_between()
+            .gap(px(12.))
+            .when(self.options.header_action, |header| header.min_h(px(28.)))
+            .child(heading);
         if self.show_layer && self.overridden {
             let weak = cx.weak_entity();
             header = header.child(
@@ -1037,8 +1074,10 @@ impl Render for DeepSeekModelsEditor {
         if self.rows.is_empty() {
             catalog = catalog.child(
                 label(copy.text("modelsEmpty"), cx)
-                    .text_center()
+                    .flex()
+                    .justify_center()
                     .border(px(1.))
+                    .border_dashed()
                     .border_color(p.alias_border_l3)
                     .rounded(px(radius::LG))
                     .p(px(12.)),

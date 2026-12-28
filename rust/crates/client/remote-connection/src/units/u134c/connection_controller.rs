@@ -4,7 +4,7 @@ use std::sync::{
     Arc, Mutex as StdMutex,
     atomic::{AtomicBool, AtomicU64, Ordering},
 };
-use std::time::{Duration, Instant};
+use web_time::{Duration, Instant};
 
 use dsh_client_store::units::u139b::{FlushMode, ObservableSnapshot, SnapshotStore};
 use dsh_prelude::tokio::{task::JoinHandle, time::sleep};

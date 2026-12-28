@@ -1,14 +1,10 @@
 //! Checkpoint export/import review and tree deletion transfer state.
 
-use dsh_ui_prelude::gpui::prelude::*;
-use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
-use dsh_ui_prelude::theme::ActiveTheme;
-
 use crate::units::u053b::checkpoint::{CHECKPOINT_BYTES, Checkpoint};
 use crate::units::u053b::error::{TimelineError, TimelineResult};
-use crate::units::u053b::records::{Annotation, TimelineView, Tree};
+use crate::units::u053b::records::{Annotation, Tree};
 use crate::units::u053b::tasks::measure_all;
-use crate::units::u057b::progress::format_progress;
+use crate::units::u057b::actions::ImportRequest;
 use crate::units::u057c::copy;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -119,6 +115,34 @@ impl TreeTransferState {
         self.regenerate_request_id();
     }
 
+    /// Allocate the version before opening the chooser, never on completion.
+    /// Keep the previous selection until the user actually chooses a replacement.
+    pub fn begin_read(&mut self) -> Option<u64> {
+        if self.mode != TreeTransferMode::Import || self.saving {
+            return None;
+        }
+        self.version += 1;
+        self.busy = true;
+        Some(self.version)
+    }
+
+    fn reading(&self, version: u64) -> bool {
+        self.busy && !self.saving && self.version == version
+    }
+
+    /// Cancellation preserves the last valid checkpoint. A failed replacement
+    /// must not leave the old file eligible for import.
+    pub fn finish_read_error(&mut self, version: u64, error: Option<String>) {
+        if !self.reading(version) {
+            return;
+        }
+        self.busy = false;
+        if let Some(error) = error {
+            self.file = None;
+            self.error = Some(utf16_prefix(&error, 1000));
+        }
+    }
+
     /// Read a selected JSON checkpoint. Oversize, malformed JSON, schema, and bound errors are
     /// retained in the modal; stale asynchronous versions are rejected by `read_version`.
     pub fn read_checkpoint(
@@ -128,11 +152,9 @@ impl TreeTransferState {
         size: usize,
         read_version: u64,
     ) -> TimelineResult<()> {
-        self.version += 1;
-        if read_version != self.version {
+        if !self.reading(read_version) {
             return Ok(());
         }
-        self.busy = true;
         self.file = None;
         self.error = None;
         let result = (|| {
@@ -158,14 +180,32 @@ impl TreeTransferState {
         Ok(())
     }
 
-    pub fn begin_submit(&mut self) -> bool {
-        if self.saving {
-            return false;
+    fn can_submit(&self, tree: Option<&Tree>) -> bool {
+        !self.busy
+            && !self.saving
+            && match self.mode {
+                TreeTransferMode::Import => self.file.is_some(),
+                TreeTransferMode::Remove => tree.is_some_and(|tree| !tree.id.is_empty()),
+            }
+    }
+
+    fn begin_submit(&mut self, tree: Option<&Tree>) -> Option<TreeTransferSubmission> {
+        if !self.can_submit(tree) {
+            return None;
         }
+        let submission = match self.mode {
+            TreeTransferMode::Remove => TreeTransferSubmission::Remove(tree?.id.clone()),
+            TreeTransferMode::Import => TreeTransferSubmission::Import(ImportRequest {
+                id: self.request_id.clone(),
+                content: self.file.as_ref()?.content.clone(),
+                copy: self.copy,
+                continue_work: self.proceed,
+            }),
+        };
         self.saving = true;
         self.busy = true;
         self.error = None;
-        true
+        Some(submission)
     }
 
     pub fn finish_submit(&mut self, result: Result<(), String>, language: &str) -> bool {
@@ -213,53 +253,42 @@ pub async fn perform_tree_transfer<ImportFut, RemoveFut>(
     state: &mut TreeTransferState,
     tree: Option<&Tree>,
     language: &str,
-    import: impl FnOnce(crate::units::u057b::actions::ImportRequest) -> ImportFut,
+    import: impl FnOnce(ImportRequest) -> ImportFut,
     remove: impl FnOnce(String) -> RemoveFut,
 ) -> Option<Result<TreeTransferOutcome, String>>
 where
     ImportFut: std::future::Future<Output = Result<(String, bool, bool), String>>,
     RemoveFut: std::future::Future<Output = Result<(bool, bool, bool), String>>,
 {
-    if !state.begin_submit() {
-        return None;
-    }
-    let outcome = match state.mode {
-        TreeTransferMode::Remove => {
-            let Some(tree) = tree else {
-                state.finish_submit(Err(String::new()), language);
-                return Some(Err(copy::translate(language, "treeTransferFailed", &[])));
-            };
-            match remove(tree.id.clone()).await {
-                Ok((removed, notified, draft)) => Ok(TreeTransferOutcome::Removed {
+    let outcome = match state.begin_submit(tree)? {
+        TreeTransferSubmission::Remove(id) => {
+            remove(id)
+                .await
+                .map(|(removed, notified, draft)| TreeTransferOutcome::Removed {
                     warning: removal_warning(removed, notified, draft),
-                }),
-                Err(error) => Err(error),
-            }
+                })
         }
-        TreeTransferMode::Import => {
-            let Some(file) = &state.file else {
-                state.finish_submit(Err(String::new()), language);
-                return Some(Err(copy::translate(language, "treeTransferFailed", &[])));
-            };
-            let request = crate::units::u057b::actions::ImportRequest {
-                id: state.request_id.clone(),
-                content: file.content.clone(),
-                copy: state.copy,
-                continue_work: state.proceed,
-            };
-            match import(request).await {
-                Ok((tree, _reused, notified)) => Ok(TreeTransferOutcome::Imported {
+        TreeTransferSubmission::Import(request) => {
+            let proceed = request.continue_work;
+            import(request)
+                .await
+                .map(|(tree, _reused, notified)| TreeTransferOutcome::Imported {
                     tree,
-                    warning: import_warning(state.proceed, notified),
-                }),
-                Err(error) => Err(error),
-            }
+                    warning: import_warning(proceed, notified),
+                })
         }
     };
     let success = outcome.is_ok();
     let close = state.finish_submit(outcome.clone().map(|_| ()), language);
     debug_assert_eq!(success, close);
     Some(outcome)
+}
+
+/// The confirmed operation, detached from the UI while its request is pending.
+#[derive(Debug, Clone, PartialEq)]
+pub enum TreeTransferSubmission {
+    Import(ImportRequest),
+    Remove(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -277,8 +306,8 @@ pub enum TreeTransferEvent {
     Close,
 }
 
-/// Native checkpoint review/deletion modal content. File picking and RPC submission are events
-/// for the host shell; validation and modal state transitions stay in this unit.
+/// Checkpoint review and deletion dialog. The host shell draws it, picks files and sends the
+/// requests these events ask for; validation and state transitions stay in this unit.
 pub struct TreeTransferView {
     pub state: TreeTransferState,
     pub tree: Option<Tree>,
@@ -302,233 +331,21 @@ impl TreeTransferView {
         }
     }
 
+    pub fn can_submit(&self) -> bool {
+        !self.running && self.state.can_submit(self.tree.as_ref())
+    }
+
+    /// Recheck the active turn when consuming Submit. The click only signals
+    /// intent: the observer takes the lock exactly once, before spawning I/O.
+    pub fn begin_submission(&mut self) -> Option<TreeTransferSubmission> {
+        if self.running {
+            return None;
+        }
+        self.state.begin_submit(self.tree.as_ref())
+    }
+
     pub fn take_events(&mut self) -> Vec<TreeTransferEvent> {
         std::mem::take(&mut self.events)
-    }
-}
-
-impl Render for TreeTransferView {
-    fn render(
-        &mut self,
-        _window: &mut Window,
-        cx: &mut gpui::Context<Self>,
-    ) -> impl gpui::IntoElement {
-        let theme = cx.theme();
-        let language = self.language.clone();
-        let remove = self.state.mode == TreeTransferMode::Remove && self.tree.is_some();
-        let title_key = if remove { "deleteTree" } else { "importTree" };
-        let description = if remove {
-            copy::translate(
-                &language,
-                "deleteTreeHint",
-                &[(
-                    "title",
-                    self.tree
-                        .as_ref()
-                        .map(|tree| tree.title.as_str())
-                        .unwrap_or(""),
-                )],
-            )
-        } else {
-            copy::translate(&language, "checkpointHint", &[])
-        };
-        let mut root = div()
-            .flex()
-            .flex_col()
-            .gap(px(12.0))
-            .p(px(16.0))
-            .rounded(px(10.0))
-            .bg(theme.palette.specific_menu)
-            .border_1()
-            .border_color(theme.palette.alias_border_l1)
-            .child(
-                div()
-                    .text_lg()
-                    .font_weight(gpui::FontWeight::MEDIUM)
-                    .child(copy::translate(&language, title_key, &[])),
-            )
-            .child(
-                div()
-                    .text_color(theme.palette.alias_label_secondary)
-                    .child(description),
-            );
-        if self.state.mode == TreeTransferMode::Import {
-            let mut options = div().flex().flex_col().gap(px(12.0)).child(
-                div()
-                    .id("timeline-choose-checkpoint")
-                    .px(px(10.0))
-                    .py(px(6.0))
-                    .rounded(px(8.0))
-                    .border_1()
-                    .border_color(theme.palette.alias_border_l1)
-                    .cursor_pointer()
-                    .child(copy::translate(&language, "chooseCheckpoint", &[]))
-                    .on_click(cx.listener(|this, _event: &ClickEvent, _window, cx| {
-                        if !this.state.busy {
-                            this.events.push(TreeTransferEvent::ChooseFile);
-                        }
-                        cx.notify();
-                    })),
-            );
-            if let Some(file) = &self.state.file {
-                let count = file.checkpoint.tasks.len().to_string();
-                let progress = format!(
-                    "{}%",
-                    format_progress(self.state.import_progress(self.segmented), self.decimals)
-                );
-                options = options.child(
-                    div()
-                        .child(
-                            div()
-                                .font_weight(gpui::FontWeight::MEDIUM)
-                                .child(file.checkpoint.to_json().title),
-                        )
-                        .child(
-                            div()
-                                .text_color(theme.palette.alias_label_secondary)
-                                .child(file.name.clone()),
-                        )
-                        .child(format!(
-                            "{} · {}",
-                            copy::translate(&language, "taskCount", &[("count", &count)]),
-                            progress
-                        )),
-                );
-            }
-            for (id, checked, key) in [
-                (
-                    "timeline-continue-checkpoint",
-                    self.state.proceed,
-                    "continueCheckpoint",
-                ),
-                (
-                    "timeline-copy-checkpoint",
-                    self.state.copy,
-                    "copyCheckpoint",
-                ),
-            ] {
-                options = options.child(
-                    div()
-                        .id(id)
-                        .flex()
-                        .items_center()
-                        .gap(px(8.0))
-                        .cursor_pointer()
-                        .child(if checked { "☑" } else { "☐" })
-                        .child(copy::translate(&language, key, &[]))
-                        .on_click(cx.listener(move |this, _event: &ClickEvent, _window, cx| {
-                            if !this.state.busy {
-                                if key == "continueCheckpoint" {
-                                    this.state.set_proceed(!this.state.proceed);
-                                } else {
-                                    this.state.set_copy(!this.state.copy);
-                                }
-                            }
-                            cx.notify();
-                        })),
-                );
-            }
-            root = root.child(options);
-        }
-        if self.running {
-            root = root.child(
-                div()
-                    .text_color(theme.palette.alias_label_secondary)
-                    .child(copy::translate(&language, "treeIdleRequired", &[])),
-            );
-        }
-        if let Some(error) = &self.state.error {
-            root = root.child(
-                div()
-                    .p(px(10.0))
-                    .rounded(px(8.0))
-                    .border_1()
-                    .border_color(theme.palette.alias_state_error_primary)
-                    .text_color(theme.palette.alias_state_error_primary)
-                    .child(error.clone()),
-            );
-        }
-        let submit_enabled = !self.state.busy
-            && !self.running
-            && (remove
-                || (self.state.mode == TreeTransferMode::Import && self.state.file.is_some()));
-        root.child(
-            div()
-                .flex()
-                .justify_end()
-                .gap(px(8.0))
-                .when(remove, |this| {
-                    this.child(
-                        div()
-                            .id("timeline-transfer-export")
-                            .px(px(10.0))
-                            .py(px(5.0))
-                            .rounded(px(8.0))
-                            .cursor_pointer()
-                            .child(copy::translate(&language, "exportTree", &[]))
-                            .on_click(cx.listener(|this, _event: &ClickEvent, _window, cx| {
-                                if !this.state.busy {
-                                    this.events.push(TreeTransferEvent::Export);
-                                }
-                                cx.notify();
-                            })),
-                    )
-                })
-                .child(
-                    div()
-                        .id("timeline-transfer-cancel")
-                        .px(px(10.0))
-                        .py(px(5.0))
-                        .rounded(px(8.0))
-                        .cursor_pointer()
-                        .child(copy::translate(&language, "cancel", &[]))
-                        .on_click(cx.listener(|this, _event: &ClickEvent, _window, cx| {
-                            if !this.state.busy {
-                                this.events.push(TreeTransferEvent::Cancel);
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    div()
-                        .id("timeline-transfer-submit")
-                        .px(px(10.0))
-                        .py(px(5.0))
-                        .rounded(px(8.0))
-                        .bg(if remove {
-                            theme.palette.alias_state_error_primary
-                        } else {
-                            theme.palette.alias_label_primary
-                        })
-                        .text_color(theme.palette.alias_bg_base)
-                        .when(submit_enabled, |this| this.cursor_pointer())
-                        .when(!submit_enabled, |this| this.opacity(0.5))
-                        .child(copy::translate(
-                            &language,
-                            if self.state.busy {
-                                "saving"
-                            } else if remove {
-                                "deleteTree"
-                            } else {
-                                "importTree"
-                            },
-                            &[],
-                        ))
-                        .on_click(cx.listener(|this, _event: &ClickEvent, _window, cx| {
-                            let remove =
-                                this.state.mode == TreeTransferMode::Remove && this.tree.is_some();
-                            let enabled = !this.state.busy
-                                && !this.running
-                                && (remove
-                                    || (this.state.mode == TreeTransferMode::Import
-                                        && this.state.file.is_some()));
-                            if enabled && this.state.begin_submit() {
-                                this.events.push(TreeTransferEvent::Submit);
-                            }
-                            cx.notify();
-                        })),
-                ),
-        )
     }
 }
 
@@ -537,18 +354,126 @@ mod tests {
     use super::*;
     use crate::units::u053b::records::Tree;
 
+    const PLAN: &str = r#"{"format":"dsh-timeline-tree","version":1,"title":"Plan","tasks":[]}"#;
+
+    fn select(state: &mut TreeTransferState) {
+        let version = state.begin_read().unwrap();
+        state
+            .read_checkpoint("plan.json", PLAN.into(), PLAN.len(), version)
+            .unwrap();
+        assert!(state.file.is_some());
+    }
+
     #[test]
-    fn filename_sanitizes_and_uses_eighty_utf16_units() {
-        assert_eq!(js_slice_utf16("ab😀cd", 4), "ab😀");
-        let tree = Tree {
+    fn only_current_read_can_replace_a_checkpoint_or_clear_busy() {
+        let mut state = TreeTransferState::new(TreeTransferMode::Import);
+        let old = state.begin_read().unwrap();
+        let current = state.begin_read().unwrap();
+        state
+            .read_checkpoint("old", PLAN.into(), PLAN.len(), old)
+            .unwrap();
+        state.finish_read_error(old, Some("stale".into()));
+        assert!(state.busy && state.file.is_none() && state.error.is_none());
+        state
+            .read_checkpoint("new", PLAN.into(), PLAN.len(), current)
+            .unwrap();
+        let selected = state.clone();
+        state.finish_read_error(current, Some("duplicate".into()));
+        state.read_checkpoint("old", String::new(), 0, old).unwrap();
+        assert_eq!(state, selected);
+        let cancel = state.begin_read().unwrap();
+        assert!(state.begin_submit(None).is_none());
+        state.finish_read_error(cancel, None);
+        assert_eq!(state.file, selected.file);
+        assert_eq!(state.request_id, selected.request_id);
+        assert!(!state.busy);
+    }
+
+    #[test]
+    fn failed_replacement_never_submits_previous_file() {
+        let mut view = TreeTransferView::new(TreeTransferMode::Import, None, "en");
+        for (text, size) in [("{}", 2), (PLAN, CHECKPOINT_BYTES + 1)] {
+            select(&mut view.state);
+            let version = view.state.begin_read().unwrap();
+            view.state
+                .read_checkpoint("invalid", text.into(), size, version)
+                .unwrap();
+            assert!(view.state.error.is_some() && !view.state.busy);
+            assert!(view.begin_submission().is_none());
+        }
+        select(&mut view.state);
+        let version = view.state.begin_read().unwrap();
+        view.state
+            .finish_read_error(version, Some("😀".repeat(600)));
+        assert_eq!(
+            view.state.error.as_ref().unwrap().encode_utf16().count(),
+            1000
+        );
+        assert!(view.begin_submission().is_none());
+    }
+
+    #[test]
+    fn import_identity_is_stable_on_retry_but_not_options_or_file_change() {
+        let mut view = TreeTransferView::new(TreeTransferMode::Import, None, "en");
+        select(&mut view.state);
+        let original = view.state.request_id.clone();
+        view.state.set_copy(true);
+        assert_ne!(view.state.request_id, original);
+        let copied = view.state.request_id.clone();
+        view.state.set_proceed(true);
+        assert_ne!(view.state.request_id, copied);
+        let expected = TreeTransferSubmission::Import(ImportRequest {
+            id: view.state.request_id.clone(),
+            content: PLAN.into(),
+            copy: true,
+            continue_work: true,
+        });
+        assert_eq!(view.begin_submission(), Some(expected.clone()));
+        assert!(view.begin_submission().is_none() && view.state.begin_read().is_none());
+        assert!(!view.state.finish_submit(Err("retry".into()), "en"));
+        assert_eq!(view.begin_submission(), Some(expected));
+        assert!(view.state.error.is_none());
+        assert!(view.state.finish_submit(Ok(()), "en"));
+        let submitted = view.state.request_id.clone();
+        select(&mut view.state);
+        assert_ne!(view.state.request_id, submitted);
+    }
+
+    #[test]
+    fn removal_requires_idle_captured_tree_and_single_submit() {
+        let mut view = TreeTransferView::new(TreeTransferMode::Remove, None, "en");
+        assert!(view.begin_submission().is_none() && view.state.begin_read().is_none());
+        view.tree = Some(tree());
+        view.running = true;
+        assert!(view.begin_submission().is_none());
+        view.running = false;
+        assert_eq!(
+            view.begin_submission(),
+            Some(TreeTransferSubmission::Remove("tree".into()))
+        );
+        assert!(view.begin_submission().is_none());
+        assert!(removal_warning(true, false, false));
+        assert!(!removal_warning(true, false, true));
+        assert!(!removal_warning(false, false, false));
+        assert!(import_warning(true, false));
+        assert!(!import_warning(false, false));
+    }
+
+    fn tree() -> Tree {
+        Tree {
             id: "tree".into(),
             title: "a/b\\c:d*e?f\"g<h>i|".into(),
             description: String::new(),
             tasks: vec![],
             created_at: 0.0,
             last_task_update: None,
-        };
-        let exported = export_tree(&tree, &[], "session", 0.0, None).unwrap();
+        }
+    }
+
+    #[test]
+    fn filename_sanitizes_and_uses_eighty_utf16_units() {
+        assert_eq!(js_slice_utf16("ab😀cd", 4), "ab😀");
+        let exported = export_tree(&tree(), &[], "session", 0.0, None).unwrap();
         assert!(
             exported
                 .filename

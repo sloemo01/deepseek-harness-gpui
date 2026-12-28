@@ -8,7 +8,9 @@ use dsh_ui_prelude::markdown::{MarkdownKind, MarkdownNode, Tag};
 
 fn inline_text(node: &MarkdownNode) -> String {
     match &node.kind {
-        MarkdownKind::Text(value) | MarkdownKind::InlineCode(value) => value.clone(),
+        MarkdownKind::Text(value)
+| MarkdownKind::InlineCode(value)
+| MarkdownKind::Math { tex: value, .. } => value.clone(),
         MarkdownKind::CodeBlock { text, .. } => text.clone(),
         MarkdownKind::SoftBreak | MarkdownKind::HardBreak => "\n".into(),
         MarkdownKind::Rule | MarkdownKind::TaskMarker(_) | MarkdownKind::FootnoteReference(_) => {

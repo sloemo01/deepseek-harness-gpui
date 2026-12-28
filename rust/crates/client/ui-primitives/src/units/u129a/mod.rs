@@ -106,11 +106,33 @@ pub fn checkbox(
     action: Option<impl Fn(bool, &mut Window, &mut App) + 'static>,
     cx: &App,
 ) -> Stateful<Div> {
+    checkbox_control(id, checked, label, action, false, cx)
+}
+
+pub(in crate::units) fn risk_checkbox(
+    id: impl Into<ElementId>,
+    checked: bool,
+    label: impl IntoElement,
+    action: Option<impl Fn(bool, &mut Window, &mut App) + 'static>,
+    cx: &App,
+) -> Stateful<Div> {
+    checkbox_control(id, checked, label, action, true, cx)
+}
+
+fn checkbox_control(
+    id: impl Into<ElementId>,
+    checked: bool,
+    label: impl IntoElement,
+    action: Option<impl Fn(bool, &mut Window, &mut App) + 'static>,
+    risk_acknowledgement: bool,
+    cx: &App,
+) -> Stateful<Div> {
     let p = cx.theme().palette;
     let mark = gpui::div()
         .flex()
         .flex_none()
-        .size(px(16.))
+        .size(px(if risk_acknowledgement { 14. } else { 16. }))
+        .when(risk_acknowledgement, |mark| mark.mt(px(3.)))
         .items_center()
         .justify_center()
         .border(dsh_ui_prelude::components::hairline())
@@ -132,11 +154,20 @@ pub fn checkbox(
     let control = gpui::div()
         .id(id)
         .flex()
-        .items_center()
-        .gap(px(8.))
+        .map(|control| {
+            if risk_acknowledgement {
+                control.items_start().gap(px(6.))
+            } else {
+                control.items_center().gap(px(8.))
+            }
+        })
         .text_size(px(14.))
         .line_height(px(20.))
-        .text_color(p.alias_label_primary)
+        .text_color(if risk_acknowledgement {
+            p.alias_label_secondary
+        } else {
+            p.alias_label_primary
+        })
         .child(mark)
         .child(label);
     match action {

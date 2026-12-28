@@ -33,6 +33,7 @@ struct Fixture {
     streams: Mutex<VecDeque<ModelStream>>,
     step_inputs: Mutex<VecDeque<Vec<Message>>>,
     fail_event: Option<&'static str>,
+    fail_claim: AtomicUsize,
     fail_tool_execution: Option<Failure>,
     block_tool: bool,
     tool_started: Notify,
@@ -40,6 +41,11 @@ struct Fixture {
     release_tool: Notify,
     cancel_on_tool_call: Mutex<Option<Arc<AgentLoop>>>,
     chunk_seen: Notify,
+    /// Tool admission never finishes, like a provider that stops answering.
+    block_admission: bool,
+    admission_started: Notify,
+    /// The tool never returns and never looks at Stop.
+    ignore_stop: bool,
 }
 
 #[async_trait]
@@ -81,7 +87,11 @@ impl TurnSession for Fixture {
             }))
     }
 
-    async fn claim_step_input(&self, _position: StepPosition) -> Result<Vec<Message>, Failure> {
+    async fn claim_step_input(&self, position: StepPosition) -> Result<Vec<Message>, Failure> {
+        if self.fail_claim.load(Ordering::SeqCst) == position.step as usize {
+            self.fail_claim.store(0, Ordering::SeqCst);
+            return Err(Failure::new("CLAIM_FAILED", "injected claim failure"));
+        }
         Ok(self
             .step_inputs
             .lock()
@@ -195,6 +205,10 @@ impl ToolResolver for Adapter {
         _route: &ModelRoute,
         _signal: &Cancellation,
     ) -> Result<Box<dyn StepTools>, Failure> {
+        if self.0.block_admission {
+            self.0.admission_started.notify_one();
+            std::future::pending::<()>().await;
+        }
         Ok(Box::new(Adapter(self.0.clone())))
     }
 }
@@ -217,6 +231,10 @@ impl StepTools for Adapter {
             .push(Observed::ToolExecution(call.id.as_str().to_owned()));
         if let Some(failure) = &self.0.fail_tool_execution {
             return Err(failure.clone());
+        }
+        if self.0.ignore_stop {
+            self.0.tool_started.notify_one();
+            std::future::pending::<()>().await;
         }
         if self.0.block_tool {
             self.0.tool_started.notify_one();
@@ -275,7 +293,7 @@ fn run(scenario: impl Future<Output = ()>) {
         .build()
         .unwrap()
         .block_on(async {
-            tokio::time::timeout(Duration::from_secs(5), scenario)
+            tokio::time::timeout(Duration::from_secs(8), scenario)
                 .await
                 .unwrap();
         });
@@ -432,6 +450,66 @@ fn assistant_message_retains_compact_delta_runs_not_a_second_raw_chunk_log() {
                 ..
             }
         ));
+    });
+}
+
+#[test]
+fn stop_ends_a_turn_whose_tool_ignores_it() {
+    run(async {
+        let fixture = Arc::new(Fixture {
+            ignore_stop: true,
+            ..Fixture::default()
+        });
+        fixture.queue([call_delta(0, "stuck")]);
+        let driver = fixture.driver();
+        let (source, external) = dsh_core_agent::CancelSource::new();
+        let turn = driver.run_turn_with_cancellation(input(), Some(external));
+        let stop = async {
+            fixture.tool_started.notified().await;
+            assert!(source.cancel(CancelCause::User));
+        };
+        let (reason, ()) = tokio::join!(turn, stop);
+        assert_eq!(
+            reason.unwrap(),
+            TurnEndReason::Aborted {
+                reason: CancelCause::User
+            }
+        );
+        let observed = fixture.observed.lock().unwrap();
+        let trace = trace(&observed);
+        assert!(trace.contains(&"tool/result"), "{trace:?}");
+        assert!(trace.ends_with(&["turn/end"]), "{trace:?}");
+    });
+}
+
+#[test]
+fn stop_ends_a_turn_whose_tool_admission_never_finishes() {
+    run(async {
+        let fixture = Arc::new(Fixture {
+            block_admission: true,
+            ..Fixture::default()
+        });
+        fixture.queue([text_delta("must not run")]);
+        let driver = fixture.driver();
+        let (source, external) = dsh_core_agent::CancelSource::new();
+        let turn = driver.run_turn_with_cancellation(input(), Some(external));
+        let stop = async {
+            fixture.admission_started.notified().await;
+            assert!(source.cancel(CancelCause::User));
+        };
+        let (reason, ()) = tokio::join!(turn, stop);
+        assert_eq!(
+            reason.unwrap(),
+            TurnEndReason::Aborted {
+                reason: CancelCause::User
+            }
+        );
+        let observed = fixture.observed.lock().unwrap();
+        assert!(
+            !observed
+                .iter()
+                .any(|entry| matches!(entry, Observed::ModelRequest(_)))
+        );
     });
 }
 
@@ -768,15 +846,13 @@ fn provider_failure_and_rejected_settlement_keep_both_errors_and_abandon_the_str
                 && matches!(settlement.as_ref(), TurnError::Session { operation: "assistant/attempt", .. })
             )
         );
-        assert!(matches!(
-            driver.run_turn(input()).await,
-            Err(TurnError::Closed)
-        ));
         let observed = fixture.observed.lock().unwrap();
         assert!(trace(&observed).ends_with(&[
             "stream/chunk",
             "stream/end",
+            "step/end",
             "tools/dispose",
+            "turn/end",
             "agent/error"
         ]));
         assert!(observed.iter().any(|entry| matches!(
@@ -795,6 +871,48 @@ fn provider_failure_and_rejected_settlement_keep_both_errors_and_abandon_the_str
     });
 }
 
+/// One failed inbox claim must end its turn with an error, not the session.
+#[test]
+fn a_failed_claim_ends_the_turn_and_the_next_turn_runs() {
+    run(async {
+        let fixture = Arc::new(Fixture {
+            fail_claim: AtomicUsize::new(2),
+            ..Fixture::default()
+        });
+        fixture.queue([call_delta(0, "first")]);
+        fixture.queue([text_delta("answer")]);
+        let driver = fixture.driver();
+        assert!(matches!(
+            driver.run_turn(input()).await,
+            Err(TurnError::Session { operation: "claim step input", .. })
+        ));
+        assert!(trace(&fixture.observed.lock().unwrap()).ends_with(&[
+            "tool/result",
+            "step/end",
+            "tools/dispose",
+            "turn/end",
+            "agent/error"
+        ]));
+        assert_eq!(
+            driver.run_turn(input()).await.unwrap(),
+            TurnEndReason::Completed
+        );
+        let observed = fixture.observed.lock().unwrap();
+        let ends: Vec<_> = observed
+            .iter()
+            .filter_map(|entry| match entry {
+                Observed::Event(TurnEvent::TurnEnd { turn, reason }) => Some((*turn, reason)),
+                _ => None,
+            })
+            .collect();
+        assert!(matches!(
+            ends.as_slice(),
+            [(1, TurnEndReason::Error { error }), (2, TurnEndReason::Completed)]
+                if error.code == "CLAIM_FAILED"
+        ));
+    });
+}
+
 #[test]
 fn max_tokens_omits_tool_calls_and_prunes_aligned_replay_metadata() {
     run(async {
@@ -803,7 +921,7 @@ fn max_tokens_omits_tool_calls_and_prunes_aligned_replay_metadata() {
             call_delta(0, "partial"),
             text_delta("answer"),
             StreamChunk::Finish {
-                reason: FinishReason::MaxTokens,
+                reason: FinishReason::MaxTokens { max_tokens: None },
                 replay_state: Some(ReplayState {
                     response: json!("provider"),
                     blocks: Some(vec![json!(0), json!(1)]),
@@ -919,4 +1037,116 @@ fn request_error_retry_reprepares_without_duplicating_step_input() {
                 .any(|entry| matches!(entry, Observed::Event(TurnEvent::AssistantAttempt { .. })))
         );
     });
+}
+
+/// What a plugin around the model call throws ends the turn at once.
+#[test]
+fn an_error_a_plugin_threw_is_not_retried() {
+    run(async {
+        let fixture = Arc::new(Fixture::default());
+        let mut failure = Failure::new("RATE_LIMIT", "slow down");
+        failure.provider.thrown = Some("thrown-1".to_owned());
+        fixture.streams.lock().unwrap().push_back(stream::iter([Err(failure)]).boxed());
+        let hooks = Arc::new(RetryOnceHooks { calls: AtomicUsize::new(0) });
+        let error = fixture.driver_with_hooks(hooks.clone()).run_turn(input()).await.unwrap_err();
+        assert!(error.to_string().contains("slow down"), "{error}");
+        assert_eq!(hooks.calls.load(Ordering::SeqCst), 0);
+        let observed = fixture.observed.lock().unwrap();
+        let end = observed.iter().find_map(|entry| match entry {
+            Observed::Event(TurnEvent::TurnEnd { reason, .. }) => Some(dsh_prelude::serde_json::to_value(reason).unwrap()),
+            _ => None,
+        });
+        let error = json!({ "code": "RATE_LIMIT", "message": "slow down" });
+        assert_eq!(end, Some(json!({ "kind": "error", "error": error })));
+    });
+}
+
+/// Sends a cut reply again as often as it was told to, and records when.
+struct ResendHooks {
+    fixture: Arc<Fixture>,
+    allowed: AtomicUsize,
+    events_before_resend: Mutex<Vec<Option<&'static str>>>,
+}
+
+#[async_trait]
+impl TurnHooks for ResendHooks {
+    async fn resend_cut_reply(&self, _input: CutReplyHookInput) -> bool {
+        self.allowed.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |left| left.checked_sub(1)).is_ok()
+    }
+
+    async fn before_resend(&self, _input: CutReplyHookInput) {
+        let observed = self.fixture.observed.lock().unwrap();
+        let last = observed.iter().rev().find_map(|entry| match entry {
+            Observed::Event(event) => Some(event.kind()),
+            _ => None,
+        });
+        self.events_before_resend.lock().unwrap().push(last);
+    }
+}
+
+fn cut_at(max_tokens: Option<u64>) -> [StreamChunk; 2] {
+    [
+        text_delta("half an ans"),
+        StreamChunk::Finish { reason: FinishReason::MaxTokens { max_tokens }, replay_state: None },
+    ]
+}
+
+/// The turn's end, the replies kept, the attempts discarded and what was logged before each resend.
+async fn cut_reply_turn(
+    allowed: usize,
+    replies: Vec<Vec<StreamChunk>>,
+) -> (TurnEndReason, Vec<Value>, usize, Vec<Option<&'static str>>) {
+    let fixture = Arc::new(Fixture::default());
+    replies.into_iter().for_each(|reply| fixture.queue(reply));
+    let hooks = Arc::new(ResendHooks {
+        fixture: fixture.clone(),
+        allowed: AtomicUsize::new(allowed),
+        events_before_resend: Mutex::default(),
+    });
+    let end = fixture.driver_with_hooks(hooks.clone()).run_turn(input()).await.unwrap();
+    let observed = fixture.observed.lock().unwrap();
+    let kept = observed
+        .iter()
+        .filter_map(|entry| match entry {
+            Observed::Event(TurnEvent::AssistantMessage(message)) => Some(json!(message.blocks)),
+            _ => None,
+        })
+        .collect();
+    let discarded = trace(&observed).iter().filter(|kind| **kind == "assistant/attempt").count();
+    let before = hooks.events_before_resend.lock().unwrap().clone();
+    (end, kept, discarded, before)
+}
+
+#[test]
+fn a_reply_cut_at_a_lowered_limit_is_discarded_and_asked_for_again() {
+    run(async {
+        let whole = vec![
+            text_delta("a whole answer"),
+            StreamChunk::Finish { reason: FinishReason::Stop, replay_state: None },
+        ];
+        let half = json!([{ "type": "text", "text": "half an ans" }]);
+        let (end, kept, discarded, before) = cut_reply_turn(1, vec![cut_at(Some(1_494)).into(), whole]).await;
+        assert_eq!(end, TurnEndReason::Completed);
+        assert_eq!(kept, [json!([{ "type": "text", "text": "a whole answer" }])]);
+        assert_eq!((discarded, before), (1, vec![Some("assistant/attempt")]));
+
+        // Cut again with no resend left: the second reply stays.
+        let twice = vec![cut_at(Some(1_494)).into(), cut_at(Some(1_494)).into()];
+        let (end, kept, discarded, _) = cut_reply_turn(1, twice).await;
+        assert_eq!((end, kept, discarded), (TurnEndReason::MaxTokens, vec![half.clone()], 1));
+
+        // The configured limit is the person's own choice: nothing is asked again.
+        let (end, kept, discarded, before) = cut_reply_turn(1, vec![cut_at(None).into()]).await;
+        assert_eq!((end, kept, discarded), (TurnEndReason::MaxTokens, vec![half], 0));
+        assert!(before.is_empty());
+    });
+}
+
+#[test]
+fn a_lowered_limit_travels_with_the_finish_reason() {
+    let wire = json!({ "kind": "max-tokens", "maxTokens": 1494 });
+    let reason: FinishReason = dsh_prelude::serde_json::from_value(wire.clone()).unwrap();
+    assert_eq!(reason, FinishReason::MaxTokens { max_tokens: Some(1_494) });
+    assert_eq!(json!(reason), wire);
+    assert_eq!(json!(FinishReason::MaxTokens { max_tokens: None }), json!({ "kind": "max-tokens" }));
 }

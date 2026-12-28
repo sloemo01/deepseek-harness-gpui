@@ -8,6 +8,8 @@ publish = false
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
 async-trait = { workspace = true }
+dsh-account-deepseek-auth = { path = "../../account/deepseek-auth" }
+dsh-cordis = { path = "../../cordis" }
 dsh-web-web = { path = "../web" }
 reqwest = { workspace = true }
 serde = { workspace = true }

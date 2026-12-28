@@ -565,7 +565,9 @@ pub struct ScheduleDeliveryHistory {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ScheduleDeliveryHistoryRequest {
     pub id: ScheduleId,
-    pub limit: u32,
+    /// Requested page size. A signed value keeps out-of-range input inside the
+    /// service, which rejects it with `invalid_rule` exactly as the oracle does.
+    pub limit: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub before: Option<MessageId>,
 }
@@ -649,10 +651,13 @@ pub struct ScheduleCreateRequest {
 pub struct ScheduleListRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub active: Option<bool>,
+    /// Requested page size. Signed so the service, not the wire decoder, owns
+    /// the range rejection that the oracle reports as `invalid_rule`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<u32>,
+    pub limit: Option<i64>,
+    /// Number of sorted tasks to skip. Signed for the same reason as `limit`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub offset: Option<u32>,
+    pub offset: Option<i64>,
 }
 
 /// One page of the Host-wide task list.
@@ -661,8 +666,10 @@ pub struct ScheduleListResult {
     pub items: Vec<ScheduleCatalogEntry>,
     pub shown: usize,
     pub total: usize,
-    pub limit: u32,
-    pub offset: u32,
+    /// Applied page size, echoed exactly as the caller supplied it.
+    pub limit: i64,
+    /// Applied offset, echoed exactly as the caller supplied it.
+    pub offset: i64,
 }
 
 /// Read one task by canonical identity.

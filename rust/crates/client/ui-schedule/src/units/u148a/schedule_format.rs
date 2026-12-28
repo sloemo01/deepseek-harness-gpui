@@ -194,7 +194,7 @@ pub fn format_schedule_frequency(
             return t.t0("frequency.once");
         }
         // hostFrequencyKind returns custom for a rule without a DTSTART clock.
-        let clock = dtstart_clock(&rrule_record.rrule).unwrap_or_default();
+        let clock = dtstart_clock(&rrule_record.rrule).unwrap_or("000000");
         let hour_num = fields
             .get("BYHOUR")
             .and_then(|v| v.parse::<u32>().ok())
@@ -408,21 +408,12 @@ pub fn format_schedule_frequency(
 }
 
 /// The six clock digits `HHMMSS` of the DTSTART anchor, when present.
-fn dtstart_clock(rrule_text: &str) -> Option<String> {
-    for line in rrule_text.lines() {
-        if line.starts_with("DTSTART") {
-            if let Some(pos) = line.find('T') {
-                let clock: String = line[pos + 1..]
-                    .chars()
-                    .take_while(|c| c.is_ascii_digit())
-                    .collect();
-                if clock.len() == 6 {
-                    return Some(clock);
-                }
-            }
-        }
-    }
-    None
+fn dtstart_clock(rrule_text: &str) -> Option<&str> {
+    rrule_text.match_indices('T').find_map(|(at, _)| {
+        rrule_text
+            .get(at + 1..at + 7)
+            .filter(|clock| clock.bytes().all(|byte| byte.is_ascii_digit()))
+    })
 }
 
 /// Current epoch milliseconds, injected at the integration boundary in the
@@ -685,6 +676,37 @@ mod tests {
         assert!(text.contains("Mon"), "{text}");
         assert!(text.contains("Wed"), "{text}");
         assert!(text.contains("09:30"), "{text}");
+    }
+
+    #[test]
+    fn repeating_rules_take_their_clock_from_the_start_anchor() {
+        let text = |rule: &str| {
+            let record = ScheduleRecord::RRule(RRuleScheduleRecord {
+                id: "task".into(),
+                title: "Task".into(),
+                prompt: "p".into(),
+                rrule: format!("DTSTART;TZID=Asia/Calcutta:20261203T144200\nRRULE:{rule}"),
+                scheduled_at: "2027-01-02T09:12:00.000Z".into(),
+            });
+            format_schedule_frequency(
+                &record,
+                &t_en(),
+                Some(&FrequencyZone {
+                    system: "Asia/Calcutta",
+                    label: &|zone| zone.to_owned(),
+                }),
+            )
+        };
+        assert_eq!(
+            text("FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=2,-1;BYSETPOS=1"),
+            "Monthly on day 2 at 14:42, or month end"
+        );
+        for rule in [
+            "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH",
+            "FREQ=DAILY;INTERVAL=1",
+        ] {
+            assert!(text(rule).contains("14:42"), "{}", text(rule));
+        }
     }
 
     #[test]

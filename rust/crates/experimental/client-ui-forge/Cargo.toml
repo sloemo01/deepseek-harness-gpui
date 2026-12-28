@@ -6,7 +6,6 @@ license = "MIT"
 publish = false
 
 [dependencies]
-dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
@@ -16,4 +15,8 @@ hex = "0.4"
 chrono = { workspace = true }
 async-trait = { workspace = true }
 futures = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dsh-cordis = { path = "../../cordis" }
+dsh-prelude = { path = "../../prelude" }
 tokio = { workspace = true }

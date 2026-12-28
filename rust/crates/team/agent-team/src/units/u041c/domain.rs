@@ -35,7 +35,8 @@ pub fn required_text(value: &str, field: &str, max_length: usize) -> Result<Stri
             "TEAM_INVALID_ARGUMENT",
         ));
     }
-    if text.chars().count() > max_length {
+    // JavaScript counts UTF-16 units.
+    if text.encode_utf16().count() > max_length {
         return Err(TeamError::new(
             format!("{field} exceeds {max_length} characters"),
             "TEAM_INVALID_ARGUMENT",
@@ -103,9 +104,13 @@ pub fn assert_task_graph_candidate(
         .iter()
         .map(|task| (task.id.as_str(), task))
         .collect();
-    tasks.insert(candidate.id.as_str(), candidate);
+    // In the board's order, which decides the relation an error names.
+    let mut order: Vec<&str> = current.iter().map(|task| task.id.as_str()).collect();
+    if tasks.insert(candidate.id.as_str(), candidate).is_none() {
+        order.push(candidate.id.as_str());
+    }
 
-    for task in tasks.values() {
+    for task in order.iter().map(|id| tasks[id]) {
         if task.status == super::types::TeamTaskStatus::Deleted {
             continue;
         }
@@ -170,8 +175,7 @@ pub fn assert_task_graph_candidate(
         visited.insert(id.to_string());
         Ok(())
     }
-    let ids: Vec<String> = tasks.keys().map(|key| (*key).to_string()).collect();
-    for id in &ids {
+    for id in order {
         visit(id, &tasks, &mut visiting, &mut visited)?;
     }
     Ok(())
@@ -284,7 +288,9 @@ mod tests {
         let mut c1 = task("task-1", &["task-2"], TeamTaskStatus::Pending);
         c1.revision = 2;
         let c2 = task("task-2", &["task-1"], TeamTaskStatus::Pending);
-        let err = assert_task_graph_candidate(&[c2], &c1).expect_err("cycle");
+        let err = assert_task_graph_candidate(&[c2.clone()], &c1).expect_err("cycle");
         assert_eq!(err.violation, TeamTaskGraphViolation::Cycle);
+        let err = assert_task_graph_candidate(&[a, c2], &c1).expect_err("cycle");
+        assert_eq!(err.message, "task dependency cycle includes \"task-1\"");
     }
 }

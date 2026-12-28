@@ -122,6 +122,7 @@ fn convert_change(change: &protocol::ChangeResult) -> Change {
             .as_ref()
             .map(|error| versions::ManagementError {
                 code: error.code.as_str().to_owned(),
+                platforms: error.platforms.clone(),
                 fields: error
                     .diagnostic
                     .iter()

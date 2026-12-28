@@ -1,174 +1,223 @@
-# DeepSeek Harness GPUI Rewrite
+# DSH, a native rewrite of DeepSeek Harness
 
 English | [中文](README.zh.md)
 
-> **Work in progress:** this repository is an experimental native Rust rewrite of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It is **not yet a complete or drop-in replacement**. Expect incomplete features, breaking changes, unstable behavior, and rapid iteration while implementation, integration, and parity validation continue. There is no signed or packaged release yet.
+DSH is a coding agent for the Mac, written in Rust. It rewrites [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), an open-source agent app built with TypeScript, React and Electron. DSH draws its own window on the GPU, runs in a browser from the same code, runs the original's JavaScript plugins, and can hand work to Claude Agent, Codex and any model you set up.
 
-## What this is
+> **State on 28 December 2026:** I use DSH every day on my own Mac. It is still an experiment. There is no download at the moment, so you have to build it yourself. It is built and tested on Apple Silicon only. [What is missing](#what-is-missing) lists the known gaps.
 
-DeepSeek Harness is an open-source agent harness built on an everything-is-a-plugin architecture (Cordis). It ships as an Electron-style TypeScript/React application — the "oracle" — where the entire UI is a web app and every feature, down to the chat composer, is a plugin.
+**Contents:** [Where it stands](#where-it-stands) · [What it does](#what-it-does) · [Claude Agent](#claude-agent) · [Subagents](#subagents) · [Plugins](#plugins) · [Browser and phone](#browser-and-phone) · [Computer use](#computer-use) · [How it is built](#how-it-is-built) · [Measurements](#measurements) · [Testing](#testing) · [What is missing](#what-is-missing) · [Next](#next) · [History](#history) · [Build it yourself](#build-it-yourself) · [Privacy](#privacy) · [Documentation](#documentation) · [License and credits](#license-and-credits)
 
-This repository is a ground-up rewrite of that product in **native Rust**, driven by a simple observation: the oracle's architecture makes it permanently slow and heavy. Every pixel is DOM. Every plugin executes in one shared web runtime at full cost, always. Startup scales with plugin count. Memory is hundreds of megabytes before you type a word. The rewrite's thesis is that you can keep the entire product — every feature, every plugin, every pixel of behavior — while running most of it at native speed, and you can prove it with measurements rather than claims.
+## Where it stands
 
-The end goal is a native application that is **indistinguishable from the oracle in capability and behavior, and decisively better in every measurable dimension**: startup time, input latency, memory footprint, idle CPU, and scaling with plugins.
+| Part | State |
+|---|---|
+| Mac app | Works, in daily use |
+| Backend in Rust: chats, agent loop, tools, storage | Works. Some bundled add-ons still run as the original's JavaScript |
+| JavaScript plugins of the original | Work. 283 were compared with the original, see [Plugins](#plugins) |
+| Browser version | Works in Chromium, with the same screens as the Mac app |
+| Phone, through the browser version | Works over Wi-Fi or Tailscale. Some parts are untested on a real iPhone |
+| Claude Agent | Works through your own Claude Code |
+| Codex | Works with a ChatGPT plan, as a model provider and for subagents |
+| Subagents | Work. 1,000 at once finished in a test. 5,000 at once is not reliable yet |
+| Computer use | Works, app by app and only with your permission |
+| Languages | English, Chinese, Japanese, Spanish, French, German, Russian and Portuguese |
+| Download | None right now |
+| Intel Macs, Windows, Linux | Not tested. A Windows version is being tried |
 
-## The product plan
+DSH follows the original's version 0.3.0-rc.5 and has the changes of 0.4.0-alpha.2. The rest of 0.4.0-alpha.1 is not taken over.
 
-- **Native Rust backend** for sessions, agents, tools, workflows, subagents, skills, persistence, terminals, workspace files, models, providers, settings, accounts, permissions, and plugin orchestration. The backend owns the agent loop, the session event log, and the wire protocol that all clients share.
-- **Native GPUI desktop application** targeting pixel-for-pixel and behavior-for-behavior parity with the original desktop UI: icons, fonts, themes, locales, keyboard/mouse behavior, Settings, More, General, model/provider settings, agent presets, built-in plugins, branching, transcript usage popovers, workspace surfaces, terminals, browser panes.
-- **Rust browser web UI** compiled to WebAssembly and served by a Rust Axum backend — the same wire protocol, the same sessions, the same agent loop, in a browser tab.
-- **No Electron shell in the shipped product.** The original TypeScript tree is present only temporarily as the migration oracle.
+## What it does
 
-## The plugin problem, measured
+| Area | What you can do |
+|---|---|
+| **Chat** | Read answers as they stream, with their steps, code, formulas, diffs and files. Send a message to steer a running answer. Select, quote and copy text |
+| **Finding chats** | Search titles, prompts, answers, thinking and tool calls of all chats. Pin, archive, select several, and restore from the trash |
+| **Side panels** | Open files with previews of code, Markdown, PDF, spreadsheets, images and HTML, a terminal, a browser, code review and side chats |
+| **Models** | Choose from one menu with search, favorites, thinking level, speed and Agent teamwork. GMI Cloud is built in as a provider |
+| **Pictures** | Draw on a picture and number your notes before you send it |
+| **Automation** | Schedule tasks and see their history. Let chats continue after a restart |
+| **Git** | Start a chat in its own worktree, compare branches, and stage or restore files |
+| **Voice** | Speak instead of typing, with a speech model that runs on your Mac |
 
-The hardest part of this rewrite is not the shell — it is plugins. DeepSeek Harness's everything-is-a-plugin architecture means the product *is* its plugin surface, and the third-party market is large and wild. Rather than guess what plugins need, the entire market was downloaded and analyzed: **29,657 catalog repositories, 29,454 fully inspected (99.96% of total stars), 203 dead or private**. Every repo was classified by what its code actually does. This is what the market really looks like:
+## Claude Agent
 
-| Bucket | What the plugin does | Share of repos | Share of stars |
-|---|---|---|---|
-| A — pure backend | Tools, models, agents, channels — no UI | 24.7% | 20.7% |
-| B — token themes | CSS variable overrides only | 0.2% | 1.8% |
-| C — clean slot UI | React components in declared slots | 20.5% | 6.4% |
-| D — raw DOM / host hacks | querySelector, index-inject, MutationObserver, canvas, WebGL, iframe, direct body manipulation | **54.5%** | **71.2%** |
+Claude Agent is a provider in the model menu. DSH runs your own, unmodified Claude Code through Anthropic's [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and shows the work as a normal DSH chat.
 
-The detail matters because it destroys naive plans. Selector-targeting CSS appears in **46.4% of all repos**. 13,707 plugins append directly to `document.body`/`head`. 9,767 use `querySelector`. 7,174 read `getBoundingClientRect`. 4,140 run a `MutationObserver`. 6,804 use `localStorage`. 1,834 use canvas, 524 use WebGL, 553 inject iframes. The most popular plugin slots in the market are `settings.section` (6,382 plugins), `shell.overlay`, `sidebar.panellist`, `sidebar.footer.action`, `conversation.input.dock`, and `conversation.view`.
+- **Sign-in:** Claude Code signs in by itself, in your browser, and keeps the login. DSH never reads, stores or sends it.
+- **Permissions:** Read only, Workspace write, Full access and Auto review, as in other chats. You can switch while a chat runs.
+- **Cards:** permission requests, questions and plans appear in the chat.
+- **Ultracode:** a toggle in the model menu lets Claude split larger tasks between many agents. It is off in a new chat because it uses many more tokens.
+- **Context:** a circle shows how full the context is, what fills it and when Claude compacts it.
+- **Commands:** the commands Claude runs are listed at the top of the chat with their output and a stop button.
+- **Settings:** Settings → Claude Agent shows how much of your plan is left and lets you sign out.
 
-Conclusion the architecture is built on: **the DOM is not an edge case — it is the market.** Any design that only supports clean React slots abandons the majority of what users actually install. The full data is in [MARKET-SCAN-REPORT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/MARKET-SCAN-REPORT.md).
+This repository contains neither Claude Code nor the Agent SDK. The build script downloads one fixed version of the SDK from npm and compares its checksum.
 
-## The plugin architecture: three render tiers, three ownership states
+## Subagents
 
-### Install-time classification
+A chat can hand tasks to subagents and choose the model and thinking level of each. A DeepSeek chat can start Claude subagents, and a Claude chat can start DeepSeek ones. They stay inside the chat that started them.
 
-Every plugin is dissected **once, at install time**, by a static classifier that reads its source and decides which mechanisms it uses: which slots it mounts into, whether it injects into the document root, whether it uses raw DOM APIs, whether its CSS is token-only or selector-targeting, whether it uses canvas/WebGL/iframe, whether it can run without a real DOM at all. The verdict is written into a zero-copy binary index (`plugin-tier-index`) that the launcher memory-maps and reads in **under 0.5ms** — so at startup nothing is scanned, parsed, or analyzed, no matter how many plugins are installed. The classifier also detects **"Fake D"** plugins: ones that look DOM-heavy at a glance but actually only use patterns that can be served natively, pulling them off the web runtime entirely.
+You set how many work at the same time under Plugins → Subagent. The rest wait and start by themselves. A finished subagent is saved and leaves memory, and a message brings it back.
 
-### Three render tiers
+Claude Code in a terminal can use the same subagents. A switch in Settings → Claude Agent adds DSH to it as an MCP server with five tools: list models, start, check, message and stop.
 
-1. **Native hoisting (tier 0).** Static content — themes, wallpapers, fonts, icons, token-only skins — never executes as code at runtime at all. It is extracted at install time into flat data the native GPUI renderer reads directly. A wallpaper or theme applies in frame 1 of startup, before any plugin runtime exists, at zero cost.
+Tested on 28 December with a pretend model that answers after a few seconds:
 
-2. **JSC-native slots (tier 1).** Clean React slot plugins execute in JavaScriptCore — a real JS engine, not a browser — with their component output rasterized into native GPUI surfaces. No DOM, no WebKit process, no compositor. With a small set of shims (self-scoped `<style>` compilation, a `localStorage` shim, simple append interception), the audit projects roughly **40–55% of UI-visible plugins** can be served this way — true native rendering at true native speed.
+| Subagents started at once | Result |
+|---|---|
+| 1,000 | All finished within 90 seconds without an error, and all reports reached the main chat. DSH used at most 912 MB |
+| 2,500 | 1,299 started in the 150 seconds of the test, without an error |
+| 5,000 | 2,043 started, and 833 of them failed because the plugin process couldn't keep up |
 
-3. **Embedded oracle bridge (tier 2).** Plugins that genuinely need a DOM get a real one: the genuine oracle client code executes inside **one shared, window-sized, transparent WebKit overlay** composited pixel-aligned over the native shell. This is the critical design decision: it is not a reimplementation or an approximation of plugin behavior — it is the oracle's own code running, so behavior is oracle-identical by construction. Injection scripts, MutationObservers, selector CSS, canvas, WebGL — everything the market does works because it runs in the same environment the market was written for.
+## Plugins
 
-### Three-state per-region ownership
+In the original, almost every feature is a plugin, and people have published thousands more. An automated scan at the start of the project read the code of 29,454 public repositories. In about 55% of them the code works on the page directly, for example by searching or changing its elements, instead of using only the places meant for plugins. DSH therefore runs plugins unchanged instead of asking for new ones.
 
-The shell is not all-or-nothing. Each region — sidebar, composer, header, conversation view — independently picks one of three ownership states, decided per plugin configuration:
+- **The background part** of a plugin runs in a Node process beside DSH and talks to the Rust backend.
+- **The visible part** runs in a web page that DSH places into its own window.
+- **A plugin that rebuilds the whole interface** gets the original's full page. DSH decides this by reading the plugin's code, and you can switch back.
 
-- **State 0 — untouched:** pure native GPUI. No web runtime exists at all. 120fps native scrolling, native text rendering, native input. This is the common case and the speed no web app can ever match.
-- **State 1 — additive overlays:** the region stays native, and plugin content (mascots, floating status text, glyph decorations, injected widgets) composites on top at synced geometry. Cost is memory for the shared overlay, not speed — compositing one mostly-transparent layer is nearly free on the GPU.
-- **State 2 — destructive mutation:** a plugin that rewrites the region's DOM (sidebar rewrites, deep UI overhauls) causes *only that region* to hand its pixels to the live oracle DOM inside the overlay. That region degrades to web-grade — which is exactly the quality the oracle delivers everywhere, always, for every user — while everything else stays native. You never go below oracle. If a plugin literally rewrites everything, the worst case is the whole app at oracle quality: full correctness, zero native advantage, never worse than what users have today.
+On 26 December, 283 plugins ran in DSH and in the original (0.3.0-rc.4) side by side, in a closed test folder without internet or accounts and with a pretend model.
 
-### Installed ≠ mounted ≠ running
+| Test | Plugins | Without a fault of DSH |
+|---|---|---|
+| Mac app, clicked through | 106 | 105 |
+| Mac app, started and every page opened | 177 | 176 |
+| Browser version in Chromium, clicked through | 106 | 106 |
 
-The 500-plugin scaling bar is met by strict laziness. Eagerly mounting 500 plugins is physically impossible (tens of megabytes of JS, tens of thousands of DOM nodes, 15–50 seconds of boot, 600–1200MB of RAM). Instead: plugin UI behind closed panels does not exist until opened; offscreen plugin surfaces are unmounted on an LRU and their animation frames suspended; backend plugins' Node side loads per-capability on first use. The result: **500 installed plugins with ~10–15 visible at once cost the same as 15 installed** — constant startup, bounded memory.
+Both faults were fixed afterwards. Plugins that need an account or a paid service were tested only up to that point. The 106 are being compared again on a newer build.
 
-## Performance engineering
+Some differences stay on purpose:
 
-Every performance claim in this project is measured in the packaged application, not asserted. An independent cold-start baseline is committed to the repo, and measurements are verified externally rather than self-reported by the implementer. The targets, measured against opencode-rune (the closest comparable product) and the oracle:
+- DSH doesn't tell the model provider which plugins you have installed.
+- A plugin may answer permission requests only after you switch that on for it.
+- DSH has its own computer use tools and not the original's `cua` and `cua_run_code`.
+- After a restart DSH opens a new chat. The original opens the last one.
 
-| Metric | Target | opencode-rune | Status |
-|---|---|---|---|
-| Cold start to input-ready | ≤ 280ms | 557ms | 272ms measured on the current build |
-| Warm start to input-ready | ≤ 150ms | 477ms | in verification |
-| Idle memory (total) | ≤ 195MiB | 300–430MiB | diet mid-implementation |
-| Active memory (with overlays) | ≤ 260MiB | — | single-WebContent consolidation landed |
-| Startup scaling with plugins | constant | — | tier index reads in <0.5ms |
+## Browser and phone
 
-The cold-start budget decomposes honestly: ~280ms of dynamic linking and binary fault-in that is largely fixed cost, then Metal shader compilation, font loading, and runtime bring-up. The five levers being implemented: the Node.js plugin host is 100% off the cold path (nothing waits for it; it warms in the background); the host plane moves in-process into the main binary instead of a second 45MB executable cold-faulting in parallel; WebKit is lazy-dlopened after frame 1 with pre-compiled shader libraries; a 100ms bootstrap polling loop is replaced with event-driven wakeup; and the plugin overlay spawns strictly after the first presented frame, with geometry reserved from frame 1 so nothing reflows — content simply appears in place.
+- The browser version is the same app code, compiled to WebAssembly.
+- **Use on phone** shows a code. The phone that scans it gets its own key, which you can remove again. DSH stores only a hash of it.
+- On the same Wi-Fi the connection is encrypted only after you install the Mac's certificate on the phone. DSH has a short setup for that. With Tailscale it is always encrypted.
+- On a phone the sidebars open with a swipe, and the keyboard opens only when you tap a text field.
 
-## Memory engineering
+## Computer use
 
-The hard product target is a base/light-use native application below **150 MiB RSS** with no uncontrolled growth:
+With your permission the agent can see and use apps on your Mac. It runs in a helper program based on [trycua's Cua Driver](https://github.com/trycua/cua).
 
-- bounded host history and request residency;
-- bounded persistence, cold search, indexing, and rebuild work;
-- bounded transcript, terminal, catalog, scrollback, media, and diagnostic memory;
-- byte-based stream backpressure with cancellation propagation;
-- supervised process-tree ownership, cleanup, shutdown, and interrupted-session recovery;
-- no production polling loops, no idle CPU burn;
-- WebKit memory under a hard cap, including **Slim Anchor Mode**: when no plugin region is in State 2, the full oracle React client does not mount at all — the overlay serves only what plugins actually injected, cutting the dominant share of the web runtime cost.
+- You allow each app separately, and one **Revoke** button makes DSH ask again.
+- It works in the background where it can. Taking over the mouse and keyboard needs a separate yes.
+- **Live view** shows you the window the agent works in. Those pictures stay on your Mac.
 
-The WASM engine demonstrates the discipline in miniature: the browser client boots at ~14MiB of linear memory with **zero bytes of growth across 300 repaints**, under a 4MiB glyph-atlas cap exercising real LRU eviction (5,138 tiles) without leaking. Memory efficiency is proven in artifacts, not asserted in prose.
+## How it is built
 
-## Correctness engineering: the zero-bug mandate
+| Folder | What it holds |
+|---|---|
+| `rust/apps/dsh-gpui-web` | The app: every screen, for the Mac and the browser |
+| `rust/apps/dsh-native` | The Mac program that opens it |
+| `rust/apps/web` | The backend both versions use |
+| `rust/crates` | Rust versions of the original's packages |
+| `rust/crates/cordis` | The plugin system and its Node process |
+| `rust/crates/subagent/subagent-claude-code` | Claude Agent chats and subagents |
+| `rust/computer-use` | The computer use helper |
+| `rust/vendor/gpui`, `rust/vendor/gpui_platform` | DSH's own copy of GPUI, with its Mac and browser parts |
+| `packages`, `apps` | The original TypeScript app, kept as the reference for how things should behave |
 
-An exhaustive audit — every one of the 136 source files in the native app, host, and web bridge, 83,696 lines — produced the committed [ZERO-BUG-MANDATE-AUDIT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/ZERO-BUG-MANDATE-AUDIT.md): 28 concrete defects with file, line, severity, and fix direction, being executed in severity order. The audit caught real classes of bugs: a multibyte string panic reachable through CJK/emoji mention edits, UI-thread-blocking synchronous storage writes, an infinite animation-frame loop when surfaces mount before the host connects, unbounded caches growing forever across long sessions, and geometry-measurement defects collapsing plugin surfaces. Fixing them is not optional polish — it is the mandate.
+- **One process for the app.** The window, the chats and the agent loop share one process. Plugins get a second one, and computer use and Claude Code run in programs of their own.
+- **Nothing keeps running.** DSH has no background service. When you quit it, the programs it started end too.
+- **No stand-ins at the start.** The first picture is drawn fresh and not taken from a saved copy.
+- **Limits on memory.** Long chats, terminals and pictures keep only what is needed in memory.
 
-## How the engineering differs from the oracle
+## Measurements
 
-These are deliberate architectural departures — places where the rewrite is not a copy but a correction.
+All on a MacBook with an M3 Pro and 18 GB of memory, with release builds. Each row names its date, because later builds can differ.
 
-**No daemon, ever.** Every launch is self-contained. There is no persistent background service, no auto-respawn, no hidden process keeping state warm. When the user quits, everything is gone. opencode-rune's warm-start numbers are daemon-assisted; this project's are not.
+| What | Result | Date |
+|---|---|---|
+| Time to the first picture, empty profile | 0.14 to 0.20 s | 22 December |
+| Time until all add-ons are ready, 450 chats | 1.95 to 2.02 s | 28 December |
+| Memory 20 s after the start, 450 chats | 132 to 135 MB for the app, 148 to 155 MB for the plugin process | 28 December |
+| Memory with a 66.8 MB chat open, all processes together | At most 0.92 GB, before 5.8 GB | 23 December |
+| Energy in a 90 s tour of the app | 63 J, before 90 J | 23 December |
 
-**No cached or staged content.** First paint is genuine fresh execution — no stale frames, no skeleton screens pretending to be content, no fake input readiness. If a plugin's UI takes 300ms to execute, its geometry is reserved from frame 1 and the real content appears in place; nothing counterfeit is ever shown.
+macOS sometimes checks the whole program again before it starts, for example after a new build. That start takes longer.
 
-**The pre-Host composer.** In the oracle, the input box exists only after the entire JavaScript backend has booted, the plugin runtime has hydrated, and the UI has mounted — seconds of dead time. Here the composer is native and accepts keystrokes at ~278ms warm / 272ms cold measured, before the backend is even up; input buffers and fires the moment the session goes live. Typing is never blocked by infrastructure.
+Earlier versions of this page gave targets and early measurements for start time and memory. The numbers here replace them.
 
-**Session-open click-to-content in 23.5ms.** opencode-rune measures 552ms for the same action. Session transcripts are projected incrementally by the Rust backend and rendered as native rows; there is no re-hydration of a web app per session switch.
+## Testing
 
-**Streaming that doesn't tax the UI thread.** In the oracle, every streamed token passes through the shared web runtime. Here, streaming deltas append into bounded native row projections; the renderer holds 60–120fps during long generations, and scrollback memory is windowed rather than cumulative.
+| Check | Result |
+|---|---|
+| Tests of the changed Rust packages | 4,922 passed, 0 failed, 54 ignored |
+| Tests of GPUI with DSH's changes | 122 passed, 0 failed |
+| Plugins | 283 compared with the original, see [Plugins](#plugins) |
+| Looks | New screens are looked at in the running app, light and dark, wide and narrow |
 
-**Trash semantics done right.** Delete-forever strips pin/sidebar metadata only after the session log deletion is confirmed — the oracle's ordering can orphan metadata on failure. Permanent deletion is atomic with respect to its metadata, per an explicit correctness spec.
+GitHub's checks cover the original TypeScript app. They don't compile the Rust code, so the Rust results come from my Mac. Two of GitHub's checks have short time limits and sometimes fail on a slow machine.
 
-**Bounded everything.** Transcript rows, terminal scrollback, catalog caches, media, diagnostics, host history, request residency — every growth point in the app has an explicit bound, because the oracle's unbounded growth is precisely the operational pain that motivated this rewrite. The oracle leaks ~5.5MB per turn in long soaks and white-screens; this project treats leaks as defects with an owner and a verdict process.
+## What is missing
 
-**Event-driven, not polled.** The bridge, the bootstrap, and the plugin lifecycle are event-driven. There are no production polling loops burning idle CPU — a poll loop found in the audit is treated as a bug to delete, not a mechanism to keep.
+- **A download.** The old ones were taken down on 28 December, and a new one isn't ready. `install.sh` needs one, so it doesn't work until then.
+- **A signed and notarized app.** That needs a paid Apple developer account.
+- **Very many subagents.** 5,000 at once fail in part. A chat with 1,000 subagents takes 2 to 8 seconds to open, and one with 2,000 took more than 28.
+- **A real iPhone.** The certificate setup and WebGPU haven't been tried on one.
+- **Real accounts.** Claude's usage bars and its limit message were tried with made-up answers.
+- **Anthropic's logo.** Claude Agent shows a letter until Anthropic gives written permission.
+- **Python.** The original brings its own Python with office libraries. DSH uses the one on your Mac.
+- **Hidden browser pages.** Three plugins use them to get past human checks. DSH doesn't offer them, on purpose.
+- **Other systems.** Intel Macs, Windows and Linux are untested.
 
-**Negative results are recorded permanently.** When an optimization idea is measured and found worthless, the measurement is committed so the idea is never re-proposed. Example: multi-call Mach-O preloading (~8–16ms ceiling) and order-file/F_RDADVISE (~16ms ceiling) are recorded dead ends — the team does not re-litigate them.
+## Next
 
-## Engineering notebook
+1. 5,000 subagents at once without a failure, and big chats that open quickly.
+2. A choice between a Claude subscription and an Anthropic Console account when you sign in.
+3. The second comparison of the 106 plugins, in the browser, the Mac app and Safari's engine.
+4. A new download.
+5. A Windows version.
 
-Concrete artifacts of the measurement-first culture, each verified in the packaged application:
+## History
 
-- **Memory cuts with commit-level evidence**: V8 young-generation cap in the host worker cut backend RSS 457→356MB at zero boot cost; GPU backdrop eviction with region copy, compact glyph instances, compact element-state keys, demand-sized monochrome atlas, and scene primitive indexing cut shell memory from 70+MB to ~45MB; backdrop blur passes fused and downsampled.
-- **The JSC spike that set the architecture**: 40 representative plugins across 120 slots evaluated in embedded JavaScriptCore in **7.5ms total using 9MB** — the measurement that proved tier-1 native plugin rendering was physically plausible before a line of it was built.
-- **First frame at the hardware floor**: ~160ms warm, at the measured AppKit window floor for the machine; the honest impossibles are written down — purge-cold below ~220ms is impossible because the OS/dyld floor is measured at 220ms on a 70KB empty binary before any application code executes.
-- **The extraction pipeline**: `rust/tools/extract-ui-spec.mjs` dumps every visible element of the live oracle — exact computed styles, sub-pixel geometry, SVG icon geometry/fills/strokes, pseudo-elements, 1,051 CSS design-token variables, 57 keyframe animations, interaction-state probes, motion timings — into machine-readable specs, and `rust/tools/diff-ui-specs.py` numerically diffs oracle-vs-clone element-by-element. Visual parity is a number, not an opinion.
-- **Canonical benchmark harnesses**: `tools/launch-bench.py` and `tools/warm-gate.py` produce the timing marks every speed claim cites, with `shell.live` as a first-class gate; a plugin-cohort benchmark measures the plugins-loaded tax with real plugins, not synthetic ones.
-- **Correctness archaeology**: the audit trail includes a multibyte preview-text slice panic that killed the whole app on em-dash/CJK/emoji boundaries, emoji clipping caused by Apple Color Emoji's nonlinear side bearings (fixed by measuring exact raster size), a legacy `US/Pacific` timezone alias that blocked sending entirely, and permission-preset flips that discarded user selection — each root-caused, fixed, and given a regression test.
-- **The gates the project holds itself to**: input.ready 200ms warm / 450ms purge-cold p90; shell.live/content.live 300/650ms; first tier-2 plugin pixel 500/1000ms; send-live 600/1200ms; host tree 45MB idle with no JS plane, 120MB with it; 50 plugins versus 0 must measure within noise on every mark.
+| When | What happened |
+|---|---|
+| 27 November 2026 | The rewrite starts. The original's packages are divided into Rust crates |
+| End of November | GPUI draws in a browser through WebAssembly |
+| 1 to 9 December | The Mac app gets its sidebar, chat, settings and side panels. JavaScript plugins run |
+| 10 to 13 December | Most of the backend that was still JavaScript moves to Rust. Codex and drawing on pictures arrive |
+| 14 to 18 December | Computer use with live view, voice input, read-aloud and code review |
+| 19 to 21 December | Git changes, worktrees, and long chats that open in 1 to 2 seconds instead of 10 to 16 |
+| 22 to 26 December | Plugins are run beside the original and their faults fixed. The browser version catches up with the Mac app. Phones can connect |
+| 26 December | The changes of 0.4.0-alpha.2 are taken over |
+| 27 December | Claude Agent through your own Claude Code, and subagents for Claude Code in a terminal |
+| 28 December | Many subagents at once, and ultracode |
 
-## What works today
+## Build it yourself
 
-Verified in the packaged native application with real model turns against the live provider:
+You need a Mac with Apple Silicon and macOS 13.5 or later, Rust, Node.js and pnpm.
 
-- **End-to-end chat** — session creation, workspaces, streaming turns, tool calls with oracle-shaped disclosure rows, markdown transcripts, usage accounting with cache-hit display, permissions enforcement (the Workspace Write pill genuinely blocks writes in Read Only), interactive ask-question flows, automatic session titles, branching.
-- **Real market plugins rendering in the native app** — multiple independent overlay plugins (mascots, floating status text, Chinese-glyph toolbar decorations, injected widgets) composite simultaneously through the shared overlay while a model turn completes underneath them. Plugins that previously rendered nothing now render.
-- **Plugin infrastructure** — install-time classification, the zero-copy tier index, an event-driven teardown-safe bridge lifecycle, persistent plugin storage (`localStorage`/IndexedDB survive restarts through a deterministic origin), single-process WebContent consolidation.
-- **Terminal execution** — real shell processes with a live prompt in the native app.
-- **The WASM browser engine** — vendored GPUI compiling to `wasm32-unknown-unknown`, the application rendering through GPUI itself in the browser, keyless end-to-end composer turns with IME composition, paste, and streamed transcripts.
-- **UX depth beyond the oracle in places** — steering submissions (send-while-streaming appears immediately), inline compaction summaries in chat, the tab-affordance chip in composer ghost text, oracle-spacing parity passes across settings/permissions/dialogs/scrollbars.
-- **Measurement tooling** — oracle UI extraction (`rust/tools/extract-ui-spec.mjs` dumps every element's computed styles, sub-pixel geometry, SVG icon geometry, 1,051 design tokens, 57 keyframe animations from the live oracle) and numerical diffing (`rust/tools/diff-ui-specs.py`) so visual parity is machine-verified element-by-element rather than eyeballed.
+1. Follow [PACKAGING.md](rust/apps/dsh-gpui-web/tools/PACKAGING.md). It builds the parts and puts together `DSH.app`.
+2. To work on the code, read [rust/AGENTS.md](rust/AGENTS.md) first. It lists the build and test commands and the rules for changes.
+3. For the browser version alone, see [its README](rust/apps/dsh-gpui-web/README.md).
 
-## What is not done yet
+The `pnpm` commands in the root folder build the original app and not DSH.
 
-Honest gaps, in rough priority order:
+## Privacy
 
-- **Exact visual parity** — surfaces converge but are not yet pixel-identical across every state; the extraction/diff tooling measures the remaining deltas.
-- **The zero-bug mandate** — 28 audited defects in severity-ordered execution.
-- **Destructive-plugin State 2 support** — additive overlay plugins render; deep shell rewrites are partially supported and under active construction.
-- **Cold-start and memory endgame** — baselines are measured; the optimization levers are mid-implementation.
-- **Top-10 market plugin verification** — the compatibility matrix is defined; per-plugin screenshot verification is in progress.
-- **Settings/presets/accounts/workflows parity**, real-time multi-client sync, packaging, signing, and final budget proofs.
+- Chats are stored on your Mac. What you send goes to the model provider you chose.
+- Product telemetry is off.
+- Rating an answer sends that chat's log to DeepSeek, as in the original. If you don't want that, don't use the rating buttons, or set `DSH_TELEMETRY_DISABLED=1` before you start DSH.
+- **Upload Session Log when using the official model API** is on in a new profile, as in the original. With DeepSeek's own API it sends the chat's log to DeepSeek. You can switch it off under Settings → General.
 
 ## Documentation
 
-The architecture documentation lives in [rust/apps/dsh-gpui-web/docs/architecture/](https://github.com/sloemo01/deepseek-harness-gpui/tree/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/):
+- [rust/README.md](rust/README.md): the folders of the Rust code
+- [rust/AGENTS.md](rust/AGENTS.md): how to build, test and change it
+- [PACKAGING.md](rust/apps/dsh-gpui-web/tools/PACKAGING.md): how to put the Mac app together
+- [Computer use](rust/computer-use/README.md): the helper and its permissions
+- [Architecture of the original](docs/architecture.md): how the TypeScript app and its plugins work
 
-- [MASTER-PLAN.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/MASTER-PLAN.md) — the master implementation plan and architecture rulings
-- [MARKET-SCAN-REPORT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/MARKET-SCAN-REPORT.md) — the complete 29,657-repo market analysis
-- [WALLS-AND-BREAKTHROUGHS.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/WALLS-AND-BREAKTHROUGHS.md) — the eight performance walls and how each breaks
-- [NEON-WIRING-BLUEPRINT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/NEON-WIRING-BLUEPRINT.md) — the shared-overlay wiring blueprint
-- [ZERO-BUG-MANDATE-AUDIT.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/ZERO-BUG-MANDATE-AUDIT.md) — the exhaustive defect audit
-- [MARKET-TOP10-MATRIX.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/MARKET-TOP10-MATRIX.md) — the top-10 plugin compatibility matrix
-- [COLD-START-BEFORE-BASELINE.md](https://github.com/sloemo01/deepseek-harness-gpui/blob/claude/inspiring-dirac-t3bb9n/rust/apps/dsh-gpui-web/docs/architecture/COLD-START-BEFORE-BASELINE.md) — the independent speed baseline
+## License and credits
 
-Use the upstream [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) repository for the current supported product.
+[MIT](LICENSE). Third-party parts and their licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## Original project
-
-DeepSeek Harness (`dsh`) is an open-source agent harness developed by [DeepSeek AI](https://deepseek.com), built on an everything-is-a-plugin architecture and powered by [Cordis](https://github.com/cordiverse/cordis). This repository preserves the original project license and attribution while experimenting with a native Rust implementation.
-
-## License
-
-[MIT](LICENSE)
-
-Third-party dependencies and their licenses are disclosed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+DeepSeek Harness is made by [DeepSeek](https://deepseek.com) and built on [Cordis](https://github.com/cordiverse/cordis). GPUI comes from [Zed](https://github.com/zed-industries/zed). DSH is an independent project. Neither DeepSeek nor Anthropic made or approved it.

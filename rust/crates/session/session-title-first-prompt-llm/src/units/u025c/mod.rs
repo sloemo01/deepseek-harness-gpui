@@ -321,6 +321,23 @@ mod tests {
     }
 
     #[test]
+    fn title_generation_takes_the_routes_first_listed_effort() {
+        // Oracle `selectReasoningEffort`: `model.reasoning?.efforts[0]?.id`, the
+        // least supported level the route lists, so a title call never spends
+        // reasoning the conversation did not ask for.
+        let levels = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
+        assert_eq!(
+            select_reasoning_effort(&levels(&["low", "medium", "high", "max"])).as_deref(),
+            Some("low")
+        );
+        assert_eq!(
+            select_reasoning_effort(&levels(&["off", "high"])).as_deref(),
+            Some("off")
+        );
+        assert_eq!(select_reasoning_effort(&[]), None);
+    }
+
+    #[test]
     fn config_requires_positive_targets() {
         let mut config = test_config();
         config.target_words = 0;

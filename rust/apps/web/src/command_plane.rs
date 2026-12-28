@@ -31,6 +31,7 @@ use dsh_api_session_controller::units::u002::commands::{
 };
 use dsh_api_session_controller::units::u002::composer::ModelApiKeyResolver;
 use dsh_api_session_controller::units::u002::composition::NativeSessionServices;
+use dsh_api_session_controller::units::u002::error::{RemoteError, RemoteResult};
 use dsh_api_session_controller::units::u002::fork::CoreForkSeed;
 use dsh_api_session_controller::units::u002::live::LiveAgentHost;
 use dsh_api_session_controller::units::u002::wire::{
@@ -281,7 +282,8 @@ impl LlmCommandFacade for ComposedLlmCommands {
 }
 
 /// Profile catalog plus the one executable fallback route the turn composer
-/// serves outside the profile runtime. The overlay is dynamic: once the
+/// serves outside the profile runtime, used only when the profile declares no
+/// default model. The overlay is dynamic: once the
 /// profile registers the same provider id, every operation delegates to that
 /// registered route and the fallback withdraws.
 struct ProfileWithExecutableRoute {
@@ -372,6 +374,9 @@ pub struct SettingsDefaultModel {
     settings: SettingsBackend,
     fallback: ModelSelection,
     profile: Option<Arc<AgentDefaultModelConfig>>,
+    /// Profile patch writer; when present, picks persist in the profile and
+    /// the settings document's `llm.defaultModel` is not consulted.
+    profile_editor: Option<Arc<crate::profile_settings::ProfileDefaultModelEditor>>,
 }
 
 impl SettingsDefaultModel {
@@ -380,10 +385,28 @@ impl SettingsDefaultModel {
             settings,
             fallback,
             profile: None,
+            profile_editor: None,
         }
     }
 
+    pub(crate) fn reset_available(&self) -> bool {
+        self.profile_editor.is_some()
+    }
+
+    pub(crate) async fn reset_inherited(&self) -> Result<(), String> {
+        self.profile_editor.as_ref().ok_or("defaultModelUnavailable")?
+            .reset().await.map_err(|_| "defaultModelFailed".to_owned())
+    }
+
     pub fn current_model(&self) -> ModelSelection {
+        if let Some(editor) = &self.profile_editor {
+            let selection = editor.current();
+            return ModelSelection {
+                provider: selection.provider,
+                model: selection.model,
+                reasoning_effort: selection.reasoning_effort,
+            };
+        }
         let rows = self.settings.state.lock().expect("settings state poisoned");
         let stored = rows
             .pointer("/llm/value/defaultModel")
@@ -421,6 +444,16 @@ struct ModelSelectionWire {
 #[async_trait]
 impl AgentDefaultModelFacade for SettingsDefaultModel {
     async fn save_selection(&self, selection: ModelSelection) -> Result<(), String> {
+        if let Some(editor) = &self.profile_editor {
+            return editor
+                .save(&dsh_core_agent_default_model::units::u041a::ModelSelection {
+                    provider: selection.provider,
+                    model: selection.model,
+                    reasoning_effort: selection.reasoning_effort,
+                })
+                .await
+                .map_err(|error| format!("{error:#}"));
+        }
         let mut patch = serde_json::json!({
             "provider": selection.provider,
             "model": selection.model,
@@ -654,14 +687,12 @@ impl UploadAttachmentFacade for UploadStoreAttachments {
 /// `ctx.agents.get(id)` for receipt ownership.
 pub struct UploadPlaneFileUploads {
     uploads: Arc<FileUploads>,
-    host: Arc<OnceLock<LiveAgentHost>>,
+    agents: UploadLiveAgents,
 }
 
 impl UploadPlaneFileUploads {
     fn agent(&self, agent_id: &str) -> Option<Arc<dyn UploadAgentFacade>> {
-        let host = self.host.get()?;
-        let agents = UploadLiveAgents::new(host.live_registry());
-        agents.get(&UploadSessionId::new(agent_id))
+        self.agents.get(&UploadSessionId::new(agent_id))
     }
 }
 
@@ -679,20 +710,16 @@ impl FileUploadFacade for UploadPlaneFileUploads {
         agent_id: &str,
         receipt_ids: Vec<String>,
         request_id: &str,
-    ) -> Box<dyn PromptUploadBinding> {
-        let binding = self.agent(agent_id).and_then(|agent| {
-            self.uploads
-                .bind_prompt(
-                    &agent,
-                    &receipt_ids
-                        .iter()
-                        .map(|id| FileUploadReceiptId(id.clone()))
-                        .collect::<Vec<_>>(),
-                    request_id,
-                )
-                .ok()
-        });
-        Box::new(UploadPromptBinding { binding })
+    ) -> RemoteResult<Box<dyn PromptUploadBinding>> {
+        let agent = self
+            .agent(agent_id)
+            .ok_or_else(|| RemoteError::session_not_found(agent_id))?;
+        let receipts: Vec<_> = receipt_ids.into_iter().map(FileUploadReceiptId).collect();
+        let binding = self
+            .uploads
+            .bind_prompt(&agent, &receipts, request_id)
+            .map_err(|error| RemoteError::new(error.code, error.message, Value::Object(error.details)))?;
+        Ok(Box::new(UploadPromptBinding(binding)))
     }
 
     fn retire_prompt(&self, agent_id: &str, request_id: &str) {
@@ -704,15 +731,11 @@ impl FileUploadFacade for UploadPlaneFileUploads {
 
 /// RAII bridge over the upload plane's exact binding semantics: dropping
 /// without commit rolls back, committing keeps receipts bound for observation.
-struct UploadPromptBinding {
-    binding: Option<dsh_client_file_upload::units::u167a::host::PromptFileBinding>,
-}
+struct UploadPromptBinding(dsh_client_file_upload::units::u167a::host::PromptFileBinding);
 
 impl PromptUploadBinding for UploadPromptBinding {
-    fn commit(mut self: Box<Self>) {
-        if let Some(binding) = self.binding.take() {
-            binding.commit();
-        }
+    fn commit(self: Box<Self>) {
+        self.0.commit();
     }
 }
 
@@ -815,6 +838,51 @@ impl SessionProjection for ModelSelectionProjectionUnit {
     }
 }
 
+/// The `imageLimits` projection: the attachment store's image limits, the
+/// same for every Session. It folds no events.
+pub struct ImageLimitsProjectionUnit(pub Arc<dyn AttachmentStore>);
+
+impl SessionProjection for ImageLimitsProjectionUnit {
+    fn id(&self) -> &str {
+        "imageLimits"
+    }
+
+    fn version(&self) -> u32 {
+        1
+    }
+
+    fn initial_state(&self) -> Value {
+        Value::Null
+    }
+
+    fn apply(&self, state: &Value, _: &ProjectionEvent) -> Value {
+        state.clone()
+    }
+
+    fn validate_state(&self, state: &Value) -> bool {
+        state.is_null()
+    }
+
+    fn validate_view(&self, view: &Value) -> bool {
+        serde_json::from_value::<
+            dsh_attachment_attachment::units::u009a::types::ImageAttachmentLimits,
+        >(view.clone())
+        .is_ok()
+    }
+
+    fn has_wire_view(&self) -> bool {
+        true
+    }
+
+    fn wire_view(&self, _: &Value) -> Option<Value> {
+        serde_json::to_value(self.0.image_limits()).ok()
+    }
+
+    fn wire_summary(&self) -> bool {
+        false
+    }
+}
+
 /// Central-registry adapter of the oracle's continuation projection. The pure
 /// fold lives in `u010b`; this unit only adapts the registry's JSON state and
 /// event vocabulary, exactly as the oracle registers
@@ -844,7 +912,7 @@ impl SessionProjection for ContinuationProjectionUnit {
             event_type: event.kind.clone(),
             seq: event.seq as i64,
             time: event.time,
-            data: event.data.clone(),
+            data: event.data.clone().into(),
             ignorable: None,
             source_event_seqs: None,
             surface_op: event.surface_op.clone(),
@@ -875,7 +943,7 @@ impl SessionProjection for ContinuationProjectionUnit {
     }
 
     fn wire_summary(&self) -> bool {
-        false
+        true
     }
 }
 
@@ -958,6 +1026,10 @@ pub fn open_attachment_store(state_root: &std::path::Path) -> Arc<dyn Attachment
 pub struct CommandPlaneShared {
     pub host: Arc<OnceLock<LiveAgentHost>>,
     pub uploads: Arc<FileUploads>,
+    /// Clones share the exact facade cache used by staging and prompt admission.
+    pub upload_agents: UploadLiveAgents,
+    /// Stores the images of messages to a subagent.
+    pub attachments: Arc<StoreAttachments>,
     /// Settings-backed default-model authority shared with the command plane.
     /// Keeping this one Arc lets catalog reads observe selections saved in the
     /// background without caching a second model value.
@@ -967,7 +1039,7 @@ pub struct CommandPlaneShared {
 /// Assemble the production command plane services over the backend's real
 /// subsystems. The returned `OnceLock` must be populated with the composed
 /// host immediately after [`NativeSessionComposition::compose`] returns; the
-/// fork-query and upload facades resolve through it at request time only.
+/// fork-query facade resolves through it at request time only.
 pub fn command_plane_services(
     workspace: WorkspaceRegistry,
     catalog: Arc<MemorySessionCatalog>,
@@ -979,6 +1051,7 @@ pub fn command_plane_services(
     turn_composition: dsh_api_session_controller::units::u002::composer::TurnCompositionServices,
     fallback_selection: ModelSelection,
     profile_default: Option<Arc<AgentDefaultModelConfig>>,
+    profile_editor: Option<Arc<crate::profile_settings::ProfileDefaultModelEditor>>,
     profile_llm: Option<(Arc<dyn LlmRegistryFacade>, Arc<dyn LlmCommandFacade>)>,
     default_cwd: String,
     titles: Option<Arc<dyn SessionTitleFacade>>,
@@ -989,7 +1062,9 @@ pub fn command_plane_services(
         model: fallback_selection.model.clone(),
     };
     let (llm, llm_commands) = match profile_llm {
-        Some((registry, commands)) if fallback_selection.provider == COMPOSED_PROVIDER => {
+        Some((registry, commands))
+            if profile_default.is_none() && fallback_selection.provider == COMPOSED_PROVIDER =>
+        {
             let overlay = Arc::new(ProfileWithExecutableRoute::new(
                 registry,
                 commands,
@@ -1009,14 +1084,17 @@ pub fn command_plane_services(
     };
     let mut default_model = SettingsDefaultModel::new(settings, fallback_selection);
     default_model.profile = profile_default;
+    default_model.profile_editor = profile_editor;
     let default_model = Arc::new(default_model);
     let current_model = default_model.clone();
+    let upload_agents = UploadLiveAgents::new(runtime.agents());
     let uploads = Arc::new(FileUploads::new(
         Arc::new(UploadStoreAttachments {
             store: attachments.clone(),
         }),
-        Arc::new(UploadLiveAgents::new(runtime.agents())),
+        Arc::new(upload_agents.clone()),
     ));
+    let attachments = Arc::new(StoreAttachments::new(attachments));
     let services = NativeSessionServices {
         materialized: Arc::new(runtime.clone()),
         persistence: Some(runtime.clone()),
@@ -1030,10 +1108,10 @@ pub fn command_plane_services(
         default_model: default_model.clone(),
         logger: Arc::new(TracingCommandLogger),
         titles,
-        attachments: Arc::new(StoreAttachments::new(attachments)),
+        attachments: attachments.clone(),
         file_uploads: Arc::new(UploadPlaneFileUploads {
             uploads: uploads.clone(),
-            host: host.clone(),
+            agents: upload_agents.clone(),
         }),
         projections: Arc::new(RuntimeProjections::new(projections)),
         fork_query: Arc::new(HostForkQuery { host: host.clone() }),
@@ -1046,6 +1124,8 @@ pub fn command_plane_services(
             host,
             default_model,
             uploads,
+            upload_agents,
+            attachments,
         },
     )
 }

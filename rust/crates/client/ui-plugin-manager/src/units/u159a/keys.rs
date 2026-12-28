@@ -599,10 +599,30 @@ pub enum PluginManagerLocaleKey {
     DetailFailed,
     /// `detailFootnotes`
     DetailFootnotes,
+    /// `refreshChecking`
+    RefreshChecking,
+    /// `refreshCount`
+    RefreshCount,
+    /// `reasonUnsupportedPlatformList`
+    ReasonUnsupportedPlatformList,
+    /// `platformListSeparator`
+    PlatformListSeparator,
+    /// `platformListLastSeparator`
+    PlatformListLastSeparator,
+    /// `platformDarwin`
+    PlatformDarwin,
+    /// `platformWin32`
+    PlatformWin32,
+    /// `platformLinux`
+    PlatformLinux,
+    /// `platformWsl`
+    PlatformWsl,
+    /// `pluginReferenceSection`
+    PluginReferenceSection,
 }
 
 /// Number of keys in every dictionary.
-pub const KEY_COUNT: usize = 297;
+pub const KEY_COUNT: usize = 307;
 
 impl PluginManagerLocaleKey {
     /// Every key in source order.
@@ -904,6 +924,16 @@ impl PluginManagerLocaleKey {
         Self::DetailInvalid,
         Self::DetailFailed,
         Self::DetailFootnotes,
+        Self::RefreshChecking,
+        Self::RefreshCount,
+        Self::ReasonUnsupportedPlatformList,
+        Self::PlatformListSeparator,
+        Self::PlatformListLastSeparator,
+        Self::PlatformDarwin,
+        Self::PlatformWin32,
+        Self::PlatformLinux,
+        Self::PlatformWsl,
+        Self::PluginReferenceSection,
     ];
 
     /// The dictionary key exactly as the TypeScript client spells it.
@@ -1206,6 +1236,16 @@ impl PluginManagerLocaleKey {
             Self::DetailInvalid => "detailInvalid",
             Self::DetailFailed => "detailFailed",
             Self::DetailFootnotes => "detailFootnotes",
+            Self::RefreshChecking => "refreshChecking",
+            Self::RefreshCount => "refreshCount",
+            Self::ReasonUnsupportedPlatformList => "reasonUnsupportedPlatformList",
+            Self::PlatformListSeparator => "platformListSeparator",
+            Self::PlatformListLastSeparator => "platformListLastSeparator",
+            Self::PlatformDarwin => "platformDarwin",
+            Self::PlatformWin32 => "platformWin32",
+            Self::PlatformLinux => "platformLinux",
+            Self::PlatformWsl => "platformWsl",
+            Self::PluginReferenceSection => "pluginReferenceSection",
         }
     }
 }

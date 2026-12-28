@@ -13,6 +13,10 @@ pub static SKILL_ASSETS: &[(&str, &str)] = &[
         include_str!("../assets/skills/personalized-pages.md"),
     ),
     (
+        "computer-use/SKILL.md",
+        include_str!("../assets/skills/computer-use/SKILL.md"),
+    ),
+    (
         "dsh-doc/SKILL.md",
         include_str!("../assets/skills/dsh-doc/SKILL.md"),
     ),
@@ -47,6 +51,10 @@ pub static SKILL_ASSETS: &[(&str, &str)] = &[
     (
         "dsh-doc/references/mcp-bundle.md",
         include_str!("../assets/skills/dsh-doc/references/mcp-bundle.md"),
+    ),
+    (
+        "dsh-doc/references/native-app.md",
+        include_str!("../assets/skills/dsh-doc/references/native-app.md"),
     ),
     (
         "dsh-doc/references/packages.md",
@@ -203,6 +211,38 @@ pub struct MaterializedSkills {
     pub bundled: std::path::PathBuf,
     /// Office-provider asset root (`office`), outside the scanned root.
     pub office: std::path::PathBuf,
+    /// `dsh-badge` resource directory: the skill body and the packaged PNG the
+    /// skill tells the model to upload, outside the scanned root because the
+    /// oracle publishes the skill through its own `dsh-badge` provider.
+    pub badge: std::path::PathBuf,
+}
+
+/// Files of the `dsh-badge` resource directory, as the oracle ships them in
+/// `packages/experimental/skill-badge/assets/`.
+pub(crate) const BADGE_ASSETS: &[(&str, &[u8])] = &[
+    (
+        "dsh-badge.md",
+        dsh_experimental_skill_badge::units::u076a::SKILL_BODY.as_bytes(),
+    ),
+    (
+        "dsh-badge.png",
+        dsh_experimental_skill_badge::units::u076a::BADGE_PNG,
+    ),
+];
+
+/// Write `content` to `path` unless the file already holds those bytes.
+fn write_if_changed(path: &std::path::Path, content: &[u8]) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|error| format!("skill asset directory {}: {error}", parent.display()))?;
+    }
+    let unchanged = std::fs::read(path)
+        .map(|existing| existing == content)
+        .unwrap_or(false);
+    if unchanged {
+        return Ok(());
+    }
+    std::fs::write(path, content).map_err(|error| format!("skill asset {}: {error}", path.display()))
 }
 
 /// Write every embedded asset under `root`, creating parent directories and
@@ -230,19 +270,82 @@ pub fn materialize_skill_assets(root: &std::path::Path) -> Result<MaterializedSk
         } else {
             &bundled
         };
-        let path = base.join(relative);
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|error| format!("skill asset directory {}: {error}", parent.display()))?;
-        }
-        let unchanged = std::fs::read(&path)
-            .map(|existing| existing == content.as_bytes())
-            .unwrap_or(false);
-        if unchanged {
-            continue;
-        }
-        std::fs::write(&path, content)
-            .map_err(|error| format!("skill asset {}: {error}", path.display()))?;
+        write_if_changed(&base.join(relative), content.as_bytes())?;
     }
-    Ok(MaterializedSkills { bundled, office })
+    let badge = root.join("badge-skill-assets");
+    for (relative, content) in BADGE_ASSETS {
+        write_if_changed(&badge.join(relative), content)?;
+    }
+    Ok(MaterializedSkills {
+        bundled,
+        office,
+        badge,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn asset(path: &str) -> &'static str {
+        SKILL_ASSETS.iter().find(|(name, _)| *name == path).expect("skill asset").1
+    }
+
+    /// The slots the plugin runtime hosts, plus the settings pages it mirrors.
+    fn hosted_slots() -> std::collections::BTreeSet<&'static str> {
+        let table = include_str!("../../../../apps/web/src/gpui-bridge-surfaces.ts")
+            .split_once("export const MAPPED_SLOTS = {")
+            .and_then(|(_, rest)| rest.split_once("} as const"))
+            .expect("hosted slot table")
+            .0;
+        table
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix('\'')?.split_once('\''))
+            .map(|(slot, _)| slot)
+            .chain(["settings.section"])
+            .collect()
+    }
+
+    #[test]
+    fn the_skill_lists_the_slots_dsh_shows() {
+        let listed: std::collections::BTreeSet<&str> = asset("dsh-doc/references/native-app.md")
+            .split_once("<!-- hosted-slots -->")
+            .and_then(|(_, rest)| rest.split_once("<!-- /hosted-slots -->"))
+            .expect("slot list")
+            .0
+            .lines()
+            .filter_map(|line| line.strip_prefix("- `")?.strip_suffix('`'))
+            .collect();
+        assert_eq!(hosted_slots(), listed);
+    }
+
+    #[test]
+    fn the_plugin_template_uses_a_slot_dsh_shows() {
+        let client = asset("dsh-doc/templates/decoration/client.js");
+        let slot = client
+            .split_once("name: '")
+            .and_then(|(_, rest)| rest.split_once('\''))
+            .expect("template slot")
+            .0;
+        assert!(hosted_slots().contains(slot), "{slot} is not shown");
+        assert!(client.contains(&format!("slots.inject('{slot}'")));
+    }
+
+    /// The skill list cuts a longer description off (`tool-skill`).
+    #[test]
+    fn the_skill_list_shows_the_whole_description() {
+        let description = asset("dsh-doc/SKILL.md")
+            .lines()
+            .find_map(|line| line.strip_prefix("description: "))
+            .expect("description");
+        let length = description.encode_utf16().count();
+        assert!(length <= 500, "{length}");
+    }
+
+    #[test]
+    fn every_reference_the_skill_names_is_delivered() {
+        for name in asset("dsh-doc/SKILL.md").split('`').filter(|text| text.starts_with("references/")) {
+            asset(&format!("dsh-doc/{name}"));
+        }
+    }
 }

@@ -1,8 +1,8 @@
 use crate::{
-    AdapterDefaults, BatchToolOutcome, Cancellation, ContentBlock, Failure, FinishReason, HeaderReason,
+    AdapterDefaults, BatchToolOutcome, Cancellation, ContentBlock, CutReplyHookInput, Failure, FinishReason, HeaderReason,
     ModelRequest, ModelRoute, PreStepDecision, PreStepHookInput, PreparedModel, RequestErrorAction,
     RequestErrorHookInput, RequestHeader, RequestHookInput, StepPosition, StepTools, StreamChunk,
-    TOOL_ABORTED_BEFORE_DISPATCH, ToolError, ToolOutcome, ToolRequest, ToolResult, TurnEndReason,
+    TOOL_ABORTED_BEFORE_DISPATCH, ToolDefinition, ToolError, ToolOutcome, ToolRequest, ToolResult, TurnEndReason,
     TurnError, TurnEvent, TurnInput, TurnSession, TurnStoppingHookInput, WorkStage,
     assistant_stream::Attempt,
     lifecycle::{Progress, Services},
@@ -10,6 +10,50 @@ use crate::{
 use dsh_core::{SessionSeq, events::Message, events::MessageRole, ids::MAX_SAFE_INTEGER};
 use dsh_prelude::{futures::StreamExt, tokio};
 use std::collections::HashSet;
+
+/// How long a running tool may take to honor Stop before the Turn stops
+/// waiting for it. It exceeds the shell's 3 s SIGTERM-to-SIGKILL grace, so a
+/// command that ignores SIGTERM is killed and reports its result first.
+const STOP_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Run `work` to completion, unless the Turn is stopped and `work` then takes
+/// longer than [`STOP_GRACE`] to finish: a tool that ignores Stop must not keep
+/// the chat running. `None` means `work` was dropped unfinished.
+async fn until_stopped<F: std::future::Future>(signal: &Cancellation, work: F) -> Option<F::Output> {
+    tokio::pin!(work);
+    tokio::select! {
+        biased;
+        output = &mut work => return Some(output),
+        _ = signal.cancelled() => {}
+    }
+    tokio::select! {
+        biased;
+        output = &mut work => Some(output),
+        () = tokio::time::sleep(STOP_GRACE) => {
+            eprintln!(
+                "[agent] a tool did not stop within {} s of Stop; the turn ends without it",
+                STOP_GRACE.as_secs()
+            );
+            None
+        }
+    }
+}
+
+/// Stages before a step reaches the model that run this long are logged, so a
+/// Turn that seems stuck names the stage it waits in.
+const SLOW_STAGE: std::time::Duration = std::time::Duration::from_secs(2);
+
+fn report_slow_stage(stage: &str, position: StepPosition, started: std::time::Instant) {
+    let elapsed = started.elapsed();
+    if elapsed >= SLOW_STAGE {
+        eprintln!(
+            "[agent] turn {} step {}: {stage} took {} ms",
+            position.turn,
+            position.step,
+            elapsed.as_millis()
+        );
+    }
+}
 
 pub(crate) async fn run_turn(
     services: &Services,
@@ -31,9 +75,6 @@ pub(crate) async fn run_turn(
         route: input.route,
     };
     let result = driver.steps(turn, input.messages).await;
-    if result.as_ref().is_err_and(|error| error.session_failed()) {
-        return result;
-    }
     let reason = if let Some(reason) = signal.cause() {
         TurnEndReason::Aborted { reason }
     } else {
@@ -44,6 +85,14 @@ pub(crate) async fn run_turn(
             },
         }
     };
+    let returned = match reason {
+        TurnEndReason::Aborted { .. } | TurnEndReason::Error { .. } => services
+            .session
+            .return_claimed_input()
+            .await
+            .map_err(|failure| session_error("return claimed input", failure)),
+        _ => Ok(()),
+    };
     let closed = commit(
         services.session.as_ref(),
         TurnEvent::TurnEnd {
@@ -53,7 +102,7 @@ pub(crate) async fn run_turn(
     )
     .await
     .map(drop);
-    combine(result.map(|_| reason), closed)
+    combine(combine(result.map(|_| reason), returned), closed)
 }
 
 struct Driver<'a> {
@@ -72,6 +121,8 @@ enum StepOutcome {
 enum ModelStepOutcome {
     Step(StepOutcome),
     RetryableFailure(Failure),
+    /// The cut reply is logged as an attempt; its request goes out again.
+    Resend,
 }
 
 impl Driver<'_> {
@@ -99,12 +150,24 @@ impl Driver<'_> {
                     Failure::new("INVALID_INPUT_ROLE", "invalid message role in turn input"),
                 ));
             }
-            let tools = self
-                .services
-                .tools
-                .resolve(position, &self.route, self.signal)
-                .await
-                .map_err(|failure| work(position, WorkStage::ToolAdmission, failure))?;
+            if let Some(failure) = self.services.session.step_refusal() {
+                return Err(work(position, WorkStage::StepAdmission, failure));
+            }
+            self.route = self.services.session.step_route(&self.route);
+            let started = std::time::Instant::now();
+            // Stop ends the Turn even while tool admission is still waiting.
+            let resolved = tokio::select! {
+                biased;
+                _ = self.signal.cancelled() => None,
+                resolved = self.services.tools.resolve(position, &self.route, self.signal) => Some(resolved),
+            };
+            report_slow_stage("tool admission", position, started);
+            let Some(resolved) = resolved else {
+                return Ok(TurnEndReason::Completed);
+            };
+            let tools =
+                resolved.map_err(|failure| work(position, WorkStage::ToolAdmission, failure))?;
+            let started = std::time::Instant::now();
             let decision_result = async {
                 let fallback = self
                     .services
@@ -125,8 +188,20 @@ impl Driver<'_> {
                     )
                     .await
                     .map_err(|failure| work(position, WorkStage::StepAdmission, failure))
-            }
-            .await;
+            };
+            let decision_result = tokio::select! {
+                biased;
+                _ = self.signal.cancelled() => None,
+                decision = decision_result => Some(decision),
+            };
+            report_slow_stage("step admission", position, started);
+            let Some(decision_result) = decision_result else {
+                let disposal = tools
+                    .dispose()
+                    .await
+                    .map_err(|failure| work(position, WorkStage::ToolDisposal, failure));
+                return combine(Ok(TurnEndReason::Completed), disposal);
+            };
             let decision = match decision_result {
                 Ok(decision) => decision,
                 Err(error) => {
@@ -231,9 +306,14 @@ impl Driver<'_> {
         }
         let session = self.services.session.as_ref();
         commit(session, TurnEvent::StepStart(position)).await?;
-        let result = self.step(position, messages, tools, starts_series).await;
-        if result.as_ref().is_err_and(|error| error.session_failed()) {
-            return result;
+        let mut result = self.step(position, messages, tools, starts_series).await;
+        if result.is_err() {
+            // A tool call without a result would make the next request invalid.
+            let recovered = session
+                .settle_open_tool_calls()
+                .await
+                .map_err(|failure| session_error("settle open tool calls", failure));
+            result = combine(result, recovered);
         }
         let closed = commit(session, TurnEvent::StepEnd(position))
             .await
@@ -325,15 +405,15 @@ impl Driver<'_> {
                 .current_header()
                 .await
                 .map_err(|failure| session_error("current request header", failure))?;
-            let reason = match previous {
+            let reason = match &previous {
                 None => Some(HeaderReason::Initial),
                 Some(_) if !self.progress.header_logged => Some(HeaderReason::Resume),
-                Some(previous) if previous != header => Some(HeaderReason::Change),
+                Some(previous) if *previous != header => Some(HeaderReason::Change),
                 Some(_) if series => Some(HeaderReason::Series),
                 Some(_) => None,
             };
             if let Some(reason) = reason {
-                commit(
+                let header_seq = commit(
                     session,
                     TurnEvent::RequestHeader {
                         header: header.clone(),
@@ -342,6 +422,22 @@ impl Driver<'_> {
                     },
                 )
                 .await?;
+                if let Some(previous) = &previous {
+                    let added = names_missing_from(&header.tools, &previous.tools);
+                    let removed = names_missing_from(&previous.tools, &header.tools);
+                    if !added.is_empty() || !removed.is_empty() {
+                        commit(
+                            session,
+                            TurnEvent::ToolsChanged {
+                                position,
+                                header_seq,
+                                added,
+                                removed,
+                            },
+                        )
+                        .await?;
+                    }
+                }
                 self.progress.header_logged = true;
                 self.progress.request_surface_generation = generation;
             }
@@ -367,6 +463,10 @@ impl Driver<'_> {
                         position,
                         header,
                         messages: model_messages,
+                        tool_history: session
+                            .tool_history()
+                            .await
+                            .map_err(|failure| session_error("read tool history", failure))?,
                     },
                     model,
                     tools,
@@ -395,6 +495,12 @@ impl Driver<'_> {
                         continue;
                     }
                     return Err(work(position, WorkStage::Model, failure));
+                }
+                ModelStepOutcome::Resend => {
+                    if self.signal.cause().is_some() {
+                        return Ok(StepOutcome::Complete);
+                    }
+                    first_attempt = false;
                 }
             }
         }
@@ -443,8 +549,20 @@ impl Driver<'_> {
             }
         }
         drop(stream);
+        let lowered = matches!(attempt.finish(), FinishReason::MaxTokens { max_tokens: Some(_) });
+        if lowered && stream_failure.is_none() && self.signal.cause().is_none() {
+            let input = CutReplyHookInput { position, signal: self.signal.clone() };
+            let resend = self.services.hooks.resend_cut_reply(input.clone()).await;
+            if resend && self.signal.cause().is_none() {
+                attempt.settle(session, self.progress, route, None).await?;
+                if self.signal.cause().is_none() {
+                    self.services.hooks.before_resend(input).await;
+                }
+                return Ok(ModelStepOutcome::Resend);
+            }
+        }
         let interrupted = self.signal.cause().is_some();
-        let max_tokens = attempt.finish() == FinishReason::MaxTokens;
+        let max_tokens = matches!(attempt.finish(), FinishReason::MaxTokens { .. });
         let failure = stream_failure.clone().or_else(|| match attempt.finish() {
             FinishReason::Aborted { ref failure } | FinishReason::Error { ref failure } => {
                 Some(failure.clone())
@@ -502,6 +620,7 @@ impl Driver<'_> {
                 _ => None,
             };
             if let Some(failure) = direct_provider_failure
+                && failure.provider.thrown.is_none()
                 && self.signal.cause().is_none()
             {
                 return Ok(ModelStepOutcome::RetryableFailure(failure));
@@ -548,7 +667,14 @@ impl Driver<'_> {
             let outcome = if self.signal.cause().is_some() {
                 Ok(ToolOutcome::Failed(aborted_before_dispatch_error()))
             } else {
-                tools.execute(call, self.signal).await
+                match until_stopped(self.signal, tools.execute(call, self.signal)).await {
+                    Some(outcome) => outcome,
+                    None => {
+                        self.recover_cancelled_tools(position, &calls[index..], Some(seq))
+                            .await?;
+                        return Ok(StepOutcome::Complete);
+                    }
+                }
             };
             let result = match outcome {
                 Ok(ToolOutcome::Success {
@@ -597,10 +723,19 @@ impl Driver<'_> {
         tools: &dyn StepTools,
         calls: &[ToolRequest],
     ) -> Result<StepOutcome, TurnError> {
-        let batch = tools
-            .execute_batch(calls, self.signal)
-            .await
-            .map_err(|failure| work(position, WorkStage::ToolExecution, failure))?;
+        let Some(batch) = until_stopped(self.signal, tools.execute_batch(calls, self.signal)).await
+        else {
+            // Stopped, and a tool ignored it: give every open call a result so
+            // the next request stays valid, and end the step.
+            self.services
+                .session
+                .settle_open_tool_calls()
+                .await
+                .map_err(|failure| session_error("settle open tool calls", failure))?;
+            return Ok(StepOutcome::Complete);
+        };
+        let batch =
+            batch.map_err(|failure| work(position, WorkStage::ToolExecution, failure))?;
         let session = self.services.session.as_ref();
         let mut settled = HashSet::new();
         let mut interrupted = Vec::new();
@@ -837,6 +972,16 @@ fn unknown_tool_failure() -> Failure {
     );
     failure.name = Some("ToolOutcomeUnknownError".into());
     failure
+}
+
+/// Names in `tools` that `others` does not declare, in the order of `tools`.
+fn names_missing_from(tools: &[ToolDefinition], others: &[ToolDefinition]) -> Vec<String> {
+    let known: HashSet<&str> = others.iter().map(|tool| tool.name.as_str()).collect();
+    tools
+        .iter()
+        .filter(|tool| !known.contains(tool.name.as_str()))
+        .map(|tool| tool.name.clone())
+        .collect()
 }
 
 pub(crate) async fn commit(

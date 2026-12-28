@@ -241,8 +241,9 @@ impl Render for WelcomeNotice {
         let dialog = div()
             .id("welcome-notice-card")
             .relative()
-            .w_full()
-            .max_w(px(600.))
+            // `min(600px, 100%)` as a definite width: with a percentage the card
+            // height is measured from unwrapped text and clips the button.
+            .w(px(600.).min((window.viewport_size().width - px(48.)).max(px(0.))))
             .max_h_full()
             .rounded(px(radius::PANEL))
             .bg(p.alias_bg_layer_2)

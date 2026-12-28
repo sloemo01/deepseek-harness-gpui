@@ -54,7 +54,7 @@ pub struct ConversationWidthAxis {
 }
 
 /// Resolve the width axis. `user_width` is the explicit interactive width owned
-/// by the drag handles; absent it follows `clamp(680px, column * 0.64, 880px)`.
+/// by the drag handles; absent it follows `clamp(680px, column * 0.64, 920px)`.
 pub fn conversation_width_axis(
     column_width: f32,
     user_width: Option<f32>,
@@ -73,7 +73,7 @@ pub fn conversation_width_axis(
     }
     let side_clearance = dsh_ui_prelude::metrics::composer::SIDE_CLEARANCE;
     // `ConversationWidthControls.resolveContentWidth`: adaptive width is
-    // clamp(680px, column * 0.64, 880px); an explicit preference has a 640px
+    // clamp(680px, column * 0.64, 920px); an explicit preference has a 640px
     // floor and a column - 176px ceiling. Neither is additionally clamped by
     // the composer side clearance.
     let content_width = crate::units::u117c::resolve_content_width(column_width, user_width);
@@ -161,10 +161,10 @@ mod tests {
     #[test]
     fn width_axis_matches_clamped_css_fallback() {
         let axis = conversation_width_axis(1_000.0, None, false);
-        assert_eq!(axis.content_width, 640.0_f32.clamp(680.0, 880.0));
+        assert_eq!(axis.content_width, 640.0_f32.clamp(680.0, 920.0));
         assert_eq!(axis.composer_card_max_width, axis.content_width + 32.0);
         let wide = conversation_width_axis(2_000.0, None, false);
-        assert_eq!(wide.content_width, 880.0);
+        assert_eq!(wide.content_width, 920.0);
     }
 
     #[test]

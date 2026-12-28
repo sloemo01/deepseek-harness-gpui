@@ -4,6 +4,8 @@
 //! Views take snapshots and callbacks only (the slot `inject` face); the
 //! controllers owning roster reads and Host writes live outside this unit.
 
+use dsh_ui_prelude::menu_style::{self, MenuStyle};
+use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -185,18 +187,16 @@ pub fn create_plugin_menu_item(
     let item = div()
         .id("create-plugin")
         .flex()
-        .items_start()
-        .gap(px(8.0))
-        .px(px(8.0))
+        .items_center()
+        .gap(px(10.0))
+        .h(px(72.0))
+        .px(px(12.0))
         .py(px(6.0))
-        .rounded(px(radius::SM))
-        .text_size(px(14.0))
-        .line_height(px(22.0))
-        .text_color(if enabled {
-            p.alias_label_primary
-        } else {
-            p.alias_label_tertiary
-        })
+        .rounded(px(radius::MD))
+        .text_size(px(13.0))
+        .line_height(px(20.0))
+        .text_color(p.alias_label_primary)
+        .when(!enabled, |item| item.opacity(0.4))
         .child(
             icon("agent-preset-outline")
                 .size(14.0)
@@ -244,8 +244,15 @@ pub struct SeatActions {
     pub introduced: Action,
 }
 
-/// New-session chip with its menu, introduce cue and refusal Toast.
+/// The started-session seat uses the same picker, opening above the tool row.
+struct ComposerSeat {
+    width: f32,
+    notice: Option<(Action, Action)>,
+}
+
+/// Preset chip with its menu, introduce cue and refusal Toast.
 pub struct AgentPresetSeatView {
+    composer: Option<ComposerSeat>,
     state: AgentPresetSeatState,
     developer_tools: bool,
     /// Whether this seat's session is retained by the main view (or unbound).
@@ -253,11 +260,14 @@ pub struct AgentPresetSeatView {
     copy: AgentPresetCopy,
     actions: SeatActions,
     open: bool,
+    highlighted: Option<usize>,
     introducing: Option<u64>,
     toast: Option<(u64, SeatError)>,
     seq: u64,
     reduced_motion: bool,
     focus: FocusHandle,
+    /// Where the chip was last painted; its own click closes the menu.
+    chip: Rc<Cell<gpui::Bounds<gpui::Pixels>>>,
 }
 
 impl AgentPresetSeatView {
@@ -269,18 +279,43 @@ impl AgentPresetSeatView {
     ) -> Self {
         (actions.load)(window, cx);
         Self {
+            composer: None,
             state: AgentPresetSeatState::default(),
             developer_tools: true,
             main: true,
             copy,
             actions,
             open: false,
+            highlighted: None,
             introducing: None,
             toast: None,
             seq: 0,
             reduced_motion: false,
             focus: cx.focus_handle(),
+            chip: Rc::default(),
         }
+    }
+
+    /// Refresh a started-session chip without replaying a new-session introduction.
+    pub fn set_composer(
+        &mut self,
+        copy: AgentPresetCopy,
+        state: &AgentPresetSeatState,
+        developer_tools: bool,
+        width: f32,
+        notice: Option<(Action, Action)>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.developer_tools != developer_tools || self.state.options != state.options {
+            self.open = false;
+        }
+        self.copy = copy;
+        if self.state != *state {
+            self.state.clone_from(state);
+        }
+        self.developer_tools = developer_tools;
+        self.composer = Some(ComposerSeat { width, notice });
+        cx.notify();
     }
 
     /// `prefers-reduced-motion: reduce` skips the introduce run.
@@ -367,7 +402,11 @@ impl AgentPresetSeatView {
             // otherwise settles on the narrowest candidate inside a
             // max-content chip.
             if label.chars().count() <= 24 {
-                return div().flex_none().whitespace_nowrap().child(label).into_any_element();
+                return div()
+                    .flex_none()
+                    .whitespace_nowrap()
+                    .child(label)
+                    .into_any_element();
             }
             return div()
                 .min_w_0()
@@ -419,7 +458,10 @@ impl Focusable for AgentPresetSeatView {
 }
 
 impl Render for AgentPresetSeatView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(catalog) = cx.try_global::<dsh_ui_prelude::Catalog>() {
+            self.copy = AgentPresetCopy::new(catalog.locale());
+        }
         let p = cx.theme().palette;
         let mut root = div().relative().flex().flex_col();
         if let Some((_, SeatError::Refused { preset, reason })) = &self.toast {
@@ -461,24 +503,48 @@ impl Render for AgentPresetSeatView {
         let expanded = self.open && !options.is_empty();
         let disabled = self.state.busy || options.is_empty();
         let label = seat_label(&self.state, &self.copy);
+        let composer = self.composer.is_some();
+        let compact = self.composer.as_ref().is_some_and(|seat| seat.width <= 620.);
+        let ink = if composer { p.alias_label_secondary } else { p.alias_label_primary };
+        let title = if composer && self.state.error.is_none() {
+            let hint = self.copy.t("composerSeatHint");
+            let name = self.copy.t_with("composerSeatLabel", &[("name", &label)]);
+            if compact { format!("{name} — {hint}") } else { hint.to_string() }
+        } else {
+            seat_title(&self.state, &self.copy)
+        };
         let mut glyph = div().flex_none().child(
             icon("agent-preset-outline")
                 .size(style::seat::ICON)
-                .color(p.alias_label_primary),
+                .color(ink),
         );
         if let Some(run) = self.introducing {
-            let glyph_box = glyph;
+            // `seat-icon-in`: opacity 0 → 1 and scale 0.5 → 1 about the center.
+            let color = p.alias_label_primary;
+            let side = style::seat::ICON;
             glyph = div().child(
-                glyph_box.with_animation(
-                    ("seat-icon", run as usize),
-                    Animation::new(Duration::from_millis(intro::TEXT_DELAY_MS))
-                        .with_easing(|t| motion::cubic_bezier(intro::ICON_EASE, t)),
-                    |el, t| el.opacity(t),
-                ),
+                div()
+                    .flex_none()
+                    .size(px(side))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .with_animation(
+                        ("seat-icon", run as usize),
+                        Animation::new(Duration::from_millis(intro::TEXT_DELAY_MS))
+                            .with_easing(|t| motion::cubic_bezier(intro::ICON_EASE, t)),
+                        move |el, t| {
+                            el.opacity(t).child(
+                                icon("agent-preset-outline")
+                                    .size(side * (0.5 + 0.5 * t))
+                                    .color(color),
+                            )
+                        },
+                    ),
             );
         }
         let chip = div()
-            .id("agent-preset-seat")
+            .id(if composer { "agent-preset-composer-seat" } else { "agent-preset-seat" })
             .track_focus(&self.focus)
             .focus_ring(cx)
             .flex()
@@ -489,6 +555,7 @@ impl Render for AgentPresetSeatView {
             .max_w(px(style::seat::MAX_WIDTH))
             .min_h(px(style::seat::MIN_HEIGHT))
             .px(px(style::seat::PAD_X))
+            .when(composer, |s| s.min_w_0().max_w(px(220.)).pl(px(12.)).pr(px(4.)))
             .rounded(px(radius::SM))
             .text_size(px(style::seat::FONT))
             .line_height(px(style::seat::LINE))
@@ -497,12 +564,12 @@ impl Render for AgentPresetSeatView {
             .text_color(if disabled {
                 p.alias_label_dimmed
             } else {
-                p.alias_label_primary
+                ink
             })
             .when(expanded, |el| el.bg(p.alias_interactive_bg_hover))
-            .tooltip(tooltip(seat_title(&self.state, &self.copy)))
+            .tooltip(tooltip(title))
             .child(glyph)
-            .child(self.label_element(label))
+            .when(!compact, |el| el.child(self.label_element(label)))
             .child(
                 icon("chevron-down-outline")
                     .size(style::seat::CHEVRON)
@@ -513,99 +580,205 @@ impl Render for AgentPresetSeatView {
         } else {
             chip.cursor_pointer()
                 .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                .on_click(cx.listener(|this, _, _, cx| {
+                .on_click(cx.listener(|this, _, window, cx| {
+                    window.focus(&this.focus);
+                    this.highlighted = None;
                     this.open = !this.open;
                     cx.notify();
                 }))
         };
-        root = root.child(chip);
+        let painted = self.chip.clone();
+        root = root.child(
+            div().relative().child(chip).child(
+                gpui::canvas(|_, _, _| (), move |bounds, (), _, _| painted.set(bounds))
+                    .absolute()
+                    .inset_0(),
+            ),
+        );
+        if !expanded && let Some(ComposerSeat { width, notice: Some((dismiss, yield_editor)) }) = &self.composer {
+            root = root.child(gpui::deferred(composer_notice(
+                *width, self.copy, dismiss.clone(), yield_editor.clone(), cx,
+            )));
+        }
         if expanded {
             let current = self.state.current.clone();
-            let menu =
-                div()
-                    .id("agent-preset-menu")
-                    .absolute()
-                    .top(relative(1.0))
-                    .left_0()
-                    .mt(px(4.0))
-                    .p(px(4.0))
-                    .w(px(style::seat::ITEM_MAX + 45.0))
-                    .flex()
-                    .flex_col()
-                    .rounded(px(radius::MD))
-                    .bg(p.alias_bg_layer_3)
-                    .shadow(cx.theme().elevation_panel(p.alias_border_l2))
-                    .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+            let menu_width = self.composer.as_ref().map_or(style::seat::ITEM_MAX + 60., |seat| {
+                seat.width.clamp(100., style::seat::ITEM_MAX + 60.)
+            });
+            let place = style::seat::menu_place(self.chip.get(), menu_width, window.viewport_size());
+            let menu_width = if composer { menu_width } else { place.width };
+            let menu = div()
+                .id("agent-preset-menu")
+                .absolute()
+                .when(!composer, |s| {
+                    let s = if place.above {
+                        s.bottom(relative(1.0)).mb(px(menu_style::ANCHOR))
+                    } else {
+                        s.top(relative(1.0)).mt(px(menu_style::ANCHOR))
+                    };
+                    s.ml(px(place.shift)).max_h(px(place.height)).overflow_y_scroll()
+                })
+                .when(composer, |s| s.bottom(relative(1.0)).mb(px(menu_style::ANCHOR))
+                    .max_h(px(380.)).overflow_y_scroll())
+                .left_0()
+                .menu_card()
+                .w(px(menu_width))
+                .when(self.composer.as_ref().is_some_and(|seat| seat.width <= 460.), |s| s.ml(px(-94.)))
+                .backdrop_filter(px(40.0), 1.5)
+                .bg(p.alias_bg_layer_3)
+                .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+                .occlude()
+                .on_mouse_down_out(cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                    if !this.chip.get().contains(&event.position) {
                         this.open = false;
                         cx.notify();
-                    }))
-                    .children(options.into_iter().map(|option| {
-                        let text = preset_display_text(
-                            &option.id,
-                            option.name.as_deref(),
-                            option.description.as_deref(),
-                            &self.copy,
-                        );
-                        let selected = option.id == current;
-                        let id = option.id.clone();
-                        div()
-                            .id(SharedString::from(format!("preset-{}", option.id)))
-                            .flex()
-                            .items_center()
-                            .gap(px(8.0))
-                            .w_full()
-                            .px(px(8.0))
-                            .py(px(6.0))
-                            .rounded(px(radius::SM))
-                            .cursor_pointer()
-                            .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .gap(px(2.0))
-                                    .child(
-                                        div()
-                                            .text_size(px(13.0))
-                                            .line_height(px(20.0))
-                                            .text_color(p.alias_label_primary)
-                                            .child(text.name),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(px(style::seat::ITEM_DESC_FONT))
-                                            .line_height(px(style::seat::ITEM_DESC_LINE))
-                                            .text_color(p.alias_label_caption)
-                                            .whitespace_normal()
-                                            .child(text.description.unwrap_or_else(|| {
-                                                self.copy.t("noDescription").to_string()
-                                            })),
-                                    ),
-                            )
-                            .when(selected, |row| {
-                                row.child(
-                                    icon("check-outline")
-                                        .size(14.0)
-                                        .color(p.alias_label_primary),
+                    }
+                }))
+                .children(options.into_iter().enumerate().map(|(index, option)| {
+                    let text = preset_display_text(
+                        &option.id,
+                        option.name.as_deref(),
+                        option.description.as_deref(),
+                        &self.copy,
+                    );
+                    let selected = option.id == current;
+                    let id = option.id.clone();
+                    div()
+                        .id(SharedString::from(format!("preset-{}", option.id)))
+                        .menu_row()
+                        .when(self.highlighted == Some(index), |s| s.bg(p.alias_interactive_bg_hover))
+                        .w_full()
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .flex_none()
+                                .w(px(menu_width - 60.))
+                                .gap(px(2.0))
+                                .child(
+                                    div()
+                                        .text_size(px(13.0))
+                                        .line_height(px(20.0))
+                                        .text_color(p.alias_label_primary)
+                                        .child(text.name),
                                 )
-                            })
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.open = false;
-                                (this.actions.select)(&id, window, cx);
-                                cx.notify();
-                            }))
-                    }));
-            root = root.child(gpui::deferred(menu));
+                                .child(
+                                    div()
+                                        .text_size(px(style::seat::ITEM_DESC_FONT))
+                                        .line_height(px(style::seat::ITEM_DESC_LINE))
+                                        .text_color(p.alias_label_caption)
+                                        .whitespace_normal()
+                                        .child(text.description.unwrap_or_else(|| {
+                                            self.copy.t("noDescription").to_string()
+                                        })),
+                                ),
+                        )
+                        .when(selected, |row| {
+                            row.child(
+                                icon("check-outline")
+                                    .size(14.0)
+                                    .color(p.alias_label_primary),
+                            )
+                        })
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.open = false;
+                            (this.actions.select)(&id, window, cx);
+                            cx.notify();
+                        }))
+                }));
+            root = root.child(gpui::deferred(dsh_ui_prelude::surface::surface("agent-preset-menu", dsh_ui_prelude::surface::From::Pointer, menu)));
         }
-        root.on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-            if this.open && event.keystroke.key == "escape" {
-                this.open = false;
-                cx.notify();
+        root.on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+            if this.state.busy || !this.focus.is_focused(window) { return; }
+            let rows = seat_options(&this.state, this.developer_tools);
+            if rows.is_empty() { return; }
+            let current = || rows.iter().position(|row| row.id == this.state.current).unwrap_or(0);
+            match event.keystroke.key.as_str() {
+                "escape" if this.open => this.open = false,
+                "enter" | "space" if this.open => {
+                    this.open = false;
+                    if let Some(row) = rows.get(this.highlighted.unwrap_or_else(current)) {
+                        (this.actions.select)(&row.id, window, cx);
+                    }
+                }
+                "enter" | "space" => {
+                    this.highlighted = Some(current());
+                    this.open = true;
+                }
+                key @ ("down" | "up") => {
+                    let at = this.highlighted.unwrap_or_else(current);
+                    let step = if key == "down" { 1 } else { rows.len() - 1 };
+                    this.highlighted = Some(if this.open { (at + step) % rows.len() } else { at });
+                    this.open = true;
+                }
+                _ => return,
             }
+            cx.stop_propagation();
+            cx.notify();
         }))
     }
+}
+
+/// A click on the guidance yields to the editor; its close action is permanent.
+fn composer_notice(
+    width: f32,
+    copy: AgentPresetCopy,
+    dismiss: Action,
+    yield_editor: Action,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let brand = p.alias_state_business_primary;
+    let escape = dismiss.clone();
+    let edge = gpui::Rgba { a: 0.3, ..brand };
+    let arrow = gpui::canvas(|_, _, _| (), move |bounds, (), window, _| {
+        let at = |x, y| bounds.origin + gpui::point(px(x), px(y));
+        for (mut path, fill, color) in [
+            (gpui::PathBuilder::fill(), true, p.specific_input_major),
+            (gpui::PathBuilder::stroke(px(1.)), false, edge),
+        ] {
+            path.move_to(at(0., 0.5));
+            path.arc_to(gpui::point(px(4.), px(4.)), px(0.), false, true, at(2.828, 1.672));
+            path.line_to(at(6.586, 5.43));
+            path.arc_to(gpui::point(px(2.), px(2.)), px(0.), false, false, at(9.414, 5.43));
+            path.line_to(at(13.172, 1.672));
+            path.arc_to(gpui::point(px(4.), px(4.)), px(0.), false, true, at(16., 0.5));
+            if fill { path.line_to(at(16., 0.)); path.line_to(at(0., 0.)); path.close(); }
+            if let Ok(path) = path.build() { window.paint_path(path, color); }
+        }
+    }).absolute().top(relative(1.)).left(px(if width <= 460. { 111. } else { 134. }))
+        .w(px(16.)).h(px(7.));
+    div()
+        .id("composer-preset-notice")
+        .absolute().bottom(relative(1.)).mb(px(12.)).left(relative(0.5))
+        .ml(px(if width <= 460. { -119. } else { -142. }))
+        .w(px(width.clamp(1., 284.))).p(px(16.)).flex().gap(px(6.))
+        .rounded(px(radius::XL)).bg(p.specific_input_major)
+        .shadow(cx.theme().elevation_soft(edge))
+        .child(arrow)
+        .whitespace_normal().occlude()
+        .on_click(move |_, window, cx| yield_editor(window, cx))
+        .child(div().mt(px(3.)).flex_none().child(icon("agent-preset-outline").size(16.).color(brand)))
+        .child(div().min_w_0().flex_1().flex().flex_col().gap(px(6.))
+            .child(div().pr(px(16.)).text_color(p.alias_label_primary).text_size(px(14.))
+                .line_height(px(22.)).font_weight(gpui::FontWeight::MEDIUM).child(copy.t("composerNoticeTitle")))
+            .child(div().text_color(p.alias_label_secondary).text_size(px(12.)).line_height(px(18.))
+                .child(copy.t("composerNoticeBody"))))
+        .child(div().id("composer-preset-notice-close").focusable().focus_ring(cx)
+            .absolute().top(px(6.)).right(px(6.)).size(px(24.)).rounded(px(radius::SM))
+            .flex().items_center().justify_center().cursor_pointer()
+            .tooltip(tooltip(copy.t("close"))).hover(move |s| s.bg(p.alias_interactive_bg_hover))
+            .on_click(move |_, window, cx| { cx.stop_propagation(); dismiss(window, cx); })
+            .on_key_down(move |event, window, cx| {
+                if matches!(event.keystroke.key.as_str(), "escape" | "enter" | "space") {
+                    cx.stop_propagation();
+                    escape(window, cx);
+                }
+            })
+            .child(icon("close-outline").size(10.).color(p.alias_label_caption)))
+        .into_any_element()
 }
 
 /// Inject face of the settings section (`AgentPresetSectionInjected`).
@@ -649,7 +822,7 @@ impl AgentPresetSectionView {
         Self {
             state: AgentPresetSectionState::default(),
             developer_tools: true,
-            coarse_pointer: false,
+            coarse_pointer: dsh_ui_prelude::touch::is(),
             copy,
             actions,
             width: style::section::MAX_WIDTH,
@@ -787,7 +960,7 @@ impl AgentPresetSectionView {
                 .child(copy.t("brokenBadge"))
         });
         let keyboard_modality = InputModality::current(cx) == InputModality::Keyboard;
-        let broken_tip = row.broken.clone().map(|reason| {
+        let broken_tip = row.broken.clone().filter(|_| !self.coarse_pointer).map(|reason| {
             div()
                 .absolute()
                 .left_0()
@@ -1007,7 +1180,15 @@ impl AgentPresetSectionView {
                 style::settings_card_fill(&p)
             })
             .when(!row.is_default, |el| {
-                el.hover(move |s| s.bg(p.alias_interactive_bg_hover))
+                // `.card` fades `background` over 160 ms.
+                dsh_ui_prelude::hover_fade::fade_bg(
+                    el,
+                    format!("preset-card-fade-{}", row.id),
+                    style::settings_card_fill(&p).into(),
+                    p.alias_interactive_bg_hover.into(),
+                    160,
+                    window,
+                )
             })
             .child(body)
             .child(
@@ -1027,7 +1208,7 @@ impl AgentPresetSectionView {
             .into_any_element()
     }
 
-    fn viewer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn viewer(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let view = self.state.view.as_ref()?;
         let p = cx.theme().palette;
         let code_family = cx.theme().typography.code_family.clone();
@@ -1073,31 +1254,39 @@ impl AgentPresetSectionView {
                     ),
             )
             .child(
-                dsh_ui_prelude::components::scroll_area(
-                    "viewer-code",
-                    &self.viewer_scroll,
-                    Elevation::L2,
-                    div()
-                        .p(px(12.0))
-                        .font_family(code_family)
-                        .text_size(px(style::section::VIEWER_FONT))
-                        .line_height(px(style::section::VIEWER_FONT * 1.5))
-                        .text_color(p.alias_label_secondary)
-                        .whitespace_nowrap()
-                        .children(
-                            view.content
-                                .replace('\t', "  ")
-                                .lines()
-                                .map(|l| div().child(l.to_string()))
-                                .collect::<Vec<_>>(),
-                        ),
-                    cx,
-                )
-                .max_h(px(style::section::VIEWER_MAX_HEIGHT))
-                .border(dsh_ui_prelude::components::hairline())
-                .border_color(p.alias_border_l4)
-                .rounded(px(radius::LG))
-                .bg(p.alias_bg_layer_2),
+                // Lines keep their layout, as the oracle's `white-space: pre`
+                // does, and the block scrolls both ways. The column with
+                // `items_start` sizes the lines to the widest one, so the
+                // scroller knows how far it can scroll sideways.
+                div()
+                    .id("viewer-code")
+                    .max_h(px(style::section::VIEWER_MAX_HEIGHT))
+                    .overflow_scroll()
+                    .track_scroll(&self.viewer_scroll)
+                    .flex()
+                    .flex_col()
+                    .items_start()
+                    .border(dsh_ui_prelude::components::hairline())
+                    .border_color(p.alias_border_l4)
+                    .rounded(px(radius::LG))
+                    .bg(p.alias_bg_layer_2)
+                    .child(
+                        div()
+                            .flex_none()
+                            .p(px(12.0))
+                            .font_family(code_family)
+                            .text_size(px(style::section::VIEWER_FONT))
+                            .line_height(px(style::section::VIEWER_FONT * 1.5))
+                            .text_color(p.alias_label_secondary)
+                            .whitespace_nowrap()
+                            .children(
+                                view.content
+                                    .replace('\t', "  ")
+                                    .lines()
+                                    .map(|l| div().child(l.to_string()))
+                                    .collect::<Vec<_>>(),
+                            ),
+                    ),
             )
             .child(
                 div().flex().justify_end().child(
@@ -1114,22 +1303,29 @@ impl AgentPresetSectionView {
                         .on_click(cx.listener(|this, _, window, cx| this.close_viewer(window, cx))),
                 ),
             );
-        Some(modal_overlay(panel.into_any_element(), cx))
+        Some(modal_overlay(panel.into_any_element(), window, cx))
     }
 }
 
-fn modal_overlay(panel: AnyElement, cx: &App) -> AnyElement {
+/// The mask covers the window from its origin: an unpositioned `anchored`
+/// would start it where the section sits in the scrolled Settings page, and
+/// `size_full` has no definite size to fill there, so the dialog ran off the
+/// window and its body could not scroll.
+fn modal_overlay(panel: AnyElement, window: &Window, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
+    let viewport = window.viewport_size();
     gpui::deferred(
-        gpui::anchored().child(
-            div()
+        gpui::anchored().position(gpui::point(px(0.0), px(0.0))).child(
+            dsh_ui_prelude::surface::surface("agent-preset-mask", dsh_ui_prelude::surface::From::Fade, div()
                 .occlude()
-                .size_full()
+                .w(viewport.width)
+                .h(viewport.height)
+                .p(px(24.0))
                 .flex()
                 .items_center()
                 .justify_center()
                 .bg(p.alias_bg_mask_1)
-                .child(panel),
+                .child(dsh_ui_prelude::surface::surface("agent-preset-dialog", dsh_ui_prelude::surface::From::Center, panel))),
         ),
     )
     .with_priority(2)
@@ -1138,6 +1334,9 @@ fn modal_overlay(panel: AnyElement, cx: &App) -> AnyElement {
 
 impl Render for AgentPresetSectionView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(catalog) = cx.try_global::<dsh_ui_prelude::Catalog>() {
+            self.copy = AgentPresetCopy::new(catalog.locale());
+        }
         let p = cx.theme().palette;
         let has_flow = self.actions.start_creator_draft.is_some();
         let creator = creator_available(&self.state, has_flow);
@@ -1283,9 +1482,9 @@ impl Render for AgentPresetSectionView {
             .children(
                 self.guide
                     .as_ref()
-                    .map(|(_, dialog)| modal_overlay(dialog.clone().into_any_element(), cx)),
+                    .map(|(_, dialog)| modal_overlay(dialog.clone().into_any_element(), window, cx)),
             )
-            .children(self.viewer(cx))
+            .children(self.viewer(window, cx))
     }
 }
 
@@ -1430,6 +1629,9 @@ impl Focusable for PresetGuideDialog {
 
 impl Render for PresetGuideDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(catalog) = cx.try_global::<dsh_ui_prelude::Catalog>() {
+            self.copy = AgentPresetCopy::new(catalog.locale());
+        }
         let p = cx.theme().palette;
         let copy = self.copy;
         let tab = |label: SharedString,
@@ -1600,17 +1802,32 @@ impl Render for PresetGuideDialog {
                     .track_focus(&self.focus[3])
                     .flex_1()
                     .min_h_0()
+                    // A flex column, so the scroll area's `flex_1` takes this
+                    // panel's height instead of its content's.
+                    .flex()
+                    .flex_col()
+                    // The bar sits inside the panel, clear of its edge and
+                    // above its rounded bottom corners; the content padding
+                    // gives the inset back so the text keeps its place.
+                    .pr(px(GUIDE_BAR_INSET_RIGHT))
+                    .pb(px(GUIDE_BAR_INSET_BOTTOM))
                     .child(dsh_ui_prelude::components::scroll_area(
                         ("guide-scroll", index),
                         &self.scroll[index],
                         Elevation::L2,
                         div()
                             .pl(px(28.0))
-                            .pr(px(24.0))
-                            .pb(px(24.0))
+                            .pr(px(24.0 - GUIDE_BAR_INSET_RIGHT))
+                            .pb(px(24.0 - GUIDE_BAR_INSET_BOTTOM))
                             .child(panel_content),
                         cx,
                     )),
             )
     }
 }
+
+/// How far the guide panel's scroll bar stays from the panel's right edge.
+const GUIDE_BAR_INSET_RIGHT: f32 = 6.0;
+
+/// How far the guide panel's scroll bar ends above the panel's bottom edge.
+const GUIDE_BAR_INSET_BOTTOM: f32 = 16.0;

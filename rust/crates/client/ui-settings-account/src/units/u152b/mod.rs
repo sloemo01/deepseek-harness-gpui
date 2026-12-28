@@ -77,7 +77,11 @@ pub struct AccountUi {
     wide: bool,
     settings_open: bool,
     menu_open: bool,
+    /// Where the press that closed the menu landed. The launcher is outside the menu,
+    /// so the click of that same press must not open it again.
+    menu_dismissed_at: Option<gpui::Point<gpui::Pixels>>,
     settings_shortcut: Option<Vec<String>>,
+    browser_link: bool,
     pending: Option<(u64, Pending)>,
     serial: u64,
     login_failed: bool,
@@ -130,7 +134,9 @@ impl AccountUi {
             wide: true,
             settings_open: false,
             menu_open: false,
+            menu_dismissed_at: None,
             settings_shortcut: None,
+            browser_link: false,
             pending: None,
             serial: 0,
             login_failed: false,
@@ -150,6 +156,12 @@ impl AccountUi {
             previous_focus: None,
             notifications: None,
         }
+    }
+
+    /// Offer a menu row that opens the shell in a browser. The shell answers
+    /// its [`Command::OpenInBrowser`].
+    pub fn offer_browser_link(&mut self) {
+        self.browser_link = true;
     }
 
     pub fn signed_in(&self) -> bool {
@@ -202,6 +214,11 @@ impl AccountUi {
 
     pub fn open_account_settings(&self, cx: &mut Context<Self>) {
         cx.emit(Command::OpenSettings { account: true });
+    }
+
+    /// Show the sign-in dialog and start an attempt, as the account menu's Sign in does.
+    pub fn start_sign_in(&mut self, cx: &mut Context<Self>) {
+        self.request(Pending::Start, cx);
     }
 
     pub fn set_login_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
@@ -312,6 +329,22 @@ impl AccountUi {
             });
         }
         self.snapshot.profile = Some(result);
+        cx.notify();
+    }
+
+    /// Drop the shown profile picture, leaving the placeholder.
+    pub fn clear_avatar(&mut self, cx: &mut Context<Self>) {
+        self.snapshot.avatar = None;
+        cx.notify();
+    }
+
+    /// Show a profile picture the host already loaded, for hosts whose renderer
+    /// cannot fetch the profile's URL itself.
+    pub fn set_avatar_image(&mut self, image: gpui::ImageSource, cx: &mut Context<Self>) {
+        self.snapshot.avatar = Some(Avatar {
+            generation: self.next_id(),
+            image,
+        });
         cx.notify();
     }
 

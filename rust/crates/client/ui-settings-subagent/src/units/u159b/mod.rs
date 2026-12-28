@@ -4,6 +4,7 @@
 //! (`subagent-model-selection-settings` namespace) on one card with a shared
 //! save/discard footer, registering into `plugins.item` at order 10.
 
+mod default_field;
 pub mod locales;
 mod view;
 
@@ -497,12 +498,20 @@ pub struct ModelSelectionSnapshot {
     pub revision: Option<u64>,
     pub enabled: bool,
     pub allowed_models: Vec<AllowedSubagentModel>,
+    pub default_model: Option<AllowedSubagentModel>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DefaultModelChange {
+    Set(AllowedSubagentModel),
+    Unset,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModelSelectionMutation {
     pub enabled: bool,
     pub allowed_models: Vec<AllowedSubagentModel>,
+    pub default_change: Option<DefaultModelChange>,
     pub expected_revision: Option<u64>,
 }
 
@@ -516,6 +525,7 @@ pub struct SubagentModelSelectionCardState {
     pub failed: bool,
     pub enabled: bool,
     pub candidates: Vec<SubagentModelCandidate>,
+    pub default_candidates: Vec<SubagentModelCandidate>,
     pub catalog_status: CatalogStatus,
     pub catalog_partial: bool,
     pub conflicted: bool,
@@ -586,6 +596,7 @@ fn same_routes(left: &[AllowedSubagentModel], right: &[AllowedSubagentModel]) ->
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct PendingModelSave {
+    default_model: Option<AllowedSubagentModel>,
     enabled: bool,
     routes: Vec<AllowedSubagentModel>,
     accepted_generation: u64,
@@ -599,6 +610,7 @@ pub struct SubagentModelSelectionController {
     catalog_status: CatalogStatus,
     catalog_partial: bool,
     draft_enabled: Option<bool>,
+    draft_default: Option<AllowedSubagentModel>,
     draft_routes: Option<Vec<(String, AllowedSubagentModel)>>,
     draft_revision: Option<u64>,
     saving: bool,
@@ -626,6 +638,7 @@ impl SubagentModelSelectionController {
             self.settle_pending_save();
         } else if !self.saving && self.draft_routes.is_some() && rev_changed {
             if self.accepted.enabled == self.effective_enabled()
+                && self.accepted.default_model.as_ref() == self.desired_default()
                 && same_routes(&self.accepted.allowed_models, &self.desired_routes())
             {
                 self.clear_draft();
@@ -665,6 +678,41 @@ impl SubagentModelSelectionController {
         self.draft_enabled.unwrap_or(self.accepted.enabled)
     }
 
+    fn desired_default(&self) -> Option<&AllowedSubagentModel> {
+        if self.draft_routes.is_some() {
+            self.draft_default.as_ref()
+        } else {
+            self.accepted.default_model.as_ref()
+        }
+    }
+
+    fn default_candidates(&self) -> Vec<SubagentModelCandidate> {
+        let desired = self.desired_default();
+        let retained = self.accepted.default_model.iter().chain(desired).cloned().collect::<Vec<_>>();
+        let selected = desired.into_iter().map(AllowedSubagentModel::key).collect();
+        subagent_model_candidates(&self.catalog_groups, &retained, &selected)
+    }
+
+    pub fn select_default(&mut self, key: Option<&str>) {
+        if self.accepted.availability != Availability::Ready || !self.accepted.writable || self.saving {
+            return;
+        }
+        let route = if let Some(key) = key {
+            let Some(candidate) = self.default_candidates().into_iter().find(|c| c.key == key) else {
+                return;
+            };
+            if candidate.provider.is_empty() || candidate.model.is_empty() {
+                return;
+            }
+            Some(AllowedSubagentModel { provider: candidate.provider, model: candidate.model })
+        } else {
+            None
+        };
+        self.ensure_draft();
+        self.draft_default = route;
+        self.failed = false;
+    }
+
     fn desired_routes(&self) -> Vec<AllowedSubagentModel> {
         match &self.draft_routes {
             Some(routes) => routes.iter().map(|(_, route)| route.clone()).collect(),
@@ -698,6 +746,7 @@ impl SubagentModelSelectionController {
         if self.draft_routes.is_none() {
             self.draft_revision = self.accepted.revision;
             self.draft_enabled = Some(self.accepted.enabled);
+            self.draft_default = self.accepted.default_model.clone();
             self.draft_routes = Some(
                 self.accepted
                     .allowed_models
@@ -714,6 +763,7 @@ impl SubagentModelSelectionController {
         };
         self.saving = false;
         if self.accepted.enabled == pending.enabled
+            && self.accepted.default_model == pending.default_model
             && same_routes(&self.accepted.allowed_models, &pending.routes)
         {
             self.clear_draft();
@@ -725,6 +775,7 @@ impl SubagentModelSelectionController {
 
     fn clear_draft(&mut self) {
         self.draft_enabled = None;
+        self.draft_default = None;
         self.draft_routes = None;
         self.draft_revision = None;
         self.pending_save = None;
@@ -786,6 +837,7 @@ impl SubagentModelSelectionController {
         let selected: BTreeSet<String> = desired.iter().map(AllowedSubagentModel::key).collect();
         let dirty = self.draft_routes.is_some()
             && (enabled != self.accepted.enabled
+                || self.desired_default() != self.accepted.default_model.as_ref()
                 || !same_routes(&self.accepted.allowed_models, &desired));
         let invalid = enabled && selected.is_empty();
         let candidates = self.candidates();
@@ -798,6 +850,7 @@ impl SubagentModelSelectionController {
             failed: self.failed,
             enabled,
             candidates,
+            default_candidates: self.default_candidates(),
             catalog_status: self.catalog_status,
             catalog_partial: self.catalog_partial,
             conflicted: self.conflicted,
@@ -817,7 +870,12 @@ impl SubagentModelSelectionController {
         self.saving = true;
         self.failed = false;
         let allowed_models = self.desired_routes();
+        let default_model = self.desired_default().cloned();
+        let default_change = (self.accepted.default_model != default_model).then(|| {
+            default_model.clone().map_or(DefaultModelChange::Unset, DefaultModelChange::Set)
+        });
         self.pending_save = Some(PendingModelSave {
+            default_model,
             enabled: st.enabled,
             routes: allowed_models.clone(),
             accepted_generation: self.accepted_generation,
@@ -826,6 +884,7 @@ impl SubagentModelSelectionController {
         Some(ModelSelectionMutation {
             enabled: st.enabled,
             allowed_models,
+            default_change,
             expected_revision: self.draft_revision,
         })
     }
@@ -937,6 +996,7 @@ pub enum Gesture {
     ResetLimit(LimitField),
     ToggleEnabled,
     ToggleModel(String),
+    SelectDefault(Option<String>),
     RetryCatalog,
     Save,
     Discard,
@@ -1087,6 +1147,7 @@ mod tests {
             writable: true,
             revision: Some(1),
             enabled: false,
+            default_model: None,
             allowed_models: vec![AllowedSubagentModel {
                 provider: "legacy".into(),
                 model: "old-model".into(),
@@ -1117,6 +1178,7 @@ mod tests {
             writable: true,
             revision: Some(2),
             enabled: false,
+            default_model: None,
             allowed_models: vec![],
         });
         assert!(ctrl.state().conflicted);
@@ -1129,6 +1191,7 @@ mod tests {
             writable: true,
             revision: Some(7),
             enabled: true,
+            default_model: None,
             allowed_models: vec![
                 AllowedSubagentModel {
                     provider: "zeta".into(),
@@ -1192,6 +1255,62 @@ mod tests {
     }
 
     #[test]
+    fn default_route_is_independent_retained_and_unset_explicitly() {
+        let mut ctrl = model_fixture();
+        ctrl.toggle_enabled();
+        ctrl.select_default(Some("unknown\0route"));
+        assert!(!ctrl.state().default_candidates.iter().any(|row| row.selected));
+        ctrl.select_default(Some("ceta\0c"));
+        ctrl.publish_catalog(vec![], true);
+        let state = ctrl.state();
+        assert!(!state.enabled && state.dirty && !state.invalid);
+        let chosen = state.default_candidates.iter().find(|row| row.selected).unwrap();
+        assert_eq!(chosen.key, "ceta\0c");
+        assert!(!chosen.available);
+        let change = ctrl.begin_save().unwrap();
+        assert_eq!(change.expected_revision, Some(7));
+        let route = AllowedSubagentModel { provider: "ceta".into(), model: "c".into() };
+        assert_eq!(change.default_change, Some(DefaultModelChange::Set(route.clone())));
+        assert!(!change.allowed_models.contains(&route));
+        ctrl.select_default(None); // still saving
+        ctrl.finish_save(true);
+        ctrl.publish_accepted(ModelSelectionSnapshot {
+            enabled: false,
+            default_model: Some(route),
+            revision: Some(8),
+            ..ctrl.accepted.clone()
+        });
+        assert!(!ctrl.state().dirty && !ctrl.state().failed);
+        ctrl.select_default(None);
+        assert!(ctrl.state().dirty);
+        assert_eq!(ctrl.begin_save().unwrap().default_change, Some(DefaultModelChange::Unset));
+        ctrl.finish_save(true);
+        ctrl.publish_accepted(ModelSelectionSnapshot { revision: Some(9), ..ctrl.accepted.clone() });
+        assert!(ctrl.state().failed && ctrl.state().dirty);
+        ctrl.discard();
+        assert!(ctrl.state().default_candidates[0].selected);
+    }
+
+    #[test]
+    fn default_route_guards_readonly_conflicts_and_unchanged_saves() {
+        let mut ctrl = model_fixture();
+        ctrl.accepted.writable = false;
+        ctrl.select_default(Some("ceta\0c"));
+        assert!(!ctrl.state().dirty);
+        ctrl.accepted.writable = true;
+        ctrl.select_default(Some("ceta\0c"));
+        ctrl.publish_accepted(ModelSelectionSnapshot {
+            revision: Some(8),
+            default_model: Some(AllowedSubagentModel { provider: "alpha".into(), model: "a".into() }),
+            ..ctrl.accepted.clone()
+        });
+        assert!(ctrl.state().conflicted && ctrl.begin_save().is_none());
+        ctrl.discard();
+        ctrl.toggle_enabled();
+        assert_eq!(ctrl.begin_save().unwrap().default_change, None);
+    }
+
+    #[test]
     fn model_toggle_requires_enabled_and_retains_draft_only_routes() {
         let mut ctrl = model_fixture();
         ctrl.publish_accepted(ModelSelectionSnapshot {
@@ -1199,6 +1318,7 @@ mod tests {
             writable: true,
             revision: Some(7),
             enabled: false,
+            default_model: None,
             allowed_models: vec![],
         });
         ctrl.toggle_model("alpha\0a");
@@ -1233,6 +1353,7 @@ mod tests {
             writable: true,
             revision: Some(8),
             enabled: mutation.enabled,
+            default_model: None,
             allowed_models: mutation.allowed_models.clone(),
         });
         assert!(!ctrl.state().dirty);
@@ -1249,6 +1370,7 @@ mod tests {
             writable: true,
             revision: Some(8),
             enabled: true,
+            default_model: None,
             allowed_models: vec![],
         });
         assert!(ctrl.state().dirty);
@@ -1263,6 +1385,7 @@ mod tests {
             writable: true,
             revision: Some(8),
             enabled: mutation.enabled,
+            default_model: None,
             allowed_models: mutation.allowed_models,
         });
         ctrl.finish_save(true);

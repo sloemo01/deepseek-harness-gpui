@@ -1,5 +1,6 @@
 //! Canonical provider-neutral LLM vocabulary and exact JSON wire shapes.
 
+use dsh_prelude::shared::{SharedObject, SharedText};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -401,6 +402,9 @@ pub enum FinishReason {
     Stop,
     ToolCalls,
     MaxTokens,
+    /// Cut at a cap the runtime lowered to the room left in the context
+    /// window. On the wire this is `max-tokens` with that cap as `maxTokens`.
+    LoweredMaxTokens { max_tokens: u64 },
     Aborted { failure: LlmFailure },
     Error { failure: LlmFailure },
     Other(Value),
@@ -412,6 +416,7 @@ impl Serialize for FinishReason {
             Self::Stop => serde_json::json!({"kind":"stop"}),
             Self::ToolCalls => serde_json::json!({"kind":"tool-calls"}),
             Self::MaxTokens => serde_json::json!({"kind":"max-tokens"}),
+            Self::LoweredMaxTokens { max_tokens } => serde_json::json!({"kind":"max-tokens","maxTokens":max_tokens}),
             Self::Aborted { failure } => serde_json::json!({"kind":"aborted","failure":failure}),
             Self::Error { failure } => serde_json::json!({"kind":"error","failure":failure}),
             Self::Other(value) => value.clone(),
@@ -432,7 +437,10 @@ impl<'de> Deserialize<'de> for FinishReason {
         match value.get("kind").and_then(Value::as_str) {
             Some("stop") => Ok(Self::Stop),
             Some("tool-calls") => Ok(Self::ToolCalls),
-            Some("max-tokens") => Ok(Self::MaxTokens),
+            Some("max-tokens") => Ok(match value.get("maxTokens").and_then(Value::as_f64) {
+                Some(max_tokens) => Self::LoweredMaxTokens { max_tokens: max_tokens as u64 },
+                None => Self::MaxTokens,
+            }),
             Some("aborted") => Ok(Self::Aborted {
                 failure: failure()
                     .ok_or_else(|| serde::de::Error::custom("aborted finish requires failure"))?,
@@ -457,7 +465,7 @@ impl FinishReason {
         match self {
             Self::Stop => "stop",
             Self::ToolCalls => "tool-calls",
-            Self::MaxTokens => "max-tokens",
+            Self::MaxTokens | Self::LoweredMaxTokens { .. } => "max-tokens",
             Self::Aborted { .. } => "aborted",
             Self::Error { .. } => "error",
             Self::Other(value) => value
@@ -858,8 +866,8 @@ pub struct ToolSchema {
     #[serde(skip_serializing_if = "Option::is_none", rename = "deferLoading")]
     pub defer_loading: Option<bool>,
     pub name: String,
-    pub description: String,
-    pub parameters: serde_json::Map<String, Value>,
+    pub description: SharedText,
+    pub parameters: SharedObject,
 }
 
 /// Ordered tool history since the last declaration reset.
