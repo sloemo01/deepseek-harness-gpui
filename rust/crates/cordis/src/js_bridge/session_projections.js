@@ -190,9 +190,11 @@ const hostProjections = (() => {
     const queue = state.queues[target].slice();
     const removed = queue.splice(start, removedCount, ...inserted);
     const queues = { ...state.queues, [target]: queue };
-    const ids = [...queues['next-turn'], ...queues['next-step']].map(({ id }) => id);
-    const twice = ids.find((id, index) => ids.indexOf(id) !== index);
-    if (twice !== undefined) throw new Error(`message "${twice}" is already pending`);
+    const ids = new Set();
+    for (const { id } of [...queues['next-turn'], ...queues['next-step']]) {
+      if (ids.has(id)) throw new Error(`message "${id}" is already pending`);
+      ids.add(id);
+    }
     if (removed.length === 0) return { ...state, queues };
     if (outcome !== 'canceled') return { queues, claim: { ...state.claim, pending: [...state.claim.pending, ...removed] } };
     const kept = new Set(inserted.map(({ id }) => id));
