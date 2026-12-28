@@ -1,8 +1,8 @@
 //! Settings > Claude Agent: DSH together with the person's own, unmodified
 //! Claude Code. Signing in runs `claude auth login`, which opens its page in
 //! the browser and keeps the login; DSH learns only what `claude auth status`
-//! says: whether somebody is signed in, and with which account and plan. Signing
-//! out runs `claude auth logout`, which counts for the whole computer. The switch
+//! says: whether somebody is signed in, with which account and plan, and whether
+//! that account pays for API usage instead. Signing out runs `claude auth logout`, which counts for the whole computer. The switch
 //! for subagents opens the door of `subagent_door` and adds it to Claude Code with
 //! `claude mcp add`.
 
@@ -61,6 +61,8 @@ struct Known {
     /// The e-mail address with its name shortened, and the plan.
     account: Option<String>,
     plan: Option<String>,
+    /// Claude is paid as API usage, such as with an Anthropic Console account.
+    api_billed: bool,
     connected: Option<bool>,
     /// The last sign-in ended without one.
     not_signed_in: bool,
@@ -83,6 +85,16 @@ pub struct ClaudeCode {
     state: Mutex<State>,
     /// Held while Claude Code's own settings are read or changed.
     asking: tokio::sync::Mutex<()>,
+}
+
+/// The option of `claude auth login` for the account the person chose. The window
+/// names one of these and never hands over an option of its own.
+fn sign_in_option(with: &Value) -> Option<&'static str> {
+    match with.as_str()? {
+        "subscription" => Some("--claudeai"),
+        "console" => Some("--console"),
+        _ => None,
+    }
 }
 
 /// `n•••k@example.com`: enough to tell two accounts apart.
@@ -222,6 +234,15 @@ impl ClaudeCode {
             let text = status.as_ref()?[key].as_str()?;
             (!text.is_empty()).then(|| text.to_owned())
         };
+        let api_billed = match said("authMethod").as_deref() {
+            Some("api_key" | "api_key_helper") => true,
+            // A Console account, or the token of a plan in a variable; only the text tells.
+            Some("oauth_token") => self
+                .run(&["auth", "status", "--text"])
+                .await
+                .is_some_and(|text| text.lines().any(|line| line.starts_with("Profile:"))),
+            _ => false,
+        };
         let socket = self.door.entry().1.display().to_string();
         let changed = self.change(|state| {
             let account = |known: &Known| {
@@ -229,15 +250,17 @@ impl ClaudeCode {
                     installed,
                     signed_in,
                     account,
+                    api_billed,
                     ..
                 } = known;
-                (*installed, *signed_in, account.clone())
+                (*installed, *signed_in, account.clone(), *api_billed)
             };
             let before = account(&state.known);
             state.known.installed = Some(installed);
             state.known.signed_in = installed.then_some(status.is_some());
             state.known.account = said("email").and_then(|address| shortened(&address));
             state.known.plan = said("subscriptionType");
+            state.known.api_billed = api_billed;
             state.known.connected =
                 installed.then(|| entry.is_some_and(|entry| entry.contains(&socket)));
             before.0.is_some() && before != account(&state.known)
@@ -247,7 +270,7 @@ impl ClaudeCode {
         }
     }
 
-    fn sign_in(self: &Arc<Self>) {
+    fn sign_in(self: &Arc<Self>, with: &'static str) {
         let stop = CancellationToken::new();
         let running = self.change(|state| {
             state.known.not_signed_in = false;
@@ -259,7 +282,7 @@ impl ClaudeCode {
         }
         let this = self.clone();
         tokio::spawn(async move {
-            let started = Running::start(&this, &["auth", "login", "--claudeai"], Stdio::null());
+            let started = Running::start(&this, &["auth", "login", with], Stdio::null());
             if let Some(mut login) = started {
                 tokio::select! {
                     _ = login.0.wait() => {}
@@ -344,7 +367,10 @@ impl ClaudeCode {
     async fn asked(self: &Arc<Self>, request: Value) -> WebResponse {
         match request["do"].as_str().unwrap_or_default() {
             "look" => self.look().await,
-            "sign-in" => self.sign_in(),
+            "sign-in" => match sign_in_option(&request["with"]) {
+                Some(option) => self.sign_in(option),
+                None => return answer(400, &json!({ "error": "unknown-sign-in" })),
+            },
             "sign-out" => self.sign_out().await,
             "usage" => {
                 let usage = self.door.claude_usage(request["fresh"] == true).await;
@@ -378,6 +404,7 @@ impl ClaudeCode {
                 "signedIn": known.signed_in,
                 "account": known.account,
                 "plan": known.plan,
+                "apiBilled": known.api_billed,
                 "signingIn": signing_in,
                 "connected": known.connected,
                 "notSignedIn": known.not_signed_in,
@@ -398,7 +425,8 @@ mod tests {
     const STAND_IN: &str = r#"#!/bin/sh
 echo "$*" >> "$HOME/said"; env > "$HOME/environment"
 case "$1 $2" in
-"auth status") [ -f "$HOME/login" ] && echo '{"loggedIn":true,"email":"somebody@b.c","subscriptionType":"max"}' || { echo '{"loggedIn":false}'; exit 1; } ;;
+"auth status") if [ -f "$HOME/console" ]; then [ "$3" = --text ] && cat "$HOME/console" || echo '{"loggedIn":true,"authMethod":"oauth_token"}'; exit; fi
+ [ -f "$HOME/login" ] && echo '{"loggedIn":true,"authMethod":"claude.ai","email":"somebody@b.c","subscriptionType":"max"}' || { echo '{"loggedIn":false}'; exit 1; } ;;
 "auth login") echo $$ > "$HOME/pid"; while [ ! -f "$HOME/browser" ]; do sleep 0.05; done; [ "$(cat "$HOME/browser")" = yes ] && touch "$HOME/login" ;;
 "auth logout") [ -f "$HOME/key" ] || rm "$HOME/login" ;;
 "mcp get") [ -f "$HOME/entry" ] && echo "Args: $(cat "$HOME/entry")" ;;
@@ -432,7 +460,9 @@ esac
     }
 
     async fn ask(claude: &Arc<ClaudeCode>, what: &str) -> Value {
-        let answer = claude.asked(json!({ "do": what })).await;
+        let answer = claude
+            .asked(json!({ "do": what, "with": "subscription" }))
+            .await;
         serde_json::from_slice(&answer.body).unwrap()
     }
 
@@ -463,10 +493,61 @@ esac
             (&state["account"], &state["plan"]),
             (&json!("s•••y@b.c"), &json!("max"))
         );
+        assert_eq!(state["apiBilled"], false);
         // The whole address stays with the Host.
         assert!(!state.to_string().contains("somebody"));
         let environment = std::fs::read_to_string(home.path().join("environment")).unwrap();
         assert!(!environment.contains("CARGO"), "{environment}");
+    }
+
+    #[tokio::test]
+    async fn the_person_chooses_the_account_and_claude_code_gets_its_option() {
+        let (home, claude) = stand_in().await;
+        install(home.path());
+        let logins = || {
+            let said = std::fs::read_to_string(home.path().join("said")).unwrap_or_default();
+            let logins = said.lines().filter(|line| line.starts_with("auth login"));
+            logins.map(str::to_owned).collect::<Vec<_>>()
+        };
+        for unknown in [json!("--sso"), json!("sso"), Value::Null] {
+            let answer = claude
+                .asked(json!({ "do": "sign-in", "with": unknown }))
+                .await;
+            assert_eq!(answer.status, 400);
+        }
+        assert!(logins().is_empty() && claude.change(|state| state.signing_in.is_none()));
+
+        std::fs::write(home.path().join("browser"), "yes").unwrap();
+        for (with, option) in [("subscription", "--claudeai"), ("console", "--console")] {
+            let answer = claude.asked(json!({ "do": "sign-in", "with": with })).await;
+            assert_eq!(answer.status, 200);
+            until(|| claude.change(|state| state.signing_in.is_none())).await;
+            assert_eq!(logins().last(), Some(&format!("auth login {option}")));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_console_account_is_told_from_the_token_of_a_plan() {
+        let (home, claude) = stand_in().await;
+        install(home.path());
+        for (text, billed) in [
+            (
+                "Proxy: http://127.0.0.1:9\nProfile: credentials-file · user_oauth · profile default",
+                true,
+            ),
+            ("Auth token: CLAUDE_CODE_OAUTH_TOKEN", false),
+        ] {
+            std::fs::write(home.path().join("console"), text).unwrap();
+            let state = ask(&claude, "look").await;
+            assert_eq!(
+                (&state["signedIn"], &state["apiBilled"]),
+                (&json!(true), &json!(billed))
+            );
+            assert_eq!(
+                (&state["account"], &state["plan"]),
+                (&Value::Null, &Value::Null)
+            );
+        }
     }
 
     #[tokio::test]
