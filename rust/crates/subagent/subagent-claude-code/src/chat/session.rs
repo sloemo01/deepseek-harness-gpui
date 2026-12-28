@@ -331,10 +331,8 @@ impl Chat {
         {
             let typed = by_person(message);
             let content = self.0.host.content(message);
-            let given = link.give(id, false, typed, content).await;
-            if let Some(own) = given {
-                let way = Link::make_way(Arc::downgrade(&link), own, typed);
-                tokio::spawn(way);
+            if link.give(id, false, typed, content).await.is_some() {
+                link.make_way(id);
             }
         }
     }
