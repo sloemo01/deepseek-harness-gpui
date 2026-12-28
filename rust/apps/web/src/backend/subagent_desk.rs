@@ -451,11 +451,11 @@ impl SubagentDesk {
                     tokio::spawn(async move { desk.fill_all().await });
                 }
             });
-            // A higher limit has places for those that wait. The setting can be
-            // changed from a thread without a runtime.
+            // Those that wait also find places when the limit is raised, from a
+            // thread that may have no runtime, or when others have started.
             let desk = Arc::downgrade(self);
             let runtime = tokio::runtime::Handle::current();
-            service.observe_limits(move || {
+            service.observe_places(move || {
                 if let Some(desk) = desk.upgrade() {
                     runtime.spawn(async move { desk.fill_all().await });
                 }
@@ -851,7 +851,7 @@ impl SubagentDesk {
         match started {
             Ok(_) => Ok(true),
             // Another subagent of the tree took the place meanwhile.
-            Err(_) if !service.has_place(&parent) => Ok(false),
+            Err(_) if !service.may_grow(&parent) => Ok(false),
             Err(error) => Err(internal(error)),
         }
     }
