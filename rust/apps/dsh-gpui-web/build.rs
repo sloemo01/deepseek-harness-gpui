@@ -86,6 +86,16 @@ fn live_capture() {
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-lib=static=dsh_live_capture");
     println!("cargo:rustc-link-lib=objc");
+    // `@available` calls a helper that Rust's standard library also defines, but
+    // link-time optimization removes that copy because no Rust code uses it.
+    let runtime = Command::new("xcrun")
+        .args(["--sdk", "macosx", "clang", "-print-libgcc-file-name"])
+        .output()
+        .expect("run xcrun clang");
+    assert!(runtime.status.success(), "locating the clang runtime failed");
+    let runtime = std::path::PathBuf::from(String::from_utf8_lossy(&runtime.stdout).trim());
+    println!("cargo:rustc-link-search=native={}", runtime.parent().unwrap().display());
+    println!("cargo:rustc-link-lib=static:-bundle=clang_rt.osx");
     for framework in [
         "AppKit",
         "Foundation",
