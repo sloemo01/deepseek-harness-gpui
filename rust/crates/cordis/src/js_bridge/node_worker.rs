@@ -9911,6 +9911,20 @@ function makePageProjections(registrations, cellFor, viewCell, eventListeners) {
   return relay;
 }
 
+// One changed value for the listeners. A shipped value is copied when one reads
+// it: most only look at the key, and a value can be far larger than its event.
+function projectionChange(key, viewSchema, view) {
+  if (viewSchema.parse !== structuredClone) return { key, val: viewSchema.parse(view) };
+  return {
+    key,
+    get val() {
+      const value = structuredClone(view);
+      Object.defineProperty(this, 'val', { value, writable: true, enumerable: true, configurable: true });
+      return value;
+    },
+  };
+}
+
 function makeSessionProjectionsProjection() {
   // Worker-local port of packages/session/session-projection. Projection
   // closures are JavaScript values and therefore live in this realm; the drive,
@@ -9979,9 +9993,9 @@ function makeSessionProjectionsProjection() {
           if (observed) {
             views[1] = wire.view(next);
             if (!Object.is(views[0], views[1])) {
-              const value = wire.viewSchema.parse(views[1]);
-              changes.push({ key: registration.def.key, val: value });
-              for (const listener of [...listeners]) listener(session, registration.def.key, value, event.seq);
+              const change = projectionChange(registration.def.key, wire.viewSchema, views[1]);
+              changes.push(change);
+              for (const listener of [...listeners]) listener(session, change.key, change.val, event.seq);
             }
           } else {
             views[1] = undefined;
@@ -20877,6 +20891,13 @@ try {
     wire: { viewSchema: any, view: (state) => state },
   });
   serviceRegistry.sessionProjections.onChanged((session, key, value, seq) => counts.push([session.header.id, value, seq]));
+  const view = { rows: [1] };
+  const shipped = projectionChange('inbox', { parse: structuredClone }, view);
+  assert.equal(shipped.key, 'inbox');
+  assert.equal(typeof Object.getOwnPropertyDescriptor(shipped, 'val').get, 'function', 'nobody read it yet');
+  assert.deepEqual(JSON.parse(JSON.stringify(shipped)), { key: 'inbox', val: view });
+  assert.notEqual(shipped.val, view, 'a listener may change what it gets');
+  assert.equal(shipped.val, shipped.val);
   registerEventListener('session/event', (session, event) => heard[session.header.id].push(event.seq));
   for (const id of ['stored', 'crashed', 'fresh']) {
     const push = (sessionEvents) => deliverHostEvent({ name: 'session/event', agentId: id, sessionEvents });
