@@ -258,6 +258,7 @@ impl SandboxPolicyService {
 /// publishing the service.
 pub fn sandbox_mode_projection_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: SANDBOX_MODE_PROJECTION_KEY.into(),
         init: Box::new(|_, _| Value::Null),

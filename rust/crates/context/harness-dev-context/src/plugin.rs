@@ -231,6 +231,7 @@ fn legacy_prompt_of(agent: &Arc<Agent>) -> LegacyPrompt {
 /// The `harnessDevLegacyPrompt` registration, state version 2.
 fn legacy_prompt_definition() -> ProjectionDefinition {
     ProjectionDefinition {
+        decode: None,
         fold: None,
         key: LEGACY_PROMPT_KEY.to_owned(),
         init: Box::new(|_header, _seq| json!({"source": null, "web": null})),

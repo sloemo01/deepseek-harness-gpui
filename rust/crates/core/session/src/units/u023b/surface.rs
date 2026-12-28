@@ -6,7 +6,7 @@
 //! plugin-owned pure message projections, and incremental append admission.
 
 use std::collections::{BTreeMap, HashSet};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, RwLock, RwLockReadGuard};
 
 use dsh_core::events::is_known_session_event_type;
 use dsh_core::ids::{SessionLogOffset, SessionSeq};
@@ -977,10 +977,11 @@ impl SurfaceManager {
         }
     }
 
-    fn read_log(&self) -> Result<Vec<SessionEvent>, String> {
+    /// The log, locked for reading: a long one is too large to copy for every
+    /// new event. Release it before a message projection runs.
+    fn read_log(&self) -> Result<RwLockReadGuard<'_, Vec<SessionEvent>>, String> {
         self.log
             .read()
-            .map(|log| log.clone())
             .map_err(|_| "session surface log lock poisoned".to_owned())
     }
 
@@ -1002,7 +1003,7 @@ impl SurfaceManager {
             .len() as u64;
         let expected_seq =
             SessionSeq::try_from(self.base_seq.get() + len).map_err(str::to_owned)?;
-        let events = self.read_log()?;
+        let events = self.read_log()?.clone();
         let registered = self.registered_projections()?;
         let plan = plan_surface_event(
             &self.state,
@@ -1028,9 +1029,9 @@ impl SurfaceManager {
     ) -> Result<PreparedSurfaceBatch, String> {
         self.assert_projections()?;
         self.process_delta()?;
-        let events = self.read_log()?;
         let registered = self.registered_projections()?;
-        let len = events.len() as u64;
+        let log = self.read_log()?;
+        let len = log.len() as u64;
         let raw_last_processed =
             self.base_seq.get() as i128 + len as i128 + candidates.len() as i128 - 1;
         let last_processed_seq = super::types::session_seq(raw_last_processed as f64)?.get() as i64;
@@ -1050,7 +1051,7 @@ impl SurfaceManager {
                     &self.state,
                     event,
                     expected,
-                    &events,
+                    &log,
                     self.base_seq,
                     &registered,
                     Some(candidates),
@@ -1062,6 +1063,8 @@ impl SurfaceManager {
             });
         }
 
+        let events = log.clone();
+        drop(log);
         let mut state = self.state.clone();
         let mut plans = Vec::new();
         for (index, event) in candidates.iter().enumerate() {
