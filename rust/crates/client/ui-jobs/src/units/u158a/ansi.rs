@@ -667,13 +667,12 @@ pub fn parse_ansi_lines(text: &str) -> Vec<AnsiLine> {
         }
     };
     for csi in scan_csi(&sanitized) {
-        if csi.final_byte != 'm' {
-            continue;
-        }
         let run = &sanitized[at..csi.start];
         let style = resolve_style(&state);
         push_run(&mut lines, run, &style);
-        state = fold_sgr(&state, &csi.params);
+        if csi.final_byte == 'm' {
+            state = fold_sgr(&state, &csi.params);
+        }
         at = csi.end;
     }
     let style = resolve_style(&state);
@@ -697,6 +696,17 @@ mod tests {
         let lines = parse_ansi_lines("hello\nworld\n");
         assert_eq!(plain(&lines), ["hello", "world", ""]);
         assert!(lines[0].iter().all(|s| s.style.is_none()));
+    }
+
+    #[test]
+    fn cursor_visibility_controls_are_not_visible_output() {
+        assert_eq!(plain(&parse_ansi_lines("\u{1b}[?25l")), [""]);
+        let lines = parse_ansi_lines("\u{1b}[31mred\u{1b}[?25lstays red\u{1b}[0m plain\u{1b}[?25h\n");
+        assert_eq!(plain(&lines), ["redstays red plain", ""]);
+        let red = Some(AnsiColor::Token(TokenColor::ErrorPrimary));
+        assert!(lines[0].iter().filter(|span| span.text.contains("red"))
+            .all(|span| span.style.as_ref().and_then(|style| style.color) == red));
+        assert!(lines[0].last().unwrap().style.is_none());
     }
 
     #[test]
