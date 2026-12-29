@@ -1,6 +1,6 @@
 use crate::{
     AtlasKey, AtlasTextureId, AtlasTextureKind, AtlasTile, Bounds, DevicePixels, PlatformAtlas,
-    Point, Size, TileId,
+    Instant, Point, Size, TileId,
 };
 use anyhow::{Result, anyhow};
 use collections::HashMap;
@@ -20,6 +20,8 @@ const TEXTURE_LIMIT_PER_KIND: usize = 64;
 /// Fraction of evictable tiles released per eviction pass, which amortizes the
 /// sort over many allocations.
 const EVICTION_FRACTION: usize = 4;
+const COLOR_IDLE_SECS: u32 = 60;
+const COLOR_SWEEP_SECS: u32 = 5;
 
 /// Pixel upload produced by [`WebAtlas::get_or_insert_with`] and consumed by
 /// the renderer before it draws the next frame.
@@ -39,10 +41,10 @@ pub(crate) struct TextureSpec {
 }
 
 enum AtlasTexture {
-    Shared(BucketedAtlasAllocator),
+    Shared { allocator: BucketedAtlasAllocator, tiles: u32 },
     /// One picture too large to share a texture.
     Own,
-    /// The place of a picture that is gone, for the next one.
+    /// Unoccupied slot; other texture indices remain stable.
     Vacant,
 }
 
@@ -52,6 +54,7 @@ struct TileEntry {
     /// `None` for a picture with a texture of its own.
     allocation: Option<etagere::AllocId>,
     last_used_frame: u64,
+    last_drawn_second: u32,
 }
 
 #[derive(Default)]
@@ -63,12 +66,31 @@ impl KindTextures {
     fn shared(&self) -> usize {
         self.textures
             .iter()
-            .filter(|texture| matches!(texture, AtlasTexture::Shared(_)))
+            .filter(|texture| matches!(texture, AtlasTexture::Shared { .. }))
             .count()
+    }
+
+    fn active(&self) -> usize {
+        self.textures.iter().filter(|texture| !matches!(texture, AtlasTexture::Vacant)).count()
+    }
+
+    fn install(&mut self, texture: AtlasTexture) -> u32 {
+        if let Some((index, slot)) = self.textures.iter_mut().enumerate()
+            .find(|(_, slot)| matches!(slot, AtlasTexture::Vacant))
+        {
+            *slot = texture;
+            index as u32
+        } else {
+            let index = self.textures.len() as u32;
+            self.textures.push(texture);
+            index
+        }
     }
 }
 
 struct WebAtlasState {
+    started_at: Instant,
+    last_sweep: u32,
     frame: u64,
     kinds: [KindTextures; 2],
     by_key: HashMap<AtlasKey, u32>,
@@ -94,6 +116,8 @@ struct WebAtlasState {
 /// another texture; gpui re-rasterizes evicted keys on demand
 /// because the atlas is the only owner of tile bookkeeping. The previous
 /// frame is protected because gpui replays cached primitives from it.
+/// Color tiles also expire based on time, independently of pressure. Empty
+/// color textures are released without renumbering the survivors.
 pub(crate) struct WebAtlas(Mutex<WebAtlasState>);
 
 /// Snapshot of atlas occupancy for diagnostics.
@@ -108,6 +132,8 @@ pub(crate) struct AtlasStats {
 impl WebAtlas {
     pub(crate) fn new() -> Self {
         Self(Mutex::new(WebAtlasState {
+            started_at: Instant::now(),
+            last_sweep: 0,
             frame: 2,
             kinds: Default::default(),
             by_key: HashMap::default(),
@@ -125,12 +151,24 @@ impl WebAtlas {
     /// Stamps every tile referenced by the frame about to be drawn, then
     /// advances the frame counter.
     pub(crate) fn finish_frame<'a>(&self, tiles: impl Iterator<Item = &'a AtlasTile>) {
+        self.finish_frame_at(tiles, Instant::now());
+    }
+
+    pub(super) fn finish_frame_at<'a>(&self, tiles: impl Iterator<Item = &'a AtlasTile>, now: Instant) {
         let mut state = self.0.lock();
         let frame = state.frame;
+        let second = state.second_at(now);
         for tile in tiles {
             if let Some(Some(entry)) = state.tiles.get_mut(tile.tile_id.0 as usize) {
                 entry.last_used_frame = frame;
+                if tile.texture_id.kind == AtlasTextureKind::Polychrome {
+                    entry.last_drawn_second = second;
+                }
             }
+        }
+        if second.saturating_sub(state.last_sweep) >= COLOR_SWEEP_SECS {
+            state.prune_idle_color(second);
+            state.last_sweep = second;
         }
         state.frame += 1;
     }
@@ -159,8 +197,8 @@ impl WebAtlas {
         let state = self.0.lock();
         AtlasStats {
             textures: [
-                state.kinds[0].textures.len(),
-                state.kinds[1].textures.len(),
+                state.kinds[0].active(),
+                state.kinds[1].active(),
             ],
             tiles: state.by_key.len(),
             evicted_tiles: state.evicted_tiles,
@@ -176,6 +214,33 @@ fn kind_index(kind: AtlasTextureKind) -> usize {
 }
 
 impl WebAtlasState {
+    fn second_at(&self, now: Instant) -> u32 {
+        now.saturating_duration_since(self.started_at).as_secs().min(u64::from(u32::MAX)) as u32
+    }
+
+    fn prune_idle_color(&mut self, second: u32) {
+        let kind = AtlasTextureKind::Polychrome;
+        let protected_since = self.frame.saturating_sub(1);
+        if let Some(cut) = second.checked_sub(COLOR_IDLE_SECS) {
+            for slot in 0..self.tiles.len() {
+                if self.tiles[slot].as_ref().is_some_and(|entry| {
+                    entry.tile.texture_id.kind == kind
+                        && entry.last_drawn_second <= cut
+                        && entry.last_used_frame < protected_since
+                }) {
+                    self.release(slot as u32);
+                    self.evicted_tiles += 1;
+                }
+            }
+        }
+        let textures = kind_index(kind);
+        for index in 0..self.kinds[textures].textures.len() {
+            if matches!(self.kinds[textures].textures[index], AtlasTexture::Shared { tiles: 0, .. }) {
+                self.drop_texture(AtlasTextureId { index: index as u32, kind });
+            }
+        }
+    }
+
     fn try_allocate(
         &mut self,
         kind: AtlasTextureKind,
@@ -188,9 +253,10 @@ impl WebAtlasState {
             .enumerate()
             .rev()
             .find_map(|(index, texture)| match texture {
-                AtlasTexture::Shared(allocator) => allocator
-                    .allocate(request)
-                    .map(|allocation| (index as u32, allocation)),
+                AtlasTexture::Shared { allocator, tiles } => allocator.allocate(request).map(|allocation| {
+                    *tiles += 1;
+                    (index as u32, allocation)
+                }),
                 AtlasTexture::Own | AtlasTexture::Vacant => None,
             })
     }
@@ -208,29 +274,18 @@ impl WebAtlasState {
             width: DevicePixels(edge),
             height: DevicePixels(edge),
         };
-        let textures = &mut self.kinds[kind_index(kind)].textures;
-        let id = AtlasTextureId {
-            index: textures.len() as u32,
-            kind,
-        };
-        textures.push(AtlasTexture::Shared(BucketedAtlasAllocator::new(
-            etagere::size2(size.width.0, size.height.0),
-        )));
+        let index = self.kinds[kind_index(kind)].install(AtlasTexture::Shared {
+            allocator: BucketedAtlasAllocator::new(etagere::size2(size.width.0, size.height.0)),
+            tiles: 0,
+        });
+        let id = AtlasTextureId { index, kind };
         self.new_textures.push(TextureSpec { id, size, own: false });
     }
 
     /// A texture that holds nothing but a picture of `size`.
     fn own_texture(&mut self, kind: AtlasTextureKind, size: Size<DevicePixels>) -> AtlasTextureId {
-        let textures = &mut self.kinds[kind_index(kind)].textures;
-        let vacant = textures
-            .iter()
-            .position(|texture| matches!(texture, AtlasTexture::Vacant));
-        let index = vacant.unwrap_or_else(|| {
-            textures.push(AtlasTexture::Vacant);
-            textures.len() - 1
-        });
-        textures[index] = AtlasTexture::Own;
-        let id = AtlasTextureId { index: index as u32, kind };
+        let index = self.kinds[kind_index(kind)].install(AtlasTexture::Own);
+        let id = AtlasTextureId { index, kind };
         self.new_textures.push(TextureSpec { id, size, own: true });
         id
     }
@@ -261,20 +316,23 @@ impl WebAtlasState {
             return;
         };
         self.by_key.remove(&entry.key);
-        let kind = entry.tile.texture_id.kind;
         let id = entry.tile.texture_id;
-        let texture = &mut self.kinds[kind_index(kind)].textures[id.index as usize];
-        match (&mut *texture, entry.allocation) {
-            (AtlasTexture::Shared(allocator), Some(allocation)) => allocator.deallocate(allocation),
-            _ => {
-                *texture = AtlasTexture::Vacant;
-                // It may not have reached the renderer yet.
-                self.new_textures.retain(|spec| spec.id != id);
-                self.uploads.retain(|upload| upload.texture != id);
-                self.dropped_textures.push(id);
-            }
+        let texture = &mut self.kinds[kind_index(id.kind)].textures[id.index as usize];
+        if let (AtlasTexture::Shared { allocator, tiles }, Some(allocation)) = (texture, entry.allocation) {
+            allocator.deallocate(allocation);
+            *tiles -= 1;
+        } else {
+            self.drop_texture(id);
         }
         self.free.push(slot);
+    }
+
+    fn drop_texture(&mut self, id: AtlasTextureId) {
+        self.kinds[kind_index(id.kind)].textures[id.index as usize] = AtlasTexture::Vacant;
+        // Requests that have not reached the renderer belong to the old pixels.
+        self.new_textures.retain(|spec| spec.id != id);
+        self.uploads.retain(|upload| upload.texture != id);
+        self.dropped_textures.push(id);
     }
 
     fn allocate(
@@ -402,11 +460,13 @@ impl WebAtlas {
             bounds,
         };
         let frame = state.frame;
+        let last_drawn_second = if kind == AtlasTextureKind::Polychrome { state.second_at(Instant::now()) } else { 0 };
         state.tiles[slot as usize] = Some(TileEntry {
             key: key.clone(),
             tile: tile.clone(),
             allocation,
             last_used_frame: frame,
+            last_drawn_second,
         });
         state.by_key.insert(key.clone(), slot);
         state.uploads.push(PendingUpload {
@@ -435,6 +495,79 @@ mod tests {
             frame_index: 0,
         });
         atlas.get_or_insert_with(&key, &mut || Ok(Some((full(), Cow::Owned(Vec::new())))))
+    }
+
+    #[test]
+    fn idle_color_textures_are_dropped_and_the_slot_is_reused() {
+        use std::time::Duration;
+
+        let atlas = WebAtlas::new();
+        let start = Instant::now();
+        let old = draw(&atlas, 1).unwrap().unwrap();
+        let previous = draw(&atlas, 2).unwrap().unwrap();
+        let current = draw(&atlas, 3).unwrap().unwrap();
+        let glyph_key = AtlasKey::Glyph(crate::RenderGlyphParams {
+            font_id: crate::FontId(0), glyph_id: crate::GlyphId(1), font_size: crate::px(14.0),
+            subpixel_variant: Point::default(), scale_factor: 1.0, is_emoji: false,
+        });
+        let glyph = atlas.get_or_insert_with(&glyph_key, &mut || Ok(Some((full(), Cow::Borrowed(&[]))))).unwrap().unwrap();
+        let (mut dropped, mut textures, mut uploads) = (Vec::new(), Vec::new(), Vec::new());
+        atlas.finish_frame_at([&old, &previous, &current, &glyph].into_iter(), start);
+        atlas.take_pending(&mut dropped, &mut textures, &mut uploads);
+        assert_eq!(atlas.stats().textures, [1, 3]);
+        assert_eq!(textures.len(), 4);
+        textures.clear();
+        uploads.clear();
+        atlas.finish_frame_at(std::iter::once(&previous), start + Duration::from_secs(1));
+        atlas.finish_frame_at(std::iter::once(&current), start + Duration::from_secs(65));
+        let stats = atlas.stats();
+        assert_eq!(stats.textures, [1, 2]);
+        assert_eq!(stats.tiles, 3);
+        assert_eq!(stats.evicted_tiles, 1);
+        assert_eq!(atlas.get_or_insert_with(&glyph_key, &mut || panic!("glyph was evicted")).unwrap(), Some(glyph));
+        assert_eq!(atlas.get_or_insert_with(&AtlasKey::Image(crate::RenderImageParams {
+            image_id: crate::ImageId(2), frame_index: 0,
+        }), &mut || panic!("previous frame was evicted")).unwrap(), Some(previous));
+        assert_eq!(draw(&atlas, 3).unwrap(), Some(current));
+
+        let fresh = draw(&atlas, 4).unwrap().unwrap();
+        assert_eq!(fresh.texture_id, old.texture_id);
+        atlas.take_pending(&mut dropped, &mut textures, &mut uploads);
+        assert_eq!(dropped, [old.texture_id]);
+        assert_eq!(textures.len(), 1);
+        assert_eq!((textures[0].id, textures[0].size, textures[0].own), (fresh.texture_id, full(), false));
+        assert_eq!(uploads.len(), 1);
+        assert_eq!(uploads[0].texture, fresh.texture_id);
+        assert_eq!(uploads[0].bounds, fresh.bounds);
+    }
+
+    #[test]
+    fn an_idle_tile_leaves_its_live_sheet_and_the_final_release_clears_pending_pixels() {
+        use std::time::Duration;
+
+        let atlas = WebAtlas::new();
+        let start = Instant::now();
+        let key = |id| AtlasKey::Image(crate::RenderImageParams { image_id: crate::ImageId(id), frame_index: 0 });
+        let small = Size { width: DevicePixels(64), height: DevicePixels(64) };
+        let insert = |id| atlas.get_or_insert_with(&key(id), &mut || Ok(Some((small, Cow::Borrowed(&[]))))).unwrap().unwrap();
+        let old = insert(1);
+        let live = insert(2);
+        assert_eq!(old.texture_id, live.texture_id);
+        atlas.finish_frame_at([&old, &live].into_iter(), start);
+        for _ in 0..300 {
+            atlas.finish_frame_at(std::iter::once(&live), start + Duration::from_secs(40));
+        }
+        assert_eq!(atlas.stats().tiles, 2);
+        atlas.finish_frame_at(std::iter::once(&live), start + Duration::from_secs(65));
+        assert_eq!((atlas.stats().tiles, atlas.stats().textures[1]), (1, 1));
+        assert_eq!(insert(2), live);
+        atlas.remove(&key(2));
+        atlas.finish_frame_at(std::iter::empty(), start + Duration::from_secs(70));
+        let (mut dropped, mut textures, mut uploads) = (Vec::new(), Vec::new(), Vec::new());
+        atlas.take_pending(&mut dropped, &mut textures, &mut uploads);
+        assert_eq!(dropped, [old.texture_id]);
+        assert!(textures.is_empty() && uploads.is_empty());
+        assert_eq!(atlas.stats().textures[1], 0);
     }
 
     #[test]

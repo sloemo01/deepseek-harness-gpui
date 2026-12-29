@@ -147,7 +147,7 @@ The suggested first step was a canvas2d renderer. Canvas2d cannot reproduce gpui
 
 ## Memory discipline
 
-- Atlas: monochrome textures `R8`, polychrome `RGBA8`, 1024×1024 each, at most 4 per kind; LRU eviction above that. GPU-resident, not counted in wasm linear memory.
+- Atlas: monochrome textures `R8`, polychrome `RGBA8`, up to 1024×1024 per shared sheet. Both kinds retain the existing pressure eviction. On drawn frames color tiles also expire after about a minute of disuse; empty color sheets release their GPU textures and reuse the same slots. Current and previous frames remain protected. Texture bytes are GPU-resident, not counted in wasm linear memory.
 - Backdrop: each blurred surface on screen keeps one RGBA8 capture with mip levels, limited to 1024×1024 device texels, and two small blur targets. Targets that a frame did not use are deleted after it. The texture sizes are reported as `gpuBackdropTargetBytes`. The separable filter approximates browser CSS; it does not model browser backdrop roots or native window vibrancy.
 - Metal backdrops sample an intermediate frame instead of copying from the window surface. The renderer reuses identical uniform bytes; on devices with mappable primary buffers it writes changed bytes in shared memory and remaps retired buffers only after their submitted GPU reads. The intermediate frame is released after consecutive frames without backdrops.
 - Render loop: per-primitive-kind scratch instance buffers are cleared, not reallocated, each frame; GPU buffers grow geometrically and are reused. On wasm32 the scene sorts its primitive lists in place, so finishing a frame allocates nothing.

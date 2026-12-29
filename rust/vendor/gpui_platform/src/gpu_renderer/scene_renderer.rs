@@ -2409,6 +2409,60 @@ mod tests {
         }
     }
 
+    #[test]
+    fn drawing_after_an_idle_color_texture_drop_uses_the_new_pixels() {
+        use crate::{AtlasKey, ImageId, PlatformAtlas, PolychromeSprite, RenderImageParams};
+        use std::{borrow::Cow, time::Duration};
+
+        let Some((adapter, device, queue)) = metal(wgpu::Features::empty()) else {
+            eprintln!("no Metal adapter; skipped");
+            return;
+        };
+        let atlas = WebAtlas::new();
+        let start = crate::Instant::now();
+        let insert = |id, bgra: [u8; 4]| {
+            let edge = super::super::atlas::ATLAS_TEXTURE_SIZE;
+            atlas.get_or_insert_with(&AtlasKey::Image(RenderImageParams { image_id: ImageId(id), frame_index: 0 }), &mut || {
+                Ok(Some((size(DevicePixels(edge), DevicePixels(edge)), Cow::Owned(bgra.repeat((edge * edge) as usize)))))
+            }).unwrap().unwrap()
+        };
+        let sprite = |tile| {
+            let mut scene = Scene::default();
+            let bounds = Bounds { origin: point(ScaledPixels(0.), ScaledPixels(0.)),
+                size: size(ScaledPixels(WIDTH as f32), ScaledPixels(HEIGHT as f32)) };
+            scene.insert_primitive(PolychromeSprite {
+                order: 0, pad: 0, grayscale: false, opacity: 1., bounds,
+                content_mask: ContentMask { bounds }, corner_radii: Default::default(), tile,
+                glyph_edge_fade: [0.; 4],
+            });
+            scene.finish();
+            scene
+        };
+        let mut renderer = SceneRenderer::new(&device, &adapter, wgpu::TextureFormat::Rgba8Unorm);
+        let target = color_target(&device, [WIDTH, HEIGHT]);
+        let view = target.create_view(&Default::default());
+        let frame = size(DevicePixels(WIDTH as i32), DevicePixels(HEIGHT as i32));
+        let draw = |renderer: &mut SceneRenderer, scene: &Scene| {
+            renderer.draw(&device, &queue, scene, &atlas, frame, &view, None, false);
+        };
+        let old = insert(1, [0, 0, 255, 255]);
+        let slot = old.texture_id;
+        draw(&mut renderer, &sprite(old));
+        let center = ((HEIGHT / 2 * WIDTH + WIDTH / 2) * 4) as usize;
+        assert_eq!(&read_pixels(&device, &queue, &target)[center..center + 4], &[255, 0, 0, 255]);
+        assert_eq!(renderer.memory_stats(&atlas).atlas_polychrome_bytes, 4 << 20);
+        atlas.finish_frame_at(std::iter::empty(), start + Duration::from_secs(1));
+        atlas.finish_frame_at(std::iter::empty(), start + Duration::from_secs(65));
+        draw(&mut renderer, &Scene::default());
+        assert_eq!(renderer.memory_stats(&atlas).atlas_polychrome_bytes, 0);
+
+        let replacement = insert(2, [0, 255, 0, 255]);
+        assert_eq!(replacement.texture_id, slot);
+        draw(&mut renderer, &sprite(replacement));
+        assert_eq!(&read_pixels(&device, &queue, &target)[center..center + 4], &[0, 255, 0, 255]);
+        eprintln!("Metal {}: retired a 4 MiB color texture and drew new pixels in its slot", adapter.get_info().name);
+    }
+
     /// Where a coordinate outside `0..length` falls on a line mirrored at its ends.
     fn mirrored(at: i32, length: i32) -> usize {
         let at = at.rem_euclid(2 * length);
