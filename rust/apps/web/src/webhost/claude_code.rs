@@ -263,7 +263,12 @@ impl ClaudeCode {
             state.known.api_billed = api_billed;
             state.known.connected =
                 installed.then(|| entry.is_some_and(|entry| entry.contains(&socket)));
-            before.0.is_some() && before != account(&state.known)
+            if before.0.is_some() {
+                before != account(&state.known)
+            } else {
+                // Even the first status can invalidate figures saved by a prior launch.
+                !installed || status.is_none() || api_billed
+            }
         });
         if changed {
             self.door.models_changed();
@@ -373,7 +378,7 @@ impl ClaudeCode {
             },
             "sign-out" => self.sign_out().await,
             "usage" => {
-                let usage = self.door.claude_usage(request["fresh"] == true).await;
+                let usage = self.door.claude_usage(request["fresh"] == true, request["cachedOnly"] == true).await;
                 return answer(200, &json!({ "usage": usage }));
             }
             "cancel" => {

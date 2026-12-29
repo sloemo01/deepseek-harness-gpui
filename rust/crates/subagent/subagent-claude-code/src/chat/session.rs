@@ -34,6 +34,7 @@ use super::{
     link::Link,
     permission::{ASKS, FULL_ACCESS, Folders, Permission, Writes},
     process::{Conversation, Process, Start},
+    usage,
     wire::{
         self, AgentDone, AgentNotice, Ask, Block, Compaction, MessageState, Piece, Received, Retry,
         Tokens, ToolDone,
@@ -137,6 +138,15 @@ pub trait Host: Send + Sync + 'static {
 
     /// The person stopped the turn, also while Claude ran a call.
     fn stopped(&self);
+
+    /// The account that a newly started program can report on.
+    fn usage_generation(&self) -> Option<u64> { None }
+
+    /// A sample sent on its own by a program of that generation.
+    fn usage_sample(&self, _generation: u64, _limit: &wire::Limit) {}
+
+    /// After an answer, ask for a full reading only when the host needs one.
+    fn usage_after_reply(&self, _generation: u64, _ask: usage::Request) {}
 
     /// The context window of `model`, for as long as no reply told it.
     async fn context_window(&self, _model: &str) -> Option<u64> {
@@ -614,11 +624,12 @@ impl Shared {
             permission_mode: permission.mode.clone(),
             tool_server: Some(TOOL_SERVER.to_owned()),
         };
+        let usage_generation = self.host.usage_generation();
         let (process, received) = Process::start(&start).map_err(|error| {
             failure("not-started", format!("Claude Code did not start: {error}"))
         })?;
         process.send(wire::initialize(&Uuid::new_v4().to_string()));
-        let link = Link::new(process, self.host.clone());
+        let link = Link::new(process, self.host.clone(), usage_generation);
         let (reply, messages) = mpsc::unbounded_channel();
         tokio::spawn(Link::listen(Arc::downgrade(&link), received, reply));
         match (&start.conversation, start.title) {

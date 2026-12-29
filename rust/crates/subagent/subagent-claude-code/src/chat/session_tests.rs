@@ -44,6 +44,13 @@ struct Desk {
     works: Mutex<Vec<Work>>,
     retries: Mutex<Vec<String>>,
     rests_after: Mutex<Option<Duration>>,
+    usage: Mutex<Option<mpsc::UnboundedSender<UsageReport>>>,
+}
+
+#[derive(Debug, PartialEq)]
+enum UsageReport {
+    Sample(u64, wire::Limit),
+    Full(u64, Result<Option<Vec<usage::Window>>, String>),
 }
 
 impl Desk {
@@ -65,6 +72,7 @@ impl Desk {
             works: Mutex::default(),
             retries: Mutex::default(),
             rests_after: Mutex::default(),
+            usage: Mutex::default(),
         })
     }
 
@@ -213,6 +221,24 @@ impl Host for Desk {
 
     fn rests_after(&self) -> Option<Duration> {
         *self.rests_after.lock().unwrap()
+    }
+
+    fn usage_generation(&self) -> Option<u64> {
+        self.usage.lock().unwrap().as_ref().map(|_| 73)
+    }
+
+    fn usage_sample(&self, generation: u64, limit: &wire::Limit) {
+        if let Some(report) = self.usage.lock().unwrap().as_ref() {
+            let _ = report.send(UsageReport::Sample(generation, limit.clone()));
+        }
+    }
+
+    fn usage_after_reply(&self, generation: u64, ask: usage::Request) {
+        if let Some(report) = self.usage.lock().unwrap().clone() {
+            tokio::spawn(async move {
+                let _ = report.send(UsageReport::Full(generation, ask.await));
+            });
+        }
     }
 }
 
@@ -426,6 +452,37 @@ async fn claude_runs_the_calls_and_dsh_answers_its_questions() {
         ["initialize", "say two files", "allow", "allow"]
     );
     assert!(!turns.chat.works());
+}
+
+#[tokio::test]
+async fn plan_usage_comes_from_the_running_stand_in_after_its_reply() {
+    let desk = Desk::new(r#"
+take; answer
+take; id=$(wire_id)
+printf '%s\n' '{"type":"system","subtype":"init","session_id":"665853ab-4111-456a-8494-d2288d80731c","model":"opus"}'
+lifecycle "$id" started
+printf '%s\n' '{"type":"rate_limit_event","rate_limit_info":{"rateLimitType":"five_hour","utilization":0.42}}'
+knows "$id"
+printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"result":"Fixture reply"}'
+take; answer '{"rate_limits_available":true,"rate_limits":{"seven_day":{"utilization":9}}}'
+take
+"#);
+    let (sender, mut reports) = mpsc::unbounded_channel();
+    desk.usage.lock().unwrap().replace(sender);
+    let (_stop, signal) = CancelSource::new();
+    let mut turns = Turns::new(&desk);
+    assert!(desk.starts().is_empty(), "opening the chat does not start a program");
+    turns.say("message", "say hello");
+    turns.reply(&signal).await.unwrap();
+    let sample = tokio::time::timeout(Duration::from_secs(10), reports.recv()).await.unwrap();
+    assert!(matches!(sample, Some(UsageReport::Sample(73, wire::Limit { utilization: Some(0.42), .. }))));
+    let full = tokio::time::timeout(Duration::from_secs(10), reports.recv()).await.unwrap();
+    assert_eq!(full, Some(UsageReport::Full(73, Ok(Some(vec![usage::Window {
+        kind: usage::Kind::Week, model: None, used: 9.0, resets_at: None,
+    }])))));
+    assert_eq!(desk.starts().len(), 1);
+    assert_eq!(desk.sent(), ["initialize", "say say hello", "get_usage"]);
+    turns.chat.close().await;
 }
 
 /// The streamed call has no arguments: Claude Code adds the plan itself.

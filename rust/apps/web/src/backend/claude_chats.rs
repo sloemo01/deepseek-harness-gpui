@@ -49,8 +49,8 @@ use dsh_subagent_subagent_claude_code::chat::{
     once::{SMALL, once},
     permission::{ASKS, EDITS, FULL_ACCESS, Permission, REVIEWS, Writes},
     session::{Chat, Decision, Host, Place, WeakChat, Work, conversation_of},
-    usage::usage,
-    wire::{AgentNotice, Ask, Compaction, PLANNING, Retry},
+    usage::{Request as UsageRequest, usage},
+    wire::{AgentNotice, Ask, Compaction, Limit, PLANNING, Retry},
 };
 use std::{
     ffi::{OsStr, OsString},
@@ -103,7 +103,7 @@ pub struct ClaudeChats {
     backend: OnceLock<Weak<BrowserBackend>>,
     /// What Claude Code said about itself, by the folder it was asked in.
     known: AsyncMutex<AboutEntries>,
-    usage: PlanUsage,
+    usage: Arc<PlanUsage>,
     open: SyncMutex<HashMap<String, WeakChat>>,
     /// The context windows of Claude's models, also when `known` is outdated.
     windows: SyncMutex<HashMap<String, u64>>,
@@ -132,7 +132,7 @@ impl ClaudeChats {
                 home: folder("HOME").unwrap_or_default(),
                 backend: OnceLock::new(),
                 known: AsyncMutex::default(),
-                usage: PlanUsage::default(),
+                usage: Arc::default(),
                 open: SyncMutex::default(),
                 windows: SyncMutex::default(),
                 contexts: Contexts::new(state_root),
@@ -289,8 +289,11 @@ impl ClaudeChats {
         }
     }
 
-    /// How much of the plan is used; read again if `fresh`.
-    pub async fn usage(&self, fresh: bool) -> Value {
+    /// How much of the plan is used. Cache-only callers never launch Claude Code.
+    pub async fn usage(&self, fresh: bool, cached_only: bool) -> Value {
+        if cached_only {
+            return self.usage.cached().await;
+        }
         let ask = async {
             let place = self.place(self.home.clone());
             usage(place.map_err(|failure| failure.message)?).await
@@ -298,10 +301,13 @@ impl ClaudeChats {
         self.usage.read(fresh, ask).await
     }
 
-    /// Has the models and the usage asked for again, such as after a sign-in.
-    pub async fn forget_account(&self) {
+    pub fn forget_usage(&self) {
+        self.usage.forget();
+    }
+
+    /// Has the models asked for again, such as after a sign-in.
+    pub async fn forget_models(&self) {
         self.known.lock().await.clear();
-        self.usage.forget().await;
     }
 }
 
@@ -1089,6 +1095,18 @@ impl Host for Seat {
     fn rests_after(&self) -> Option<Duration> {
         let agent = self.agent.upgrade()?;
         agent.is_subagent().then_some(SUBAGENT_RESTS_AFTER)
+    }
+
+    fn usage_generation(&self) -> Option<u64> {
+        Some(self.chats.usage.generation())
+    }
+
+    fn usage_sample(&self, generation: u64, limit: &Limit) {
+        self.chats.usage.sample(generation, limit);
+    }
+
+    fn usage_after_reply(&self, generation: u64, ask: UsageRequest) {
+        self.chats.usage.after_reply(generation, ask);
     }
 
     fn place(&self) -> Result<Place, Failure> {

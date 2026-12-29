@@ -3,28 +3,115 @@
 
 use std::{
     future::Future,
+    sync::{Arc, Mutex, MutexGuard, Weak},
     time::{Duration, Instant},
 };
 
-use dsh_subagent_subagent_claude_code::chat::usage::Window;
+use dsh_subagent_subagent_claude_code::chat::{usage::{Kind, Request, Window}, wire::Limit};
 use serde_json::{Value, json};
-use tokio::sync::Mutex;
+use tokio::sync::watch;
 
-/// Settings asks each time it is opened, and Claude Code starts for the answer.
+/// A complete reading (including one that found no plan) is current this long.
 const KNOWN_FOR: Duration = Duration::from_secs(300);
 
 #[derive(Default)]
-pub struct PlanUsage(Mutex<Option<Reading>>);
+pub struct PlanUsage(Mutex<State>);
+
+#[derive(Default)]
+struct State {
+    generation: u64,
+    reading: Option<Reading>,
+    full: Option<Instant>,
+    last_live_attempt: Option<Instant>,
+    in_flight: Option<Weak<ReadingRequest>>,
+}
+
+struct ReadingRequest {
+    generation: u64,
+    done: watch::Sender<()>,
+}
 
 struct Reading {
-    asked: Instant,
     /// The same moment as seconds since 1970.
     at: i64,
     /// `None` for an account without limits.
     windows: Option<Vec<Window>>,
 }
 
+impl State {
+    fn answer(&self, failed: bool) -> Value {
+        let reading = self.reading.as_ref();
+        let mut answer = json!({
+            "at": reading.map(|reading| reading.at),
+            "windows": reading.and_then(|reading| reading.windows.as_ref()),
+            "failed": failed,
+        });
+        if self.generation != 0 && reading.is_none() {
+            // Unlike an empty cache at launch, this invalidates the window's copy.
+            answer["cleared"] = json!(true);
+        }
+        answer
+    }
+}
+
 impl PlanUsage {
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub fn generation(&self) -> u64 {
+        self.state().generation
+    }
+
+    fn claim(&self, generation: u64, fresh: bool, live: bool) -> Option<Arc<ReadingRequest>> {
+        let mut state = self.state();
+        let recent = |asked: Option<Instant>| asked.is_some_and(|at| at.elapsed() < KNOWN_FOR);
+        if generation != state.generation || state.in_flight.as_ref().and_then(Weak::upgrade).is_some()
+            || (!fresh && recent(state.full)) || (live && recent(state.last_live_attempt))
+        {
+            return None;
+        }
+        let request = Arc::new(ReadingRequest { generation, done: watch::Sender::new(()) });
+        state.in_flight = Some(Arc::downgrade(&request));
+        if live {
+            state.last_live_attempt = Some(Instant::now());
+        }
+        Some(request)
+    }
+
+    fn finish(&self, request: &Arc<ReadingRequest>, answer: Result<Option<Vec<Window>>, String>, quiet: bool) -> Value {
+        let mut state = self.state();
+        if state.generation != request.generation {
+            return state.answer(false);
+        }
+        state.in_flight = None;
+        let failed = match answer {
+            Ok(windows) => {
+                state.full = Some(Instant::now());
+                state.reading = Some(Reading { at: chrono::Utc::now().timestamp(), windows });
+                false
+            }
+            Err(error) => {
+                if !quiet {
+                    tracing::warn!("the usage of the Claude plan is not known: {error}");
+                }
+                true
+            }
+        };
+        request.done.send_replace(());
+        state.answer(failed)
+    }
+
+    /// The current reading. If one already started, it may finish first; this
+    /// never starts a program or asks a running one.
+    pub async fn cached(&self) -> Value {
+        let waiting = self.state().in_flight.as_ref().and_then(Weak::upgrade).map(|request| request.done.subscribe());
+        if let Some(mut waiting) = waiting {
+            let _ = waiting.changed().await;
+        }
+        self.state().answer(false)
+    }
+
     /// The last reading, or a new one from `ask` when it is old or `fresh` is
     /// wanted. A reading that fails leaves the last one, and says so.
     pub async fn read(
@@ -32,45 +119,61 @@ impl PlanUsage {
         fresh: bool,
         ask: impl Future<Output = Result<Option<Vec<Window>>, String>>,
     ) -> Value {
-        // Held while Claude Code answers, so that a second window waits for it.
-        let mut last = self.0.lock().await;
-        let known = last
-            .as_ref()
-            .is_some_and(|reading| !fresh && reading.asked.elapsed() < KNOWN_FOR);
-        let mut failed = false;
-        if !known {
-            match ask.await {
-                Ok(windows) => {
-                    *last = Some(Reading {
-                        asked: Instant::now(),
-                        at: chrono::Utc::now().timestamp(),
-                        windows,
-                    });
-                }
-                Err(error) => {
-                    tracing::warn!("the usage of the Claude plan is not known: {error}");
-                    failed = true;
-                }
-            }
+        let Some(request) = self.claim(self.generation(), fresh, false) else { return self.cached().await };
+        self.finish(&request, ask.await, false)
+    }
+
+    /// Ask the reporting program only after a reply, and only for its account.
+    pub fn after_reply(self: &Arc<Self>, generation: u64, ask: Request) {
+        let Some(request) = self.claim(generation, false, true) else { return };
+        let usage = self.clone();
+        tokio::spawn(async move {
+            usage.finish(&request, ask.await, true);
+        });
+    }
+
+    /// A report for one global window, not a replacement for the full reading.
+    pub fn sample(&self, generation: u64, limit: &Limit) {
+        let kind = match limit.window.as_deref() {
+            Some("five_hour") => Kind::Session,
+            Some("seven_day") => Kind::Week,
+            _ => return,
+        };
+        let Some(fraction) = limit.utilization else { return };
+        let now = chrono::Utc::now();
+        let reset = limit.resets_at.and_then(|at| chrono::DateTime::from_timestamp(at, 0))
+            .map(|at| at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true));
+        let mut state = self.state();
+        if state.generation != generation {
+            return;
         }
-        let last = last.as_ref();
-        json!({
-            "at": last.map(|reading| reading.at),
-            "windows": last.and_then(|reading| reading.windows.as_ref()),
-            "failed": failed,
-        })
+        let reading = state.reading.get_or_insert(Reading { at: now.timestamp(), windows: None });
+        let windows = reading.windows.get_or_insert_with(Vec::new);
+        reading.at = now.timestamp();
+        if let Some(window) = windows.iter_mut().find(|window| window.kind == kind && window.model.is_none()) {
+            window.used = fraction * 100.0;
+            let old_reset = window.resets_at.take().filter(|at| {
+                chrono::DateTime::parse_from_rfc3339(at).is_ok_and(|at| at.timestamp() > now.timestamp())
+            });
+            window.resets_at = reset.or(old_reset);
+        } else {
+            windows.push(Window { kind, model: None, used: fraction * 100.0, resets_at: reset });
+        }
     }
 
     /// Another account may be signed in.
-    pub async fn forget(&self) {
-        *self.0.lock().await = None;
+    pub fn forget(&self) {
+        let mut state = self.state();
+        if let Some(reading) = state.in_flight.take().and_then(|request| request.upgrade()) {
+            reading.done.send_replace(());
+        }
+        *state = State { generation: state.generation + 1, ..State::default() };
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dsh_subagent_subagent_claude_code::chat::usage::Kind;
 
     async fn told(used: f64) -> Result<Option<Vec<Window>>, String> {
         Ok(Some(vec![Window {
@@ -96,7 +199,7 @@ mod tests {
         assert_eq!(usage.read(false, unasked()).await, first);
         let second = usage.read(true, told(20.)).await;
         assert_eq!(second["windows"][0]["used"], 20.);
-        usage.forget().await;
+        usage.forget();
         let other = usage.read(false, told(30.)).await;
         assert_eq!(other["windows"][0]["used"], 30.);
     }
@@ -124,5 +227,53 @@ mod tests {
             (&Value::Null, &json!(false))
         );
         assert!(answer["at"].is_i64());
+    }
+
+    fn limit(window: &str, utilization: Option<f64>) -> Limit {
+        Limit { reached: false, window: Some(window.into()), resets_at: None, utilization }
+    }
+
+    #[tokio::test]
+    async fn samples_replace_only_the_reported_window_and_never_start_a_reading() {
+        let usage = PlanUsage::default();
+        let generation = usage.generation();
+        assert_eq!(usage.cached().await["at"], Value::Null);
+        let mut five_hours = limit("five_hour", Some(0.42));
+        let reset = chrono::Utc::now().timestamp() + 600;
+        five_hours.resets_at = Some(reset);
+        usage.sample(generation, &five_hours);
+        let first = usage.cached().await;
+        assert_eq!(first["windows"][0]["used"], 42.0);
+        assert_eq!(chrono::DateTime::parse_from_rfc3339(first["windows"][0]["resetsAt"].as_str().unwrap()).unwrap().timestamp(), reset);
+        usage.sample(generation, &limit("five_hour", None));
+        usage.sample(generation, &limit("seven_day_opus", Some(0.9)));
+        assert_eq!(usage.cached().await, first);
+        usage.sample(generation, &limit("seven_day", Some(0.09)));
+        let week = usage.cached().await;
+        assert_eq!(week["windows"][0], first["windows"][0]);
+        assert_eq!(week["windows"][1]["used"], 9.0);
+    }
+
+    #[tokio::test]
+    async fn a_live_read_is_shared_and_late_account_reports_are_ignored() {
+        let usage = Arc::new(PlanUsage::default());
+        let old = usage.generation();
+        let (started, running) = tokio::sync::oneshot::channel();
+        let (finish, report) = tokio::sync::oneshot::channel();
+        usage.after_reply(old, Box::pin(async move {
+            started.send(()).unwrap();
+            report.await.unwrap()
+        }));
+        running.await.unwrap();
+        usage.after_reply(old, Box::pin(unasked()));
+        usage.forget();
+        usage.sample(old, &limit("five_hour", Some(0.42)));
+        assert_eq!(usage.cached().await["cleared"], true);
+        finish.send(told(42.0).await).unwrap();
+        // The next generation can start and finish independently of the old one.
+        usage.after_reply(usage.generation(), Box::pin(told(8.0)));
+        assert_eq!(usage.cached().await["windows"][0]["used"], 8.0);
+        usage.after_reply(usage.generation(), Box::pin(unasked()));
+        assert_eq!(usage.cached().await["windows"][0]["used"], 8.0);
     }
 }

@@ -376,6 +376,7 @@ fn a_reached_limit_says_when_it_resets() {
             reached: true,
             window: Some(window.to_owned()),
             resets_at: Some(now + seconds),
+            utilization: None,
         };
         limit.to_string()
     };
@@ -413,6 +414,7 @@ fn a_usage_limit_counts_as_reached_only_when_requests_are_refused() {
         reached: true,
         window: Some("five_hour".into()),
         resets_at: Some(1_798_320_000),
+        utilization: None,
     };
     assert_eq!(line(refused), Received::Limit(limit));
     for info in [
@@ -424,6 +426,17 @@ fn a_usage_limit_counts_as_reached_only_when_requests_are_refused() {
             Received::Limit(Limit { reached: false, .. })
         ));
     }
+}
+
+#[test]
+fn a_rate_limit_event_keeps_its_reported_utilization() {
+    let sample = read(&json!({
+        "type": "rate_limit_event",
+        "rate_limit_info": {"status": "allowed", "rateLimitType": "five_hour", "utilization": 0.42},
+    }));
+    assert_eq!(sample, Received::Limit(Limit {
+        reached: false, window: Some("five_hour".into()), resets_at: None, utilization: Some(0.42),
+    }));
 }
 
 #[test]

@@ -33,6 +33,7 @@ const STOP_WAIT: Duration = Duration::from_secs(10);
 pub(super) struct Link {
     pub process: Process,
     host: Arc<dyn Host>,
+    usage_generation: Option<u64>,
     state: Mutex<State>,
     /// The person wrote something while only other messages waited.
     hurry: Arc<Notify>,
@@ -84,6 +85,17 @@ struct Task {
     ended: Option<oneshot::Sender<AgentDone>>,
     /// Who hears what an agent says and does.
     lines: Option<mpsc::UnboundedSender<AgentLine>>,
+}
+
+struct PendingAnswer<'a> {
+    link: &'a Link,
+    request: &'a str,
+}
+
+impl Drop for PendingAnswer<'_> {
+    fn drop(&mut self) {
+        self.link.state().answers.remove(self.request);
+    }
 }
 
 /// A call of one of Claude's own agents.
@@ -145,10 +157,11 @@ pub(super) struct Call {
 }
 
 impl Link {
-    pub fn new(process: Process, host: Arc<dyn Host>) -> Arc<Self> {
+    pub fn new(process: Process, host: Arc<dyn Host>, usage_generation: Option<u64>) -> Arc<Self> {
         Arc::new(Self {
             process,
             host,
+            usage_generation,
             state: Mutex::default(),
             hurry: Arc::default(),
         })
@@ -295,7 +308,11 @@ impl Link {
                 None
             }
             Received::Limit(limit) => {
-                state.limit = limit.reached.then_some(limit);
+                state.limit = limit.reached.then(|| limit.clone());
+                drop(state);
+                if let Some(generation) = self.usage_generation {
+                    self.host.usage_sample(generation, &limit);
+                }
                 None
             }
             Received::Started { ref session, .. } => {
@@ -347,6 +364,18 @@ impl Link {
                         versions.retain(Given::busy);
                         versions.push(current);
                     }
+                }
+                if let Some(generation) = self.usage_generation.filter(|_| !ended.is_error && !state.stopping) {
+                    drop(state);
+                    let link = Arc::downgrade(self);
+                    self.host.usage_after_reply(generation, Box::pin(async move {
+                        use super::usage;
+                        let link = link.upgrade().filter(|link| link.open())
+                            .ok_or_else(|| "Claude Code has ended.".to_owned())?;
+                        let answer = tokio::time::timeout(usage::LIVE_ANSWER, link.change(wire::usage))
+                            .await.map_err(|_| "Claude Code did not answer.".to_owned())??;
+                        usage::from_answer(&answer)
+                    }));
                 }
                 Some(message)
             }
@@ -590,6 +619,7 @@ impl Link {
             }
             state.answers.insert(request.clone(), sender);
         }
+        let _pending = PendingAnswer { link: self, request: &request };
         self.process.send(make(&request));
         let answer = answer.await;
         answer.unwrap_or_else(|_| Err("Claude Code ended before it answered.".to_owned()))

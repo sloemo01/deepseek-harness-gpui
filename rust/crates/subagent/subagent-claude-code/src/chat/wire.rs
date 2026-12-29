@@ -221,7 +221,7 @@ pub struct ToolDone {
     pub is_error: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Limit {
     /// Requests are refused until `resets_at`.
     pub reached: bool,
@@ -229,6 +229,8 @@ pub struct Limit {
     pub window: Option<String>,
     /// Seconds since 1970.
     pub resets_at: Option<i64>,
+    /// Used share of the window, between zero and one, when reported.
+    pub utilization: Option<f64>,
 }
 
 impl std::fmt::Display for Limit {
@@ -510,6 +512,7 @@ fn limit(info: &Value) -> Received {
         reached: info["status"] == "rejected" && info["isUsingOverage"] != true,
         window: info["rateLimitType"].as_str().map(str::to_owned),
         resets_at: info["resetsAt"].as_i64(),
+        utilization: info["utilization"].as_f64().filter(|share| (0.0..=1.0).contains(share)),
     })
 }
 

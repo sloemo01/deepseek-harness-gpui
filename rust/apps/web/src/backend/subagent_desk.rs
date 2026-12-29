@@ -398,22 +398,26 @@ impl SubagentDesk {
 
     /// How much of its plan the account of Claude Code has used, or `None` when
     /// this DSH runs no Claude chats.
-    pub async fn claude_usage(&self, fresh: bool) -> Option<Value> {
+    pub async fn claude_usage(&self, fresh: bool, cached_only: bool) -> Option<Value> {
         #[cfg(unix)]
         if let Some(chats) = &self.backend().ok()?.claude_chats {
-            return Some(chats.usage(fresh).await);
+            return Some(chats.usage(fresh, cached_only).await);
         }
-        let _ = fresh;
+        let _ = (fresh, cached_only);
         None
     }
 
     /// Has the model menus ask Claude Code for its models again.
     pub fn models_changed(&self) {
         let Ok(backend) = self.backend() else { return };
+        #[cfg(unix)]
+        if let Some(chats) = &backend.claude_chats {
+            chats.forget_usage();
+        }
         tokio::spawn(async move {
             #[cfg(unix)]
             if let Some(chats) = &backend.claude_chats {
-                chats.forget_account().await;
+                chats.forget_models().await;
             }
             let bus = backend
                 .host_event_bus
@@ -421,7 +425,7 @@ impl SubagentDesk {
                 .ok()
                 .and_then(|bus| bus.clone());
             if let Some(bus) = bus
-                && let Err(error) = bus.emit("llm/models-updated", Vec::new())
+                && let Err(error) = bus.emit("llm/models-updated", vec![json!("claude-code")])
             {
                 tracing::debug!(error = %error.message, "could not announce the models of Claude");
             }

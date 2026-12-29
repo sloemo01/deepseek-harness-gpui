@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use dsh_prelude::serde::Serialize;
+use dsh_prelude::{futures::future::BoxFuture, serde::Serialize};
 use dsh_prelude::serde_json::Value;
 
 use super::{
@@ -15,6 +15,11 @@ use super::{
 
 /// Claude Code asks Anthropic for the figures.
 const ANSWER: Duration = Duration::from_secs(30);
+pub(super) const LIVE_ANSWER: Duration = Duration::from_secs(5);
+
+/// A question to the program already answering the chat. Nothing is sent
+/// unless the host needs a new reading and polls the request.
+pub type Request = BoxFuture<'static, Result<Option<Vec<Window>>, String>>;
 
 /// A stretch of time, or an amount of money, that the account can use up.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -50,11 +55,15 @@ pub async fn usage(place: Place) -> Result<Option<Vec<Window>>, String> {
     let answer = tokio::time::timeout(ANSWER, answer).await;
     process.finish().await;
     let answer = answer.unwrap_or_else(|_| Err("Claude Code did not answer.".to_owned()))?;
-    if answer["rate_limits_available"] != true {
+    from_answer(&answer)
+}
+
+pub(super) fn from_answer(answer: &Value) -> Result<Option<Vec<Window>>, String> {
+    if answer["rate_limits_available"] == false {
         return Ok(None);
     }
     let limits = &answer["rate_limits"];
-    if !limits.is_object() {
+    if answer["rate_limits_available"] != true || !limits.is_object() {
         return Err("Claude Code could not read the usage.".to_owned());
     }
     Ok(Some(read(limits)))
