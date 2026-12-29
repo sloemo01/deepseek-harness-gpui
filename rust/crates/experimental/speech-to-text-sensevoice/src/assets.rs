@@ -196,6 +196,17 @@ fn qwen3_marker_matches(root: &Path) -> bool {
     fs::read_to_string(root.join(QWEN3_COMPLETE_MARKER)).is_ok_and(|text| text.trim() == QWEN3_ARCHIVE_SHA256)
 }
 
+async fn qwen3_files_match(root: &Path, tokenizer: &Path) -> Result<bool, AssetError> {
+    let models = QWEN3_ONNX_FILES.map(|(name, digest)| (root.join(name), digest));
+    let tokens = QWEN3_TOKENIZER_FILES.map(|(name, digest)| (tokenizer.join(name), digest));
+    for (path, digest) in models.into_iter().chain(tokens) {
+        if let Some(digest) = digest && !file_matches(&path, digest).await? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// Make the native library, model, tokens, and VAD available under the configured
 /// data root, downloading any missing or mismatched managed file.
 ///
@@ -257,7 +268,9 @@ pub async fn ensure_files(
         ModelFiles::Qwen3Asr { tokenizer, .. } => {
             let root = model_root(config);
             let present = qwen3_paths(&model).iter().all(|path| path.is_file());
-            if config.model_directory.is_none() && !(present && qwen3_marker_matches(&root)) {
+            if config.model_directory.is_none()
+                && !(present && qwen3_marker_matches(&root) && qwen3_files_match(&root, tokenizer).await?)
+            {
                 // A partial or older extraction is replaced as a whole.
                 let _ = fs::remove_file(root.join(QWEN3_COMPLETE_MARKER));
                 let archive = data_root.join("downloads").join("qwen3-asr-model.tar.bz2");
@@ -459,5 +472,54 @@ impl Write for HashingFile<'_> {
     }
     fn flush(&mut self) -> io::Result<()> {
         self.file.flush()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Fixture(PathBuf);
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_managed_qwen_marker_does_not_hide_damaged_model_files() {
+        let Some(native) = native_release() else { return };
+        let temp = std::env::temp_dir().canonicalize().unwrap();
+        let unique = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let path = temp.join(format!("dsh-qwen-cache-{}-{unique}", std::process::id()));
+        fs::create_dir(&path).unwrap();
+        let fixture = Fixture(path);
+        let mut config = SenseVoiceConfig::new(fixture.0.to_str().unwrap());
+        config.model_archive_url = "invalid fixture URL".into();
+        let native_dir = fixture.0.join(NATIVE_DIR);
+        fs::create_dir_all(&native_dir).unwrap();
+        for library in [native.onnxruntime, native.sherpa_c_api] {
+            fs::write(native_dir.join(library), b"fixture").unwrap();
+        }
+        let vad = fixture.0.join("vad.onnx");
+        fs::write(&vad, b"fixture").unwrap();
+        config.vad_model_path = Some(vad.to_str().unwrap().into());
+        for path in qwen3_paths(&model_files(&config)) {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, b"damaged fixture").unwrap();
+        }
+        let root = model_root(&config);
+        let marker = root.join(QWEN3_COMPLETE_MARKER);
+        fs::write(&marker, QWEN3_ARCHIVE_SHA256).unwrap();
+        assert!(installed(&config), "the startup presence check stays cheap");
+
+        let attempt = ensure_files(&config, &|_| {}).await;
+        assert!(matches!(attempt, Err(AssetError::Network { resource, .. }) if resource == "Qwen3-ASR model"),
+            "preparation must attempt repair instead of returning the damaged files");
+        assert!(!marker.exists(), "an unsuccessful repair must not leave a completion marker");
+
+        config.model_directory = Some(root.to_str().unwrap().into());
+        assert!(ensure_files(&config, &|_| {}).await.is_ok(), "configured directories are not repaired");
     }
 }
