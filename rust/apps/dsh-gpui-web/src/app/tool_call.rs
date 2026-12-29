@@ -13,6 +13,7 @@ use std::sync::Arc;
 use dsh_client_ui_primitives::units::u129b::AnsiLine;
 use dsh_client_ui_primitives::units::u130a::diff_block;
 use dsh_experimental_timeline::units::u053b::records::TaskReceipt;
+use dsh_client_ui_tool::units::u127a::assembly::assemble_tool_row_header;
 use dsh_client_ui_tool::units::u127a::{
     AskQuestionCardModel, ImageCardModel, LocalizedTerminalCardModel, PlanItemLike, ReadCardModel,
     RunningPhase, RunningToolCall, SearchCardModel, TodoBaseline, TodoItem, ToolArgs,
@@ -40,6 +41,8 @@ pub(super) fn set_home(home: Option<String>) {
     HOME.with_borrow_mut(|current| *current = home);
 }
 
+type CachedView = RefCell<Option<(String, Option<String>, Option<&'static str>, Rc<View>)>>;
+
 struct Record {
     /// Another one for every change of a call.
     version: u64,
@@ -53,7 +56,8 @@ struct Record {
     cwd: Option<String>,
     /// List the preceding `todo_write` left, for this one's comparison.
     previous_todos: Option<Vec<TodoItem>>,
-    view: RefCell<Option<(String, Option<String>, Option<&'static str>, Rc<View>)>>,
+    head: CachedView,
+    view: CachedView,
 }
 
 impl Record {
@@ -120,6 +124,7 @@ impl ToolCall {
             protected_result,
             cwd,
             previous_todos,
+            head: RefCell::default(),
             view: RefCell::default(),
         }))
     }
@@ -380,12 +385,36 @@ impl ToolCall {
         self.0.full_block()
     }
 
+    #[cfg(test)]
+    pub(super) fn retained_card_lines(&self) -> usize {
+        [&self.0.head, &self.0.view].into_iter().map(|cache| {
+            cache.borrow().as_ref().map_or(0, |(_, _, _, view)| match &view.body {
+                Some(Body::Read(model)) => model.lines.len(),
+                Some(Body::Terminal { lines, .. }) => lines.get().map_or(0, Vec::len),
+                Some(Body::Diff { rows, .. }) => rows.len(),
+                _ => 0,
+            })
+        }).sum()
+    }
+
     /// The row this call draws in the current language.
     pub(super) fn view(&self, cx: &App) -> Rc<View> {
+        self.cached_view(cx, true, &self.0.view)
+    }
+
+    pub(super) fn head(&self, cx: &App) -> Rc<View> {
+        self.cached_view(cx, false, &self.0.head)
+    }
+
+    pub(super) fn release_body(&self) {
+        self.0.view.borrow_mut().take();
+    }
+
+    fn cached_view(&self, cx: &App, with_body: bool, cache: &CachedView) -> Rc<View> {
         let locale = cx.global::<Catalog>().locale().code();
         let home = HOME.with_borrow(Clone::clone);
         let platform = (self.name() == "cua").then(|| computer_use::platform(cx)).flatten();
-        if let Some((cached, cached_home, cached_platform, view)) = self.0.view.borrow().as_ref()
+        if let Some((cached, cached_home, cached_platform, view)) = cache.borrow().as_ref()
             && *cached_platform == platform
             && cached == locale
             && *cached_home == home
@@ -399,13 +428,13 @@ impl ToolCall {
                 .collect();
             cx.t_with("conversation", key, &args).to_string()
         };
-        let mut view = View::derive(&self.0, home.as_deref(), locale, &t, platform);
+        let mut view = View::derive_mode(&self.0, home.as_deref(), locale, &t, platform, with_body);
         if matches!(self.0.name.as_str(), "skill" | "use_skill") {
             view.title = cx.t("skill", "row.title");
             view.glyph = "skill-outline";
         }
         let view = Rc::new(view);
-        *self.0.view.borrow_mut() = Some((locale.to_owned(), home, platform, view.clone()));
+        *cache.borrow_mut() = Some((locale.to_owned(), home, platform, view.clone()));
         view
     }
 }
@@ -508,6 +537,7 @@ pub(super) enum Body {
 
 impl Body {
     /// The pictures an opened row shows.
+    #[cfg(test)]
     pub(super) fn pictures(&self) -> &[Attached] {
         match self {
             Self::Image { pictures, .. }
@@ -534,6 +564,8 @@ pub(super) struct View {
     pub(super) link: Link,
     /// Added and removed lines.
     pub(super) totals: Option<(usize, usize)>,
+    pub(super) expandable: bool,
+    pub(super) pictured: bool,
     pub(super) body: Option<Body>,
 }
 
@@ -714,7 +746,9 @@ fn action_output(result: &ToolResultNode, locale: &str) -> String {
 impl View {
     /// Both protocols must pass the same gate before deriving *any* displayed
     /// arguments, summaries, generic details, inspection links or image sources.
-    fn computer(record: &Record, block: &ToolCallBlock, locale: &str, platform: Option<&str>, denied: bool) -> Self {
+    fn computer(
+        record: &Record, block: &ToolCallBlock, locale: &str, platform: Option<&str>, denied: bool, with_body: bool,
+    ) -> Self {
         use computer_use::copy::text;
         let name = record.name.as_str();
         let (state, raw) = match block {
@@ -757,7 +791,8 @@ impl View {
             };
             return Self {
                 title: title.into(), strong_title: false, glyph, state, summary: summary.into(),
-                open_summary: None, suffix: None, exit: None, link: Link::None, totals: None, body: None,
+                open_summary: None, suffix: None, exit: None, link: Link::None, totals: None,
+                expandable: false, pictured: false, body: None,
             };
         }
         let result = block.result();
@@ -769,24 +804,25 @@ impl View {
                 _ => computer_use::summary(name, args.as_ref().and_then(Value::as_object),
                     result.and_then(|result| result.meta.as_ref()), Some(locale)),
             };
-            let body = result.and_then(|result| {
-                let pictures = if state == ToolRowState::Ok {
-                    let images: Vec<_> = result.content.iter().filter(|item| item.kind == "image")
-                        .map(ToolContentBlock::to_value).collect();
-                    from_result(&images)
-                } else { Rc::from([]) };
-                let text: Vec<_> = result.content.iter().filter_map(|item| item.text.as_deref()).collect();
-                let output = (!text.is_empty()).then(|| text.join("\n").into());
-                (output.is_some() || !pictures.is_empty()).then_some(Body::Computer { pictures, output })
+            let pictures = if state == ToolRowState::Ok { result_pictures(result) } else { Rc::from([]) };
+            let pictured = !pictures.is_empty();
+            let has_text = result.is_some_and(|r| r.content.iter().any(|item| item.text.is_some()));
+            let expandable = pictured || has_text;
+            let body = (expandable && with_body).then(|| {
+                let output = has_text.then(|| result.into_iter().flat_map(|r| &r.content)
+                    .filter_map(|item| item.text.as_deref()).collect::<Vec<_>>().join("\n").into());
+                Body::Computer { pictures, output }
             });
             return Self {
                 title: title.into(), strong_title: false, glyph: computer_use::glyph(name), state,
                 summary: summary.into(), open_summary: None, suffix: None, exit: None, link: Link::None,
-                totals: None, body,
+                totals: None, expandable, pictured, body,
             };
         }
         let (title, detail, glyph, screenshot) = computer_use::action(block.args(), locale, platform);
-        let output = result.map(|r| action_output(r, locale)).unwrap_or_default();
+        let output = if with_body || state == ToolRowState::Error {
+            result.map(|r| action_output(r, locale)).unwrap_or_default()
+        } else { String::new() };
         let summary = match state {
             ToolRowState::Preparing => String::new(),
             ToolRowState::Stopped => text(locale, "row.stopped", &[]),
@@ -796,33 +832,39 @@ impl View {
             },
             _ => detail,
         };
-        let raw = raw.map(|raw| SharedString::from(raw.to_owned()));
-        let body = (state != ToolRowState::Preparing && (raw.is_some() || !output.is_empty())).then(|| {
-            let pictures = if screenshot && state == ToolRowState::Ok {
-                let blocks: Vec<_> = result.into_iter().flat_map(|r| &r.content)
-                    .filter(|item| item.kind == "image").map(ToolContentBlock::to_value).collect();
-                from_result(&blocks)
-            } else { Rc::from([]) };
+        let expandable = state != ToolRowState::Preparing && (raw.is_some() || !output.is_empty());
+        let pictures = if screenshot && state == ToolRowState::Ok { result_pictures(result) } else { Rc::from([]) };
+        let pictured = expandable && !pictures.is_empty();
+        let body = (expandable && with_body).then(|| {
             Body::Action {
-                raw, input: OnceCell::new(), pictures,
+                raw: raw.map(|raw| SharedString::from(raw.to_owned())), input: OnceCell::new(), pictures,
                 output: (!output.is_empty()).then(|| output.into()),
             }
         });
         Self {
             title: title.into(), strong_title: false, glyph, state, summary: summary.into(),
-            open_summary: None, suffix: None, exit: None, link: Link::None, totals: None, body,
+            open_summary: None, suffix: None, exit: None, link: Link::None, totals: None,
+            expandable, pictured, body,
         }
     }
 
+    #[cfg(test)]
     fn derive(record: &Record, home: Option<&str>, locale: &str, t: &TranslateFn<'_>, platform: Option<&str>) -> Self {
+        Self::derive_mode(record, home, locale, t, platform, true)
+    }
+
+    fn derive_mode(
+        record: &Record, home: Option<&str>, locale: &str, t: &TranslateFn<'_>, platform: Option<&str>, with_body: bool,
+    ) -> Self {
         let full = record.full_block();
         let (block, name) = (full.as_ref(), record.name.as_str());
         let cwd = record.cwd.as_deref();
         let denial = tool_row_model(name, &record.block, cwd, home, None).auto_review_denial;
         if computer_use::owns(name) {
-            return Self::computer(record, block, locale, platform, denial.is_some());
+            return Self::computer(record, block, locale, platform, denial.is_some(), with_body);
         }
-        let mut row = assemble_tool_row(block, name, cwd, home, locale, true, t);
+        let mut row = if with_body { assemble_tool_row(block, name, cwd, home, locale, true, t) }
+            else { assemble_tool_row_header(block, name, cwd, home, locale, t) };
         let shell = matches!(name, "bash" | "pwsh");
         let mut suffix = None;
 
@@ -1005,18 +1047,9 @@ impl View {
             .filter(|_| !cue)
             .map(|hunks| diff_block::diff_totals(hunks));
 
-        let pictures = match block.result() {
-            Some(result) if row.state == ToolRowState::Ok && !record.protected_result => {
-                let images: Vec<_> = result
-                    .content
-                    .iter()
-                    .filter(|item| item.kind == "image")
-                    .map(ToolContentBlock::to_value)
-                    .collect();
-                from_result(&images)
-            }
-            _ => Rc::from([]),
-        };
+        let pictures = if row.state == ToolRowState::Ok && !record.protected_result {
+            result_pictures(block.result())
+        } else { Rc::from([]) };
         // A row that holds its picture opens it in place, wherever it is
         // clicked; the file is linked beside the picture.
         let link = if cue || exit.is_some() || (row.image.is_some() && !pictures.is_empty()) {
@@ -1038,12 +1071,25 @@ impl View {
             Link::None
         };
 
+        let receipt = (row.state != ToolRowState::Preparing && row.ask_question.is_none())
+            .then(|| timeline_receipt(block)).flatten();
+        // A plain command keeps its raw text only where no terminal card can represent it.
+        let shown = !shell || cue || is_background_shell_call(block)
+            || is_settled_persistent_shell_call(block) || is_statusless_shell_call(block);
+        let input = row.body_raw.as_deref().filter(|raw| !raw.is_empty());
+        let structured = row.ask_question.is_some() || receipt.is_some() || terminal.is_some()
+            || hunks.is_some() || row.read.is_some() || row.image.is_some() || row.search.is_some()
+            || row.web.is_some() || row.details.is_some();
+        let expandable = row.state != ToolRowState::Preparing
+            && (structured || shown && (input.is_some() || row.output.is_some() || !pictures.is_empty()));
+        let pictured = expandable && !pictures.is_empty()
+            && (!structured || row.image.is_some() && row.ask_question.is_none() && receipt.is_none());
         let output = row.output.map(SharedString::from);
-        let body = if row.state == ToolRowState::Preparing {
+        let body = if !with_body || !expandable {
             None
         } else if let Some(ask) = row.ask_question {
             Some(Body::Ask(ask))
-        } else if let Some(receipt) = timeline_receipt(block) {
+        } else if let Some(receipt) = receipt {
             Some(Body::Timeline(receipt))
         } else if let Some(model) = terminal {
             Some(Body::Terminal {
@@ -1068,17 +1114,7 @@ impl View {
         } else if let Some(details) = row.details {
             Some(Body::Details(details))
         } else {
-            // A plain command keeps its raw text only where the terminal card
-            // cannot represent the result.
-            let shown = !shell
-                || cue
-                || is_background_shell_call(block)
-                || is_settled_persistent_shell_call(block)
-                || is_statusless_shell_call(block);
-            let input = row
-                .body_raw
-                .as_deref()
-                .and_then(|raw| format_tool_body(row.variant, raw));
+            let input = input.and_then(|raw| format_tool_body(row.variant, raw));
             let (program, input) = if row.variant == ToolRowVariant::Code {
                 (input, None)
             } else {
@@ -1110,9 +1146,17 @@ impl View {
             exit,
             link,
             totals,
+            expandable,
+            pictured,
             body,
         }
     }
+}
+
+fn result_pictures(result: Option<&ToolResultNode>) -> Rc<[Attached]> {
+    let blocks: Vec<_> = result.into_iter().flat_map(|r| &r.content)
+        .filter(|item| item.kind == "image").map(ToolContentBlock::to_value).collect();
+    from_result(&blocks)
 }
 
 #[cfg(test)]
@@ -1322,6 +1366,30 @@ phase('Look')"#;
         assert_eq!(view.summary.as_ref(), "Fail");
         assert_eq!(view.exit.as_ref().map(|exit| exit.as_ref()), Some("terminal.exitCode 3"));
         assert!(matches!(view.body, Some(Body::Terminal { .. })));
+    }
+
+    #[test]
+    fn header_facts_match_the_opened_cards_without_their_content() {
+        use serde_json::json;
+        let terminal = json!([{"type":"text", "text":"fixture output\n[exit code: 3]"}]);
+        let diff = json!({"path":"/work/a.py", "diffs":[{"path":"/work/a.py", "oldText":"a", "newText":"a\nb"}]});
+        let pictured = json!([{"type":"image", "attachment":{"attachmentId":"fixture"}}]);
+        for (name, args, content, meta) in [
+            ("bash", r#"{"command":"exit 3","description":"Fail"}"#, &terminal, None),
+            ("edit", r#"{"file_path":"a.py","old_string":"a","new_string":"a\nb"}"#,
+                &Value::Null, Some(&diff)),
+            ("fixture", "{}", &pictured, None),
+        ] {
+            let call = ToolCall::started("test", name, args, None, Some("/work")).settled(Settled {
+                content: Some(content), is_error: false, error: None, meta, seq: 1, time: 1, previous_todos: None,
+            });
+            let head = View::derive_mode(&call.0, None, "en", &keys, None, false);
+            let open = View::derive(&call.0, None, "en", &keys, None);
+            assert!(head.body.is_none() && open.body.is_some() && head.expandable);
+            assert_eq!((&head.title, &head.summary, &head.exit, head.totals, head.state),
+                (&open.title, &open.summary, &open.exit, open.totals, open.state));
+            assert_eq!(head.pictured, open.body.as_ref().is_some_and(|body| !body.pictures().is_empty()));
+        }
     }
 
     #[test]

@@ -48,6 +48,8 @@ const FOLLOW_AGAIN: std::time::Duration = std::time::Duration::from_millis(500);
 const SLOW_DERIVE: std::time::Duration = std::time::Duration::from_millis(8);
 /// Pixels laid out above and below the transcript viewport.
 const TRANSCRIPT_OVERDRAW: f32 = 512.0;
+/// Keep an open card a few rows beyond the measured viewport during wheel scrolling.
+const CARD_OVERSCAN_ROWS: usize = 8;
 
 /// Stored value of one conversation's composer state, as the original client
 /// names it: `dsh.conversation.<sessionId>`.
@@ -476,9 +478,20 @@ impl Turn {
     pub(super) fn new() -> Self {
         let list = ListState::new(0, ListAlignment::Top, px(TRANSCRIPT_OVERDRAW));
         crate::diagnostics::set_transcript_scroll(list.clone());
+        let moving_rows = super::stream::Rows::default();
+        let lines: Rc<RefCell<Vec<ChatLine>>> = Rc::default();
+        list.set_scroll_handler({
+            let (lines, moving_rows) = (lines.clone(), moving_rows.clone());
+            move |event, _, _| {
+                let lines = lines.borrow();
+                let start = event.visible_range.start.saturating_sub(CARD_OVERSCAN_ROWS).min(lines.len());
+                let end = event.visible_range.end.saturating_add(CARD_OVERSCAN_ROWS).min(lines.len());
+                moving_rows.retain_tool_bodies_near(&lines[start..end]);
+            }
+        });
         Self {
             follow: super::follow::Follow::default(),
-            moving_rows: super::stream::Rows::default(),
+            moving_rows,
             streamed: false,
             derived: None,
             derive_waits: false,
@@ -514,7 +527,7 @@ impl Turn {
             submission_phase: InputPhase::Plain,
             wait_for_end: false,
             transcript: TranscriptProjection::default(),
-            lines: Rc::default(),
+            lines,
             list,
             expanded: HashSet::new(),
             composer_stat: None,

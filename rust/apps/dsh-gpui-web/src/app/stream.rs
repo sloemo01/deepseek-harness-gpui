@@ -427,6 +427,7 @@ struct Height {
 #[derive(Default)]
 struct State {
     rows: HashMap<String, Row>,
+    tool_bodies: HashMap<String, (super::tool_call::ToolCall, u64)>,
     closing_groups: HashMap<String, Rc<[Member]>>,
     closing_programs: HashMap<String, Vec<(f32, Member)>>,
     frame: u64,
@@ -457,6 +458,9 @@ impl Rows {
     /// Another transcript is shown.
     pub(super) fn clear(&self) {
         let mut state = self.0.borrow_mut();
+        for (_, (call, _)) in state.tool_bodies.drain() {
+            call.release_body();
+        }
         state.rows.clear();
         state.closing_groups.clear();
         state.closing_programs.clear();
@@ -466,8 +470,59 @@ impl Rows {
     pub(super) fn begin_frame(&self) {
         let mut state = self.0.borrow_mut();
         state.frame += 1;
-        let State { frame, rows, closing_groups, .. } = &mut *state;
+        let State { frame, rows, closing_groups, tool_bodies, .. } = &mut *state;
         closing_groups.retain(|key, _| rows.get(key).is_some_and(|row| row.seen(*frame)));
+        let closing: HashSet<_> = closing_groups.values().flat_map(|members| members.iter())
+            .map(|member| member.key.as_str()).collect();
+        tool_bodies.retain(|key, (call, drawn)| {
+            let keep = closing.contains(key.as_str()) || *drawn + 1 >= *frame;
+            if !keep {
+                call.release_body();
+            }
+            keep
+        });
+    }
+
+    pub(super) fn keep_tool_body(&self, key: &str, call: &super::tool_call::ToolCall) {
+        let mut state = self.0.borrow_mut();
+        let frame = state.frame;
+        if let Some((old, drawn)) = state.tool_bodies.get_mut(key) {
+            if old != call {
+                old.release_body();
+                *old = call.clone();
+            }
+            *drawn = frame;
+        } else {
+            state.tool_bodies.insert(key.to_owned(), (call.clone(), frame));
+        }
+    }
+
+    pub(super) fn release_tool_body(&self, key: &str) {
+        if let Some((call, _)) = self.0.borrow_mut().tool_bodies.remove(key) {
+            call.release_body();
+        }
+    }
+
+    /// The list may scroll without drawing the old rows once more.
+    pub(super) fn retain_tool_bodies_near(&self, nearby: &[ChatLine]) {
+        let mut state = self.0.borrow_mut();
+        if state.tool_bodies.is_empty() {
+            return;
+        }
+        let State { closing_groups, tool_bodies, .. } = &mut *state;
+        let mut keys: HashSet<_> = nearby.iter().flat_map(keys).collect();
+        for group in nearby.iter().filter_map(ChatLine::key) {
+            if let Some(members) = closing_groups.get(group) {
+                keys.extend(members.iter().map(|member| member.key.as_str()));
+            }
+        }
+        tool_bodies.retain(|key, (call, _)| {
+            let keep = keys.contains(key.as_str());
+            if !keep {
+                call.release_body();
+            }
+            keep
+        });
     }
 
     /// When the row `key` came with the running turn; `None` for one that was

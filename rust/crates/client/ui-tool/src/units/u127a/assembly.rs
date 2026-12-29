@@ -8,8 +8,8 @@ use dsh_ui_prelude::gpui::{AnyElement, App, Window, div, prelude::*};
 
 use crate::units::u127a::ask::{AskQuestionInputs, ask_question_row_model};
 use crate::units::u127a::cards::{
-    diff_card_model, image_card_model, read_card_model, search_card_model, terminal_card_model,
-    web_card_model, web_fetch_href,
+    diff_card_model, image_card_model, read_card_header, read_card_model, search_card_model,
+    terminal_card_header, terminal_card_model, web_card_model, web_fetch_href,
 };
 use crate::units::u127a::details::details_card_model;
 use crate::units::u127a::render::{ToolRowActions, ToolRowRenderModel, tool_row};
@@ -26,15 +26,32 @@ pub fn assemble_tool_row(
     expanded: bool,
     t: &TranslateFn<'_>,
 ) -> ToolRowRenderModel {
+    assemble(block, tool_name, session_cwd, home, locale, expanded, true, t)
+}
+
+/// Assemble the closed row's labels and card eligibility without read lines or terminal output.
+pub fn assemble_tool_row_header(
+    block: &ToolCallBlock, tool_name: &str, session_cwd: Option<&str>, home: Option<&str>,
+    locale: &str, t: &TranslateFn<'_>,
+) -> ToolRowRenderModel {
+    assemble(block, tool_name, session_cwd, home, locale, false, false, t)
+}
+
+fn assemble(
+    block: &ToolCallBlock, tool_name: &str, session_cwd: Option<&str>, home: Option<&str>,
+    locale: &str, expanded: bool, include_lines: bool, t: &TranslateFn<'_>,
+) -> ToolRowRenderModel {
     let base = tool_row_model(tool_name, block, session_cwd, home, None);
-    let terminal = terminal_card_model(block, session_cwd);
+    let terminal = if include_lines { terminal_card_model(block, session_cwd) }
+        else { terminal_card_header(block, session_cwd) };
     let diff = if terminal.is_none() {
         diff_card_model(block)
     } else {
         None
     };
     let read = if terminal.is_none() && diff.is_none() {
-        read_card_model(block, session_cwd, home)
+        if include_lines { read_card_model(block, session_cwd, home) }
+        else { read_card_header(block, session_cwd, home) }
     } else {
         None
     };

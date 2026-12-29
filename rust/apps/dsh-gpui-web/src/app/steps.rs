@@ -800,10 +800,10 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
     {
         return row;
     }
-    let view = step.call.as_ref().map(|call| call.view(cx));
+    let view = step.call.as_ref().map(|call| call.head(cx));
     let context = step.context.as_ref().map(|context| context.head(cx));
     let expandable = match (&view, &context) {
-        (Some(view), _) => view.body.is_some(),
+        (Some(view), _) => view.expandable,
         (None, Some(context)) => context.expandable,
         (None, None) => step.detail.is_some(),
     };
@@ -941,11 +941,23 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
         });
     let group = SharedString::from(format!("{key}:call"));
     let disclosure = rows.as_ref().map_or(Disclosure::Closed, |rows| rows.disclosure(key, open));
+    let mut own_frame = false;
     let body = if disclosure == Disclosure::Closed {
+        if let Some(call) = &step.call {
+            call.release_body();
+            if let Some(rows) = &rows {
+                rows.release_tool_body(key);
+            }
+        }
         None
-    } else if let Some(view) = &view {
-        let call_id = step.call.as_ref().map_or("", |call| call.call_id());
-        super::tool_cards::body(key, group.clone(), view, call_id, typ, hero, cx)
+    } else if let Some(call) = &step.call {
+        let body_view = call.view(cx);
+        own_frame = matches!(body_view.body, Some(super::tool_call::Body::Ask(_) | super::tool_call::Body::Diff { .. }));
+        let body = super::tool_cards::body(key, group.clone(), &body_view, call.call_id(), typ, hero, cx);
+        if let Some(rows) = &rows {
+            rows.keep_tool_body(key, call);
+        }
+        body
     } else if let Some(context) = &step.context {
         Some(context.body(key, 22.0 + typ.delta(), cx))
     } else {
@@ -970,13 +982,22 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
                 .into_any_element()
         })
     };
-    let own_frame = view.as_ref().is_some_and(|view| {
-        matches!(view.body, Some(super::tool_call::Body::Ask(_) | super::tool_call::Body::Diff { .. }))
-    });
     let body = body.map(|body| if own_frame {
         body
     } else {
         work_gutter::body(body, key, typ, view.is_some(), open.then_some(hero), cx)
+    });
+    let body = body.map(|body| {
+        let Some(rows) = rows.filter(|_| view.is_some() && disclosure == Disclosure::Open) else { return body };
+        let key = key.to_owned();
+        // An open group lays out even its far members. Keep the measured shape,
+        // but let those cards' models go after layout.
+        div().relative().child(body).child(canvas(|_, _, _| {}, move |bounds, _, window, _| {
+            let sight = window.sight();
+            if bounds.bottom() < sight.top() - sight.size.height || bounds.top() > sight.bottom() + sight.size.height {
+                rows.release_tool_body(&key);
+            }
+        }).absolute().inset_0()).into_any_element()
     });
     let row = div().group(group).relative().flex().flex_col();
     let row = match body {
@@ -1432,6 +1453,78 @@ mod heading_tests {
     }
 
     #[gpui::test]
+    fn closed_tool_rows_hold_no_card_lines_and_release_them_after_collapse(cx: &mut TestAppContext) {
+        use super::super::tool_call::{Settled, ToolCall};
+        use serde_json::json;
+
+        init(cx);
+        let key = "lazy-cards:group";
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut line = open_line(key, 300);
+            let ChatLine::Summary { members, .. } = &mut line else { unreachable!() };
+            let content = json!([{"type":"text", "text":"<path>/work/a.txt</path>\n<type>file</type>\n<content>\nfirst\nsecond\n</content>"}]);
+            let meta = json!({"path":"/work/a.txt", "offset":1, "totalLines":2,
+                "lines":[{"number":1,"text":"first"},{"number":2,"text":"second"}]});
+            for member in members {
+                member.step.call = Some(ToolCall::started(&member.key, "read", r#"{"file_path":"a.txt"}"#, None, None)
+                    .settled(Settled { content: Some(&content), is_error: false, error: None,
+                        meta: Some(&meta), seq: 2, time: 2, previous_todos: None }));
+            }
+            Work { hero: cx.new(|cx| Hero::new(window, cx)), line }
+        });
+        let draw = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|window, cx| {
+                window.refresh();
+                window.draw(cx).clear();
+            });
+            view.read_with(cx, |view, _| {
+                let ChatLine::Summary { members, .. } = &view.line else { unreachable!() };
+                members.iter().map(|member| member.step.call.as_ref().unwrap().retained_card_lines()).sum::<usize>()
+            })
+        };
+        let toggle = |cx: &mut gpui::VisualTestContext, expanded| {
+            view.update(cx, |view, cx| {
+                let ChatLine::Summary { members, .. } = &mut view.line else { unreachable!() };
+                members[0].expanded = expanded;
+                cx.notify();
+            });
+        };
+        assert_eq!(draw(cx), 0, "300 painted closed headers should not keep any read lines");
+        toggle(cx, true);
+        assert_eq!(draw(cx), 2, "only the opened read card keeps its lines");
+        let handle = SCROLLERS.with_borrow(|all| all[key].handle.clone());
+        let settled_height = |cx: &mut gpui::VisualTestContext| {
+            let until = gpui::Instant::now() + Duration::from_secs(5);
+            loop {
+                draw(cx);
+                let moving = view.read_with(cx, |view, cx| {
+                    let ChatLine::Summary { members, .. } = &view.line else { unreachable!() };
+                    view.hero.read(cx).turn.moving_rows.children_moving(&members[..1])
+                });
+                if !moving {
+                    return handle.bounds_for_item(0).unwrap().size.height;
+                }
+                assert!(gpui::Instant::now() < until, "the read did not settle");
+                std::thread::yield_now();
+            }
+        };
+        let height = settled_height(cx);
+        handle.set_offset(point(px(0.0), -handle.max_offset().height));
+        assert_eq!(draw(cx), 0, "an open card far outside the viewport releases its model");
+        handle.set_offset(point(px(0.0), px(0.0)));
+        assert_eq!(draw(cx), 2, "returning to the row restores its read card");
+        assert_eq!(settled_height(cx), height, "rebuilding preserves the open height");
+        toggle(cx, false);
+        assert_eq!(draw(cx), 2, "the body remains during collapse");
+        let until = gpui::Instant::now() + Duration::from_secs(5);
+        while draw(cx) != 0 {
+            assert!(gpui::Instant::now() < until, "the closed card did not release its lines");
+            std::thread::yield_now();
+        }
+        SCROLLERS.with_borrow_mut(|all| all.remove(key));
+    }
+
+    #[gpui::test]
     fn an_open_group_reserves_the_full_gutter_before_its_members(cx: &mut TestAppContext) {
         init(cx);
         let key = "gutter-test:group";
@@ -1687,7 +1780,7 @@ fn scroll_box(
     let pictured = group.members.iter().any(|member| {
         member.expanded
             && member.step.call.as_ref().is_some_and(|call| {
-                call.view(cx).body.as_ref().is_some_and(|body| !body.pictures().is_empty())
+                call.head(cx).pictured
             })
     });
     let cap = body_cap(viewport_height, pictured);

@@ -175,6 +175,8 @@ A saved chat opens at its newest page, even if that page starts inside a turn. T
 
 A settled tool call shares the exact-sized text of its history event. The call keeps header facts rather than a second parsed result; cards and plugin views can read the full result from that text.
 
+Closed work rows keep their headers but not their card bodies. Opening a row builds its card; a visible closing row keeps the body until the animation ends. An open body outside the viewport can be rebuilt at the same size when it comes back into view.
+
 ### Workspace switching
 
 Choose a workspace from the hero chip. The selected workspace scopes the sidebar history and supplies the `workspaceId` for the next session. Use `--workspaces true --sessions true` to exercise the workspace picker and restore a session from the selected workspace using the mock.

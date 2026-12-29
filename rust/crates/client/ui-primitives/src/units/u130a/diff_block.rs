@@ -293,13 +293,18 @@ pub fn diff_totals(diffs: &[DiffHunk]) -> (usize, usize) {
     let mut added = 0;
     let mut removed = 0;
     for diff in diffs {
-        for hunk in local_hunks(diff) {
-            for line in &hunk.lines {
-                if line.starts_with('+') {
-                    added += 1;
-                }
-                if line.starts_with('-') {
-                    removed += 1;
+        let old = content_lines(diff.old_text.as_deref().unwrap_or(""));
+        let new = content_lines(&diff.new_text);
+        let (ops, edits) = lcs_ops(&old, &new);
+        if edits > MAX_DIFF_EDIT_LENGTH {
+            added += new.len();
+            removed += old.len();
+        } else {
+            for op in ops {
+                match op {
+                    Op::Ins => added += 1,
+                    Op::Del => removed += 1,
+                    Op::Eq => {}
                 }
             }
         }

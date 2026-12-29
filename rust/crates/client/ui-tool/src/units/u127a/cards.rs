@@ -273,7 +273,7 @@ fn valid_read_call(block: &ToolCallBlock) -> bool {
     valid_path && valid_offset && valid_limit
 }
 
-fn read_meta(meta: Option<&Value>) -> Option<ReadMeta> {
+fn read_meta(meta: Option<&Value>, include_lines: bool) -> Option<ReadMeta> {
     let record = meta?.as_object()?;
     let path = record.get("path")?.as_str()?.to_string();
     let offset = positive_integer(record.get("offset")?)?;
@@ -291,9 +291,11 @@ fn read_meta(meta: Option<&Value>) -> Option<ReadMeta> {
         if number <= previous || number > total_lines {
             return None;
         }
-        let text = object.get("text")?.as_str()?.to_string();
+        let text = object.get("text")?.as_str()?;
         previous = number;
-        narrowed.push(ReadBlockLine { number, text });
+        if include_lines {
+            narrowed.push(ReadBlockLine { number, text: text.to_owned() });
+        }
     }
     Some(ReadMeta {
         path,
@@ -319,6 +321,19 @@ pub fn read_card_model(
     session_cwd: Option<&str>,
     home: Option<&str>,
 ) -> Option<ReadCardModel> {
+    read_card(block, session_cwd, home, true)
+}
+
+/// Validate the read card and retain its label without constructing its lines.
+pub(super) fn read_card_header(
+    block: &ToolCallBlock, session_cwd: Option<&str>, home: Option<&str>,
+) -> Option<ReadCardModel> {
+    read_card(block, session_cwd, home, false)
+}
+
+fn read_card(
+    block: &ToolCallBlock, session_cwd: Option<&str>, home: Option<&str>, include_lines: bool,
+) -> Option<ReadCardModel> {
     if block.parent_call_id().is_some() {
         return None;
     }
@@ -326,7 +341,7 @@ pub fn read_card_model(
     if result.is_error || !valid_read_call(block) {
         return None;
     }
-    let meta = read_meta(result.meta.as_ref())?;
+    let meta = read_meta(result.meta.as_ref(), include_lines)?;
     let text = single_result_text(result)?;
     let pattern =
         Regex::new(r"^<path>[^\n]*</path>\n<type>file</type>\n<content>\n([\s\S]*)\n</content>$")
@@ -1205,12 +1220,12 @@ pub fn is_statusless_shell_call(block: &ToolCallBlock) -> bool {
         .is_some_and(|text| has_spill_notice(text) || ends_as_background_job(text))
 }
 
-fn parse_exit_status(text: &str) -> (String, Option<Option<i64>>, Option<String>) {
+fn parse_exit_status(text: &str) -> (&str, Option<Option<i64>>, Option<String>) {
     if let Ok(pattern) = Regex::new(r"\n\[killed by signal: ([^\]\n]+)\]$") {
         if let Some(captures) = pattern.captures(text) {
             if let (Some(whole), Some(signal)) = (captures.get(0), captures.get(1)) {
                 return (
-                    text[..whole.start()].to_string(),
+                    &text[..whole.start()],
                     None,
                     Some(signal.as_str().to_string()),
                 );
@@ -1225,17 +1240,28 @@ fn parse_exit_status(text: &str) -> (String, Option<Option<i64>>, Option<String>
                 } else {
                     code.as_str().parse::<i64>().ok()
                 };
-                return (text[..whole.start()].to_string(), Some(parsed), None);
+                return (&text[..whole.start()], Some(parsed), None);
             }
         }
     }
-    (text.to_string(), Some(Some(0)), None)
+    (text, Some(Some(0)), None)
 }
 
 /// Derive terminal props for supported shell and terminal-send calls.
 pub fn terminal_card_model(
     block: &ToolCallBlock,
     session_cwd: Option<&str>,
+) -> Option<TerminalCardModel> {
+    terminal_card(block, session_cwd, true)
+}
+
+/// Preserve terminal state and labels without copying its output into a card.
+pub(super) fn terminal_card_header(block: &ToolCallBlock, session_cwd: Option<&str>) -> Option<TerminalCardModel> {
+    terminal_card(block, session_cwd, false)
+}
+
+fn terminal_card(
+    block: &ToolCallBlock, session_cwd: Option<&str>, include_output: bool,
 ) -> Option<TerminalCardModel> {
     let (name, args) = parsed_tool_call(block)?;
     enum Call {
@@ -1312,7 +1338,7 @@ pub fn terminal_card_model(
     }
     let output = single_result_text(result)?;
     let (output, exit_code, signal) = if matches!(call, Call::TerminalSend(_)) {
-        (output.to_string(), None, None)
+        (output, None, None)
     } else {
         parse_exit_status(output)
     };
@@ -1320,7 +1346,7 @@ pub fn terminal_card_model(
         copy,
         card: TerminalCardProps {
             cwd,
-            output: Some(output),
+            output: include_output.then(|| output.to_owned()),
             exit_code,
             signal,
             running: false,
