@@ -278,6 +278,15 @@ impl Controller {
                 self.invalidate_launch();
             }
         }
+        let same_configuration = |name: &String| {
+            let Some(previous) = self.servers.iter().find(|row| row.name == *name) else { return false };
+            list.servers.iter().any(|row| {
+                row.id == previous.id && row.name == previous.name && row.state == previous.state
+                    && row.inherited == previous.inherited && row.raw == previous.raw
+            })
+        };
+        self.probes.retain(|name, _| same_configuration(name));
+        self.probe_tasks.retain(|name, _| same_configuration(name));
         self.status = Status::Ready;
         self.revision = list.revision;
         self.servers = list.servers;
@@ -345,6 +354,7 @@ impl Controller {
                     transport::unary_result::<ProbeReply>("mcpManager/probe", json!({"name":name}))
                         .await;
                 let _ = this.update(cx, |this, cx| {
+                    this.probe_tasks.remove(&name);
                     let probe = match result {
                         Ok(Some(reply)) if reply.ok => Probe::Passed {
                             tools: reply.tool_names.len(),
@@ -481,6 +491,33 @@ mod tests {
         assert!(
             matches!(refusal("connectors/refused"), Failure::Refused(text) if text == "declined")
         );
+    }
+
+    #[gpui::test]
+    fn a_replaced_connector_has_no_test_result_or_pending_probe(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            let controller = cx.new(|_| Controller::empty("en"));
+            controller.update(cx, |c, cx| {
+                let mut original = listing("r1");
+                original["servers"][0]["state"] = json!("on");
+                c.receive(Ok(original.clone()));
+                c.probes.insert("one".into(), Probe::Passed { tools: 3 });
+                let mut replaced = original.clone();
+                replaced["revision"] = json!("r2");
+                c.receive(Ok(replaced.clone()));
+                assert!(matches!(c.probes.get("one"), Some(Probe::Passed { tools: 3 })));
+                replaced["revision"] = json!("r3");
+                replaced["servers"][0]["raw"]["command"] = json!("replacement");
+                c.receive(Ok(replaced.clone()));
+                assert!(!c.probes.contains_key("one"), "a same-name replacement has not been tested");
+
+                c.probe("one".into(), cx);
+                assert!(c.probe_tasks.contains_key("one"));
+                c.receive(Ok(original));
+                assert!(!c.probe_tasks.contains_key("one"), "the old request no longer owns the result");
+                assert!(!c.probes.contains_key("one"));
+            });
+        });
     }
 
     struct Fixture(Entity<Controller>);
