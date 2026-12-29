@@ -295,12 +295,33 @@ pub fn terminal_title(title: &str) -> ControllerResult<String> {
     Ok(title.trim().to_owned())
 }
 
+type TerminalRosters = Arc<Mutex<HashMap<SessionId, Vec<Arc<Notify>>>>>;
+
+struct RosterWatch {
+    rosters: TerminalRosters,
+    session: SessionId,
+    listener: Arc<Notify>,
+}
+
+impl Drop for RosterWatch {
+    fn drop(&mut self) {
+        let mut rosters = self.rosters.lock().expect("terminal controller rosters poisoned");
+        let empty = rosters.get_mut(&self.session).is_some_and(|listeners| {
+            listeners.retain(|listener| !Arc::ptr_eq(listener, &self.listener));
+            listeners.is_empty()
+        });
+        if empty {
+            rosters.remove(&self.session);
+        }
+    }
+}
+
 /// Typed Remote control of transient Session-owned terminal processes.
 pub struct TerminalController<R: TerminalHostRuntime> {
     runtime: Arc<R>,
     config: TerminalControllerConfig,
     owners: Arc<Mutex<HashMap<SessionId, Arc<OwnedSession>>>>,
-    rosters: Mutex<HashMap<SessionId, Vec<Arc<Notify>>>>,
+    rosters: TerminalRosters,
     lifetime: CancelToken,
 }
 
@@ -310,7 +331,7 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             runtime,
             config,
             owners: Arc::new(Mutex::new(HashMap::new())),
-            rosters: Mutex::new(HashMap::new()),
+            rosters: Arc::default(),
             lifetime: CancelToken::new(),
         })
     }
@@ -670,29 +691,35 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             .or_default()
             .push(Arc::clone(&listener));
         let owners = Arc::clone(&self.owners);
-        let session = session.clone();
+        let lifetime = self.lifetime.clone();
+        let registration = RosterWatch { rosters: self.rosters.clone(), session: session.clone(), listener };
         dsh_prelude::tokio::spawn(async move {
             let mut dirty = true;
             loop {
-                if cancellation.is_aborted() {
-                    break;
-                }
                 if dirty {
                     dirty = false;
-                    if sender
-                        .send(list_from_owners(&owners, &session))
-                        .await
-                        .is_err()
-                    {
-                        break;
+                    let roster = list_from_owners(&owners, &registration.session);
+                    dsh_prelude::tokio::select! {
+                        biased;
+                        _ = cancellation.cancelled() => break,
+                        _ = lifetime.cancelled() => break,
+                        result = sender.send(roster) => {
+                            if result.is_err() {
+                                break;
+                            }
+                        }
                     }
                     continue;
                 }
                 dsh_prelude::tokio::select! {
-                    _ = listener.notified() => dirty = true,
+                    biased;
                     _ = cancellation.cancelled() => break,
+                    _ = lifetime.cancelled() => break,
+                    _ = sender.closed() => break,
+                    _ = registration.listener.notified() => dirty = true,
                 }
             }
+            drop(registration);
         });
         receiver
     }
@@ -1769,6 +1796,37 @@ mod tests {
                 .terminated
                 .load(Ordering::SeqCst)
         );
+    }
+
+    #[tokio::test]
+    async fn watch_unregisters_only_the_listener_that_ended() {
+        let controller = controller();
+        let session = "session-a".to_owned();
+        let cancellation = CancelToken::new();
+        let mut first = controller.watch(&session, cancellation.clone());
+        let mut second = controller.watch(&session, CancelToken::new());
+
+        dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            assert!(first.recv().await.unwrap().is_empty());
+            assert!(second.recv().await.unwrap().is_empty());
+            cancellation.abort("chat switched");
+            assert!(first.recv().await.is_none());
+        }).await.unwrap();
+        assert_eq!(controller.rosters.lock().unwrap()[&session].len(), 1);
+
+        controller.changed(&session);
+        assert!(dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(5), second.recv())
+            .await.unwrap().unwrap().is_empty());
+        drop(second);
+        dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            loop {
+                let watching = controller.rosters.lock().unwrap().contains_key(&session);
+                if !watching {
+                    break;
+                }
+                dsh_prelude::tokio::task::yield_now().await;
+            }
+        }).await.expect("dropping an idle watch should remove its empty roster");
     }
 
     #[tokio::test]
