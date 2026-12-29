@@ -1,7 +1,7 @@
 //! The plugin host's `@deepseek-ai/dsh-schedule` row: whether it owns the
 //! stored tasks, and waking it when one of them is due.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -32,21 +32,29 @@ pub struct ScheduleRow(Arc<RowState>);
 struct RowState {
     runs: Box<dyn Fn() -> bool + Send + Sync>,
     ran: AtomicBool,
+    /// The home below which the row stores the tasks; `None` for this Host's.
+    home: Option<PathBuf>,
 }
 
 impl ScheduleRow {
     pub fn new(runs: impl Fn() -> bool + Send + Sync + 'static) -> Self {
+        Self::stored_in(None, runs)
+    }
+
+    fn stored_in(home: Option<PathBuf>, runs: impl Fn() -> bool + Send + Sync + 'static) -> Self {
         Self(Arc::new(RowState {
             runs: Box::new(runs),
             ran: AtomicBool::new(false),
+            home,
         }))
     }
 
-    /// The row of a booted profile, which may also start or stop later.
-    pub fn of_profile(services: &WeakServices) -> Option<Self> {
+    /// The row of a booted profile, which may also start or stop later. The
+    /// plugin host stores its tasks below `home`, the `DSH_HOME` it runs with.
+    pub fn of_profile(services: &WeakServices, home: Option<PathBuf>) -> Option<Self> {
         let live = services.get::<LiveLoader>(LIVE_LOADER_SERVICE_KEY)?;
         let services = services.clone();
-        let row = Self::new(move || {
+        let row = Self::stored_in(home, move || {
             services
                 .get::<LiveLoader>(LIVE_LOADER_SERVICE_KEY)
                 .is_some_and(|live| live.rows().activations().iter().any(is_schedule_row))
@@ -87,7 +95,8 @@ pub(crate) struct TaskAlarm {
 }
 
 impl TaskAlarm {
-    pub(crate) fn new(file: PathBuf, row: ScheduleRow) -> Self {
+    pub(crate) fn new(state_root: &Path, row: ScheduleRow) -> Self {
+        let file = super::tasks_file(row.0.home.as_deref().unwrap_or(state_root));
         Self::waking(file, row, worker_idle_signals::prewarm)
     }
 

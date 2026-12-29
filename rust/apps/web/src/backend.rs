@@ -11210,7 +11210,7 @@ pub fn compose_desktop_dispatcher_with_backend(
         register_scoped_js_remotes(&mut dispatcher, bridge.clone(), JS_SCHEDULE_METHODS, None, Some(backend.clone()));
         if let Some(row) = &backend.schedule_row {
             bridge.bridge().add_host_service_handler(Arc::new(crate::schedule::TaskAlarm::new(
-                crate::schedule::tasks_file(&backend.state_root),
+                &backend.state_root,
                 row.clone(),
             )));
         }

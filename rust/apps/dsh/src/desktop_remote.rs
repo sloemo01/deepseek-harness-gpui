@@ -1212,7 +1212,9 @@ pub async fn install_desktop_remote_with(
                 .as_ref()
                 .filter(|profile| profile.web_bridge.is_some())
                 .and_then(|profile| profile.services.as_ref())
-                .and_then(dsh_app_web::schedule::ScheduleRow::of_profile),
+                .and_then(|services| {
+                    dsh_app_web::schedule::ScheduleRow::of_profile(services, harness_home.clone())
+                }),
             harness_session_root: harness_home.map(|home| home.join("sessions")),
             attachment_home,
             profile_llm: llm_runtime,

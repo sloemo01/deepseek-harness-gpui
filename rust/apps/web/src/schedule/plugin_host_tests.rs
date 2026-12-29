@@ -133,8 +133,9 @@ async fn a_row_switched_on_later_takes_the_tasks_over() {
     let booted = activate(vec![], &registry, bridge.clone(), EvalScope::default(), &[])
         .await
         .unwrap();
-    let row =
-        ScheduleRow::of_profile(&booted.runtime.weak_services()).expect("the loader is known");
+    let home = folder.path().join("home");
+    let row = ScheduleRow::of_profile(&booted.runtime.weak_services(), Some(home.clone()))
+        .expect("the loader is known");
     assert!(!row.owns_tasks());
 
     let entry = json!({ "id": "schedule", "name": PACKAGE });
@@ -146,6 +147,11 @@ async fn a_row_switched_on_later_takes_the_tasks_over() {
     );
     booted.live.reconcile(vec![]).await.unwrap();
     assert!(row.owns_tasks() && !row.runs());
+    // The row's tasks are in its own home, not below this Host's state.
+    let alarm = TaskAlarm::new(folder.path(), row);
+    assert_eq!(alarm.file, home.join("storages/schedule.json"));
+    let alarm = TaskAlarm::new(folder.path(), ScheduleRow::new(|| true));
+    assert_eq!(alarm.file, folder.path().join("storages/schedule.json"));
     booted.runtime.shutdown().await;
     bridge.shutdown().await.unwrap();
 }
