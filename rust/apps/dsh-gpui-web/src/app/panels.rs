@@ -1137,9 +1137,29 @@ fn compaction_summary(event: &SessionWireEvent) -> Option<String> {
     (!text.trim().is_empty()).then_some(text)
 }
 
+async fn read_compaction_summary(address: Value, summary_seq: u64) -> Result<Option<String>, String> {
+    #[derive(Deserialize)]
+    struct Record {
+        event: SessionWireEvent,
+    }
+    #[derive(Deserialize)]
+    struct Page {
+        records: Vec<Record>,
+    }
+    let page = transport::unary::<Page>(
+        "session/events",
+        json!({"request": {"address": address, "throughSeq": summary_seq, "maxMessages": 1}}),
+    ).await?;
+    Ok(page.records.into_iter().map(|record| record.event)
+        .find(|event| event.seq >= 0 && event.seq as u64 == summary_seq)
+        .and_then(|event| compaction_summary(&event)))
+}
+
 #[derive(Default)]
 pub(super) struct Panels {
     compactions: HashMap<u64, CompactionInteraction>,
+    /// The summary the reader last asked to show as a tab, while its text loads.
+    compaction_reveal: Option<u64>,
     open: bool,
     slide: Option<(f64, f32)>,
     /// The share of the dock that a finger holds in sight.
@@ -1238,6 +1258,7 @@ impl Panels {
     }
 
     fn reveal(&mut self, tab: Tab, replace_start: bool, already_open: bool) {
+        self.compaction_reveal = None;
         if already_open && self.active_tab() == Some(&tab) {
             self.flash = Some((FlashTarget::Dock(self.selected), crate::platform::date_now()));
         }
@@ -1327,6 +1348,7 @@ impl Panels {
         parked.diffs.clear();
         parked.failed_diffs.clear();
         parked.compactions.clear();
+        parked.compaction_reveal = None;
         parked
     }
 
@@ -1766,6 +1788,9 @@ impl Hero {
         let now = crate::platform::date_now();
         let from = self.panels.visible_fraction(now);
         self.ease_sidebar(|hero| hero.panels.open = open);
+        if !open {
+            self.panels.compaction_reveal = None;
+        }
         if !open && matches!(self.panels.flash, Some((FlashTarget::Dock(_), _))) {
             self.panels.flash = None;
         }
@@ -2702,7 +2727,22 @@ impl Hero {
             return;
         };
         let address = self.subagents.wire_address(&session);
+        self.load_compaction_summary_with(seq, open_sidebar, read_compaction_summary(address, summary_seq), window, cx);
+    }
+
+    fn load_compaction_summary_with(
+        &mut self,
+        seq: u64,
+        open_sidebar: bool,
+        read: impl std::future::Future<Output = Result<Option<String>, String>> + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(session) = self.turn.session.clone() else { return };
         let generation = self.panels.generation;
+        if open_sidebar {
+            self.panels.compaction_reveal = Some(seq);
+        }
         if let Some(text) = self
             .panels
             .compactions
@@ -2728,29 +2768,7 @@ impl Hero {
         state.failure = None;
         cx.notify();
         cx.spawn_in(window, async move |owner, cx| {
-            #[derive(Deserialize)]
-            struct Record {
-                event: SessionWireEvent,
-            }
-            #[derive(Deserialize)]
-            struct Page {
-                records: Vec<Record>,
-            }
-            let result = transport::unary::<Page>(
-                "session/events",
-                json!({"request": {
-                    "address": address,
-                    "throughSeq": summary_seq, "maxMessages": 1
-                }}),
-            )
-            .await
-            .map(|page| {
-                page.records
-                    .into_iter()
-                    .map(|record| record.event)
-                    .find(|event| event.seq >= 0 && event.seq as u64 == summary_seq)
-                    .and_then(|event| compaction_summary(&event))
-            });
+            let result = read.await;
             let _ = owner.update_in(cx, |hero, window, cx| {
                 if hero.panels.generation != generation
                     || hero.turn.session.as_ref() != Some(&session)
@@ -2761,11 +2779,15 @@ impl Hero {
                     return;
                 };
                 state.opening = false;
+                let reveal = hero.panels.compaction_reveal == Some(seq);
+                if reveal {
+                    hero.panels.compaction_reveal = None;
+                }
                 match result {
                     Ok(Some(text)) => {
                         let text = SharedString::from(text);
                         state.text = Some(text.clone());
-                        if open_sidebar {
+                        if reveal {
                             let already_open = hero.panels.open;
                             hero.open_right();
                             hero.panels
@@ -2935,6 +2957,7 @@ impl Hero {
     }
 
     fn activate_tab(&mut self, ix: usize, window: &Window, cx: &mut Context<Self>) {
+        self.panels.compaction_reveal = None;
         self.panels.active = ix;
         self.panels.guide_menu = None;
         self.panels.prune_previews();
@@ -5292,6 +5315,33 @@ mod tests {
             },
         }))
         .unwrap()
+    }
+
+    #[gpui::test]
+    fn a_pending_inline_summary_can_open_in_the_side_panel(cx: &mut TestAppContext) {
+        let (chat, cx) = chat(cx);
+        chat.update_in(cx, |hero, window, cx| {
+            hero.turn.session = Some("chat".into());
+            hero.load_compaction_summary_with(3, false, std::future::ready(Ok(Some("summary".into()))), window, cx);
+            assert!(hero.panels.compaction_state(3).unwrap().opening);
+            hero.open_compaction_summary(3, 5, window, cx);
+        });
+        cx.run_until_parked();
+        chat.update_in(cx, |hero, _, _| {
+            assert_eq!(hero.panels.compaction_state(3).unwrap().text.as_ref().map(|text| text.as_str()), Some("summary"));
+            assert!(hero.panels.is_open(), "the click while reading should have opened the side panel");
+            assert!(matches!(hero.panels.active_tab(), Some(Tab::Compaction { seq: 3, .. })));
+        });
+        chat.update_in(cx, |hero, window, cx| {
+            hero.load_compaction_summary_with(4, false, std::future::ready(Ok(Some("other".into()))), window, cx);
+            hero.open_compaction_summary(4, 6, window, cx);
+            hero.open_files_tab(window, cx);
+        });
+        cx.run_until_parked();
+        chat.update_in(cx, |hero, _, _| {
+            assert!(hero.panels.compaction_state(4).unwrap().text.is_some());
+            assert!(matches!(hero.panels.active_tab(), Some(Tab::Files)), "a newer tab takes priority");
+        });
     }
 
     #[gpui::test]
