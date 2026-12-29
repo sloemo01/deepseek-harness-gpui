@@ -541,6 +541,7 @@ fn summary_meta(meta: Option<&Value>) -> Option<Value> {
 pub(super) enum Link {
     None,
     File { path: String, line: Option<u64> },
+    /// One inline list. Its paths become links only after a successful result.
     Files(Vec<ToolRowFileTarget>),
     Url(String),
 }
@@ -1110,11 +1111,7 @@ impl View {
         // clicked; the file is linked beside the picture.
         let link = if cue || exit.is_some() || (row.image.is_some() && !pictures.is_empty()) {
             Link::None
-        } else if let Some(targets) = row
-            .file_targets
-            .filter(|targets| targets.iter().any(|target| target.file_path.is_some()))
-            .filter(|_| row.state == ToolRowState::Ok)
-        {
+        } else if let Some(targets) = row.file_targets {
             Link::Files(targets)
         } else if let Some(path) = row.file_path {
             Link::File {

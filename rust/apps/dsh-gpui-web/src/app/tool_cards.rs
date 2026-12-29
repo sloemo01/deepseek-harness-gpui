@@ -1325,9 +1325,17 @@ fn image(
             mono(div().mt(px(4.0)), 16.0, cx)
                 .child(div().flex().max_w_full().child({
                     let (open, path) = (open.clone(), model.path.clone());
+                    #[cfg(not(test))]
+                    let label = path.clone();
+                    #[cfg(test)]
+                    let label = {
+                        let label = gpui::StyledText::new(SharedString::from(path.clone()));
+                        super::steps::observe_path_ink(label.layout(), &path, vec![0..path.len()]);
+                        label
+                    };
                     super::steps::link(
                         format!("{key}:path"),
-                        div().child(path.clone()).into_any_element(),
+                        div().child(label).into_any_element(),
                         p.alias_label_tertiary.into(),
                         super::object_menu::Object::File(path.clone()),
                         move |window, cx| open(path.clone(), None, window, cx),

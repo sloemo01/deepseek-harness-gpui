@@ -879,6 +879,19 @@ impl TextLayout {
         self.0.borrow().as_ref().unwrap().len
     }
 
+    /// Bytes of the original text in a single laid-out line, excluding the
+    /// truncation suffix. Read after prepaint chooses the final width.
+    pub fn visible_prefix_len(&self, original: &str, suffix: &str) -> Option<usize> {
+        let state = self.0.borrow();
+        let [line] = state.as_ref()?.lines.as_slice() else { return None };
+        let shown = line.text.as_ref();
+        if shown == original {
+            Some(shown.len())
+        } else {
+            shown.strip_suffix(suffix).filter(|prefix| original.starts_with(*prefix)).map(str::len)
+        }
+    }
+
     /// The text for this layout.
     pub fn text(&self) -> String {
         self.0
@@ -1063,6 +1076,15 @@ impl Element for InteractiveText {
             |interactive_state, window| {
                 let mut interactive_state = interactive_state.unwrap_or_default();
                 if let Some(click_listener) = self.click_listener.take() {
+                    // Keep range indices stable, without making the ellipsis
+                    // or any omitted bytes part of a click target.
+                    if let Some(TextOverflow::Truncate(suffix)) = window.text_style().text_overflow
+                        && let Some(visible) = text_layout.visible_prefix_len(&self.text.text, &suffix)
+                    {
+                        for range in &mut self.clickable_ranges {
+                            range.end = range.end.min(visible);
+                        }
+                    }
                     let mouse_position = window.mouse_position();
                     if let Ok(ix) = text_layout.index_for_position(mouse_position)
                         && self

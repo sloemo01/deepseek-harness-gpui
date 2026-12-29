@@ -177,6 +177,8 @@ A settled tool call shares the exact-sized text of its history event. The call k
 
 Closed work rows keep their headers but not their card bodies. Opening a row builds its card; a visible closing row keeps the body until the animation ends. An open body outside the viewport can be rebuilt at the same size when it comes back into view.
 
+An edit row lists its paths on one line, with one ellipsis if needed. The size and changed-line counts remain visible beyond it. In a finished row, only the visible names of openable files are underlined and clickable; a comma or an empty part of the row still opens or closes the edit details.
+
 The window targets 32 MiB of loaded history text per chat. It releases the oldest eligible result bodies outside the visible rows, even within a running turn, but keeps their sequence and headings. Opening one loads its original event; a failed load can be retried. Visible and open cards, call and message inputs, and results used by specialized rows or conversation state take priority over the budget. Search and export still read the authoritative Host history.
 
 Opening a stored chat asks for about 4 MiB of history records, keeping at least the newest 50 messages when available. Follow extends a verified preview from its last sequence, sending only the intervening records and then the live stream. If it cannot extend that page, it sends a new authoritative page instead. Callers that omit the byte limit still get the message-aligned window.

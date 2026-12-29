@@ -7,10 +7,11 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::ops::Range;
 use std::rc::Rc;
 use std::time::Duration;
 
-use dsh_client_ui_tool::units::u127a::{FILE_TARGET_MOVE, FILE_TARGET_SEPARATOR, ToolRowState};
+use dsh_client_ui_tool::units::u127a::{FILE_TARGET_MOVE, FILE_TARGET_SEPARATOR, ToolRowFileTarget, ToolRowState};
 use dsh_client_ui_trajectory::units::u136b::InspectTarget;
 use dsh_ui_prelude::components::truncated;
 use dsh_ui_prelude::morph::morph;
@@ -18,7 +19,7 @@ use dsh_ui_prelude::scrollbar::Scrollbar;
 use dsh_ui_prelude::{ActiveTheme, Elevation, Localize, icon};
 use gpui::{
     Animation, AnimationExt, AnyElement, App, ElementId, FontWeight, Hsla, InteractiveElement,
-    IntoElement, ParentElement, Pixels, ScrollHandle, SharedString, StatefulInteractiveElement,
+    InteractiveText, IntoElement, ParentElement, Pixels, ScrollHandle, SharedString, StatefulInteractiveElement,
     Styled, WeakEntity, Window, canvas, div, fill, linear_color_stop, linear_gradient, point,
     prelude::FluentBuilder, px, size,
 };
@@ -44,6 +45,7 @@ const FADE: f32 = 24.0;
 pub(super) const ROW_GAP: f32 = 4.0;
 pub(super) const GROUP_BODY_GAP: f32 = 8.0;
 const FADE_MS: f64 = 100.0;
+const FILE_SUMMARY_ELLIPSIS: &str = "…";
 
 /// One process row and its disclosure state.
 #[derive(Clone, PartialEq)]
@@ -427,6 +429,81 @@ pub(super) fn link(
         .into_any_element()
 }
 
+/// Each path keeps its own action; the separators, move sources and ellipsis do not.
+fn file_summary(
+    key: &str,
+    targets: &[ToolRowFileTarget],
+    color: Hsla,
+    open: impl Fn(&str, &mut Window, &mut App) + 'static,
+    menu: impl Fn(&str, &gpui::MouseDownEvent, &mut App) + 'static,
+) -> AnyElement {
+    let mut line = String::new();
+    let mut links = Vec::<(Range<usize>, String)>::new();
+    for (index, target) in targets.iter().enumerate() {
+        if index > 0 {
+            line.push_str(FILE_TARGET_SEPARATOR);
+        }
+        if let Some(old) = &target.from {
+            line.push_str(old);
+            line.push_str(FILE_TARGET_MOVE);
+        }
+        let start = line.len();
+        line.push_str(&target.label);
+        if let Some(path) = &target.file_path {
+            links.push((start..line.len(), path.clone()));
+        }
+    }
+
+    let source = SharedString::from(line);
+    let text = gpui::StyledText::new(source.clone());
+    let layout = text.layout().clone();
+    let ranges: Vec<_> = links.iter().map(|(range, _)| range.clone()).collect();
+    #[cfg(test)]
+    file_summary_tests::observe(&layout, &source, ranges.clone());
+    if links.is_empty() {
+        return truncated(text).flex_initial().into_any_element();
+    }
+    let links = Rc::new(links);
+    let click_targets = links.clone();
+    let menu_layout = layout.clone();
+    let menu_source = source.clone();
+    let text = InteractiveText::new(SharedString::from(format!("{key}:paths")), text)
+        .on_click(ranges.clone(), move |index, window, cx| {
+            if let Some((_, path)) = click_targets.get(index) {
+                cx.stop_propagation();
+                open(path, window, cx);
+            }
+        });
+    truncated(text)
+        .debug_selector(|| "tool-file-summary".into())
+        .relative()
+        .flex_initial()
+        .on_mouse_down(gpui::MouseButton::Right, move |event, _, cx| {
+            if let Ok(index) = menu_layout.index_for_position(event.position)
+                && menu_layout.visible_prefix_len(&menu_source, FILE_SUMMARY_ELLIPSIS).is_some_and(|end| index < end)
+                && let Some((_, path)) = links.iter().find(|(range, _)| range.contains(&index))
+            {
+                menu(path, event, cx);
+            }
+        })
+        .child(canvas(|_, _, _| {}, move |bounds, _, window, _| {
+            let Some(visible) = layout.visible_prefix_len(&source, FILE_SUMMARY_ELLIPSIS) else { return };
+            let pixel = px(1.0);
+            for range in &ranges {
+                for span in layout.range_bounds(range.start..range.end.min(visible)) {
+                    let y = span.bottom() - px(4.0);
+                    let mut x = span.left().max(bounds.left());
+                    let right = span.right().min(bounds.right());
+                    while x + pixel <= right {
+                        window.paint_quad(fill(gpui::Bounds::new(point(x, y), size(pixel, pixel)), color));
+                        x += pixel * 2.0;
+                    }
+                }
+            }
+        }).absolute().size_full())
+        .into_any_element()
+}
+
 /// Summary of a tool row, with its links.
 fn tool_summary(
     key: &str,
@@ -448,7 +525,14 @@ fn tool_summary(
         }
     };
     let text = |text: SharedString| {
-        truncated(maybe_shimmer(text, running, format!("{key}:summary"), cx)).into_any_element()
+        if running {
+            truncated(maybe_shimmer(text, true, format!("{key}:summary"), cx)).into_any_element()
+        } else {
+            let styled = gpui::StyledText::new(text.clone());
+            #[cfg(test)]
+            file_summary_tests::observe(styled.layout(), &text, vec![0..text.len()]);
+            truncated(styled).into_any_element()
+        }
     };
     match &view.link {
         Link::File { path, line } => link(
@@ -471,34 +555,15 @@ fn tool_summary(
                 },
             )
         }
-        Link::Files(targets) => div()
-            .flex()
-            .min_w_0()
+        Link::Files(targets) if view.state == ToolRowState::Ok && !running => {
+            let hero = hero.clone();
+            file_summary(key, targets, color, move |path, window, cx| {
+                let _ = hero.update(cx, |hero, cx| hero.open_workspace_file(path.to_owned(), None, window, cx));
+            }, |path, event, cx| super::object_menu::open(Object::File(path.to_owned()), event, cx))
+        }
+        Link::Files(_) => truncated(maybe_shimmer(summary, running, format!("{key}:summary"), cx))
+            .debug_selector(|| "tool-file-summary".into())
             .flex_initial()
-            .overflow_hidden()
-            .whitespace_nowrap()
-            .children(targets.iter().enumerate().flat_map(|(ix, target)| {
-                let mut before = String::new();
-                if ix > 0 {
-                    before.push_str(FILE_TARGET_SEPARATOR);
-                }
-                if let Some(from) = &target.from {
-                    before.push_str(from);
-                    before.push_str(FILE_TARGET_MOVE);
-                }
-                let label = SharedString::from(target.label.clone());
-                let name = match &target.file_path {
-                    None => label.into_any_element(),
-                    Some(path) => link(
-                        format!("{key}:file:{ix}"),
-                        label.into_any_element(),
-                        color,
-                        Object::File(path.clone()),
-                        open(path, None),
-                    ),
-                };
-                [div().flex_none().child(before).into_any_element(), name]
-            }))
             .into_any_element(),
         Link::None => truncated(maybe_shimmer(
             summary,
@@ -554,11 +619,13 @@ fn tool_trailing(view: &View, lit: bool, cx: &App) -> Vec<AnyElement> {
                 .flex_none()
                 .ml(px(4.0))
                 .whitespace_nowrap()
+                .debug_selector(|| "tool-summary-size".into())
                 .child(suffix.clone())
                 .into_any_element(),
         );
     }
-    if let Some((added, removed)) = view.totals {
+    let paths = matches!(&view.link, Link::Files(_));
+    if view.totals.is_some() || paths {
         let count = |text: String, color: gpui::Rgba| {
             div().when(lit, |count| count.text_color(color)).child(text)
         };
@@ -568,13 +635,15 @@ fn tool_trailing(view: &View, lit: bool, cx: &App) -> Vec<AnyElement> {
                 .flex_none()
                 .gap(px(6.0))
                 .ml(px(10.0))
+                .debug_selector(|| "tool-summary-counts".into())
                 .font_family(cx.theme().typography.code_family.clone())
                 .text_size(px(11.0))
-                .child(count(format!("+{added}"), p.alias_state_success_primary))
-                .child(count(
-                    format!("\u{2212}{removed}"),
-                    p.alias_state_error_primary,
-                ))
+                // Leave room for the usual totals before they arrive. Larger
+                // counts may still take their natural width.
+                .when(paths, |seat| seat.min_w(px(76.0)))
+                .when_some(view.totals, |seat, (added, removed)| seat
+                    .child(count(format!("+{added}"), p.alias_state_success_primary))
+                    .child(count(format!("\u{2212}{removed}"), p.alias_state_error_primary)))
                 .into_any_element(),
         );
     }
@@ -1381,6 +1450,13 @@ pub(super) fn group(
         .children(body)
         .into_any_element()
 }
+
+#[cfg(test)]
+#[path = "steps/file_summary_tests.rs"]
+mod file_summary_tests;
+
+#[cfg(test)]
+pub(super) use file_summary_tests::observe as observe_path_ink;
 
 #[cfg(test)]
 mod heading_tests {
