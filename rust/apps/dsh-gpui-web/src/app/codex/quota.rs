@@ -181,6 +181,7 @@ impl Panel {
 impl Hero {
     pub(crate) fn invalidate_quota(&mut self) {
         self.quota = Panel {
+            mode: std::mem::take(&mut self.quota.mode),
             generation: self.quota.generation + 1,
             ..Default::default()
         };
@@ -772,6 +773,28 @@ pub(crate) fn resets_at(at: &Value, key: &'static str, cx: &App) -> String {
         None => t(cx, "resetUnknown").into(),
     }
 }
+
+#[gpui::test]
+fn changing_accounts_keeps_the_quota_display_mode(cx: &mut gpui::TestAppContext) {
+    cx.update(|cx| {
+        dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+        dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+        dsh_ui_prelude::components::InputModality::init(cx);
+    });
+    let (hero, cx) = cx.add_window_view(Hero::new);
+    hero.update_in(cx, |hero, _, _| {
+        for mode in ["off", "bar"] {
+            hero.quota = Panel::from_cached(mode, Some(&json!({"windows":[{"remaining":23}]})), 0);
+            hero.quota.busy = true;
+            hero.quota.generation = 3;
+            hero.invalidate_quota();
+            assert_eq!(hero.quota.mode, mode, "display mode belongs to the preference, not the account");
+            assert_eq!(hero.quota.generation, 4);
+            assert!(hero.quota.data.is_null() && !hero.quota.busy && !hero.quota.cached);
+        }
+    });
+}
+
 #[test]
 fn reset_confirmation_waits_and_expires() {
     let c = json!({"readyAt":105,"expiresAt":160});
