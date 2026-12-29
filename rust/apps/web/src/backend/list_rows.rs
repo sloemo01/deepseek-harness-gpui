@@ -2,18 +2,17 @@
 //! stored logs, and kept in the list index when a Session closes.
 
 use super::{BackendProjectionSession, DecodedListRow, is_blank, list_updated_at};
-use crate::session_list_index::{SessionListIndex, holds_current_log};
+use crate::session_list_index::SessionListIndex;
 use dsh_api_session_controller::units::u003::wire::{
     SessionProjectionHints, SessionProjectionHintsKind,
 };
 use dsh_core::events::EventEnvelope;
 use dsh_core::session_header::{SessionHeader, find_inherited_event_count};
 use dsh_core_session::units::u023a::LiveSession;
-use dsh_session_session_persistence::{SessionPersistenceRuntime, off_worker};
+use dsh_session_session_persistence::{ClosedLog, SessionPersistenceRuntime, off_worker};
 use dsh_session_session_projection::integration::SessionProjectionRuntime;
 use dsh_session_session_projection::units::u038a::ProjectionSession;
 use serde_json::{Map, Value};
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::runtime::{Handle, RuntimeFlavor};
@@ -173,33 +172,29 @@ pub(super) fn keep_closed(
     state_root: &std::path::Path,
 ) {
     let index = SessionListIndex::new(state_root);
-    let sessions_root = state_root.join("sessions");
-    runtime.on_closed(Box::new(move |session| {
-        off_worker(|| keep(&index, &sessions_root, &projections, &view_inputs, session))
+    runtime.on_closed(Box::new(move |session, log| {
+        if let Some(log) = log {
+            off_worker(|| keep(&index, &projections, &view_inputs, session, log));
+        }
     }));
 }
 
-fn keep(
+pub(super) fn keep(
     index: &SessionListIndex,
-    sessions_root: &PathBuf,
     projections: &SessionProjectionRuntime,
     view_inputs: &ViewInputs,
     session: &LiveSession,
+    log: &ClosedLog,
 ) {
-    let header = session.header();
-    let dir = dsh_session_session_persistence_jsonl::session_dir(
-        sessions_root,
-        header.cwd.as_deref(),
-        &header.id,
-    );
-    let Some(dir) = dir.ok().filter(|dir| holds_current_log(dir)) else {
+    if session.len() as u64 != log.event_count {
         return;
-    };
+    }
     let (summary_keys, view_inputs) = key_inputs(projections, view_inputs);
-    if let Some(key) = index.key(&summary_keys, &view_inputs, &[dir])
+    if let Some(key) = index.key_for_closed_log(&summary_keys, &view_inputs, log)
         && let Some(row) = live(projections, session)
+        && session.len() as u64 == log.event_count
         && let Ok(row) = serde_json::to_value(row)
     {
-        index.write(header.id.as_str(), &key, row);
+        index.write(session.id().as_str(), &key, row);
     }
 }

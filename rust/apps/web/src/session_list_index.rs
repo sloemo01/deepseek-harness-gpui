@@ -7,9 +7,8 @@
 //! children's while its log is in an older format (migrating a parent merges
 //! child facts), and the running executable, plus the inputs besides fold state that a summary view reads
 //! (the `permissions` view derives from the permission composition). The
-//! write lease (`session.lock`) counts only by presence and size, since it is
-//! never read. A stored row is served only while every one of those
-//! identities (`size`, `mtime` ns, `ctime` ns, inode) is unchanged and the
+//! write lease (`session.lock`) is not part of the log identity. A stored row
+//! is served only while every identity (`size`, `mtime` ns, `ctime` ns, inode) is unchanged and the
 //! summary key set is the same; any difference, absence or unreadable entry
 //! falls back to decoding the log. Rows are never served across a rebuild,
 //! and the index is off while any summary key is neither in
@@ -19,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
 
+use dsh_session_session_persistence::ClosedLog;
 use dsh_session_session_persistence_jsonl::units::u020c::lease::LEASE_FILENAME;
 use serde_json::{Value, json};
 
@@ -93,6 +93,22 @@ impl SessionListIndex {
             "viewInputs": view_inputs,
             "files": dirs.iter().map(|dir| directory_identity(dir)).collect::<Vec<_>>(),
         }))
+    }
+
+    /// Build a row key only if it contains the log observed under the writer's lease.
+    pub(crate) fn key_for_closed_log(
+        &self,
+        summary_keys: &[String],
+        view_inputs: &Value,
+        log: &ClosedLog,
+    ) -> Option<Value> {
+        let dir = log.path.parent()?.to_path_buf();
+        let name = log.path.file_name()?.to_str()?;
+        let key = self.key(summary_keys, view_inputs, &[dir])?;
+        let stamp = identity(&log.metadata);
+        let same = key["files"][0][1].as_array()?.iter()
+            .any(|entry| entry[0].as_str() == Some(name) && entry[1] == stamp);
+        same.then_some(key)
     }
 
     /// The stored row of `session_id` when it was computed under `key`.

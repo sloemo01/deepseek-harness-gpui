@@ -15,7 +15,7 @@ use dsh_core::session_header::{SessionHeader, SessionSeedEventState};
 use dsh_prelude::tokio::sync::Mutex as AsyncMutex;
 use dsh_session_session_format::SessionFormatRecovery;
 use dsh_session_session_persistence::{
-    ParentForkSource, SessionAccess, SessionFormatStatus, SessionHandle, SessionHandleReadResult,
+    ClosedLog, ParentForkSource, SessionAccess, SessionFormatStatus, SessionHandle, SessionHandleReadResult,
     SessionLocation, SessionPersistence, SessionPersistenceCreateOptions, SessionPersistenceError,
     SessionPersistenceRevision, SessionPersistenceSnapshot, assert_contiguous, assert_stored_id,
     session_format_version_refusal, validate_create_header, validate_stored_events,
@@ -1487,9 +1487,19 @@ impl SessionHandle for JsonlSessionHandle {
     }
 
     async fn close(&self) -> Result<(), SessionPersistenceError> {
+        self.finish_close(false).await.map(|_| ())
+    }
+
+    async fn close_with_log(&self) -> Result<Option<ClosedLog>, SessionPersistenceError> {
+        self.finish_close(true).await
+    }
+}
+
+impl JsonlSessionHandle {
+    async fn finish_close(&self, capture_log: bool) -> Result<Option<ClosedLog>, SessionPersistenceError> {
         let mut state = self.state.lock().await;
         if state.closed {
-            return Ok(());
+            return Ok(None);
         }
         let mut drain_failure = None;
         while !state.buffered.is_empty() {
@@ -1505,12 +1515,20 @@ impl SessionHandle for JsonlSessionHandle {
         }
         state.closed = true;
         let materialized = state.materialized;
+        let log = if capture_log && drain_failure.is_none() && materialized && state.lease.is_some() {
+            self.service.target_path(&self.header).ok().and_then(|path| {
+                let metadata = fs::metadata(&path).ok()?;
+                metadata.is_file().then_some(ClosedLog { path, metadata, event_count: state.cursor })
+            })
+        } else {
+            None
+        };
         state.lease = None;
         self.service.release_handle(self, materialized);
         if let Some(error) = drain_failure {
             Err(error)
         } else {
-            Ok(())
+            Ok(log)
         }
     }
 }

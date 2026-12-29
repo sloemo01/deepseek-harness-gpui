@@ -33,7 +33,7 @@ pub use runtime::{
     SessionPersistenceRuntime, SessionPersistenceRuntimeError, SessionPersistenceService,
 };
 pub use traits::{
-    ParentForkSource, SessionAccess, SessionFormatStatus, SessionHandle, SessionHandleReadResult,
+    ClosedLog, ParentForkSource, SessionAccess, SessionFormatStatus, SessionHandle, SessionHandleReadResult,
     SessionInspection, SessionPersistence, SessionPersistenceCreateOptions,
     SessionPersistenceRevision, SessionPersistenceSnapshot,
 };

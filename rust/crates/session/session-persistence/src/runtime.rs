@@ -24,7 +24,7 @@ use dsh_prelude::tokio::sync::{mpsc, oneshot};
 use dsh_session_session_projection::integration::SessionProjectionRuntime;
 
 use crate::{
-    ParentForkSource, SessionAccess, SessionHandle, SessionPersistence,
+    ClosedLog, ParentForkSource, SessionAccess, SessionHandle, SessionPersistence,
     SessionPersistenceCreateOptions, SessionPersistenceError,
 };
 
@@ -132,7 +132,10 @@ const LIVE_APPEND_BATCH_MAX_EVENTS: usize = 64;
 enum QueueItem {
     Notify,
     Flush(oneshot::Sender<Result<(), String>>),
-    Close(oneshot::Sender<Result<(), String>>),
+    Close {
+        capture_log: bool,
+        reply: oneshot::Sender<Result<Option<ClosedLog>, String>>,
+    },
 }
 
 fn live_batch(session: &LiveSession, next_seq: u64, target_seq: u64) -> Vec<EventEnvelope> {
@@ -265,10 +268,14 @@ async fn attachment_worker(
                         };
                         let _ = reply.send(result);
                     }
-                    QueueItem::Close(reply) => {
+                    QueueItem::Close { capture_log, reply } => {
                         let drain = drain_current(&session, &mut handle, &mut next_seq).await;
-                        let close = handle.close().await.map_err(|error| error.to_string());
-                        let result = drain.and(close);
+                        let close = if capture_log && drain.is_ok() {
+                            handle.close_with_log().await
+                        } else {
+                            handle.close().await.map(|()| None)
+                        };
+                        let result = drain.and(close.map_err(|error| error.to_string()));
                         closed.store(true, Ordering::SeqCst);
                         let _ = reply.send(result);
                         break;
@@ -292,30 +299,34 @@ impl Attachment {
         let _ = self.queue.try_send(QueueItem::Notify);
     }
 
-    async fn ask(&self, close: bool) -> Result<Result<(), String>, SessionPersistenceRuntimeError> {
-        let (reply, wait) = oneshot::channel();
-        let item = if close {
-            QueueItem::Close(reply)
-        } else {
-            QueueItem::Flush(reply)
-        };
-        let id = self.session.id();
-        let answer = match self.queue.send(item).await {
-            Ok(()) => self.answer(wait).await,
-            Err(_) => None,
-        };
+    async fn flush(&self) -> IoResult<Result<(), String>> {
+        self.request(QueueItem::Flush).await
+            .ok_or_else(|| SessionPersistenceRuntimeError::WorkerClosed(self.session.id()))
+    }
+
+    async fn close(&self, capture_log: bool) -> IoResult<Result<Option<ClosedLog>, String>> {
+        let answer = self.request(|reply| QueueItem::Close { capture_log, reply }).await;
         match answer {
             Some(result) => Ok(result),
             // Another closer was first and got the answer.
-            None if close && self.closed.load(Ordering::SeqCst) => Ok(Ok(())),
-            None => Err(SessionPersistenceRuntimeError::WorkerClosed(id)),
+            None if self.closed.load(Ordering::SeqCst) => Ok(Ok(None)),
+            None => Err(SessionPersistenceRuntimeError::WorkerClosed(self.session.id())),
         }
+    }
+
+    async fn request<T>(
+        &self,
+        item: impl FnOnce(oneshot::Sender<Result<T, String>>) -> QueueItem,
+    ) -> Option<Result<T, String>> {
+        let (reply, wait) = oneshot::channel();
+        self.queue.send(item(reply)).await.ok()?;
+        self.answer(wait).await
     }
 
     /// The worker's answer, or `None` when it ended without one. A request sent
     /// while the worker ends can stay in the queue, unanswered, for as long as
     /// this attachment exists.
-    async fn answer(&self, mut wait: oneshot::Receiver<Result<(), String>>) -> Option<Result<(), String>> {
+    async fn answer<T>(&self, mut wait: oneshot::Receiver<Result<T, String>>) -> Option<Result<T, String>> {
         dsh_prelude::tokio::select! {
             answer = &mut wait => answer.ok(),
             // The worker answers before it lets go of the queue.
@@ -354,8 +365,9 @@ pub type CreatedHook =
     Box<dyn Fn(SessionHeader) -> dsh_prelude::futures::future::BoxFuture<'static, ()> + Send + Sync>;
 
 /// Work for a Session whose log was just closed and holds all its events. Its
-/// projections are still attached, and nothing reopens it until this returns.
-pub type ClosedHook = Box<dyn Fn(&LiveSession) + Send + Sync>;
+/// projections are still attached. The optional log identity precedes release
+/// of the write lease. This runtime waits for the hook before resuming the Session.
+pub type ClosedHook = Box<dyn Fn(&LiveSession, Option<&ClosedLog>) + Send + Sync>;
 
 /// Runtime-facing persistence owner registered beside `sessionPersistence`.
 ///
@@ -928,7 +940,7 @@ impl SessionPersistenceRuntime {
         let Some(attachment) = attachment else {
             return Ok(false);
         };
-        let result = attachment.ask(false).await?;
+        let result = attachment.flush().await?;
         result.map_err(|message| SessionPersistenceRuntimeError::Join(message))?;
         Ok(true)
     }
@@ -955,7 +967,7 @@ impl SessionPersistenceRuntime {
         };
         let mut failures = Vec::new();
         for attachment in attachments {
-            match attachment.ask(false).await {
+            match attachment.flush().await {
                 Ok(Ok(())) => {}
                 Ok(Err(error)) => failures.push(error),
                 Err(error) => failures.push(error.to_string()),
@@ -1090,7 +1102,8 @@ async fn close_attachment(inner: &Arc<RuntimeInner>, id: &SessionId) -> IoResult
     if let Some(observer_id) = attachment.observer_id {
         attachment.session.unobserve(observer_id);
     }
-    let result = attachment.ask(true).await?;
+    let hook = inner.closed.get();
+    let result = attachment.close(hook.is_some()).await?;
     // The flush above yields; if the Session was reopened meanwhile, a newer
     // attachment owns this id and its live state and projections must stay.
     let still_ours = {
@@ -1107,10 +1120,10 @@ async fn close_attachment(inner: &Arc<RuntimeInner>, id: &SessionId) -> IoResult
         ours
     };
     if !still_ours {
-        return result.map_err(SessionPersistenceRuntimeError::Join);
+        return result.map(|_| ()).map_err(SessionPersistenceRuntimeError::Join);
     }
-    if let Some(hook) = inner.closed.get().filter(|_| result.is_ok()) {
-        hook(&attachment.session);
+    if let (Some(hook), Ok(log)) = (hook, &result) {
+        hook(&attachment.session, log.as_ref());
     }
     inner.sessions.remove(id);
     if let Some(projections) = inner
@@ -1121,7 +1134,7 @@ async fn close_attachment(inner: &Arc<RuntimeInner>, id: &SessionId) -> IoResult
     {
         projections.detach(id);
     }
-    result.map_err(SessionPersistenceRuntimeError::Join)
+    result.map(|_| ()).map_err(SessionPersistenceRuntimeError::Join)
 }
 
 /// Install one persistence backend and its lifecycle owner in a Cordis context.
@@ -1190,7 +1203,7 @@ pub fn install_in_context(
                     let closing = CloseInFlight::begin(&dispose_runtime.inner, &session.id());
                     dsh_prelude::tokio::spawn(async move {
                         let _closing = closing;
-                        let _ = attachment.ask(true).await;
+                        let _ = attachment.close(false).await;
                     });
                     dispose_runtime.detach_projections(&session.id());
                 }
@@ -1288,16 +1301,16 @@ mod tests {
             (Attachment { session: session.clone(), observer_id: None, queue, closed }, worker)
         };
         let (attachment, worker) = attach();
-        let (first, second) = dsh_prelude::tokio::join!(attachment.ask(true), attachment.ask(true));
-        assert_eq!((first.unwrap(), second.unwrap()), (Ok(()), Ok(())));
+        let (first, second) = dsh_prelude::tokio::join!(attachment.close(false), attachment.close(false));
+        assert!(matches!((first.unwrap(), second.unwrap()), (Ok(None), Ok(None))));
         worker.await.unwrap();
-        assert_eq!(attachment.ask(true).await.unwrap(), Ok(()));
-        assert!(attachment.ask(false).await.is_err(), "nothing can be written any more");
+        assert!(matches!(attachment.close(false).await.unwrap(), Ok(None)));
+        assert!(attachment.flush().await.is_err(), "nothing can be written any more");
 
         let (attachment, worker) = attach();
         worker.abort();
         assert!(worker.await.unwrap_err().is_cancelled());
-        assert!(attachment.ask(true).await.is_err(), "nobody closed it");
+        assert!(attachment.close(false).await.is_err(), "nobody closed it");
     }
 
     #[tokio::test]
@@ -1311,12 +1324,12 @@ mod tests {
         let attachment = Attachment { session, observer_id: None, queue, closed };
         // The second closer has its place in the queue but has not used it yet.
         let place = attachment.queue.reserve().await.unwrap();
-        assert_eq!(attachment.ask(true).await.unwrap(), Ok(()));
+        assert!(matches!(attachment.close(false).await.unwrap(), Ok(None)));
         worker.await.unwrap();
         let (reply, wait) = oneshot::channel();
-        place.send(QueueItem::Close(reply));
+        place.send(QueueItem::Close { capture_log: false, reply });
         let answer = tokio::time::timeout(std::time::Duration::from_secs(5), attachment.answer(wait));
-        assert_eq!(answer.await.expect("the closer goes on"), None);
+        assert!(answer.await.expect("the closer goes on").is_none());
     }
 
     #[tokio::test]

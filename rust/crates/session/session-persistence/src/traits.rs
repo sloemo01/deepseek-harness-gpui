@@ -95,6 +95,14 @@ pub struct SessionInspection {
     pub events: Vec<EventEnvelope>,
 }
 
+/// File identity after the final append, captured before releasing the writer.
+#[derive(Debug)]
+pub struct ClosedLog {
+    pub path: std::path::PathBuf,
+    pub metadata: std::fs::Metadata,
+    pub event_count: u64,
+}
+
 /// Per-session storage handle: one open channel onto an append-only event log.
 #[async_trait]
 pub trait SessionHandle: Send + Sync {
@@ -114,6 +122,12 @@ pub trait SessionHandle: Send + Sync {
     async fn flush(&self) -> Result<(), SessionPersistenceError>;
 
     async fn close(&self) -> Result<(), SessionPersistenceError>;
+
+    /// Close and identify the durable log where supported, without reading its contents.
+    async fn close_with_log(&self) -> Result<Option<ClosedLog>, SessionPersistenceError> {
+        self.close().await?;
+        Ok(None)
+    }
 }
 
 /// Durable append-only Session storage service trait (JSONL, SQLite, etc.).

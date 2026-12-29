@@ -18599,6 +18599,53 @@ export function apply(ctx, config) {
     }
 
     #[tokio::test]
+    async fn a_closed_list_row_does_not_describe_a_newer_log() {
+        use dsh_session_session_persistence::SessionAccess;
+
+        let (backend, id, root) = backend_with_session().await;
+        backend.session_rename(SessionRenameRequest {
+            session_id: id.as_str().into(),
+            title: "Before close".into(),
+        }).await.unwrap();
+        backend.runtime.close_all().await.unwrap();
+        drop(backend);
+
+        let backend = BrowserBackend::open(&root).await.unwrap();
+        let runtime = SessionPersistenceRuntime::new(Arc::new(backend.persistence.clone()));
+        let projections = backend.projections.clone();
+        runtime.install_projection_runtime(projections.clone());
+        let session_id = CoreSessionId::from(id.as_str());
+        runtime.resume_session(&session_id).await.unwrap();
+
+        let writer = JsonlSessionPersistence::open_root(
+            backend.persistence.root(), backend.persistence.compression(),
+        ).unwrap();
+        let view_inputs = backend.summary_view_inputs.clone();
+        let index = crate::session_list_index::SessionListIndex::new(&root);
+        runtime.on_closed(Box::new(move |closed, log| {
+            // A different store instance only acquires the writer after the first lease is gone.
+            std::thread::scope(|scope| scope.spawn(|| {
+                let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+                rt.block_on(async {
+                    let handle = writer.open(&closed.id(), SessionAccess::Write).await.unwrap();
+                    handle.append(&[event("session/title", closed.len() as u64, json!({
+                        "title":"After close", "messageSeqs":[], "source":{"kind":"user"}
+                    })).unwrap()]).await.unwrap();
+                    handle.close().await.unwrap();
+                });
+            }).join().unwrap());
+            list_rows::keep(&index, &projections, &view_inputs, closed, log.expect("log observed under the lease"));
+        }));
+        runtime.close_session(&session_id).await.unwrap();
+
+        let list = backend.session_list().await.unwrap();
+        let row = list["items"].as_array().unwrap().iter()
+            .find(|row| row["sessionId"] == id).expect("the session was listed");
+        let _ = std::fs::remove_dir_all(root);
+        assert_eq!(row["projections"]["values"]["title"], "After close");
+    }
+
+    #[tokio::test]
     async fn cold_list_rows_come_from_the_verified_index_until_a_file_changes() {
         let (backend, session_id, root) = backend_with_session().await;
         backend.runtime.close_all().await.expect("close sessions");
