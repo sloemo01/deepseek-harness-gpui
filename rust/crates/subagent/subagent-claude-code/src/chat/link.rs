@@ -40,8 +40,8 @@ pub(super) struct Link {
 
 #[derive(Default)]
 struct State {
-    /// The messages Claude Code was given, by their id in DSH's log.
-    given: HashMap<String, Given>,
+    /// Wire versions by DSH log id, oldest first. Only the last can be reused.
+    given: HashMap<String, Vec<Given>>,
     /// How many messages were given.
     gives: u64,
     calls: HashMap<String, watch::Sender<Call>>,
@@ -106,6 +106,8 @@ struct Running {
 struct Given {
     /// The id Claude Code knows the message by. It takes each id only once.
     id: String,
+    /// The exact content of the current version. Superseded versions only keep wire state.
+    content: Option<Value>,
     stage: Stage,
     /// It was part of a request, not only sent ahead while Claude worked.
     asked: bool,
@@ -115,7 +117,8 @@ struct Given {
     clears: bool,
     /// Claude Code has it. Until then it is still being read for Claude.
     sent: bool,
-    /// Which give this is: a message that was changed comes again under its id.
+    withdrawn: bool,
+    /// Fences the asynchronous preparation of this version's content.
     give: u64,
 }
 
@@ -124,8 +127,15 @@ enum Stage {
     Waiting,
     Reading,
     Answered,
+    Cancelled,
     /// The request that carried it failed.
     Failed,
+}
+
+impl Given {
+    fn busy(&self) -> bool {
+        matches!(self.stage, Stage::Waiting | Stage::Reading)
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -295,20 +305,26 @@ impl Link {
                 Some(message)
             }
             Received::Message { ref id, state: now } => {
-                let given = state.given.iter_mut().find(|(_, given)| given.id == *id);
-                let (key, given) = given?;
-                let key = key.clone();
+                let (versions, at) = state.given.values_mut().find_map(|versions| {
+                    let at = versions.iter().position(|given| given.id == *id)?;
+                    Some((versions, at))
+                })?;
+                let superseded = at + 1 < versions.len();
+                let given = &mut versions[at];
                 match (now, given.stage) {
                     (MessageState::Started, Stage::Waiting) => given.stage = Stage::Reading,
                     (MessageState::Completed, Stage::Waiting | Stage::Reading) => {
                         given.stage = Stage::Answered;
                     }
-                    // Claude never read it. It can be sent again.
                     (MessageState::Cancelled, Stage::Waiting) => {
-                        state.given.remove(&key);
+                        given.stage = Stage::Cancelled;
+                        given.content = None;
                     }
                     (MessageState::Cancelled, Stage::Reading) => given.stage = Stage::Answered,
                     _ => {}
+                }
+                if superseded && !given.busy() {
+                    versions.remove(at);
                 }
                 Some(message)
             }
@@ -321,13 +337,15 @@ impl Link {
             Received::Ended(ref ended) => {
                 state.running.clear();
                 state.writing = false;
-                for given in state.given.values_mut() {
-                    if given.stage == Stage::Reading {
-                        given.stage = if ended.is_error {
-                            Stage::Failed
-                        } else {
-                            Stage::Answered
-                        };
+                for versions in state.given.values_mut() {
+                    for given in versions.iter_mut() {
+                        if given.stage == Stage::Reading {
+                            given.stage = if ended.is_error { Stage::Failed } else { Stage::Answered };
+                        }
+                    }
+                    if let Some(current) = versions.pop() {
+                        versions.retain(Given::busy);
+                        versions.push(current);
                     }
                 }
                 Some(message)
@@ -336,50 +354,76 @@ impl Link {
         }
     }
 
-    /// Gives Claude Code the message `id` of DSH's log, unless it has it already.
+    /// Gives Claude Code this version of `id`, unless it has that version already.
     /// `asked` is false for a message that is sent ahead, `typed` for one the
     /// person did not write. `wanted` is false once the person took it back.
     /// Returns the id Claude Code knows it by, or `None` when it is not for Claude.
     pub async fn give(
         &self,
         id: &str,
+        version: &Value,
         asked: bool,
         typed: bool,
         wanted: impl Fn() -> bool,
         content: impl Future<Output = Option<Vec<Value>>>,
     ) -> Option<String> {
+        if !wanted() {
+            return None;
+        }
+        let version = version.clone();
         let (own, give) = {
             let mut state = self.state();
-            if let Some(given) = state.given.get_mut(id)
-                && given.stage != Stage::Failed
-            {
-                given.asked |= asked;
-                return Some(given.id.clone());
+            if state.ended || state.stopping || !wanted() {
+                return None;
             }
-            // Claude Code ignores an id it had before, also of a failed request.
-            let failed = state.given.contains_key(id);
-            let own = Uuid::parse_str(id).ok().filter(|_| !failed && !state.ended);
+            if let Some(given) = state.given.get_mut(id).and_then(|versions| versions.last_mut())
+                && !given.withdrawn
+                && !matches!(given.stage, Stage::Failed | Stage::Cancelled)
+                && given.content.as_ref() == Some(&version)
+            {
+                if given.sent {
+                    given.asked |= asked;
+                    return Some(given.id.clone());
+                }
+                if !asked {
+                    return None;
+                }
+                // A request can claim a message while the send-ahead task still prepares it.
+            }
+            // A retry or edit may not reuse an id the program has already seen.
+            let own = Uuid::parse_str(id).ok().filter(|_| !state.given.contains_key(id));
             let own = own.unwrap_or_else(Uuid::new_v4).to_string();
             state.gives += 1;
             let give = state.gives;
             let given = Given {
                 id: own.clone(),
+                content: Some(version),
                 stage: Stage::Waiting,
                 asked,
                 typed,
                 clears: false,
                 sent: false,
+                withdrawn: false,
                 give,
             };
-            state.given.insert(id.to_owned(), given);
+            let versions = state.given.entry(id.to_owned()).or_default();
+            if let Some(mut superseded) = versions.pop() {
+                self.withdraw_version(&mut superseded);
+                if superseded.sent && superseded.busy() {
+                    versions.push(superseded);
+                }
+            }
+            versions.push(given);
             (own, give)
         };
         let content = content.await;
         // The message and a cancel for it leave in this order: both hold the state.
         let mut state = self.state();
-        let given = state.given.get_mut(id).filter(|given| given.give == give)?;
-        let Some(content) = content.filter(|_| wanted()) else {
-            state.given.remove(id);
+        let open = !state.ended && !state.stopping;
+        let given = state.given.get_mut(id)?.last_mut().filter(|given| given.give == give)?;
+        let Some(content) = content.filter(|_| open && !given.withdrawn && wanted()) else {
+            given.stage = Stage::Cancelled;
+            given.content = None;
             return None;
         };
         given.sent = true;
@@ -392,7 +436,7 @@ impl Link {
     /// typed can wait a moment.
     pub fn make_way(self: &Arc<Self>, id: &str) {
         let mut state = self.state();
-        let Some(given) = state.given.get_mut(id) else {
+        let Some(given) = state.given.values_mut().flatten().find(|given| given.id == id) else {
             return;
         };
         given.clears = true;
@@ -435,8 +479,8 @@ impl Link {
     fn in_the_way(&self) -> Option<Vec<String>> {
         let mut state = self.state();
         let state = &mut *state;
-        let given = state.given.values();
-        let waiting = given.filter(|given| given.clears && given.stage == Stage::Waiting);
+        let given = state.given.values().flatten();
+        let waiting = given.filter(|given| given.clears && !given.withdrawn && given.stage == Stage::Waiting);
         let typed = waiting
             .map(|given| given.typed)
             .reduce(|one, other| one || other);
@@ -463,13 +507,19 @@ impl Link {
     /// Takes a message back that was sent ahead, unless Claude has read it.
     pub fn take_back(&self, id: &str) {
         let mut state = self.state();
-        if let Some(given) = state.given.get(id)
-            && given.stage == Stage::Waiting
-        {
-            if !given.sent {
-                state.given.remove(id);
-                return;
-            }
+        if let Some(given) = state.given.get_mut(id).and_then(|versions| versions.last_mut()) {
+            self.withdraw_version(given);
+        }
+    }
+
+    fn withdraw_version(&self, given: &mut Given) {
+        if std::mem::replace(&mut given.withdrawn, true) {
+            return;
+        }
+        given.content = None;
+        if !given.sent {
+            given.stage = Stage::Cancelled;
+        } else if given.stage == Stage::Waiting {
             let request = Uuid::new_v4().to_string();
             self.process.send(wire::cancel_message(&request, &given.id));
         }
@@ -500,8 +550,8 @@ impl Link {
             }
             state.stopping = true;
             // A message that still waits would start new work after the stop.
-            for given in state.given.values() {
-                if given.stage == Stage::Waiting {
+            for given in state.given.values().flatten() {
+                if given.sent && !given.withdrawn && given.stage == Stage::Waiting {
                     let request = Uuid::new_v4().to_string();
                     self.process.send(wire::cancel_message(&request, &given.id));
                 }
@@ -577,10 +627,10 @@ impl Link {
     /// Whether the person wrote something that Claude has not read yet.
     pub fn person_waits(&self) -> bool {
         let state = self.state();
-        let mut given = state.given.values();
+        let mut given = state.given.values().flatten();
         !state.stopping
             && !state.ended
-            && given.any(|given| given.typed && given.stage == Stage::Waiting)
+            && given.any(|given| given.typed && !given.withdrawn && given.stage == Stage::Waiting)
     }
 
     pub fn rounds(&self) -> usize {
@@ -603,7 +653,7 @@ impl Link {
     /// Whether the message `own` was only sent ahead.
     pub fn sent_ahead(&self, own: &str) -> bool {
         let state = self.state();
-        let mut given = state.given.values();
+        let mut given = state.given.values().flatten();
         given.any(|given| given.id == own && !given.asked)
     }
 }
@@ -711,8 +761,7 @@ impl State {
 
     /// Whether Claude Code has a message it is not done with.
     fn asked(&self) -> bool {
-        let mut given = self.given.values();
-        given.any(|given| matches!(given.stage, Stage::Waiting | Stage::Reading))
+        self.given.values().flatten().any(Given::busy)
     }
 
     fn call(&mut self, id: &str) -> &watch::Sender<Call> {

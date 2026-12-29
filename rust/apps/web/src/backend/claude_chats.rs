@@ -540,6 +540,34 @@ impl LlmAdapter for ClaudeChats {
 /// The provider's side of the turn composition.
 pub struct Program(pub Arc<ClaudeChats>);
 
+#[derive(Default)]
+struct SteeringVersions {
+    next: u64,
+    pending: HashMap<String, u64>,
+}
+
+impl SteeringVersions {
+    fn start(&mut self, id: &str) -> u64 {
+        self.next += 1;
+        self.pending.insert(id.to_owned(), self.next);
+        self.next
+    }
+
+    fn current(&self, id: &str, version: u64) -> bool {
+        self.pending.get(id) == Some(&version)
+    }
+
+    fn invalidate(&mut self, id: &str) {
+        self.pending.remove(id);
+    }
+
+    fn finish(&mut self, id: &str, version: u64) {
+        if self.current(id, version) {
+            self.invalidate(id);
+        }
+    }
+}
+
 impl AgentProgram for Program {
     fn provider(&self) -> &str {
         PROVIDER
@@ -565,26 +593,23 @@ impl AgentProgram for Program {
         }
         let weak = chat.downgrade();
         let chats = Arc::downgrade(&self.0);
-        // Messages the person took back; one can be put in again under its id.
-        let taken_back = Arc::new(SyncMutex::new(HashSet::<String>::new()));
+        let versions = Arc::new(SyncMutex::new(SteeringVersions::default()));
         agent.observe_inbox(move |notice| {
             let Some(chat) = weak.upgrade() else { return };
-            let gone = || taken_back.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            let pending = || versions.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             match notice {
                 InboxNotification::Inserted(message) => {
                     let Ok(message) = serde_json::from_value::<Message>(message.as_value().clone())
                     else {
                         return;
                     };
-                    let id = message.id.clone().unwrap_or_default();
-                    gone().remove(&id);
-                    let (chats, taken_back) = (chats.clone(), taken_back.clone());
+                    let Some(id) = message.id.clone() else { return };
+                    let version = pending().start(&id);
+                    let (chats, versions) = (chats.clone(), versions.clone());
                     tokio::spawn(async move {
-                        let wanted = || {
-                            let gone = taken_back.lock();
-                            !gone.unwrap_or_else(|poisoned| poisoned.into_inner()).contains(&id)
-                        };
-                        chat.steer(&message, wanted).await;
+                        let pending = || versions.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                        chat.steer(&message, || pending().current(&id, version)).await;
+                        pending().finish(&id, version);
                         // A call that waits for subagents ends, so Claude reads it now.
                         if let Some(backend) = chats.upgrade().and_then(|chats| chats.backend()) {
                             backend.subagent_desk().look();
@@ -592,10 +617,12 @@ impl AgentProgram for Program {
                     });
                 }
                 InboxNotification::Discarded(message) => {
-                    gone().insert(message.id().to_owned());
+                    pending().invalidate(message.id());
                     chat.withdraw(message.id());
                 }
-                InboxNotification::Claimed { .. } => {}
+                InboxNotification::Claimed { message, .. } => {
+                    pending().invalidate(message.id());
+                }
             }
         });
         let weak = chat.downgrade();
@@ -1271,6 +1298,23 @@ impl Host for Seat {
 mod tests {
     use super::*;
     use dsh_subagent_subagent_claude_code::chat::wire::AgentDone;
+
+    #[test]
+    fn an_inbox_edit_does_not_revalidate_an_older_steering_task() {
+        let mut versions = SteeringVersions::default();
+        let first = versions.start("same-message");
+        versions.invalidate("same-message");
+        let second = versions.start("same-message");
+        versions.invalidate("same-message");
+        let last = versions.start("same-message");
+        assert!(!versions.current("same-message", first));
+        assert!(!versions.current("same-message", second));
+        versions.finish("same-message", first);
+        versions.finish("same-message", second);
+        assert!(versions.current("same-message", last));
+        versions.finish("same-message", last);
+        assert!(versions.pending.is_empty());
+    }
 
     #[tokio::test]
     async fn a_slow_folder_does_not_block_a_cached_folder() {

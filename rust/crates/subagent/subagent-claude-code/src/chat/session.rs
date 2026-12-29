@@ -332,8 +332,8 @@ impl Chat {
         {
             let typed = by_person(message);
             let content = self.0.host.content(message);
-            if link.give(id, false, typed, wanted, content).await.is_some() {
-                link.make_way(id);
+            if let Some(wire_id) = link.give(id, &message.content, false, typed, wanted, content).await {
+                link.make_way(&wire_id);
             }
         }
     }
@@ -786,7 +786,7 @@ impl Reply {
             if let Some(id) = &message.id {
                 let typed = self::by_person(message);
                 let content = chat.host.content(message);
-                asked.extend(link.give(id, true, typed, || true, content).await);
+                asked.extend(link.give(id, &message.content, true, typed, || true, content).await);
             }
         }
         asked.retain(|id| !running.read.contains(id) && !running.done.contains(id));

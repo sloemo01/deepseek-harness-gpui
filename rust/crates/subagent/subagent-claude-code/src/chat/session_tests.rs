@@ -25,6 +25,8 @@ answer() {
   printf '{"type":"control_response","response":{"subtype":"success","request_id":"%s","response":%s}}\n' "$id" "${1:-"{}"}"
 }
 knows() { printf '{"type":"command_lifecycle","command_uuid":"%s","state":"completed"}\n' "$1"; }
+wire_id() { printf '%s' "$line" | sed 's/.*"uuid":"\([^"]*\)".*/\1/'; }
+lifecycle() { printf '{"type":"command_lifecycle","command_uuid":"%s","state":"%s"}\n' "$1" "$2"; }
 again() { [ "$(wc -l < "$HOME/starts")" -gt 1 ]; }
 printf '%s\n' "$1" >> "$HOME/starts"
 "#;
@@ -681,7 +683,8 @@ async fn a_message_steered_into_the_last_reply_begins_a_new_step() {
     ahead.say(&id, "be brief");
     let link = turns.chat.0.link().unwrap();
     // As if it was sent while the first words came.
-    link.give(&id, false, true, || true, desk.content(&ahead.log[0].message))
+    let message = &ahead.log[0].message;
+    link.give(&id, &message.content, false, true, || true, desk.content(message))
         .await;
     let mut ends = 0;
     while let Some(chunk) = stream.next().await {
@@ -698,7 +701,7 @@ async fn a_message_steered_into_the_last_reply_begins_a_new_step() {
 /// Its picture was still being read when the person took it back.
 #[tokio::test]
 async fn a_message_taken_back_before_it_was_sent_never_reaches_claude() {
-    let desk = Desk::new("take; play steer 1 1; take; play steer 2 10; take");
+    let desk = Desk::new("take; play steer 1 1; take; play steer 2 10; take; take; read -r unused");
     let (_stop, signal) = CancelSource::new();
     let mut turns = Turns::new(&desk);
     turns.say(&recorded("steer", 0), "tell me");
@@ -711,21 +714,98 @@ async fn a_message_taken_back_before_it_was_sent_never_reaches_claude() {
         turns.chat.withdraw(&id);
         words("taken back")
     };
-    assert!(link.give(&id, false, true, || true, content).await.is_none());
+    assert!(link.give(&id, &json!("taken back"), false, true, || true, content).await.is_none());
     // Taken back before the message was taken up at all.
     let content = async { words("taken back early") };
-    assert!(link.give(&id, false, true, || false, content).await.is_none());
+    assert!(link.give(&id, &json!("taken back early"), false, true, || false, content).await.is_none());
     // Changed while the first version was still being read.
     let next = "5b0a1f0e-7c50-4a7e-a7a4-0d5f0f6f6a03";
     let content = async {
         turns.chat.withdraw(next);
         let content = async { words("kept") };
-        assert!(link.give(next, false, true, || true, content).await.is_some());
+        assert!(link.give(next, &json!("kept"), false, true, || true, content).await.is_some());
         words("the first version")
     };
-    assert!(link.give(next, false, true, || true, content).await.is_none());
+    assert!(link.give(next, &json!("the first version"), false, true, || true, content).await.is_none());
+    let stale = async { panic!("a stale task must not prepare its content") };
+    assert!(link.give(next, &json!("old task"), false, true, || false, stale).await.is_none());
     until("the kept one is sent", || desk.sent().len() == 3).await;
     assert_eq!(desk.sent(), ["initialize", "say tell me", "say kept"]);
+
+    let claimed = "410a2793-2977-472c-9d73-79d6c90b2ec4";
+    let version = json!("claimed while reading");
+    let preparing = async {
+        let content = async { words("claimed while reading") };
+        let wire = link.give(claimed, &version, true, true, || true, content).await.unwrap();
+        assert!(!link.sent_ahead(&wire));
+        words("stale preparation")
+    };
+    assert!(link.give(claimed, &version, false, true, || true, preparing).await.is_none());
+    until("the claimed version is sent once", || desk.sent().len() >= 4).await;
+    assert_eq!(desk.sent(), ["initialize", "say tell me", "say kept", "say claimed while reading"]);
+}
+
+#[tokio::test]
+async fn editing_a_sent_message_uses_a_new_wire_id_and_ignores_the_old_cancel() {
+    let desk = Desk::new(
+        "take; play steer 1 1; take; play steer 2 10;
+        take; old=$(wire_id); take; take; second=$(wire_id); lifecycle \"$old\" cancelled;
+        take; take; lifecycle \"$second\" cancelled; take; read -r unused",
+    );
+    let (_stop, signal) = CancelSource::new();
+    let mut turns = Turns::new(&desk);
+    turns.say(&recorded("steer", 0), "tell me");
+    let mut stream = turns.stream(&signal).await;
+    assert!(stream.next().await.unwrap().is_ok());
+    let link = turns.chat.0.link().unwrap();
+    let words = |text: &str| Some(vec![json!({ "type": "text", "text": text })]);
+    let id = recorded("steer", 1);
+    let old = link.give(&id, &json!("original"), false, true, || true, async { words("original") }).await.unwrap();
+    turns.chat.withdraw(&id);
+    let newest = link.give(&id, &json!("corrected"), false, true, || true, async { words("corrected") })
+        .await.unwrap();
+    assert_ne!(newest, old, "a sent version cannot be replaced under its old wire id");
+    until("the old cancellation was handled", || !link.sent_ahead(&old)).await;
+    let duplicate = async { panic!("the claimed version was already sent") };
+    assert_eq!(link.give(&id, &json!("corrected"), true, true, || true, duplicate).await, Some(newest.clone()));
+    turns.chat.withdraw(&id);
+    let last = link.give(&id, &json!("last edit"), false, true, || true, async { words("last edit") }).await.unwrap();
+    assert_ne!(last, newest);
+    assert_ne!(last, old);
+    let stale = async { panic!("the old edit can no longer send") };
+    assert!(link.give(&id, &json!("stale edit"), false, true, || false, stale).await.is_none());
+    turns.chat.withdraw(&id);
+    until("messages and cancellations are sent in order", || desk.sent().len() >= 8).await;
+    assert_eq!(desk.sent(), [
+        "initialize", "say tell me", "say original", &format!("cancel_async_message {old}"),
+        "say corrected", &format!("cancel_async_message {newest}"), "say last edit",
+        &format!("cancel_async_message {last}"),
+    ]);
+}
+
+#[tokio::test]
+async fn editing_after_the_first_version_started_sends_a_separate_message() {
+    let desk = Desk::new(
+        "take; play steer 1 1; take; play steer 2 10;
+        take; old=$(wire_id); lifecycle \"$old\" started; take; lifecycle \"$old\" completed; read -r unused",
+    );
+    let (_stop, signal) = CancelSource::new();
+    let mut turns = Turns::new(&desk);
+    turns.say(&recorded("steer", 0), "tell me");
+    let mut stream = turns.stream(&signal).await;
+    assert!(stream.next().await.unwrap().is_ok());
+    let link = turns.chat.0.link().unwrap();
+    let words = |text: &str| Some(vec![json!({ "type": "text", "text": text })]);
+    let id = recorded("steer", 1);
+    let old = link.give(&id, &json!("already read"), false, true, || true, async { words("already read") })
+        .await.unwrap();
+    until("the first version is being read", || desk.sent().len() >= 3 && !link.person_waits()).await;
+    turns.chat.withdraw(&id);
+    let edited = link.give(&id, &json!("next message"), false, true, || true, async { words("next message") })
+        .await.unwrap();
+    assert_ne!(edited, old);
+    until("the edited version has reached the helper", || desk.sent().len() >= 4).await;
+    assert_eq!(desk.sent(), ["initialize", "say tell me", "say already read", "say next message"]);
 }
 
 #[tokio::test]
