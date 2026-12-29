@@ -15,7 +15,7 @@ DSH is a coding agent for the Mac, written in Rust. It rewrites [DeepSeek Harnes
 | Mac app | Works, in daily use |
 | Backend in Rust: chats, agent loop, tools, storage | Works. Some bundled add-ons still run as the original's JavaScript |
 | JavaScript plugins of the original | Work. 283 were compared with the original, see [Plugins](#plugins) |
-| Browser version | Works in Chromium, with the same screens as the Mac app |
+| Browser version | Works in Chromium and in Safari's engine, with the same screens as the Mac app |
 | Phone, through the browser version | Works over Wi-Fi or Tailscale. Some parts are untested on a real iPhone |
 | Claude Agent | Works through your own Claude Code |
 | Codex | Works with a ChatGPT plan, as a model provider and for subagents |
@@ -71,7 +71,7 @@ Tested on 28 December with a pretend model that answers after a few seconds. The
 
 At most 136 of them worked at the same moment. In the run with 5,000, no new one started for about 90 seconds near the beginning, because Claude Code was busy taking in the calls. A chat with 5,000 subagents could be opened again afterwards without an error. A real provider may allow fewer requests at once than the pretend model.
 
-Subagents that read files need more memory. With 160 of them, the app used 445 to 465 MB after two minutes, and the plugin process 205 to 208 MB.
+Subagents that read files need more memory. With 160 of them, the app used 445 to 529 MB after two minutes, and the plugin process 205 to 241 MB. For a moment the plugin process took 326 MB.
 
 ## Plugins
 
@@ -88,12 +88,15 @@ On 26 December, 283 plugins ran in DSH and in the original (0.3.0-rc.4) side by 
 | Mac app, clicked through | 106 | 105 |
 | Mac app, started and every page opened | 177 | 176 |
 | Browser version in Chromium, clicked through | 106 | 106 |
+| Browser version in Safari's engine, clicked through on 29 December | 106 | 106 |
 
 Both faults were fixed afterwards. Plugins that need an account or a paid service were tested only up to that point.
 
 On 28 and 29 December the 106 were clicked through again, in the browser version and in the Mac app. That found a fault which the first comparison had missed in both. `dsh-email` and `dsh-ppt` share a helper that shows their updates, and DSH didn't let a plugin start such a helper. This is fixed and was checked again in both versions. Installing an update through the helper is untested, because the test folder has no internet.
 
-One plugin is still slow: `@ebony-vinyl/dsh-our-free-model` needs about 10 seconds to appear at its first start, where others usually need 1 to 3.
+On 29 December the 106 were also clicked through in Safari's engine. No fault in a plugin was left. The round showed that DSH's own card for the Safari setup covered Send and the model picker on wide windows. It is at the top of the page now.
+
+`@ebony-vinyl/dsh-our-free-model` checks its own catalog right after it starts, and its page waits for that. In the browser version on a quiet Mac it now appears after 4.0 to 4.9 s instead of 6.5 to 7.9 s.
 
 Some differences stay on purpose:
 
@@ -144,8 +147,9 @@ All on a MacBook with an M3 Pro and 18 GB of memory, with release builds. Each r
 |---|---|---|
 | Time to the first picture, 450 chats | 0.15 to 0.16 s | 28 December |
 | Time until you can type, app opened after a simulated break | 0.21 to 0.28 s | 28 December |
-| Time until all add-ons are ready, 450 chats | 1.45 to 1.53 s on a quiet Mac, 1.70 to 1.79 s beside other work | 28 and 29 December |
-| Memory 20 s after the start, 450 chats | 130 to 141 MB for the app, 124 to 133 MB for the plugin process | 29 December |
+| App opened after a real break of five minutes, one start | You can type after 0.26 s, first picture after 0.34 s | 29 December |
+| Time until all add-ons are ready, 450 chats | 1.39 to 1.53 s on a quiet Mac, 1.70 to 1.79 s beside other work | 28 and 29 December |
+| Memory 20 s after the start, 450 chats | 128 to 141 MB for the app, 124 to 133 MB for the plugin process | 29 December |
 | Memory with an invented 66.8 MB chat open, all processes together, one run each | At most 0.92 GB, before 5.8 GB | 23 December |
 | Energy the window process used in a 90 s tour of the app, mean of two runs | 63 J, before 90 J | 23 December |
 
@@ -157,7 +161,7 @@ Earlier versions of this page gave targets and early measurements for start time
 
 | Check | Result |
 |---|---|
-| Tests of the changed Rust packages, 29 December | 5,058 passed, 0 failed, 54 ignored |
+| Tests of the changed Rust packages, 29 December | 5,201 passed, 0 failed, 55 ignored |
 | Tests of GPUI with DSH's changes | 122 passed, 0 failed |
 | Plugins | 283 compared with the original, see [Plugins](#plugins) |
 | Looks | New screens are looked at in the running app, light and dark, wide and narrow |
@@ -179,7 +183,7 @@ GitHub's checks cover the original TypeScript app and run only on pull requests.
 
 ## Next
 
-1. The comparison of the 106 plugins in Safari's engine.
+1. The 25 open reports of the bug search.
 2. A new download.
 3. A Windows version.
 
@@ -197,7 +201,7 @@ GitHub's checks cover the original TypeScript app and run only on pull requests.
 | 26 December | The changes of 0.4.0-alpha.2 are taken over |
 | 27 December | Claude Agent through your own Claude Code, and subagents for Claude Code in a terminal |
 | 28 December | Thousands of subagents in one chat, ultracode, and sign-in with an Anthropic Console account |
-| 29 December | The 106 plugins are compared again, and plugins can start helpers that they share |
+| 29 December | The 106 plugins are compared again, also in Safari's engine. Plugins can start helpers that they share. After a search for bugs in the Rust code, 13 faults are fixed. 25 less serious reports are still open |
 
 ## Build it yourself
 
