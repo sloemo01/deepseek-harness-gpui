@@ -7,11 +7,13 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::time::Duration;
 
 use dsh_client_ui_tool::units::u127a::{FILE_TARGET_MOVE, FILE_TARGET_SEPARATOR, ToolRowState};
 use dsh_client_ui_trajectory::units::u136b::InspectTarget;
 use dsh_ui_prelude::components::truncated;
+use dsh_ui_prelude::morph::morph;
 use dsh_ui_prelude::scrollbar::Scrollbar;
 use dsh_ui_prelude::{ActiveTheme, Elevation, Localize, icon};
 use gpui::{
@@ -26,6 +28,7 @@ use super::activity::{self, LiveTitle, Notice, Step, StepKind};
 use super::chat::{notice_summary, shimmer_text};
 use super::object_menu::Object;
 use super::live_mark::{Moves, live_mark};
+use super::stream::{Heading, HeadingText, Previewed};
 use super::think_mark::{self, think_mark};
 use super::tool_call::{Link, View};
 
@@ -37,8 +40,6 @@ const PICTURE_ROOM: f32 = 280.0;
 /// Part of the remaining distance covered per frame while following.
 const GLIDE: f32 = 0.22;
 const FADE: f32 = 24.0;
-/// `PROCESS_TITLE_MINIMUM_MS`.
-const TITLE_HOLD_MS: f64 = 150.0;
 const ROW_GAP: f32 = 4.0;
 const FADE_MS: f64 = 100.0;
 
@@ -137,13 +138,11 @@ thread_local! {
     static HOVERED: RefCell<Option<String>> = const { RefCell::new(None) };
     /// When the pointer last entered or left a row, for its glyph fade.
     static TURNED: RefCell<HashMap<String, f64>> = RefCell::default();
-    static TITLES: RefCell<HashMap<String, (LiveTitle, f64)>> = RefCell::default();
 }
 
 /// Forget the groups of the conversation being left.
 pub(super) fn reset() {
     SCROLLERS.with_borrow_mut(HashMap::clear);
-    TITLES.with_borrow_mut(HashMap::clear);
     super::live_mark::reset();
 }
 
@@ -159,22 +158,21 @@ pub(super) fn opened(key: &str, running: bool) {
     SCROLLERS.with_borrow_mut(|all| all.insert(key.to_owned(), scroller));
 }
 
-/// The title on screen: each one stays at least [`TITLE_HOLD_MS`].
-fn held_title(key: &str, next: &LiveTitle) -> LiveTitle {
-    let now = crate::platform::date_now();
-    TITLES.with_borrow_mut(|titles| match titles.get_mut(key) {
-        Some((shown, since)) => {
-            if shown != next && now - *since >= TITLE_HOLD_MS {
-                *shown = next.clone();
-                *since = now;
-            }
-            shown.clone()
-        }
-        None => {
-            titles.insert(key.to_owned(), (next.clone(), now));
-            next.clone()
-        }
-    })
+fn glyph_seat(typ: Type) -> gpui::Div {
+    div().relative().flex().flex_none().items_center().justify_center()
+        .size(px(16.0 + typ.delta())).mr(px(6.0))
+}
+
+fn glyph_layer(mark: AnyElement) -> gpui::Div {
+    div().absolute().inset_0().flex().items_center().justify_center().child(mark)
+}
+
+fn work_mark(key: &str, glyph: &'static str, moves: Moves, size: f32, color: Hsla) -> AnyElement {
+    if moves == Moves::Running && glyph == think_mark::GLYPH {
+        think_mark(SharedString::from(format!("{key}:think")), size, color).into_any_element()
+    } else {
+        live_mark(key, glyph, moves, size, color).into_any_element()
+    }
 }
 
 /// Glyph seat: the glyph fades into a chevron while an expandable row is
@@ -205,21 +203,8 @@ pub(super) fn leading_live(
 ) -> impl IntoElement {
     let moves = moves.into();
     let size = 14.0 + typ.delta();
-    let mark = |glyph: &'static str| {
-        if moves == Moves::Running && glyph == think_mark::GLYPH {
-            think_mark(SharedString::from(format!("{key}:think")), size, color).into_any_element()
-        } else {
-            live_mark(key, glyph, moves, size, color).into_any_element()
-        }
-    };
-    let seat = div()
-        .relative()
-        .flex()
-        .flex_none()
-        .items_center()
-        .justify_center()
-        .size(px(16.0 + typ.delta()))
-        .mr(px(6.0));
+    let mark = |glyph| work_mark(key, glyph, moves, size, color);
+    let seat = glyph_seat(typ);
     if open || !expandable {
         let glyph = if open { "chevron-up-outline" } else { glyph };
         return seat.child(mark(glyph));
@@ -231,13 +216,7 @@ pub(super) fn leading_live(
         return seat.child(mark(glyph));
     }
     let fade = |glyph: &'static str, shown: bool| {
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(mark(glyph))
+        glyph_layer(mark(glyph))
             .with_animation(
                 SharedString::from(format!("{key}:{glyph}:{}", turned.unwrap_or_default())),
                 Animation::new(Duration::from_millis(FADE_MS as u64)),
@@ -321,6 +300,18 @@ fn taking_over(
             )
         })
         .into_any_element()
+}
+
+/// A one-line preview that fades out only where it reaches the right edge.
+fn faded_preview(text: AnyElement, cx: &App) -> gpui::Div {
+    let background = Hsla::from(cx.theme().palette.alias_bg_base);
+    div().relative().flex_1().flex().min_w_0().overflow_hidden().whitespace_nowrap()
+        .child(div().flex_none().child(text))
+        .child(div().absolute().right_0().top_0().bottom_0().w(px(48.0)).bg(linear_gradient(
+            90.0,
+            linear_color_stop(background.alpha(0.0), 0.0),
+            linear_color_stop(background, 1.0),
+        )))
 }
 
 /// A summary that opens what it names, over the oracle's dotted underline.
@@ -861,34 +852,10 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
             row.child(separator(cx)).child(if let Some(view) = &view {
                 tool_summary(key, view, summary, running, color.into(), hero, cx)
             } else if step.streaming || takes_over.is_some() {
-                let background = Hsla::from(p.alias_bg_base);
-                // Fills the row, so the fade covers only text that runs out of it.
-                div()
-                    .relative()
-                    .flex_1()
-                    .flex()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .child(div().flex_none().child(match takes_over {
-                        Some(preview) => {
-                            taking_over(preview, running, format!("{key}:summary"), cx)
-                        }
-                        None => maybe_shimmer(summary, true, format!("{key}:summary"), cx),
-                    }))
-                    .child(
-                        div()
-                            .absolute()
-                            .right_0()
-                            .top_0()
-                            .bottom_0()
-                            .w(px(48.0))
-                            .bg(linear_gradient(
-                                90.0,
-                                linear_color_stop(background.alpha(0.0), 0.0),
-                                linear_color_stop(background, 1.0),
-                            )),
-                    )
+                faded_preview(match takes_over {
+                    Some(preview) => taking_over(preview, running, format!("{key}:summary"), cx),
+                    None => maybe_shimmer(summary, true, format!("{key}:summary"), cx),
+                }, cx)
                     .into_any_element()
             } else {
                 truncated(summary)
@@ -1151,9 +1118,8 @@ pub(super) fn group(
 ) -> AnyElement {
     let p = cx.theme().palette;
     let locale = cx.global::<dsh_ui_prelude::Catalog>().locale().code();
-    let (glyph, label) = match group.live {
+    let next = match group.live {
         Some(live) => {
-            let live = held_title(group.key, live);
             let label = if live.kind == StepKind::Computer {
                 super::computer_use::group_title(locale, false).into()
             } else if live
@@ -1170,34 +1136,50 @@ pub(super) fn group(
             } else {
                 cx.t("chat", &live.kind.live_label_key(live.preparing))
             };
-            let label = if live.detail.is_empty() {
-                label
-            } else {
-                let separator = cx.t("chat", "message.turnProcess.separator");
-                format!("{label}{separator}{}", live.detail).into()
-            };
-            (live.kind.glyph(), label)
+            HeadingText { label, glyph: live.kind.glyph(), detail: live.detail.clone() }
         }
         None => {
             let label = done_title(group.kinds, cx);
             let glyph = group.kinds.first().map_or("sparkle", |kind| kind.glyph());
-            (glyph, label.into())
+            HeadingText { label: label.into(), glyph, detail: SharedString::default() }
         }
     };
     let running = group.live.is_some();
-    let hot = hot(group.key);
+    let rows = super::stream::of(hero, cx).unwrap_or_default();
+    let Heading { id, text: HeadingText { label, glyph, detail }, due, swap } =
+        rows.heading(group.key, next, running);
+    let preview = running.then(|| rows.preview(group.key, detail, true))
+        .filter(|p| !p.text.is_empty() || !p.before.is_empty());
+    let hot = hot(&id);
     let color = if hot {
         p.alias_label_secondary
     } else {
         p.alias_label_tertiary
     };
+    let mark = if let Some((before, share)) = swap.filter(|_| !group.expanded && !hot) {
+        let size = 14.0 + typ.delta();
+        glyph_seat(typ)
+            .child(glyph_layer(icon(before).size(size).color(color).into_any_element()).opacity(1.0 - share))
+            .child(glyph_layer(work_mark(&id, glyph, running.into(), size * (0.8 + 0.2 * share), color.into())).opacity(share))
+            .child(canvas(|_, _, _| {}, |_, _, window, _| window.request_frame_here()).absolute().inset_0())
+            .into_any_element()
+    } else {
+        leading_live(&id, glyph, group.expanded, hot, true, running, color.into(), typ).into_any_element()
+    };
+    let title = truncated(maybe_shimmer(label.clone(), running, format!("{id}:shimmer"), cx));
+    let title = if super::motion::reduced() {
+        title.into_any_element()
+    } else {
+        morph(format!("{id}:label"), label).at_rest(title).into_any_element()
+    };
     let header = div()
-        .id(ElementId::from(SharedString::from(group.key.to_owned())))
-        .on_hover(track_hover(group.key))
+        .id(ElementId::from(id.clone()))
+        .on_hover(track_hover(&id))
         .relative()
         .flex()
         .items_center()
         .max_w_full()
+        .when(preview.is_some(), |row| row.w_full())
         .when(group.expanded, |row| row.pb(px(8.0)))
         .text_size(px(typ.body))
         .line_height(px(typ.body + 10.0))
@@ -1213,31 +1195,25 @@ pub(super) fn group(
                 let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
             }
         })
-        .child(leading_live(
-            group.key,
-            glyph,
-            group.expanded,
-            hot,
-            true,
-            running,
-            color.into(),
-            typ,
-        ))
-        .child(if running {
-            div()
-                .min_w_0()
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .child(maybe_shimmer(
-                    label,
-                    true,
-                    format!("{}:title", group.key),
-                    cx,
-                ))
-                .into_any_element()
-        } else {
-            truncated(label).into_any_element()
+        .child(mark)
+        .child(div().min_w_0().overflow_hidden().child(title))
+        .when_some(preview, |row, preview| {
+            let Previewed { text, before, share } = preview;
+            let separator = cx.t("chat", "message.turnProcess.separator");
+            let separated = |text: SharedString| if text.is_empty() {
+                text
+            } else {
+                format!("{separator}{text}").into()
+            };
+            let preview = Previewed { text: separated(text), before: separated(before), share };
+            row.child(faded_preview(taking_over(preview, true, format!("{id}:detail"), cx), cx))
+        })
+        .when_some(due, |row, due| {
+            // Rebuild the heading when the hold ends, even without a stream
+            // update or an animated glyph asking for another frame.
+            row.child(canvas(|_, _, _| {}, move |_, _, window, _| {
+                window.paint_live(due, |_| {}, Rc::new(|_, _, _| None));
+            }).absolute().inset_0())
         })
         .when(group.kinds == [StepKind::Context], |row| {
             row.child(
@@ -1249,6 +1225,8 @@ pub(super) fn group(
                 .inset_0(),
             )
         });
+    #[cfg(test)]
+    let header = header.debug_selector(|| "work-group-heading".into());
     div()
         .flex()
         .flex_col()
@@ -1257,6 +1235,81 @@ pub(super) fn group(
             column.child(scroll_box(group, typ, viewport_height, hero, cx))
         })
         .into_any_element()
+}
+
+#[cfg(test)]
+mod heading_tests {
+    use super::*;
+    use super::super::{chat::ChatLine, stream::Change};
+    use gpui::{AppContext, Context, Entity, Render, TestAppContext};
+
+    struct Work {
+        hero: Entity<Hero>,
+        line: ChatLine,
+    }
+
+    impl Render for Work {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            self.hero.read(cx).turn.moving_rows.begin_frame();
+            let ChatLine::Summary { key, kinds, live, expanded, members, .. } = &self.line else {
+                unreachable!();
+            };
+            group(
+                &Group { key, kinds, live: live.as_ref(), expanded: *expanded, members },
+                Type { body: 14.0, session: Some("test-work") },
+                window.viewport_size().height,
+                &self.hero.downgrade(),
+                cx,
+            )
+        }
+    }
+
+    fn line(key: &str, live: Option<LiveTitle>, kinds: Vec<StepKind>) -> ChatLine {
+        ChatLine::Summary {
+            key: key.into(), top: 0.0, kinds, live, expanded: false, members: Vec::new(),
+        }
+    }
+
+    #[gpui::test]
+    fn saving_the_turn_morphs_the_group_heading_without_a_jump(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        dsh_ui_prelude::surface::set_reduced_motion(|| false);
+        let (view, cx) = cx.add_window_view(|window, cx| Work {
+            hero: cx.new(|cx| Hero::new(window, cx)),
+            line: line("turn:7:step:0:group", Some(LiveTitle {
+                kind: StepKind::Thinking, preparing: false, detail: "".into(), done: Vec::new(),
+            }), Vec::new()),
+        });
+        let width = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|window, cx| {
+                window.refresh();
+                window.draw(cx).clear();
+            });
+            cx.debug_bounds("work-group-heading").expect("the group heading").size.width
+        };
+        let before = width(cx);
+        view.update(cx, |view, cx| {
+            let next = line("saved:step:0:group", None, vec![StepKind::Read, StepKind::Search, StepKind::Edit]);
+            view.hero.read(cx).turn.moving_rows.update(
+                std::slice::from_ref(&view.line), std::slice::from_ref(&next), Change::Arrived,
+            );
+            view.line = next;
+            cx.notify();
+        });
+        let first = width(cx);
+        view.update(cx, |view, cx| {
+            view.line = line("unseen:step:0:group", None, vec![StepKind::Read, StepKind::Search, StepKind::Edit]);
+            cx.notify();
+        });
+        let settled = width(cx);
+        dsh_ui_prelude::surface::set_reduced_motion(super::super::motion::reduced);
+        assert!(settled > before + px(16.0), "different titles: {before:?}, {settled:?}");
+        assert!(first < settled - px(8.0), "the new width must not jump: {before:?}, {first:?}, {settled:?}");
+    }
 }
 
 /// The height a group's rows may take before they scroll.

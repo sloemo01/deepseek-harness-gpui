@@ -50,6 +50,9 @@ const LINE_READ: f32 = 0.012;
 const LINE_HOLD_MAX: f32 = 1.4;
 /// Seconds in which the next preview takes over.
 const LINE_SWAP: f32 = 0.28;
+/// Leave the new label visible after the shared text morph's entrance.
+const TITLE_HOLD: Duration = Duration::from_millis(300);
+const GLYPH_SWAP: Duration = Duration::from_millis(160);
 
 /// Spring seconds of a row's height.
 const GROW: f32 = 0.26;
@@ -321,6 +324,60 @@ struct Row {
     hole: Option<Spring>,
     texts: Vec<(&'static str, Reveal)>,
     preview: Option<Preview>,
+    heading: Option<Box<GroupHeading>>,
+}
+
+#[derive(Clone)]
+pub(super) struct HeadingText {
+    pub(super) label: SharedString,
+    pub(super) glyph: &'static str,
+    pub(super) detail: SharedString,
+}
+
+pub(super) struct Heading {
+    pub(super) id: SharedString,
+    pub(super) text: HeadingText,
+    pub(super) due: Option<Instant>,
+    pub(super) swap: Option<(&'static str, f32)>,
+}
+
+struct GroupHeading {
+    // Keep the element id when a live row takes its saved key.
+    id: SharedString,
+    shown: HeadingText,
+    since: Instant,
+    outgoing: Option<(&'static str, Instant)>,
+    frame: u64,
+}
+
+impl GroupHeading {
+    fn sample(&mut self, next: HeadingText, running: bool, still: bool, now: Instant) -> Heading {
+        let changed = self.shown.label != next.label || self.shown.glyph != next.glyph;
+        let mut due = None;
+        if still {
+            self.shown = next;
+            self.since = now;
+            self.outgoing = None;
+        } else if !changed {
+            self.shown.detail = next.detail;
+        } else if running && now < self.since + TITLE_HOLD {
+            due = Some(self.since + TITLE_HOLD);
+        } else {
+            if self.shown.glyph != next.glyph {
+                self.outgoing = Some((self.shown.glyph, now));
+            }
+            self.shown = next;
+            self.since = now;
+        }
+        let swap = self.outgoing.and_then(|(glyph, since)| {
+            let share = seconds(since, now) / GLYPH_SWAP.as_secs_f32();
+            (share < 1.0).then_some((glyph, share))
+        });
+        if swap.is_none() {
+            self.outgoing = None;
+        }
+        Heading { id: self.id.clone(), text: self.shown.clone(), due, swap }
+    }
 }
 
 /// A line that gives way to others as a whole.
@@ -562,6 +619,25 @@ impl Rows {
     /// stays long enough to read, so some are passed over in a fast stream.
     pub(super) fn preview(&self, key: &str, next: SharedString, live: bool) -> Previewed {
         self.preview_at(key, next, live, gpui::frame_now())
+    }
+
+    /// Label and glyph of a visible work group. Its changing detail is not part
+    /// of the title hold; the preview has its own reading pace.
+    pub(super) fn heading(&self, key: &str, next: HeadingText, running: bool) -> Heading {
+        let mut state = self.0.borrow_mut();
+        let now = gpui::frame_now();
+        let frame = state.frame;
+        let reduced = super::motion::reduced();
+        let row = state.rows.entry(key.to_owned()).or_default();
+        let title = row.heading.get_or_insert_with(|| Box::new(GroupHeading {
+            id: key.to_owned().into(), shown: next.clone(), since: now, outgoing: None, frame,
+        }));
+        let unseen = title.frame + 1 < frame;
+        title.frame = frame;
+        if unseen || reduced {
+            row.preview = None;
+        }
+        title.sample(next, running, reduced || unseen, now)
     }
 
     fn preview_at(&self, key: &str, next: SharedString, live: bool, now: Instant) -> Previewed {
@@ -830,6 +906,57 @@ mod tests {
 
     fn after(start: Instant, seconds: f32) -> Instant {
         start + Duration::from_secs_f32(seconds)
+    }
+
+    #[test]
+    fn work_heading_holds_three_titles_then_shows_only_the_latest() {
+        let start = Instant::now();
+        let text = |label: &'static str, glyph| HeadingText { label: label.into(), glyph, detail: "".into() };
+        let first = text("Reading files", "browse-outline");
+        let last = text("Calling tools", "sparkle");
+        let mut heading = GroupHeading {
+            id: "group".into(), shown: first.clone(), since: start, outgoing: None, frame: 0,
+        };
+        let deadline = start + Duration::from_millis(300);
+        let held = heading.sample(text("Searching code", "search-outline"), true, false, after(start, 0.1));
+        assert_eq!(held.text.label, first.label);
+        assert_eq!(held.due, Some(deadline));
+        assert_eq!(heading.sample(last.clone(), true, false, after(start, 0.2)).text.label, first.label);
+        let next = heading.sample(last.clone(), true, false, deadline);
+        assert_eq!(next.text.label, last.label);
+        assert_eq!(next.swap, Some((first.glyph, 0.0)));
+        let halfway = heading.sample(last.clone(), true, false, deadline + Duration::from_millis(80));
+        assert_eq!(halfway.swap, Some((first.glyph, 0.5)));
+        assert!(heading.sample(last.clone(), true, false, deadline + GLYPH_SWAP).swap.is_none());
+
+        let finished = text("Read files", "browse-outline");
+        assert_eq!(heading.sample(finished.clone(), false, false, after(start, 0.5)).text.label, finished.label);
+        let reduced = heading.sample(last.clone(), true, true, after(start, 0.51));
+        assert_eq!(reduced.text.label, last.label);
+        assert!(reduced.swap.is_none() && reduced.due.is_none());
+    }
+
+    #[test]
+    fn work_heading_detail_remains_readable_during_fast_updates() {
+        let start = Instant::now();
+        let rows = Rows::default();
+        let first = HeadingText { label: "Thinking".into(), glyph: "think-outline", detail: "One".into() };
+        let mut title = GroupHeading {
+            id: "group".into(), shown: first.clone(), since: start, outgoing: None, frame: 0,
+        };
+        let mut readable = Vec::new();
+        for tick in 0..30 {
+            let now = start + Duration::from_millis(100 * tick);
+            let detail = format!("Word {tick}").into();
+            let next = title.sample(HeadingText { detail, ..first.clone() }, true, false, now);
+            assert_eq!(next.text.label, first.label);
+            assert!(next.swap.is_none() && next.due.is_none());
+            let preview = rows.preview_at("group", next.text.detail, true, now);
+            if preview.share == 1.0 && readable.last() != Some(&preview.text) {
+                readable.push(preview.text);
+            }
+        }
+        assert!(readable.len() >= 4, "{readable:?}");
     }
 
     /// Bytes shown in each frame of a text of `rate` bytes a second, which
