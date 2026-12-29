@@ -51,9 +51,7 @@ pub fn registry_plan(
         .iter()
         .map(|registry| normalize_registry(registry))
         .collect::<Result<_, _>>()?;
-    let own_is_public = own
-        .as_deref()
-        .is_some_and(|own| own == OFFICIAL_NPM_REGISTRY || fallbacks.iter().any(|f| f == own));
+    let public = |url: &str| url == OFFICIAL_NPM_REGISTRY || fallbacks.iter().any(|f| f == url);
     let key_of = |registry: &RegistryValue| -> Result<Option<String>, String> {
         match registry {
             None => Ok(own.clone()),
@@ -66,11 +64,8 @@ pub fn registry_plan(
         .chain(configured.fallback_registries.iter().cloned().map(Some))
         .collect();
     for registry in &candidates {
-        if registry.is_none() && !own_is_public {
-            continue;
-        }
         let key = key_of(registry)?;
-        if keys.contains(&key) {
+        if !key.as_deref().is_some_and(public) || keys.contains(&key) {
             continue;
         }
         known.push(normalized(registry)?);
@@ -82,9 +77,6 @@ pub fn registry_plan(
     };
     let first_key = key_of(&first)?;
     let normalized_first = normalized(&first)?;
-    if (first.is_none() || first_key == own) && !own_is_public {
-        return Ok(vec![normalized_first]);
-    }
     if !keys.contains(&first_key) {
         return Ok(vec![normalized_first]);
     }
@@ -175,6 +167,16 @@ mod tests {
             registry_plan(Some(&private), &configured()).unwrap(),
             vec![private]
         );
+    }
+
+    #[test]
+    fn configured_private_registry_stays_separate_from_public_mirrors() {
+        let mut registries = configured();
+        let private = Some("https://private.example/".to_owned());
+        let mirror = Some(NPMMIRROR_REGISTRY.to_owned());
+        registries.registry = private.clone();
+        assert_eq!(registry_plan(None, &registries).unwrap(), vec![private]);
+        assert_eq!(registry_plan(Some(&mirror), &registries).unwrap(), vec![mirror]);
     }
 
     #[test]

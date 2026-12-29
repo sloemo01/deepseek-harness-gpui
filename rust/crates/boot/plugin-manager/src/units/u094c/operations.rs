@@ -1312,7 +1312,8 @@ fn scrubbed_environment(extra: &BTreeMap<String, String>) -> BTreeMap<String, St
     env
 }
 
-/// Read the registry pnpm's own configuration names in the profile.
+/// Read pnpm's default registry. For a scoped package, only use this default
+/// for fallback if pnpm confirms that the scope has no overriding registry.
 pub async fn read_profile_registry(
     dir: &Path,
     command: Option<&str>,
@@ -1320,30 +1321,40 @@ pub async fn read_profile_registry(
     env: &BTreeMap<String, String>,
     timeout_ms: u64,
     cancellation: Option<&OperationCancellation>,
+    package_name: Option<&str>,
 ) -> Result<Option<String>, String> {
     let environment = scrubbed_environment(env);
-    let arguments = vec!["config".into(), "get".into(), "registry".into()];
-    let output = execute_view(
-        dir,
-        command.unwrap_or("pnpm"),
-        args,
-        &environment,
-        &arguments,
-        timeout_ms,
-        cancellation,
-    )
-    .await;
-    // No pnpm that starts, or none that answers in time, names no registry.
-    let Ok(output) = output else { return Ok(None) };
-    if !output.status.success() {
-        return Ok(None);
+    let scope = package_name
+        .filter(|name| name.starts_with('@'))
+        .and_then(|name| name.split_once('/'))
+        .map(|(scope, _)| format!("{scope}:registry"));
+    for setting in scope.as_deref().into_iter().chain(["registry"]) {
+        let arguments = vec!["config".into(), "get".into(), setting.into()];
+        let output = execute_view(
+            dir,
+            command.unwrap_or("pnpm"),
+            args,
+            &environment,
+            &arguments,
+            timeout_ms,
+            cancellation,
+        )
+        .await;
+        let Ok(output) = output else { return Ok(None) };
+        if !output.status.success() {
+            return Ok(None);
+        }
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let answer = stdout.trim().split('\n').next_back().unwrap_or("").trim();
+        if setting != "registry" {
+            if answer == "undefined" {
+                continue;
+            }
+            return Ok(None);
+        }
+        return Ok((answer.starts_with("http://") || answer.starts_with("https://")).then(|| answer.to_owned()));
     }
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let answer = stdout.trim().split('\n').next_back().unwrap_or("").trim();
-    Ok(
-        (answer.starts_with("http://") || answer.starts_with("https://"))
-            .then(|| answer.to_owned()),
-    )
+    Ok(None)
 }
 
 /// Ask the registry what a spec names through `pnpm view`.
@@ -1424,7 +1435,7 @@ mod tests {
     async fn without_pnpm_no_registry_is_named() {
         let directory = tempfile::tempdir().unwrap();
         let missing = directory.path().join("pnpm").to_string_lossy().into_owned();
-        let read = read_profile_registry(directory.path(), Some(&missing), &[], &BTreeMap::new(), 1_000, None).await;
+        let read = read_profile_registry(directory.path(), Some(&missing), &[], &BTreeMap::new(), 1_000, None, None).await;
         assert_eq!(read, Ok(None));
     }
 

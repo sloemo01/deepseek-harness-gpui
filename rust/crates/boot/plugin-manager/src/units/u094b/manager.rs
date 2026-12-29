@@ -1512,9 +1512,41 @@ impl PluginManager {
                 &BTreeMap::new(),
                 self.config.inspect_timeout_ms,
                 Some(&self.lifetime),
+                None,
             )
             .await?,
         })
+    }
+
+    async fn package_registry_plan(
+        &self,
+        requested: Option<&RegistryValue>,
+        package_name: Option<&str>,
+        cancellation: &OperationCancellation,
+    ) -> Vec<RegistryValue> {
+        let first = requested.unwrap_or(&self.config.registry);
+        let resolved = if first.is_none() && package_name.is_some() && !self.config.fallback_registries.is_empty() {
+            read_profile_registry(
+                &self.config.profile_dir,
+                Some(self.config.pnpm_command.as_str()),
+                &[],
+                &BTreeMap::new(),
+                self.config.inspect_timeout_ms,
+                Some(cancellation),
+                package_name,
+            )
+            .await
+            .ok()
+            .flatten()
+        } else {
+            None
+        };
+        let configured = PluginRegistries {
+            registry: self.config.registry.clone(),
+            fallback_registries: self.config.fallback_registries.clone(),
+            resolved,
+        };
+        registry_plan(requested, &configured).unwrap_or_else(|_| vec![first.clone()])
     }
 
     /// Read what a spec names before installing it.
@@ -1553,14 +1585,12 @@ impl PluginManager {
             .chain(dependencies.keys().cloned())
             .chain(installation_dependencies.keys().cloned())
             .collect();
-        let configured = PluginRegistries {
-            registry: self.config.registry.clone(),
-            fallback_registries: self.config.fallback_registries.clone(),
-            resolved: None,
+        let package_name = match &parsed {
+            ParsedInstallSpec::Registry { name, .. } => Some(name.as_str()),
+            _ => None,
         };
         let requested = options.and_then(|options| options.registry);
-        let plan = registry_plan(requested.as_ref(), &configured)
-            .unwrap_or_else(|_| vec![configured.registry.clone()]);
+        let plan = self.package_registry_plan(requested.as_ref(), package_name, &self.lifetime).await;
         let registry = plan.first().cloned().unwrap_or(None);
         match parsed {
             ParsedInstallSpec::Git { host, .. } => PluginSpecInspection::Accepted {
@@ -2087,13 +2117,11 @@ impl PluginManager {
         }
         let parsed_for_failure =
             parse_install_spec(&install_spec).unwrap_or_else(|_| parsed.clone());
-        let configured = PluginRegistries {
-            registry: self.config.registry.clone(),
-            fallback_registries: self.config.fallback_registries.clone(),
-            resolved: None,
+        let package_name = match &parsed_for_failure {
+            ParsedInstallSpec::Registry { name, .. } => Some(name.as_str()),
+            _ => None,
         };
-        let plan = registry_plan(options.registry.as_ref(), &configured)
-            .unwrap_or_else(|_| vec![self.config.registry.clone()]);
+        let plan = self.package_registry_plan(options.registry.as_ref(), package_name, cancellation).await;
         let total = plan.len();
         let mut package_options = self.operation_options();
         package_options.cancellation = Some(cancellation.clone());
@@ -2539,14 +2567,8 @@ impl PluginManager {
                 attempts: vec![],
             };
         };
-        let configured = PluginRegistries {
-            registry: self.config.registry.clone(),
-            fallback_registries: self.config.fallback_registries.clone(),
-            resolved: None,
-        };
         let requested = self.registry_for(name, options.and_then(|options| options.registry));
-        let plan = registry_plan(requested.as_ref(), &configured)
-            .unwrap_or_else(|_| vec![configured.registry.clone()]);
+        let plan = self.package_registry_plan(requested.as_ref(), Some(name), &self.lifetime).await;
         let mut attempts = Vec::new();
         for registry in plan {
             let answer = view_profile_package(
@@ -4622,6 +4644,58 @@ print("added dsh-plugin-bad")
         );
         assert_eq!(result.bundle.as_deref(), Some("extra"));
         assert!(!result.changed);
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn implicit_registry_falls_back_only_when_the_default_is_public() {
+        let (root, mut config) = fixture();
+        let profile = config.profile_dir.clone();
+        let pnpm = write_executable(&root, "pnpm-registry-fixture", r#"#!/bin/sh
+if [ "$1" = config ]; then
+    case "$3" in
+        '@private:registry') echo 'https://private.invalid/';;
+        '@public:registry') echo undefined;;
+        registry) /bin/cat registry-fixture;;
+        *) exit 1;;
+    esac
+    exit
+fi
+for arg in "$@"; do
+    if [ "$arg" = '--registry=https://registry.npmmirror.com/' ] && [ "$1" = view ]; then
+        printf '%s\n' '{"name":"example","version":"2.0.0","dsh":{"bundle":{"patch":"cordis.yml"}}}'
+        exit 0
+    fi
+done
+printf '%s\n' 'pnpm ERR_PNPM_META_FETCH_FAIL ENOTFOUND registry.npmjs.org' >&2
+exit 1
+"#);
+        config.pnpm_command = pnpm.display().to_string();
+        let manager = PluginManager::new(config);
+        for (package, configured, falls_back) in [
+            ("example", "https://registry.npmjs.org/", true),
+            ("@public/example", "https://registry.npmjs.org/", true),
+            ("@private/example", "https://registry.npmjs.org/", false),
+            ("example", "https://private.invalid/", false),
+            ("example", "undefined", false),
+        ] {
+            fs::write(profile.join("registry-fixture"), configured).unwrap();
+            let expected = if falls_back {
+                vec![None, Some("https://registry.npmmirror.com/".to_owned())]
+            } else {
+                vec![None]
+            };
+            match manager.inspect(package, None).await {
+                PluginSpecInspection::Accepted { registry, .. } if falls_back => {
+                    assert_eq!(registry, expected[1]);
+                }
+                PluginSpecInspection::Refused { registries, .. } if !falls_back => {
+                    assert_eq!(registries.as_ref(), Some(&expected));
+                }
+                other => panic!("unexpected inspection for {package} at {configured}: {other:?}"),
+            }
+            let installed = manager.install_bundle(package, None).await.unwrap();
+            assert_eq!(installed.registries.as_ref(), Some(&expected), "{package} at {configured}");
+        }
     }
 
     #[dsh_prelude::tokio::test]
