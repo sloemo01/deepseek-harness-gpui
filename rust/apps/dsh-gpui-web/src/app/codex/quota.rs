@@ -13,7 +13,7 @@ use dsh_ui_prelude::{
     ActiveTheme,
     hint::{Side, hint},
 };
-use gpui::{AnyElement, App, Context, WeakEntity, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, SharedString, WeakEntity, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 use std::{rc::Rc, time::Duration};
 #[derive(Default, Clone)]
@@ -30,10 +30,7 @@ pub(crate) struct Panel {
     again: bool,
     poll: u64,
     pub(super) generation: u64,
-    open: bool,
-    /// Opened by a click, so it outlives the pointer.
-    pinned: bool,
-    hover: u64,
+    popup: Popup,
     pub(super) profile: Report,
     pub(super) history: Report,
     pub(super) resets: Report,
@@ -58,7 +55,7 @@ pub(super) struct Reset {
     pub message: String,
     pub failed: bool,
 }
-fn normal(s: &str) -> String {
+pub(crate) fn normal(s: &str) -> String {
     s.split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|s| !s.is_empty())
         .collect::<Vec<_>>()
@@ -119,16 +116,95 @@ fn fitting(widths: &[f32], room: f32) -> (usize, f32) {
     }
     (count, used)
 }
-const QUOTA_CARD: &str = "codex-quota";
 const CHIP_PAD: f32 = 5.;
 const CHIP_GAP: f32 = 9.;
 /// Between a window's name and its value.
 const CHIP_SPACE: f32 = 5.;
 const CHIP_BAR: f32 = 40.;
 /// The width the model name keeps before a longer window may show.
-const MODEL_ROOM: f32 = 150.;
+pub(crate) const MODEL_ROOM: f32 = 150.;
 /// How long the card stays while the pointer crosses to it.
 const HOVER_GRACE: Duration = Duration::from_millis(150);
+
+#[derive(Clone, Default)]
+pub(crate) struct Popup {
+    pub(crate) open: bool,
+    /// Opened by a click, so it outlives the pointer.
+    pinned: bool,
+    hover: u64,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum ChipSource {
+    Subscription,
+    Claude,
+}
+
+pub(crate) struct ChipWindow {
+    pub key: String,
+    pub seconds: i64,
+    pub short: Option<SharedString>,
+    pub left: f64,
+    pub warning: bool,
+}
+
+impl ChipSource {
+    fn popup(self, hero: &mut Hero) -> &mut Popup {
+        match self {
+            Self::Subscription => &mut hero.quota.popup,
+            Self::Claude => &mut hero.settings.claude_code.usage.popup,
+        }
+    }
+
+    fn press_id(self) -> &'static str {
+        match self {
+            Self::Subscription => "codex-quota",
+            Self::Claude => "claude-quota",
+        }
+    }
+
+    fn detail_id(self) -> &'static str {
+        match self {
+            Self::Subscription => "quota-details",
+            Self::Claude => "claude-quota-details",
+        }
+    }
+
+    pub(crate) fn show(self, hero: &mut Hero, open: bool, pinned: bool, window: &mut Window, cx: &mut Context<Hero>) -> bool {
+        let popup = self.popup(hero);
+        let was = popup.open;
+        popup.hover += 1;
+        popup.open = open;
+        popup.pinned = pinned;
+        if was != open {
+            hero.sync_composer(window, cx);
+            cx.notify();
+        }
+        was
+    }
+
+    fn hover(self, hero: &mut Hero, inside: bool, window: &mut Window, cx: &mut Context<Hero>) {
+        let popup = self.popup(hero);
+        popup.hover += 1;
+        if popup.pinned {
+            return;
+        }
+        if inside {
+            self.show(hero, true, false, window, cx);
+            return;
+        }
+        let hover = popup.hover;
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(HOVER_GRACE).await;
+            let _ = this.update_in(cx, |h, window, cx| {
+                if self.popup(h).hover == hover {
+                    self.show(h, false, false, window, cx);
+                }
+            });
+        }).detach();
+    }
+}
+
 pub(super) fn remaining(v: &Value) -> f64 {
     v["remaining"].as_f64().unwrap_or(0.).clamp(0., 100.)
 }
@@ -194,35 +270,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let was = self.quota.open;
-        self.quota.hover += 1;
-        self.quota.open = open;
-        self.quota.pinned = pinned;
-        if was != open {
-            self.sync_composer(window, cx);
-            cx.notify();
-        }
-        was
-    }
-    fn quota_hover(&mut self, inside: bool, window: &mut Window, cx: &mut Context<Self>) {
-        self.quota.hover += 1;
-        if self.quota.pinned {
-            return;
-        }
-        if inside {
-            self.show_quota(true, false, window, cx);
-            return;
-        }
-        let hover = self.quota.hover;
-        cx.spawn_in(window, async move |this, cx| {
-            cx.background_executor().timer(HOVER_GRACE).await;
-            let _ = this.update_in(cx, |h, window, cx| {
-                if h.quota.hover == hover {
-                    h.show_quota(false, false, window, cx);
-                }
-            });
-        })
-        .detach();
+        ChipSource::Subscription.show(self, open, pinned, window, cx)
     }
     /// Follows the composer's display setting. Alerts and the forecast are worked
     /// out with the reading, so another setting needs a new one.
@@ -491,19 +539,75 @@ impl Panel {
             return None;
         }
         let rows = windows(&self.data, model);
+        let windows: Vec<_> = rows.iter().map(|w| ChipWindow {
+            key: format!("quota-{}", w["seconds"]),
+            seconds: w["seconds"].as_i64().unwrap_or_default(),
+            short: None,
+            left: remaining(w),
+            warning: w["warning"] == true,
+        }).collect();
+        ChipSource::Subscription.chip(
+            &windows, room - MODEL_ROOM, self.mode == "bar",
+            (self.popup.open && !rows.is_empty()).then(|| self.details(&rows, owner, cx)), owner, cx,
+        )
+    }
+
+    /// Every window that limits the model, with its meter and reset time.
+    fn details(&self, rows: &[&Value], owner: &WeakEntity<Hero>, cx: &App) -> AnyElement {
+        let p = cx.theme().palette;
+        let lang = language(cx);
+        let body = div().flex().flex_col().gap(px(12.))
+            .children(rows.iter().map(|w| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .child(
+                        div()
+                            .flex()
+                            .items_baseline()
+                            .justify_between()
+                            .gap(px(10.))
+                            .child(div().text_color(p.alias_label_secondary).child(w["label"].as_str().unwrap_or_default().to_owned()))
+                            .child(
+                                div()
+                                    .font_weight(gpui::FontWeight::MEDIUM)
+                                    .when(w["warning"] == true, |s| s.text_color(p.alias_state_error_primary))
+                                    .child(t(cx, "remaining").replace("{value}", &percent(remaining(w), lang))),
+                            ),
+                    )
+                    .child(meter(remaining(w), self.ink(w, cx), cx))
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .line_height(px(16.))
+                            .text_color(p.alias_label_tertiary)
+                            .child(resets_at(&w["reset"], "quotaPopoverResetAt", cx))
+                            .children(self.forecast(w, cx)),
+                    )
+            }))
+            .children(self.failure.clone().map(|text| div().text_color(p.alias_state_error_primary).child(text)));
+        ChipSource::Subscription.card(t(cx, "quotaDetails"), t(cx, "openSubscriptionSettings"), self.busy, body, owner, cx)
+    }
+}
+
+impl ChipSource {
+    pub(crate) fn chip(
+        self, rows: &[ChipWindow], room: f32, bars: bool, details: Option<AnyElement>,
+        owner: &WeakEntity<Hero>, cx: &App,
+    ) -> Option<(f32, AnyElement)> {
         if rows.is_empty() {
             return None;
         }
         let p = cx.theme().palette;
-        let bars = self.mode == "bar";
         let lang = language(cx);
         let measure =
             |text: &str| super::super::md::line_width(text, 12., gpui::FontWeight::MEDIUM, cx);
         let labels: Vec<_> = rows
             .iter()
             .map(|w| {
-                let name = short_name(w["seconds"].as_i64().unwrap_or_default(), cx);
-                (name, format!("{}%", percent(remaining(w), lang)))
+                let name = w.short.clone().unwrap_or_else(|| short_name(w.seconds, cx).into());
+                (name, format!("{}%", percent(w.left, lang)))
             })
             .collect();
         let widths: Vec<_> = labels
@@ -512,11 +616,11 @@ impl Panel {
                 measure(name) + CHIP_SPACE + if bars { CHIP_BAR } else { measure(value) }
             })
             .collect();
-        let (shown, width) = fitting(&widths, room - MODEL_ROOM);
+        let (shown, width) = fitting(&widths, room);
         let (click, hover) = (owner.clone(), owner.clone());
         let chip = div()
             .relative()
-            .id("quota-composer")
+            .id(match self { Self::Subscription => "quota-composer", Self::Claude => "claude-quota-composer" })
             .flex_none()
             .flex()
             .items_center()
@@ -530,13 +634,13 @@ impl Panel {
             .whitespace_nowrap()
             .cursor_pointer()
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-            .when(self.open, |s| s.bg(p.alias_interactive_bg_hover))
+            .when(details.is_some(), |s| s.bg(p.alias_interactive_bg_hover))
             .children(
                 rows.iter()
                     .zip(labels)
                     .take(shown)
                     .map(|(w, (name, value))| {
-                        let ink = |plain| match w["warning"] == true {
+                        let ink = |plain| match w.warning {
                             true => p.alias_state_error_primary,
                             false => plain,
                         };
@@ -546,34 +650,34 @@ impl Panel {
                             .gap(px(CHIP_SPACE))
                             .child(div().text_color(ink(p.alias_label_caption)).child(name))
                             .child(if bars {
-                                let bar = meter(remaining(w), ink(p.alias_label_secondary), cx);
+                                let bar = meter(w.left, ink(p.alias_label_secondary), cx);
                                 div().w(px(CHIP_BAR)).child(bar)
                             } else {
-                                div().text_color(ink(p.alias_label_secondary)).child(morph(format!("quota-{}", w["seconds"]), value))
+                                div().text_color(ink(p.alias_label_secondary)).child(morph(w.key.clone(), value))
                             })
                     }),
             )
             .on_hover(move |inside, window, cx| {
-                let _ = hover.update(cx, |h, cx| h.quota_hover(*inside, window, cx));
+                let _ = hover.update(cx, |h, cx| self.hover(h, *inside, window, cx));
             })
             .on_click(move |event, window, cx| {
                 cx.stop_propagation();
-                if press::closed_by(QUOTA_CARD, event) {
+                if press::closed_by(self.press_id(), event) {
                     return;
                 }
                 let _ = click.update(cx, |h, cx| {
-                    let show = !h.quota.pinned;
-                    h.show_quota(show, show, window, cx);
+                    let show = !self.popup(h).pinned;
+                    self.show(h, show, show, window, cx);
                 });
             })
-            .when(self.open, |chip| {
+            .when_some(details, |chip, details| {
                 chip.child(
                     div().absolute().top_0().right_0().child(
                         gpui::deferred(
                             gpui::anchored()
                                 .anchor(gpui::Corner::BottomRight)
                                 .snap_to_window_with_margin(px(12.))
-                                .child(div().pb(px(8.)).child(crate::app::motion::menu("quota-details", self.details(&rows, owner, cx)))),
+                                .child(div().pb(px(8.)).child(crate::app::motion::menu(self.detail_id(), details))),
                         )
                         .with_priority(3),
                     ),
@@ -581,15 +685,19 @@ impl Panel {
             });
         Some((width, chip.into_any_element()))
     }
-    /// Every window that limits the model, with its meter and reset time.
-    fn details(&self, rows: &[&Value], owner: &WeakEntity<Hero>, cx: &App) -> AnyElement {
+    pub(crate) fn card(
+        self, title: impl Into<SharedString>, settings_label: impl Into<SharedString>, busy: bool,
+        body: impl IntoElement, owner: &WeakEntity<Hero>, cx: &App,
+    ) -> AnyElement {
         let p = cx.theme().palette;
         let (hover, out, refresh, settings) =
             (owner.clone(), owner.clone(), owner.clone(), owner.clone());
-        let busy = self.busy;
-        let lang = language(cx);
+        let (refresh_id, tip_id, settings_id) = match self {
+            Self::Subscription => ("quota-refresh", "quota-refresh-tip", "quota-settings"),
+            Self::Claude => ("claude-quota-refresh", "claude-quota-refresh-tip", "claude-quota-settings"),
+        };
         menu::card(cx)
-            .id("quota-details")
+            .id(self.detail_id())
             .w(px(280.))
             .p(px(12.))
             .gap(px(12.))
@@ -605,10 +713,10 @@ impl Panel {
                     .text_size(px(13.))
                     .line_height(px(20.))
                     .font_weight(gpui::FontWeight::MEDIUM)
-                    .child(t(cx, "quotaDetails"))
+                    .child(title.into())
                     .child(
                         div()
-                            .id("quota-refresh")
+                            .id(refresh_id)
                             .relative()
                             .flex()
                             .items_center()
@@ -623,7 +731,10 @@ impl Panel {
                                     .on_click(move |_, window, cx| {
                                         cx.stop_propagation();
                                         let _ = refresh.update(cx, |h, cx| {
-                                            h.read_quota(true, window, cx);
+                                            match self {
+                                                Self::Subscription => h.read_quota(true, window, cx),
+                                                Self::Claude => h.read_claude_usage(true, window, cx),
+                                            }
                                             h.sync_composer(window, cx);
                                             cx.notify();
                                         });
@@ -636,7 +747,7 @@ impl Panel {
                             )
                             .child(
                                 hint(
-                                    "quota-refresh-tip",
+                                    tip_id,
                                     t(cx, if busy { "refreshing" } else { "refresh" }).to_owned(),
                                     Side::Top,
                                 )
@@ -645,52 +756,10 @@ impl Panel {
                             ),
                     ),
             )
-            .children(rows.iter().map(|w| {
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(6.))
-                    .child(
-                        div()
-                            .flex()
-                            .items_baseline()
-                            .justify_between()
-                            .gap(px(10.))
-                            .child(
-                                div()
-                                    .text_color(p.alias_label_secondary)
-                                    .child(w["label"].as_str().unwrap_or_default().to_owned()),
-                            )
-                            .child(
-                                div()
-                                    .font_weight(gpui::FontWeight::MEDIUM)
-                                    .when(w["warning"] == true, |s| {
-                                        s.text_color(p.alias_state_error_primary)
-                                    })
-                                    .child(
-                                        t(cx, "remaining")
-                                            .replace("{value}", &percent(remaining(w), lang)),
-                                    ),
-                            ),
-                    )
-                    .child(meter(remaining(w), self.ink(w, cx), cx))
-                    .child(
-                        div()
-                            .text_size(px(11.))
-                            .line_height(px(16.))
-                            .text_color(p.alias_label_tertiary)
-                            .child(resets_at(&w["reset"], "quotaPopoverResetAt", cx))
-                            .children(self.forecast(w, cx)),
-                    )
-            }))
-            .children(
-                self.failure
-                    .clone()
-                    .map(|text| div().text_color(p.alias_state_error_primary).child(text)),
-            )
+            .child(body)
             .child(
                 div()
-                    .id("quota-settings")
+                    .id(settings_id)
                     .flex()
                     .items_center()
                     .justify_between()
@@ -702,7 +771,7 @@ impl Panel {
                     .cursor_pointer()
                     .text_color(p.alias_label_secondary)
                     .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                    .child(t(cx, "openSubscriptionSettings"))
+                    .child(settings_label.into())
                     .child(
                         dsh_ui_prelude::icons::icon("chevron-right-outline")
                             .size(12.)
@@ -711,27 +780,35 @@ impl Panel {
                     .on_click(move |_, window, cx| {
                         cx.stop_propagation();
                         let _ = settings.update(cx, |h, cx| {
-                            h.show_quota(false, false, window, cx);
-                            h.open_settings(window, cx);
-                            h.visit_subscription(false, window, cx);
+                            self.show(h, false, false, window, cx);
+                            match self {
+                                Self::Subscription => {
+                                    h.open_settings(window, cx);
+                                    h.visit_subscription(false, window, cx);
+                                }
+                                Self::Claude => h.open_settings_at("claude-code", window, cx),
+                            }
                         });
                     }),
             )
             .on_hover(move |inside, window, cx| {
-                let _ = hover.update(cx, |h, cx| h.quota_hover(*inside, window, cx));
+                let _ = hover.update(cx, |h, cx| self.hover(h, *inside, window, cx));
             })
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(|_, _, cx| cx.stop_propagation())
             .on_mouse_down_out(move |event, window, cx| {
                 let _ = out.update(cx, |h, cx| {
-                    if h.quota.pinned {
-                        press::dismissed(QUOTA_CARD, event.position);
-                        h.show_quota(false, false, window, cx);
+                    if self.popup(h).pinned {
+                        press::dismissed(self.press_id(), event.position);
+                        self.show(h, false, false, window, cx);
                     }
                 });
             })
             .into_any_element()
     }
+}
+
+impl Panel {
     /// Red once the window has raised an alert.
     pub(super) fn ink(&self, w: &Value, cx: &App) -> gpui::Rgba {
         let p = cx.theme().palette;

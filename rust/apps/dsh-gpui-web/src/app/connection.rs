@@ -102,6 +102,7 @@ impl Hero {
                 }
             }
             "web/providers-changed" => self.load_readers(window, cx),
+            "claude-code/usage-invalidated" => self.invalidate_claude_usage(window, cx),
             "credentials/record-updated"
             | "credentials/reference-updated"
             | "llm/adapters-updated"

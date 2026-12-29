@@ -413,6 +413,9 @@ impl SubagentDesk {
         #[cfg(unix)]
         if let Some(chats) = &backend.claude_chats {
             chats.forget_usage();
+            if let Some(events) = backend.state_event_broker() {
+                events.publish_notification("claude-code/usage-invalidated", Vec::new());
+            }
         }
         tokio::spawn(async move {
             #[cfg(unix)]
@@ -425,7 +428,7 @@ impl SubagentDesk {
                 .ok()
                 .and_then(|bus| bus.clone());
             if let Some(bus) = bus
-                && let Err(error) = bus.emit("llm/models-updated", vec![json!("claude-code")])
+                && let Err(error) = bus.emit("llm/models-updated", Vec::new())
             {
                 tracing::debug!(error = %error.message, "could not announce the models of Claude");
             }

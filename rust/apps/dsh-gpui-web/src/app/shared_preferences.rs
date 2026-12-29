@@ -24,6 +24,7 @@ pub(super) const PLUGIN_REGISTRY: &str = "dsh.pluginManager.registry";
 pub(super) const RECENT_TIME_ZONES: &str = "dsh.schedule.recent-time-zones.v1";
 pub(super) const FILE_SEARCH: &str = "dsh.sidebar-files.workspace-search.v1";
 pub(super) const TERMINAL_SHELL: &str = "dsh.terminal.shell";
+pub(super) const CLAUDE_USAGE: &str = "dsh.claude-usage.beside-model";
 /// The order the reader gave the Session panel's sections.
 pub(super) const SECTION_ORDER: &str =
     dsh_client_ui_session_panel::units::u126b::SECTION_ORDER_STORAGE_KEY;
@@ -31,7 +32,7 @@ pub(super) const SECTION_ORDER: &str =
 /// Which interface each plugin gets where that is not left to DSH.
 pub(super) const PLUGIN_PAGES: &str = super::plugin_bridge::PLUGIN_CHOICES;
 
-const KEYS: [&str; 10] = [
+const KEYS: [&str; 11] = [
     FAVORITE_MODELS,
     SIDEBAR_VIEW,
     OPEN_WORKSPACES,
@@ -42,6 +43,7 @@ const KEYS: [&str; 10] = [
     TERMINAL_SHELL,
     SECTION_ORDER,
     PLUGIN_PAGES,
+    CLAUDE_USAGE,
 ];
 
 /// Set in local storage once this client's own favourites are on the Host.
@@ -191,6 +193,11 @@ impl Hero {
                 }
                 OPEN_WORKSPACES => self.reload_open_workspaces(),
                 SECTION_ORDER => self.reload_section_order(),
+                CLAUDE_USAGE => {
+                    self.claude_usage_mode = super::claude_code::usage::DisplayMode::read(value);
+                    self.settings.claude_code.usage.popup = super::codex::quota::Popup::default();
+                    self.sync_composer(window, cx);
+                }
                 PLUGIN_PAGES => cx.defer(super::plugin_bridge::plugin_choices_changed),
                 // The others are read when their menu or panel opens.
                 _ => {}

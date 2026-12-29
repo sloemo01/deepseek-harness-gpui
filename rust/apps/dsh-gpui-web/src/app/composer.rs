@@ -1961,6 +1961,9 @@ impl Hero {
         if ended {
             crate::diagnostics::mark_turn_completed();
             self.refresh_sessions(window, cx);
+            if self.chosen_model().is_some_and(|(provider, _)| provider == super::claude_context::PROVIDER) {
+                self.read_claude_usage(false, window, cx);
+            }
         }
         if opened {
             // The follow snapshot from the activated agent, after any history
@@ -2667,6 +2670,7 @@ impl Hero {
             return;
         };
         self.turn.selecting_model += 1;
+        let claude = provider == super::claude_context::PROVIDER;
         cx.spawn_in(window, async move |this, cx| {
             let mut request =
                 json!({ "sessionId": &session_id, "provider": provider, "model": model });
@@ -2686,6 +2690,11 @@ impl Hero {
                         // Claude Code has commands and skills of its own.
                         this.trigger.forget_catalog();
                         this.refresh_projections(window, cx);
+                        if claude {
+                            this.read_claude_usage(false, window, cx);
+                        } else {
+                            super::codex::quota::ChipSource::Claude.show(this, false, false, window, cx);
+                        }
                         if this.turn.snapshot_ready {
                             this.send_prompt(window, cx);
                         }

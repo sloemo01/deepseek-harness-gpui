@@ -2,7 +2,7 @@
 //! of it, how much of its plan is used, and the switch that lets it use
 //! subagents in DSH. The Host's side is `webhost/claude_code.rs`, which answers
 //! the app's window alone.
-mod usage;
+pub(super) mod usage;
 
 use std::{rc::Rc, time::Duration};
 
@@ -654,7 +654,7 @@ pub(super) struct ClaudeCode {
     not_signed_out: bool,
     /// The dialog that asks before signing out is open.
     leaving: bool,
-    usage: usage::Usage,
+    pub(super) usage: usage::Usage,
     command: SharedString,
     copied: bool,
     failed: bool,
@@ -672,6 +672,7 @@ impl ClaudeCode {
         self.failed = answer.is_none();
         if let Some(answer) = answer {
             let before = (self.signed_in, self.account.clone(), self.api_billed);
+            let installed = self.installed;
             self.on = answer["on"].as_bool();
             self.installed = answer["installed"].as_bool();
             self.signed_in = answer["signedIn"].as_bool();
@@ -684,8 +685,13 @@ impl ClaudeCode {
             self.not_signed_in = answer["notSignedIn"] == true;
             self.not_signed_out = answer["notSignedOut"] == true;
             self.entry = text("entry").unwrap_or_default();
-            if before != (self.signed_in, self.account.clone(), self.api_billed) {
+            let changed = before != (self.signed_in, self.account.clone(), self.api_billed);
+            let no_plan = self.installed == Some(false) || self.signed_in == Some(false) || self.api_billed;
+            if (changed && (before.0.is_some() || no_plan)) || (installed != self.installed && no_plan) {
                 self.usage.forget();
+            } else if changed {
+                // The first known account can use the cached figures until the Host reports otherwise.
+                self.usage.wanted = true;
             }
             self.command = answer["command"]
                 .as_str()
@@ -751,15 +757,23 @@ impl Hero {
                 let next = requests.next();
                 let answer = ask(next.unwrap_or_else(|| json!({}))).await;
                 let more = requests.len() > 0;
-                let again = this.update(cx, |hero, cx| {
+                let again = this.update_in(cx, |hero, window, cx| {
                     let shown = hero.shows_claude_code();
                     let state = &mut hero.settings.claude_code;
+                    let prior_usage = state.usage.round();
                     state.answered(round, answer.as_ref());
                     if round == state.round && !more {
                         state.busy = false;
                     }
-                    if state.usage.wanted && state.signed_in == Some(true) && shown {
-                        hero.read_claude_usage(false, cx);
+                    let invalidated = prior_usage != state.usage.round();
+                    let read = state.usage.wanted && state.signed_in == Some(true) && !state.api_billed && shown;
+                    if invalidated {
+                        hero.claude_usage_expiry = None;
+                        hero.sync_composer(window, cx);
+                        hero.save_sidebar_snapshot(cx);
+                    }
+                    if read {
+                        hero.read_claude_usage(false, window, cx);
                     }
                     let state = &hero.settings.claude_code;
                     cx.notify();

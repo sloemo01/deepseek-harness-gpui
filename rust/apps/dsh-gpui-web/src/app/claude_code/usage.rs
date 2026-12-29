@@ -1,9 +1,13 @@
 //! The card with the used part of the Claude plan. Claude Code tells it to the
 //! Host, without a request to a model.
 
+use std::{rc::Rc, time::Duration};
+
+use dsh_client_ui_primitives::units::u131b::controls::{SegmentedTab, segmented_control};
 use dsh_ui_prelude::{ActiveTheme, Locale};
 use gpui::{
-    App, ClickEvent, Context, Div, FontWeight, ParentElement, SharedString, Styled, div,
+    AnyElement, App, ClickEvent, Context, Div, FontWeight, ParentElement, SharedString, Styled,
+    WeakEntity, Window as GpuiWindow, div,
     prelude::*, px,
 };
 use serde_json::{Value, json};
@@ -12,7 +16,7 @@ use super::{Copy, Hero, ask, title, words};
 use crate::app::{
     codex::{
         figures, frame, language, plain_button,
-        quota::{meter, now, resets_at},
+        quota::{ChipSource, ChipWindow, Popup, meter, normal, now, resets_at},
         t,
     },
     session_menu::local_copy,
@@ -150,13 +154,67 @@ const UNREAD: Copy = &[
     ),
     (Locale::Pt, "Não foi possível ler o uso. Tente novamente."),
 ];
+const BESIDE: Copy = &[
+    (Locale::En, "Beside the model"),
+    (Locale::Zh, "在模型旁显示"),
+    (Locale::Ja, "モデル名の横に表示"),
+    (Locale::Es, "Junto al modelo"),
+    (Locale::Fr, "À côté du modèle"),
+    (Locale::De, "Neben dem Modell"),
+    (Locale::Ru, "Рядом с моделью"),
+    (Locale::Pt, "Ao lado do modelo"),
+];
+const BARS: Copy = &[
+    (Locale::En, "Bars"),
+    (Locale::Zh, "条形图"),
+    (Locale::Ja, "バー"),
+    (Locale::Es, "Barras"),
+    (Locale::Fr, "Barres"),
+    (Locale::De, "Balken"),
+    (Locale::Ru, "Шкалы"),
+    (Locale::Pt, "Barras"),
+];
+const NOT_READ: Copy = &[
+    (Locale::En, "Refresh to read your plan limits."),
+    (Locale::Zh, "刷新以查看套餐限额。"),
+    (Locale::Ja, "更新してプランの上限を確認してください。"),
+    (Locale::Es, "Actualiza para consultar los límites del plan."),
+    (Locale::Fr, "Actualisez pour consulter les limites du forfait."),
+    (Locale::De, "Aktualisiere, um die Limits deines Abos zu sehen."),
+    (Locale::Ru, "Обновите данные, чтобы увидеть лимиты тарифа."),
+    (Locale::Pt, "Atualize para ver os limites do plano."),
+];
 
 #[cfg(test)]
-pub(super) const TABLES: [Copy; 8] = [TITLE, SESSION, WEEK, SPEND, LEFT, PACE, NO_LIMITS, UNREAD];
+pub(super) const TABLES: [Copy; 11] = [TITLE, SESSION, WEEK, SPEND, LEFT, PACE, NO_LIMITS, UNREAD, BESIDE, BARS, NOT_READ];
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub(crate) enum DisplayMode {
+    Off,
+    #[default]
+    Percent,
+    Bars,
+}
+
+impl DisplayMode {
+    pub(crate) fn read(value: &str) -> Self {
+        match value { "off" => Self::Off, "bar" => Self::Bars, _ => Self::Percent }
+    }
+
+    fn id(self) -> &'static str {
+        match self { Self::Off => "off", Self::Percent => "percent", Self::Bars => "bar" }
+    }
+
+    pub(crate) fn stored() -> Self {
+        let value = crate::app::shared_preferences::get(crate::app::shared_preferences::CLAUDE_USAGE);
+        Self::read(value.as_deref().unwrap_or_default())
+    }
+}
 
 /// One limit of the plan.
 #[derive(Debug, Clone, PartialEq)]
 struct Window {
+    kind: &'static str,
     name: Copy,
     /// The model it counts for, if not for all.
     model: Option<SharedString>,
@@ -168,15 +226,16 @@ struct Window {
 
 impl Window {
     fn read(value: &Value) -> Option<Self> {
-        let (name, length) = match value["kind"].as_str()? {
-            "session" => (SESSION, 5 * HOUR),
-            "week" => (WEEK, 7 * 24 * HOUR),
-            "spend" => (SPEND, 0),
+        let (kind, name, length) = match value["kind"].as_str()? {
+            "session" => ("session", SESSION, 5 * HOUR),
+            "week" => ("week", WEEK, 7 * 24 * HOUR),
+            "spend" => ("spend", SPEND, 0),
             _ => return None,
         };
         let resets = value["resetsAt"].as_str();
         let resets = resets.and_then(|at| at.parse::<jiff::Timestamp>().ok());
         Some(Self {
+            kind,
             name,
             model: value["model"].as_str().map(|name| name.to_owned().into()),
             left: 100. - value["used"].as_f64()?.clamp(0., 100.),
@@ -189,10 +248,24 @@ impl Window {
         let (at, length) = self.resets.filter(|(_, length)| *length > 0)?;
         Some(((at - now) as f64 / length as f64 * 100.).clamp(0., 100.))
     }
+
+    fn live(&self, now: i64) -> bool {
+        self.resets.is_none_or(|(at, _)| at > now)
+    }
+
+    fn for_model(&self, model: &str, label: &str) -> bool {
+        self.model.as_ref().is_none_or(|scope| {
+            let scope = normal(scope);
+            let scope = scope.strip_prefix("claude-").unwrap_or(&scope);
+            !scope.is_empty() && [model, label].into_iter().any(|name| {
+                format!("-{}-", normal(name)).contains(&format!("-{scope}-"))
+            })
+        })
+    }
 }
 
-#[derive(Default)]
-pub(super) struct Usage {
+#[derive(Clone, Default)]
+pub(crate) struct Usage {
     /// Seconds since 1970 of the last reading. `None` before the first one.
     at: Option<i64>,
     /// Empty for an account without limits.
@@ -205,6 +278,7 @@ pub(super) struct Usage {
     round: usize,
     /// Read it as soon as somebody is known to be signed in.
     pub(super) wanted: bool,
+    pub(crate) popup: Popup,
 }
 
 impl Usage {
@@ -217,6 +291,8 @@ impl Usage {
         };
     }
 
+    pub(super) fn round(&self) -> usize { self.round }
+
     fn answered(&mut self, round: usize, answer: Option<&Value>) {
         if round != self.round {
             return;
@@ -228,29 +304,145 @@ impl Usage {
         };
         self.absent = usage.is_null();
         self.failed = usage["failed"] == true;
+        if !self.absent && usage["at"].is_null() && usage["cleared"] != true {
+            return;
+        }
         self.at = usage["at"].as_i64();
         let windows = usage["windows"].as_array().into_iter().flatten();
         self.windows = windows.filter_map(Window::read).collect();
+        if self.windows.is_empty() {
+            self.popup = Popup::default();
+        }
+    }
+
+    pub(crate) fn cache(&self, now: i64) -> Option<Value> {
+        let at = self.at?;
+        let windows: Vec<_> = self.windows.iter().filter(|window| window.live(now)).map(|window| {
+            let reset = window.resets.and_then(|(at, _)| jiff::Timestamp::from_second(at).ok());
+            json!({"kind": window.kind, "model": window.model, "used": 100.0 - window.left,
+                "resetsAt": reset.map(|at| at.to_string())})
+        }).collect();
+        (!windows.is_empty()).then(|| json!({"at":at,"windows":windows}))
+    }
+
+    pub(crate) fn restore(&mut self, cache: Option<&Value>, now: i64) {
+        if let Some(cache) = cache {
+            self.answered(self.round, Some(&json!({ "usage": cache })));
+            self.expire(now);
+        }
+    }
+
+    fn expire(&mut self, now: i64) {
+        let had_limits = !self.windows.is_empty();
+        self.windows.retain(|window| window.live(now));
+        if had_limits && self.windows.is_empty() {
+            self.at = None;
+            self.popup = Popup::default();
+        }
+    }
+
+    fn for_chip(&self, model: &str, label: &str, now: i64) -> Vec<&Window> {
+        let rank = |window: &Window| match window.kind { "session" => 0, "week" => 1, _ => 2 };
+        let mut rows: Vec<_> = self.windows.iter()
+            .filter(|window| window.live(now) && window.for_model(model, label)).collect();
+        rows.sort_by_key(|window| (rank(window), window.model.is_some()));
+        rows
+    }
+
+    pub(crate) fn chip(&self, mode: DisplayMode, model: &str, label: &str, room: f32,
+        owner: &WeakEntity<Hero>, cx: &App,
+    ) -> Option<(f32, AnyElement)> {
+        if mode == DisplayMode::Off {
+            return None;
+        }
+        let now = now();
+        let rows: Vec<_> = self.for_chip(model, label, now).into_iter().map(|window| ChipWindow {
+            key: format!("claude-quota-{}-{}", window.kind, window.model.as_ref().map_or("all", |name| name.as_ref())),
+            seconds: if window.kind == "session" { 5 * HOUR } else { 7 * 24 * HOUR },
+            short: (window.kind == "spend").then(|| local_copy(SPEND, cx)),
+            left: window.left,
+            warning: window.left < LOW,
+        }).collect();
+        let details = (self.popup.open && !rows.is_empty()).then(|| {
+            let body = div().flex().flex_col().gap(px(6.))
+                .children(self.updated(cx))
+                .children(self.windows.iter().filter(|window| window.live(now)).map(|window| tile(window, now, cx)))
+                .when(self.failed, |body| body.child(words(local_copy(UNREAD, cx), cx)));
+            ChipSource::Claude.card(local_copy(TITLE, cx), super::NAME, self.busy, body, owner, cx)
+        });
+        ChipSource::Claude.chip(&rows, room, mode == DisplayMode::Bars, details, owner, cx)
+    }
+
+    fn updated(&self, cx: &App) -> Option<Div> {
+        self.at.and_then(figures::local).map(|at| {
+            let key = if self.failed { "usageLastKnown" } else { "usageUpdated" };
+            let stamp = figures::stamp(at, language(cx));
+            small(t(cx, key).replace("{value}", &stamp).into(), cx)
+        })
     }
 }
 
+fn small(text: SharedString, cx: &App) -> Div {
+    div().text_size(px(11.)).line_height(px(17.))
+        .text_color(cx.theme().palette.alias_label_tertiary).child(text)
+}
+
 impl Hero {
-    pub(super) fn read_claude_usage(&mut self, fresh: bool, cx: &mut Context<Self>) {
+    pub(crate) fn read_claude_usage(&mut self, fresh: bool, window: &GpuiWindow, cx: &mut Context<Self>) {
         let usage = &mut self.settings.claude_code.usage;
+        if usage.busy {
+            return;
+        }
         usage.round += 1;
         usage.busy = true;
         usage.wanted = false;
         let round = usage.round;
         cx.notify();
-        cx.spawn(async move |this, cx| {
-            let answer = ask(json!({ "do": "usage", "fresh": fresh })).await;
-            let _ = this.update(cx, |hero, cx| {
+        cx.spawn_in(window, async move |this, cx| {
+            let answer = ask(json!({ "do": "usage", "fresh": fresh, "cachedOnly": !fresh })).await;
+            let _ = this.update_in(cx, |hero, window, cx| {
                 let usage = &mut hero.settings.claude_code.usage;
-                usage.answered(round, answer.as_ref());
+                if usage.round != round {
+                    return;
+                }
+                if !fresh && answer.is_none() {
+                    usage.busy = false;
+                } else {
+                    usage.answered(round, answer.as_ref());
+                    usage.expire(now());
+                }
+                hero.schedule_claude_usage_expiry(window, cx);
+                hero.sync_composer(window, cx);
+                hero.save_sidebar_snapshot(cx);
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    pub(crate) fn schedule_claude_usage_expiry(&mut self, window: &GpuiWindow, cx: &mut Context<Self>) {
+        self.claude_usage_expiry = None;
+        let next = self.settings.claude_code.usage.windows.iter().filter_map(|w| w.resets.map(|(at, _)| at)).min();
+        let Some(next) = next else { return };
+        let delay = Duration::from_secs(next.saturating_sub(now()).max(1) as u64);
+        self.claude_usage_expiry = Some(cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(delay).await;
+            let _ = this.update_in(cx, |hero, window, cx| {
+                hero.settings.claude_code.usage.expire(now());
+                hero.schedule_claude_usage_expiry(window, cx);
+                hero.sync_composer(window, cx);
+                hero.save_sidebar_snapshot(cx);
+                cx.notify();
+            });
+        }));
+    }
+
+    pub(crate) fn invalidate_claude_usage(&mut self, window: &GpuiWindow, cx: &mut Context<Self>) {
+        self.settings.claude_code.usage.forget();
+        self.claude_usage_expiry = None;
+        self.sync_composer(window, cx);
+        self.save_sidebar_snapshot(cx);
+        cx.notify();
     }
 
     pub(super) fn claude_usage_card(&self, cx: &mut Context<Self>) -> Option<Div> {
@@ -260,23 +452,8 @@ impl Hero {
             return None;
         }
         let p = cx.theme().palette;
-        let small = |text: SharedString| {
-            div()
-                .text_size(px(11.))
-                .line_height(px(17.))
-                .text_color(p.alias_label_tertiary)
-                .child(text)
-        };
-        let updated = usage.at.and_then(figures::local).map(|at| {
-            let key = if usage.failed {
-                "usageLastKnown"
-            } else {
-                "usageUpdated"
-            };
-            let stamp = figures::stamp(at, language(cx));
-            small(t(cx, key).replace("{value}", &stamp).into())
-        });
-        let refresh = cx.listener(|hero, _: &ClickEvent, _, cx| hero.read_claude_usage(true, cx));
+        let updated = usage.updated(cx);
+        let refresh = cx.listener(|hero, _: &ClickEvent, window, cx| hero.read_claude_usage(true, window, cx));
         let label = t(cx, if usage.busy { "refreshing" } else { "refresh" });
         let top = div()
             .flex()
@@ -301,26 +478,50 @@ impl Hero {
                 )
                 .flex_none(),
             );
-        let card = frame(cx).py(px(10.)).gap(px(8.)).child(top);
+        let choices = [
+            (DisplayMode::Off, SharedString::from(t(cx, "quickQuotaOff"))),
+            (DisplayMode::Percent, SharedString::from(t(cx, "quickQuotaPercent"))),
+            (DisplayMode::Bars, local_copy(BARS, cx)),
+        ].into_iter().map(|(mode, text)| {
+            let id = mode.id();
+            SegmentedTab::text(id, text, format!("claude-usage-mode-{id}"), "claude-usage")
+        }).collect();
+        let owner = cx.weak_entity();
+        let changed = Rc::new(move |id: String, window: &mut GpuiWindow, cx: &mut App| {
+            let _ = owner.update(cx, |hero, cx| {
+                use crate::app::shared_preferences as prefs;
+                let mode = DisplayMode::read(&id);
+                prefs::set(prefs::CLAUDE_USAGE, mode.id().to_owned());
+                hero.claude_usage_mode = mode;
+                hero.settings.claude_code.usage.popup = Popup::default();
+                hero.send_shared_preferences(window, cx);
+                hero.sync_composer(window, cx);
+                cx.notify();
+            });
+        });
+        let card = frame(cx).py(px(10.)).gap(px(8.)).child(top).child(
+            div().flex().flex_wrap().items_center().justify_between().gap(px(8.))
+                .child(words(local_copy(BESIDE, cx), cx))
+                .child(segmented_control("claude-usage-mode", choices, self.claude_usage_mode.id(),
+                    false, crate::platform::reduced_motion(), changed)),
+        );
         let card = card.when(usage.failed && !usage.busy, |card| {
             let error = words(local_copy(UNREAD, cx), cx);
             card.child(error.text_color(p.alias_state_error_primary))
         });
         if usage.at.is_none() {
-            let reading = !usage.failed || usage.busy;
-            return Some(card.when(reading, |card| {
-                card.child(words(t(cx, "usageLoading").into(), cx))
-            }));
+            return Some(card.child(words(if usage.busy { t(cx, "usageLoading").into() }
+                else { local_copy(NOT_READ, cx) }, cx)));
         }
         if usage.windows.is_empty() {
             return Some(card.child(words(local_copy(NO_LIMITS, cx), cx)));
         }
         let now = now();
-        let tiles = usage.windows.iter().map(|window| tile(window, now, cx));
-        let paced = usage.windows.iter().any(|w| w.even(now).is_some());
+        let tiles = usage.windows.iter().filter(|window| window.live(now)).map(|window| tile(window, now, cx));
+        let paced = usage.windows.iter().any(|w| w.live(now) && w.even(now).is_some());
         Some(
             card.child(div().flex().flex_wrap().gap(px(6.)).children(tiles))
-                .when(paced, |card| card.child(small(local_copy(PACE, cx)))),
+                .when(paced, |card| card.child(small(local_copy(PACE, cx), cx))),
         )
     }
 }
@@ -451,5 +652,55 @@ mod tests {
             (Some(1), 1, true)
         );
         assert!(read(Value::Null).absent);
+    }
+
+    #[test]
+    fn the_first_cache_only_read_keeps_figures_until_the_host_knows_the_account_changed() {
+        let mut state = read(json!({ "at": 1, "windows": [{ "kind": "session", "used": 42.0 }] }));
+        state.answered(0, Some(&json!({ "usage": { "at": null, "windows": null, "failed": false } })));
+        assert_eq!(state.windows.first().map(|window| window.left), Some(58.0));
+        state.answered(0, Some(&json!({ "usage": { "at": null, "windows": null, "cleared": true } })));
+        assert!(state.windows.is_empty());
+    }
+
+    #[test]
+    fn cache_and_chip_keep_the_five_hour_limit_and_only_the_models_own_week() {
+        let state = read(json!({ "at": 1, "windows": [
+            {"kind":"week", "used":9.0, "model":"Claude Opus"},
+            {"kind":"session", "used":42.0},
+            {"kind":"week", "used":20.0, "model":"Sonnet", "resetsAt":"1970-01-01T00:00:10Z"},
+            {"kind":"week", "used":30.0},
+        ] }));
+        let parts = |model, label| state.for_chip(model, label, 11).into_iter().map(|w| w.left).collect::<Vec<_>>();
+        assert_eq!(parts("claude-opus-4-6", "Claude Opus 4.6"), [58., 70., 91.]);
+        assert_eq!(parts("claude-sonnet-5", "Sonnet"), [58., 70.]);
+        let cache = state.cache(11).unwrap();
+        assert_eq!(cache["windows"].as_array().unwrap().len(), 3);
+        let mut loaded = Usage::default();
+        loaded.restore(Some(&cache), 11);
+        assert_eq!(loaded.windows.len(), 3);
+        assert!(read(json!({"at": 1, "windows": null})).for_chip("opus", "Opus", 11).is_empty());
+    }
+
+    #[gpui::test]
+    fn the_week_gives_way_and_display_mode_survives_account_changes(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (hero, cx) = cx.add_window_view(Hero::new);
+        hero.update_in(cx, |hero, window, cx| {
+            let state = read(json!({ "at": 1, "windows": [
+                {"kind": "week", "used": 9.0}, {"kind": "session", "used": 42.0},
+            ] }));
+            let width = |room| state.chip(DisplayMode::Percent, "opus", "Opus", room, &cx.weak_entity(), cx).unwrap().0;
+            assert!(width(250.0) > width(1.0));
+            hero.settings.claude_code.usage = state;
+            hero.claude_usage_mode = DisplayMode::Bars;
+            hero.invalidate_claude_usage(window, cx);
+            assert_eq!(hero.claude_usage_mode, DisplayMode::Bars);
+            assert!(hero.settings.claude_code.usage.windows.is_empty());
+        });
     }
 }

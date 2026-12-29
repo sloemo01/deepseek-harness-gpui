@@ -86,7 +86,7 @@ pub(super) fn row_item(key: SharedString, shown: bool, gap: f32, shrinks: bool, 
             .flex()
             .map(|seat| if shrinks { seat.min_w_0() } else { seat.flex_none() })
             .on_children_prepainted(move |bounds, _, _| {
-                if let Some(bounds) = bounds.first() {
+                if shown && let Some(bounds) = bounds.first() {
                     WIDTHS.with_borrow_mut(|widths| widths.insert(name.clone(), bounds.size.width));
                 }
             });

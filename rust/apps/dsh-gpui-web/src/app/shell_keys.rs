@@ -107,7 +107,9 @@ impl Hero {
                         cx.stop_propagation();
                         return;
                     }
-                    if keystroke.key == "escape" && hero.show_quota(false, false, window, cx) {
+                    if keystroke.key == "escape" && (hero.show_quota(false, false, window, cx)
+                        || super::codex::quota::ChipSource::Claude.show(hero, false, false, window, cx))
+                    {
                         cx.stop_propagation();
                         return;
                     }

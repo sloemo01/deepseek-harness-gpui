@@ -374,6 +374,8 @@ impl ToggleChanges {
 #[derive(Clone, Default)]
 pub(super) struct ModelMenu {
     quota: super::codex::quota::Panel,
+    claude_usage: super::claude_code::usage::Usage,
+    claude_usage_mode: super::claude_code::usage::DisplayMode,
     codex: super::codex::picker::Picker,
     shown: bool,
     /// The keyboard row; `None` before the keyboard entered the list.
@@ -901,11 +903,17 @@ pub(super) fn chip(
         - if team || ultracode { 18.0 } else { 0.0 }
         - if shortcut.is_some() { 60.0 } else { 0.0 };
     // The side padding, the chevron and a gap before each item but the first.
-    let wanted = 12.0
-        + (width(&name) + 4.0)
-        + effort.as_ref().map_or(0.0, |effort| width(effort) + 4.0)
-        + 14.0;
-    let compact = wanted.min(360.0) > space;
+    let name_room = 12.0 + (width(&name) + 4.0) + 14.0;
+    let wanted = name_room + effort.as_ref().map_or(0.0, |effort| width(effort) + 4.0);
+    let claude = view.model.provider == super::claude_context::PROVIDER;
+    let claude_badge = claude.then(|| menu.claude_usage.chip(
+        menu.claude_usage_mode, &view.model.model, &name,
+        space - wanted.min(360.0).max(super::codex::quota::MODEL_ROOM) - 2.0,
+        &hero, cx,
+    )).flatten();
+    let model_space = space - claude_badge.as_ref().map_or(0.0, |(width, _)| width + 2.0);
+    let compact = (if claude { name_room } else { wanted }).min(360.0) > model_space;
+    let show_effort = !compact && (!claude || wanted.min(360.0) <= model_space);
     let toggle = hero.clone();
     let mut chip = div()
         .id("composer-model")
@@ -916,6 +924,7 @@ pub(super) fn chip(
                 .focus_ring(cx)
         })
         .flex()
+        .when(claude, |chip| chip.flex_none())
         .items_center()
         .gap(px(4.0))
         .h(px(28.0))
@@ -972,7 +981,7 @@ pub(super) fn chip(
                 chip.child(truncated(morph("composer-model-name", name.clone())))
             }
         })
-        .when_some(effort.filter(|_| !compact), |chip, label| {
+        .when_some(effort.filter(|_| show_effort), |chip, label| {
             let mut effort = truncated(morph("composer-effort-name", label)).text_color(p.alias_label_caption);
             // The effort gives way before the model name does.
             effort.style().flex_shrink = Some(1000.0);
@@ -1056,6 +1065,13 @@ pub(super) fn chip(
                 .with_priority(2),
             ),
         );
+    }
+    if claude {
+        let shown = claude_badge.is_some();
+        let badge = claude_badge.map(|(_, badge)| badge).unwrap_or_else(|| div().into_any_element());
+        return Some(div().flex().items_center().gap(px(2.0)).min_w_0().child(chip)
+            .child(motion::row_item("composer-claude-usage".into(), shown, 2.0, false, badge))
+            .into_any_element());
     }
     if shortcut.is_none() && quota.is_none() {
         return Some(chip.into_any_element());
@@ -1689,6 +1705,8 @@ impl Hero {
     pub(super) fn model_menu_view(&self) -> ModelMenu {
         ModelMenu {
             quota: self.quota.clone(),
+            claude_usage: self.settings.claude_code.usage.clone(),
+            claude_usage_mode: self.claude_usage_mode,
             codex: self.turn.codex_picker.clone(),
             team: self.team_mode(),
             team_saving: self.team_saving(),

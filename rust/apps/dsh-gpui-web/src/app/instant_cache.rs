@@ -66,6 +66,8 @@ pub(crate) struct CachedComposer {
     pub(crate) subscription: Option<super::super::codex::picker::Choices>,
     /// The subscription quota as the composer shows it.
     pub(crate) quota: Option<Value>,
+    /// Figures reported by the other plan, without expired windows.
+    pub(crate) claude_usage: Option<Value>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
