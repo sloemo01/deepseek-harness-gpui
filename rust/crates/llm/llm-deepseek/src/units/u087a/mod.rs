@@ -2160,6 +2160,37 @@ mod tests {
     }
 
     #[test]
+    fn messages_route_keeps_progress_text_before_a_tool_call() {
+        use canonical_types::{ContentBlock, FinishReason, StreamChunk};
+
+        let text = "I checked the input; I’ll read the next file.";
+        let frames = [
+            json!({"type":"message_start","message":{"usage":{"input_tokens":12}}}),
+            json!({"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}),
+            json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":text}}),
+            json!({"type":"content_block_stop","index":0}),
+            json!({"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"c1","name":"read","input":{}}}),
+            json!({"type":"content_block_stop","index":1}),
+            json!({"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":9}}),
+            json!({"type":"message_stop"}),
+        ];
+        let mut translator = DeepSeekMessagesTranslator::default();
+        let chunks: Vec<_> = frames.iter().flat_map(|frame| translator.push(frame).unwrap())
+            .map(|chunk| canonical_chunk(chunk).unwrap()).collect();
+        assert_eq!(chunks[1], StreamChunk::TextDelta { index: 0.0, text: text.into() });
+        let settled: Vec<_> = chunks.iter().filter_map(|chunk| match chunk {
+            StreamChunk::BlockEnd { block, .. } => Some(block),
+            _ => None,
+        }).collect();
+        assert!(matches!(settled.as_slice(), [ContentBlock::Text { text: words, .. }, ContentBlock::ToolCall { id, name, .. }]
+            if words == text && id == "c1" && name == "read"));
+        assert!(matches!(chunks.last(), Some(StreamChunk::Finish {
+            reason: FinishReason::ToolCalls, replay_state: Some(replay),
+        }) if replay.response["protocol"] == "deepseek-messages"
+            && replay.blocks.as_ref().is_some_and(|blocks| blocks.len() == 2 && blocks.iter().all(|block| block.get("phase").is_none()))));
+    }
+
+    #[test]
     fn progress_reminder_leaves_the_deepseek_request_prefix_unchanged() {
         let mut options: canonical_types::GenerateOptions = serde_json::from_value(json!({
             "provider":"deepseek", "model":"deepseek-flash", "sessionId":"stable-session",

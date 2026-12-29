@@ -1331,6 +1331,97 @@ mod tests {
     }
 
     #[gpui::test]
+    fn progress_notes_are_context_and_assistant_updates_stay_between_work_groups(cx: &mut gpui::TestAppContext) {
+        use super::super::activity::StepKind;
+
+        init_window(cx);
+        let (view, cx) = cx.add_window_view(Hero::new);
+        let log = running_fixture();
+        view.update_in(cx, |chat, window, cx| {
+            chat.receive_session(running_snapshot(&log, CLIPPED_AT, 8, true), window, cx);
+            let event = |seq: i64, kind, data| json!({"type":kind,"seq":seq,"time":RUNNING_START + seq * 1_000,"surfaceOp":"append","data":data});
+            let note = |seq, kind| event(seq, "user/message", json!({"id":kind,"role":"user",
+                "source":{"kind":kind},"content":[{"type":"text","text":"Internal progress note"}]}));
+            chat.receive_session(frame(&note(8, "progress-reminder")), window, cx);
+            chat.receive_session(json!({"type":"assistant-stream","frame":{"type":"start",
+                "attemptId":"fixture-progress","revision":1,"startedAfterSeq":8,"turn":4,"step":2}}), window, cx);
+            chat.receive_session(json!({"type":"assistant-stream","frame":{"type":"chunk",
+                "attemptId":"fixture-progress","revision":1,"index":0,"time":12_000,
+                "chunk":{"type":"text-delta","index":0,"text":"First update"}}}), window, cx);
+            for mode in TranscriptViewMode::ALL {
+                chat.turn.prefs.detail = mode;
+                chat.turn.sync_lines();
+                assert!(chat.turn.lines.borrow().iter().any(|line| matches!(line,
+                    ChatLine::Assistant { live: true, text, .. } if text.as_ref() == "First update")), "{mode:?}");
+            }
+            for original in &log[8..12] {
+                let mut shifted = original.clone();
+                shifted["seq"] = (original["seq"].as_i64().unwrap() + 1).into();
+                chat.receive_session(frame(&shifted), window, cx);
+            }
+            assert_eq!(chat.turn.activity.asked_at(4), Some(RUNNING_START));
+            assert!(chat.turn.activity.trigger(4).is_none(), "the prompt is before the cut, but the note didn't wake this turn");
+            for mode in TranscriptViewMode::ALL {
+                chat.turn.prefs.detail = mode;
+                chat.turn.sync_lines();
+                let lines = chat.turn.lines.borrow();
+                assert!(!lines.iter().any(|line| matches!(line, ChatLine::User { .. } | ChatLine::Trigger { .. })));
+                let visible = lines.iter().filter_map(|line| match line {
+                    ChatLine::Summary { kinds, .. } if kinds == &[StepKind::Read] => Some("read"),
+                    ChatLine::Summary { kinds, .. } if kinds == &[StepKind::Write] => Some("write"),
+                    ChatLine::Step { member, .. } => match member.step.kind {
+                        StepKind::Read => Some("read"),
+                        StepKind::Write => Some("write"),
+                        _ => None,
+                    },
+                    ChatLine::Assistant { text, .. } => Some(text.as_ref()),
+                    _ => None,
+                }).collect::<Vec<_>>();
+                assert_eq!(visible, ["read", "First update", "write"], "{mode:?}");
+            }
+
+            // A commentary-only reply admitted a note for the next step. Until
+            // more work arrives there must not be an extra work group.
+            let commentary = event(13, "assistant/message", json!({"turn":4,"step":3,
+                "message":{"id":"commentary","role":"assistant","content":[{"type":"text","text":"The edit is in"}],
+                    "source":{"kind":"model","replayState":{"blocks":[{"type":"text","phase":"commentary"}]}}}}));
+            chat.receive_session(frame(&commentary), window, cx);
+            chat.receive_session(frame(&note(14, "progress-continuation")), window, cx);
+            for mode in TranscriptViewMode::ALL {
+                chat.turn.prefs.detail = mode;
+                chat.turn.sync_lines();
+                let lines = chat.turn.lines.borrow();
+                assert_eq!(lines.iter().filter(|line| matches!(line, ChatLine::Summary { .. })).count(),
+                    if matches!(mode, TranscriptViewMode::Compact | TranscriptViewMode::Standard) { 2 } else { 0 });
+                assert!(lines.iter().any(|line| matches!(line, ChatLine::Step { member, .. }
+                    if member.step.seq == 14 && member.step.kind == StepKind::Context)));
+                assert!(lines.iter().any(|line| matches!(line, ChatLine::Assistant { text, .. } if text.as_ref() == "The edit is in")));
+                assert!(matches!(lines.last(), Some(ChatLine::Live { .. })));
+            }
+            let done = event(15, "assistant/message", json!({"turn":4,"step":4,"message":{"id":"done","role":"assistant",
+                "content":[{"type":"text","text":"Done"}]}}));
+            chat.receive_session(frame(&done), window, cx);
+            chat.receive_session(frame(&event(16, "turn/end", json!({"turn":4,"reason":{"kind":"completed"}}))), window, cx);
+            for mode in TranscriptViewMode::ALL {
+                chat.turn.prefs.detail = mode;
+                chat.turn.prefs.final_reply_only = true;
+                chat.turn.sync_lines();
+                let lines = chat.turn.lines.borrow();
+                let replies: Vec<_> = lines.iter().filter_map(|line| match line {
+                    ChatLine::Assistant { text, .. } => Some(text.as_ref()),
+                    _ => None,
+                }).collect();
+                if mode == TranscriptViewMode::Verbose {
+                    assert_eq!(replies, ["First update", "The edit is in", "Done"]);
+                } else {
+                    assert_eq!(replies, ["Done"], "{mode:?}");
+                    assert!(lines.iter().any(|line| matches!(line, ChatLine::Disclosure { expanded: false, .. })));
+                }
+            }
+        });
+    }
+
+    #[gpui::test]
     fn enter_and_command_enter_keep_their_running_turn_delivery_after_reopen(cx: &mut gpui::TestAppContext) {
         init_window(cx);
         let log = running_fixture();

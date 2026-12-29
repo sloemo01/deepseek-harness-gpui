@@ -20,6 +20,11 @@ const MAX_ENTRIES: usize = 200;
 /// `.body` height cap.
 const BODY_MAX: f32 = 141.0;
 
+/// Progress notes are model input, not user submissions or turn triggers.
+pub(super) fn is_progress_source(kind: Option<&str>) -> bool {
+    matches!(kind, Some("progress-reminder" | "progress-continuation"))
+}
+
 /// One logged message, compared by identity. A system prompt update also
 /// carries its reading by source.
 #[derive(Clone, Debug)]
@@ -57,6 +62,10 @@ impl Injected {
 
     fn source(&self) -> &Value {
         &self.0["source"]
+    }
+
+    pub(super) fn is_progress_note(&self) -> bool {
+        is_progress_source(self.source()["kind"].as_str())
     }
 
     fn tool_changes(&self) -> Option<ToolChanges<'_>> {

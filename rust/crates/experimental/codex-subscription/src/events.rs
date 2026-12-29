@@ -622,6 +622,33 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn progress_text_remains_a_distinct_block_before_a_tool_call() -> Result<(), EventError> {
+        let text = "I checked the input; I’ll read the next file.";
+        let message = json!({"type":"message","id":"m1","role":"assistant","phase":"commentary",
+            "content":[{"type":"output_text","text":text}]});
+        let call = json!({"type":"function_call","id":"f1","call_id":"c1","name":"read","arguments":"{}"});
+        let chunks = collect(&[
+            json!({"type":"response.output_item.added","output_index":0,"item":{"type":"message","id":"m1","content":[]}}),
+            json!({"type":"response.output_text.delta","output_index":0,"content_index":0,"delta":text}),
+            json!({"type":"response.output_item.done","output_index":0,"item":message}),
+            json!({"type":"response.output_item.done","output_index":1,"item":call}),
+            json!({"type":"response.completed","response":{"output":[message,call],"status":"completed"}}),
+        ])?;
+        assert_eq!(chunks[1], StreamChunk::TextDelta { index: 0.0, text: text.into() });
+        let settled: Vec<_> = chunks.iter().filter_map(|chunk| match chunk {
+            StreamChunk::BlockEnd { block, .. } => Some(block),
+            _ => None,
+        }).collect();
+        assert_eq!(settled.len(), 2);
+        assert_eq!(settled[0], &ContentBlock::text_block(text));
+        assert!(matches!(settled[1], ContentBlock::ToolCall { id, name, .. } if id == "c1" && name == "read"));
+        assert!(matches!(chunks.last(), Some(StreamChunk::Finish {
+            reason: FinishReason::ToolCalls, replay_state: Some(ReplayEnvelope { blocks: Some(blocks), .. }),
+        }) if blocks.len() == 2 && blocks[0]["phase"] == "commentary" && blocks[1]["type"] == "tool-call"));
+        Ok(())
+    }
+
     fn failed(result: Result<Vec<StreamChunk>, EventError>) -> Failure {
         match result {
             Err(EventError::Failed(failure)) => failure,

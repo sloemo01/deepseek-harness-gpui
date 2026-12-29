@@ -183,6 +183,8 @@ Opening a stored chat asks for about 4 MiB of history records, keeping at least 
 
 A running turn can begin before the loaded history page. Its work and running row stay visible in every transcript view. If an older Host omits the turn's start, the running row shows no elapsed time until it is known.
 
+Assistant progress text appears between work groups while the turn runs, in all transcript views. The model's progress notes are context rows, not prompts, waiting messages, or turn triggers.
+
 ### Workspace switching
 
 Choose a workspace from the hero chip. The selected workspace scopes the sidebar history and supplies the `workspaceId` for the next session. Use `--workspaces true --sessions true` to exercise the workspace picker and restore a session from the selected workspace using the mock.

@@ -36,6 +36,8 @@ pub(super) struct Queued {
     pub(super) request: Option<String>,
     /// A person wrote it, not a subagent or DSH itself.
     pub(super) by_person: bool,
+    /// The lane retains this position even though the strip hides the note.
+    progress_note: bool,
     pub(super) text: SharedString,
     /// Only a text-only message can be edited.
     editable: bool,
@@ -47,6 +49,7 @@ pub(super) struct Queued {
 
 impl Queued {
     pub(super) fn from_wire(message: &Value) -> Option<Self> {
+        let source_kind = message.pointer("/source/kind").and_then(Value::as_str);
         let blocks = message["content"].as_array().map_or(&[][..], Vec::as_slice);
         let text = blocks
             .iter()
@@ -59,7 +62,8 @@ impl Queued {
                 .pointer("/source/rpcId")
                 .and_then(Value::as_str)
                 .map(str::to_owned),
-            by_person: message.pointer("/source/kind").and_then(Value::as_str) == Some("user"),
+            by_person: source_kind == Some("user"),
+            progress_note: super::context_row::is_progress_source(source_kind),
             text: text.into(),
             editable: blocks.iter().all(|block| block["type"] == "text"),
             images: from_blocks(blocks)
@@ -98,6 +102,7 @@ impl Queued {
             id: echo.request.clone().into(),
             request: Some(echo.request.clone()),
             by_person: true,
+            progress_note: false,
             text: echo.text.clone(),
             editable: false,
             images: echo
@@ -162,7 +167,7 @@ impl Queue {
     pub(super) fn rows(&self, opening: Option<&str>) -> Vec<Queued> {
         self.0
             .iter()
-            .filter(|row| opening.is_none() || row.request.as_deref() != opening)
+            .filter(|row| !row.progress_note && (opening.is_none() || row.request.as_deref() != opening))
             .cloned()
             .collect()
     }
@@ -751,6 +756,17 @@ mod tests {
         queue.splice(&json!({ "start": 0, "inserted": [message("a", "one")] }));
         assert!(ids(&queue, Some("rpc-a")).is_empty());
         assert_eq!(ids(&queue, Some("rpc-b")), ["a"]);
+    }
+
+    #[test]
+    fn progress_notes_are_hidden_without_changing_the_inbox_positions() {
+        let mut queue = Queue::default();
+        let mut note = message("note", "Continue the work");
+        note["source"] = json!({"kind":"progress-continuation", "turn":4});
+        queue.splice(&json!({"start":0,"inserted":[note, message("a", "Please run the tests")]}));
+        assert_eq!(ids(&queue, None), ["a"]);
+        queue.splice(&json!({"start":0,"removedCount":1,"inserted":[]}));
+        assert_eq!(ids(&queue, None), ["a"]);
     }
 
     #[test]

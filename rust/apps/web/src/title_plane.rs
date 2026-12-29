@@ -1293,6 +1293,13 @@ mod tests {
         assert_eq!(one["count"], json!(1));
         assert_eq!(one["first"]["seq"], json!(2));
         assert_eq!(one["lastSeq"], json!(2));
+        for source in ["progress-reminder", "progress-continuation"] {
+            let note = projection_event("user/message", 3, json!({
+                "source":{"kind":source},"content":[{"type":"text","text":"Go on with the work"}],
+            }));
+            assert_eq!((definition.apply)(&init, &note), init);
+            assert_eq!((definition.apply)(&one, &note), one);
+        }
         // Non-user sources and blank text never enter the aggregate.
         let system_message = projection_event(
             "user/message",

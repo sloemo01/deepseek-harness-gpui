@@ -613,6 +613,9 @@ impl Trigger {
     /// Trigger for a waking message source, or `None` for user input and
     /// sources the oracle shows as plain context.
     fn from_message(kind: &str, data: &Value, time: Option<i64>) -> Option<Self> {
+        if super::context_row::is_progress_source(Some(kind)) {
+            return None;
+        }
         let text = match data.get("content") {
             Some(Value::String(text)) => text.clone(),
             Some(Value::Array(blocks)) => blocks

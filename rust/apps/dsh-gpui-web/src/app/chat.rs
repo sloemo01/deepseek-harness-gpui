@@ -979,7 +979,11 @@ pub(super) fn derive_lines(
                 if members.is_empty() {
                     return;
                 }
-                if !grouped {
+                // A reminder alongside work is an ordinary context member.
+                // On its own it must not create a new, named work group.
+                if !grouped || members.iter().all(|member| {
+                    member.step.context.as_ref().is_some_and(|message| message.is_progress_note())
+                }) {
                     super::steps::assign_guides(members);
                     lines.extend(
                         members
