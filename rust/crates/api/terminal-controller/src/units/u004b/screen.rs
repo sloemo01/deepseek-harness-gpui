@@ -316,21 +316,33 @@ impl BufferState {
         }
     }
 
-    fn resize(&mut self, cols: usize, rows: usize) {
+    /// Changes the viewport from `from` to `rows` rows as xterm does: rows that
+    /// leave at the top become scrollback, of which `scrollback` rows stay.
+    fn resize(&mut self, cols: usize, from: usize, rows: usize, scrollback: usize) {
         for row in &mut self.rows {
             row.resize(cols);
         }
-        let viewport = self.rows.len().saturating_sub(rows);
-        let row_count = self.rows.len();
-        self.rows.rotate_left(viewport.min(row_count));
-        while self.rows.len() < rows {
-            self.rows.push(TerminalBufferRow::blank(cols));
+        for viewport in (rows..from).rev() {
+            // `viewport + 1` rows become `viewport`.
+            let below_cursor = self.cursor_y < viewport;
+            let blank = self.rows.last().is_some_and(TerminalBufferRow::blank_text);
+            if below_cursor && (blank || self.cursor_y == 0) {
+                self.rows.pop();
+            } else {
+                self.cursor_y = self.cursor_y.saturating_sub(1);
+            }
         }
-        if self.rows.len() > rows {
-            let remove = self.rows.len() - rows;
-            self.rows.drain(..remove);
-            self.origin += remove;
+        for viewport in from..rows {
+            // A row of the scrollback comes back once the text fills the screen.
+            if self.rows.len() > viewport && self.cursor_y + 1 >= viewport {
+                self.cursor_y += 1;
+            } else {
+                self.rows.push(TerminalBufferRow::blank(cols));
+            }
         }
+        let excess = self.rows.len().saturating_sub(rows + scrollback);
+        self.rows.drain(..excess);
+        self.origin += excess;
         self.cursor_x = self.cursor_x.min(cols.saturating_sub(1));
         self.cursor_y = self.cursor_y.min(rows.saturating_sub(1));
         self.scroll_top = 0;
@@ -388,10 +400,15 @@ impl TerminalEmulator {
     }
 
     pub fn resize(&mut self, cols: usize, rows: usize) {
+        let from = std::mem::replace(&mut self.rows, rows);
         self.cols = cols;
-        self.rows = rows;
-        self.normal.resize(cols, rows);
-        self.alternate.resize(cols, rows);
+        let before = self.normal.cursor_y;
+        self.normal.resize(cols, from, rows, self.scrollback);
+        self.alternate.resize(cols, from, rows, 0);
+        if let Some((x, y)) = &mut self.saved_cursor {
+            *x = (*x).min(cols.saturating_sub(1));
+            *y = (*y + self.normal.cursor_y).saturating_sub(before).min(rows.saturating_sub(1));
+        }
     }
 
     pub fn active_kind(&self) -> TerminalBufferKind {
@@ -586,18 +603,11 @@ impl TerminalEmulator {
                 }
             }
             (ParserState::Escape, '7') => {
-                let state = self.state();
-                self.saved_cursor = Some((state.cursor_x, state.cursor_y));
+                self.save_cursor();
                 self.parser = ParserState::Ground;
             }
             (ParserState::Escape, '8') => {
-                if let Some((x, y)) = self.saved_cursor {
-                    let cols = self.cols;
-                    let rows = self.rows;
-                    let state = self.state_mut();
-                    state.cursor_x = x.min(cols.saturating_sub(1));
-                    state.cursor_y = y.min(rows.saturating_sub(1));
-                }
+                self.restore_cursor();
                 self.parser = ParserState::Ground;
             }
             (ParserState::Escape, 'D') => {
@@ -806,12 +816,12 @@ impl TerminalEmulator {
         };
         if private {
             for value in values.iter().copied().filter(|value| *value != 0) {
-                if value == 1049 || value == 1047 || value == 1048 {
-                    match final_character {
-                        'h' => self.enter_alternate(value == 1049),
-                        'l' => self.leave_alternate(value == 1049),
-                        _ => {}
-                    }
+                match (value, final_character) {
+                    (1047 | 1049, 'h') => self.enter_alternate(value == 1049),
+                    (1047 | 1049, 'l') => self.leave_alternate(value == 1049),
+                    (1048, 'h') => self.save_cursor(),
+                    (1048, 'l') => self.restore_cursor(),
+                    _ => {}
                 }
             }
             return;
@@ -883,19 +893,8 @@ impl TerminalEmulator {
                     state.cursor_y = 0;
                 }
             }
-            's' => {
-                let state = self.state();
-                self.saved_cursor = Some((state.cursor_x, state.cursor_y));
-            }
-            'u' => {
-                if let Some((x, y)) = self.saved_cursor {
-                    let cols = self.cols;
-                    let rows = self.rows;
-                    let state = self.state_mut();
-                    state.cursor_x = x.min(cols.saturating_sub(1));
-                    state.cursor_y = y.min(rows.saturating_sub(1));
-                }
-            }
+            's' => self.save_cursor(),
+            'u' => self.restore_cursor(),
             _ => {}
         }
     }
@@ -1036,11 +1035,25 @@ impl TerminalEmulator {
         }
     }
 
+    fn save_cursor(&mut self) {
+        let state = self.state();
+        self.saved_cursor = Some((state.cursor_x, state.cursor_y));
+    }
+
+    fn restore_cursor(&mut self) {
+        if let Some((x, y)) = self.saved_cursor {
+            let (cols, rows) = (self.cols, self.rows);
+            let state = self.state_mut();
+            state.cursor_x = x.min(cols.saturating_sub(1));
+            state.cursor_y = y.min(rows.saturating_sub(1));
+        }
+    }
+
     fn enter_alternate(&mut self, clear: bool) {
         if self.active == TerminalBufferKind::Alternate {
             return;
         }
-        self.saved_cursor = Some((self.normal.cursor_x, self.normal.cursor_y));
+        self.save_cursor();
         if clear {
             self.alternate = BufferState::new(self.cols, self.rows);
         }
@@ -1053,10 +1066,7 @@ impl TerminalEmulator {
         }
         self.active = TerminalBufferKind::Normal;
         if restore_cursor {
-            if let Some((x, y)) = self.saved_cursor {
-                self.normal.cursor_x = x.min(self.cols.saturating_sub(1));
-                self.normal.cursor_y = y.min(self.rows.saturating_sub(1));
-            }
+            self.restore_cursor();
         }
     }
 }
@@ -1105,6 +1115,61 @@ fn char_width(character: char) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The rows of the viewport, trimmed, and the row the cursor is in.
+    fn screen(terminal: &TerminalEmulator) -> (Vec<String>, usize) {
+        let buffer = terminal.buffer();
+        let row = |at| buffer.row(at).unwrap().translate_to_string().trim_end().to_owned();
+        ((buffer.base_y()..buffer.len()).map(row).collect(), buffer.cursor_y())
+    }
+
+    #[test]
+    fn a_resize_keeps_the_newest_rows_and_the_scrollback() {
+        let mut terminal = TerminalEmulator::new(20, 3, 32);
+        let all = ["1", "2", "3", "4", "5", "6", "7"];
+        terminal.write(&all.join("\r\n"));
+        let text = all.join("\n");
+        for (cols, rows, shown) in [(21, 3, "5 6 7"), (20, 2, "6 7"), (20, 5, "3 4 5 6 7"), (9, 3, "5 6 7")] {
+            terminal.resize(cols, rows);
+            let (lines, cursor) = screen(&terminal);
+            assert_eq!((lines.join(" ").as_str(), cursor), (shown, rows - 1), "{cols}x{rows}");
+            let buffer = terminal.buffer();
+            assert_eq!(render_lines(&buffer, 0, buffer.len()).join("\n"), text, "{cols}x{rows}");
+        }
+        terminal.write("\r\n8");
+        assert_eq!(screen(&terminal).0, ["6", "7", "8"]);
+    }
+
+    #[test]
+    fn a_resize_drops_empty_rows_below_the_cursor_first() {
+        let mut terminal = TerminalEmulator::new(20, 6, 32);
+        terminal.write("1\r\n2");
+        terminal.resize(20, 3);
+        assert_eq!(screen(&terminal), (vec!["1".into(), "2".into(), String::new()], 1));
+        terminal.resize(20, 4);
+        assert_eq!(screen(&terminal).0, ["1", "2", "", ""]);
+    }
+
+    #[test]
+    fn a_resize_beside_a_full_screen_program_keeps_the_text_and_the_cursor() {
+        let mut terminal = TerminalEmulator::new(20, 3, 2);
+        terminal.write("1\r\n2\r\n3\r\n4\r\n5\x1b[?1049hmenu");
+        terminal.resize(20, 2);
+        assert_eq!(screen(&terminal).0.len(), 2);
+        terminal.write("\x1b[?1049l");
+        assert_eq!(screen(&terminal), (vec!["4".into(), "5".into()], 1));
+        terminal.write("!");
+        assert_eq!(screen(&terminal).0, ["4", "5!"]);
+        assert_eq!(terminal.buffer().len(), 4, "two rows and the scrollback");
+    }
+
+    #[test]
+    fn saving_the_cursor_does_not_change_the_screen() {
+        let mut terminal = TerminalEmulator::new(20, 3, 32);
+        terminal.write("one\x1b[?1048h\r\ntwo\x1b[?1048l!");
+        assert_eq!(terminal.active_kind(), TerminalBufferKind::Normal);
+        assert_eq!(screen(&terminal), (vec!["one!".into(), "two".into(), String::new()], 0));
+    }
 
     #[test]
     fn pages_are_newest_relative_and_byte_bounded() {
