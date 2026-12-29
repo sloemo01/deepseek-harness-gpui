@@ -25,10 +25,29 @@ impl std::fmt::Display for SessionStatusError {
 
 impl std::error::Error for SessionStatusError {}
 
+#[derive(Default)]
 struct Inner {
-    records: Mutex<HashMap<SessionId, SessionReadRecord>>,
-    followers: Mutex<Vec<SessionReadFollower>>,
-    closing: Mutex<bool>,
+    records: HashMap<SessionId, SessionReadRecord>,
+    followers: Vec<SessionReadFollower>,
+    closing: bool,
+}
+
+impl Inner {
+    fn assert_open(&self) -> Result<(), SessionStatusError> {
+        if self.closing {
+            Err(SessionStatusError::Unavailable("Session status service is closing".to_owned()))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn publish(&mut self, session_id: SessionId, record: SessionReadRecord) {
+        let state = record.view(session_id);
+        self.followers.retain(|follower| !follower.is_closed());
+        for follower in &self.followers {
+            follower.push_changed(state.clone());
+        }
+    }
 }
 
 /// One live follow generation: a complete filtered baseline plus the ordered
@@ -43,7 +62,7 @@ pub struct SessionReadFollow {
 /// natural completion reminder.
 #[derive(Clone)]
 pub struct SessionStatusService {
-    inner: Arc<Inner>,
+    inner: Arc<Mutex<Inner>>,
 }
 
 impl Default for SessionStatusService {
@@ -55,45 +74,29 @@ impl Default for SessionStatusService {
 impl SessionStatusService {
     pub fn new() -> Self {
         Self {
-            inner: Arc::new(Inner {
-                records: Mutex::new(HashMap::new()),
-                followers: Mutex::new(Vec::new()),
-                closing: Mutex::new(false),
-            }),
+            inner: Arc::default(),
         }
     }
 
-    fn assert_open(&self) -> Result<(), SessionStatusError> {
-        if *self
-            .inner
-            .closing
-            .lock()
-            .expect("session-status closing lock poisoned")
-        {
-            Err(SessionStatusError::Unavailable(
-                "Session status service is closing".to_owned(),
-            ))
-        } else {
-            Ok(())
-        }
+    fn inner(&self) -> std::sync::MutexGuard<'_, Inner> {
+        self.inner.lock().expect("session-status lock poisoned")
     }
 
     /// Observe a `turn/end` session event. Replayed restored history is not
     /// passed here by the adapter, exactly as in the Cordis event listener.
     pub fn complete_turn(&self, session_id: impl Into<SessionId>, turn: u64, failed: bool) {
         let session_id = session_id.into();
+        let mut inner = self.inner();
+        if inner.closing {
+            return;
+        }
         let next = {
-            let mut records = self
-                .inner
-                .records
-                .lock()
-                .expect("session records lock poisoned");
-            let record = records.entry(session_id.clone()).or_default();
+            let record = inner.records.entry(session_id.clone()).or_default();
             record.completed_turn = turn;
             record.failed = failed;
             *record
         };
-        self.publish(session_id, next);
+        inner.publish(session_id, next);
     }
 
     /// Apply an explicit reminder change or automatic read acknowledgement.
@@ -105,20 +108,17 @@ impl SessionStatusService {
         action: SessionReadAction,
         exists: impl FnOnce(&SessionId) -> bool,
     ) -> Result<SessionReadState, SessionStatusError> {
-        self.assert_open()?;
+        self.inner().assert_open()?;
         let session_id = session_id.into();
         if !exists(&session_id) {
             return Err(SessionStatusError::NotFound {
                 session_id: session_id.clone(),
             });
         }
+        let mut inner = self.inner();
+        inner.assert_open()?;
         let next = {
-            let mut records = self
-                .inner
-                .records
-                .lock()
-                .expect("session records lock poisoned");
-            let record = records.entry(session_id.clone()).or_default();
+            let record = inner.records.entry(session_id.clone()).or_default();
             let next = SessionReadRecord {
                 completed_turn: record.completed_turn,
                 failed: record.failed,
@@ -143,69 +143,68 @@ impl SessionStatusService {
             *record = next;
             next
         };
-        self.publish(session_id.clone(), next);
+        inner.publish(session_id.clone(), next);
         Ok(next.view(session_id))
     }
 
-    /// Start one follow generation. The baseline is filtered by the supplied
-    /// access predicate before any follower is exposed.
+    /// Start one follow generation at the same publication boundary as its baseline.
     pub fn follow(
         &self,
         allows: impl Fn(&SessionId) -> bool,
     ) -> Result<SessionReadFollow, SessionStatusError> {
-        self.assert_open()?;
+        self.follow_at_baseline(allows, || {})
+    }
+
+    fn follow_at_baseline(
+        &self,
+        allows: impl Fn(&SessionId) -> bool,
+        after_baseline: impl FnOnce(),
+    ) -> Result<SessionReadFollow, SessionStatusError> {
         let follower = SessionReadFollower::new();
-        let baseline = self
-            .inner
-            .records
-            .lock()
-            .expect("session records lock poisoned")
-            .iter()
-            .filter(|(id, _)| allows(id))
-            .map(|(id, record)| record.view(id.clone()))
-            .collect();
-        self.inner
-            .followers
-            .lock()
-            .expect("session followers lock poisoned")
-            .push(follower.clone());
+        let mut baseline: Vec<_> = {
+            let mut inner = self.inner();
+            inner.assert_open()?;
+            inner.followers.retain(|follower| !follower.is_closed());
+            inner.followers.push(follower.clone());
+            inner.records.iter().map(|(id, record)| record.view(id.clone())).collect()
+        };
+        after_baseline();
+        baseline.retain(|state| allows(&state.session_id));
         Ok(SessionReadFollow { baseline, follower })
     }
 
     /// Close every follower and discard in-memory records during service teardown.
     pub fn close(&self) {
-        *self
-            .inner
-            .closing
-            .lock()
-            .expect("session-status closing lock poisoned") = true;
-        let followers = std::mem::take(
-            &mut *self
-                .inner
-                .followers
-                .lock()
-                .expect("session followers lock poisoned"),
-        );
+        let followers = {
+            let mut inner = self.inner();
+            inner.closing = true;
+            inner.records.clear();
+            std::mem::take(&mut inner.followers)
+        };
         for follower in followers {
             follower.close();
         }
-        self.inner
-            .records
-            .lock()
-            .expect("session records lock poisoned")
-            .clear();
     }
+}
 
-    fn publish(&self, session_id: SessionId, record: SessionReadRecord) {
-        let state = record.view(session_id);
-        let mut followers = self
-            .inner
-            .followers
-            .lock()
-            .expect("session followers lock poisoned");
-        followers.retain(|follower| !follower.is_closed());
-        for follower in followers.iter() {
-            follower.push_changed(state.clone());
-        }
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::units::u145c::types::SessionReadFrame;
+    use std::{future::{Future as _, poll_fn}, task::Poll};
+
+    #[tokio::test]
+    async fn a_turn_completed_after_the_baseline_reaches_the_new_follower() {
+        let service = SessionStatusService::new();
+        service.complete_turn("s", 1, false);
+        let follow = service.follow_at_baseline(|_| true, || service.complete_turn("s", 2, false)).unwrap();
+        assert_eq!(follow.baseline[0].completed_turn, 1);
+
+        let mut next = Box::pin(follow.follower.read());
+        let observed = poll_fn(|cx| Poll::Ready(next.as_mut().poll(cx))).await;
+        let Poll::Ready(Ok(Some(SessionReadFrame::Changed { state }))) = observed else {
+            panic!("the turn completed after the baseline was missed: {observed:?}");
+        };
+        assert_eq!(state.completed_turn, 2);
     }
 }
