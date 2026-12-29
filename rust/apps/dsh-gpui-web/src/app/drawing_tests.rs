@@ -1,7 +1,7 @@
 //! Tests of how the vendored GPUI draws text and pictures. Its own test
 //! targets are outside this workspace, so they run here.
 
-use std::sync::Arc;
+use std::{cell::Cell, rc::Rc, sync::Arc};
 
 use dsh_client_ui_conversation::units::u117c::{
     ContextBreakdown, ContextMeterDispatch, ContextMeterState, ContextPressureProjection, PopoverViewport,
@@ -184,4 +184,43 @@ fn a_list_of_thousands_of_subagents_draws_the_rows_in_view(cx: &mut TestAppConte
     let shown = cx.debug_bounds("subagent-row-child-2500").expect("the row jumped to");
     assert!(f32::from(shown.top()).abs() < 1.0, "it is at the top of the box: {shown:?}");
     assert!(cx.debug_bounds("subagent-row-child-2300").is_none());
+}
+
+struct StableList(gpui::ListState, Rc<Cell<usize>>);
+
+impl Render for StableList {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let built = self.1.clone();
+        gpui::list(self.0.clone(), move |ix, _, _| {
+            built.set(built.get() + 1);
+            div()
+                .id(ix)
+                .w_full()
+                .h(px(24.0))
+                .on_click(|_, _, _| {})
+                .child("A finished row")
+                .into_any_element()
+        })
+        .keep_items(1)
+        .size_full()
+    }
+}
+
+#[gpui::test]
+fn replaying_list_rows_does_not_add_more_layout_state_uses(cx: &mut TestAppContext) {
+    let list = gpui::ListState::new(8, gpui::ListAlignment::Top, px(0.0));
+    let built = Rc::new(Cell::new(0));
+    let (_, cx) = cx.add_window_view(|_, _| StableList(list, built.clone()));
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear();
+        let uses = window.frame_state_uses();
+        assert!(built.get() >= 8 && uses > 0);
+        built.set(0);
+        for _ in 0..20 {
+            window.draw(cx).clear();
+            assert_eq!(window.frame_state_uses(), uses);
+        }
+        assert!(built.get() <= 20, "at most the normal age-based renewal");
+    });
 }

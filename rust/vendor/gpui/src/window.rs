@@ -2375,6 +2375,12 @@ impl Window {
         crate::in_frame(None, || self.draw_frame(cx))
     }
 
+    /// State-use entries the current picture needs to carry forward.
+    #[cfg(feature = "test-support")]
+    pub fn frame_state_uses(&self) -> usize {
+        self.rendered_frame.accessed_element_states.len()
+    }
+
     fn draw_frame(&mut self, cx: &mut App) -> ArenaClearNeeded {
         self.still = !self.invalidator.take_changed()
             && !self.refreshing

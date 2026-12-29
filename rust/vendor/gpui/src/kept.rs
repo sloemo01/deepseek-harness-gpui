@@ -331,6 +331,9 @@ impl Window {
         }
         self.play.set(self.narrowed(&part.play));
 
+        // Keep the layout states before the prepaint range, just as when the
+        // element was built. Otherwise each replay adds them to that range again.
+        self.next_frame.use_element_states(&part.layout_states);
         let start = self.prepaint_index();
         self.next_frame.hitboxes.extend(part.hitboxes.iter().map(|hitbox| {
             let mask = hitbox.content_mask.bounds;
@@ -343,7 +346,6 @@ impl Window {
             }
         }));
         self.reuse_prepaint_without_hitboxes(part.prepaint.clone());
-        self.next_frame.use_element_states(&part.layout_states);
         self.shown_moved |= shift != Point::default();
         self.shown_again = true;
         Some(KeptPart {
