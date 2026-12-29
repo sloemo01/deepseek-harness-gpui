@@ -5,6 +5,7 @@
 //! layout with idiomatic crate modules after the behavior is available.
 
 pub mod chat_completions;
+pub mod suggestion;
 pub mod units;
 
 /// Canonical provider-neutral tool wire vocabulary owned by this crate.

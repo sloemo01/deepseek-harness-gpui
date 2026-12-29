@@ -23,21 +23,23 @@ use dsh_core_agent::{Agent, AgentLifecycleEdge, CancelCause, CancelSource, LiveA
 use dsh_core_agent_loop::{
     ModelAdapter, ModelMessage, ModelRequest, StepPosition, StreamChunk, TurnSession,
 };
+use dsh_llm_llm::suggestion::clean;
 use dsh_prelude::{futures::StreamExt, serde_json::Value, tokio, tracing};
 
 use super::composer::{AssistantFrameHub, LiveAgentTurnSession};
 
 /// Instruction appended after the cached conversation prefix.
 const INSTRUCTION: &str = "[Suggestion mode] Do not continue the task and do not call tools. \
-Write the message this user would type to you next, as if they were typing it themselves. \
-Copy how they write in their own earlier messages: their language, length, casing, punctuation \
-and slang. It can be a question, a short go-ahead, a correction or the next thing they want. \
-If your last reply asked or offered something, write their answer to it. Never write as the assistant: \
-no offers, no \"Would you like\", \"I can\", \"Let me\" or \"Here is\". At most 20 words, on one line. \
-If nothing fits, reply with nothing. Reply with only the message: no quotes, no preamble, no explanation.";
-
-/// Maximum characters kept from a model suggestion.
-const MAX_SUGGESTION_CHARS: usize = 160;
+Write the next message this user would type to you, the way it would come from their keyboard. \
+Look at the messages they typed earlier in this conversation and type the same way: same language, \
+casing, punctuation or lack of it, short forms, slang and directness. If they write in lowercase \
+without a full stop, so do you. Go by what they typed themselves, not by text they pasted or the app added. \
+Leave out their typos and swear words. It can be a question, a short go-ahead, a correction or the next thing they want. \
+If your last reply asked or offered something, write their answer to it. Make it as long as their messages \
+usually are, but never more than 250 characters, without line breaks. Never write as the assistant: \
+no offers, no \"Would you like\", \"I can\", \"Let me\" or \"Here is\". For example, type \"does it work on windows too?\" \
+and not \"Would you like me to check Windows support?\". No lists and no bold text. If nothing fits, \
+reply with nothing. Reply with only the message: no quotes, no preamble, no explanation.";
 
 /// Validated suggestion policy. Hosts build it with [`PromptSuggestionConfig::resolve`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -377,42 +379,16 @@ fn append_instruction(messages: &mut Vec<ModelMessage>) {
     }));
 }
 
-/// Reduce model output to one composer line: first non-empty line, outer
-/// quotes removed, whitespace collapsed, at most [`MAX_SUGGESTION_CHARS`].
-/// A line that starts with an assistant offer is not a suggestion.
-fn clean(output: &str) -> String {
-    let line = output
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or("");
-    let line = line
-        .trim_matches(|c| matches!(c, '"' | '\'' | '`' | '“' | '”'))
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    let start = line.to_ascii_lowercase().replace('’', "'");
-    if [
-        "would you like", "do you want me to", "shall i", "should i", "i can ", "i'll ",
-        "i will ", "let me ", "here is", "here's", "sure,",
-    ]
-    .iter()
-    .any(|&prefix| start.starts_with(prefix))
-    {
-        return String::new();
-    }
-    line.chars().take(MAX_SUGGESTION_CHARS).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dsh_llm_llm::suggestion::MAX_SUGGESTION_CHARS;
 
     #[test]
     fn clean_keeps_one_unquoted_line() {
         assert_eq!(clean("\n  \"Run the tests\"\nextra"), "Run the tests");
         assert_eq!(clean("   "), "");
-        assert_eq!(clean("a   b\tc"), "a b c");
+        assert_eq!(clean("a   b\tc"), "a   b\tc");
     }
 
     #[test]
@@ -444,6 +420,24 @@ mod tests {
         ] {
             assert_eq!(clean(line), "", "{line}");
         }
+    }
+
+    #[test]
+    fn a_suggestion_keeps_only_whole_sentences_within_250_characters() {
+        let limit = "x".repeat(250);
+        let long = "x".repeat(251);
+        assert_eq!(clean(&limit), limit);
+        assert_eq!(clean(&long), "");
+        assert_eq!(clean(&format!("try the other one? {long}")), "try the other one?");
+        assert_eq!(clean(&format!("open main.rs from version 4.1 and {long}")), "");
+        assert_eq!(clean(&format!("再试一次。{long}")), "再试一次。");
+        let unicode = "字🙂".repeat(125);
+        assert_eq!(clean(&unicode), unicode);
+        assert_eq!(clean(&format!("{unicode}🙂")), "");
+        let complete = format!("{}!", "x".repeat(249));
+        assert_eq!(clean(&format!("{complete} {long}")), complete);
+        assert_eq!(clean("go ahead with that one"), "go ahead with that one");
+        assert!(INSTRUCTION.contains(&format!("{MAX_SUGGESTION_CHARS} characters")));
     }
 
     #[test]

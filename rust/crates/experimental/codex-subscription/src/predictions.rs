@@ -1,6 +1,7 @@
 //! Suggested next messages (composer-predictions.js). One isolated request per
 //! finished turn; it has no tools and never touches the chat itself.
 use crate::{accounts::Access, preferences::valid_key, provider::USER_AGENT};
+use dsh_llm_llm::suggestion::clean;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -13,7 +14,8 @@ use tokio::sync::OnceCell;
 const KEPT: Duration = Duration::from_secs(300);
 const INSTRUCTIONS: &str = "Predict a follow-up message from the user, using the conversation. \
 Return only the requested JSON. Do not call tools or perform tasks. \
-Write it in the user's own voice, the way they write in this conversation, never as an offer from the assistant.";
+Write it the way the user types in this conversation: same language, casing, punctuation and slang, \
+no line breaks, at most 250 characters, never as an offer from the assistant.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Refusal {
@@ -128,17 +130,11 @@ fn suggestion(sse: &str) -> Option<Option<String>> {
         _ => return None,
     };
     let control = |c: char| c < ' ' && !matches!(c, '\t' | '\n' | '\r');
-    if units(text) > 600 || text.contains(control) {
+    if text.contains(control) {
         return None;
     }
-    let text = text.trim();
-    let start = text.trim_matches(|c| matches!(c, '"' | '\'' | '`' | '“' | '”'))
-        .split_whitespace().collect::<Vec<_>>().join(" ").to_ascii_lowercase().replace('’', "'");
-    let assistant = [
-        "would you like", "do you want me to", "shall i", "should i", "i can ", "i'll ",
-        "i will ", "let me ", "here is", "here's", "sure,",
-    ].iter().any(|&prefix| start.starts_with(prefix));
-    Some((!text.is_empty() && !assistant).then(|| text.to_owned()))
+    let text = clean(text);
+    Some((!text.is_empty()).then_some(text))
 }
 
 type Shared = Arc<OnceCell<Option<String>>>;
@@ -287,6 +283,7 @@ impl Predictions {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dsh_llm_llm::suggestion::MAX_SUGGESTION_CHARS;
     use std::sync::atomic::{AtomicBool, Ordering};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -367,10 +364,10 @@ mod tests {
     fn only_a_finished_text_answer_is_read() {
         assert_eq!(suggestion(&frame(Value::Null, &[])), Some(None));
         assert_eq!(suggestion(&frame(json!("  好的。  "), &[])), Some(Some("好的。".into())));
+        assert_eq!(suggestion(&frame(json!("a".repeat(601)), &[])), Some(None));
         let failed = |event: Value| format!("data: {event}\n");
         for sse in [
             frame(json!("a"), &[json!({"type":"function_call","name":"shell"})]),
-            frame(json!("a".repeat(601)), &[]),
             frame(json!("a\u{7}"), &[]),
             failed(json!({"type":"response.failed"})),
             failed(json!({"type":"response.created"})),
@@ -409,6 +406,26 @@ mod tests {
             assert_eq!(suggestion(&frame(json!(line), &[])), Some(None), "{line}");
         }
     }
+    #[test]
+    fn a_suggestion_keeps_only_whole_sentences_within_250_characters() {
+        let clean = |text: &str| suggestion(&frame(json!(text), &[])).unwrap();
+        let limit = "x".repeat(250);
+        let long = "x".repeat(251);
+        assert_eq!(clean(&limit), Some(limit));
+        assert_eq!(clean(&long), None);
+        assert_eq!(clean(&format!("try the other one? {long}")), Some("try the other one?".into()));
+        assert_eq!(clean(&format!("open main.rs from version 4.1 and {long}")), None);
+        assert_eq!(clean(&format!("再试一次！{long}")), Some("再试一次！".into()));
+        let unicode = "字🙂".repeat(125);
+        assert_eq!(clean(&unicode), Some(unicode.clone()));
+        assert_eq!(clean(&format!("{unicode}🙂")), None);
+        let complete = format!("{}!", "x".repeat(249));
+        assert_eq!(clean(&format!("{complete} {long}")), Some(complete));
+        assert_eq!(clean("go ahead with that one"), Some("go ahead with that one".into()));
+        assert_eq!(clean("go ahead\nadditional line"), Some("go ahead".into()));
+        assert_eq!(clean(&format!("try it? {}", "x".repeat(700))), Some("try it?".into()));
+        assert!(INSTRUCTIONS.contains(&format!("{MAX_SUGGESTION_CHARS} characters")));
+    }
     #[tokio::test]
     async fn one_turn_is_asked_about_once_without_tools() {
         let (service, calls) = service(config(json!({})), 200).await;
@@ -425,7 +442,7 @@ mod tests {
             {"role":"assistant","content":[{"type":"output_text","text":"已修复并测试。"}]},
             {"role":"user","content":[{"type":"input_text","text":"Predict the next user message as JSON."}]},
         ]));
-        assert!(body["instructions"].as_str().unwrap().contains("in the user's own voice"));
+        assert!(body["instructions"].as_str().unwrap().contains("the way the user types"));
         let metadata: Value = serde_json::from_str(body["client_metadata"]["x-codex-turn-metadata"].as_str().unwrap()).unwrap();
         assert_eq!(metadata["prediction_source_turn_id"], "turn-one");
         assert!(!body.to_string().contains("account-one") && !body.to_string().contains("fixture"));
