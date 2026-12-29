@@ -37,6 +37,7 @@ pub fn error_step(code: ManagementErrorCode) -> &'static str {
         ManagementErrorCode::NotBundle => {
             "The package declares no dsh.bundle and cannot be managed as a plugin; install a DSH plugin bundle instead."
         }
+        ManagementErrorCode::UnreadableAtStartup => "Tell the user to restart DSH to try reading the linked package again.",
         ManagementErrorCode::NotRemovable => {
             "Call list_bundles; only bundles marked removable can be removed."
         }

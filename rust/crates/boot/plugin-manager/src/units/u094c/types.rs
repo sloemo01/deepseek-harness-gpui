@@ -42,6 +42,7 @@ pub enum ManagementErrorCode {
     AlreadyInstalled,
     AmbiguousInstall,
     NotBundle,
+    UnreadableAtStartup,
     NotRemovable,
     StopProfile,
     BundleInUse,

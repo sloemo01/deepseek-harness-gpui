@@ -338,7 +338,7 @@ fn search_package(anchor: &Path, name: &str) -> Option<PathBuf> {
         .ancestors()
         .filter(|parent| parent.file_name().is_none_or(|name| name != "node_modules"))
         .map(|base| base.join("node_modules").join(name))
-        .find(|candidate| candidate.join(MANIFEST).is_file())
+        .find(|candidate| !super::startup_links::unreadable_path(candidate) && candidate.join(MANIFEST).is_file())
 }
 
 fn valid_package_name(name: &str) -> bool {
@@ -381,6 +381,7 @@ fn bundle_layer(
         valid_package_name(name),
         "invalid bundle package name {name:?}"
     );
+    ensure!(!super::startup_links::unreadable(directory, name), "{}", super::startup_links::UNREADABLE_LINK);
     // Oracle `resolveBundleDir` anchors Node resolution at the installation
     // anchor file — the packaged `node_modules/@deepseek-ai/dsh` manifest or
     // the source checkout's `apps/cli` manifest — so installation dependencies

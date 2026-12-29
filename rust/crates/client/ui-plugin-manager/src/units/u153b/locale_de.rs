@@ -501,6 +501,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
         r#"Die Plugin-Quelle hat ein anderes Paket oder eine andere Version als angefordert installiert; die Installation wurde rückgängig gemacht. Melden Sie dies dem Herausgeber des Plugins oder dem Betreuer des Plugin-Index."#,
     ),
     ("reasonUnknownPlugin", r#"Kein solches Plugin."#),
+    ("reasonUnreadableAtStartup", "Beim Start von DSH konnte das Plugin nicht gelesen werden. Starte DSH erneut."),
     (
         "reasonUnsupportedPlatform",
         r#"Dieses Plugin unterstützt das Betriebssystem, auf dem DSH läuft, nicht."#,

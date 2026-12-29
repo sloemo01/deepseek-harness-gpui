@@ -510,6 +510,7 @@ struct RuntimeLegacyResolver {
 
 impl LegacyResolver for RuntimeLegacyResolver {
     fn resolve(&self, _id: &str, name: &str) -> Result<Option<LegacyModule>> {
+        use app_boot::startup_links;
         if name.starts_with("file://")
             || name.starts_with("./")
             || name.starts_with("../")
@@ -523,6 +524,9 @@ impl LegacyResolver for RuntimeLegacyResolver {
         let Some(package_root) = valid_package_root(name) else {
             return Ok(None);
         };
+        if startup_links::unreadable(&self.profile_directory, &package_root) {
+            return Err(anyhow!(startup_links::UNREADABLE_LINK));
+        }
         if let Some(package_dir) = self.packages.get(&package_root) {
             let entrypoint = package_entrypoint(package_dir, &package_root, name)?;
             return Ok(Some(LegacyModule {
@@ -1068,10 +1072,14 @@ pub fn write_resolution_loader(
             )
         })
         .collect::<BTreeMap<_, _>>();
+    let blocked = resolution.profile_dir.as_deref().map(app_boot::startup_links::unavailable).unwrap_or_default();
+    let blocked_paths = resolution.profile_dir.as_deref().map(app_boot::startup_links::unavailable_paths).unwrap_or_default();
     let resolution_json = serde_json::to_string(&serde_json::json!({
         "profilesDir": resolution.profiles_dir.to_string_lossy(),
         "profileDir": resolution.profile_dir.as_ref().map(|path| path.to_string_lossy()),
         "localPackageNames": resolution.local_package_names,
+        "blockedLocalNames": blocked,
+        "blockedPaths": blocked_paths,
         "entries": entries,
         "linkedRoots": resolution.linked_roots.iter().map(|root| serde_json::json!({
             "name": root.name,
@@ -1080,13 +1088,15 @@ pub fn write_resolution_loader(
     }))?;
     let source = r#"import { createRequire, registerHooks } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { dirname, join, sep } from 'node:path';
+import { dirname, join, resolve as absolute, sep } from 'node:path';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 
 const runtimeResolution = __RUNTIME_RESOLUTION_JSON__;
 const dshToolsLenientUrl = __DSH_TOOLS_LENIENT_URL_JSON__;
 const packages = new Map(Object.entries(runtimeResolution.entries));
 const localPackageNames = new Set(runtimeResolution.localPackageNames);
+const blockedLocalNames = new Set(runtimeResolution.blockedLocalNames);
+const blockedPaths = runtimeResolution.blockedPaths;
 const requires = new Map();
 const manifests = new Map();
 const realPaths = new Map();
@@ -1312,13 +1322,17 @@ function linkedRootInterception(specifier, parent, commonJs) {
 }
 
 function resolve(specifier, context, nextResolve) {
-  if (!isBare(specifier)) return nextResolve(specifier, context);
+  if (!isBare(specifier)) {
+    if (blockedPaths.length) rejectBlockedPath(specifier, context.parentURL);
+    return nextResolve(specifier, context);
+  }
   const parent = parentFile(context.parentURL);
   if (!parent) return nextResolve(specifier, context);
   const name = packageRoot(specifier);
   const commonJs = context.conditions.includes('require');
   const layer = profileLayer(parent);
   if (layer) {
+    if (layer.active && blockedLocalNames.has(name)) refuseBlockedPackage();
     if (selfReferenceName(parent) === name) return nextResolve(specifier, context);
     if (layer.active && localPackageNames.has(name)) return nextResolve(specifier, context);
     if (hasLocalProfileCandidate(specifier, parent, layer)) return nextResolve(specifier, context);
@@ -1335,6 +1349,22 @@ function resolve(specifier, context, nextResolve) {
   const linked = linkedRootInterception(specifier, parent, commonJs);
   if (linked) return linked;
   return nextResolve(specifier, context);
+}
+function refuseBlockedPackage() {
+  throw Object.assign(new Error("Couldn't read a linked package at startup; restart DSH to try again."),
+    {code: 'ERR_MODULE_NOT_FOUND'});
+}
+function rejectBlockedPath(specifier, parentURL) {
+  let file;
+  if (specifier.startsWith('file:')) {
+    file = parentFile(specifier);
+  } else if (specifier.startsWith('/')) {
+    file = absolute(specifier);
+  } else if (specifier.startsWith('.')) {
+    const parent = parentFile(parentURL);
+    if (parent) file = absolute(dirname(parent), specifier);
+  }
+  if (file && blockedPaths.some((root) => file === root || file.startsWith(trailing(root)))) refuseBlockedPackage();
 }
 registerHooks({ resolve });
 "#.replace("__RUNTIME_RESOLUTION_JSON__", &resolution_json)

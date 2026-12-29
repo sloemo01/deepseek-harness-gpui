@@ -173,6 +173,7 @@ pub fn management_text(
         ErrorCode::AlreadyInstalled => "reasonAlreadyInstalled",
         ErrorCode::AmbiguousInstall => "reasonAmbiguousInstall",
         ErrorCode::NotBundle => "reasonNotBundle",
+        ErrorCode::UnreadableAtStartup => "reasonUnreadableAtStartup",
         ErrorCode::NotRemovable => "reasonNotRemovable",
         ErrorCode::StopProfile => "reasonStopProfile",
         ErrorCode::BundleInUse => "reasonBundleInUse",

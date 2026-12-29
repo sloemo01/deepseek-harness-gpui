@@ -462,6 +462,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
         r#"La fuente del complemento instaló un paquete o una versión distintos de lo solicitado; se deshizo la instalación. Informe el problema al editor del complemento o al responsable del índice de complementos."#,
     ),
     ("reasonUnknownPlugin", r#"No existe tal complemento."#),
+    ("reasonUnreadableAtStartup", "No se pudo leer al iniciar DSH. Reinicia DSH para volver a intentarlo."),
     (
         "reasonUnsupportedPlatform",
         r#"Este complemento no es compatible con el sistema operativo que ejecuta DSH."#,

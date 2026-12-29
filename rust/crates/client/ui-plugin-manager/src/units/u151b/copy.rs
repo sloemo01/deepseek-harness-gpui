@@ -109,6 +109,7 @@ pub fn parse_error_code(code: &str) -> Option<super::super::u153b::protocol::Err
         "already-installed" => E::AlreadyInstalled,
         "ambiguous-install" => E::AmbiguousInstall,
         "not-bundle" => E::NotBundle,
+        "unreadable-at-startup" => E::UnreadableAtStartup,
         "not-removable" => E::NotRemovable,
         "stop-profile" => E::StopProfile,
         "bundle-in-use" => E::BundleInUse,

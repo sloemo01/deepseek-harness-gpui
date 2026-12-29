@@ -471,6 +471,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
         r#"La source du plugin a installé un autre package ou une autre version que ceux demandés ; l'installation a été annulée. Signalez-le à l'éditeur du plugin ou au responsable de l'index de plugins."#,
     ),
     ("reasonUnknownPlugin", r#"Aucun plugin de ce type."#),
+    ("reasonUnreadableAtStartup", "Impossible de lire ce plugin au démarrage de DSH. Redémarrez DSH pour réessayer."),
     (
         "reasonUnsupportedPlatform",
         r#"Ce plugin ne prend pas en charge le système d’exploitation sur lequel DSH s’exécute."#,

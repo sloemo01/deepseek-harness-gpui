@@ -339,6 +339,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
         r#"插件来源安装了与所请求不同的包或版本，已撤销这次安装。请向插件发布者或插件索引维护者报告此问题。"#,
     ),
     ("reasonUnknownPlugin", r#"找不到该插件"#),
+    ("reasonUnreadableAtStartup", "DSH 启动时无法读取此插件。重启 DSH 后重试。"),
     (
         "reasonUnsupportedPlatform",
         r#"此插件不支持运行 DSH 的主机操作系统"#,

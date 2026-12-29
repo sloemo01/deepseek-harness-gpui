@@ -562,7 +562,7 @@ fn package_search_paths(parent_file: &Path) -> Vec<PathBuf> {
 pub(crate) fn native_package_dir(parent: &Path, name: &str) -> Option<PathBuf> {
     for search_path in package_search_paths(parent) {
         let candidate = join_package_name(&search_path, name);
-        if candidate.join("package.json").is_file() {
+        if !crate::units::u093a::startup_links::unreadable_path(&candidate) && candidate.join("package.json").is_file() {
             return Some(candidate);
         }
     }
@@ -575,6 +575,9 @@ fn local_package_candidate(
     flavor: ModuleFlavor,
 ) -> Option<PathBuf> {
     let candidate = join_package_name(search_path, name);
+    if crate::units::u093a::startup_links::unreadable_path(&candidate) {
+        return None;
+    }
     let metadata = fs::metadata(&candidate).ok();
     let found = match flavor {
         ModuleFlavor::Esm => metadata.is_some_and(|metadata| metadata.is_dir()),

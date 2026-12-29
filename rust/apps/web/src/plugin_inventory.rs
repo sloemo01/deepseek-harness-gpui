@@ -628,8 +628,19 @@ pub fn list_bundles(
         .into_iter()
         .collect::<BTreeSet<_>>();
     let mut output = Vec::new();
-    for name in bundle_order() {
+    let blocked = dsh_boot_app_boot::units::u093a::startup_links::unavailable(profile_dir);
+    let order = bundle_order();
+    let extra = blocked.iter().filter(|name| !order.contains(name)).cloned();
+    for name in order.iter().cloned().chain(extra) {
         let enabled = selected.contains(&name);
+        if blocked.contains(&name) {
+            output.push(json!({
+                "name": name, "official": bundle_fact(&name).is_some(), "availability": "profile",
+                "enabled": enabled, "installed": true, "optional": false, "removable": true,
+                "error": {"code":"unreadable-at-startup"}, "rows": [], "overrides": [],
+            }));
+            continue;
+        }
         let fact = bundle_fact(&name).cloned().unwrap_or_else(|| json!({}));
         let (rows, overrides) = bundle_declared_rows(&name, &projection.by_entry_id);
         let missing = fact.get("availability").and_then(Value::as_str) == Some("missing");

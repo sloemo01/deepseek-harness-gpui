@@ -424,6 +424,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
         r#"The plugin source installed another package or version than requested; the installation was undone. Report it to the plugin's publisher or the index maintainer."#,
     ),
     ("reasonUnknownPlugin", r#"No such plugin."#),
+    ("reasonUnreadableAtStartup", "Couldn't be read when DSH started. Restart DSH to try again."),
     (
         "reasonUnsupportedPlatform",
         r#"This plugin does not support the operating system running DSH."#,

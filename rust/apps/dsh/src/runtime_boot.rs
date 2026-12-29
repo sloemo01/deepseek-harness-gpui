@@ -124,6 +124,7 @@ pub struct RuntimeBoot {
     pub remote_services: Arc<app_boot::remote_service_bridge::RemoteServiceBridge>,
     ready: Arc<AppReady>,
     exit_requests: watch::Receiver<Option<u8>>,
+    _checked_links: app_boot::startup_links::CheckedLinks,
 }
 
 impl RuntimeBoot {
@@ -1195,6 +1196,17 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         !options.profile_name.is_empty(),
         "profile boot requires a profile name"
     );
+    let dir = match &options.profile_directory {
+        Some(dir) => dir.clone(),
+        None => app_boot::profile_directory(&options.home, &options.profile_name)?,
+    };
+    let probe = app_boot::startup_links::Probe::discover(&dir, &options.home);
+    let (checked_links, early_environment) = if probe.has_external() {
+        let (checked, environment) = tokio::join!(probe.check(), async { launch_environment(&options) });
+        (checked, Some(environment?))
+    } else {
+        (probe.check().await, None)
+    };
     tracing::info!(profile = %options.profile_name, "profile boot: composing entries");
     let composition = compose(&options)?;
     report_skipped_bundles(&composition);
@@ -1206,7 +1218,10 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         entries = composition.tree.entries.len(),
         "profile boot: composition settled"
     );
-    let (environment, mut warnings) = launch_environment(&options)?;
+    let (environment, mut warnings) = match early_environment {
+        Some(environment) => environment,
+        None => launch_environment(&options)?,
+    };
     let composition_fingerprint = dsh_app_web::composition_fingerprint(&serde_json::json!({
         "profile": options.profile_name,
         "directory": composition.directory,
@@ -1648,6 +1663,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         remote_services,
         ready,
         exit_requests,
+        _checked_links: checked_links,
     })
 }
 

@@ -39,6 +39,7 @@ fn error_code(code: &str) -> Result<ErrorCode, TransportError> {
         "already-installed" => ErrorCode::AlreadyInstalled,
         "ambiguous-install" => ErrorCode::AmbiguousInstall,
         "not-bundle" => ErrorCode::NotBundle,
+        "unreadable-at-startup" => ErrorCode::UnreadableAtStartup,
         "not-removable" => ErrorCode::NotRemovable,
         "stop-profile" => ErrorCode::StopProfile,
         "bundle-in-use" => ErrorCode::BundleInUse,

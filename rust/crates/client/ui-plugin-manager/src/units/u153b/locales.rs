@@ -42,3 +42,12 @@ pub fn message(language: &str, key: &str, values: &[(&str, &str)]) -> String {
     result.push_str(rest);
     result
 }
+
+#[test]
+fn the_startup_link_refusal_is_available_in_every_language() {
+    let key = "reasonUnreadableAtStartup";
+    for language in ["en", "zh", "ja", "es", "fr", "de", "ru", "pt"] {
+        assert_ne!(message(language, key, &[]), key, "{language}");
+    }
+    assert_eq!(message("en", key, &[]), "Couldn't be read when DSH started. Restart DSH to try again.");
+}

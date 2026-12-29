@@ -456,6 +456,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
         "reasonUnknownPlugin",
         r#"そのようなプラグインはありません。"#,
     ),
+    ("reasonUnreadableAtStartup", "DSH の起動時に読み込めませんでした。DSH を再起動すると再試行できます。"),
     (
         "reasonUnsupportedPlatform",
         r#"このプラグインはDSHを実行しているホストOSに対応していません。"#,

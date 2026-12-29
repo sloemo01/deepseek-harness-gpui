@@ -266,7 +266,7 @@ pub fn init_profile(dir: &Path, bundles: &[String]) -> std::io::Result<()> {
     Ok(())
 }
 
-fn normalize(path: &Path) -> PathBuf {
+pub(super) fn normalize(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for component in path.components() {
         match component {
@@ -284,7 +284,7 @@ fn real_dir(path: &Path) -> std::io::Result<PathBuf> {
     fs::canonicalize(path)
 }
 
-fn symlinks_under(modules: &Path) -> Vec<PathBuf> {
+pub(super) fn symlinks_under(modules: &Path) -> Vec<PathBuf> {
     let mut links = Vec::new();
     let Ok(entries) = fs::read_dir(modules) else {
         return links;
@@ -348,7 +348,7 @@ pub fn remove_link_projections(dir: &Path) -> std::io::Result<()> {
 
 fn linked_profile_roots(profile: &Profile, profiles_dir: &Path) -> Vec<LinkedRoot> {
     let modules = profile.dir.join("node_modules");
-    let links = symlinks_under(&modules);
+    let links = super::startup_links::links(&profile.dir).unwrap_or_else(|| symlinks_under(&modules));
     if links.is_empty() {
         return Vec::new();
     }
@@ -356,6 +356,9 @@ fn linked_profile_roots(profile: &Profile, profiles_dir: &Path) -> Vec<LinkedRoo
     let profile_tree = fs::canonicalize(&profile.dir).unwrap_or_else(|_| normalize(&profile.dir));
     let mut roots = Vec::new();
     for link in links {
+        if super::startup_links::unreadable_path(&link) {
+            continue;
+        }
         let Ok(real_path) = real_dir(&link) else {
             continue;
         };
@@ -648,7 +651,7 @@ pub fn package_dir_from_anchor(anchor: &Path, package_name: &str) -> Option<Path
     };
     loop {
         let candidate = dir.join("node_modules").join(package_name);
-        if candidate.join("package.json").exists() {
+        if !super::startup_links::unreadable(&dir, package_name) && candidate.join("package.json").exists() {
             return Some(candidate);
         }
         if !dir.pop() {
@@ -664,6 +667,9 @@ pub fn resolve_bundle_dir(
     install_anchor: &Path,
     profile_dir: &Path,
 ) -> Result<PathBuf, String> {
+    if super::startup_links::unreadable(profile_dir, package_name) {
+        return Err(super::startup_links::UNREADABLE_LINK.to_owned());
+    }
     for anchor in [
         install_anchor.to_path_buf(),
         profile_dir.join("package.json"),
@@ -914,6 +920,7 @@ pub fn create_runtime_resolution(
                 .collect()
         })
         .unwrap_or_default();
+    let unreadable = profile.map(|profile| super::startup_links::unavailable(&profile.dir)).unwrap_or_default();
     let mut declarers = HashMap::new();
     let mut versions = HashMap::new();
     let installation = dependency_closure(
@@ -932,9 +939,10 @@ pub fn create_runtime_resolution(
             .filter(|layer| !installation_names.contains(&layer.package_name))
             .map(|layer| layer.package_dir.join("package.json"))
             .collect();
+        let reserved = installation_names.iter().chain(&unreadable).cloned().collect();
         let mut links = dependency_closure(
             &anchors,
-            &installation_names,
+            &reserved,
             Some(&mut profile_declarers),
             Some(&mut profile_versions),
         )?;
@@ -951,6 +959,7 @@ pub fn create_runtime_resolution(
             manifest
                 .dependency_names()
                 .into_iter()
+                .filter(|name| !unreadable.contains(name))
                 .filter(|name| {
                     profile
                         .map(|p| {
@@ -1050,6 +1059,31 @@ pub fn read_patch_file(bin_name: &str, path: &Path) -> Result<Vec<Value>, String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn an_unreadable_link_keeps_its_startup_reason_until_the_next_launch() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("profiles/desktop");
+        let outside = root.path().join("separate");
+        init_profile(&dir, &["linked".into()]).unwrap();
+        let original = fs::read(dir.join("package.json")).unwrap();
+        fs::create_dir_all(dir.join("node_modules")).unwrap();
+        fs::create_dir_all(outside.join("package.json")).unwrap();
+        std::os::unix::fs::symlink(&outside, dir.join("node_modules/linked")).unwrap();
+        let launch = super::super::startup_links::Probe::discover(&dir, root.path()).check().await;
+        let load = || load_profile_directory("dsh", &dir, &dir.join("package.json"), true).unwrap();
+        let profile = load();
+        assert_eq!(profile.skipped_bundles[0].reason, "Couldn't be read when DSH started. Restart DSH to try again.");
+        fs::remove_dir(outside.join("package.json")).unwrap();
+        fs::write(outside.join("package.json"), r#"{"name":"linked","dsh":{"bundle":{"patch":"patch.yml"}}}"#).unwrap();
+        fs::write(outside.join("patch.yml"), "[]\n").unwrap();
+        assert_eq!(load().skipped_bundles, profile.skipped_bundles);
+        assert_eq!(fs::read(dir.join("package.json")).unwrap(), original);
+        drop(launch);
+        let _next = super::super::startup_links::Probe::discover(&dir, root.path()).check().await;
+        assert_eq!(load().layers.len(), 1);
+    }
 
     type Closure = (HashMap<String, PathBuf>, HashMap<String, PathBuf>, HashMap<String, Option<String>>);
 

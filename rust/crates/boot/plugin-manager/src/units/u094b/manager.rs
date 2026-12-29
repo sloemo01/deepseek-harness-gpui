@@ -1259,6 +1259,29 @@ impl PluginManager {
             let offered = catalog.get(&name);
             let official = optional || offered.is_some();
             let catalog_meta = offered.and_then(|entry| entry.meta.clone());
+            if dsh_boot_app_boot::units::u093a::startup_links::unreadable(&self.config.profile_dir, &name) {
+                bundles.push(BundleInfo {
+                    name,
+                    official,
+                    availability: BundleAvailability::Profile,
+                    install_target: None,
+                    version: None,
+                    meta: catalog_meta,
+                    description: None,
+                    listed_by_default: None,
+                    enabled,
+                    installed,
+                    source: None,
+                    optional,
+                    removable: !shipped && (installed || enabled),
+                    update: None,
+                    read_only_reason: None,
+                    error: Some(ManagementError::new(ManagementErrorCode::UnreadableAtStartup)),
+                    rows: Vec::new(),
+                    overrides: Vec::new(),
+                });
+                continue;
+            }
             let mut install_target = None;
             let mut target_error = None;
             if offered.is_some() {
