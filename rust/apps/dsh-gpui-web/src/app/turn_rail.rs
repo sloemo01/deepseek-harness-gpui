@@ -1172,6 +1172,216 @@ mod tests {
         });
     }
 
+    use super::super::chat::ChatLine;
+    use dsh_client_ui_settings_general::units::u158b::general_controls::TranscriptViewMode;
+
+    const RUNNING_START: i64 = 3_000;
+    const CLIPPED_AT: usize = 3;
+    const FIRST_CUT: usize = 15;
+    const LIVE_CUT: usize = 20;
+
+    fn running_fixture() -> Vec<Value> {
+        let mut records = Vec::new();
+        let mut event = |kind, surface: bool, data| {
+            let seq = records.len() as i64;
+            let mut event = json!({"type":kind,"seq":seq,"time":RUNNING_START + seq * 1000,"data":data});
+            if surface { event["surfaceOp"] = json!("append"); }
+            records.push(event);
+        };
+        event("turn/start", false, json!({"turn":4}));
+        event("user/message", true, json!({"id":"u1","role":"user","source":{"kind":"user"},
+            "content":[{"type":"text","text":"Read and update the files"}]}));
+        for (step, progress, tool) in [(1, "", "read"), (2, "First update", "write"),
+            (3, "Second update", "read"), (4, "Third update", "read")]
+        {
+            let call = format!("c{step}");
+            event("step/start", false, json!({"turn":4,"step":step}));
+            let mut content = Vec::new();
+            if !progress.is_empty() { content.push(json!({"type":"text","text":progress})); }
+            content.push(json!({"type":"tool-call","id":call,"name":tool,
+                "arguments":format!("{{\"file_path\":\"file{step}.txt\"}}") }));
+            event("assistant/message", true, json!({"turn":4,"step":step,"stream":[],"message":{
+                "id":format!("a{step}"),"role":"assistant","source":{"kind":"model","provider":"fixture","model":"fixture"},"content":content}}));
+            event("tool/call", false, json!({"turn":4,"step":step,"callId":call,"name":tool,"arguments":"{}"}));
+            event("tool/result", true, json!({"turn":4,"step":step,"message":{"id":format!("r{step}"),
+                "role":"tool","toolCallId":call,"source":{"kind":"tool","callId":call},
+                "content":[{"type":"text","text":format!("Result {step}")}]}}));
+            event("step/end", false, json!({"turn":4,"step":step}));
+        }
+        event("step/start", false, json!({"turn":4,"step":5}));
+        event("assistant/message", true, json!({"turn":4,"step":5,"stream":[],
+            "message":{"id":"a5","role":"assistant","content":[{"type":"text","text":"Done"}]}}));
+        event("step/end", false, json!({"turn":4,"step":5}));
+        event("turn/end", false, json!({"turn":4,"reason":{"kind":"completed"}}));
+        records
+    }
+
+    fn frame(event: &Value) -> Value {
+        json!({"type":"event","event":event})
+    }
+
+    fn running_snapshot(log: &[Value], first: usize, end: usize, metadata: bool) -> Value {
+        let mut snapshot = json!({"type":"snapshot","records":log[first..end].iter().map(frame).collect::<Vec<_>>(),
+            "hasMore":first > 0,"cursor":log[end-1]["seq"],"projections":{}});
+        if metadata && first > 0 {
+            snapshot["openingTurn"] = json!({"turn":4,"startSeq":0,"startedAt":RUNNING_START,"usagePrefix":[]});
+        }
+        snapshot
+    }
+
+    fn init_window(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+    }
+
+    fn running_rows(chat: &Hero) -> Vec<String> {
+        let lines = chat.turn.lines.borrow();
+        assert_eq!(lines.iter().filter(|line| matches!(line, ChatLine::Live { .. })).count(), 1);
+        assert!(matches!(lines.last(), Some(ChatLine::Live { .. })), "the running line follows the work");
+        lines.iter().filter_map(|line| match line {
+            ChatLine::Step { member, .. } => Some(format!("work at {}", member.step.seq)),
+            ChatLine::Summary { history_span: Some((first, last)), .. } => {
+                assert_eq!(first, last, "the text on each side separates tool groups");
+                Some(format!("work at {first}"))
+            }
+            ChatLine::Assistant { text, .. } => Some(text.to_string()),
+            _ => None,
+        }).collect()
+    }
+
+    #[gpui::test]
+    fn a_clipped_running_turn_keeps_work_between_updates_in_each_view(cx: &mut gpui::TestAppContext) {
+        use dsh_client_ui_subagent::units::u156a::{SubagentAddress, SubagentMode};
+        init_window(cx);
+        let (view, cx) = cx.add_window_view(Hero::new);
+        let log = running_fixture();
+        for child in [false, true] {
+            view.update_in(cx, |chat, window, cx| {
+                if child {
+                    chat.turn = super::super::composer::Turn::new();
+                    chat.turn.session = Some("fixture-child".into());
+                    chat.subagents.know(&SubagentAddress { parent_session_id: "fixture-parent".into(),
+                        child_session_id: "fixture-child".into(), mode: SubagentMode::Continuable });
+                    assert_eq!(chat.subagents.wire_address("fixture-child")["kind"], "subagent");
+                } else {
+                    chat.turn.session = Some("fixture-parent".into());
+                }
+                chat.receive_session(running_snapshot(&log, CLIPPED_AT, FIRST_CUT, true), window, cx);
+                let before = ["work at 3", "First update", "work at 8", "Second update", "work at 13"];
+                assert!(chat.turn.running(), "the button still stops the open turn");
+                for mode in TranscriptViewMode::ALL.into_iter().chain([TranscriptViewMode::Detailed]) {
+                    chat.turn.prefs.detail = mode;
+                    chat.turn.sync_lines();
+                    assert_eq!(running_rows(chat), before, "{mode:?}, child={child}");
+                    assert!(matches!(chat.turn.lines.borrow().last(), Some(ChatLine::Live { started_at: Some(RUNNING_START), .. })));
+                }
+                assert_eq!(chat.turn.activity.settled_calls().count(), 2);
+                for event in &log[FIRST_CUT..LIVE_CUT] {
+                    chat.receive_session(frame(event), window, cx);
+                }
+                chat.turn.sync_lines();
+                let ongoing = ["work at 3", "First update", "work at 8", "Second update", "work at 13", "Third update", "work at 18"];
+                assert_eq!(running_rows(chat), ongoing);
+                assert_eq!(chat.turn.activity.settled_calls().count(), 3);
+                assert_eq!(chat.turn.activity.steps(4).len(), 4, "one turn owns each call");
+                chat.turn.snapshot_ready = false; // The transport closed; a later cut overlaps the displayed one.
+                chat.receive_session(running_snapshot(&log, 7, LIVE_CUT, true), window, cx);
+                assert_eq!(running_rows(chat), ongoing);
+                assert!(chat.turn.running());
+                assert_eq!(chat.turn.events.iter().filter_map(|record| record.seq).collect::<Vec<_>>(),
+                    (CLIPPED_AT as i64..LIVE_CUT as i64).collect::<Vec<_>>());
+                if !child {
+                    chat.prepend_history(log[1..CLIPPED_AT].to_vec(), true, None);
+                    assert_eq!(running_rows(chat), ongoing);
+                    chat.prepend_history(log[..1].to_vec(), false, None);
+                    assert_eq!(running_rows(chat), ongoing);
+                    assert!(chat.turn.opening_turn.is_none());
+                }
+                for event in &log[LIVE_CUT..] {
+                    chat.receive_session(frame(event), window, cx);
+                }
+                assert!(!chat.turn.running());
+                assert!(!chat.turn.lines.borrow().iter().any(|line| matches!(line, ChatLine::Live { .. })));
+                assert_eq!(chat.turn.activity.duration(4), Some((log.len() as u64 - 1) * 1_000));
+                assert_eq!(chat.turn.activity.settled(), Some(4));
+            });
+        }
+    }
+
+    #[gpui::test]
+    fn a_clipped_running_turn_from_an_older_host_still_shows_a_live_row(cx: &mut gpui::TestAppContext) {
+        init_window(cx);
+        let (view, cx) = cx.add_window_view(Hero::new);
+        let log = running_fixture();
+        view.update_in(cx, |chat, window, cx| {
+            chat.receive_session(running_snapshot(&log, CLIPPED_AT, FIRST_CUT, false), window, cx);
+            assert!(chat.turn.running());
+            assert_eq!(chat.turn.activity.asked_at(4), None, "the Host did not supply a start time");
+            assert_eq!(running_rows(chat), ["work at 3", "First update", "work at 8", "Second update", "work at 13"]);
+            assert!(matches!(chat.turn.lines.borrow().last(), Some(ChatLine::Live { started_at: None, .. })));
+            assert_eq!(dsh_client_ui_core::chat::browser_transcript::browser_running_status_label(
+                None, 10_000, dsh_ui_prelude::Locale::En), "Deep diving");
+            chat.prepend_history(log[..CLIPPED_AT].to_vec(), false, None);
+            assert_eq!(running_rows(chat), ["work at 3", "First update", "work at 8", "Second update", "work at 13"]);
+            assert!(matches!(chat.turn.lines.borrow().last(), Some(ChatLine::Live { started_at: Some(RUNNING_START), .. })));
+        });
+    }
+
+    #[gpui::test]
+    fn enter_and_command_enter_keep_their_running_turn_delivery_after_reopen(cx: &mut gpui::TestAppContext) {
+        init_window(cx);
+        let log = running_fixture();
+        for first in [0, CLIPPED_AT] {
+            for (keys, lane) in [("enter", "next-turn"), ("cmd-enter", "next-step")] {
+                let (view, cx) = cx.add_window_view(Hero::new);
+                cx.simulate_resize(gpui::size(px(900.0), px(700.0)));
+                view.update_in(cx, |chat, window, cx| {
+                    chat.turn.session = Some("fixture-parent".into());
+                    chat.sync_composer(window, cx);
+                });
+                cx.run_until_parked();
+                view.update_in(cx, |chat, window, cx| chat.focus_composer(window, cx));
+                cx.simulate_input("While you work");
+                view.update_in(cx, |chat, window, cx| {
+                    assert_eq!(chat.turn.draft, "While you work");
+                    chat.receive_session(running_snapshot(&log, first, FIRST_CUT, true), window, cx);
+                    // Leave send at the existing model-selection gate and replay the
+                    // accepted inbox event without starting a Host.
+                    chat.turn.selecting_model = 1;
+                });
+                // Dispatch once; the test executor cannot park while a
+                // running transcript requests new animation frames.
+                cx.update(|window, cx| window.dispatch_keystroke(gpui::Keystroke::parse(keys).unwrap(), cx));
+                view.update_in(cx, |chat, window, cx| {
+                    let echo = chat.turn.echoes.last().unwrap_or_else(|| panic!("no message submitted for {keys}"));
+                    assert_eq!(echo.queued, lane == "next-turn");
+                    assert_eq!(chat.sending_rows(&[]).len(), usize::from(lane == "next-turn"));
+                    let seq = FIRST_CUT;
+                    let event = json!({"type":"agent/inbox/spliced","seq":seq,"time":RUNNING_START + seq as i64 * 1_000,
+                        "data":{"target":lane,"start":0,"removedCount":0,"inserted":[{"id":"queued-message","role":"user",
+                            "source":{"kind":"user","rpcId":echo.request},"content":[{"type":"text","text":"While you work"}]}]}});
+                    chat.receive_session(frame(&event), window, cx);
+                    chat.turn.sync_lines();
+                    if lane == "next-turn" {
+                        let queued = chat.queued_rows();
+                        assert_eq!(queued.len(), 1);
+                        assert_eq!(queued[0].text.as_ref(), "While you work");
+                        assert!(!queued[0].sending && chat.sending_rows(&queued).is_empty());
+                    } else {
+                        assert!(chat.queued_rows().is_empty());
+                        assert!(chat.turn.lines.borrow().iter().any(|line| matches!(line,
+                            ChatLine::User { waiting: true, text, .. } if text.as_ref() == "While you work")));
+                    }
+                    assert!(chat.turn.running());
+                    window.remove_window();
+                });
+            }
+        }
+    }
+
     #[gpui::test]
     fn an_evicted_result_survives_prepend_and_reconnect_as_the_same_step(cx: &mut gpui::TestAppContext) {
         use dsh_ui_prelude::{Appearance, Catalog, Locale, Theme};

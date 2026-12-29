@@ -17743,6 +17743,33 @@ export function apply(ctx, config) {
                 time: None,
             })
             .unwrap();
+        let append = |kind: &str, data: Value, message: bool| child.append(SessionEventInput {
+            kind: kind.into(), data, time: None,
+            surface_op: message.then(|| json!("append")), source_event_seqs: None, ignorable: None,
+        }).unwrap();
+        let result = |step| append("tool/result", json!({
+            "turn":1,"step":step,"message":{"id":format!("r{step}"),"role":"tool",
+                "toolCallId":format!("c{step}"),"source":{"kind":"tool","callId":format!("c{step}")},
+                "content":[{"type":"text","text":"File content"}]}
+        }), true);
+        let start = append("turn/start", json!({"turn":1}), false);
+        for step in 1..=53 {
+            append("step/start", json!({"turn":1,"step":step}), false);
+            let call = format!("c{step}");
+            let mut content = Vec::new();
+            if step % 20 == 0 {
+                content.push(json!({"type":"text","text":format!("Read {step} files so far")}));
+            }
+            content.push(json!({"type":"tool-call","id":call,"name":"read","arguments":"{}"}));
+            append("assistant/message", json!({"turn":1,"step":step,"stream":[], "message":{
+                "id":format!("a{step}"),"role":"assistant","source":{"kind":"model","provider":"test","model":"test"},"content":content
+            }}), true);
+            append("tool/call", json!({"turn":1,"step":step,"callId":call,"name":"read","arguments":"{}"}), false);
+            if step < 53 {
+                result(step);
+                append("step/end", json!({"turn":1,"step":step}), false);
+            }
+        }
         let follow = |parent: &str| {
             backend.session_follow_stream(SessionFollowRequest {
                 address: SessionAddress::Subagent {
@@ -17752,9 +17779,9 @@ export function apply(ctx, config) {
                 },
                 max_messages: None,
                 turn_window: None,
-                activate: None,
+                activate: Some(true),
                 assistant_stream: None,
-                max_bytes: None,
+                max_bytes: Some(2048),
                 after_seq: None,
                 compact_durable_streams: None,
             })
@@ -17766,6 +17793,20 @@ export function apply(ctx, config) {
             frame["projections"]["values"]["subagent"]["label"],
             json!("Probe")
         );
+        assert_eq!(frame["hasMore"], true);
+        assert_eq!(frame["openingTurn"]["turn"], 1);
+        assert_eq!(frame["openingTurn"]["startSeq"], start.seq.get());
+        assert_eq!(frame["openingTurn"]["startedAt"], start.time);
+        let tail = frame["records"].as_array().unwrap();
+        assert!(tail[0]["event"]["seq"].as_u64().unwrap() > start.seq.get());
+        assert_eq!(tail.iter().filter(|record| record["event"]["type"] == "assistant/message").count(), 50);
+        assert_eq!(tail.iter().filter(|record| record["event"]["data"]["message"]["content"][0]["type"] == "text"
+            && record["event"]["type"] == "assistant/message").count(), 2);
+        let settled = result(53);
+        let live = tokio::time::timeout(std::time::Duration::from_secs(5), stream.next()).await.unwrap().unwrap().unwrap().unwrap();
+        assert_eq!(live["event"]["type"], "tool/result");
+        assert_eq!(live["event"]["seq"], settled.seq.get());
+        assert_eq!(live["event"]["data"]["turn"], frame["openingTurn"]["turn"]);
         let error = follow("another-parent").await.err().expect("wrong parent");
         assert_eq!(error.code, "subagent/unauthorized");
         let _ = std::fs::remove_dir_all(root);

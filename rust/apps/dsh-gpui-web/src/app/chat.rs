@@ -228,7 +228,8 @@ pub(super) enum ChatLine {
     /// Running-turn indicator ("Deep diving for 3s ···").
     Live {
         key: String,
-        started_at: i64,
+        /// A clipped page from an older Host may not know the start.
+        started_at: Option<i64>,
         /// Something other than a user message stands above it.
         divider: bool,
     },
@@ -1143,13 +1144,10 @@ pub(super) fn derive_lines(
             lines.extend(answers.map(answers_line));
         }
         set_flow_gaps(&mut lines, flow_start);
-        if running_turn
-            && let Some(turn) = group.turn
-            && let Some(started_at) = activity.asked_at(turn)
-        {
+        if running_turn && let Some(turn) = group.turn {
             lines.push(ChatLine::Live {
                 key: format!("{turn_key}:live"),
-                started_at,
+                started_at: activity.asked_at(turn),
                 divider: !matches!(
                     lines.last(),
                     None | Some(ChatLine::User { .. } | ChatLine::Trigger { .. })
@@ -2976,7 +2974,7 @@ pub(super) fn render_line(
             divider,
         } => {
             let label = dsh_client_ui_core::chat::browser_transcript::browser_running_status_label(
-                Some(*started_at),
+                *started_at,
                 now_ms(),
                 cx.global::<Catalog>().locale(),
             );
