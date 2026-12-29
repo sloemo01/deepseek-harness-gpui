@@ -54,8 +54,6 @@ struct NativeTab {
     offset: gpui::Point<Pixels>,
     /// While dragging: the pointer and the offset at the press.
     drag: Option<(gpui::Point<Pixels>, gpui::Point<Pixels>)>,
-    /// The marks were just copied; the copy button shows a check.
-    copied: bool,
 }
 
 /// The page annotator's state as its last reply reported it.
@@ -115,7 +113,6 @@ impl NativeTab {
             blocked: Rc::default(),
             offset: gpui::Point::default(),
             drag: None,
-            copied: false,
         })
     }
 
@@ -366,20 +363,11 @@ impl BrowserPane {
             webkit::Event::Annotate { command: webkit::Annotate::Block, .. } => {}
             webkit::Event::Annotate { command: webkit::Annotate::Copy, reply } => {
                 if let Some(markdown) = reply.filter(|markdown| !markdown.is_empty()) {
-                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(markdown));
-                    native.copied = true;
-                    cx.spawn(async move |pane, cx| {
-                        cx.background_executor()
-                            .timer(std::time::Duration::from_millis(1500))
-                            .await;
-                        let _ = pane.update(cx, |pane: &mut BrowserPane, cx| {
-                            if let Some(native) = pane.native.as_mut() {
-                                native.copied = false;
-                                cx.notify();
-                            }
-                        });
-                    })
-                    .detach();
+                    let key = Self::annotation_copy_key(cx);
+                    let pane = cx.weak_entity();
+                    super::clip::copy_with(&key, &markdown, cx, move |cx| {
+                        let _ = pane.update(cx, |_, cx| cx.notify());
+                    });
                 }
             }
             webkit::Event::Annotate { command, reply } => {
@@ -616,17 +604,25 @@ impl BrowserPane {
         )
     }
 
+    #[cfg(target_os = "macos")]
+    fn annotation_copy_key(cx: &Context<Self>) -> String {
+        format!("annotate-copy:{:?}", cx.entity().entity_id())
+    }
+
     /// The annotate toolbar: a pill floating over the bottom of the page
     /// while the annotator runs, which the grip drags anywhere on the page.
     #[cfg(target_os = "macos")]
     fn annotate_toolbar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        use super::floating_toolbar::{TOOLBAR_HEIGHT, grip, toolbar_count, toolbar_divider, toolbar_pill, toolbar_tool};
+        use super::floating_toolbar::{
+            TOOLBAR_HEIGHT, grip, toolbar_count, toolbar_divider, toolbar_pill, toolbar_tool, toolbar_tool_with,
+        };
         let native = self.native.as_ref().filter(|native| native.annotate.active)?;
         let page = native.page_bounds.get()?;
         let p = cx.theme().palette;
         let accent = p.alias_brand_primary_new_colorprimary_new_color;
         let Annotating { paused, picking, count, .. } = native.annotate;
-        let copied = native.copied;
+        let copy_key = Self::annotation_copy_key(cx);
+        let copied = super::clip::copied(&copy_key);
         let dragging = native.drag.is_some();
         // A narrow page keeps the tools and drops the words.
         let compact = f32::from(page.size.width) < 560.0;
@@ -726,9 +722,9 @@ impl BrowserPane {
                     }),
             )
             .child(
-                toolbar_tool(
+                toolbar_tool_with(
                     "annotate-copy",
-                    if copied { "check-outline" } else { "copy-outline" },
+                    |ink| super::clip::mark(&copy_key, 16.0, ink),
                     label(if copied { "annotate.copied" } else { "annotate.copy" }),
                     false,
                     count > 0,

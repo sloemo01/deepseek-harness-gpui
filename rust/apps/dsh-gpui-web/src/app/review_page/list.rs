@@ -981,9 +981,11 @@ impl ReviewPage {
                     .flex_wrap()
                     .gap(px(6.0))
                     .children(command.map(|command| {
+                        use crate::app::clip;
+                        let key = format!("review-sign-in:{:?}:{host}", cx.entity().entity_id());
                         atoms::button(
                             SharedString::from(format!("review-sign-in-{host}")),
-                            copy.t("signin.copy"),
+                            clip::label(&key, copy.t("signin.copy"), copy.t("reviewPage.copied")),
                             ButtonVariant::Outline,
                             ButtonSize::Sm,
                             None,
@@ -991,10 +993,7 @@ impl ReviewPage {
                             None,
                             cx,
                         )
-                        .on_click(cx.listener(move |page, _, _, cx| {
-                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(command.clone()));
-                            page.notice("toast.commandCopied", &[], true, cx);
-                        }))
+                        .on_click(move |_, window, cx| clip::copy(&key, command.clone(), window, cx))
                     }))
                     .child(
                         atoms::button(

@@ -160,7 +160,7 @@ fn fold_button(key: String, hidden: usize, open: bool, rest: &str, cx: &App) -> 
 
 /// "Copy", reading "Copied" for a second after a press.
 fn copy_text(key: String, text: String, line: f32, cx: &App) -> Stateful<Div> {
-    let label = cx.t("common", if clip::copied(&key) { "copied" } else { "copy" });
+    let label = clip::label(&key, cx.t("common", "copy"), cx.t("common", "copied"));
     div()
         .id(SharedString::from(key.clone()))
         .flex_none()

@@ -1265,14 +1265,11 @@ impl ReviewPage {
                 .children(menu)
                 .into_any_element();
         }
-        let copied = detail.copied > 0;
-        let copy_mark = if copied {
-            icon("check-outline")
-                .size(16.0)
-                .color(p.alias_state_success_primary)
-        } else {
-            icon("copy-outline").size(16.0).color(ink)
-        };
+        use crate::app::clip;
+        let copy_key = format!("review-copy:{:?}:{}", cx.entity().entity_id(), detail.url);
+        let copied = clip::copied(&copy_key);
+        let copy_mark = clip::mark(&copy_key, 16.0, if copied { p.alias_state_success_primary.into() } else { ink });
+        let copy_url = detail.url.clone();
         div()
             .flex()
             .flex_none()
@@ -1299,7 +1296,7 @@ impl ReviewPage {
                         )
                         .live(),
                     )
-                    .on_click(cx.listener(|page, _, _, cx| page.copy_link(cx))),
+                    .on_click(move |_, window, cx| clip::copy(&copy_key, copy_url.clone(), window, cx)),
             )
             .child(
                 icon_button("review-detail-refresh", cx)

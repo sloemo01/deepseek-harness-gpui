@@ -1766,13 +1766,10 @@ fn record_code(key: String, info: Option<&str>, text: &str, cx: &App) -> AnyElem
                 .id(SharedString::from(copy_key.clone()))
                 .flex_none()
                 .cursor_pointer()
-                .child(cx.t(
-                    "common",
-                    if clip::copied(&copy_key) {
-                        "copied"
-                    } else {
-                        "copy"
-                    },
+                .child(clip::label(
+                    &copy_key,
+                    cx.t("common", "copy"),
+                    cx.t("common", "copied"),
                 ))
                 .on_click(move |_, window, cx| clip::copy(&copy_key, copied.clone(), window, cx)),
         );

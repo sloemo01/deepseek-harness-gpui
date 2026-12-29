@@ -139,8 +139,6 @@ const OUTCOME_FONT: f32 = 10.0;
 
 /// How long the armed stop waits for its confirming press.
 pub(super) const STOP_CONFIRM_MS: f64 = 4_000.0;
-/// How long the "Copied" feedback stays up.
-const COPIED_HOLD_MS: f64 = 1_000.0;
 /// Which popover is open; at most one at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Popover {
@@ -297,8 +295,6 @@ pub(super) struct ActivityBar {
     killing: HashSet<String>,
     /// Job whose kill was rejected.
     kill_failed: Option<String>,
-    /// Job whose command was copied, with the feedback deadline.
-    copied: Option<(String, f64)>,
     scroll: [ScrollHandle; 2],
     /// Generation of the shared 1s tick.
     tick: u64,
@@ -319,7 +315,6 @@ impl ActivityBar {
             stop_gen: 0,
             killing: HashSet::new(),
             kill_failed: None,
-            copied: None,
             scroll: [ScrollHandle::new(), ScrollHandle::new()],
             tick: 0,
         }
@@ -673,7 +668,6 @@ impl Hero {
         self.activity.expanded.clear();
         self.activity.stop.reset();
         self.activity.kill_failed = None;
-        self.activity.copied = None;
         self.activity.tick += 1;
     }
 
@@ -729,17 +723,7 @@ impl Hero {
                         if hero.activity.tick != generation || hero.activity.open.is_none() {
                             return false;
                         }
-                        // The copy feedback and the armed stop are deadline-driven.
-                        let now = crate::platform::date_now();
-                        let copied = hero
-                            .activity
-                            .copied
-                            .as_ref()
-                            .is_some_and(|(_, until)| now >= *until);
-                        if copied {
-                            hero.activity.copied = None;
-                        }
-                        hero.activity.stop.expire(now);
+                        hero.activity.stop.expire(crate::platform::date_now());
                         cx.notify();
                         true
                     })
@@ -926,15 +910,6 @@ impl Hero {
         if self.activity.stop.leave(id) {
             cx.notify();
         }
-    }
-
-    pub(super) fn copy_activity_command(&mut self, id: &str, cx: &mut Context<Self>) {
-        let Some(job) = self.job_rows().into_iter().find(|job| job.id == id) else {
-            return;
-        };
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string(job.label.clone()));
-        self.activity.copied = Some((id.to_owned(), crate::platform::date_now() + COPIED_HOLD_MS));
-        cx.notify();
     }
 
     /// Open one child's conversation, as the Session panel's row does.
@@ -1505,20 +1480,14 @@ impl Hero {
 
     /// The expanded command and its live output.
     fn output_body(&self, job: &JobView, copy: JobsCopy, cx: &mut Context<Self>) -> AnyElement {
+        use super::clip;
         let p = cx.theme().palette;
         let id = job.id.clone();
         let code_family = cx.theme().typography.code_family.clone();
-        let owner = cx.weak_entity();
-        let copied = self
-            .activity
-            .copied
-            .as_ref()
-            .is_some_and(|(key, _)| key == &id);
-        let copy_label = if copied {
-            copy.t("terminal.copied")
-        } else {
-            copy.t("terminal.copy")
-        };
+        let copy_key = format!("activity-copy:{:?}:{id}", cx.entity().entity_id());
+        let copied = clip::copied(&copy_key);
+        let copy_label = clip::label(&copy_key, copy.t("terminal.copy"), copy.t("terminal.copied"));
+        let command = job.label.clone();
         let watch = self.activity.outputs.get(&id);
         let (text, gap, error) = match watch {
             Some(output) => {
@@ -1664,12 +1633,8 @@ impl Hero {
                             })
                             .cursor_pointer()
                             .hover(move |style| style.text_color(p.alias_label_primary))
-                            .on_click(move |_, _, cx| {
-                                let key = id.clone();
-                                let _ = owner
-                                    .update(cx, |hero, cx| hero.copy_activity_command(&key, cx));
-                            })
-                            .child(morph(format!("activity-copy-label-{}", job.id), copy_label)),
+                            .on_click(move |_, window, cx| clip::copy(&copy_key, command.clone(), window, cx))
+                            .child(copy_label),
                     ),
             )
             .child(div().h(px(DIVIDER)).bg(p.alias_border_l1))

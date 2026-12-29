@@ -20,6 +20,17 @@ pub(super) fn toolbar_tool(
     enabled: bool,
     cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
+    toolbar_tool_with(id, |ink| icon(glyph).size(16.0).color(ink), label, selected, enabled, cx)
+}
+
+pub(super) fn toolbar_tool_with<E: IntoElement>(
+    id: &'static str,
+    mark: impl FnOnce(gpui::Rgba) -> E,
+    label: SharedString,
+    selected: bool,
+    enabled: bool,
+    cx: &App,
+) -> gpui::Stateful<gpui::Div> {
     let p = cx.theme().palette;
     let accent = p.alias_brand_primary_new_colorprimary_new_color;
     div()
@@ -38,11 +49,7 @@ pub(super) fn toolbar_tool(
                 .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                 .active(move |style| style.bg(p.alias_interactive_bg_active))
         })
-        .child(icon(glyph).size(16.0).color(if selected {
-            accent
-        } else {
-            p.alias_label_secondary
-        }))
+        .child(mark(if selected { accent } else { p.alias_label_secondary }))
         .child(hint(id, label, Side::Top))
 }
 

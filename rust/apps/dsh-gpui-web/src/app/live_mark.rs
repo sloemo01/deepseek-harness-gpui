@@ -864,6 +864,10 @@ pub(super) fn press(key: &str) {
     PRESSES.with_borrow_mut(|presses| presses.insert(key.to_owned(), Instant::now()));
 }
 
+pub(super) fn forget_press(key: &str) {
+    PRESSES.with_borrow_mut(|presses| presses.remove(key));
+}
+
 /// Forget the rows of the conversation being left.
 pub(super) fn reset() {
     PLAYS.with_borrow_mut(HashMap::clear);

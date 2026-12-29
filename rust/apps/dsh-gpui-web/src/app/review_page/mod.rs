@@ -48,8 +48,6 @@ const TWO_COLUMNS: f32 = 880.0;
 const LIST_WIDTH: f32 = 320.0;
 /// Detail width at which the status stands beside the summary.
 const DOCKED: f32 = 800.0;
-/// How long the copy button shows that it copied.
-const COPIED: Duration = Duration::from_millis(1500);
 /// How long before they expire the images of a description are read again.
 const IMAGE_RENEWAL_MS: i64 = 30_000;
 /// Scroll distance after which the one-column header folds.
@@ -204,7 +202,6 @@ struct Detail {
     comment_busy: bool,
     comment_failure: Option<SharedString>,
     comment_scroll: ScrollHandle,
-    copied: u64,
     /// The status floats over the tab where it does not stand beside it.
     floating: bool,
     /// The one-column header shows only its first row and the tabs.
@@ -627,7 +624,6 @@ impl ReviewPage {
             comment_busy: false,
             comment_failure: None,
             comment_scroll: scroll,
-            copied: 0,
             floating: false,
             folded: false,
             fold_from: 0.0,
@@ -1284,29 +1280,18 @@ impl ReviewPage {
         cx.notify();
     }
 
-    /// Copy the address; the button shows a check for a moment.
+    /// Copy from the menu, which closes before it can show feedback itself.
     fn copy_link(&mut self, cx: &mut Context<Self>) {
-        let Some(detail) = &mut self.detail else {
+        let Some(detail) = &self.detail else {
             return;
         };
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string(detail.url.clone()));
-        detail.copied += 1;
-        let (url, copied) = (detail.url.clone(), detail.copied);
-        self.notice("toast.copied", &[], true, cx);
+        let copied = super::session_menu::copy_text(&detail.url);
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(COPIED).await;
-            let _ = this.update(cx, |page, cx| {
-                if let Some(detail) = page.detail.as_mut()
-                    && detail.url == url
-                    && detail.copied == copied
-                {
-                    detail.copied = 0;
-                    cx.notify();
-                }
-            });
+            if copied.await {
+                let _ = this.update(cx, |page, cx| page.notice("toast.copied", &[], true, cx));
+            }
         })
         .detach();
-        cx.notify();
     }
 
     fn set_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {

@@ -437,6 +437,28 @@ pub(crate) fn with_app(f: impl FnOnce(&mut gpui::App) + 'static) -> bool {
     })
 }
 
+#[cfg(target_os = "macos")]
+pub(crate) fn copy_text(text: &str) -> bool {
+    if cfg!(test) {
+        return false;
+    }
+    const NS_UTF8_STRING_ENCODING: usize = 4;
+    unsafe {
+        let pasteboard: *mut Object = msg_send![class!(NSPasteboard), generalPasteboard];
+        let string: *mut Object = msg_send![class!(NSString), alloc];
+        let string: *mut Object = msg_send![string,
+            initWithBytes: text.as_ptr() length: text.len() encoding: NS_UTF8_STRING_ENCODING];
+        if string.is_null() {
+            return false;
+        }
+        let _: isize = msg_send![pasteboard, clearContents];
+        let wrote: BOOL = msg_send![pasteboard, setString: string forType: ns_string("public.utf8-plain-text")];
+        let _: () = msg_send![string, release];
+        wrote == YES
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn copy_text(text: &str) -> bool {
     let item = gpui::ClipboardItem::new_string(text.to_owned());
     with_app(|cx| cx.write_to_clipboard(item))

@@ -393,14 +393,6 @@ impl ForgePanel {
         crate::platform::open_url(url);
     }
 
-    /// Copy text and say what was copied.
-    pub(super) fn copy_text(&mut self, text: String, key: &'static str, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
-        let copy = copy(cx);
-        self.report(copy.t(key), true, None, cx);
-        cx.notify();
-    }
-
     /// Show one action notice.
     pub(super) fn report(
         &mut self,

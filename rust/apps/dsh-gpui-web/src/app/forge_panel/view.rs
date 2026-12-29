@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use dsh_client_ui_primitives::units::u146c::atoms::{ButtonSize, ButtonVariant, button};
-use dsh_ui_prelude::{ActiveTheme, components::truncated, icon, metrics::radius};
+use dsh_ui_prelude::{ActiveTheme, Localize, components::truncated, icon, metrics::radius};
 use gpui::{
     AnyElement, Context, IntoElement, ParentElement, Render, SharedString,
     StatefulInteractiveElement, Styled, Window, div, prelude::*, px,
@@ -12,6 +12,7 @@ use gpui::{
 use super::copy::ForgeCopy;
 use super::model::{self, CardNotice, ChangeRequest, Ci, Tone, sign_in_need};
 use super::{ForgePanel, copy};
+use crate::app::clip;
 
 /// Most cards the section shows before its fold row.
 const FOLD_LIMIT: usize = 3;
@@ -30,6 +31,10 @@ fn chip(
     glyph: &'static str,
     color: gpui::Rgba,
 ) -> gpui::Stateful<gpui::Div> {
+    chip_base(id).child(icon(glyph).size(15.0).color(color))
+}
+
+fn chip_base(id: impl Into<gpui::ElementId>) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .flex()
@@ -40,7 +45,6 @@ fn chip(
         .hit_slop(px(dsh_ui_prelude::touch::pick(0.0, 6.0)), px(dsh_ui_prelude::touch::pick(0.0, 6.0)))
         .rounded(px(radius::SM))
         .cursor_pointer()
-        .child(icon(glyph).size(15.0).color(color))
 }
 
 /// The line one card and one environment row share.
@@ -188,18 +192,19 @@ impl ForgePanel {
         let mut trailing: Option<AnyElement> = None;
         if let Some(command) = command.clone() {
             let owner = cx.entity().downgrade();
-            let copied = command.clone();
+            let key = format!("forge-signin-copy:{}:{command}", self.session);
             trailing = Some(
                 button(
                     "forge-signin-copy",
-                    copy.t("signin.copyShort"),
+                    clip::label(&key, copy.t("signin.copyShort"), cx.t("common", "copied")),
                     ButtonVariant::Outline,
                     ButtonSize::Sm,
                     None,
                     false,
                     Some(Rc::new(move |_, cx: &mut gpui::App| {
-                        let _ = owner.update(cx, |panel, cx| {
-                            panel.copy_text(copied.clone(), "toast.copied", cx)
+                        let owner = owner.clone();
+                        clip::copy_with(&key, &command, cx, move |cx| {
+                            let _ = owner.update(cx, |_, cx| cx.notify());
                         });
                     })),
                     cx,
@@ -462,17 +467,16 @@ impl ForgePanel {
         );
         let copier = cx.entity().downgrade();
         let copy_url = snapshot.map_or_else(|| url.clone(), |s| s.url.clone());
+        let copy_key = format!("forge-copy:{}:{url}", self.session);
         menu = menu.child(
-            chip(
-                SharedString::from(format!("forge-copy-{url}")),
-                "copy-outline",
-                secondary(cx),
-            )
-            .on_click(move |_, _, cx| {
-                let _ = copier.update(cx, |panel, cx| {
-                    panel.copy_text(copy_url.clone(), "toast.copied", cx)
-                });
-            }),
+            chip_base(SharedString::from(format!("forge-copy-{url}")))
+                .child(clip::mark(&copy_key, 15.0, secondary(cx)))
+                .on_click(move |_, _, cx| {
+                    let copier = copier.clone();
+                    clip::copy_with(&copy_key, &copy_url, cx, move |cx| {
+                        let _ = copier.update(cx, |_, cx| cx.notify());
+                    });
+                }),
         );
         if serves {
             let viewer = cx.entity().downgrade();
