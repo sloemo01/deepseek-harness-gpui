@@ -47,7 +47,7 @@ use dsh_api_session_controller::units::u003::host::{
     SessionCommandServing, canonical_client_time_zone,
 };
 use dsh_api_session_controller::units::u003::wire::{
-    AssistantStreamOutcome, LlmAttemptId, OpenWorkspacePathAction, SESSION_SEARCH_RESULT_LIMIT,
+    AssistantStreamOutcome, HistoryOpeningTurn, LlmAttemptId, OpenWorkspacePathAction, SESSION_SEARCH_RESULT_LIMIT,
     SessionAddress, SessionAssistantStreamFrame,
     SessionCancelRequest, SessionControlBaseline, SessionControlFrame, SessionCreateRequest,
     SessionCreateValue, SessionEventEntry, SessionEventsPage, SessionFollowFrame, SessionFollowRequest,
@@ -63,6 +63,7 @@ use dsh_api_session_controller::units::u003::wire::{
 use dsh_api_session_controller::units::u003::wire::{
     SessionAttachmentRequest, SessionForkRequest, SessionUpdateQueueRequest,
 };
+use dsh_api_session_controller::units::u010b::history_records::OpeningTurnScan;
 use dsh_api_settings_controller::units::u006b::{
     self as settings_controller, SettingsController, StaticServiceLocator,
 };
@@ -657,12 +658,21 @@ fn page_start(
     (first == 0).then_some(0)
 }
 
-/// The newest `session/events` page of a stored top-level Session. This checks
-/// the frame boundaries, header and decoded tail, not the older event contents.
-/// Follow, activation and requests for older pages read the complete log.
-/// Returns `None` if [`read_log_end`] cannot supply the requested page.
-///
-/// [`read_log_end`]: JsonlSessionPersistence::read_log_end
+fn opening_events(events: &[EventEnvelope]) -> impl Iterator<Item = (&str, i64, i64, &Value)> {
+    events.iter().rev().map(|event| (event.kind.as_str(), event.seq.get() as i64, event.time, &*event.data))
+}
+
+fn opening_turn(log: &[EventEnvelope], first: Option<&EventEnvelope>) -> Option<HistoryOpeningTurn> {
+    let first = first.filter(|event| event.kind != "turn/start")?;
+    let cut = log.partition_point(|event| event.seq < first.seq);
+    let mut scan = OpeningTurnScan::default();
+    scan.visit(opening_events(&log[..cut]));
+    scan.opening
+}
+
+/// Newest `session/events` page of a stored top-level Session. The tail
+/// must be valid; an unreadable older prefix cannot supply a clipped turn
+/// baseline, but does not prevent showing the tail.
 fn newest_stored_page(store: &JsonlSessionPersistence, request: &SessionPageRequest) -> Option<SessionEventsPage> {
     let SessionAddress::Session { session_id } = &request.address else {
         return None;
@@ -671,21 +681,41 @@ fn newest_stored_page(store: &JsonlSessionPersistence, request: &SessionPageRequ
         return None;
     }
     let max_messages = request.max_messages.unwrap_or(DEFAULT_HISTORY_MAX_MESSAGES);
-    let mut start = None;
+    let start = std::cell::Cell::new(None);
+    let mut scan = OpeningTurnScan::default();
+    let mut suffix = true;
     let log = store
-        .read_log_end(&CoreSessionId::from(session_id.as_str()), &mut |events| {
-            start = page_start(events, max_messages, request.turn_window.as_ref());
-            start.is_some()
-        })
+        .read_log_end_with_prefix(
+            &CoreSessionId::from(session_id.as_str()),
+            &mut |events| {
+                start.set(page_start(events, max_messages, request.turn_window.as_ref()));
+                start.get().is_some()
+            },
+            &mut |events| {
+                let preceding = if std::mem::take(&mut suffix) {
+                    let Some(cut) = start.get().zip(events.first())
+                        .map(|(cut, first)| cut - first.seq.get() as usize)
+                    else { return true };
+                    if events.get(cut).is_none_or(|event| event.kind == "turn/start") {
+                        return true;
+                    }
+                    &events[..cut]
+                } else {
+                    events
+                };
+                scan.visit(opening_events(preceding))
+            },
+        )
         .ok()??;
     log.meta.cwd.as_ref()?;
     validate_history_address(&request.address, &log.meta, 0, None).ok()?;
-    let (start, last) = (start?, log.events.last()?);
+    let (start, last) = (start.get()?, log.events.last()?);
     let first = log.events.first()?.seq.get() as usize;
     Some(SessionEventsPage {
         cursor: last.seq.get() as i64,
         records: log.events[start - first..].iter().map(|event| SessionEventEntry { event: wire_event(event) }).collect(),
         has_more: start > 0,
+        opening_turn: scan.opening,
     })
 }
 
@@ -749,6 +779,7 @@ fn history_page(
         request.turn_window.as_ref(),
     );
     Ok(SessionEventsPage {
+        opening_turn: opening_turn(events, page_events.first().copied()),
         records: page_events
             .into_iter()
             .map(|event| SessionEventEntry {
@@ -9437,6 +9468,7 @@ impl BrowserBackend {
             request.turn_window.as_ref(),
         );
         let compact_durable_streams = request.compact_durable_streams == Some(true);
+        let opening_turn = opening_turn(&events, page_events.first().copied());
         let records = page_events
             .into_iter()
             .map(
@@ -9463,6 +9495,7 @@ impl BrowserBackend {
             cursor,
             records,
             has_more,
+            opening_turn,
             projections,
             assistant_stream,
         };

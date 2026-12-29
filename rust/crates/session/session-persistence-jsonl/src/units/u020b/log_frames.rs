@@ -92,6 +92,28 @@ impl JsonlSessionPersistence {
         id: &SessionId,
         enough: &mut dyn FnMut(&[EventEnvelope]) -> bool,
     ) -> Result<Option<LogEnd>, SessionPersistenceError> {
+        self.read_log_end_inner(id, enough, None)
+    }
+
+    /// Like [`Self::read_log_end`], then visits older frames without retaining
+    /// them. `visit` sees the returned suffix first, then older chunks (each in
+    /// log order), until it returns true. Damage outside the suffix stops the
+    /// visit without invalidating the suffix.
+    pub fn read_log_end_with_prefix(
+        &self,
+        id: &SessionId,
+        enough: &mut dyn FnMut(&[EventEnvelope]) -> bool,
+        visit: &mut dyn FnMut(&[EventEnvelope]) -> bool,
+    ) -> Result<Option<LogEnd>, SessionPersistenceError> {
+        self.read_log_end_inner(id, enough, Some(visit))
+    }
+
+    fn read_log_end_inner(
+        &self,
+        id: &SessionId,
+        enough: &mut dyn FnMut(&[EventEnvelope]) -> bool,
+        prefix: Option<&mut dyn FnMut(&[EventEnvelope]) -> bool>,
+    ) -> Result<Option<LogEnd>, SessionPersistenceError> {
         if self.inner.compression != JsonlCompression::Zstd {
             return Ok(None);
         }
@@ -116,7 +138,7 @@ impl JsonlSessionPersistence {
                 return Ok(None);
             }
             let (buffer, _) = read_stable_jsonl_file(&selected.source_path)?;
-            Ok(read_end(&buffer, id, enough))
+            Ok(read_end(&buffer, id, enough, prefix))
         })
     }
 }
@@ -125,6 +147,7 @@ fn read_end(
     buffer: &[u8],
     id: &SessionId,
     enough: &mut dyn FnMut(&[EventEnvelope]) -> bool,
+    prefix: Option<&mut dyn FnMut(&[EventEnvelope]) -> bool>,
 ) -> Option<LogEnd> {
     let scan = scan_zstd_frames(buffer, None).ok()?;
     let (first, mut unread) = scan.frames.split_first()?;
@@ -140,22 +163,7 @@ fn read_end(
     let threads = available_workers();
     while !unread.is_empty() {
         let (before, part) = unread.split_at(unread.len().saturating_sub(take));
-        let runs = match read_frames(buffer, part, threads) {
-            Some(runs) => runs,
-            None => vec![read_run(buffer, part)?],
-        };
-        let mut older = Vec::new();
-        for (rows, failed) in runs {
-            if failed.is_some() {
-                return None;
-            }
-            for (row, _) in rows {
-                let Row::Event { event, .. } = row else {
-                    return None;
-                };
-                older.push((*event).ok()?);
-            }
-        }
+        let mut older = frame_events(buffer, part, threads)?;
         older.append(&mut events);
         events = older;
         unread = before;
@@ -169,7 +177,44 @@ fn read_end(
             break;
         }
     }
+    if let Some(visit) = prefix && !visit(&events) {
+        let mut next = events.first()?.seq.get();
+        while !unread.is_empty() {
+            let (before, part) = unread.split_at(unread.len().saturating_sub(FIRST_FRAMES));
+            let Some(older) = frame_events(buffer, part, threads) else { break };
+            let Some(first) = older.first() else { break };
+            if validate_event_sequence(&older, first.seq).is_err()
+                || older.last().and_then(|row| row.seq.get().checked_add(1)) != Some(next)
+                || (before.is_empty() && first.seq.get() != 0)
+            {
+                break;
+            }
+            if visit(&older) {
+                break;
+            }
+            next = first.seq.get();
+            unread = before;
+        }
+    }
     Some(LogEnd { meta, events })
+}
+
+fn frame_events(buffer: &[u8], frames: &[ZstdFrameRange], threads: usize) -> Option<Vec<EventEnvelope>> {
+    let runs = match read_frames(buffer, frames, threads) {
+        Some(runs) => runs,
+        None => vec![read_run(buffer, frames)?],
+    };
+    let mut events = Vec::new();
+    for (rows, failed) in runs {
+        if failed.is_some() {
+            return None;
+        }
+        for (row, _) in rows {
+            let Row::Event { event, .. } = row else { return None };
+            events.push((*event).ok()?);
+        }
+    }
+    Some(events)
 }
 
 #[cfg(test)]

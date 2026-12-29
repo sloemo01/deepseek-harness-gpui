@@ -1372,7 +1372,7 @@ mod heading_tests {
 
     fn line(key: &str, live: Option<LiveTitle>, kinds: Vec<StepKind>) -> ChatLine {
         ChatLine::Summary {
-            key: key.into(), top: 0.0, kinds, live, expanded: false, members: Vec::new(),
+            key: key.into(), history_span: None, top: 0.0, kinds, live, expanded: false, members: Vec::new(),
         }
     }
 
@@ -1423,7 +1423,7 @@ mod heading_tests {
 
     fn open_line(key: &str, count: usize) -> ChatLine {
         ChatLine::Summary {
-            key: key.to_owned(), top: 0.0, kinds: vec![StepKind::Read], live: None, expanded: true,
+            key: key.to_owned(), history_span: None, top: 0.0, kinds: vec![StepKind::Read], live: None, expanded: true,
             members: (0..count).map(|ix| Member {
                 key: format!("{key}:{ix}"), step: Step::new(StepKind::Read),
                 expanded: false, depth: 0, seat: Seat::Row, guides: Vec::new(),

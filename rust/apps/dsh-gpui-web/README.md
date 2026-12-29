@@ -171,6 +171,8 @@ Drag over the transcript to select text, double-click for a word and triple-clic
 
 The Sessions control loads the latest 128 sessions from the Host. Choose New session to return to the hero or select a saved session to restore its transcript. The browser keeps one active Session follow stream. Run the keyless test with `--sessions true` to verify both paths.
 
+A saved chat opens at its newest page, even if that page starts inside a turn. The Host can include `openingTurn` with the actual start and the omitted usage records; these are not additional transcript events. The window reads earlier pages when the transcript is too short to scroll or the reader reaches the top.
+
 ### Workspace switching
 
 Choose a workspace from the hero chip. The selected workspace scopes the sidebar history and supplies the `workspaceId` for the next session. Use `--workspaces true --sessions true` to exercise the workspace picker and restore a session from the selected workspace using the mock.

@@ -215,6 +215,8 @@ pub(super) enum ChatLine {
     /// Consecutive steps under one title ("Ran commands, read files").
     Summary {
         key: String,
+        /// Durable work covered by the header, even while its members are hidden.
+        history_span: Option<(i64, i64)>,
         top: f32,
         kinds: Vec<StepKind>,
         /// Present while the group may still grow.
@@ -434,7 +436,7 @@ pub(super) fn derive_lines(
         kept.insert(key.to_owned(), value.clone());
         value
     };
-    let mut groups: Vec<Group<'_>> = vec![Group::default()];
+    let mut groups = vec![Group { turn: activity.leading_turn(), ..Group::default() }];
     // `turn/start` precedes the user message it answers, so a started turn
     // belongs to the next user group, or to the current one if none follows.
     let mut pending_turn: Option<u64> = None;
@@ -526,6 +528,8 @@ pub(super) fn derive_lines(
                         .expect("one group exists")
                         .steering
                         .push((row, steering));
+                } else if activity.is_leading_prompt(row.seq) && groups.len() == 1 {
+                    groups[0].user = Some(row);
                 } else if let Some(group) = groups
                     .last_mut()
                     .filter(|group| group.only_opening_steering())
@@ -580,7 +584,15 @@ pub(super) fn derive_lines(
                             ..Group::default()
                         });
                     }
-                    _ => pending_turn = started,
+                    _ => {
+                        if let Some(clipped) = activity.leading_turn()
+                            && groups.last().is_some_and(|group| group.turn == Some(clipped))
+                        {
+                            // A new promptless turn cannot take over the clipped group.
+                            groups.push(Group::default());
+                        }
+                        pending_turn = started;
+                    }
                 }
             }
             (TranscriptRowKind::Notice, TranscriptRowContent::TurnFinished) => {
@@ -831,7 +843,7 @@ pub(super) fn derive_lines(
             && (steps.iter().any(visible_step)
                 || (prefs.final_reply_only && group.replies.len() > 1));
         let disclosure = duration_ms.map(|duration_ms| ChatLine::Disclosure {
-            key: format!("{turn_key}:process"),
+            key: group.turn.map_or_else(|| format!("{turn_key}:process"), |turn| format!("turn:{turn}:process")),
             toggle: if open && !stored_open || stored_closed {
                 closed_key
             } else {
@@ -994,6 +1006,10 @@ pub(super) fn derive_lines(
                 });
                 let key = format!("{}:group", members[0].key);
                 let is_open = expanded.contains(&key);
+                let history_span = members.iter().map(|member| member.step.seq).filter(|seq| *seq > 0)
+                    .fold(None, |span: Option<(i64, i64)>, seq| {
+                        Some(span.map_or((seq, seq), |(first, last)| (first.min(seq), last.max(seq))))
+                    });
                 let mut members = std::mem::take(members);
                 if !is_open {
                     members.clear();
@@ -1002,6 +1018,7 @@ pub(super) fn derive_lines(
                 }
                 lines.push(ChatLine::Summary {
                     key,
+                    history_span,
                     top: 0.0,
                     kinds,
                     live,
@@ -2927,6 +2944,7 @@ pub(super) fn render_line(
             live,
             expanded,
             members,
+            ..
         } => (
             *top,
             {
@@ -5094,6 +5112,7 @@ fn a_finished_turn_draws_a_picture_once() {
         ChatLine::Step { top: 0.0, member: member() },
         ChatLine::Summary {
             key: "g".into(),
+            history_span: None,
             top: 0.0,
             kinds: Default::default(),
             live: None,
@@ -5116,6 +5135,71 @@ fn a_finished_turn_draws_a_picture_once() {
 #[cfg(test)]
 fn rows_after(events: &[(&str, serde_json::Value)], echoes: &[&Echo]) -> Vec<String> {
     rows_while(false, events, echoes)
+}
+
+#[cfg(test)]
+#[test]
+fn a_clipped_turn_projects_steps_and_rejoins_its_start() {
+    use dsh_client_ui_core::conversation::browser::{SessionWireEvent, TranscriptProjection};
+    use serde_json::json;
+
+    let event = |seq, kind, data| json!({"seq": seq, "time": 1_000 * seq, "type": kind,
+        "data": data, "surfaceOp": "append"});
+    let start = [
+        event(1, "turn/start", json!({"turn": 7})),
+        event(2, "user/message", json!({"turn": 7, "source": {"kind": "user"},
+            "content": [{"type": "text", "text": "Read the fixture"}]})),
+        event(3, "assistant/message", json!({"turn": 7, "message": {
+            "content": [{"type": "reasoning", "text": "Earlier work"}]
+        }})),
+    ];
+    for end in [None, Some("aborted"), Some("completed")] {
+        let mut tail = vec![event(4, "assistant/message", json!({"turn": 7, "message": {
+            "content": [{"type": "tool-call", "id": "read-1", "name": "read", "arguments": {"path": "fixture.txt"}}]
+        }})), event(5, "tool/result", json!({"turn": 7, "message": {
+            "source": {"callId": "read-1"}, "content": [{"type": "text", "text": "a result"}]
+        }}))];
+        if let Some(reason) = end {
+            tail.push(event(6, "turn/end", json!({"turn": 7, "reason": {"kind": reason}})));
+        }
+        let wire = |events: &[serde_json::Value]| -> Vec<SessionWireEvent> {
+            events.iter().map(|event| serde_json::from_value(event.clone()).unwrap()).collect()
+        };
+        let mut transcript = TranscriptProjection::default();
+        transcript.replace_events(&wire(&tail));
+        let mut activity = Activity::default();
+        for event in &tail {
+            activity.apply(event);
+        }
+        let derive = |transcript: &TranscriptProjection, activity: &Activity| derive_lines(
+            &transcript.rows, &HashSet::new(), &HashMap::new(), activity, end.is_none(),
+            &mut HashMap::new(), ChatPrefs::default(), None, &Default::default(), None, &[],
+        );
+        let (lines, turns) = derive(&transcript, &activity);
+        assert_eq!(activity.steps(7).len(), 1, "tail of {end:?} preserves the work step");
+        assert!(!lines.is_empty(), "tail of {end:?} without an answer still has a transcript");
+        assert_eq!(turns.iter().map(|turn| turn.turn).collect::<Vec<_>>(), [7]);
+
+        transcript.prepend_events(&wire(&start[2..]));
+        activity.clear();
+        for event in start[2..].iter().chain(&tail) {
+            activity.apply(event);
+        }
+        let (_, turns) = derive(&transcript, &activity);
+        assert_eq!(activity.steps(7).len(), 2);
+        assert_eq!(turns.iter().map(|turn| turn.turn).collect::<Vec<_>>(), [7]);
+
+        transcript.prepend_events(&wire(&start[..2]));
+        activity.clear();
+        for event in start.iter().chain(&tail) {
+            activity.apply(event);
+        }
+        let (lines, turns) = derive(&transcript, &activity);
+        assert_eq!(activity.steps(7).len(), 2);
+        assert_eq!(turns.iter().map(|turn| turn.turn).collect::<Vec<_>>(), [7]);
+        assert!(matches!(&lines[0], ChatLine::User { text, .. } if text.as_ref() == "Read the fixture"));
+        assert_eq!(activity.duration(7), end.map(|_| 5_000));
+    }
 }
 
 /// [`rows_after`] of a chat whose turn is `running`.

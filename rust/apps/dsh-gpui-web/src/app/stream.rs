@@ -1322,7 +1322,7 @@ mod tests {
 
     fn open_group(count: usize) -> ChatLine {
         ChatLine::Summary {
-            key: "work:step:0:group".into(), top: 0.0, kinds: Vec::new(), live: None, expanded: true,
+            key: "work:step:0:group".into(), history_span: None, top: 0.0, kinds: Vec::new(), live: None, expanded: true,
             members: (0..count).map(|ix| super::super::steps::Member {
                 key: format!("work:step:{ix}"), step: super::super::activity::Step::new(super::super::activity::StepKind::Read),
                 expanded: false, depth: 0, seat: super::super::steps::Seat::Row, guides: Vec::new(),
@@ -1373,7 +1373,8 @@ mod tests {
             let lines = |members: Vec<Member>| {
                 if grouped {
                     vec![ChatLine::Summary {
-                        key: "program-group".into(), top: 0.0, kinds: Vec::new(), live: None, expanded: true, members,
+                        key: "program-group".into(), history_span: None, top: 0.0, kinds: Vec::new(),
+                        live: None, expanded: true, members,
                     }]
                 } else {
                     members.into_iter().map(|member| ChatLine::Step { top: 0.0, member }).collect()

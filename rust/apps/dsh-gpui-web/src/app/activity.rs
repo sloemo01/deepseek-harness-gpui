@@ -1244,6 +1244,24 @@ impl SteeringInbox {
     }
 }
 
+/// Start and accounting records omitted before the first loaded history event.
+#[derive(Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct OpeningTurn {
+    turn: u64,
+    pub(super) start_seq: i64,
+    started_at: i64,
+    #[serde(default)]
+    usage_prefix: Vec<UsageRecord>,
+}
+
+#[derive(Clone, serde::Deserialize)]
+struct UsageRecord {
+    #[serde(rename = "type")]
+    kind: String,
+    data: Value,
+}
+
 #[derive(Default)]
 pub(super) struct Activity {
     manual_compactions: ConversationAssembler,
@@ -1272,6 +1290,10 @@ pub(super) struct Activity {
     /// When a person last sent a message into the running turn.
     asked_at: Option<i64>,
     current: Option<u64>,
+    /// Turn already in progress at the history cut, even once it finishes.
+    leading_turn: Option<u64>,
+    saw_turn_boundary: bool,
+    leading_prompt: Option<i64>,
     steering_inbox: SteeringInbox,
     queue: super::queue::Queue,
     /// Messages of a person that the current turn took from the queue and has
@@ -1387,6 +1409,29 @@ impl Activity {
         };
     }
 
+    pub(super) fn seed_history(&mut self, opening: Option<&OpeningTurn>) {
+        let Some(opening) = opening else { return };
+        self.begin_leading_turn(opening.turn);
+        self.started_at.insert(opening.turn, opening.started_at);
+        self.turn_by_start_seq.insert(opening.start_seq, opening.turn);
+        self.usage_events.extend(opening.usage_prefix.iter()
+            .filter_map(|record| usage_event(&record.kind, &record.data)));
+    }
+
+    fn begin_leading_turn(&mut self, turn: u64) {
+        self.leading_turn = Some(turn);
+        self.current = Some(turn);
+        self.turns.entry(turn).or_default();
+    }
+
+    pub(super) fn leading_turn(&self) -> Option<u64> {
+        self.leading_turn
+    }
+
+    pub(super) fn is_leading_prompt(&self, seq: Option<i64>) -> bool {
+        self.leading_prompt.is_some() && self.leading_prompt == seq
+    }
+
     /// Whether the log or the steering list shows the message `request` sent.
     pub(super) fn observed(&self, request: &str) -> bool {
         self.requests.contains(request)
@@ -1414,6 +1459,17 @@ impl Activity {
             .and_then(Value::as_str)
             .unwrap_or_default();
         let data = event.get("data").unwrap_or(&Value::Null);
+        // Old Hosts do not send the opening turn. Infer it from a turn-local
+        // record, but never reopen an ended turn because a late event cites it.
+        if !self.saw_turn_boundary && self.current.is_none()
+            && matches!(kind, "step/start" | "step/end" | "user/message" | "assistant/attempt" | "assistant/message"
+                | "tool/call" | "tool/result" | "tool/ptc-dispatch-start" | "tool/ptc-dispatch"
+                | "llm/retry" | "llm/retry-started" | "turn/end")
+            && let Some(turn) = data["turn"].as_u64()
+        {
+            self.begin_leading_turn(turn);
+        }
+        self.saw_turn_boundary |= matches!(kind, "turn/start" | "turn/end");
         if matches!(kind, "tool/call" | "llm/retry")
             || kind == "tool/result" && event["surfaceOp"] == "append"
             || kind == "assistant/message"
@@ -1750,6 +1806,11 @@ impl Activity {
                 };
                 if matches!(source, Some("user" | "user-question-reply")) {
                     if !admitted && let Some(turn) = self.current {
+                        if !self.saw_turn_boundary && self.leading_prompt.is_none()
+                            && self.process_evidence != Some(turn)
+                        {
+                            self.leading_prompt = event["seq"].as_i64();
+                        }
                         self.humans.insert(turn);
                     }
                     return;
@@ -2191,6 +2252,10 @@ impl Activity {
     /// A turn started and has not ended.
     pub(super) fn is_running(&self) -> bool {
         self.current.is_some()
+    }
+
+    pub(super) fn is_running_clipped_turn(&self) -> bool {
+        self.leading_turn.is_some() && self.leading_turn == self.current
     }
 
     /// How long it takes at `now` until the wait since [`Self::asked_at`] is a second longer.

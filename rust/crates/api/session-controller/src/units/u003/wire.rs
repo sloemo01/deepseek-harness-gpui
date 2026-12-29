@@ -944,6 +944,24 @@ pub struct SessionPage {
     pub has_more: bool,
 }
 
+/// Start of the turn already in progress at the first history record.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryOpeningTurn {
+    pub turn: u64,
+    pub start_seq: i64,
+    pub started_at: i64,
+    /// Only the facts needed to account for model attempts before the page.
+    pub usage_prefix: Vec<HistoryUsageRecord>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HistoryUsageRecord {
+    #[serde(rename = "type")]
+    pub event_type: String,
+    pub data: JsonValue,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(
     tag = "type",
@@ -957,6 +975,8 @@ pub enum SessionFollowFrame {
         #[serde(default)]
         records: Vec<SessionHistoryRecord>,
         has_more: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        opening_turn: Option<HistoryOpeningTurn>,
         projections: SessionProjectionBaseline,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         assistant_stream: Option<SessionAssistantStreamBaseline>,
@@ -1099,6 +1119,8 @@ pub struct SessionEventsPage {
     pub records: Vec<SessionHistoryRecord>,
     pub has_more: bool,
     pub cursor: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opening_turn: Option<HistoryOpeningTurn>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

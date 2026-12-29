@@ -31,6 +31,8 @@ struct HistoryPage {
     records: Vec<Value>,
     #[serde(default)]
     has_more: bool,
+    #[serde(default)]
+    opening_turn: Option<super::activity::OpeningTurn>,
 }
 
 fn value_seq(event: &Value) -> Option<u64> {
@@ -38,9 +40,14 @@ fn value_seq(event: &Value) -> Option<u64> {
 }
 
 fn event_seq(raw: &str) -> Option<u64> {
-    serde_json::from_str::<Value>(raw)
-        .ok()
-        .and_then(|event| event.get("seq").and_then(Value::as_u64))
+    #[derive(Deserialize)]
+    struct EventSeq { seq: u64 }
+    serde_json::from_str::<EventSeq>(raw).ok().map(|event| event.seq)
+}
+
+fn needs_older_page(empty: bool, measured: bool, scrolled: bool, height: f32, max: f32, offset: f32) -> bool {
+    empty || measured && height > 0.0 && max <= 0.5
+        || scrolled && height > 0.0 && offset <= height && (offset <= 0.5 || max - offset > 25.0)
 }
 
 /// One older `session/events` page before `before`, oldest first, with the
@@ -50,11 +57,11 @@ async fn fetch_page(
     address: &Value,
     before: u64,
     min_messages: usize,
-) -> Result<(Vec<Value>, bool), String> {
+) -> Result<HistoryPage, String> {
     use super::super::transport::{UnaryFailure, unary_result_within};
     // An older page of a long Session can exceed the default 1 MiB RPC cap,
     // as the newest page can.
-    let page = unary_result_within::<HistoryPage>(
+    let mut page = unary_result_within::<HistoryPage>(
         "session/events",
         serde_json::json!({"request": {
             "address": address,
@@ -70,13 +77,18 @@ async fn fetch_page(
         UnaryFailure::Remote(error) => error.to_string(),
     })?
     .ok_or_else(|| "session/events returned no value".to_owned())?;
-    let events = page
+    page.records = page
         .records
         .into_iter()
-        .map(|record| record.get("event").cloned().unwrap_or(record))
+        .map(|mut record| record.as_object_mut().and_then(|entry| entry.remove("event")).unwrap_or(record))
         .filter(|event| value_seq(event).is_some_and(|seq| seq < before))
         .collect();
-    Ok((events, page.has_more))
+    let after = |event: &Value| value_seq(event)?.checked_add(1);
+    if page.records.last().is_some_and(|last| after(last) != Some(before))
+        || page.records.windows(2).any(|pair| after(&pair[0]) != value_seq(&pair[1])) {
+        return Err("session/events returned a noncontiguous history page".into());
+    }
+    Ok(page)
 }
 
 /// Fixed pitch between neighbouring marks.
@@ -300,6 +312,8 @@ pub(super) struct TurnRail {
     pub(super) busy: Option<u32>,
     /// An older history page is in flight.
     loading_older: bool,
+    /// This page's layout was checked for filling a short viewport.
+    pub(super) checked_fill: bool,
     /// The last older page failed; the reader's next scroll asks again.
     pub(super) older_failed: bool,
     /// The reader wheeled the transcript since the session opened; only then
@@ -318,6 +332,7 @@ impl TurnRail {
     /// Reads of the feed this chat followed before never report back.
     pub(super) fn forget_reads(&mut self) {
         self.loading_older = false;
+        self.checked_fill = false;
         self.busy = None;
     }
 
@@ -547,7 +562,7 @@ impl Hero {
         let has_more = self.turn.has_more;
         let address = self.subagents.wire_address(&session);
         cx.spawn_in(window, async move |owner, cx| {
-            let mut pages: Vec<Vec<Value>> = Vec::new();
+            let mut pages: Vec<HistoryPage> = Vec::new();
             let mut before = first_seq;
             let mut more = has_more;
             while more && before.is_some_and(|before| before > seq) {
@@ -561,7 +576,7 @@ impl Hero {
                 if stale {
                     return;
                 }
-                let (events, has_more) = match result {
+                let page = match result {
                     Ok(page) => page,
                     Err(error) => {
                         log::warn!(
@@ -571,23 +586,29 @@ impl Hero {
                         break;
                     }
                 };
-                more = has_more;
+                more = page.has_more;
                 // An empty page that still claims more history ends the
                 // loop instead of spinning it.
-                let Some(first) = events.first().and_then(value_seq) else {
+                let Some(first) = page.records.first().and_then(value_seq) else {
                     break;
                 };
                 before = Some(first);
-                pages.push(events);
+                pages.push(page);
             }
             let _ = owner.update_in(cx, |hero, window, cx| {
-                if hero.turn.jump_generation != generation || hero.turn.follow_generation != follow
-                {
+                if hero.turn.jump_generation != generation || hero.turn.follow_generation != follow {
                     return;
                 }
-                let older: Vec<Value> = pages.into_iter().rev().flatten().collect();
+                if hero.window_first_seq() != first_seq {
+                    hero.turn.rail.busy = None;
+                    cx.notify();
+                    return;
+                }
+                let opening = pages.last_mut().and_then(|page| page.opening_turn.take());
+                let older: Vec<Value> = pages.into_iter().rev().flat_map(|page| page.records).collect();
                 if !older.is_empty() {
-                    hero.prepend_history(older, more);
+                    hero.prepend_history(older, more, opening);
+                    hero.load_changes(window, cx);
                 }
                 hero.turn.rail.busy = None;
                 // Land on the Turn, or the nearest loaded one after it.
@@ -611,16 +632,32 @@ impl Hero {
         .detach();
     }
 
-    /// Load one older page when the reader nears the top of the loaded
-    /// window (oracle `loadOlder` with its 50-message, two-Turn window),
-    /// keeping the rows under the reader in place.
-    pub(super) fn load_older_near_top(&mut self, window: &Window, cx: &mut gpui::Context<Self>) {
+    /// Check the measured list once per page, including the first one.
+    pub(super) fn check_older_after_layout(&mut self, window: &Window, cx: &mut gpui::Context<Self>) {
+        if !self.turn.has_more || !self.turn.snapshot_ready || self.turn.rail.loading_older
+            || self.turn.rail.older_failed || self.turn.rail.checked_fill
+        {
+            return;
+        }
+        self.turn.rail.checked_fill = true;
+        let follow = self.turn.follow_generation;
+        let owner = cx.weak_entity();
+        window.on_next_frame(move |window, cx| {
+            let _ = owner.update(cx, |hero, cx| {
+                if hero.turn.follow_generation == follow {
+                    hero.load_older_near_top(true, window, cx);
+                }
+            });
+        });
+    }
+
+    /// Fill a short first screen, or page as the reader approaches the top.
+    pub(super) fn load_older_near_top(&mut self, measured: bool, window: &Window, cx: &mut gpui::Context<Self>) {
         if !self.turn.has_more
-            || !self.turn.rail.reader_scrolled
             || self.turn.rail.loading_older
             || self.turn.rail.older_failed
             || self.turn.rail.busy.is_some()
-            || self.switch.is_some()
+            || !self.turn.can_page_history()
         {
             return;
         }
@@ -628,8 +665,7 @@ impl Hero {
         let height = f32::from(list.viewport_bounds().size.height);
         let offset = -f32::from(list.scroll_px_offset_for_scrollbar().y);
         let max = f32::from(list.max_offset_for_scrollbar().height);
-        // Near the floor the reader follows the tail; it never pages.
-        if height <= 0.0 || offset > height || (max - offset).abs() <= 25.0 {
+        if !needs_older_page(!self.turn.has_rows(), measured, self.turn.rail.reader_scrolled, height, max, offset) {
             return;
         }
         let (Some(session), Some(before)) = (self.turn.session.clone(), self.window_first_seq())
@@ -642,16 +678,17 @@ impl Hero {
         let address = self.subagents.wire_address(&session);
         cx.spawn_in(window, async move |owner, cx| {
             let result = fetch_page(&address, before, 50).await;
-            let _ = owner.update_in(cx, |hero, _, cx| {
+            let _ = owner.update_in(cx, |hero, window, cx| {
                 if hero.turn.follow_generation != follow {
                     return;
                 }
                 hero.turn.rail.loading_older = false;
                 // A jump started meanwhile owns the next prepend.
-                if hero.turn.jump_generation != jump {
+                if hero.turn.jump_generation != jump || hero.window_first_seq() != Some(before) {
+                    cx.notify();
                     return;
                 }
-                let (events, has_more) = match result {
+                let page = match result {
                     Ok(page) => page,
                     Err(error) => {
                         log::warn!("session/events before {before}: {error}");
@@ -661,16 +698,21 @@ impl Hero {
                 };
                 let anchor = hero.turn.list.logical_scroll_top();
                 let before_lines = hero.turn.lines.borrow().len();
-                if events.is_empty() {
+                let position = hero.turn.follow.position(&hero.turn.list, &hero.turn.lines.borrow());
+                if page.records.is_empty() {
                     hero.turn.has_more = false;
                 } else {
-                    hero.prepend_history(events, has_more);
+                    hero.prepend_history(page.records, page.has_more, page.opening_turn);
+                    hero.load_changes(window, cx);
                 }
-                let added = hero.turn.lines.borrow().len().saturating_sub(before_lines);
-                hero.turn.list.scroll_to(gpui::ListOffset {
-                    item_ix: anchor.item_ix + added,
-                    offset_in_item: anchor.offset_in_item,
-                });
+                if !hero.turn.follow.is_following() {
+                    let lines = hero.turn.lines.borrow();
+                    let added = lines.len().saturating_sub(before_lines);
+                    hero.turn.list.scroll_to(position.and_then(|position| position.find(&lines)).unwrap_or(gpui::ListOffset {
+                        item_ix: anchor.item_ix + added,
+                        offset_in_item: anchor.offset_in_item,
+                    }));
+                }
                 cx.notify();
             });
         })
@@ -682,8 +724,14 @@ impl Hero {
     }
 
     /// Fold an older history page ahead of the loaded window.
-    fn prepend_history(&mut self, older: Vec<Value>, has_more: bool) {
+    fn prepend_history(
+        &mut self, older: Vec<Value>, has_more: bool, opening_turn: Option<super::activity::OpeningTurn>,
+    ) {
         self.turn.has_more = has_more;
+        self.turn.rail.checked_fill = false;
+        self.turn.opening_turn = opening_turn.filter(|opening| older.first().is_some_and(|first| {
+            first["seq"].as_i64().is_some_and(|seq| opening.start_seq < seq)
+        }));
         let mut wire: Vec<SessionWireEvent> = older
             .iter()
             .filter_map(|event| serde_json::from_value(event.clone()).ok())
@@ -707,6 +755,7 @@ impl Hero {
             .and_then(|id| self.sessions.cwd_of(id));
         self.turn.activity.clear();
         self.turn.activity.set_cwd(cwd);
+        self.turn.activity.seed_history(self.turn.opening_turn.as_ref());
         for raw in &self.turn.events {
             if let Ok(event) = serde_json::from_str::<Value>(raw) {
                 self.turn.activity.apply(&event);
@@ -739,7 +788,6 @@ impl Hero {
         window: &Window,
         cx: &mut gpui::Context<Self>,
     ) -> Option<AnyElement> {
-        self.load_older_near_top(window, cx);
         let band = f32::from(self.turn.list.viewport_bounds().size.height);
         if self.turn.rail.items.len() < 2 || !fits(area_width) || band <= 0.0 {
             crate::diagnostics::set_turn_rail(|| serde_json::json!({
@@ -1052,6 +1100,69 @@ fn preview_card(item: &RailItem, top: f32, width: f32, entered: f32, cx: &App) -
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_short_opening_pages_without_a_scroll() {
+        assert!(needs_older_page(true, false, false, 0.0, 0.0, 0.0));
+        assert!(!needs_older_page(false, false, false, 500.0, 0.0, 0.0), "not laid out yet");
+        assert!(needs_older_page(false, true, false, 500.0, 0.0, 0.0));
+        assert!(!needs_older_page(false, true, false, 500.0, 15.0, 15.0));
+        assert!(needs_older_page(false, true, true, 500.0, 15.0, 0.0), "a short scroll still reaches the top");
+        assert!(!needs_older_page(false, true, true, 500.0, 530.0, 515.0), "near the floor");
+    }
+
+    #[gpui::test]
+    fn a_clipped_follow_has_exact_usage_before_and_after_prepending(cx: &mut gpui::TestAppContext) {
+        use super::super::chat::ChatLine;
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (chat, cx) = cx.add_window_view(Hero::new);
+        let event = |seq: i64, kind, data| json!({"type": kind, "seq": seq,
+            "time": 3_000 + seq * 1_000, "surfaceOp": "append", "data": data});
+        let assistant = |seq, step, content| event(seq, "assistant/message", json!({
+            "turn": 4, "step": step, "message": {"content": content},
+            "usage": {"inputTokens": 10 * step, "outputTokens": step, "totalTokens": 11 * step}
+        }));
+        let start = vec![
+            event(0, "turn/start", json!({"turn": 4})),
+            event(1, "user/message", json!({"turn": 4, "source": {"kind": "user"},
+                "content": [{"type": "text", "text": "Read the files"}]})),
+            event(2, "step/start", json!({"turn": 4, "step": 1})),
+            assistant(3, 1, json!([{"type": "reasoning", "text": "First step"}])),
+            event(4, "step/end", json!({"turn": 4, "step": 1})),
+            event(5, "step/start", json!({"turn": 4, "step": 2})),
+        ];
+        let tail = [
+            assistant(6, 2, json!([{"type": "text", "text": "Read them."}])),
+            event(7, "step/end", json!({"turn": 4, "step": 2})),
+            event(8, "turn/end", json!({"turn": 4, "reason": {"kind": "completed"}})),
+        ];
+        let records: Vec<_> = tail.iter().map(|event| json!({"type": "event", "event": event})).collect();
+        let usage: Vec<_> = start.iter().filter(|event| event["type"] != "user/message").collect();
+        let snapshot = json!({"type": "snapshot", "cursor": 8, "hasMore": true, "records": records,
+            "openingTurn": {"turn": 4, "startSeq": 0, "startedAt": 3_000, "usagePrefix": usage}, "projections": {}});
+        chat.update_in(cx, |chat, window, cx| {
+            chat.receive_session(snapshot, window, cx);
+            let check = |chat: &Hero| {
+                assert_eq!(chat.turn.activity.began(4), Some(3_000));
+                assert_eq!(chat.turn.activity.duration(4), Some(8_000));
+                assert_eq!(chat.turn.activity.usage(4).unwrap().total_tokens, 33);
+                assert!(chat.turn.lines.borrow().iter().any(|line| matches!(line,
+                    ChatLine::Actions { total_tokens: 33, .. })));
+            };
+            check(chat);
+            assert!(chat.conversing() && !chat.turn.has_no_turns());
+            chat.prepend_history(start, false, None);
+            check(chat);
+            assert_eq!(chat.turn.activity.steps(4).len(), 1);
+            assert_eq!(chat.turn.events.iter().filter_map(|raw| event_seq(raw)).collect::<Vec<_>>(),
+                (0..=8).collect::<Vec<_>>());
+            assert!(chat.turn.opening_turn.is_none() && !chat.turn.has_more);
+        });
+    }
 
     #[test]
     fn loaded_anchor_wins_and_borrows_empty_previews() {

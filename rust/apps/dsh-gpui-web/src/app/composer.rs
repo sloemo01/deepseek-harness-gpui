@@ -449,6 +449,7 @@ pub(super) struct Turn {
     /// Compact serialized raw events of the loaded window, oldest first; an
     /// older history page deserializes them to refold the activity.
     pub(super) events: Vec<String>,
+    pub(super) opening_turn: Option<super::activity::OpeningTurn>,
     /// The Host holds history before the loaded window.
     pub(super) has_more: bool,
     /// Loaded Turns and the line each one starts at.
@@ -530,6 +531,7 @@ impl Turn {
             steer: false,
             presented: super::presented::PresentedUi::default(),
             events: Vec::new(),
+            opening_turn: None,
             has_more: false,
             loaded_turns: Vec::new(),
             rail: super::turn_rail::TurnRail::default(),
@@ -561,7 +563,7 @@ impl Turn {
 
     /// The Session has no Turn yet, as the original's `blank`.
     pub(super) fn has_no_turns(&self) -> bool {
-        self.loaded_turns.is_empty()
+        self.loaded_turns.is_empty() && !self.has_more
     }
 
     pub(super) fn busy(&self) -> bool {
@@ -612,6 +614,10 @@ impl Turn {
 
     pub(super) fn has_rows(&self) -> bool {
         !self.lines.borrow().is_empty()
+    }
+
+    pub(super) fn can_page_history(&self) -> bool {
+        self.snapshot_ready || self.history_preview && self.rail.reader_scrolled
     }
 
     /// [`Self::derive_rows`], with what streamed in meanwhile moving in.
@@ -1742,7 +1748,8 @@ impl Hero {
 
     /// Replace the session's events and activity with the `records` and
     /// `hasMore` of a follow snapshot or `session/events` page.
-    fn replace_records(&mut self, value: &Value) {
+    fn replace_records(&mut self, value: &Value, kept_prefix: bool) {
+        self.turn.rail.checked_fill = false;
         let records = value
             .get("records")
             .and_then(Value::as_array)
@@ -1752,6 +1759,14 @@ impl Hero {
             .get("hasMore")
             .and_then(Value::as_bool)
             .unwrap_or(false);
+        if !kept_prefix {
+            self.turn.opening_turn = value.get("openingTurn")
+                .and_then(|opening| super::activity::OpeningTurn::deserialize(opening).ok())
+                .filter(|opening| records.first().is_some_and(|record| {
+                    record.get("event").unwrap_or(record)["seq"].as_i64()
+                        .is_some_and(|seq| opening.start_seq < seq)
+                }));
+        }
         self.turn.events = records
             .iter()
             .filter_map(|record| serde_json::to_string(record.get("event").unwrap_or(record)).ok())
@@ -1763,6 +1778,7 @@ impl Hero {
             .as_deref()
             .and_then(|id| self.sessions.cwd_of(id));
         self.turn.activity.set_cwd(cwd);
+        self.turn.activity.seed_history(self.turn.opening_turn.as_ref());
         for record in records {
             self.turn
                 .activity
@@ -1801,7 +1817,7 @@ impl Hero {
 
     fn show_history_page(&mut self, HistoryPreview { page, events }: HistoryPreview, cx: &mut Context<Self>) {
         self.turn.history_preview = true;
-        self.replace_records(&page);
+        self.replace_records(&page, false);
         self.turn.transcript.replace_events(&events);
         self.turn.sync_lines();
         if self.turn.activity.all_presented().next().is_some() {
@@ -1817,6 +1833,7 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         let mut reading_position = None;
+        let mut kept_prefix = false;
         if value.get("type").and_then(Value::as_str) == Some("snapshot") {
             reading_position = self.turn.follow.position(&self.turn.list, &self.turn.lines.borrow());
             let cursor = value.get("cursor").and_then(Value::as_i64);
@@ -1833,11 +1850,12 @@ impl Hero {
                     prefix.append(records);
                     *records = prefix;
                     value["hasMore"] = self.turn.has_more.into();
+                    kept_prefix = true;
                 }
             }
         }
         match value.get("type").and_then(Value::as_str) {
-            Some("snapshot") => self.replace_records(&value),
+            Some("snapshot") => self.replace_records(&value, kept_prefix),
             Some("event") => {
                 if let Some(event) = value.get("event") {
                     self.turn.activity.apply(event);
@@ -1948,10 +1966,14 @@ impl Hero {
         }
         // A turn already running when the session opens, or started elsewhere,
         // still locks the composer and ticks the live row.
-        if self.turn.activity.is_running() && !self.turn.wait_for_end {
-            self.turn.wait_for_end = true;
+        if self.turn.activity.is_running()
+            && (!self.turn.wait_for_end || opened && self.turn.activity.is_running_clipped_turn())
+        {
             self.start_ticker(window, cx);
-            self.turn.sync_lines();
+            if !self.turn.wait_for_end {
+                self.turn.wait_for_end = true;
+                self.turn.sync_lines();
+            }
         }
         if ended || opened || dock_event || step_ended || directory_changed {
             self.refresh_projections(window, cx);
@@ -2205,7 +2227,7 @@ impl Hero {
     }
 
     /// Fetch the file summaries announced by `workspace/changes` events.
-    fn load_changes(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn load_changes(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some(session_id) = self.turn.session.clone() else {
             return;
         };
@@ -2845,6 +2867,12 @@ impl Hero {
         let content_width = self.content_width(window);
         let shown = self.transcript_shows(window);
         let chatting = self.trajectory.is_none();
+        if chatting && !matches!(shown, Shown::Left(_)) {
+            self.load_older_near_top(false, window, cx);
+            if matches!(shown, Shown::Open(..)) {
+                self.check_older_after_layout(window, cx);
+            }
+        }
         let scrollbar = (chatting && matches!(shown, Shown::Open(..))).then(|| self.transcript_scrollbar(cx));
         let drawn = match shown {
             _ if !chatting => None,

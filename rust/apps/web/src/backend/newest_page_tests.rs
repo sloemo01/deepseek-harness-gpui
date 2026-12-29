@@ -96,6 +96,40 @@ async fn the_page_from_the_end_of_a_log_is_that_of_the_whole_log() {
     );
 }
 
+#[tokio::test]
+async fn a_page_cut_inside_one_long_turn_carries_its_real_start_and_accounting_prefix() {
+    let mut events = vec![event(0, "turn/start", false, None)];
+    for step in 1..=100 {
+        for kind in ["step/start", "assistant/message", "tool/result", "step/end"] {
+            let mut row = event(events.len(), kind, matches!(kind, "assistant/message" | "tool/result"), None);
+            row.data = match kind {
+                "assistant/message" => json!({
+                    "turn": 1, "step": step, "message": {"content": "not in the prefix"},
+                    "usage": {"inputTokens": 10, "outputTokens": 2, "totalTokens": 12}
+                }),
+                _ => json!({"turn": 1, "step": step}),
+            }.into();
+            events.push(row);
+        }
+    }
+    events.push(event(events.len(), "turn/end", false, None));
+    let store = stored(&events, |_| {}).await;
+    let tail = request(json!({"maxMessages": 2}));
+    let fast = encode(newest_stored_page(&store, &tail).expect("a cold tail page")).unwrap();
+    assert_eq!(fast, encode(history_page(&tail, &events).unwrap()).unwrap());
+    let opening = &fast["openingTurn"];
+    assert_eq!((opening["turn"].as_u64(), opening["startSeq"].as_u64()), (Some(1), Some(0)));
+    assert_eq!(opening["startedAt"], 0);
+    assert_eq!(opening["usagePrefix"][0]["type"], "turn/start");
+    assert_eq!(opening["usagePrefix"].as_array().unwrap().len(), 296);
+    assert!(!opening.to_string().contains("not in the prefix"));
+    assert_eq!(fast["records"].as_array().unwrap().len(), 8);
+
+    let whole = request(json!({"maxMessages": 500}));
+    let full = encode(history_page(&whole, &events).unwrap()).unwrap();
+    assert!(full.get("openingTurn").is_none(), "old readers get the original fields at a turn boundary");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn only_the_newest_page_of_a_top_level_chat_comes_from_the_end() {
     let events = chat(20, 0);

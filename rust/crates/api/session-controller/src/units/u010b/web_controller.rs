@@ -310,6 +310,7 @@ pub struct WebHistoryPage {
     pub cursor: i64,
     pub records: Vec<SessionHistoryRecord>,
     pub has_more: bool,
+    pub opening_turn: Option<crate::units::u003::wire::HistoryOpeningTurn>,
 }
 
 /// Convert a borrowed observation to one page.
@@ -331,6 +332,12 @@ pub fn history(
         cursor,
         request.turn_window.as_ref(),
     );
+    let mut scan = super::history_records::OpeningTurnScan::default();
+    if let Some(first) = events.first().filter(|event| event.event_type != "turn/start") {
+        let cut = observation.events.partition_point(|event| event.seq < first.seq);
+        scan.visit(observation.events[..cut].iter().rev()
+            .map(|event| (event.event_type.as_str(), event.seq, event.time, &event.data)));
+    }
     Ok(WebHistoryPage {
         cursor,
         records: events
@@ -338,6 +345,7 @@ pub fn history(
             .map(|event| SessionHistoryRecord { event })
             .collect(),
         has_more,
+        opening_turn: scan.opening,
     })
 }
 
@@ -712,6 +720,7 @@ impl<H: WebHistoryController + ?Sized + 'static> WebController<H> {
             cursor: page.cursor,
             records,
             has_more: page.has_more,
+            opening_turn: page.opening_turn,
             projections,
             assistant_stream,
         };

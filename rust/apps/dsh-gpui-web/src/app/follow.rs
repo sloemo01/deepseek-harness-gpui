@@ -53,24 +53,55 @@ impl Default for Follow {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Position {
     /// The top row and those after it, which stand in once it is folded away.
-    rows: Vec<String>,
+    rows: Vec<RowAnchor>,
     /// Of the first of `rows`.
     offset: Pixels,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum RowAnchor {
+    Key(String),
+    Summary(i64),
+    // Prepending steps renumbers their render keys, but not their events.
+    Step { seq: i64, rank: u8, call: Option<String> },
+}
+
+impl RowAnchor {
+    fn read(line: &ChatLine) -> Option<Self> {
+        match line {
+            ChatLine::Step { member, .. } if member.step.seq > 0 => Some(Self::Step {
+                seq: member.step.seq,
+                rank: member.step.rank,
+                call: member.step.call_id().map(str::to_owned),
+            }),
+            ChatLine::Summary { history_span: Some((_, last)), .. } => Some(Self::Summary(*last)),
+            _ => line.key().map(|key| Self::Key(key.to_owned())),
+        }
+    }
+
+    fn matches(&self, line: &ChatLine) -> bool {
+        match self {
+            Self::Key(key) => line.key() == Some(key),
+            Self::Summary(seq) => matches!(line, ChatLine::Summary { history_span: Some((first, last)), .. }
+                if (first..=last).contains(&seq)),
+            Self::Step { seq, rank, call } => matches!(line, ChatLine::Step { member, .. }
+                if member.step.seq == *seq && member.step.rank == *rank && member.step.call_id() == call.as_deref()),
+        }
+    }
 }
 
 impl Position {
     fn read(top: ListOffset, lines: &[ChatLine]) -> Option<Self> {
         let rest = lines.get(top.item_ix..)?;
-        let rows: Vec<String> =
-            rest.iter().filter_map(ChatLine::key).take(STAND_INS).map(str::to_owned).collect();
+        let rows: Vec<_> = rest.iter().filter_map(RowAnchor::read).take(STAND_INS).collect();
         let exact = rest.first()?.key().is_some();
         let offset = if exact { top.offset_in_item } else { px(0.0) };
         (!rows.is_empty()).then_some(Self { rows, offset })
     }
 
-    fn find(&self, lines: &[ChatLine]) -> Option<ListOffset> {
-        self.rows.iter().enumerate().find_map(|(nth, key)| {
-            let item_ix = lines.iter().position(|line| line.key() == Some(key.as_str()))?;
+    pub(super) fn find(&self, lines: &[ChatLine]) -> Option<ListOffset> {
+        self.rows.iter().enumerate().find_map(|(nth, row)| {
+            let item_ix = lines.iter().position(|line| row.matches(line))?;
             let offset_in_item = if nth == 0 { self.offset } else { px(0.0) };
             Some(ListOffset { item_ix, offset_in_item })
         })
@@ -106,6 +137,10 @@ impl Follow {
             return None;
         }
         self.restore.clone().or_else(|| Position::read(list.logical_scroll_top(), lines))
+    }
+
+    pub(super) fn is_following(&self) -> bool {
+        self.active
     }
 }
 
@@ -369,5 +404,19 @@ mod tests {
         assert_eq!(found(&["a", "c", "d"]), Some((1, px(0.0))));
         assert_eq!(found(&["d"]), None);
         assert_eq!(Position::read(top(3, 0.0), &rows(&["a"])), None);
+    }
+
+    #[test]
+    fn prepending_earlier_work_anchors_the_same_group_not_its_ordinal() {
+        let summary = |key: &str, first, last| ChatLine::Summary {
+            key: key.to_owned(), history_span: Some((first, last)), top: 0.0, kinds: Vec::new(),
+            live: None, expanded: false, members: Vec::new(),
+        };
+        let old = [summary("turn:7:step:0:group", 100, 115)];
+        let position = Position::read(ListOffset { item_ix: 0, offset_in_item: px(9.0) }, &old).unwrap();
+        let new = [summary("turn:7:step:0:group", 70, 75), summary("turn:7:step:16:group", 90, 115)];
+        let restored = position.find(&new).unwrap();
+        assert_eq!(restored.item_ix, 1);
+        assert_eq!(restored.offset_in_item, px(9.0));
     }
 }

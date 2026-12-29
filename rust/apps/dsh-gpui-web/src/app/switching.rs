@@ -93,7 +93,7 @@ impl Hero {
     /// Whether the page shows a conversation, which one that is still loading
     /// already does.
     pub(super) fn conversing(&self) -> bool {
-        self.turn.opening || self.turn.has_rows()
+        self.turn.opening || self.turn.has_rows() || !self.turn.has_no_turns()
     }
 
     /// `left` was just replaced by the conversation in `self.turn`.
