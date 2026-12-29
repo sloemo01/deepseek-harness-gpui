@@ -147,6 +147,7 @@ impl Hero {
         self.follow_speech_again(window, cx);
         self.follow_trajectory_again(window, cx);
         self.follow_files_again(window, cx);
+        self.retry_composer_preset(window, cx);
         self.link_gen += 1;
         let generation = self.link_gen;
         let hold = (CONNECTING_MIN_MS - (crate::platform::date_now() - self.link_shown_at)).max(0.0);

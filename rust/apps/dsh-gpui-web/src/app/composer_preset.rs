@@ -13,7 +13,7 @@ use dsh_client_ui_agent_preset::{
     },
 };
 use dsh_ui_prelude::locale::Catalog;
-use gpui::{App, Context, Entity, Window, prelude::*};
+use gpui::{App, Context, Entity, Task, Window, prelude::*};
 use serde_json::{Value, json};
 
 use super::{Hero, chat::ProjectionValues};
@@ -65,6 +65,7 @@ struct Active {
     mount: Rc<()>,
     state: AgentPresetSeatState,
     view: Option<Entity<AgentPresetSeatView>>,
+    load: Option<Task<()>>,
     recorded: Option<String>,
 }
 
@@ -141,6 +142,21 @@ fn copy(cx: &App) -> AgentPresetCopy {
     AgentPresetCopy::new(cx.global::<Catalog>().locale())
 }
 
+#[cfg(test)]
+thread_local! {
+    static ROSTER_FIXTURE: RefCell<std::collections::VecDeque<Option<BrowserAgentPresetRoster>>> =
+        RefCell::default();
+}
+
+async fn read_roster() -> Option<BrowserAgentPresetRoster> {
+    #[cfg(test)]
+    if let Some(result) = ROSTER_FIXTURE.with_borrow_mut(|replies| replies.pop_front()) {
+        return result;
+    }
+    transport::unary::<BrowserAgentPresetRoster>(AGENT_PRESETS_LIST_ENDPOINT, json!({}))
+        .await.ok().filter(|roster| roster.presets.len() <= MAX_AGENT_PRESETS)
+}
+
 impl Hero {
     pub(super) fn offers_composer_preset(&self) -> bool {
         // Hero owns the main editor. Never consult stand-in figures while switching.
@@ -189,6 +205,7 @@ impl Hero {
                 recorded,
                 state: Default::default(),
                 view: None,
+                load: None,
             });
             cx.defer_in(window, move |hero, window, cx| {
                 hero.load_composer_preset(mount, window, cx)
@@ -251,19 +268,11 @@ impl Hero {
         });
         let session = self.turn.session.clone().unwrap();
         let needs_composed = self.turn.projections.borrow().agent_preset.is_none();
-        cx.spawn_in(window, async move |hero, cx| {
-            let Ok(roster) = transport::unary::<BrowserAgentPresetRoster>(
-                AGENT_PRESETS_LIST_ENDPOINT,
-                json!({}),
-            )
-            .await
-            else {
-                return;
-            };
-            if roster.presets.len() > MAX_AGENT_PRESETS {
-                return;
-            }
-            let composed = if needs_composed {
+        let active = self.composer_preset.active.get_mut().as_mut().unwrap();
+        active.state.error = None;
+        active.load = Some(cx.spawn_in(window, async move |hero, cx| {
+            let roster = read_roster().await;
+            let composed = if roster.is_some() && needs_composed {
                 transport::unary_optional::<String>(
                     "agentPresets/composed",
                     json!({"agentId": session}),
@@ -275,43 +284,59 @@ impl Hero {
                 None
             };
             let _ = hero.update_in(cx, |hero, window, cx| {
-                if !hero.owns_picker(&mount) {
-                    return;
-                }
-                let owner = cx.weak_entity();
-                let actions = SeatActions {
-                    load: Rc::new(|_, _| {}),
-                    introduced: Rc::new(|_, _| {}),
-                    dismiss_refusal: Rc::new(|_, _, _| {}),
-                    select: Rc::new(move |id, window, cx| {
-                        let owner = owner.clone();
-                        let mount = mount.clone();
-                        let id = id.to_owned();
-                        window.defer(cx, move |window, cx| {
-                            let _ = owner.update(cx, |hero, cx| {
-                                hero.pick_composer_preset(mount, id, window, cx)
-                            });
-                        });
-                    }),
-                };
-                let active = hero.composer_preset.active.get_mut().as_mut().unwrap();
-                active.state.options = roster
-                    .presets
-                    .into_iter()
-                    .filter(|r| !r.id.is_empty() && r.broken.is_none())
-                    .map(|r| AgentPresetOption {
-                        id: r.id,
-                        name: r.name,
-                        description: r.description,
-                    })
-                    .collect();
-                active.state.current = active.recorded.clone().or(composed).unwrap_or_default();
-                active.view =
-                    Some(cx.new(|cx| AgentPresetSeatView::new(copy(cx), actions, window, cx)));
-                hero.sync_composer(window, cx);
+                hero.take_composer_preset(mount, roster, composed, window, cx);
             });
-        })
-        .detach();
+        }));
+    }
+
+    pub(super) fn retry_composer_preset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mount = self.composer_preset.active.get_mut().as_ref()
+            .filter(|active| active.view.is_none()).map(|active| active.mount.clone());
+        if let Some(mount) = mount {
+            self.load_composer_preset(mount, window, cx);
+        }
+    }
+
+    fn take_composer_preset(
+        &mut self,
+        mount: Rc<()>,
+        roster: Option<BrowserAgentPresetRoster>,
+        composed: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.owns_picker(&mount) {
+            return;
+        }
+        let active = self.composer_preset.active.get_mut().as_mut().unwrap();
+        active.load = None;
+        let Some(roster) = roster else {
+            let text = copy(cx).t("brokenBadge");
+            active.state.error = Some(SeatError::Message(text.to_string()));
+            self.show_held_warning_toast(text, true, 8000, window, cx);
+            return;
+        };
+        let owner = cx.weak_entity();
+        let actions = SeatActions {
+            load: Rc::new(|_, _| {}),
+            introduced: Rc::new(|_, _| {}),
+            dismiss_refusal: Rc::new(|_, _, _| {}),
+            select: Rc::new(move |id, window, cx| {
+                let owner = owner.clone();
+                let mount = mount.clone();
+                let id = id.to_owned();
+                window.defer(cx, move |window, cx| {
+                    let _ = owner.update(cx, |hero, cx| hero.pick_composer_preset(mount, id, window, cx));
+                });
+            }),
+        };
+        active.state.options = roster.presets.into_iter()
+            .filter(|row| !row.id.is_empty() && row.broken.is_none())
+            .map(|row| AgentPresetOption { id: row.id, name: row.name, description: row.description })
+            .collect();
+        active.state.current = active.recorded.clone().or(composed).unwrap_or_default();
+        active.view = Some(cx.new(|cx| AgentPresetSeatView::new(copy(cx), actions, window, cx)));
+        self.sync_composer(window, cx);
     }
 
     fn pick_composer_preset(
@@ -368,11 +393,49 @@ impl Hero {
 mod tests {
     use super::*;
 
+    #[gpui::test]
+    fn a_failed_composer_roster_load_settles_on_its_mount(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let roster = serde_json::from_value(json!({"presets": [{"id": "standard"}, {"id": "chat"}]})).unwrap();
+        ROSTER_FIXTURE.with_borrow_mut(|replies| *replies = [None, Some(roster)].into());
+        let (chat, cx) = cx.add_window_view(Hero::new);
+        let mount = chat.update_in(cx, |chat, window, cx| {
+            chat.turn.session = Some("imported".into());
+            *chat.turn.projections.borrow_mut() = serde_json::from_value(json!({
+                "sessionListMetadata": {"blank": false}, "agentPresetSelectable": true, "agentPreset": "standard"
+            })).unwrap();
+            assert!(chat.composer_preset_seat(500.0, window, cx).is_none());
+            chat.composer_preset.active.borrow().as_ref().unwrap().mount.clone()
+        });
+        cx.run_until_parked();
+        chat.update_in(cx, |chat, window, cx| {
+            let active = chat.composer_preset.active.get_mut().as_ref().unwrap();
+            assert!(Rc::ptr_eq(&active.mount, &mount));
+            assert!(active.state.error.is_some(), "the mounted picker must record a failed load");
+            assert!(active.load.is_none());
+
+            chat.mux_lost(window, cx);
+            chat.mux_ready(window, cx);
+            let active = chat.composer_preset.active.get_mut().as_ref().unwrap();
+            assert!(Rc::ptr_eq(&active.mount, &mount));
+            assert!(active.load.is_some() && active.state.error.is_none(), "recovery retries the same mount");
+        });
+        cx.run_until_parked();
+        chat.update_in(cx, |chat, window, cx| {
+            assert!(chat.composer_preset_seat(500.0, window, cx).is_some());
+        });
+    }
+
     fn active() -> Active {
         Active {
             session: "imported".into(),
             mount: Rc::new(()),
             view: None,
+            load: None,
             recorded: None,
             state: AgentPresetSeatState {
                 current: "standard".into(),
