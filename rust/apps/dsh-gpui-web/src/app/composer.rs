@@ -5,7 +5,7 @@ use dsh_client_ui_core::composer::InputPhase;
 use dsh_client_ui_core::conversation::browser::{SessionFollowFrame, SessionWireEvent, TranscriptProjection};
 use dsh_ui_prelude::{ActiveTheme, Localize, metrics::composer as cm};
 use gpui::{
-    App, Context, IntoElement, ListAlignment, ListState, ParentElement, SharedString, Styled,
+    App, Context, IntoElement, ListAlignment, ListOffset, ListState, ParentElement, SharedString, Styled,
     Window, deferred, div, list, prelude::*, px,
 };
 use std::{
@@ -71,6 +71,23 @@ fn keep_selection(selection: &gpui::TextSelection, old: &[ChatLine], new: &[Chat
     if moved {
         selection.move_rows(to);
     }
+}
+
+/// If the reader is already below the header, put that header at the top
+/// rather than keeping an offset into the content that is about to go away.
+fn collapsed_header(top: ListOffset, ix: usize, inset: f32, height: f32) -> Option<ListOffset> {
+    (ix < top.item_ix || ix == top.item_ix && top.offset_in_item >= px(inset + height))
+        .then(|| ListOffset { item_ix: ix, offset_in_item: px(inset) })
+}
+
+#[test]
+fn a_gutter_collapse_keeps_the_header_at_the_reader_top_only_if_it_was_out_of_view() {
+    let top = |offset| ListOffset { item_ix: 3, offset_in_item: px(offset) };
+    let anchored = collapsed_header(top(5_000.0), 3, 4.0, 24.0).unwrap();
+    assert_eq!((anchored.item_ix, anchored.offset_in_item), (3, px(4.0)));
+    assert!(collapsed_header(top(5.0), 3, 4.0, 24.0).is_none());
+    assert!(collapsed_header(top(5_000.0), 4, 4.0, 24.0).is_none());
+    assert_eq!(collapsed_header(top(20.0), 1, 0.0, 24.0).unwrap().item_ix, 1);
 }
 
 fn draft_storage_key(session: Option<&str>) -> String {
@@ -2475,6 +2492,44 @@ impl Hero {
         }
         self.turn.derive_rows(Change::Toggled);
         cx.notify();
+    }
+
+    pub(super) fn close_from_gutter(&mut self, key: &str, cx: &mut Context<Self>) {
+        use super::steps::{GROUP_BODY_GAP, ROW_GAP, pin_member_header};
+        if !self.turn.expanded.contains(key) {
+            return;
+        }
+        let top = self.turn.list.logical_scroll_top();
+        let height = self.turn.prefs.font_size + 10.0;
+        let anchor = {
+            let lines = self.turn.lines.borrow();
+            lines.iter().enumerate().find_map(|(ix, line)| {
+                if line.key() == Some(key) {
+                    let inset = match line {
+                        ChatLine::Step { top, member } => *top + if member.depth > 0 { ROW_GAP } else { 0.0 },
+                        ChatLine::Retry { top, .. } | ChatLine::Summary { top, .. } => *top,
+                        ChatLine::Command { .. } => if ix == 0 { 16.0 } else { 4.0 },
+                        ChatLine::Compact { .. } => if ix == 0 { 18.0 } else { 4.0 },
+                        _ => 0.0,
+                    };
+                    return Some(collapsed_header(top, ix, inset, height));
+                }
+                if let ChatLine::Summary { key: group, top: gap, members, .. } = line
+                    && let Some(member) = members.iter().position(|member| member.key == key)
+                {
+                    let inner_inset = if member > 0 || members[member].depth > 0 { ROW_GAP } else { 0.0 };
+                    let pinned = pin_member_header(group, member, px(inner_inset), px(height));
+                    let inset = *gap + height + GROUP_BODY_GAP;
+                    return Some(pinned.then(|| collapsed_header(top, ix, inset, height)).flatten());
+                }
+                None
+            }).flatten()
+        };
+        self.turn.follow.release();
+        self.toggle_turn(key.to_owned(), cx);
+        if let Some(anchor) = anchor {
+            self.turn.list.scroll_to(anchor);
+        }
     }
 
     pub(super) fn reveal_program(&mut self, key: &str, total: usize, cx: &mut Context<Self>) {

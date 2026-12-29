@@ -1202,7 +1202,7 @@ mod tests {
             key: "work:step:0:group".into(), top: 0.0, kinds: Vec::new(), live: None, expanded: true,
             members: (0..count).map(|ix| super::super::steps::Member {
                 key: format!("work:step:{ix}"), step: super::super::activity::Step::new(super::super::activity::StepKind::Read),
-                expanded: false, depth: 0, seat: super::super::steps::Seat::Row,
+                expanded: false, depth: 0, seat: super::super::steps::Seat::Row, guides: Vec::new(),
             }).collect(),
         }
     }

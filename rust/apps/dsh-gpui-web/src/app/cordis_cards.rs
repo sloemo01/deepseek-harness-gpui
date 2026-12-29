@@ -468,8 +468,9 @@ fn define(
             )
         });
     let group = SharedString::from(format!("{key}:call"));
-    let mut column = div().group(group.clone()).flex().flex_col().child(header);
-    if !open {
+    let column = div().group(group.clone()).relative().flex().flex_col().child(header);
+    let disclosure = super::stream::of(hero, cx).unwrap_or_default().disclosure(key, open);
+    if disclosure == super::stream::Disclosure::Closed {
         return column.into_any_element();
     }
     let mut body = div().flex().flex_col().pl(px(22.0 + typ.delta()));
@@ -611,8 +612,8 @@ fn define(
         hero,
         cx,
     ));
-    column = column.child(body);
-    column.into_any_element()
+    let body = super::work_gutter::body(body, key, typ, false, open.then_some(hero), cx);
+    column.child(steps::disclosure_body(body, disclosure)).into_any_element()
 }
 
 /// `.output`: the result text in the small code-block face.

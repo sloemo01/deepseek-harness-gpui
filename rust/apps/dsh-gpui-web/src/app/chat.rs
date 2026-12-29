@@ -128,6 +128,7 @@ pub(super) enum ChatLine {
         expanded: bool,
     },
     Compact {
+        key: String,
         marker: CommandCompaction,
         fallback: Option<String>,
         expanded: bool,
@@ -302,6 +303,7 @@ impl ChatLine {
     pub(super) fn key(&self) -> Option<&str> {
         match self {
             Self::Command { key, .. }
+            | Self::Compact { key, .. }
             | Self::User { key, .. }
             | Self::Disclosure { key, .. }
             | Self::Retry { key, .. }
@@ -320,7 +322,7 @@ impl ChatLine {
             | Self::ActionCard { key, .. }
             | Self::Changes { key, .. } => Some(key),
             Self::Step { member, .. } => Some(&member.key),
-            Self::GoalCommandInput(_) | Self::Compact { .. } | Self::Plans { .. } => None,
+            Self::GoalCommandInput(_) | Self::Plans { .. } => None,
         }
     }
 
@@ -965,6 +967,7 @@ pub(super) fn derive_lines(
                     return;
                 }
                 if !grouped {
+                    super::steps::assign_guides(members);
                     lines.extend(
                         members
                             .drain(..)
@@ -994,6 +997,8 @@ pub(super) fn derive_lines(
                 let mut members = std::mem::take(members);
                 if !is_open {
                     members.clear();
+                } else {
+                    super::steps::assign_guides(&mut members);
                 }
                 lines.push(ChatLine::Summary {
                     key,
@@ -1030,6 +1035,7 @@ pub(super) fn derive_lines(
                                     step: Step::new(StepKind::Tools),
                                     expanded: false,
                                     depth,
+                                    guides: Vec::new(),
                                     seat: Seat::Omitted {
                                         program,
                                         hidden,
@@ -1053,6 +1059,7 @@ pub(super) fn derive_lines(
                                             expanded: expanded.contains(&own_key),
                                             key: own_key,
                                             depth: depth + 1,
+                                            guides: Vec::new(),
                                             step: step.clone(),
                                             seat: Seat::Own,
                                         }
@@ -1061,6 +1068,7 @@ pub(super) fn derive_lines(
                                         expanded: open,
                                         key,
                                         depth,
+                                        guides: Vec::new(),
                                         step,
                                         seat: match program {
                                             Some(sub_calls) => Seat::Program {
@@ -1259,6 +1267,12 @@ pub(super) fn derive_lines(
             });
         }
         let mut markers = group.compactions.into_iter().peekable();
+        let compaction = |marker: &CommandCompaction, fallback: Option<&str>| {
+            let key = format!("compact-{}", marker.seq);
+            ChatLine::Compact {
+                expanded: expanded.contains(&key), key, marker: marker.clone(), fallback: fallback.map(str::to_owned),
+            }
+        };
         for (row, node) in group.commands {
             if node.name.as_deref() == Some("permission") {
                 continue;
@@ -1268,11 +1282,7 @@ pub(super) fn derive_lines(
                     .is_some_and(|seq| seq >= 0 && marker.seq < seq as u64)
             }) {
                 if let Some((marker, fallback)) = markers.next() {
-                    lines.push(ChatLine::Compact {
-                        expanded: expanded.contains(&format!("compact-{}", marker.seq)),
-                        marker: marker.clone(),
-                        fallback: fallback.map(str::to_owned),
-                    });
+                    lines.push(compaction(marker, fallback));
                 }
             }
             if node.name.as_deref() == Some("goal") {
@@ -1291,11 +1301,7 @@ pub(super) fn derive_lines(
                 node,
             });
         }
-        lines.extend(markers.map(|(marker, fallback)| ChatLine::Compact {
-            expanded: expanded.contains(&format!("compact-{}", marker.seq)),
-            marker: marker.clone(),
-            fallback: fallback.map(str::to_owned),
-        }));
+        lines.extend(markers.map(|(marker, fallback)| compaction(marker, fallback)));
     }
     if !divider_done && activity.inherited_seq().is_some() {
         lines.push(ChatLine::Inherited {
@@ -1744,6 +1750,7 @@ pub(super) fn render_line(
                 tertiary
             };
             let details = text.filter(|text| text.contains('\n'));
+            let typ = super::steps::Type { body: font_size, session };
             let toggle = key.clone();
             let mut header = div()
                 .id(SharedString::from(key.clone()))
@@ -1755,19 +1762,15 @@ pub(super) fn render_line(
                 .text_size(px(font_size - 1.0))
                 .text_color(tertiary)
                 .child(
-                    live_mark(
-                        key,
-                        if *expanded {
-                            "chevron-up-outline"
-                        } else {
-                            "api-outline"
-                        },
-                        node.outcome.is_none(),
-                        14.0,
-                        tertiary.into(),
-                    ),
+                    div().flex().flex_none().items_center().justify_center()
+                        .size(px(16.0 + typ.delta())).mr(px(6.0))
+                        .child(live_mark(
+                            key,
+                            if *expanded { "chevron-up-outline" } else { "api-outline" },
+                            node.outcome.is_none(), 14.0, tertiary.into(),
+                        )),
                 )
-                .child(div().flex_none().ml(px(8.0)).child(title))
+                .child(div().flex_none().child(title))
                 .child(
                     div()
                         .flex_none()
@@ -1778,6 +1781,7 @@ pub(super) fn render_line(
                 )
                 .child(truncated(summary).text_color(color));
             if details.is_some() {
+                let hero = hero.clone();
                 header = header
                     .cursor_pointer()
                     .child(
@@ -1794,11 +1798,12 @@ pub(super) fn render_line(
                         let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle.clone(), cx));
                     });
             }
-            let body = div().flex().flex_col().child(header).when_some(
-                details.filter(|_| *expanded),
+            let disclosure = super::stream::of(&hero, cx).unwrap_or_default()
+                .disclosure(key, *expanded && details.is_some());
+            let body = div().relative().flex().flex_col().child(header).when_some(
+                details.filter(|_| disclosure != super::stream::Disclosure::Closed),
                 |root, details| {
-                    root.child(
-                        div()
+                    let details = div()
                             .my(px(4.0))
                             .ml(px(4.0))
                             .border(px(0.5))
@@ -1814,13 +1819,15 @@ pub(super) fn render_line(
                                 260.0,
                                 div().px(px(16.0)).py(px(12.0)).child(details.to_owned()),
                                 cx,
-                            )),
-                    )
+                            ));
+                    let body = super::work_gutter::body(details, key, typ, true, expanded.then_some(&hero), cx);
+                    root.child(super::steps::disclosure_body(body, disclosure))
                 },
             );
             (if first { 16.0 } else { 4.0 }, body.into_any_element())
         }
         ChatLine::Compact {
+            key,
             marker,
             fallback,
             expanded,
@@ -1840,7 +1847,6 @@ pub(super) fn render_line(
                     .map(|text| SharedString::from(text.clone()))
                     .unwrap_or_else(|| cx.t("chat", "message.compaction.landed")),
             };
-            let key = format!("compact-{}", marker.seq);
             let open = *expanded;
             let owner = hero.upgrade();
             let state = owner
@@ -1902,6 +1908,7 @@ pub(super) fn render_line(
             let seq = marker.seq;
             let summary_event_seq = marker.summary_event_seq;
             let toggle_key = key.clone();
+            let toggle_hero = hero.clone();
             control = control
                 .cursor_pointer()
                 .hover(move |style| style.bg(hover))
@@ -1935,14 +1942,15 @@ pub(super) fn render_line(
                     )
                 })
                 .on_click(move |_, window, cx| {
-                    let _ = hero.update(cx, |hero, cx| {
+                    let _ = toggle_hero.update(cx, |hero, cx| {
                         hero.toggle_turn(toggle_key.clone(), cx);
                         if !open && let Some(summary_seq) = summary_event_seq {
                             hero.load_compaction_summary(seq, summary_seq, false, window, cx);
                         }
                     });
                 });
-            let detail = open.then(|| {
+            let disclosure = super::stream::of(&hero, cx).unwrap_or_default().disclosure(key, open);
+            let detail = (disclosure != super::stream::Disclosure::Closed).then(|| {
                 let content = if state.is_some_and(|state| state.opening) {
                     div()
                         .text_color(p.alias_label_tertiary)
@@ -1960,7 +1968,7 @@ pub(super) fn render_line(
                         )
                         .into_any_element()
                 };
-                div()
+                let body = div()
                     .pl(px(22.0 + typ.delta()))
                     .py(px(4.0))
                     .min_w_0()
@@ -1968,10 +1976,12 @@ pub(super) fn render_line(
                     .text_size(px(typ.secondary()))
                     .line_height(px(typ.secondary() + 7.0))
                     .text_color(p.alias_label_tertiary)
-                    .child(content)
-                    .into_any_element()
+                    .child(content);
+                let body = super::work_gutter::body(body, key, typ, false, open.then_some(&hero), cx);
+                super::steps::disclosure_body(body, disclosure)
             });
             let body = div()
+                .relative()
                 .flex()
                 .flex_col()
                 .py(px(2.0))
@@ -5077,7 +5087,9 @@ fn a_finished_turn_draws_a_picture_once() {
     let mut step = Step::new(StepKind::of_tool("codex_image_generate"));
     let message = serde_json::json!({ "content": [{ "type": "image", "attachment": { "attachmentId": "elephant" } }] });
     step.generated = super::activity::generated_images("codex_image_generate", &message, &message, false);
-    let member = || Member { key: "k".into(), step: step.clone(), expanded: false, depth: 0, seat: Seat::Row };
+    let member = || Member {
+        key: "k".into(), step: step.clone(), expanded: false, depth: 0, seat: Seat::Row, guides: Vec::new(),
+    };
     let mut lines = vec![
         ChatLine::Step { top: 0.0, member: member() },
         ChatLine::Summary {

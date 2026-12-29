@@ -156,6 +156,7 @@ mod swipe;
 mod steps;
 mod stream;
 mod sticky;
+mod work_gutter;
 mod switching;
 mod session_island;
 mod subagents;

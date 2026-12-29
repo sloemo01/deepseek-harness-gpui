@@ -31,6 +31,7 @@ use super::live_mark::{Moves, live_mark};
 use super::stream::{Disclosure, Heading, HeadingText, Previewed};
 use super::think_mark::{self, think_mark};
 use super::tool_call::{Link, View};
+use super::work_gutter;
 
 /// `.body`: `min(400px, 50vh)`.
 const BODY_MAX: f32 = 400.0;
@@ -40,7 +41,8 @@ const PICTURE_ROOM: f32 = 280.0;
 /// Part of the remaining distance covered per frame while following.
 const GLIDE: f32 = 0.22;
 const FADE: f32 = 24.0;
-const ROW_GAP: f32 = 4.0;
+pub(super) const ROW_GAP: f32 = 4.0;
+pub(super) const GROUP_BODY_GAP: f32 = 8.0;
 const FADE_MS: f64 = 100.0;
 
 /// One process row and its disclosure state.
@@ -52,6 +54,31 @@ pub(super) struct Member {
     /// Nesting under dispatching tool calls.
     pub(super) depth: usize,
     pub(super) seat: Seat,
+    /// Program gutters that pass beside this member.
+    pub(super) guides: Vec<Guide>,
+}
+
+#[derive(Clone, PartialEq)]
+pub(super) struct Guide {
+    key: SharedString,
+    depth: usize,
+    collapsible: bool,
+}
+
+/// Attach each displayed program to the following rows in its branch.
+pub(super) fn assign_guides(members: &mut [Member]) {
+    let mut guides: Vec<Guide> = Vec::new();
+    for member in members {
+        while guides.last().is_some_and(|guide| guide.depth >= member.depth) {
+            guides.pop();
+        }
+        member.guides.clone_from(&guides);
+        if let Seat::Program { collapsible, .. } = member.seat
+            && member.expanded
+        {
+            guides.push(Guide { key: member.key.clone().into(), depth: member.depth, collapsible });
+        }
+    }
 }
 
 /// What a member draws for its step.
@@ -102,6 +129,7 @@ struct Scroller {
     following: bool,
     /// Position and floor of the last frame; any other position is the reader's.
     seen: Option<(Pixels, Pixels)>,
+    pinned: bool,
 }
 
 impl Scroller {
@@ -112,6 +140,10 @@ impl Scroller {
         let offset = self.handle.offset();
         let top = -offset.y;
         let left = floor - top;
+        if std::mem::take(&mut self.pinned) {
+            self.seen = Some((top, floor));
+            return false;
+        }
         match self.seen {
             Some((seen, _)) if (seen - top).abs() <= px(0.5) => {}
             // The reader aims at the floor on screen, which may have grown since.
@@ -144,6 +176,26 @@ thread_local! {
 pub(super) fn reset() {
     SCROLLERS.with_borrow_mut(HashMap::clear);
     super::live_mark::reset();
+    work_gutter::reset();
+}
+
+/// Keep a group's inner reader at the title when its body is closed below it.
+pub(super) fn pin_member_header(key: &str, ix: usize, inset: Pixels, head_height: Pixels) -> bool {
+    SCROLLERS.with_borrow_mut(|all| {
+        let Some(scroller) = all.get_mut(key) else { return false };
+        let handle = &scroller.handle;
+        let Some(bounds) = handle.bounds_for_item(ix) else { return false };
+        let offset = handle.offset();
+        let top = handle.bounds().top();
+        let head = bounds.top() + inset;
+        if head + offset.y + head_height > top {
+            return false;
+        }
+        handle.set_offset(point(offset.x, top - head));
+        scroller.pinned = true;
+        scroller.following = false;
+        true
+    })
 }
 
 /// Place a group the reader just opened: a running one at its newest row.
@@ -663,7 +715,6 @@ pub(super) fn retry(
                         .flex_col()
                         .gap(px(2.0))
                         .mt(px(2.0))
-                        .pl(px(22.0 + typ.delta()))
                         .text_size(px(typ.secondary()))
                         .line_height(px(typ.secondary() + 5.0))
                         .text_color(p.alias_label_tertiary)
@@ -680,6 +731,7 @@ pub(super) fn retry(
                     hero,
                     cx,
                 ));
+            let body = work_gutter::body(body, key, typ, true, open.then_some(hero), cx);
             column.child(disclosure_body(body, disclosure))
         })
         .into_any_element()
@@ -690,9 +742,12 @@ pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App)
     let call = member.step.call.as_ref().filter(|call| {
         matches!(member.seat, Seat::Row | Seat::Own) && super::plugin_bridge::takes_tool_call(typ.session, call.name())
     });
-    let Some(call) = call else { return stock_row(member, typ, hero, cx) };
-    let row = stock_row(&Member { depth: 0, ..member.clone() }, typ, hero, cx);
-    nest(super::plugin_bridge::tool_call(&call.for_plugin(&member.key), row), member.depth, cx)
+    let row = stock_row(member, typ, hero, cx);
+    let row = match call {
+        Some(call) => super::plugin_bridge::tool_call(&call.for_plugin(&member.key), row),
+        None => row,
+    };
+    nest(row, member, typ, hero, cx)
 }
 
 /// `DisclosureRow` with a Think or tool body below it when open.
@@ -702,8 +757,8 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
         key,
         step,
         expanded,
-        depth,
         seat,
+        ..
     } = member;
     match seat {
         Seat::Program {
@@ -721,14 +776,14 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
                     hero,
                     cx,
                 );
-                return nest(row, *depth, cx);
+                return row;
             }
         }
         Seat::Omitted {
             program,
             hidden,
             total,
-        } => return nest(omission_row(key, program, *hidden, *total, typ, hero, cx), *depth, cx),
+        } => return omission_row(key, program, *hidden, *total, typ, hero, cx),
         Seat::Row | Seat::Own => {}
     }
     if let Some(card) = step
@@ -736,14 +791,14 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
         .as_ref()
         .and_then(|call| super::cordis_cards::card(key, call, *expanded, typ, hero, cx))
     {
-        return nest(card, *depth, cx);
+        return card;
     }
     if let Some(row) = step
         .call
         .as_ref()
         .and_then(|call| super::codex::image_row::row(key, call, *expanded, typ, hero, cx))
     {
-        return nest(row, *depth, cx);
+        return row;
     }
     let view = step.call.as_ref().map(|call| call.view(cx));
     let context = step.context.as_ref().map(|context| context.head(cx));
@@ -885,7 +940,7 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
             row.children(tool_trailing(view, open || hot, cx))
         });
     let group = SharedString::from(format!("{key}:call"));
-    let disclosure = rows.unwrap_or_default().disclosure(key, open);
+    let disclosure = rows.as_ref().map_or(Disclosure::Closed, |rows| rows.disclosure(key, open));
     let body = if disclosure == Disclosure::Closed {
         None
     } else if let Some(view) = &view {
@@ -895,7 +950,7 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
         Some(context.body(key, 22.0 + typ.delta(), cx))
     } else {
         step.detail.as_ref().map(|detail| {
-            let pace = super::stream::of(hero, cx).and_then(|rows| rows.document(key, "detail", detail, running));
+            let pace = rows.as_ref().and_then(|rows| rows.document(key, "detail", detail, running));
             // The experimental CoT client replaces the reasoning body with the
             // translation toolbar and the translated or original Markdown.
             let body = if thinking {
@@ -915,6 +970,14 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
                 .into_any_element()
         })
     };
+    let own_frame = view.as_ref().is_some_and(|view| {
+        matches!(view.body, Some(super::tool_call::Body::Ask(_) | super::tool_call::Body::Diff { .. }))
+    });
+    let body = body.map(|body| if own_frame {
+        body
+    } else {
+        work_gutter::body(body, key, typ, view.is_some(), open.then_some(hero), cx)
+    });
     let row = div().group(group).relative().flex().flex_col();
     let row = match body {
         // Think text is uncapped; its header stays reachable.
@@ -924,7 +987,7 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
         )),
         body => row.child(header).children(body.map(|body| disclosure_body(body, disclosure))),
     };
-    nest(row.into_any_element(), *depth, cx)
+    row.into_any_element()
 }
 
 /// `ProgramCallRow`: what a program's sub-calls do, their count, its
@@ -1083,9 +1146,18 @@ pub(super) fn on_arrival(key: &str, hero: &WeakEntity<Hero>, cx: &App) -> Moves 
 }
 
 /// A row under `depth` dispatching calls, behind their guide line.
-fn nest(row: AnyElement, depth: usize, cx: &App) -> AnyElement {
+fn nest(row: AnyElement, member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> AnyElement {
+    let depth = member.depth;
     if depth == 0 {
         return row;
+    }
+    if !member.guides.is_empty() {
+        let inset = work_gutter::width(typ);
+        return div().relative().pl(inset * depth as f32).pt(px(ROW_GAP)).child(row)
+            .children(member.guides.iter().map(|guide| work_gutter::segment(
+                &guide.key, &member.key, inset * guide.depth as f32, typ, guide.collapsible.then_some(hero), cx,
+            )))
+            .into_any_element();
     }
     // Nested rows carry their gap inside the guide border, so the line stays
     // continuous from row to row.
@@ -1198,7 +1270,6 @@ pub(super) fn group(
         .items_center()
         .max_w_full()
         .when(preview.is_some(), |row| row.w_full())
-        .when(group.expanded, |row| row.pb(px(8.0)))
         .text_size(px(typ.body))
         .line_height(px(typ.body + 10.0))
         .text_color(color)
@@ -1250,7 +1321,7 @@ pub(super) fn group(
         Disclosure::Open => Some(scroll_box(group, typ, viewport_height, column, hero, cx)),
         Disclosure::Closing => closing.as_deref().map(|members| {
             let group = Group { members, ..*group };
-            let body = div().pt(px(8.0)).child(scroll_box(&group, typ, viewport_height, column, hero, cx));
+            let body = scroll_box(&group, typ, viewport_height, column, hero, cx);
             disclosure_body(body, disclosure)
         }),
         Disclosure::Closed => None,
@@ -1355,9 +1426,155 @@ mod heading_tests {
             key: key.to_owned(), top: 0.0, kinds: vec![StepKind::Read], live: None, expanded: true,
             members: (0..count).map(|ix| Member {
                 key: format!("{key}:{ix}"), step: Step::new(StepKind::Read),
-                expanded: false, depth: 0, seat: Seat::Row,
+                expanded: false, depth: 0, seat: Seat::Row, guides: Vec::new(),
             }).collect(),
         }
+    }
+
+    #[gpui::test]
+    fn an_open_group_reserves_the_full_gutter_before_its_members(cx: &mut TestAppContext) {
+        init(cx);
+        let key = "gutter-test:group";
+        let (_, cx) = cx.add_window_view(|window, cx| Work {
+            hero: cx.new(|cx| Hero::new(window, cx)), line: open_line(key, 1),
+        });
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear();
+        });
+        let heading = cx.debug_bounds("work-group-heading").unwrap();
+        let index = SCROLLERS.with_borrow(|all| all[key].handle.bounds_for_item(0).unwrap());
+        assert_eq!(index.left() - heading.left(), px(22.0));
+        SCROLLERS.with_borrow_mut(|all| all.remove(key));
+    }
+
+    #[gpui::test]
+    fn a_gutter_inside_a_group_pins_a_thinking_header_after_scrolling_five_thousand_pixels(cx: &mut TestAppContext) {
+        init(cx);
+        let key = "pin-thinking:group";
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut line = open_line(key, 20);
+            let ChatLine::Summary { members, .. } = &mut line else { unreachable!() };
+            members[1].step = Step::new(StepKind::Thinking);
+            members[1].step.detail = Some("Fixture reasoning line.\n\n".repeat(320).into());
+            members[1].expanded = true;
+            let member = members[1].key.clone();
+            Work {
+                hero: cx.new(|cx| {
+                    let mut hero = Hero::new(window, cx);
+                    hero.turn.expanded.extend([key.to_owned(), member]);
+                    *hero.turn.lines.borrow_mut() = vec![line.clone()];
+                    hero
+                }),
+                line,
+            }
+        });
+        let draw = |cx: &mut gpui::VisualTestContext| cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear();
+        });
+        draw(cx);
+        let handle = SCROLLERS.with_borrow(|all| all[key].handle.clone());
+        assert!(handle.max_offset().height > px(5_000.0));
+        handle.set_offset(point(px(0.0), px(-5_000.0)));
+        draw(cx);
+        let box_bounds = handle.bounds();
+        cx.simulate_click(point(box_bounds.left() + px(19.0), box_bounds.top() + px(80.0)), gpui::Modifiers::default());
+        view.update(cx, |view, cx| {
+            let ChatLine::Summary { members, .. } = &mut view.line else { unreachable!() };
+            let hero = view.hero.read(cx);
+            assert!(!hero.turn.expanded.contains(&members[1].key), "the thinking gutter closes its row");
+            assert!(hero.turn.expanded.contains(key), "the group stays open");
+            members[1].expanded = false;
+            cx.notify();
+        });
+        draw(cx);
+        let head = handle.bounds_for_item(1).unwrap().top() + px(ROW_GAP) + handle.offset().y;
+        assert!((head - handle.bounds().top()).abs() <= px(1.0));
+
+        cx.simulate_click(point(box_bounds.left() - px(4.0), box_bounds.top() + px(80.0)), gpui::Modifiers::default());
+        view.read_with(cx, |view, cx| assert!(!view.hero.read(cx).turn.expanded.contains(key)));
+        SCROLLERS.with_borrow_mut(|all| all.remove(key));
+    }
+
+    #[gpui::test]
+    fn tool_and_inner_program_gutters_close_only_their_own_rows(cx: &mut TestAppContext) {
+        use super::super::tool_call::{Settled, ToolCall};
+
+        init(cx);
+        let key = "tool-and-program:group";
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut line = open_line(key, 3);
+            let ChatLine::Summary { members, .. } = &mut line else { unreachable!() };
+            for (ix, member) in members.iter_mut().enumerate() {
+                member.depth = ix;
+                member.expanded = true;
+                if ix < 2 {
+                    member.seat = Seat::Program { sub_calls: vec!["tool".into()], collapsible: true };
+                    member.step.call = Some(ToolCall::started(&member.key, "run_code", "{}", None, None));
+                } else {
+                    let output = serde_json::json!([{"type": "text", "text": "Fixture output"}]);
+                    member.step.call = Some(ToolCall::started(&member.key, "fixture_tool", "{}", None, None).settled(
+                        Settled { content: Some(&output), is_error: false, error: None, meta: None,
+                            seq: 0, time: 0, previous_todos: None },
+                    ));
+                }
+            }
+            assign_guides(members);
+            let expanded: Vec<_> = members.iter().map(|member| member.key.clone()).chain([key.to_owned()]).collect();
+            Work {
+                hero: cx.new(|cx| {
+                    let mut hero = Hero::new(window, cx);
+                    hero.turn.expanded.extend(expanded);
+                    *hero.turn.lines.borrow_mut() = vec![line.clone()];
+                    hero
+                }),
+                line,
+            }
+        });
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear();
+        });
+        let handle = SCROLLERS.with_borrow(|all| all[key].handle.clone());
+        let (x, y) = (handle.bounds().left(), handle.bounds_for_item(2).unwrap().top());
+        let click = |cx: &mut gpui::VisualTestContext, left, top| cx.simulate_click(
+            point(x + px(left), y + px(top)), gpui::Modifiers::default(),
+        );
+        let open = |cx: &mut gpui::VisualTestContext, ix| view.read_with(cx, |view, cx| {
+            view.hero.read(cx).turn.expanded.contains(&format!("{key}:{ix}"))
+        });
+        click(cx, 60.0, 35.0);
+        assert!(!open(cx, 2) && open(cx, 1) && open(cx, 0));
+        click(cx, 40.0, 12.0);
+        assert!(!open(cx, 1) && open(cx, 0));
+        SCROLLERS.with_borrow_mut(|all| all.remove(key));
+    }
+
+    #[gpui::test]
+    fn a_thousand_closed_rows_draw_no_gutter_and_need_no_frames(cx: &mut TestAppContext) {
+        struct Closed(Entity<Hero>);
+        impl Render for Closed {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let ChatLine::Summary { members, .. } = open_line("closed", 1_000) else { unreachable!() };
+                let rows = self.0.read(cx).turn.moving_rows.clone();
+                rows.begin_frame();
+                let hero = self.0.downgrade();
+                let typ = Type { body: 14.0, session: None };
+                div().flex().flex_col().children(members.iter().map(|member| {
+                    rows.seat(&member.key, row(member, typ, &hero, cx), 500.0)
+                }))
+            }
+        }
+        init(cx);
+        let (_, cx) = cx.add_window_view(|window, cx| Closed(cx.new(|cx| Hero::new(window, cx))));
+        let marks = cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear();
+            window.fresh_marks()
+        });
+        assert_eq!(marks, 0);
+        assert!(cx.debug_bounds("work-collapse-gutter").is_none());
     }
 
     #[gpui::test]
@@ -1544,10 +1761,10 @@ fn scroll_box(
             theme.scrollbar_thumb(Elevation::L1, true),
         )
         .right_0();
-    div()
+    let scroller = div()
         .relative()
         .child(body)
         .child(fades)
-        .child(bar)
-        .into_any_element()
+        .child(bar);
+    work_gutter::body(div().pt(px(GROUP_BODY_GAP)).child(scroller), group.key, typ, true, open.then_some(hero), cx)
 }
