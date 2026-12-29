@@ -692,8 +692,8 @@ impl Hero {
         }
         self.ensure_composer_session(window, cx);
 
-        let mut uploads = Vec::new();
-        let mut mentions = Vec::new();
+        #[cfg(not(target_arch = "wasm32"))]
+        let mut local = Vec::new();
         for path in paths {
             // A picture dragged out of a web page comes as its address.
             if let Some(address) = path.to_str().filter(|path| {
@@ -702,62 +702,69 @@ impl Hero {
                 self.add_from_page(address.to_owned(), window, cx);
                 continue;
             }
-            let Ok(metadata) = std::fs::metadata(&path) else {
-                continue;
-            };
-            let directory = metadata.is_dir();
-            if !directory && !metadata.is_file() {
-                continue;
-            }
             #[cfg(not(target_arch = "wasm32"))]
-            if !directory {
-                let Some(file) = crate::platform::File::from_path(path.clone()) else {
-                    continue;
-                };
-                if is_image(&file.type_()) || picture_kinds::foreign(&file.type_()) {
-                    uploads.push(file);
-                    continue;
-                }
-            }
-            #[cfg(target_arch = "wasm32")]
-            if !directory {
-                continue;
-            }
-            let mut text = path.to_string_lossy().into_owned();
-            if directory && !text.ends_with('/') {
-                text.push('/');
-            }
-            if text
-                .chars()
-                .any(|ch| matches!(ch, '\u{0}'..='\u{1f}' | '\u{7f}'..='\u{9f}' | '"'))
-            {
-                self.show_composer_toast(cx.t(NS, "attachment.pathUnsupported").into(), window, cx);
-                return;
-            }
-            let mention = if text.chars().any(char::is_whitespace) {
-                format!("@\"{text}\"")
-            } else {
-                format!("@{text}")
-            };
-            mentions.push(mention);
+            local.push(path);
         }
 
-        if !mentions.is_empty() {
-            let mut draft = self.turn.draft.clone();
-            for mention in mentions {
-                if !draft.is_empty() && !draft.ends_with(char::is_whitespace) {
-                    draft.push(' ');
-                }
-                draft.push_str(&mention);
-                draft.push(' ');
-            }
-            self.turn.draft = draft;
-            self.turn.draft_revision += 1;
-            self.track_trigger(window, cx);
+        #[cfg(not(target_arch = "wasm32"))]
+        if !local.is_empty() {
+            let draft = self.draft_address();
+            draft.reading.set(draft.reading.get() + 1);
+            let scan = cx.background_executor().spawn(async move { classify_drop(local) });
+            cx.spawn_in(window, async move |hero, cx| {
+                let result = match scan.await {
+                    Ok((mentions, files)) if files.iter().any(|file| picture_kinds::foreign(&file.type_())) => {
+                        Ok((mentions, picture_kinds::for_model(files, cx).await))
+                    }
+                    result => result,
+                };
+                let _ = hero.update_in(cx, |hero, window, cx| {
+                    draft.reading.set(draft.reading.get() - 1);
+                    match result {
+                        Ok((mentions, files)) => hero.deliver_native_drop(&draft, mentions, files, window, cx),
+                        Err(()) if hero.owns_draft(&draft) => {
+                            hero.show_composer_toast(cx.t(NS, "attachment.pathUnsupported").into(), window, cx);
+                        }
+                        Err(()) => {}
+                    }
+                    hero.sync_composer(window, cx);
+                    cx.notify();
+                });
+            }).detach();
         }
-        self.add_files(uploads, window, cx);
         self.sync_composer(window, cx);
-        cx.notify();
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn deliver_native_drop(
+        &mut self,
+        draft: &DraftAddress,
+        mentions: Vec<String>,
+        files: Vec<crate::platform::File>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !mentions.is_empty() {
+            if self.owns_draft(draft) {
+                let before = self.turn.draft.clone();
+                append_mentions(&mut self.turn.draft, mentions);
+                super::quotes::reanchor(&mut self.turn.quotes, &before, &self.turn.draft);
+                self.turn.draft_revision += 1;
+                self.track_trigger(window, cx);
+            } else {
+                let text = {
+                    let (text, _, quotes) = self.drafts.entry(draft.session.clone()).or_default();
+                    let before = text.clone();
+                    append_mentions(text, mentions);
+                    super::quotes::reanchor(quotes, &before, text);
+                    text.clone()
+                };
+                self.persist_draft((!draft.session.is_empty()).then_some(draft.session.as_str()), &text);
+            }
+        }
+        if !files.is_empty() {
+            self.deliver_files(draft, files, window, cx);
+        }
     }
 
     /// Read the picture a web page shows at `address`, and add it to the draft.
@@ -840,6 +847,11 @@ impl Hero {
         }
     }
 
+    fn owns_draft(&self, draft: &DraftAddress) -> bool {
+        Rc::ptr_eq(&draft.reading, &self.turn.reading)
+            || self.draft_session().unwrap_or_default() == draft.session
+    }
+
     /// Add files that had to be read first to the draft they were meant for.
     /// It waits in `drafts` while another conversation is open.
     fn deliver_files(
@@ -849,9 +861,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if Rc::ptr_eq(&draft.reading, &self.turn.reading)
-            || self.draft_session().unwrap_or_default() == draft.session
-        {
+        if self.owns_draft(draft) {
             self.take_files(files, window, cx);
         } else {
             let (_, waiting, _) = self.drafts.entry(draft.session.clone()).or_default();
@@ -1032,6 +1042,48 @@ fn illustration(svg: &'static [u8]) -> Arc<Image> {
     Arc::new(Image::from_bytes(ImageFormat::Svg, svg.to_vec()))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+type ClassifiedDrop = (Vec<String>, Vec<crate::platform::File>);
+
+#[cfg(not(target_arch = "wasm32"))]
+fn classify_drop(paths: Vec<PathBuf>) -> Result<ClassifiedDrop, ()> {
+    let mut uploads = Vec::new();
+    let mut mentions = Vec::new();
+    for (path, file) in paths.into_iter().filter_map(crate::platform::inspect_drop) {
+        let directory = file.is_none();
+        if let Some(file) = file
+            && (is_image(&file.type_()) || picture_kinds::foreign(&file.type_()))
+        {
+            uploads.push(file);
+            continue;
+        }
+        let mut text = path.to_string_lossy().into_owned();
+        if directory && !text.ends_with('/') {
+            text.push('/');
+        }
+        if text.chars().any(|ch| matches!(ch, '\u{0}'..='\u{1f}' | '\u{7f}'..='\u{9f}' | '"')) {
+            return Err(());
+        }
+        mentions.push(if text.chars().any(char::is_whitespace) {
+            format!("@\"{text}\"")
+        } else {
+            format!("@{text}")
+        });
+    }
+    Ok((mentions, uploads))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn append_mentions(draft: &mut String, mentions: Vec<String>) {
+    for mention in mentions {
+        if !draft.is_empty() && !draft.ends_with(char::is_whitespace) {
+            draft.push(' ');
+        }
+        draft.push_str(&mention);
+        draft.push(' ');
+    }
+}
+
 /// The draft a file was dropped or pasted into.
 struct DraftAddress {
     /// The open conversation's count of files being read. It stays the same when
@@ -1046,6 +1098,38 @@ mod tests {
     use super::*;
     use gpui::TestAppContext;
     use serde_json::json;
+
+    #[gpui::test]
+    fn a_native_drop_is_read_later_and_updates_its_own_draft(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let fixture = tempfile::tempdir().unwrap();
+        let path = fixture.path().join("a note.txt");
+        std::fs::write(&path, "a local test note").unwrap();
+        let (chat, cx) = cx.add_window_view(Hero::new);
+        chat.update_in(cx, |chat, window, cx| {
+            chat.turn.session = Some("first".into());
+            chat.receive_session(json!({"type": "snapshot", "cursor": 1, "hasMore": false,
+                "records": [{"type": "event", "event": {"type": "turn/start", "seq": 1,
+                    "time": 1, "data": {"turn": 1}, "surfaceOp": "append"}}], "projections": {}}), window, cx);
+            assert_eq!(chat.draft_session(), Some("first"));
+            chat.turn.draft = "check".into();
+            chat.file_events.mounted.set(true);
+            chat.drop_external_paths(vec![path.clone()], window, cx);
+            assert_eq!(chat.turn.draft, "check", "the drop handler should return before classifying the file");
+            assert_eq!(chat.turn.reading.get(), 1, "the pending drop holds the draft");
+            chat.open_session(None, window, cx);
+            assert!(chat.turn.session.is_none());
+        });
+        cx.run_until_parked();
+        chat.update_in(cx, |chat, _, _| {
+            assert!(chat.turn.draft.is_empty(), "the new chat did not receive the old drop");
+            assert_eq!(chat.drafts["first"].0, format!("check @\"{}\" ", path.display()));
+        });
+    }
 
     #[gpui::test]
     fn a_file_reaches_the_draft_it_was_dropped_into(cx: &mut TestAppContext) {

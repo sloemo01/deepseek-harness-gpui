@@ -71,6 +71,16 @@ impl File {
     }
 }
 
+/// Inspect a local drop on a background thread. A directory has no file contents to read.
+pub(crate) fn inspect_drop(path: PathBuf) -> Option<(PathBuf, Option<File>)> {
+    let metadata = std::fs::metadata(&path).ok()?;
+    if metadata.is_dir() {
+        return Some((path, None));
+    }
+    let file = File::from_path(path.clone())?;
+    Some((path, Some(file)))
+}
+
 /// Bytes with a media type. Mirrors the `web_sys::Blob` accessors the UI reads.
 #[derive(Clone, Debug)]
 pub(crate) struct Blob {
