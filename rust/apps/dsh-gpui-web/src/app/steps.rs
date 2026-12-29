@@ -28,7 +28,7 @@ use super::activity::{self, LiveTitle, Notice, Step, StepKind};
 use super::chat::{notice_summary, shimmer_text};
 use super::object_menu::Object;
 use super::live_mark::{Moves, live_mark};
-use super::stream::{Heading, HeadingText, Previewed};
+use super::stream::{Disclosure, Heading, HeadingText, Previewed};
 use super::think_mark::{self, think_mark};
 use super::tool_call::{Link, View};
 
@@ -525,6 +525,18 @@ fn separator(cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+/// A retiring body does not reserve space or keep its old hit targets.
+pub(super) fn disclosure_body(body: impl IntoElement, mode: Disclosure) -> AnyElement {
+    if mode == Disclosure::Closing {
+        div().absolute().top(gpui::relative(1.0)).left_0().right_0()
+            .child(gpui::unselectable(body))
+            .child(div().absolute().inset_0().occlude())
+            .into_any_element()
+    } else {
+        body.into_any_element()
+    }
+}
+
 /// `ModelRetryItem`: the attempt, its countdown, and why the last one failed.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn retry(
@@ -601,8 +613,10 @@ pub(super) fn retry(
     let size = if grouped { typ.body } else { typ.secondary() };
     let group = SharedString::from(format!("{key}:retry-scope"));
     let toggle = (key.to_owned(), hero.clone());
+    let disclosure = super::stream::of(hero, cx).unwrap_or_default().disclosure(key, open);
     div()
         .group(group.clone())
+        .relative()
         .flex()
         .flex_col()
         .child(
@@ -640,9 +654,9 @@ pub(super) fn retry(
                     )
                 }),
         )
-        .when(open, |column| {
+        .when(disclosure != Disclosure::Closed, |column| {
             let label = cx.t("chat", "message.retry.inspect");
-            column
+            let body = div().flex().flex_col()
                 .child(
                     div()
                         .flex()
@@ -665,7 +679,8 @@ pub(super) fn retry(
                     label,
                     hero,
                     cx,
-                ))
+                ));
+            column.child(disclosure_body(body, disclosure))
         })
         .into_any_element()
 }
@@ -870,7 +885,8 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
             row.children(tool_trailing(view, open || hot, cx))
         });
     let group = SharedString::from(format!("{key}:call"));
-    let body = if !open {
+    let disclosure = rows.unwrap_or_default().disclosure(key, open);
+    let body = if disclosure == Disclosure::Closed {
         None
     } else if let Some(view) = &view {
         let call_id = step.call.as_ref().map_or("", |call| call.call_id());
@@ -879,7 +895,7 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
         Some(context.body(key, 22.0 + typ.delta(), cx))
     } else {
         step.detail.as_ref().map(|detail| {
-            let pace = rows.as_ref().and_then(|rows| rows.document(key, "detail", detail, running));
+            let pace = super::stream::of(hero, cx).and_then(|rows| rows.document(key, "detail", detail, running));
             // The experimental CoT client replaces the reasoning body with the
             // translation toolbar and the translated or original Markdown.
             let body = if thinking {
@@ -899,14 +915,14 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
                 .into_any_element()
         })
     };
-    let row = div().group(group).flex().flex_col();
+    let row = div().group(group).relative().flex().flex_col();
     let row = match body {
         // Think text is uncapped; its header stays reachable.
-        Some(body) if thinking => row.child(super::sticky::sticky(
+        Some(body) if thinking && open => row.child(super::sticky::sticky(
             header.bg(p.alias_bg_base).block_mouse_except_scroll(),
             body,
         )),
-        body => row.child(header).children(body),
+        body => row.child(header).children(body.map(|body| disclosure_body(body, disclosure))),
     };
     nest(row.into_any_element(), *depth, cx)
 }
@@ -1032,6 +1048,7 @@ fn omission_row(
         p.alias_label_tertiary
     };
     let program = program.to_owned();
+    let owner = hero.clone();
     div()
         .id(SharedString::from(key.to_owned()))
         .flex()
@@ -1043,9 +1060,8 @@ fn omission_row(
         .rounded(px(dsh_ui_prelude::metrics::radius::SM))
         .cursor_pointer()
         .on_hover(track_hover(key))
-        .on_click(move |_, window, _| {
-            super::program_call::reveal(&program, total);
-            window.refresh();
+        .on_click(move |_, _, cx| {
+            let _ = owner.update(cx, |hero, cx| hero.reveal_program(&program, total, cx));
         })
         .child(leading_live(
             key,
@@ -1113,6 +1129,7 @@ pub(super) fn group(
     group: &Group<'_>,
     typ: Type,
     viewport_height: Pixels,
+    column: f32,
     hero: &WeakEntity<Hero>,
     cx: &App,
 ) -> AnyElement {
@@ -1148,6 +1165,7 @@ pub(super) fn group(
     let rows = super::stream::of(hero, cx).unwrap_or_default();
     let Heading { id, text: HeadingText { label, glyph, detail }, due, swap } =
         rows.heading(group.key, next, running);
+    let disclosure = rows.disclosure(group.key, group.expanded);
     let preview = running.then(|| rows.preview(group.key, detail, true))
         .filter(|p| !p.text.is_empty() || !p.before.is_empty());
     let hot = hot(&id);
@@ -1188,7 +1206,7 @@ pub(super) fn group(
         .on_click({
             let (key, hero, open) = (group.key.to_owned(), hero.clone(), group.expanded);
             move |_, _, cx| {
-                if !open {
+                if !open && disclosure != Disclosure::Closing {
                     opened(&key, running);
                 }
                 let key = key.clone();
@@ -1227,13 +1245,22 @@ pub(super) fn group(
         });
     #[cfg(test)]
     let header = header.debug_selector(|| "work-group-heading".into());
+    let closing = rows.closing_members(group.key);
+    let body = match disclosure {
+        Disclosure::Open => Some(scroll_box(group, typ, viewport_height, column, hero, cx)),
+        Disclosure::Closing => closing.as_deref().map(|members| {
+            let group = Group { members, ..*group };
+            let body = div().pt(px(8.0)).child(scroll_box(&group, typ, viewport_height, column, hero, cx));
+            disclosure_body(body, disclosure)
+        }),
+        Disclosure::Closed => None,
+    };
     div()
+        .relative()
         .flex()
         .flex_col()
         .child(div().flex().child(header))
-        .when(group.expanded, |column| {
-            column.child(scroll_box(group, typ, viewport_height, hero, cx))
-        })
+        .children(body)
         .into_any_element()
 }
 
@@ -1243,6 +1270,10 @@ mod heading_tests {
     use super::super::{chat::ChatLine, stream::Change};
     use gpui::{AppContext, Context, Entity, Render, TestAppContext};
 
+    thread_local! {
+        pub(super) static DRAWN_BODY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
     struct Work {
         hero: Entity<Hero>,
         line: ChatLine,
@@ -1250,17 +1281,21 @@ mod heading_tests {
 
     impl Render for Work {
         fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            self.hero.read(cx).turn.moving_rows.begin_frame();
+            let rows = self.hero.read(cx).turn.moving_rows.clone();
+            rows.begin_frame();
             let ChatLine::Summary { key, kinds, live, expanded, members, .. } = &self.line else {
                 unreachable!();
             };
-            group(
+            let width = f32::from(window.viewport_size().width);
+            let body = group(
                 &Group { key, kinds, live: live.as_ref(), expanded: *expanded, members },
                 Type { body: 14.0, session: Some("test-work") },
-                window.viewport_size().height,
+                px(300.0),
+                width,
                 &self.hero.downgrade(),
                 cx,
-            )
+            );
+            rows.seat_following(key, body, width, *expanded && rows.children_moving(members))
         }
     }
 
@@ -1270,13 +1305,17 @@ mod heading_tests {
         }
     }
 
-    #[gpui::test]
-    fn saving_the_turn_morphs_the_group_heading_without_a_jump(cx: &mut TestAppContext) {
+    fn init(cx: &mut TestAppContext) {
         cx.update(|cx| {
             dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
             dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
             dsh_ui_prelude::components::InputModality::init(cx);
         });
+    }
+
+    #[gpui::test]
+    fn saving_the_turn_morphs_the_group_heading_without_a_jump(cx: &mut TestAppContext) {
+        init(cx);
         dsh_ui_prelude::surface::set_reduced_motion(|| false);
         let (view, cx) = cx.add_window_view(|window, cx| Work {
             hero: cx.new(|cx| Hero::new(window, cx)),
@@ -1310,6 +1349,100 @@ mod heading_tests {
         assert!(settled > before + px(16.0), "different titles: {before:?}, {settled:?}");
         assert!(first < settled - px(8.0), "the new width must not jump: {before:?}, {first:?}, {settled:?}");
     }
+
+    fn open_line(key: &str, count: usize) -> ChatLine {
+        ChatLine::Summary {
+            key: key.to_owned(), top: 0.0, kinds: vec![StepKind::Read], live: None, expanded: true,
+            members: (0..count).map(|ix| Member {
+                key: format!("{key}:{ix}"), step: Step::new(StepKind::Read),
+                expanded: false, depth: 0, seat: Seat::Row,
+            }).collect(),
+        }
+    }
+
+    #[gpui::test]
+    fn an_open_group_follows_ten_arriving_members_without_backtracking(cx: &mut TestAppContext) {
+        init(cx);
+        let key = "arrival-test:group";
+        opened(key, true);
+        let (view, cx) = cx.add_window_view(|window, cx| Work {
+            hero: cx.new(|cx| Hero::new(window, cx)), line: open_line(key, 1),
+        });
+        let draw = |cx: &mut gpui::VisualTestContext| cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear();
+            SCROLLERS.with_borrow(|all| {
+                let handle = &all[key].handle;
+                (-handle.offset().y, handle.max_offset().height)
+            })
+        });
+        let (mut top, _) = draw(cx);
+        view.update(cx, |view, cx| {
+            let next = open_line(key, 11);
+            view.hero.read(cx).turn.moving_rows.update(
+                std::slice::from_ref(&view.line), std::slice::from_ref(&next), Change::Arrived,
+            );
+            view.line = next;
+            cx.notify();
+        });
+        let until = gpui::Instant::now() + Duration::from_secs(5);
+        loop {
+            let (next, floor) = draw(cx);
+            assert!(next >= top, "the box scrolled back: {top:?} → {next:?}");
+            top = next;
+            if floor >= px(145.0) && floor - top <= px(1.0) {
+                break;
+            }
+            assert!(gpui::Instant::now() < until, "did not reach the newest row: {top:?} of {floor:?}");
+            std::thread::yield_now();
+        }
+        SCROLLERS.with_borrow_mut(|all| all.remove(key));
+    }
+
+    #[gpui::test]
+    fn an_open_group_draws_retiring_content_until_its_height_settles(cx: &mut TestAppContext) {
+        init(cx);
+        let key = "closing-test:group";
+        let (view, cx) = cx.add_window_view(|window, cx| Work {
+            hero: cx.new(|cx| Hero::new(window, cx)), line: open_line(key, 16),
+        });
+        let draw = |cx: &mut gpui::VisualTestContext| {
+            DRAWN_BODY.set(false);
+            cx.update(|window, cx| {
+                window.refresh();
+                window.draw(cx).clear();
+            });
+            DRAWN_BODY.get()
+        };
+        let toggle = |expanded: bool, cx: &mut gpui::VisualTestContext| {
+            view.update(cx, |view, cx| {
+                let mut next = open_line(key, 16);
+                if !expanded {
+                    let ChatLine::Summary { expanded, members, .. } = &mut next else { unreachable!() };
+                    *expanded = false;
+                    members.clear();
+                }
+                view.hero.read(cx).turn.moving_rows.update(
+                    std::slice::from_ref(&view.line), std::slice::from_ref(&next), Change::Toggled,
+                );
+                view.line = next;
+                cx.notify();
+            });
+        };
+        assert!(draw(cx));
+        toggle(false, cx);
+        assert!(draw(cx), "the body must remain during the collapse");
+        toggle(true, cx);
+        assert!(draw(cx), "reopening from a collapse still draws the body");
+        toggle(false, cx);
+        let until = gpui::Instant::now() + Duration::from_secs(5);
+        while draw(cx) {
+            assert!(gpui::Instant::now() < until, "retired content was not dropped");
+            std::thread::yield_now();
+        }
+        assert!(!draw(cx));
+        SCROLLERS.with_borrow_mut(|all| all.remove(key));
+    }
 }
 
 /// The height a group's rows may take before they scroll.
@@ -1325,6 +1458,7 @@ fn scroll_box(
     group: &Group<'_>,
     typ: Type,
     viewport_height: Pixels,
+    column: f32,
     hero: &WeakEntity<Hero>,
     cx: &App,
 ) -> AnyElement {
@@ -1340,17 +1474,11 @@ fn scroll_box(
             })
     });
     let cap = body_cap(viewport_height, pictured);
-    let content = div()
-        .flex()
-        .flex_col()
-        .children(group.members.iter().enumerate().map(|(ix, member)| {
-            div()
-                .flex_none()
-                .when(ix > 0 && member.depth == 0, |seat| seat.mt(px(ROW_GAP)))
-                .child(row(member, typ, hero, cx))
-        }));
+    let rows = super::stream::of(hero, cx).unwrap_or_default();
     let body = div()
         .id(SharedString::from(format!("{}:body", group.key)))
+        .flex()
+        .flex_col()
         .max_h(cap)
         // The gutter is reserved whether or not the bar shows.
         .pr(px(5.0))
@@ -1360,11 +1488,21 @@ fn scroll_box(
             let (key, handle) = (key.clone(), handle.clone());
             move |event, window, cx| super::wheel::scroll(&key, &handle, event, window, cx)
         })
-        .child(content);
+        .children(group.members.iter().enumerate().map(|(ix, member)| {
+            let content = div()
+                .when(ix > 0 && member.depth == 0, |seat| seat.pt(px(ROW_GAP)))
+                .child(row(member, typ, hero, cx))
+                .into_any_element();
+            let content = if group.expanded { rows.seat(&member.key, content, column) } else { content };
+            div().flex_none().child(content)
+        }));
     let background = Hsla::from(theme.palette.alias_bg_base);
+    let open = group.expanded;
     let fades = canvas(
         |_, _, _| {},
         move |bounds, _, window, _| {
+            #[cfg(test)]
+            heading_tests::DRAWN_BODY.set(true);
             let max = handle.max_offset().height;
             let top = -handle.offset().y;
             let clear = background.alpha(0.0);
@@ -1386,8 +1524,8 @@ fn scroll_box(
             if top < max - px(1.0) {
                 edge(bounds.bottom() - px(FADE), 0.0);
             }
-            let moving =
-                SCROLLERS.with_borrow_mut(|all| all.get_mut(&key).is_some_and(Scroller::follow));
+            let moving = open
+                && SCROLLERS.with_borrow_mut(|all| all.get_mut(&key).is_some_and(Scroller::follow));
             if moving {
                 window.request_frame_here();
             }

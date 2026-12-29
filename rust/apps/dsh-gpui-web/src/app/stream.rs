@@ -20,6 +20,7 @@ use gpui::{
 };
 
 use super::chat::ChatLine;
+use super::steps::Member;
 
 /// Seconds that shown text trails received text by, for a steady stream.
 const LAG: f32 = 0.14;
@@ -80,6 +81,8 @@ pub(super) enum Change {
     Arrived,
     /// The reader opened or closed something.
     Toggled,
+    /// The reader requested more of a program's sub-calls.
+    Revealed,
 }
 
 /// What of a text shows now.
@@ -325,6 +328,17 @@ struct Row {
     texts: Vec<(&'static str, Reveal)>,
     preview: Option<Preview>,
     heading: Option<Box<GroupHeading>>,
+    disclosure: Disclosure,
+}
+
+/// The body is laid out only when open. A closing body is painted at its old
+/// position until its seat reaches the height of the closed row.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Disclosure {
+    #[default]
+    Closed,
+    Open,
+    Closing,
 }
 
 #[derive(Clone)]
@@ -405,12 +419,14 @@ struct Height {
     reflows: Option<Instant>,
     /// [`State::frame`] in which it was drawn last.
     frame: u64,
+    visible: bool,
     at: Instant,
 }
 
 #[derive(Default)]
 struct State {
     rows: HashMap<String, Row>,
+    closing_groups: HashMap<String, Rc<[Member]>>,
     frame: u64,
     moving: bool,
     /// End of [`SETTLING`].
@@ -428,7 +444,7 @@ pub(super) fn of(hero: &WeakEntity<super::Hero>, cx: &App) -> Option<Rows> {
 
 /// A row's key, and those of the steps inside it.
 fn keys(line: &ChatLine) -> impl Iterator<Item = &str> {
-    let members: &[super::steps::Member] = match line {
+    let members: &[Member] = match line {
         ChatLine::Summary { members, .. } => members,
         _ => &[],
     };
@@ -438,12 +454,17 @@ fn keys(line: &ChatLine) -> impl Iterator<Item = &str> {
 impl Rows {
     /// Another transcript is shown.
     pub(super) fn clear(&self) {
-        self.0.borrow_mut().rows.clear();
+        let mut state = self.0.borrow_mut();
+        state.rows.clear();
+        state.closing_groups.clear();
     }
 
     /// A frame that builds every row in sight is about to be drawn.
     pub(super) fn begin_frame(&self) {
-        self.0.borrow_mut().frame += 1;
+        let mut state = self.0.borrow_mut();
+        state.frame += 1;
+        let State { frame, rows, closing_groups, .. } = &mut *state;
+        closing_groups.retain(|key, _| rows.get(key).is_some_and(|row| row.seen(*frame)));
     }
 
     /// When the row `key` came with the running turn; `None` for one that was
@@ -461,6 +482,21 @@ impl Rows {
     pub(super) fn update(&self, before: &[ChatLine], next: &[ChatLine], change: Change) {
         let mut state = self.0.borrow_mut();
         let state = &mut *state;
+        if change == Change::Toggled && !super::motion::reduced() {
+            let closed: HashSet<&str> = next.iter().filter_map(|line| match line {
+                ChatLine::Summary { key, expanded: false, .. } => Some(key.as_str()),
+                _ => None,
+            }).collect();
+            for line in before {
+                if let ChatLine::Summary { key, expanded: true, members, .. } = line
+                    && closed.contains(key.as_str())
+                    && !members.is_empty()
+                    && state.rows.get(key).is_some_and(|row| row.seen(state.frame))
+                {
+                    state.closing_groups.insert(key.clone(), Rc::from(members.as_slice()));
+                }
+            }
+        }
         let old: HashSet<&str> = before.iter().flat_map(keys).collect();
         let new: HashSet<&str> = next.iter().flat_map(keys).collect();
         let added = |key: &&str| !old.contains(key);
@@ -500,12 +536,29 @@ impl Rows {
             // Rows out of sight need no entrance: those of a turn are read at
             // its end, those of a fold from its start.
             let skip = if fresh { arrivals.len().saturating_sub(ENTERING) } else { 0 };
-            for (nth, (_, line)) in arrivals.iter().skip(skip).take(ENTERING).enumerate() {
-                let row = state.rows.entry(line.key().unwrap_or_default().to_owned()).or_default();
-                row.born = Some(now + Duration::from_secs_f32(nth as f32 * STAGGER));
-                row.height = None;
-            }
             let shown = state.frame;
+            for (nth, (_, line)) in arrivals.iter().skip(skip).enumerate() {
+                if nth >= ENTERING && change != Change::Revealed {
+                    break;
+                }
+                let row = state.rows.entry(line.key().unwrap_or_default().to_owned()).or_default();
+                row.enter(nth, now);
+            }
+            if matches!(change, Change::Arrived | Change::Revealed) {
+                let open: HashSet<&str> = before.iter().filter_map(|line| match line {
+                    ChatLine::Summary { key, expanded: true, .. } => Some(key.as_str()),
+                    _ => None,
+                }).collect();
+                for line in next {
+                    let ChatLine::Summary { key, expanded: true, members, .. } = line else { continue };
+                    if !open.contains(key.as_str()) || !state.rows.get(key).is_some_and(|row| row.seen(shown)) {
+                        continue;
+                    }
+                    for (nth, member) in members.iter().filter(|member| !old.contains(member.key.as_str())).enumerate() {
+                        state.rows.entry(member.key.clone()).or_default().enter(nth, now);
+                    }
+                }
+            }
             let room: f32 = gone
                 .iter()
                 .filter_map(|(_, line)| line.key())
@@ -540,9 +593,10 @@ impl Rows {
             Change::Placed if before.is_empty() => state.still = Some(Instant::now() + SETTLING),
             Change::Placed => {}
             Change::Arrived if !new.iter().any(added) && !next.iter().any(live) => {}
-            Change::Arrived | Change::Toggled => state.still = None,
+            Change::Arrived | Change::Toggled | Change::Revealed => state.still = None,
         }
         state.rows.retain(|key, _| new.contains(key.as_str()));
+        state.closing_groups.retain(|key, _| new.contains(key.as_str()));
     }
 
     /// What shows of `text`, the `part` of row `key`; all of it when `None`.
@@ -640,6 +694,30 @@ impl Rows {
         title.sample(next, running, reduced || unseen, now)
     }
 
+    /// Keep a body only when its open row was visible. Its seat drops it at rest.
+    pub(super) fn disclosure(&self, key: &str, open: bool) -> Disclosure {
+        let mut state = self.0.borrow_mut();
+        if open || super::motion::reduced() {
+            state.closing_groups.remove(key);
+        }
+        if open {
+            state.rows.entry(key.to_owned()).or_default().disclosure = Disclosure::Open;
+            return Disclosure::Open;
+        }
+        let frame = state.frame;
+        let Some(row) = state.rows.get_mut(key) else { return Disclosure::Closed };
+        row.disclosure = if row.disclosure != Disclosure::Closed && row.seen(frame) && !super::motion::reduced() {
+            Disclosure::Closing
+        } else {
+            Disclosure::Closed
+        };
+        row.disclosure
+    }
+
+    pub(super) fn closing_members(&self, key: &str) -> Option<Rc<[Member]>> {
+        self.0.borrow().closing_groups.get(key).cloned()
+    }
+
     fn preview_at(&self, key: &str, next: SharedString, live: bool, now: Instant) -> Previewed {
         let whole = |text| Previewed { text, before: SharedString::default(), share: 1.0 };
         let mut state = self.0.borrow_mut();
@@ -676,18 +754,44 @@ impl Rows {
     /// `row`, drawn under `key` in a transcript `column` wide, with its height
     /// easing to the one it needs.
     pub(super) fn seat(&self, key: &str, row: AnyElement, column: f32) -> AnyElement {
+        self.seat_following(key, row, column, false)
+    }
+
+    /// The group follows its moving members' measured heights directly.
+    pub(super) fn children_moving(&self, members: &[Member]) -> bool {
+        let state = self.0.borrow();
+        members.iter().any(|member| state.rows.get(&member.key).is_some_and(|row| {
+            row.born.is_some() || row.disclosure == Disclosure::Closing
+                || row.height.as_ref().is_some_and(|height| !height.spring.resting())
+        }))
+    }
+
+    pub(super) fn seat_following(&self, key: &str, row: AnyElement, column: f32, direct: bool) -> AnyElement {
         if super::motion::reduced() {
             return row;
         }
         let now = gpui::frame_now();
-        let born = self.0.borrow().rows.get(key).and_then(|row| row.born);
+        let (born, closing) = self.0.borrow().rows.get(key).map_or((None, false), |row| {
+            (row.born, row.disclosure == Disclosure::Closing)
+        });
         let share = born.map_or(1.0, |born| (seconds(born, now) / ENTER).min(1.0));
         let row = if share < 1.0 {
             div().w_full().opacity(share * (2.0 - share)).child(row).into_any_element()
         } else {
             row
         };
-        Seat { rows: self.clone(), key: key.to_owned(), row, column, hole: 0.0 }.into_any_element()
+        Seat { rows: self.clone(), key: key.to_owned(), row, column, hole: 0.0, direct, closing }.into_any_element()
+    }
+}
+
+impl Row {
+    fn enter(&mut self, nth: usize, now: Instant) {
+        self.born = Some(now + Duration::from_secs_f32(nth.min(ENTERING - 1) as f32 * STAGGER));
+        self.height = None;
+    }
+
+    fn seen(&self, frame: u64) -> bool {
+        self.height.as_ref().is_some_and(|height| height.visible && height.frame + 1 >= frame)
     }
 }
 
@@ -726,6 +830,8 @@ struct Seat {
     row: AnyElement,
     column: f32,
     hole: f32,
+    direct: bool,
+    closing: bool,
 }
 
 impl Seat {
@@ -747,11 +853,12 @@ impl Seat {
                 row.hole = None;
             }
         }
+        if self.direct {
+            return None;
+        }
         let waiting = row.born.is_some_and(|born| born > now);
         if row.born.is_some_and(|born| seconds(born, now) < ENTER) {
             window.request_frame_here();
-        } else if row.height.is_some() {
-            row.born = None;
         }
         let Some(height) = &mut row.height else {
             return row.born.is_some().then_some(0.0);
@@ -759,6 +866,7 @@ impl Seat {
         // A row that was out of sight did not move.
         if height.frame + 1 < frame {
             row.height = None;
+            row.born = None;
             return None;
         }
         if height.column != self.column {
@@ -776,7 +884,7 @@ impl Seat {
     }
 
     /// Ease to the height the row needs from the one `shown`, if it differs.
-    fn settle(&self, natural: f32, shown: Option<f32>, window: &mut Window) {
+    fn settle(&self, natural: f32, shown: Option<f32>, visible: bool, window: &mut Window) {
         let mut state = self.rows.0.borrow_mut();
         let frame = state.frame;
         let row = state.rows.entry(self.key.clone()).or_default();
@@ -786,13 +894,23 @@ impl Seat {
             column: self.column,
             reflows: None,
             frame,
+            visible,
             at: gpui::frame_now(),
         });
         height.frame = frame;
+        height.visible = visible;
         if shown.is_none() {
             height.spring.snap(natural);
         }
         if height.spring.target() == natural && height.spring.value() == natural {
+            if row.born.is_some_and(|born| seconds(born, gpui::frame_now()) >= ENTER) {
+                row.born = None;
+            }
+            if row.disclosure == Disclosure::Closing {
+                row.disclosure = Disclosure::Closed;
+                state.closing_groups.remove(&self.key);
+                window.request_frame_here();
+            }
             return;
         }
         if height.spring.resting() {
@@ -864,8 +982,8 @@ impl Element for Seat {
         cx: &mut App,
     ) -> Option<ContentMask<Pixels>> {
         let natural = window.layout_bounds(*inner).size.height;
-        self.settle(f32::from(natural), *height, window);
-        let cut = height.is_some_and(|height| height + 0.5 < f32::from(natural));
+        self.settle(f32::from(natural), *height, bounds.intersects(&window.sight()), window);
+        let cut = self.closing || height.is_some_and(|height| height + 0.5 < f32::from(natural));
         // Only the bottom is cut: shadows and marks reach over the sides.
         let mask = cut.then(|| {
             let all = window.content_mask().bounds;
@@ -1077,6 +1195,42 @@ mod tests {
 
     fn step(key: &str) -> ChatLine {
         ChatLine::MaxTokens { key: key.into() }
+    }
+
+    fn open_group(count: usize) -> ChatLine {
+        ChatLine::Summary {
+            key: "work:step:0:group".into(), top: 0.0, kinds: Vec::new(), live: None, expanded: true,
+            members: (0..count).map(|ix| super::super::steps::Member {
+                key: format!("work:step:{ix}"), step: super::super::activity::Step::new(super::super::activity::StepKind::Read),
+                expanded: false, depth: 0, seat: super::super::steps::Seat::Row,
+            }).collect(),
+        }
+    }
+
+    #[test]
+    fn open_group_members_arrive_in_a_bounded_stagger() {
+        let rows = Rows::default();
+        let before = [open_group(1)];
+        let after = [open_group(11)];
+        rows.update(&[], &before, Change::Placed);
+        let now = Instant::now();
+        rows.0.borrow_mut().rows.entry(before[0].key().unwrap().into()).or_default().height = Some(Height {
+            spring: Spring::from_duration(50.0, GROW, 0.0), column: 500.0, reflows: None, frame: 0,
+            visible: true, at: now,
+        });
+        assert!(rows.0.borrow().rows.get("work:step:0").is_none_or(|row| row.born.is_none()));
+        rows.update(&before, &after, Change::Arrived);
+        let state = rows.0.borrow();
+        let born = |ix| state.rows.get(&format!("work:step:{ix}")).and_then(|row| row.born);
+        let first = born(1).expect("new member has an entrance");
+        for ix in 1..=10 {
+            let delay = Duration::from_secs_f32((ix - 1).min(ENTERING - 1) as f32 * STAGGER);
+            assert_eq!(born(ix), Some(first + delay));
+        }
+        drop(state);
+        let restored = Rows::default();
+        restored.update(&[], &after, Change::Placed);
+        assert!(restored.0.borrow().rows.values().all(|row| row.born.is_none()));
     }
 
     fn reply(key: &str, text: &str, live: bool) -> ChatLine {

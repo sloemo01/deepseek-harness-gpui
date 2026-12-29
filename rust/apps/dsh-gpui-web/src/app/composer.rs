@@ -2477,6 +2477,12 @@ impl Hero {
         cx.notify();
     }
 
+    pub(super) fn reveal_program(&mut self, key: &str, total: usize, cx: &mut Context<Self>) {
+        super::program_call::reveal(key, total);
+        self.turn.derive_rows(Change::Revealed);
+        cx.notify();
+    }
+
     /// Close the open turn usage dialog; whether one was open.
     pub(super) fn dismiss_turn_usage(&mut self, cx: &mut Context<Self>) -> bool {
         let open = self
@@ -2712,10 +2718,11 @@ impl Hero {
             }
             let row = gpui::selectable_row(&selection, ix, row).into_any_element();
             let lines = seats.borrow();
-            match lines.get(ix).filter(|line| !line.flying()).and_then(ChatLine::key) {
-                Some(key) => moving.seat(key, row, column),
-                None => row,
-            }
+            let Some((line, key)) = lines.get(ix).filter(|line| !line.flying())
+                .and_then(|line| Some((line, line.key()?))) else { return row };
+            let direct = matches!(line, ChatLine::Summary { members, expanded: true, .. }
+                if moving.children_moving(members));
+            moving.seat_following(key, row, column, direct)
         };
         let list = list(self.turn.list.clone(), move |ix, window, cx| rows(ix, window, cx));
         // A selection reads where its text is from the rows as they paint.

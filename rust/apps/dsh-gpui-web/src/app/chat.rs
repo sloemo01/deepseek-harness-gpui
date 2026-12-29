@@ -2930,6 +2930,7 @@ pub(super) fn render_line(
                 },
                 super::steps::Type { body: font_size, session },
                 viewport_height,
+                row,
                 &hero,
                 cx,
                 );
