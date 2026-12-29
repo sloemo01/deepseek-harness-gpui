@@ -92,6 +92,8 @@ fn failed(code: &str, message: impl Into<String>) -> Failure {
     Failure::new(format!("claude-code/{code}"), message)
 }
 
+type AboutEntries = HashMap<PathBuf, Arc<tokio::sync::OnceCell<(Instant, About)>>>;
+
 pub struct ClaudeChats {
     /// Empty until the profile has started.
     services: Arc<SyncMutex<Option<WeakServices>>>,
@@ -100,7 +102,7 @@ pub struct ClaudeChats {
     home: PathBuf,
     backend: OnceLock<Weak<BrowserBackend>>,
     /// What Claude Code said about itself, by the folder it was asked in.
-    known: AsyncMutex<HashMap<PathBuf, (Instant, About)>>,
+    known: AsyncMutex<AboutEntries>,
     usage: PlanUsage,
     open: SyncMutex<HashMap<String, WeakChat>>,
     /// The context windows of Claude's models, also when `known` is outdated.
@@ -269,24 +271,10 @@ impl ClaudeChats {
     }
 
     async fn about_in(&self, folder: PathBuf) -> Result<About, LlmError> {
-        let mut known = self.known.lock().await;
-        known.retain(|_, (asked, _)| asked.elapsed() < KNOWN_FOR);
-        if let Some((_, about)) = known.get(&folder) {
-            return Ok(about.clone());
-        }
-        let place = self
-            .place(folder.clone())
-            .map_err(|failure| LlmError::new(failure.message, failure.code))?;
-        let found = about(place)
-            .await
-            .map_err(|message| LlmError::new(message, "claude-code/not-started"))?;
-        let windows = found.models.iter();
-        self.windows
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .extend(windows.filter_map(|model| Some((model.id.clone(), model.context_window?))));
-        known.insert(folder, (Instant::now(), found.clone()));
-        Ok(found)
+        cached_about(&self.known, &self.windows, folder.clone(), async {
+            let place = self.place(folder).map_err(|failure| LlmError::new(failure.message, failure.code))?;
+            about(place).await.map_err(|message| LlmError::new(message, "claude-code/not-started"))
+        }).await
     }
 
     /// What a message beginning with `/` can run in a chat of `folder`, besides
@@ -315,6 +303,34 @@ impl ClaudeChats {
         self.known.lock().await.clear();
         self.usage.forget().await;
     }
+}
+
+async fn cached_about(
+    known: &AsyncMutex<AboutEntries>,
+    windows: &SyncMutex<HashMap<String, u64>>,
+    folder: PathBuf,
+    ask: impl Future<Output = Result<About, LlmError>>,
+) -> Result<About, LlmError> {
+    let entry = {
+        let mut known = known.lock().await;
+        known.retain(|_, entry| match entry.get() {
+            Some((asked, _)) => asked.elapsed() < KNOWN_FOR,
+            None => Arc::strong_count(entry) > 1,
+        });
+        Arc::clone(known.entry(folder.clone()).or_default())
+    };
+    let (_, found) = entry.get_or_try_init(|| async {
+        let found = ask.await?;
+        let known = known.lock().await;
+        // An account change can remove the entry while its helper is answering.
+        if known.get(&folder).is_some_and(|current| Arc::ptr_eq(current, &entry)) {
+            windows.lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .extend(found.models.iter().filter_map(|model| Some((model.id.clone(), model.context_window?))));
+        }
+        Ok::<_, LlmError>((Instant::now(), found))
+    }).await?;
+    Ok(found.clone())
 }
 
 /// Those of Claude Code's `commands` that a chat lists beside DSH's own, `ours`.
@@ -1255,6 +1271,60 @@ impl Host for Seat {
 mod tests {
     use super::*;
     use dsh_subagent_subagent_claude_code::chat::wire::AgentDone;
+
+    #[tokio::test]
+    async fn a_slow_folder_does_not_block_a_cached_folder() {
+        use std::task::Poll;
+
+        let known = AsyncMutex::default();
+        let windows = SyncMutex::default();
+        let cached = PathBuf::from("cached");
+        let answer = About { signed_in: true, models: Vec::new(), commands: Vec::new() };
+        cached_about(&known, &windows, cached.clone(), async { Ok(answer.clone()) }).await.unwrap();
+        let mut slow = std::pin::pin!(cached_about(&known, &windows, PathBuf::from("slow"), std::future::pending()));
+        let first = std::future::poll_fn(|cx| Poll::Ready(slow.as_mut().poll(cx))).await;
+        assert!(first.is_pending());
+
+        let read = cached_about(&known, &windows, cached, async { panic!("the cached folder was asked again") });
+        let found = tokio::time::timeout(Duration::from_secs(5), read)
+            .await.expect("a cached folder must not wait for another folder").unwrap();
+        assert_eq!(found, answer);
+    }
+
+    #[tokio::test]
+    async fn old_account_metadata_does_not_refill_the_cache() {
+        use dsh_subagent_subagent_claude_code::chat::about::Model;
+        use std::task::Poll;
+
+        let known = AsyncMutex::default();
+        let windows = SyncMutex::default();
+        let folder = PathBuf::from("project");
+        let (send, receive) = tokio::sync::oneshot::channel();
+        let mut old = std::pin::pin!(cached_about(&known, &windows, folder.clone(), async {
+            Ok(receive.await.unwrap())
+        }));
+        let mut waiter = std::pin::pin!(cached_about(&known, &windows, folder.clone(), async {
+            panic!("requests for the same folder must share a pending read")
+        }));
+        assert!(std::future::poll_fn(|cx| Poll::Ready(old.as_mut().poll(cx))).await.is_pending());
+        assert!(std::future::poll_fn(|cx| Poll::Ready(waiter.as_mut().poll(cx))).await.is_pending());
+        known.lock().await.clear();
+        let current = About { signed_in: true, models: Vec::new(), commands: Vec::new() };
+        cached_about(&known, &windows, folder.clone(), async { Ok(current.clone()) }).await.unwrap();
+        let previous = About {
+            signed_in: true,
+            models: vec![Model {
+                id: "old".into(), name: "Old".into(), description: None, efforts: Vec::new(), context_window: Some(42),
+            }],
+            commands: Vec::new(),
+        };
+        send.send(previous.clone()).unwrap();
+        assert_eq!(old.await.unwrap(), previous);
+        assert_eq!(waiter.await.unwrap(), previous);
+        assert!(windows.lock().unwrap().is_empty());
+        let latest = cached_about(&known, &windows, folder, async { panic!("the current account is cached") });
+        assert_eq!(latest.await.unwrap(), current);
+    }
 
     fn message(kind: Option<&str>) -> Message {
         serde_json::from_value(json!({
