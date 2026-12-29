@@ -535,6 +535,16 @@ const ASSISTANT_END_WAIT: Duration = Duration::from_millis(250);
 const JSON_SAFE_INTEGER_MAX: i64 = 9_007_199_254_740_991;
 
 fn validate_history_page_request(request: &SessionPageRequest) -> Result<(), RemoteFailure> {
+    if let Some(at) = request.at_seq {
+        if !(0..=JSON_SAFE_INTEGER_MAX).contains(&at) {
+            return Err(bad_request("atSeq must be a non-negative safe integer"));
+        }
+        if request.through_seq.is_some_and(|through| through != at) || request.before_seq.is_some()
+            || request.max_messages.is_some_and(|max| max != 1) || request.turn_window.is_some()
+        {
+            return Err(bad_request("atSeq cannot be combined with a history window"));
+        }
+    }
     if let Some(through_seq) = request.through_seq {
         if !(-1..=JSON_SAFE_INTEGER_MAX).contains(&through_seq) {
             return Err(bad_request(
@@ -546,6 +556,11 @@ fn validate_history_page_request(request: &SessionPageRequest) -> Result<(), Rem
         if !(0..=JSON_SAFE_INTEGER_MAX).contains(&before_seq) {
             return Err(bad_request("beforeSeq must be a non-negative safe integer"));
         }
+    }
+    if let Some(start) = request.known_turn_start
+        && (start < 0 || !request.before_seq.is_some_and(|before| start < before))
+    {
+        return Err(bad_request("knownTurnStart must name a sequence before beforeSeq"));
     }
     if let Some(max_messages) = request.max_messages {
         if max_messages == 0 || max_messages as u128 > JSON_SAFE_INTEGER_MAX as u128 {
@@ -677,7 +692,7 @@ fn newest_stored_page(store: &JsonlSessionPersistence, request: &SessionPageRequ
     let SessionAddress::Session { session_id } = &request.address else {
         return None;
     };
-    if request.through_seq.is_some() || request.before_seq.is_some() {
+    if request.through_seq.is_some() || request.before_seq.is_some() || request.at_seq.is_some() {
         return None;
     }
     let max_messages = request.max_messages.unwrap_or(DEFAULT_HISTORY_MAX_MESSAGES);
@@ -719,6 +734,65 @@ fn newest_stored_page(store: &JsonlSessionPersistence, request: &SessionPageRequ
     })
 }
 
+/// A cold older page or exact result can seek to its cut in the stored frames.
+fn stored_history_window(store: &JsonlSessionPersistence, request: &SessionPageRequest) -> Option<SessionEventsPage> {
+    let SessionAddress::Session { session_id } = &request.address else { return None };
+    let at = request.at_seq;
+    let through = request.through_seq;
+    let before = request.before_seq;
+    let end = match (at, through, before) {
+        (Some(seq), _, _) | (_, Some(seq), None) => seq + 1,
+        (_, Some(through), Some(before)) => (through + 1).min(before),
+        (_, None, Some(before)) => before,
+        _ => return None,
+    };
+    let max = request.max_messages.unwrap_or(DEFAULT_HISTORY_MAX_MESSAGES);
+    let cut = std::cell::Cell::<Option<usize>>::new(None);
+    let mut scan = OpeningTurnScan::default();
+    let mut tail = true;
+    let mut visit = |events: &[EventEnvelope]| {
+        let prefix = if std::mem::take(&mut tail) {
+            let Some(start) = cut.get().zip(events.first()).map(|(cut, first)| cut - first.seq.get() as usize)
+            else { return true };
+            if events.get(start).is_none_or(|event| event.kind == "turn/start"
+                || known_opening_turn(request, event))
+            {
+                return true;
+            }
+            &events[..start]
+        } else { events };
+        scan.visit(opening_events(prefix))
+    };
+    let log = store.read_log_window(
+        &CoreSessionId::from(session_id.as_str()), end as u64, at.is_some(),
+        &mut |events| {
+            if at.is_some() {
+                return true;
+            }
+            cut.set(page_start(events, max, request.turn_window.as_ref()));
+            cut.get().is_some()
+        },
+        at.is_none().then_some(&mut visit as &mut dyn FnMut(&[EventEnvelope]) -> bool),
+    ).ok()??;
+    log.meta.cwd.as_ref()?;
+    validate_history_address(&request.address, &log.meta, 0, None).ok()?;
+    let cursor = through.unwrap_or(log.last_seq as i64);
+    if cursor > log.last_seq as i64 {
+        return None;
+    }
+    if let Some(at) = at {
+        return exact_history_record(&log.events, at).ok();
+    }
+    let (page, has_more) = if let Some(first) = log.events.first() {
+        let cut = cut.get()?;
+        (&log.events[cut - first.seq.get() as usize..], cut > 0)
+    } else { (&[][..], false) };
+    Some(SessionEventsPage {
+        cursor, has_more, opening_turn: scan.opening,
+        records: page.iter().map(|event| SessionEventEntry { event: wire_event(event) }).collect(),
+    })
+}
+
 #[cfg(test)]
 #[path = "backend/newest_page_tests.rs"]
 mod newest_page_tests;
@@ -755,6 +829,9 @@ fn history_page(
     request: &SessionPageRequest,
     events: &[EventEnvelope],
 ) -> Result<SessionEventsPage, RemoteFailure> {
+    if let Some(at) = request.at_seq {
+        return exact_history_record(events, at);
+    }
     let observed_cursor = events
         .last()
         .map(|event| event.seq.get() as i64)
@@ -779,7 +856,8 @@ fn history_page(
         request.turn_window.as_ref(),
     );
     Ok(SessionEventsPage {
-        opening_turn: opening_turn(events, page_events.first().copied()),
+        opening_turn: opening_turn(events, page_events.first().copied()
+            .filter(|event| !known_opening_turn(request, event))),
         records: page_events
             .into_iter()
             .map(|event| SessionEventEntry {
@@ -788,6 +866,19 @@ fn history_page(
             .collect(),
         has_more,
         cursor,
+    })
+}
+
+fn known_opening_turn(request: &SessionPageRequest, first: &EventEnvelope) -> bool {
+    request.known_turn_start.is_some_and(|start| start < first.seq.get() as i64)
+}
+
+fn exact_history_record(events: &[EventEnvelope], at: i64) -> Result<SessionEventsPage, RemoteFailure> {
+    let index = events.binary_search_by_key(&(at as u64), |event| event.seq.get())
+        .map_err(|_| bad_request(format!("session history has no event at sequence {at}")))?;
+    Ok(SessionEventsPage {
+        cursor: at, has_more: false, opening_turn: None,
+        records: vec![SessionEventEntry { event: wire_event(&events[index]) }],
     })
 }
 
@@ -3589,7 +3680,7 @@ impl EarlySurface {
         let SessionAddress::Session { session_id } = &request.address else {
             return None;
         };
-        if request.through_seq.is_some() || request.before_seq.is_some() {
+        if request.through_seq.is_some() || request.before_seq.is_some() || request.at_seq.is_some() {
             return None;
         }
         validate_history_page_request(&request).ok()?;
@@ -6795,8 +6886,18 @@ impl BrowserBackend {
                 child_session_id, ..
             } => child_session_id.as_str().to_owned(),
         };
-        if self.runtime.materialized_session(&CoreSessionId::from(session_id.as_str())).is_none()
-            && let Some(page) = newest_stored_page(&self.persistence, &request)
+        let live = self.runtime.materialized_session(&CoreSessionId::from(session_id.as_str()));
+        if let Some(session) = &live && matches!(request.address, SessionAddress::Session { .. }) {
+            let header = session.header();
+            if header.cwd.is_none() {
+                return Err(session_page_not_found(&request.address));
+            }
+            validate_history_address(&request.address, &header, session.inherited_event_count().get() as usize, None)?;
+            let page = session.read_events(|events| history_page(&request, events))?;
+            return encode(page);
+        }
+        if live.is_none() && let Some(page) = newest_stored_page(&self.persistence, &request)
+                .or_else(|| stored_history_window(&self.persistence, &request))
         {
             return encode(page);
         }

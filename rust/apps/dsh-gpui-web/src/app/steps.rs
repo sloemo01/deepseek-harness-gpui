@@ -179,6 +179,21 @@ pub(super) fn reset() {
     work_gutter::reset();
 }
 
+pub(super) fn near_members(key: &str, count: usize) -> std::ops::Range<usize> {
+    SCROLLERS.with_borrow(|all| {
+        let Some(scroller) = all.get(key) else { return 0..count.min(12) };
+        let handle = &scroller.handle;
+        let viewport = handle.bounds();
+        let scroll = handle.offset().y;
+        let mut seen = (0..count).filter(|ix| handle.bounds_for_item(*ix).is_some_and(|bounds| {
+            bounds.bottom() + scroll >= viewport.top() - px(80.0)
+                && bounds.top() + scroll <= viewport.bottom() + px(80.0)
+        }));
+        let Some(first) = seen.next() else { return 0..count.min(12) };
+        first..seen.last().unwrap_or(first) + 1
+    })
+}
+
 /// Keep a group's inner reader at the title when its body is closed below it.
 pub(super) fn pin_member_header(key: &str, ix: usize, inset: Pixels, head_height: Pixels) -> bool {
     SCROLLERS.with_borrow_mut(|all| {
@@ -744,8 +759,14 @@ pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App)
     });
     let row = stock_row(member, typ, hero, cx);
     let row = match call {
-        Some(call) => super::plugin_bridge::tool_call(&call.for_plugin(&member.key), row),
+        Some(call) if call.access() == super::tool_call::ResultAccess::Present => {
+            super::plugin_bridge::tool_call(&call.for_plugin(&member.key), row)
+        }
+        Some(call) if call.access() == super::tool_call::ResultAccess::Evicted => {
+            div().relative().child(row).child(super::history::fetch_when_visible(call, hero)).into_any_element()
+        }
         None => row,
+        _ => row,
     };
     nest(row, member, typ, hero, cx)
 }
@@ -950,6 +971,8 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
             }
         }
         None
+    } else if let Some(call) = &step.call && call.access() != super::tool_call::ResultAccess::Present {
+        Some(super::history::unavailable_body(key, call, hero, cx))
     } else if let Some(call) = &step.call {
         let body_view = call.view(cx);
         own_frame = matches!(body_view.body, Some(super::tool_call::Body::Ask(_) | super::tool_call::Body::Diff { .. }));
@@ -1000,6 +1023,9 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
         }).absolute().inset_0()).into_any_element()
     });
     let row = div().group(group).relative().flex().flex_col();
+    let row = row.when_some(step.call.as_ref().filter(|call| {
+        open && call.access() == super::tool_call::ResultAccess::Evicted
+    }), |row, call| row.child(super::history::fetch_when_visible(call, hero)));
     let row = match body {
         // Think text is uncapped; its header stays reachable.
         Some(body) if thinking && open => row.child(super::sticky::sticky(

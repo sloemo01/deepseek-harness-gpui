@@ -125,6 +125,11 @@ async fn a_page_cut_inside_one_long_turn_carries_its_real_start_and_accounting_p
     assert!(!opening.to_string().contains("not in the prefix"));
     assert_eq!(fast["records"].as_array().unwrap().len(), 8);
 
+    let earlier = request(json!({"beforeSeq": 394, "maxMessages": 2, "knownTurnStart": 0}));
+    let page = encode(stored_history_window(&store, &earlier).expect("the older page")).unwrap();
+    assert_eq!(page, encode(history_page(&earlier, &events).unwrap()).unwrap());
+    assert!(page.get("openingTurn").is_none(), "the client can reuse its earlier accounting baseline");
+
     let whole = request(json!({"maxMessages": 500}));
     let full = encode(history_page(&whole, &events).unwrap()).unwrap();
     assert!(full.get("openingTurn").is_none(), "old readers get the original fields at a turn boundary");
@@ -194,7 +199,7 @@ async fn check_old_damage(unknown_event: bool) {
     })).unwrap();
     let passive = backend.session_follow_stream(follow(false)).await.err().expect("follow reads the entire log");
     let active = backend.session_follow_stream(follow(true)).await.err().expect("the chat cannot be activated");
-    let older = backend.session_events(request(json!({"beforeSeq": first}))).await.unwrap_err();
+    let older = backend.session_events(request(json!({"beforeSeq": first, "maxMessages": 500}))).await.unwrap_err();
     let prompt = serde_json::from_value(json!({
         "sessionId": "chat", "requestId": "fixture-send", "mode": "queue",
         "content": [{"type": "text", "text": "do not write this"}]
@@ -221,4 +226,37 @@ async fn damaged_history_keeps_the_newest_page_but_refuses_a_bad_line_on_full_re
 #[tokio::test]
 async fn damaged_history_keeps_the_newest_page_but_refuses_an_unknown_required_event() {
     check_old_damage(true).await;
+}
+
+#[tokio::test]
+async fn an_older_page_and_a_single_result_do_not_decode_unrelated_frames() {
+    let root = tempfile::tempdir().unwrap();
+    let backend = BrowserBackend::open(root.path()).await.unwrap();
+    let id = CoreSessionId::from("chat");
+    let mut header = CoreSessionHeader::new(id.clone(), 1);
+    header.cwd = Some(root.path().display().to_string());
+    let events = chat(100, 0);
+    let handle = backend.persistence.create(header.clone(), Default::default()).await.unwrap();
+    for group in events.chunks(4) {
+        handle.append(group).await.unwrap();
+    }
+    handle.close().await.unwrap();
+    let path = backend.persistence.locate(&header).unwrap().path;
+    let mut bytes = std::fs::read(&path).unwrap();
+    let scan = scan_zstd_frames(&bytes, None).unwrap();
+    let old = scan.frames[1];
+    bytes.splice(old.start..old.end, compress_zstd_frame(b"not a committed event\n").unwrap());
+    std::fs::write(&path, &bytes).unwrap();
+
+    let seq = 803;
+    assert_eq!(events[seq].kind, "tool/result");
+    let value = backend.session_events(request(json!({"atSeq": seq}))).await.unwrap();
+    assert_eq!(value["cursor"], seq);
+    assert_eq!(value["records"].as_array().unwrap().len(), 1);
+    assert_eq!(value["records"][0]["event"], encode(wire_event(&events[seq])).unwrap());
+
+    let older = request(json!({"beforeSeq": 907, "maxMessages": 8}));
+    assert_eq!(backend.session_events(older.clone()).await.unwrap(), encode(history_page(&older, &events).unwrap()).unwrap());
+    assert_eq!(backend.read_session("chat").await.unwrap_err().code, "session/read-failed");
+    assert!(backend.runtime.materialized_session(&id).is_none(), "the bounded reads did not activate the chat");
 }

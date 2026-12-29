@@ -3164,6 +3164,8 @@ impl CompactionPreviewBackend for NativeCompactionBackend {
         };
         let request = api::SessionPageRequest {
             address,
+            at_seq: None,
+            known_turn_start: None,
             through_seq: Some(summary_seq as i64),
             before_seq: None,
             max_messages: Some(1),

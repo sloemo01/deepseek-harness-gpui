@@ -45,12 +45,13 @@ type CachedView = RefCell<Option<(String, Option<String>, Option<&'static str>, 
 
 struct Record {
     /// Another one for every change of a call.
-    version: u64,
+    version: Cell<u64>,
     name: String,
     /// A settled block keeps only the call head and small result facts.
     block: ToolCallBlock,
     /// The same exact-sized event the conversation keeps for history replay.
-    result_event: Option<Arc<str>>,
+    result_event: RefCell<Option<Arc<str>>>,
+    access: Cell<ResultAccess>,
     /// Checked before narrowing raw result blocks into displayable content.
     protected_result: bool,
     cwd: Option<String>,
@@ -62,7 +63,8 @@ struct Record {
 
 impl Record {
     fn full_block(&self) -> Cow<'_, ToolCallBlock> {
-        let (Some(raw), ToolCallBlock::Result(head)) = (&self.result_event, &self.block) else {
+        let saved = self.result_event.borrow();
+        let (Some(raw), ToolCallBlock::Result(head)) = (saved.as_ref(), &self.block) else {
             return Cow::Borrowed(&self.block);
         };
         let Ok(mut event) = serde_json::from_str::<Value>(raw) else {
@@ -81,6 +83,21 @@ impl Record {
 
 #[derive(Clone)]
 pub(super) struct ToolCall(Rc<Record>);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ResultAccess {
+    Present,
+    Evicted,
+    Loading,
+    Failed,
+}
+
+fn next_version() -> u64 {
+    thread_local!(static LAST: Cell<u64> = const { Cell::new(0) });
+    let version = LAST.get() + 1;
+    LAST.set(version);
+    version
+}
 
 impl PartialEq for ToolCall {
     fn eq(&self, other: &Self) -> bool {
@@ -114,13 +131,12 @@ impl ToolCall {
         protected_result: bool,
         result_event: Option<Arc<str>>,
     ) -> Self {
-        thread_local!(static LAST: Cell<u64> = const { Cell::new(0) });
-        LAST.set(LAST.get() + 1);
         Self(Rc::new(Record {
-            version: LAST.get(),
+            version: Cell::new(next_version()),
             name: name.to_owned(),
             block,
-            result_event,
+            result_event: RefCell::new(result_event),
+            access: Cell::new(ResultAccess::Present),
             protected_result,
             cwd,
             previous_todos,
@@ -277,6 +293,47 @@ impl ToolCall {
         self.0.block.call_id()
     }
 
+    pub(super) fn result_seq(&self) -> Option<i64> {
+        Some(self.0.block.result()?.seq)
+    }
+
+    pub(super) fn access(&self) -> ResultAccess {
+        self.0.access.get()
+    }
+
+    pub(super) fn evict_result(&self, cx: &App) -> bool {
+        if self.0.result_event.borrow().is_none()
+            || matches!(self.name(), "ask_user_question" | "todo_write" | "codex_image_generate" | "codex_sketch")
+            || super::cordis_cards::owns(self.name())
+        {
+            return false;
+        }
+        // Preserve the complete header, including classified output and exact
+        // diff totals, before giving up its source.
+        self.head(cx);
+        self.0.result_event.borrow_mut().take();
+        self.0.access.set(ResultAccess::Evicted);
+        self.release_body();
+        self.0.version.set(next_version());
+        true
+    }
+
+    pub(super) fn begin_result_read(&self, retry: bool) -> bool {
+        if self.access() == ResultAccess::Evicted || retry && self.access() == ResultAccess::Failed {
+            self.0.access.set(ResultAccess::Loading);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub(super) fn finish_result_read(&self, raw: Option<Arc<str>>) {
+        debug_assert!(self.access() == ResultAccess::Loading);
+        self.0.access.set(if raw.is_some() { ResultAccess::Present } else { ResultAccess::Failed });
+        *self.0.result_event.borrow_mut() = raw;
+        self.0.version.set(next_version());
+    }
+
     /// State, description and localized Auto-review denial of a program call,
     /// for its `ProgramCallRow` header.
     pub(super) fn program_parts(&self, cx: &App) -> (ToolRowState, String, Option<String>) {
@@ -309,8 +366,8 @@ impl ToolCall {
             key: format!("tool:{key}"),
             name: self.0.name.clone(),
             live: !self.0.block.is_result(),
-            version: self.0.version,
-            read: Rc::new(move || call.page_value(&row).to_string()),
+            version: self.0.version.get(),
+            read: Rc::new(move || (call.access() == ResultAccess::Present).then(|| call.page_value(&row).to_string())),
         }
     }
 
@@ -415,9 +472,8 @@ impl ToolCall {
         let home = HOME.with_borrow(Clone::clone);
         let platform = (self.name() == "cua").then(|| computer_use::platform(cx)).flatten();
         if let Some((cached, cached_home, cached_platform, view)) = cache.borrow().as_ref()
-            && *cached_platform == platform
-            && cached == locale
-            && *cached_home == home
+            && (self.access() != ResultAccess::Present
+                || *cached_platform == platform && cached == locale && *cached_home == home)
         {
             return view.clone();
         }
@@ -1183,8 +1239,8 @@ mod tests {
 
     /// The buffers and nodes retained by this read-only fixture, including a painted card.
     fn retained_read_bytes(turn: &super::super::composer::Turn) -> usize {
-        let events = turn.events.capacity() * std::mem::size_of::<Arc<str>>()
-            + turn.events.iter().map(|raw| raw.len() + 2 * std::mem::size_of::<usize>()).sum::<usize>();
+        let events = turn.events.capacity() * std::mem::size_of::<super::super::history::Entry>()
+            + turn.events.iter().map(|saved| saved.raw.len() + 2 * std::mem::size_of::<usize>()).sum::<usize>();
         let steps = turn.activity.steps(1);
         let calls = steps.iter().map(|step| {
             let call = step.call.as_ref().unwrap();
@@ -1229,14 +1285,14 @@ mod tests {
         }
         assert_eq!(turn.activity.steps(1).len(), 300);
         for (n, step) in turn.activity.steps(1).iter().enumerate() {
-            let shared = step.call.as_ref().unwrap().0.result_event.as_ref().unwrap();
-            assert!(Arc::ptr_eq(shared, &turn.events[2 * n + 2]));
+            let shared = step.call.as_ref().unwrap().0.result_event.borrow();
+            assert!(Arc::ptr_eq(shared.as_ref().unwrap(), &turn.events[2 * n + 2].raw));
         }
         let last = turn.activity.steps(1).last().unwrap().call.as_ref().unwrap();
         let painted = View::derive(&last.0, None, "en", &keys, None);
         assert!(matches!(&painted.body, Some(Body::Read(card)) if card.lines.len() == 50));
         *last.0.view.borrow_mut() = Some(("en".into(), None, None, Rc::new(painted)));
-        let log_bytes: usize = turn.events.iter().map(|raw| raw.len()).sum();
+        let log_bytes: usize = turn.events.iter().map(|saved| saved.raw.len()).sum();
         let retained = retained_read_bytes(&turn);
         eprintln!("retained {retained} bytes for {log_bytes} bytes of events");
         assert!(retained * 10 <= log_bytes * 13, "retained {retained} bytes for {log_bytes} bytes of events");

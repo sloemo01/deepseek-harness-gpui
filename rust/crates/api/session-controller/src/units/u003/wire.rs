@@ -837,6 +837,12 @@ pub struct SessionTurnWindow {
 #[serde(rename_all = "camelCase")]
 pub struct SessionPageRequest {
     pub address: SessionAddress,
+    /// Exact durable event, instead of a message-aligned page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_seq: Option<i64>,
+    /// The caller already has the accounting prefix of this open turn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub known_turn_start: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub through_seq: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -959,6 +965,8 @@ pub struct HistoryOpeningTurn {
 pub struct HistoryUsageRecord {
     #[serde(rename = "type")]
     pub event_type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seq: Option<i64>,
     pub data: JsonValue,
 }
 

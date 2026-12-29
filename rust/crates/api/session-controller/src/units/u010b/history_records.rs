@@ -85,7 +85,7 @@ impl OpeningTurnScan {
                         }});
                     }
                 }
-                self.usage.push(HistoryUsageRecord { event_type: kind.to_owned(), data: facts });
+                self.usage.push(HistoryUsageRecord { event_type: kind.to_owned(), seq: Some(seq), data: facts });
             }
             if kind == "turn/start" {
                 self.opening = data["turn"].as_u64().map(|turn| {

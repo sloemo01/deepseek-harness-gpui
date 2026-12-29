@@ -12,7 +12,6 @@ use std::{
     cell::RefCell,
     collections::{HashMap, HashSet},
     rc::Rc,
-    sync::Arc,
 };
 
 use serde::Deserialize;
@@ -191,17 +190,15 @@ fn initial_follow_request(address: Value) -> Value {
 }
 
 /// The loaded prefix may join a fresh suffix only at a contiguous sequence cut.
-fn history_prefix(loaded: &[Arc<str>], first: i64, cursor: i64) -> Option<Vec<Value>> {
-    let last: Value = serde_json::from_str(loaded.last()?).ok()?;
-    let last = last.get("seq")?.as_i64()?;
+fn history_prefix(loaded: &[super::history::Entry], first: i64, cursor: i64) -> Option<Vec<Value>> {
+    let last = loaded.last()?.seq?;
     if last.saturating_add(1) < first || last > cursor {
         return None;
     }
     let mut prefix = Vec::new();
     let mut previous: Option<i64> = None;
-    for raw in loaded {
-        let event: Value = serde_json::from_str(raw).ok()?;
-        let seq = event.get("seq")?.as_i64()?;
+    for saved in loaded {
+        let seq = saved.seq?;
         if seq >= first {
             break;
         }
@@ -209,6 +206,7 @@ fn history_prefix(loaded: &[Arc<str>], first: i64, cursor: i64) -> Option<Vec<Va
             return None;
         }
         previous = Some(seq);
+        let event: Value = serde_json::from_str(&saved.raw).ok()?;
         prefix.push(json!({"type": "event", "event": event}));
     }
     (previous.is_some_and(|seq| seq.checked_add(1) == Some(first))).then_some(prefix)
@@ -451,7 +449,8 @@ pub(super) struct Turn {
     pub(super) presented: super::presented::PresentedUi,
     /// Compact serialized raw events of the loaded window, oldest first; an
     /// older history page deserializes them to refold the activity.
-    pub(super) events: Vec<Arc<str>>,
+    pub(super) events: Vec<super::history::Entry>,
+    pub(super) history_bytes: usize,
     pub(super) opening_turn: Option<super::activity::OpeningTurn>,
     /// The Host holds history before the loaded window.
     pub(super) has_more: bool,
@@ -545,6 +544,7 @@ impl Turn {
             steer: false,
             presented: super::presented::PresentedUi::default(),
             events: Vec::new(),
+            history_bytes: 0,
             opening_turn: None,
             has_more: false,
             loaded_turns: Vec::new(),
@@ -631,9 +631,10 @@ impl Turn {
     }
 
     pub(super) fn fold_record(&mut self, event: &Value) {
-        let raw = Arc::from(event.to_string());
-        self.activity.apply_saved(event, &raw);
-        self.events.push(raw);
+        let saved = super::history::Entry::new(event);
+        saved.fold(event, &mut self.activity);
+        self.history_bytes += saved.raw.len();
+        self.events.push(saved);
     }
 
     pub(super) fn can_page_history(&self) -> bool {
@@ -1787,7 +1788,10 @@ impl Hero {
                         .is_some_and(|seq| opening.start_seq < seq)
                 }));
         }
-        self.turn.events.clear();
+        let mut reused: HashMap<_, _> = std::mem::take(&mut self.turn.events).into_iter()
+            .filter_map(|entry| Some((entry.seq?, entry))).filter(|(_, entry)| entry.replay.is_some())
+            .collect();
+        self.turn.history_bytes = 0;
         self.turn.events.reserve(records.len());
         self.turn.activity.clear();
         let cwd = self
@@ -1798,7 +1802,16 @@ impl Hero {
         self.turn.activity.set_cwd(cwd);
         self.turn.activity.seed_history(self.turn.opening_turn.as_ref());
         for record in records {
-            self.turn.fold_record(record.get("event").unwrap_or(record));
+            let event = record.get("event").unwrap_or(record);
+            if kept_prefix && let Some(saved) = event["seq"].as_i64().and_then(|seq| reused.remove(&seq))
+                && saved.raw.as_ref() == event.to_string()
+            {
+                self.turn.history_bytes += saved.raw.len();
+                saved.fold(event, &mut self.turn.activity);
+                self.turn.events.push(saved);
+            } else {
+                self.turn.fold_record(event);
+            }
         }
     }
 
@@ -1857,8 +1870,7 @@ impl Hero {
                 for record in records.iter_mut().filter_map(Value::as_object_mut) {
                     record.entry("type").or_insert_with(|| Value::String("event".into()));
                 }
-                if reading_position.is_some()
-                    && let Some(cursor) = cursor
+                if let Some(cursor) = cursor
                     && let Some(first) = records.first().and_then(|entry| entry.pointer("/event/seq"))
                         .and_then(Value::as_i64)
                     && let Some(mut prefix) = history_prefix(&self.turn.events, first, cursor)
@@ -2759,6 +2771,7 @@ impl Hero {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> (gpui::AnyElement, Vec<gpui::AnyElement>) {
+        self.turn.trim_history(cx);
         // The rows that a still frame shows again did not leave.
         if !window.still() {
             if self.turn.moving_rows.finish_program_closes() {
@@ -3478,6 +3491,49 @@ mod reconnect_tests {
     use super::*;
     use gpui::{TestAppContext, px, size};
 
+    #[gpui::test]
+    fn a_long_chat_caps_saved_result_text_even_inside_one_running_turn(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            for many_turns in [false, true] {
+                let mut chat = Turn::new();
+                let mut seq = 0u64;
+                let mut input = 0;
+                let text = "fixture result only search word \n".repeat(8192);
+                let mut feed = |chat: &mut Turn, kind: &str, data: Value| {
+                    let event = json!({"type": kind, "seq": seq, "time": seq, "surfaceOp": "append", "data": data});
+                    seq += 1;
+                    input += event.to_string().len();
+                    chat.fold_record(&event);
+                };
+                for i in 0..800 {
+                    let turn = if many_turns { i / 10 + 1 } else { 1 };
+                    if i == 0 || many_turns && i % 10 == 0 {
+                        feed(&mut chat, "turn/start", json!({"turn": turn}));
+                    }
+                    let id = format!("fixture-{i}");
+                    feed(&mut chat, "assistant/message", json!({"turn": turn, "message": {"content": [
+                        {"type": "tool-call", "id": id, "name": "fixture", "arguments": {}}
+                    ]}}));
+                    feed(&mut chat, "tool/result", json!({"turn": turn, "message": {
+                        "source": {"callId": id}, "content": [{"type": "text", "text": text}]}}));
+                    if many_turns && i % 10 == 9 {
+                        feed(&mut chat, "turn/end", json!({"turn": turn, "reason": {"kind": "completed"}}));
+                    }
+                    chat.trim_history(cx);
+                }
+                assert!(input >= 200 << 20);
+                assert_eq!(chat.activity.is_running(), !many_turns);
+                assert_eq!(chat.activity.settled_calls().count(), 800);
+                assert!(chat.events.iter().any(|entry| entry.replay.is_some()));
+                let held: usize = chat.events.iter().map(|event| event.raw.len()).sum();
+                assert_eq!(held, chat.history_bytes);
+                eprintln!("many turns: {many_turns}; held {held} of {input} event bytes");
+                assert!(held <= super::super::history::CHAT_HISTORY_BYTES);
+            }
+        });
+    }
+
     fn snapshot(kinds: &[&str]) -> Value {
         let records: Vec<_> = (1..)
             .zip(kinds)
@@ -3578,11 +3634,9 @@ mod reconnect_tests {
 
             chat.turn.snapshot_ready = false; // The per-chat stream ended; the reader stays here.
             chat.receive_session(history(10..=15, true), window, cx);
-            let seqs: Vec<_> = chat.turn.events.iter().map(|raw| {
-                serde_json::from_str::<SessionWireEvent>(raw).unwrap().seq
-            }).collect();
+            let seqs: Vec<_> = chat.turn.events.iter().filter_map(|saved| saved.seq).collect();
             assert_eq!(seqs, (1..=15).collect::<Vec<_>>(), "keep the loaded prefix, without duplicates");
-            assert!(chat.turn.events[9].contains("message 10, fresh: true"));
+            assert!(chat.turn.events[9].raw.contains("message 10, fresh: true"));
             assert!(!chat.turn.has_more, "the retained page reached the start of history");
             chat.settle_transcript(window);
             assert_eq!(anchor(chat), position);

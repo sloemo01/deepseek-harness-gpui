@@ -1260,7 +1260,25 @@ pub(super) struct OpeningTurn {
 struct UsageRecord {
     #[serde(rename = "type")]
     kind: String,
+    #[serde(default)]
+    seq: Option<i64>,
     data: Value,
+}
+
+impl OpeningTurn {
+    /// Paging within this turn can reuse the preceding usage records. Older
+    /// Hosts without per-record sequences still have to send a new prefix.
+    pub(super) fn can_clip_usage(&self) -> bool {
+        self.usage_prefix.iter().all(|record| record.seq.is_some())
+    }
+
+    pub(super) fn before(mut self, seq: i64) -> Option<Self> {
+        if self.start_seq >= seq || !self.can_clip_usage() {
+            return None;
+        }
+        self.usage_prefix.retain(|record| record.seq.is_some_and(|record| record < seq));
+        Some(self)
+    }
 }
 
 #[derive(Default)]
@@ -1460,6 +1478,10 @@ impl Activity {
 
     /// Fold one raw Session event. A result borrows the history's text, not its JSON tree.
     pub(super) fn apply_saved(&mut self, event: &Value, saved: &Arc<str>) {
+        self.apply_record(event, saved, None);
+    }
+
+    pub(super) fn apply_record(&mut self, event: &Value, saved: &Arc<str>, replay: Option<&ToolCall>) {
         let kind = event
             .get("type")
             .and_then(Value::as_str)
@@ -1931,7 +1953,9 @@ impl Activity {
                     step.awaiting_result = !settled;
                     if settled && let Some(call) = &step.call {
                         step.generated = generated_images(name, data, data, failed);
-                        step.call = Some(call.settled_from_event(result_of(event, data, data, failed, None), saved));
+                        step.call = Some(replay.cloned().unwrap_or_else(|| {
+                            call.settled_from_event(result_of(event, data, data, failed, None), saved)
+                        }));
                     }
                     return;
                 }
@@ -1943,7 +1967,9 @@ impl Activity {
                 let started =
                     ToolCall::started(call_id, name, &raw, Some(parent), self.cwd.as_deref());
                 let call = if settled {
-                    started.settled_from_event(result_of(event, data, data, failed, None), saved)
+                    replay.cloned().unwrap_or_else(|| {
+                        started.settled_from_event(result_of(event, data, data, failed, None), saved)
+                    })
                 } else {
                     started
                 };
@@ -2071,12 +2097,17 @@ impl Activity {
                     if let Some(call) = &step.call {
                         step.generated = generated_images(call.name(), message, data, failed);
                         let result = result_of(event, data, message, failed, previous_todos);
-                        step.call = Some(call.settled_from_event(result, saved));
+                        step.call = Some(replay.cloned().unwrap_or_else(|| call.settled_from_event(result, saved)));
                     }
                 }
             }
             _ => {}
         }
+    }
+
+    pub(super) fn settled_calls(&self) -> impl Iterator<Item = &ToolCall> {
+        self.turns.values().flatten().filter(|step| !step.awaiting_result && !step.streaming)
+            .filter_map(|step| step.call.as_ref())
     }
 
     /// The list the newest settled `todo_write` left.

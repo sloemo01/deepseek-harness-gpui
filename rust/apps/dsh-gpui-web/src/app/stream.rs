@@ -503,6 +503,10 @@ impl Rows {
         }
     }
 
+    pub(super) fn tool_body_seqs(&self) -> Vec<i64> {
+        self.0.borrow().tool_bodies.values().filter_map(|(call, _)| call.result_seq()).collect()
+    }
+
     /// The list may scroll without drawing the old rows once more.
     pub(super) fn retain_tool_bodies_near(&self, nearby: &[ChatLine]) {
         let mut state = self.0.borrow_mut();

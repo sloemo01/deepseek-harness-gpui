@@ -90,6 +90,7 @@ mod fish;
 mod fixture;
 mod flight;
 mod follow;
+mod history;
 mod forge_panel;
 mod forge_parts;
 mod review_page;

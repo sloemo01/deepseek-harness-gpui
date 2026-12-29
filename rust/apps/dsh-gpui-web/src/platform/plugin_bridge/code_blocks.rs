@@ -121,8 +121,8 @@ pub(crate) struct ToolCallRow {
     pub(crate) live: bool,
     /// Another number for every change of the call.
     pub(crate) version: u64,
-    /// The call as `plugin_tool_views.js` takes it.
-    pub(crate) read: std::rc::Rc<dyn Fn() -> String>,
+    /// Full call as `plugin_tool_views.js` takes it, or not resident yet.
+    pub(crate) read: std::rc::Rc<dyn Fn() -> Option<String>>,
 }
 
 /// Where a block was drawn in this frame.
@@ -217,7 +217,7 @@ fn note_call(rows: &mut HashMap<String, Row>, call: &ToolCallRow, drawn: u64) {
         if row.call == Some(call.version) {
             return;
         }
-        let text = (call.read)();
+        let Some(text) = (call.read)() else { return };
         if text.len() > CALL_BYTES {
             rows.remove(&call.key);
             DROPPED.with_borrow_mut(|dropped| dropped.push(call.key.clone()));
@@ -229,7 +229,7 @@ fn note_call(rows: &mut HashMap<String, Row>, call: &ToolCallRow, drawn: u64) {
         row.blocks[0] = Block::new(0, call.name.clone(), text, look);
         return;
     }
-    let text = (call.read)();
+    let Some(text) = (call.read)() else { return };
     if text.len() > CALL_BYTES {
         too_large();
         return;
@@ -863,7 +863,7 @@ mod tests {
         let counted = reads.clone();
         let read = Rc::new(move || {
             counted.set(counted.get() + 1);
-            text.clone()
+            Some(text.clone())
         });
         (ToolCallRow { key: key.into(), name: name.into(), live: false, version, read }, reads)
     }

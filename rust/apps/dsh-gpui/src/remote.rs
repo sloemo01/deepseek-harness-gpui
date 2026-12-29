@@ -725,6 +725,8 @@ impl NativeSessionEventStream {
     async fn read_page(&self, options: SessionPrependOptions) -> RemoteResult<()> {
         let request = SessionPageRequest {
             address: self.address.clone(),
+            at_seq: None,
+            known_turn_start: None,
             through_seq: None,
             before_seq: Some(options.before_seq),
             max_messages: Some(options.max_messages),

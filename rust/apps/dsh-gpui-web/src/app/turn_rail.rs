@@ -8,7 +8,7 @@
 //! the active mark recenters only outside the fade-free band while the pointer
 //! is elsewhere.
 
-use std::{collections::{BTreeMap, HashMap}, sync::Arc};
+use std::collections::{BTreeMap, HashMap};
 
 use dsh_client_ui_core::chat::format::preview_text;
 use dsh_client_ui_core::layout::metrics::motion::cubic_bezier;
@@ -39,12 +39,6 @@ fn value_seq(event: &Value) -> Option<u64> {
     event.get("seq").and_then(Value::as_u64)
 }
 
-fn event_seq(raw: &str) -> Option<u64> {
-    #[derive(Deserialize)]
-    struct EventSeq { seq: u64 }
-    serde_json::from_str::<EventSeq>(raw).ok().map(|event| event.seq)
-}
-
 fn needs_older_page(empty: bool, measured: bool, scrolled: bool, height: f32, max: f32, offset: f32) -> bool {
     empty || measured && height > 0.0 && max <= 0.5
         || scrolled && height > 0.0 && offset <= height && (offset <= 0.5 || max - offset > 25.0)
@@ -57,18 +51,23 @@ async fn fetch_page(
     address: &Value,
     before: u64,
     min_messages: usize,
+    known_turn_start: Option<i64>,
 ) -> Result<HistoryPage, String> {
     use super::super::transport::{UnaryFailure, unary_result_within};
     // An older page of a long Session can exceed the default 1 MiB RPC cap,
     // as the newest page can.
-    let mut page = unary_result_within::<HistoryPage>(
-        "session/events",
-        serde_json::json!({"request": {
+    let mut request = serde_json::json!({
             "address": address,
             "beforeSeq": before,
             "maxMessages": 500,
             "turnWindow": {"minMessages": min_messages, "minTurns": 2},
-        }}),
+    });
+    if let Some(start) = known_turn_start.filter(|start| *start >= 0 && (*start as u64) < before) {
+        request["knownTurnStart"] = start.into();
+    }
+    let mut page = unary_result_within::<HistoryPage>(
+        "session/events",
+        serde_json::json!({"request": request}),
         super::composer::HISTORY_PAGE_LIMIT,
     )
     .await
@@ -561,12 +560,13 @@ impl Hero {
         let first_seq = self.window_first_seq();
         let has_more = self.turn.has_more;
         let address = self.subagents.wire_address(&session);
+        let known = self.known_turn_start();
         cx.spawn_in(window, async move |owner, cx| {
             let mut pages: Vec<HistoryPage> = Vec::new();
             let mut before = first_seq;
             let mut more = has_more;
             while more && before.is_some_and(|before| before > seq) {
-                let result = fetch_page(&address, before.unwrap_or_default(), 200).await;
+                let result = fetch_page(&address, before.unwrap_or_default(), 200, known).await;
                 let stale = owner
                     .read_with(cx, |hero, _| {
                         hero.turn.jump_generation != generation
@@ -676,8 +676,9 @@ impl Hero {
         let follow = self.turn.follow_generation;
         let jump = self.turn.jump_generation;
         let address = self.subagents.wire_address(&session);
+        let known = self.known_turn_start();
         cx.spawn_in(window, async move |owner, cx| {
-            let result = fetch_page(&address, before, 50).await;
+            let result = fetch_page(&address, before, 50, known).await;
             let _ = owner.update_in(cx, |hero, window, cx| {
                 if hero.turn.follow_generation != follow {
                     return;
@@ -720,7 +721,11 @@ impl Hero {
     }
 
     fn window_first_seq(&self) -> Option<u64> {
-        self.turn.events.iter().find_map(|raw| event_seq(raw))
+        self.turn.events.iter().find_map(|entry| entry.seq.and_then(|seq| u64::try_from(seq).ok()))
+    }
+
+    fn known_turn_start(&self) -> Option<i64> {
+        self.turn.opening_turn.as_ref().filter(|opening| opening.can_clip_usage()).map(|opening| opening.start_seq)
     }
 
     /// Fold an older history page ahead of the loaded window.
@@ -729,9 +734,11 @@ impl Hero {
     ) {
         self.turn.has_more = has_more;
         self.turn.rail.checked_fill = false;
-        self.turn.opening_turn = opening_turn.filter(|opening| older.first().is_some_and(|first| {
-            first["seq"].as_i64().is_some_and(|seq| opening.start_seq < seq)
-        }));
+        let previous = self.turn.opening_turn.take();
+        self.turn.opening_turn = older.first().and_then(|first| first["seq"].as_i64()).and_then(|seq| {
+            opening_turn.filter(|opening| opening.start_seq < seq)
+                .or_else(|| previous.and_then(|opening| opening.before(seq)))
+        });
         let mut wire: Vec<SessionWireEvent> = older
             .iter()
             .filter_map(|event| serde_json::from_value(event.clone()).ok())
@@ -739,10 +746,11 @@ impl Hero {
         // Rows a long chat dropped lie between this page and the rows left.
         if self.turn.transcript.dropped() {
             self.turn.transcript.reopen_dropped();
-            wire.extend(self.turn.events.iter().filter_map(|raw| serde_json::from_str(raw).ok()));
+            wire.extend(self.turn.events.iter().filter_map(|entry| serde_json::from_str(&entry.raw).ok()));
         }
         self.turn.transcript.prepend_events(&wire);
-        let mut events: Vec<Arc<str>> = older.iter().map(|event| Arc::from(event.to_string())).collect();
+        let mut events: Vec<_> = older.iter().map(super::history::Entry::new).collect();
+        self.turn.history_bytes += events.iter().map(|entry| entry.raw.len()).sum::<usize>();
         events.append(&mut self.turn.events);
         self.turn.events = events;
         let cwd = self
@@ -753,9 +761,9 @@ impl Hero {
         self.turn.activity.clear();
         self.turn.activity.set_cwd(cwd);
         self.turn.activity.seed_history(self.turn.opening_turn.as_ref());
-        for raw in &self.turn.events {
-            if let Ok(event) = serde_json::from_str::<Value>(raw) {
-                self.turn.activity.apply_saved(&event, raw);
+        for saved in &self.turn.events {
+            if let Ok(event) = serde_json::from_str::<Value>(&saved.raw) {
+                saved.fold(&event, &mut self.turn.activity);
             }
         }
         self.turn.sync_lines();
@@ -1152,12 +1160,57 @@ mod tests {
             };
             check(chat);
             assert!(chat.conversing() && !chat.turn.has_no_turns());
-            chat.prepend_history(start, false, None);
+            chat.prepend_history(start[3..].to_vec(), true, None);
+            check(chat);
+            assert_eq!(chat.turn.opening_turn.as_ref().unwrap().start_seq, 0);
+            chat.prepend_history(start[..3].to_vec(), false, None);
             check(chat);
             assert_eq!(chat.turn.activity.steps(4).len(), 1);
-            assert_eq!(chat.turn.events.iter().filter_map(|raw| event_seq(raw)).collect::<Vec<_>>(),
+            assert_eq!(chat.turn.events.iter().filter_map(|entry| entry.seq).collect::<Vec<_>>(),
                 (0..=8).collect::<Vec<_>>());
             assert!(chat.turn.opening_turn.is_none() && !chat.turn.has_more);
+        });
+    }
+
+    #[gpui::test]
+    fn an_evicted_result_survives_prepend_and_reconnect_as_the_same_step(cx: &mut gpui::TestAppContext) {
+        use dsh_ui_prelude::{Appearance, Catalog, Locale, Theme};
+        use serde_json::json;
+
+        cx.update(|cx| {
+            Theme::init(cx, Appearance::Dark);
+            Catalog::init(cx, Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (chat, cx) = cx.add_window_view(Hero::new);
+        let event = |seq, kind, data: Value| json!({"type":kind,"seq":seq,"time":seq,"surfaceOp":"append","data":data});
+        let prompt = event(1, "user/message", json!({"turn":1,"id":"u1","source":{"kind":"user"},
+            "content":[{"type":"text","text":"fixture prompt"}]}));
+        let call = event(2, "assistant/message", json!({"turn":1,"message":{"content":[
+            {"type":"tool-call","id":"c1","name":"read","arguments":{"file_path":"file.txt"}}
+        ]}}));
+        let result = event(3, "tool/result", json!({"turn":1,"message":{"source":{"callId":"c1"},
+            "content":[{"type":"text","text":"a readable result\n".repeat(4096)}]}}));
+        let reply = event(4, "assistant/message", json!({"turn":1,"message":{"content":[{"type":"text","text":"Done"}]}}));
+        let end = event(5, "turn/end", json!({"turn":1,"reason":{"kind":"completed"}}));
+        let snapshot = |events: &[&Value], has_more| json!({"type":"snapshot","cursor":events.last().unwrap()["seq"],
+            "records":events.iter().map(|event| json!({"type":"event","event":event})).collect::<Vec<_>>(),
+            "hasMore":has_more,"projections":{}});
+        chat.update_in(cx, |chat, window, cx| {
+            chat.receive_session(snapshot(&[&prompt, &call, &result, &reply, &end], true), window, cx);
+            let kept = chat.turn.activity.settled_calls().next().unwrap().clone();
+            let freed = chat.turn.events[2].slim_result(&kept, cx);
+            assert!(freed > 64 * 1024);
+            chat.turn.history_bytes -= freed;
+            let start = event(0, "turn/start", json!({"turn":1}));
+            chat.prepend_history(vec![start], false, None);
+            assert_eq!(chat.turn.activity.steps(1).len(), 1);
+            assert_eq!(chat.turn.activity.settled_calls().next(), Some(&kept));
+            chat.receive_session(snapshot(&[&reply, &end], true), window, cx);
+            assert_eq!(chat.turn.events.iter().filter_map(|row| row.seq).collect::<Vec<_>>(), (0..=5).collect::<Vec<_>>());
+            assert_eq!(chat.turn.activity.steps(1).len(), 1);
+            assert_eq!(chat.turn.activity.settled_calls().next(), Some(&kept));
+            assert!((kept.for_plugin("c1").read)().is_none());
         });
     }
 

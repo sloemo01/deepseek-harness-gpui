@@ -31,6 +31,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, Weak};
 
 mod log_frames;
+mod log_window;
+pub use log_window::LogWindow;
 
 use crate::codec::RETIRED_POLICY_HEADER_FIELDS;
 use crate::migration_generation::{
@@ -151,30 +153,44 @@ fn is_enoent(error: &std::io::Error) -> bool {
 /// Locate complete frames without decompressing their blocks. Invalid complete
 /// structure rejects; EOF inside the final frame returns its start for repair.
 pub fn scan_zstd_frames(buffer: &[u8], max_frames: Option<usize>) -> Result<ZstdFrameScan, String> {
+    scan_zstd_ranges(buffer.len(), max_frames, |offset, into| {
+        into.copy_from_slice(&buffer[offset..offset + into.len()]);
+        Ok(())
+    })
+}
+
+/// Frame indexing needs only the magic, descriptor and block headers.
+fn scan_zstd_ranges(
+    len: usize, max_frames: Option<usize>, mut read: impl FnMut(usize, &mut [u8]) -> Result<(), String>,
+) -> Result<ZstdFrameScan, String> {
     const MAGIC: [u8; 4] = 0xFD2F_B528u32.to_le_bytes();
     let mut frames = Vec::new();
     let mut offset = 0usize;
-    while offset < buffer.len() {
+    while offset < len {
         let start = offset;
-        if buffer.len() - offset < 4 {
+        if len - offset < 4 {
             return Ok(ZstdFrameScan {
                 frames,
                 torn_start: Some(start),
             });
         }
-        if buffer[offset..offset + 4] != MAGIC {
+        let mut magic = [0; 4];
+        read(offset, &mut magic)?;
+        if magic != MAGIC {
             return Err(format!(
                 "corrupt Zstandard session log: invalid frame magic at byte {offset}"
             ));
         }
         offset += 4;
-        if offset == buffer.len() {
+        if offset == len {
             return Ok(ZstdFrameScan {
                 frames,
                 torn_start: Some(start),
             });
         }
-        let descriptor = buffer[offset];
+        let mut descriptor = [0];
+        read(offset, &mut descriptor)?;
+        let descriptor = descriptor[0];
         offset += 1;
         if (descriptor & 0x18) != 0 {
             return Err(format!(
@@ -198,7 +214,7 @@ pub fn scan_zstd_frames(buffer: &[u8], max_frames: Option<usize>) -> Result<Zstd
         };
         let remaining_header_bytes =
             usize::from(!single_segment) + dictionary_bytes + content_size_bytes;
-        if buffer.len() - offset < remaining_header_bytes {
+        if len - offset < remaining_header_bytes {
             return Ok(ZstdFrameScan {
                 frames,
                 torn_start: Some(start),
@@ -207,15 +223,15 @@ pub fn scan_zstd_frames(buffer: &[u8], max_frames: Option<usize>) -> Result<Zstd
         offset += remaining_header_bytes;
 
         loop {
-            if buffer.len() - offset < 3 {
+            if len - offset < 3 {
                 return Ok(ZstdFrameScan {
                     frames,
                     torn_start: Some(start),
                 });
             }
-            let block_header = u32::from(buffer[offset])
-                | (u32::from(buffer[offset + 1]) << 8)
-                | (u32::from(buffer[offset + 2]) << 16);
+            let mut block_header = [0; 4];
+            read(offset, &mut block_header[..3])?;
+            let block_header = u32::from_le_bytes(block_header);
             offset += 3;
             let last_block = (block_header & 1) != 0;
             let block_type = (block_header >> 1) & 0x03;
@@ -227,7 +243,7 @@ pub fn scan_zstd_frames(buffer: &[u8], max_frames: Option<usize>) -> Result<Zstd
                 ));
             }
             let payload_bytes = if block_type == 0x01 { 1 } else { block_size };
-            if buffer.len() - offset < payload_bytes {
+            if len - offset < payload_bytes {
                 return Ok(ZstdFrameScan {
                     frames,
                     torn_start: Some(start),
@@ -239,7 +255,7 @@ pub fn scan_zstd_frames(buffer: &[u8], max_frames: Option<usize>) -> Result<Zstd
             }
         }
         if checksum {
-            if buffer.len() - offset < 4 {
+            if len - offset < 4 {
                 return Ok(ZstdFrameScan {
                     frames,
                     torn_start: Some(start),
