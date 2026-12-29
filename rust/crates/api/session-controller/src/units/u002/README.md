@@ -34,6 +34,7 @@ oracle; this directory intentionally does not embed or execute TypeScript.
   settlement matching, live event windows, and projection value merging
   (`sequenced` wins by higher seq; `cached` yields; baselines clear stale rows).
 - Progress reminders in eligible main chats are logged once as the last input of an ongoing tool step. The counter follows committed replies and admitted user steering; retries reuse the logged message without changing the earlier request.
+- A GPT reply with only commentary text and no tool calls can continue an eligible turn before its finalizers run. A tool call resets the two-continuation budget. A stopped or replaced turn cannot use a pending continuation note.
 - Package locale metadata preserved as Rust constants in `locale.rs`.
 
 ## Integration contracts owned by neighboring units

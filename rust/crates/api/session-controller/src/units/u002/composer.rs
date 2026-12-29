@@ -749,6 +749,12 @@ pub trait CutReplyListener: Send + Sync {
 
 #[async_trait]
 pub trait TurnStoppingListener: Send + Sync {
+    /// A continuation listener may queue input before any turn finalizer runs.
+    /// Return true only after queuing input for the current turn's next step.
+    fn continue_turn(&self, _input: &TurnStoppingHookInput) -> Result<bool, Failure> {
+        Ok(false)
+    }
+
     async fn call(&self, input: TurnStoppingHookInput) -> Result<(), Failure>;
 }
 
@@ -1002,6 +1008,11 @@ impl TurnHooks for AgentHookDispatcher {
             let state = self.state.lock().expect("hook registry poisoned");
             self.admitted(&state.turn_stopping)
         };
+        for listener in &listeners {
+            if listener.continue_turn(&input)? {
+                return Ok(());
+            }
+        }
         for listener in listeners {
             listener.call(input.clone()).await?;
         }
@@ -1896,7 +1907,15 @@ impl TurnSession for LiveAgentTurnSession {
     }
 
     async fn return_claimed_input(&self) -> Result<(), Failure> {
-        self.agent.return_claim().map_err(session_failure)
+        self.agent.return_claim().map_err(session_failure)?;
+        // Stop may keep human input, but a continuation cannot reopen work.
+        let inbox = self.agent.inbox_state();
+        for message in inbox.next_step.iter().chain(&inbox.next_turn) {
+            if progress::is_continuation(message.as_value()) {
+                self.agent.remove_inbox_message(message.id()).map_err(session_failure)?;
+            }
+        }
+        Ok(())
     }
 
     fn step_route(&self, previous: &ModelRoute) -> ModelRoute {
@@ -2140,6 +2159,12 @@ impl TurnSession for LiveAgentTurnSession {
             .map_err(session_failure)?;
         claimed
             .iter()
+            .filter(|message| {
+                // A crash may leave an injected note in the durable inbox.
+                let value = message.as_value();
+                !progress::is_continuation(value) || (position.step > 1
+                    && value.pointer("/source/turn").and_then(Value::as_u64) == Some(position.turn))
+            })
             .map(|message| loop_message_from_user(message.as_value()))
             .collect()
     }
@@ -3444,6 +3469,7 @@ pub struct AgentTurnComposer {
     _plan_registration: Option<HookRegistration>,
     _model_switch_registration: Option<HookRegistration>,
     _progress_registration: Option<HookRegistration>,
+    _progress_stopping_registration: Option<HookRegistration>,
     _goal_registration: Option<HookRegistration>,
     _compaction_registrations: Vec<HookRegistration>,
     _js_pre_step_registration: Option<HookRegistration>,
@@ -3493,10 +3519,12 @@ impl AgentTurnComposer {
         );
         // The outermost pre-step listener appends the reminder after every
         // other listener has decided what enters the request.
-        let progress_registration = (!agent.is_subagent()).then(|| {
-            hooks.register_pre_step(
-                Some(agent.scope_key()), Arc::new(progress::ProgressPreStep::new(session.clone())),
-            )
+        let progress = (!agent.is_subagent()).then(|| Arc::new(progress::ProgressHooks::new(session.clone())));
+        let progress_registration = progress.as_ref().map(|listener| {
+            hooks.register_pre_step(Some(agent.scope_key()), listener.clone())
+        });
+        let progress_stopping_registration = progress.map(|listener| {
+            hooks.register_turn_stopping(Some(agent.scope_key()), listener)
         });
         // As in the original, a subagent keeps the model it was given.
         let model_switch_registration = (!agent.is_subagent()).then(|| {
@@ -3613,6 +3641,7 @@ impl AgentTurnComposer {
             _plan_registration: plan_registration,
             _model_switch_registration: model_switch_registration,
             _progress_registration: progress_registration,
+            _progress_stopping_registration: progress_stopping_registration,
             _goal_registration: goal_registration,
             _compaction_registrations: compaction_registrations,
             _js_pre_step_registration: js_pre_step_registration,

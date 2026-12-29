@@ -3,13 +3,16 @@ use std::time::Duration;
 
 use dsh_api_session_controller::units::u002::{
     agent_program::{AgentProgram, ProgramChat},
-    composer::{AgentTurnComposer, TurnCompositionServices, canonical_loop_message},
+    composer::{
+        AgentTurnComposer, TurnCompositionServices, TurnStoppingListener, canonical_loop_message,
+    },
 };
 use dsh_core::session_header::{SessionHeader, SessionOrigin};
 use dsh_core_agent::{Agent, CancelCause, UserMessage, units::u031b::AgentOptions};
 use dsh_core_agent_loop::{
     Cancellation, ContentBlock, Failure, FinishReason, ModelAdapter, ModelRequest, ModelRoute,
-    ModelStream, PreparedModel, StreamChunk, ToolOutcome, ToolRequest,
+    ModelStream, PreparedModel, ReplayState, StreamChunk, ToolOutcome, ToolRequest,
+    TurnStoppingHookInput,
 };
 use dsh_core_session::units::u023a::LiveSession;
 use dsh_core_system_prompt::units::u042a::{PromptSection, SystemPrompt};
@@ -21,11 +24,18 @@ use dsh_prelude::serde_json::{Value, json};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 const NOTE: &str = "progress-reminder";
+const CONTINUE: &str = "progress-continuation";
+const COMMENTARY: &[Option<&str>] = &[Some("commentary")];
+const FINAL: &[Option<&str>] = &[Some("final_answer")];
+
+type Phases = &'static [(u64, &'static [Option<&'static str>])];
 
 #[derive(Clone)]
 struct Script {
     /// Each entry before the last produces a tool call. The last ends the turn.
     replies: &'static [&'static str],
+    /// Overrides a step with a no-tool reply carrying the listed text phases.
+    phases: Phases,
     retry_at: Option<u64>,
     seen: Arc<Mutex<Vec<Seen>>>,
 }
@@ -127,6 +137,27 @@ impl PreparedModel for Prepared {
             index: 0,
             text: "not a progress update".into(),
         })];
+        if let Some((_, phases)) = self.script.phases.iter().find(|(at, _)| *at == step) {
+            let mut blocks = vec![Value::Null]; // The reasoning block is not spoken text.
+            for (index, phase) in phases.iter().enumerate() {
+                chunks.push(Ok(StreamChunk::TextDelta {
+                    index: index as u64 + 1,
+                    text: text.into(),
+                }));
+                blocks.push(match phase {
+                    Some(phase) => json!({"type":"text","phase":phase}),
+                    None => json!({"type":"text"}),
+                });
+            }
+            chunks.push(Ok(StreamChunk::Finish {
+                reason: FinishReason::Stop,
+                replay_state: Some(ReplayState {
+                    response: json!({"kind":"openai-codex","version":1}),
+                    blocks: Some(blocks),
+                }),
+            }));
+            return Ok(Box::pin(stream::iter(chunks)));
+        }
         if !text.is_empty() {
             chunks.push(Ok(StreamChunk::TextDelta {
                 index: 1,
@@ -217,6 +248,7 @@ async fn silence_adds_only_a_logged_suffix_and_retries_do_not_duplicate_it() {
         .unwrap();
         let script = Script {
             replies: &REPLIES,
+            phases: &[],
             retry_at: Some(3),
             seen: Arc::default(),
         };
@@ -335,6 +367,7 @@ async fn reminder_waits_for_one_silent_reply_to_running_user_steering() {
     let (prompt, _section) = prompt();
     let script = Script {
         replies: &["I started", " ", "Done"],
+        phases: &[],
         retry_at: None,
         seen: Arc::default(),
     };
@@ -404,6 +437,7 @@ async fn progress_reminders_skip_excluded_and_ended_turns() {
         };
         let script = Script {
             replies,
+            phases: &[],
             retry_at: None,
             seen: Arc::default(),
         };
@@ -432,4 +466,158 @@ async fn progress_reminders_skip_excluded_and_ended_turns() {
             "{case}"
         );
     }
+}
+
+#[derive(Default)]
+struct CountStops(AtomicUsize);
+
+#[async_trait]
+impl TurnStoppingListener for CountStops {
+    async fn call(&self, _: TurnStoppingHookInput) -> Result<(), Failure> {
+        self.0.fetch_add(1, Ordering::Relaxed);
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn commentary_only_continues_twice_before_running_finalizers() {
+    let agent = test_agent(
+        SessionHeader::new("commentary-loop".into(), 1),
+        "openai-codex",
+    );
+    let (prompt, _section) = prompt();
+    let script = Script {
+        replies: &[
+            "I checked the input",
+            "I found the next step",
+            "I am still narrating",
+            "Unexpected step",
+        ],
+        phases: &[(1, COMMENTARY), (2, COMMENTARY), (3, COMMENTARY)],
+        retry_at: None,
+        seen: Arc::default(),
+    };
+    let services =
+        TurnCompositionServices::new(Arc::new(script.clone()), Arc::new(ToolRegistry::new()))
+            .with_system_prompt(prompt);
+    let composer = AgentTurnComposer::install(agent.clone(), services);
+    let stops = Arc::new(CountStops::default());
+    let _finalizer = composer
+        .hooks()
+        .register_turn_stopping(Some(agent.scope_key()), stops.clone());
+    run(&agent, &composer).await;
+    let seen = script.seen.lock().unwrap();
+    assert_eq!(
+        seen.iter().map(|request| request.step).collect::<Vec<_>>(),
+        [1, 2, 3]
+    );
+    for pair in seen.windows(2) {
+        let note = pair[1].messages.last().unwrap();
+        assert_eq!(note["source"]["kind"], CONTINUE);
+        assert!(
+            note["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("go on with the work")
+        );
+        assert!(pair[1].messages.starts_with(&pair[0].messages));
+    }
+    let events = agent.events();
+    assert_eq!(
+        events
+            .iter()
+            .filter(|event| event.kind == "turn/start")
+            .count(),
+        1
+    );
+    assert_eq!(events.iter().filter(|event| event.kind == "user/message" && event.data["source"]["kind"] == CONTINUE).count(), 2);
+    assert_eq!(
+        stops.0.load(Ordering::Relaxed),
+        1,
+        "only the real end reaches a finalizer"
+    );
+    assert!(!agent.inbox_state().has_pending());
+}
+
+#[tokio::test]
+async fn final_unmarked_and_empty_text_finish_without_a_continuation() {
+    const CASES: &[(&str, &[&str], Phases)] = &[
+        ("final", &["Done"], &[(1, FINAL)]),
+        ("unmarked", &["Done"], &[(1, &[None])]),
+        ("mixed-final", &["Done"], &[(1, &[Some("commentary"), Some("final_answer")])]),
+        ("mixed-unmarked", &["Done"], &[(1, &[Some("commentary"), None])]),
+        ("whitespace", &[" \n"], &[(1, COMMENTARY)]),
+    ];
+    for &(name, replies, phases) in CASES {
+        let agent = test_agent(SessionHeader::new(name.into(), 1), "openai-codex");
+        let (prompt, _section) = prompt();
+        let script = Script { replies, phases, retry_at: None, seen: Arc::default() };
+        let composer = AgentTurnComposer::install(agent.clone(),
+            TurnCompositionServices::new(Arc::new(script.clone()), Arc::new(ToolRegistry::new())).with_system_prompt(prompt));
+        run(&agent, &composer).await;
+        assert_eq!(script.seen.lock().unwrap().len(), 1, "{name}");
+        assert!(agent.events().iter().all(|event| event.data["source"]["kind"] != CONTINUE));
+        assert!(!agent.inbox_state().has_pending(), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn tool_call_renews_the_budget_and_old_continuation_input_does_not_cross_turns() {
+    let agent = test_agent(SessionHeader::new("commentary-tool-reset".into(), 1), "openai-codex");
+    let (prompt, _section) = prompt();
+    // A non-waking splice can survive a crash before the note enters a step.
+    let mut stale = UserMessage::new_text("stale note", CONTINUE).into_value();
+    stale["source"]["turn"] = 0.into();
+    agent.inject(UserMessage::from_value(stale).unwrap()).unwrap();
+    let script = Script {
+        replies: &["Checking the input", "Next I will read", "Reading now", "The read is done", "Wrapping up", "Done"],
+        phases: &[(1, COMMENTARY), (2, &[Some("commentary"), Some("commentary")]), (4, COMMENTARY), (5, COMMENTARY), (6, FINAL)],
+        retry_at: None,
+        seen: Arc::default(),
+    };
+    let tools = Arc::new(ToolRegistry::new());
+    let _tool = tools.register(fixture_tool(|| {})).unwrap();
+    let composer = AgentTurnComposer::install(agent.clone(),
+        TurnCompositionServices::new(Arc::new(script.clone()), tools).with_system_prompt(prompt));
+    run(&agent, &composer).await;
+    let seen = script.seen.lock().unwrap();
+    assert_eq!(seen.len(), 6);
+    assert_eq!(seen.iter().filter(|call| call.messages.last().unwrap()["source"]["kind"] == CONTINUE)
+        .map(|call| call.step).collect::<Vec<_>>(), [2, 3, 5, 6]);
+    assert!(seen.iter().flat_map(|call| &call.messages).all(|msg| msg["content"][0]["text"] != "stale note"));
+    assert!(!agent.inbox_state().has_pending());
+}
+
+#[tokio::test]
+async fn stopping_after_the_continuation_is_queued_leaves_human_input_only() {
+    let agent = test_agent(SessionHeader::new("commentary-stop".into(), 1), "openai-codex");
+    let (prompt, _section) = prompt();
+    let script = Script { replies: &["I will check one more thing", "Unexpected step"],
+        phases: &[(1, COMMENTARY)], retry_at: None, seen: Arc::default() };
+    let composer = AgentTurnComposer::install(agent.clone(),
+        TurnCompositionServices::new(Arc::new(script.clone()), Arc::new(ToolRegistry::new())).with_system_prompt(prompt));
+    let called = Arc::new(AtomicUsize::new(0));
+    let stopped = called.clone();
+    let cancel = Arc::downgrade(&agent);
+    let session = agent.session();
+    let subscription = session.observe(Arc::new(move |event| {
+        if event.kind == "agent/inbox/spliced" && event.data["inserted"].as_array().is_some_and(|inserted| {
+            inserted.iter().any(|message| message["source"]["kind"] == CONTINUE)
+        }) && stopped.fetch_add(1, Ordering::Relaxed) == 0 {
+            cancel.upgrade().unwrap().cancel(CancelCause::User, true).unwrap();
+        }
+    }));
+    // An ordinary queued message must not be removed by Stop's cleanup.
+    agent.send(UserMessage::new_text("start", "user"), dsh_core_agent::InboxTarget::NextTurn, false).unwrap();
+    agent.send(UserMessage::new_text("keep me", "user"), dsh_core_agent::InboxTarget::NextTurn, false).unwrap();
+    composer.wake();
+    tokio::time::timeout(Duration::from_secs(10), agent.when_idle()).await.unwrap();
+    session.unobserve(subscription);
+    assert!(called.load(Ordering::Relaxed) > 0);
+    assert_eq!(script.seen.lock().unwrap().len(), 1);
+    let inbox = agent.inbox_state();
+    assert!(inbox.next_step.is_empty());
+    assert_eq!(inbox.next_turn.len(), 1);
+    assert_eq!(inbox.next_turn[0].as_value()["content"][0]["text"], "keep me");
+    assert_eq!(agent.events().last().unwrap().data["reason"]["kind"], "aborted");
 }

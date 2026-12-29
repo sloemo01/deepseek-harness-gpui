@@ -6,11 +6,17 @@ use dsh_core_session::units::u023a::LiveSession;
 
 use super::{
     EventEnvelope, Failure, LiveAgentTurnSession, PreStepDecision, PreStepHookInput,
-    PreStepListener, PreStepNext, StepPosition, UserMessage, Value, async_trait,
-    loop_message_from_user,
+    PreStepListener, PreStepNext, StepPosition, TurnStoppingHookInput, TurnStoppingListener,
+    UserMessage, Value, async_trait, loop_message_from_user, session_failure,
 };
 
 const SOURCE: &str = "progress-reminder";
+const CONTINUATION_SOURCE: &str = "progress-continuation";
+const CONTINUATION_TEXT: &str = concat!(
+    "<system-reminder>\nThe user has read your update. Please go on with the work, ",
+    "or give your final answer if everything is done.\n</system-reminder>",
+);
+const MAX_CONTINUATIONS_WITHOUT_TOOLS: u8 = 2;
 const FIRST_SILENT_REPLIES: u64 = 2;
 const REPLIES_BETWEEN_UPDATES: u64 = 8;
 const MIN_REPLIES_FOR_ELAPSED_TIME: u64 = 2;
@@ -35,12 +41,14 @@ struct Turn {
     steering_step: Option<u64>,
     last_note: Option<SentNote>,
     notes: u8,
+    continuations: u8,
 }
 
 #[derive(Clone, Copy)]
 struct Reply {
     step: u64,
     had_tool_call: bool,
+    commentary_only: bool,
 }
 
 struct SentNote {
@@ -160,6 +168,18 @@ impl Silence {
             previous_ignored: turn.last_note.is_some(),
         })
     }
+
+    fn needs_continuation(&self, number: u64) -> bool {
+        self.open.as_ref().is_some_and(|turn| {
+            turn.number == number
+                && turn.continuations < MAX_CONTINUATIONS_WITHOUT_TOOLS
+                && turn.last_reply.is_some_and(|reply| reply.commentary_only)
+        })
+    }
+}
+
+pub(super) fn is_continuation(message: &Value) -> bool {
+    message.pointer("/source/kind").and_then(Value::as_str) == Some(CONTINUATION_SOURCE)
 }
 
 impl Turn {
@@ -183,6 +203,9 @@ impl Turn {
                         });
                         self.notes = (self.notes + 1).min(NOTES_BEFORE_BACKOFF);
                     }
+                    Some(CONTINUATION_SOURCE) => {
+                        self.continuations = self.continuations.saturating_add(1);
+                    }
                     _ => {}
                 }
             }
@@ -202,10 +225,9 @@ impl Turn {
     }
 
     fn observe_reply(&mut self, event: &EventEnvelope, step: u64) {
-        let content = event
-            .data
-            .get("message")
-            .and_then(|message| message.get("content"))
+        let message = event.data.get("message").unwrap_or(&Value::Null);
+        let content = message
+            .get("content")
             .and_then(Value::as_array)
             .map(Vec::as_slice)
             .unwrap_or_default();
@@ -223,11 +245,15 @@ impl Turn {
                 _ => {}
             }
         }
-        self.last_reply = Some(Reply {
-            step,
-            had_tool_call: had_tool_call
-                && event.data.get("interrupted").and_then(Value::as_bool) != Some(true),
-        });
+        let interrupted = event.data.get("interrupted").and_then(Value::as_bool) == Some(true);
+        let commentary_only = words && !had_tool_call && !interrupted
+            && event.data.get("stream").and_then(Value::as_array).and_then(|stream| stream.last())
+                .is_some_and(|finish| finish.pointer("/chunk/reason/kind").and_then(Value::as_str) == Some("stop"))
+            && commentary_text_only(message, content);
+        self.last_reply = Some(Reply { step, had_tool_call: had_tool_call && !interrupted, commentary_only });
+        if had_tool_call {
+            self.continuations = 0;
+        }
         if words {
             self.last_words_at = Some(event.time);
             self.silent_replies = 0;
@@ -240,14 +266,30 @@ impl Turn {
     }
 }
 
-pub(super) struct ProgressPreStep {
+/// Replay entries are in the same order as the committed content blocks.
+fn commentary_text_only(message: &Value, content: &[Value]) -> bool {
+    let Some(replay) = message.pointer("/source/replayState") else { return false };
+    if replay["response"]["kind"] != "openai-codex" {
+        return false;
+    }
+    let Some(blocks) = replay["blocks"].as_array() else { return false };
+    blocks.len() == content.len() && blocks.iter().zip(content).all(|(replay, block)| {
+        match block.get("type").and_then(Value::as_str) {
+            Some("reasoning") => true,
+            Some("text") => replay["type"] == "text" && replay["phase"] == "commentary",
+            _ => false,
+        }
+    })
+}
+
+pub(super) struct ProgressHooks {
     turn_session: Arc<LiveAgentTurnSession>,
     session: LiveSession,
     silence: Arc<Mutex<Silence>>,
     observer: u64,
 }
 
-impl ProgressPreStep {
+impl ProgressHooks {
     pub(super) fn new(turn_session: Arc<LiveAgentTurnSession>) -> Self {
         let session = turn_session.agent.session();
         let silence = Arc::new(Mutex::new(Silence::default()));
@@ -282,14 +324,14 @@ impl ProgressPreStep {
     }
 }
 
-impl Drop for ProgressPreStep {
+impl Drop for ProgressHooks {
     fn drop(&mut self) {
         self.session.unobserve(self.observer);
     }
 }
 
 #[async_trait]
-impl PreStepListener for ProgressPreStep {
+impl PreStepListener for ProgressHooks {
     async fn call(
         &self,
         input: PreStepHookInput,
@@ -332,6 +374,29 @@ impl PreStepListener for ProgressPreStep {
             )?);
         }
         Ok(decision)
+    }
+}
+
+#[async_trait]
+impl TurnStoppingListener for ProgressHooks {
+    fn continue_turn(&self, input: &TurnStoppingHookInput) -> Result<bool, Failure> {
+        if input.signal.cause().is_some() {
+            return Ok(false);
+        }
+        let needs_continuation = self.silence.lock().expect("progress counter poisoned")
+            .needs_continuation(input.turn);
+        if !needs_continuation || !self.turn_session.progress_updates_enabled() || input.signal.cause().is_some() {
+            return Ok(false);
+        }
+        let mut value = UserMessage::new_text(CONTINUATION_TEXT, CONTINUATION_SOURCE).into_value();
+        value["source"]["turn"] = input.turn.into();
+        let note = UserMessage::from_value(value).map_err(session_failure)?;
+        self.turn_session.agent.inject(note).map_err(session_failure)?;
+        Ok(true)
+    }
+
+    async fn call(&self, _input: TurnStoppingHookInput) -> Result<(), Failure> {
+        Ok(())
     }
 }
 
