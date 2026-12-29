@@ -860,13 +860,16 @@ mod tests {
             .system_prompt
             .assemble(Some(scope))
             .expect("assemble scoped prompt");
-        assert_eq!(assembly.sections.len(), 19);
+        assert_eq!(assembly.sections.len(), 20);
         assert_eq!(assembly.sections[0].name, "harness:identity");
         assert_eq!(assembly.sections[1].name, "deployment:persona-prefix");
         assert_eq!(
             assembly.sections[1].text,
             "You are a coding agent powered by the {{model}} model."
         );
+        assert_eq!(assembly.sections[2].name, "behavior:progress-updates");
+        assert_eq!(assembly.sections[2].order, 100);
+        assert!(assembly.sections[2].text.contains("a 1–2 sentence update"));
         assert_eq!(
             assembly.sections.last().expect("last section").name,
             "app:web-surface"

@@ -961,6 +961,7 @@ mod tests {
             "@deepseek-ai/dsh-tool-cordis",
             "@deepseek-ai/dsh-agent",
             "@deepseek-ai/dsh-agent-loop",
+            "@deepseek-ai/dsh-progress-updates",
         ] {
             assert!(legacy_admission(name).is_none(), "{name}");
         }

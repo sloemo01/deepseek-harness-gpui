@@ -586,6 +586,70 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn progress_updates_are_scoped_to_the_shipped_work_presets() {
+        use crate::units::u093a::{ComposeProfile, Platform, compose_profile, register_builtin_factories_without_ports};
+        use dsh_core_system_prompt::units::u042a::{PromptSection, SystemPrompt};
+
+        const NAME: &str = "@deepseek-ai/dsh-progress-updates";
+        const SECTION: &str = "behavior:progress-updates";
+        const WORDS: &str = concat!(
+            "Send the user a 1–2 sentence update before starting and at natural checkpoints so they can follow along. ",
+            "Say what you just found or finished, and what you're doing next.",
+        );
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path();
+        let compose = |name| compose_profile(ComposeProfile {
+            name, home, install_directory: home, cwd: home, overlays: &[], default_only: false,
+            platform: Platform::current(), admission: None,
+        }).unwrap();
+        let web = compose("web");
+        assert!(!web.tree.entries.iter().any(|row| row["name"] == NAME), "no global web registration");
+        let mut registry = Registry::default();
+        register_builtin_factories_without_ports(&mut registry);
+        let native = registry.has_native(NAME);
+        let mounter = LoaderPresetMounter::new(registry, Arc::new(DisabledJsBridge::default()), EvalScope::default());
+        let mut runtime = Runtime::new();
+        let row = Row::default();
+        runtime.mount(&row).await.unwrap();
+        let host = row.0.lock().unwrap().clone().unwrap();
+        let prompt = Arc::new(SystemPrompt::new());
+        host.provide("systemPrompt", prompt.clone()).unwrap();
+        prompt.section(&host, None, PromptSection::static_text("tool:fixture", 1_000, "Tool instructions")).unwrap();
+        for (id, expected) in [("standard", true), ("ptc", true), ("cordis", true), ("chat", false), ("minimal", false)] {
+            let config = &web.tree.entries.iter().find(|row| row["config"]["id"] == id).unwrap()["config"];
+            let children = config["plugins"].as_array().unwrap();
+            let places: Vec<_> = children.iter().enumerate().filter(|(_, row)| row["name"] == NAME).collect();
+            assert_eq!(places.len(), usize::from(expected), "{id} registers the guidance exactly when intended");
+            if let Some((at, _)) = places.first() {
+                assert_eq!(children[*at - 1]["id"], "persona");
+            }
+            // Activate the real prompt rows without the legacy plugins or any model call.
+            let plugins: Vec<_> = children.iter().filter(|row| row["id"] == "persona" || row["name"] == NAME).collect();
+            let definition = serde_json::from_value(json!({ "id": id, "plugins": plugins })).unwrap();
+            let mounted = mounter.mount(&host, &definition).await.unwrap();
+            let scope = ScopeKey::from_routing_id(mounted.routing_key().unwrap());
+            let count = |scope| prompt.assemble(scope).unwrap().sections.into_iter()
+                .filter(|part| part.name == SECTION).count();
+            assert_eq!(count(None), 0, "the mounted preset cannot change another session's prompt");
+            let assembled = prompt.assemble(Some(scope)).unwrap();
+            assert_eq!(count(Some(scope)), usize::from(expected));
+            if expected {
+                let order: Vec<_> = assembled.sections.iter().map(|part| part.name.as_str()).collect();
+                assert_eq!(&order[..3], &["deployment:persona-prefix", SECTION, "tool:fixture"]);
+                assert_eq!(assembled.sections[1].order, 100);
+                assert_eq!(assembled.sections[1].text, WORDS);
+            }
+            mounted.dispose().await;
+            assert_eq!(count(Some(scope)), 0, "disposing a preset removes its guidance");
+        }
+        assert!(native, "the package is native, not a legacy dependency");
+        let sdk = compose("sdk");
+        assert_eq!(sdk.tree.entries.iter().filter(|row| row["name"] == NAME).count(), 1);
+        assert!(!compose("sdk-minimal").tree.entries.iter().any(|row| row["name"] == NAME));
+        runtime.shutdown().await;
+    }
+
+    #[tokio::test]
     async fn a_mounted_preset_names_the_rows_it_runs() {
         let mut registry = Registry::default();
         registry.register_default("runs", Arc::new(RowFactory));

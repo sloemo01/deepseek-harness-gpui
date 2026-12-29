@@ -22,7 +22,7 @@ use dsh_cordis::{
     Context, Plugin,
     js_bridge::{JS_BRIDGE_SERVICE_KEY, JsBridge, JsCompatFacade},
 };
-use dsh_core_scope::units::u041a::ScopeKey;
+use dsh_core_scope::units::u041a::{PRESET_REGISTRATION_SCOPE_SERVICE, ScopeKey};
 use dsh_core_agent::{Agent, LiveAgentRegistry};
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
 use dsh_core_agent_loop::units::u029a::DEFAULT_MAX_PARALLEL_TOOL_CALLS;
@@ -35,7 +35,8 @@ use dsh_core_session::SessionHeader;
 use dsh_core_system_prompt::units::u042a::{
     ContributionText, PromptSection, SystemPrompt,
     render::{
-        DEPLOYMENT_PERSONA_PREFIX_ORDER, DEPLOYMENT_PERSONA_SUFFIX_ORDER, HARNESS_IDENTITY_ORDER,
+        BEHAVIOR_PROGRESS_UPDATES_ORDER, DEPLOYMENT_PERSONA_PREFIX_ORDER,
+        DEPLOYMENT_PERSONA_SUFFIX_ORDER, HARNESS_IDENTITY_ORDER,
         PERSONA_PREFIX_SECTION, PERSONA_SUFFIX_SECTION,
     },
 };
@@ -1386,6 +1387,37 @@ impl Plugin for SystemPromptPlugin {
 
 struct SystemPromptFactory([String; 1]);
 
+struct ProgressUpdates;
+
+#[async_trait]
+impl Plugin for ProgressUpdates {
+    fn name(&self) -> &'static str {
+        "progress-updates"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let prompt = ctx.get::<SystemPrompt>("systemPrompt")
+            .ok_or_else(|| dsh_prelude::anyhow::anyhow!("systemPrompt service is unavailable"))?;
+        let scope = ctx.get::<ScopeKey>(PRESET_REGISTRATION_SCOPE_SERVICE).as_deref().copied();
+        prompt.section(ctx, scope, PromptSection::static_text(
+            "behavior:progress-updates", BEHAVIOR_PROGRESS_UPDATES_ORDER,
+            concat!(
+                "Send the user a 1–2 sentence update before starting and at natural checkpoints so they can follow along. ",
+                "Say what you just found or finished, and what you're doing next.",
+            ),
+        ))?;
+        Ok(())
+    }
+}
+
+struct ProgressUpdatesFactory([String; 1]);
+
+impl NativeFactory for ProgressUpdatesFactory {
+    fn required_services(&self) -> &[String] { &self.0 }
+
+    fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> { Ok(Arc::new(ProgressUpdates)) }
+}
+
 impl NativeFactory for SystemPromptFactory {
     fn required_services(&self) -> &[String] {
         &self.0
@@ -1832,6 +1864,10 @@ pub fn register_core_factories(registry: &mut Registry) {
     registry.register_default(
         "@deepseek-ai/dsh-system-prompt",
         Arc::new(SystemPromptFactory(["sessionProjections".into()])),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-progress-updates",
+        Arc::new(ProgressUpdatesFactory(["systemPrompt".into()])),
     );
     registry.register_default("@deepseek-ai/dsh-commands", Arc::new(CommandsFactory));
     registry.register_default(
