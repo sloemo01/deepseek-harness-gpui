@@ -48,7 +48,7 @@ use dsh_experimental_client_ui_forge::units::u054c::model::{
 use dsh_ui_prelude::ActiveTheme;
 use dsh_ui_prelude::scrollbar::{Scrollbar, Scroller};
 use gpui::{
-    Bounds, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, KeystrokeEvent,
+    Bounds, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Instant, KeystrokeEvent,
     ListAlignment, ListOffset, ListState, MouseButton, Pixels, SharedString, Subscription,
     TextSelection, WeakEntity, Window, canvas, div, prelude::*, px,
 };
@@ -56,6 +56,7 @@ use serde_json::{Value, json};
 
 use super::forge_panel::model::{self as panel, ChangesFailure, CommitList, CommitRange};
 use super::forge_panel::{self, ForgePanel, ReadFailure, Source, unary};
+use super::live_mark::{ChangeMark, Moves};
 use super::toast::Undo;
 use host::Call;
 use model::{Between, Body, Item, Text};
@@ -86,6 +87,8 @@ pub(super) enum ChangesEvent {
     OpenFile(String),
     /// Put the change-request prompt into the chat's composer.
     CreateChangeRequest,
+    /// Redraw the dock tab's icon for a changed count.
+    CountsChanged,
 }
 
 /// What the chat is asked to quote.
@@ -123,6 +126,15 @@ struct Data {
     worktree: Option<String>,
     /// Untracked files the checkout has beside the listed ones.
     omitted: u64,
+}
+
+impl Data {
+    fn counts(&self) -> (usize, u64, u64) {
+        let (added, deleted) = self.files.iter().fold((0, 0), |(added, deleted), file| {
+            (added + file.additions, deleted + file.deletions)
+        });
+        (self.files.len(), added, deleted)
+    }
 }
 
 /// One read of the files that the host refused because the head had moved. It
@@ -232,6 +244,7 @@ pub(super) struct ChangesView {
     entry: Option<panel::ChangeRequest>,
 
     data: Option<Data>,
+    diff_mark: ChangeMark,
     failure: Option<(String, ChangesFailure)>,
     /// The read that runs, and the one that ended last.
     running: Option<String>,
@@ -369,6 +382,7 @@ impl ChangesView {
             session: None,
             entry: None,
             data: None,
+            diff_mark: ChangeMark::default(),
             failure: None,
             running: None,
             finished: None,
@@ -699,6 +713,12 @@ impl ChangesView {
                     cx.notify();
                     return;
                 }
+                if self.session.is_some() {
+                    let before = self.data.as_ref().filter(|old| old.key == data.key).map(Data::counts);
+                    if self.diff_mark.compare(before, Some(data.counts()), Instant::now()) {
+                        cx.emit(ChangesEvent::CountsChanged);
+                    }
+                }
                 self.load(data, host);
                 self.failure = None;
                 self.attempted = self.attempt;
@@ -805,6 +825,10 @@ impl ChangesView {
     fn current(&self) -> Option<&Data> {
         let key = self.data_key();
         self.data.as_ref().filter(|data| data.key == key)
+    }
+
+    pub(super) fn tab_moves(&self, key: &str) -> Moves {
+        if self.current().is_some() { self.diff_mark.with_press(key) } else { Moves::on_press(key) }
     }
 
     /// List the commits as of `revision`, with the call that names them.

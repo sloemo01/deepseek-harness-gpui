@@ -13,6 +13,7 @@ use super::copy::ForgeCopy;
 use super::model::{self, CardNotice, ChangeRequest, Ci, Tone, sign_in_need};
 use super::{ForgePanel, copy};
 use crate::app::clip;
+use crate::app::live_mark::{self, live_mark};
 
 /// Most cards the section shows before its fold row.
 const FOLD_LIMIT: usize = 3;
@@ -286,6 +287,8 @@ impl ForgePanel {
         let snapshot = entry.snapshot.as_ref();
         let tone = model::tone_of(snapshot);
         let (glyph, color) = tone_glyph(tone, cx);
+        let status_key = format!("forge-status:{}:{}", self.session, entry.url);
+        let status = self.card_marks.get(&entry.url).map_or_else(Default::default, |marks| marks.status);
         let number = model::number_of(entry);
         let url = snapshot.map_or(entry.url.as_str(), |snapshot| snapshot.url.as_str());
         let title = snapshot
@@ -318,7 +321,7 @@ impl ForgePanel {
                     cx.notify();
                 }
             }))
-            .child(div().flex_none().child(icon(glyph).size(15.0).color(color)))
+            .child(div().flex_none().child(live_mark(&status_key, glyph, status.moves(), 15.0, color.into())))
             .child(
                 div()
                     .flex_1()
@@ -481,15 +484,18 @@ impl ForgePanel {
         if serves {
             let viewer = cx.entity().downgrade();
             let view_url = url.clone();
+            let key = format!("forge-changes:{}:{url}", self.session);
+            let changes = self.card_marks.get(&url).map_or_else(Default::default, |marks| marks.changes);
             menu = menu.child(
-                chip(
-                    SharedString::from(format!("forge-changes-{url}")),
-                    "files-diff-outline",
-                    secondary(cx),
-                )
-                .on_click(move |_, _, cx| {
-                    let _ = viewer.update(cx, |panel, cx| panel.show(view_url.clone(), cx));
-                }),
+                chip_base(SharedString::from(format!("forge-changes-{url}")))
+                    .child(live_mark(&key, "files-diff-outline", changes.with_press(&key), 15.0, secondary(cx).into()))
+                    .on_click(move |_, _, cx| {
+                        live_mark::press(&key);
+                        let _ = viewer.update(cx, |panel, cx| {
+                            panel.show(view_url.clone(), cx);
+                            cx.notify();
+                        });
+                    }),
             );
         }
         if ready {

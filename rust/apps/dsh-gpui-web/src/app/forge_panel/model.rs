@@ -379,6 +379,15 @@ pub(crate) struct LocalChanges {
     pub(crate) files: Vec<ChangedFile>,
 }
 
+impl LocalChanges {
+    pub(super) fn counts(&self) -> (usize, u64, u64) {
+        let (added, deleted) = self.files.iter().fold((0, 0), |(added, deleted), file| {
+            (added + file.additions, deleted + file.deletions)
+        });
+        (self.files.len(), added, deleted)
+    }
+}
+
 /// Everything the panel shows for one Session.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -761,8 +770,8 @@ pub(crate) fn session_environment_rows(
         // A ready checkout without a fork point has no branch counts but
         // still offers staging scopes and an explicit base.
         if has_local_row(state) {
-            let local = state.local.as_ref();
-            let count = local.map_or(0, |l| l.files.len());
+            let local = state.local.as_ref().map(LocalChanges::counts);
+            let count = local.map_or(0, |(count, _, _)| count);
             let title = if count == 0 {
                 copy.t("changes.local.title")
             } else {
@@ -776,8 +785,8 @@ pub(crate) fn session_environment_rows(
                 directory: None,
                 tooltip: None,
                 note: None,
-                additions: local.map(|l| l.files.iter().map(|f| f.additions).sum()),
-                deletions: local.map(|l| l.files.iter().map(|f| f.deletions).sum()),
+                additions: local.map(|(_, additions, _)| additions),
+                deletions: local.map(|(_, _, deletions)| deletions),
                 restore: false,
                 retry: false,
             });

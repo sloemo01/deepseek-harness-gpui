@@ -554,13 +554,20 @@ impl Hero {
         use super::object_menu::{self, Object};
         let local = row.key == "forge-local";
         let ink = if row.warning { p.alias_state_warn_primary } else { p.alias_label_primary };
+        let local_key = format!("forge-local:{}", entity.read(cx).session);
+        let mark = if local {
+            let moves = entity.read(cx).local_mark.with_press(&local_key);
+            super::live_mark::live_mark(&local_key, row.glyph, moves, 16.0, ink.into()).into_any_element()
+        } else {
+            icon(row.glyph).size(16.0).color(ink).into_any_element()
+        };
         let mut row_frame = div()
             .id(row.key).group(row.key).relative()
             .flex().items_center().min_w_0()
             .gap(px(8.0)).min_h(px(28.0)).px(px(6.0))
             .rounded(px(dsh_ui_prelude::metrics::radius::SM))
             .text_size(px(13.0)).line_height(px(20.0))
-            .child(icon(row.glyph).size(16.0).color(ink));
+            .child(mark);
         let mut lines = div().flex_1().min_w_0().text_color(ink)
             .child(div().when(!row.retry, |title| title.truncate()).child(row.text));
         if row.retry {
@@ -604,7 +611,11 @@ impl Hero {
             }
             row_frame = row_frame.cursor_pointer().debug_selector(|| "forge-local".to_string())
                 .on_click(move |_, _, cx| {
-                    let _ = owner.update(cx, |panel, cx| panel.local_action(false, cx));
+                    super::live_mark::press(&local_key);
+                    let _ = owner.update(cx, |panel, cx| {
+                        panel.local_action(false, cx);
+                        cx.notify();
+                    });
                 });
             more = Some(("forge-local-more", copy.t("changes.local.actions"),
                 Object::LocalChanges(entity.read(cx).session.clone())));

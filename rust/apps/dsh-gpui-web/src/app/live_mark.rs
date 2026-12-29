@@ -474,6 +474,13 @@ fn motion(glyph: &str) -> Option<(u64, Motion)> {
             put(2, Pose { by: (-apart, apart), ..sized(1.0 - 0.5 * bump(t, 0.3, 0.75), (6.5, 8.0)) });
             put(3, Pose { by: (-apart, apart), ..redrawn(t, 0.45, 1.0) });
         }),
+        "check-circle-outline" => (1000, |t, put| {
+            put(0, STILL);
+            put(1, redrawn(t, 0.0, 0.86));
+        }),
+        "close-circle-fill" => (800, |t, put| {
+            put(0, sized(1.0 - 0.13 * bump(t, 0.0, 0.85), CENTER));
+        }),
         // Written once from the left, down the short side and up the long one.
         "check-outline" => (420, |t, put| {
             let to = 0.08 + 0.92 * span(t, 0.0, 0.95);
@@ -859,9 +866,48 @@ impl Moves {
     }
 }
 
+/// The last change to a live value, excluding its first report.
+#[derive(Clone, Copy, Default)]
+pub(super) struct ChangeMark(Option<Instant>);
+
+impl ChangeMark {
+    pub(super) fn compare<T: Eq>(&mut self, before: Option<T>, after: Option<T>, now: Instant) -> bool {
+        match (before, after) {
+            (Some(before), Some(after)) if before != after => {
+                self.0 = Some(now);
+                true
+            }
+            (Some(_), Some(_)) => false,
+            _ => {
+                self.0 = None;
+                false
+            }
+        }
+    }
+
+    pub(super) fn moves(self) -> Moves {
+        self.0.map_or(Moves::No, |at| Moves::Since(at, 1))
+    }
+
+    pub(super) fn with_press(self, key: &str) -> Moves {
+        let press = Moves::on_press(key);
+        match (self.0, press) {
+            (Some(change), Moves::Since(at, _)) => Moves::Since(change.max(at), 1),
+            (Some(_), _) => self.moves(),
+            (None, _) => press,
+        }
+    }
+}
+
 /// The button `key` is pressed.
 pub(super) fn press(key: &str) {
-    PRESSES.with_borrow_mut(|presses| presses.insert(key.to_owned(), Instant::now()));
+    // One press lasts for at most one cycle, even if its button disappears.
+    const MAX_PRESS: Duration = Duration::from_secs(3);
+    let now = Instant::now();
+    PRESSES.with_borrow_mut(|presses| {
+        presses.retain(|_, at| now.saturating_duration_since(*at) < MAX_PRESS);
+        presses.insert(key.to_owned(), now);
+    });
 }
 
 pub(super) fn forget_press(key: &str) {
@@ -1017,10 +1063,12 @@ impl RenderOnce for LiveMark {
 mod tests {
     use super::*;
 
-    const GLYPHS: [&str; 42] = [
+    const GLYPHS: [&str; 44] = [
         "terminal-outline",
         "agents-outline",
         "files-diff-outline",
+        "check-circle-outline",
+        "close-circle-fill",
         "browse-outline",
         "search-outline",
         "edit-outline",
@@ -1209,6 +1257,25 @@ mod tests {
         assert!(shown(Moves::on_press("like")) && !shown(Moves::on_press("other")));
         reset();
         assert!(!shown(Moves::on_press("like")));
+    }
+
+    #[test]
+    fn only_changed_counts_start_a_cycle() {
+        let mut mark = ChangeMark::default();
+        let now = Instant::now();
+        let old = (4, 1);
+        let next = (4, 2);
+        assert!(!mark.compare(None, Some(old), now));
+        assert_eq!(mark.moves(), Moves::No);
+        assert!(!mark.compare(Some(old), Some(old), now));
+        assert!(mark.compare(Some(old), Some(next), now));
+        assert_eq!(mark.moves(), Moves::Since(now, 1));
+        assert!(!mark.compare(Some(next), Some(next), now + Duration::from_secs(1)));
+        assert_eq!(mark.moves(), Moves::Since(now, 1), "the equal update does not restart the cycle");
+        assert!(!mark.compare(Some(next), None, now));
+        assert_eq!(mark.moves(), Moves::No);
+        assert!(!mark.compare(None, Some(old), now));
+        assert_eq!(mark.moves(), Moves::No);
     }
 
     #[test]

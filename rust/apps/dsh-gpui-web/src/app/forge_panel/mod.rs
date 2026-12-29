@@ -15,11 +15,12 @@ mod view;
 use dsh_experimental_client_ui_forge::units::u044::types::ForgePanelState;
 use dsh_ui_prelude::Catalog;
 use dsh_ui_prelude::gpui::SharedString;
-use gpui::{App, Context, EventEmitter};
+use gpui::{App, Context, EventEmitter, Instant};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
 use crate::transport::{self, Mux};
+use super::live_mark::ChangeMark;
 
 pub(crate) use copy::ForgeCopy;
 pub(crate) use model::{ChangeRequest, Scope, Source};
@@ -80,7 +81,15 @@ pub(crate) struct ForgePanel {
     /// Whether the section shows every bound change request.
     pub(super) unfolded: bool,
     cards: std::collections::HashMap<String, gpui::Entity<super::review_page::ReviewPage>>,
+    pub(super) local_mark: ChangeMark,
+    card_marks: std::collections::HashMap<String, CardMarks>,
     _mux: Option<Mux>,
+}
+
+#[derive(Default)]
+struct CardMarks {
+    changes: ChangeMark,
+    status: ChangeMark,
 }
 
 impl EventEmitter<ForgeEvent> for ForgePanel {}
@@ -160,12 +169,34 @@ impl ForgePanel {
             expanded: std::collections::HashMap::new(),
             unfolded: false,
             cards: Default::default(),
+            local_mark: ChangeMark::default(),
+            card_marks: Default::default(),
             _mux: None,
         };
         if !panel.session.is_empty() {
             panel.follow(cx);
         }
         panel
+    }
+
+    fn set_state(&mut self, state: PanelState) {
+        let now = Instant::now();
+        let local = |state: &PanelState| state.local.as_ref().map(model::LocalChanges::counts);
+        self.local_mark.compare(self.state.as_ref().and_then(local), local(&state), now);
+        self.card_marks.retain(|url, _| state.change_requests.iter().any(|entry| &entry.url == url));
+        if let Some(previous) = &self.state {
+            for entry in &state.change_requests {
+                let Some(old) = previous.change_requests.iter().find(|old| old.url == entry.url) else {
+                    continue;
+                };
+                let marks = self.card_marks.entry(entry.url.clone()).or_default();
+                let counts = |entry: &ChangeRequest| entry.snapshot.as_ref().map(|s| (s.additions, s.deletions));
+                let status = |entry: &ChangeRequest| entry.snapshot.as_ref().map(|s| (s.state, s.draft));
+                marks.changes.compare(counts(old), counts(entry), now);
+                marks.status.compare(status(old), status(entry), now);
+            }
+        }
+        self.state = Some(state);
     }
 
     /// Follow the Session's panel state.
@@ -196,7 +227,7 @@ impl ForgePanel {
                     panel.cards.retain(|url, _| {
                         state.change_requests.iter().any(|entry| &entry.url == url)
                     });
-                    panel.state = Some(state);
+                    panel.set_state(state);
                     panel.wire = wire;
                     cx.notify();
                 });

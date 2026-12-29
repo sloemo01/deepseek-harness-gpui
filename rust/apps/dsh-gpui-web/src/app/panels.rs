@@ -1943,6 +1943,7 @@ impl Hero {
             ChangesEvent::Quote(quote) => hero.quote_changes(view, quote, window, cx),
             ChangesEvent::OpenFile(path) => hero.open_workspace_path(path.clone(), window, cx),
             ChangesEvent::CreateChangeRequest => hero.prompt_create_change_request(window, cx),
+            ChangesEvent::CountsChanged => cx.notify(),
         })
         .detach();
         view
@@ -4092,6 +4093,10 @@ impl Hero {
             };
             // Measured widths of the two badge labels with their capsule.
             let badge_width = if badge.is_some() { 55.0 } else { 0.0 };
+            let changes_mark = match tab {
+                Tab::Changes { view, .. } => Some(format!("changes-tab:{:?}", view.entity_id())),
+                _ => None,
+            };
             let (glyph, label): (AnyElement, SharedString) = match tab {
                 Tab::Start => (
                     icon("compass-outline")
@@ -4147,10 +4152,15 @@ impl Hero {
                     icon("eye-outline").size(16.0).into_any_element(),
                     SharedString::from(screen.read(cx).app().to_owned()),
                 ),
-                Tab::Changes { view, .. } => (
-                    icon("files-diff-outline").size(16.0).color(p.alias_label_secondary).into_any_element(),
-                    forge_panel::model::changes_title(view.read(cx).source(), forge_panel::copy(cx)),
-                ),
+                Tab::Changes { view, .. } => {
+                    let key = changes_mark.as_deref().expect("a changes tab has a mark");
+                    let view = view.read(cx);
+                    (
+                        super::live_mark::live_mark(key, "files-diff-outline", view.tab_moves(key), 16.0,
+                            p.alias_label_secondary.into()).into_any_element(),
+                        forge_panel::model::changes_title(view.source(), forge_panel::copy(cx)),
+                    )
+                }
                 Tab::Timeline(_) => (super::timeline_ui::tab_icon(cx), super::timeline_ui::tab_title(cx)),
                 // Its title says it all, as in the original.
                 Tab::Plugin { title, .. } => (div().into_any_element(), title.clone()),
@@ -4300,6 +4310,10 @@ impl Hero {
                                     cx.notify();
                                     return;
                                 }
+                            }
+                            if let Some(key) = &changes_mark {
+                                super::live_mark::press(key);
+                                cx.notify();
                             }
                             hero.activate_tab(ix, window, cx);
                         }

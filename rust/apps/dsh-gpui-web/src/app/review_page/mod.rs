@@ -1334,7 +1334,7 @@ impl ReviewPage {
                 }),
                 ChangesEvent::Quote(quote) => page.quote(quote.clone(), window, cx),
                 // Only the files of a checkout open whole.
-                ChangesEvent::OpenFile(_) | ChangesEvent::CreateChangeRequest => {}
+                ChangesEvent::OpenFile(_) | ChangesEvent::CreateChangeRequest | ChangesEvent::CountsChanged => {}
             })
             .detach();
             detail.changes = Some(changes);
