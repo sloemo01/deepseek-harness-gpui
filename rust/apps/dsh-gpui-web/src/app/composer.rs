@@ -3474,6 +3474,49 @@ mod reconnect_tests {
         });
     }
 
+    #[gpui::test]
+    fn damaged_history_keeps_the_newest_page_and_the_unsent_message(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (chat, cx) = cx.add_window_view(Hero::new);
+        chat.update_in(cx, |chat, window, cx| {
+            chat.turn.session = Some("chat".into());
+            chat.turn.opening = true;
+            let newest = json!({"type": "user/message", "seq": 80, "time": 80, "surfaceOp": "append",
+                "data": {"id": "newest", "role": "user", "source": {"kind": "user"},
+                    "content": [{"type": "text", "text": "The newest message"}]}});
+            let page = json!({"records": [{"event": &newest}], "cursor": 80, "hasMore": true});
+            chat.show_history_page(HistoryPreview { page, events: vec![serde_json::from_value(newest).unwrap()] }, cx);
+            let row_count = chat.turn.lines.borrow().len();
+            assert!(row_count > 0, "the preview was drawn");
+
+            let error = "The older log contains a damaged record";
+            let toasts = chat.toast_seq;
+            chat.follow_ended(error.into(), window, cx);
+            assert_eq!(chat.toast_seq, toasts + 1);
+            assert!(chat.turn.history_preview && chat.turn.has_more);
+            assert_eq!(chat.turn.lines.borrow().len(), row_count);
+
+            let draft = "Keep this if sending is refused";
+            chat.turn.draft = draft.into();
+            chat.turn.draft_revision += 1;
+            // A send waiting on a follow reply. The fixture does not open a Host transport.
+            chat.turn.submitted = Some((draft.to_owned(), Vec::new()));
+            chat.echo_prompt(draft, cx);
+            chat.turn.queued = Some(draft.to_owned());
+            chat.sync_composer(window, cx);
+            assert!(chat.turn.busy() && chat.turn.unaccepted.is_some());
+            chat.follow_ended(error.into(), window, cx);
+            assert!(!chat.turn.busy() && !chat.turn.snapshot_ready);
+            assert!(chat.turn.unaccepted.is_none() && chat.turn.echoes.is_empty());
+            assert_eq!(chat.turn.lines.borrow().len(), row_count);
+            assert_eq!(chat.composer.read(cx).editor().read(cx).draft().text(), draft);
+        });
+    }
+
     /// Rows that take longer than a frame leave time for everything else, and
     /// still show the last event.
     #[gpui::test]

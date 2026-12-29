@@ -1,7 +1,10 @@
 use super::*;
 use dsh_core::events::validate_event_sequence;
 use dsh_core::ids::SessionSeq;
-use dsh_session_session_persistence_jsonl::JsonlCompression;
+use dsh_session_session_persistence_jsonl::{
+    JsonlCompression, encode_event_lines,
+    units::u020b::{compress_zstd_frame, scan_zstd_frames},
+};
 
 fn event(seq: usize, kind: &str, surface: bool, sources: Option<Vec<usize>>) -> EventEnvelope {
     EventEnvelope {
@@ -114,4 +117,74 @@ async fn only_the_newest_page_of_a_top_level_chat_comes_from_the_end() {
     })
     .await;
     assert!(newest_stored_page(&subagent, &request(json!({}))).is_none());
+}
+
+async fn check_old_damage(unknown_event: bool) {
+    let root = tempfile::tempdir().unwrap();
+    let backend = BrowserBackend::open(root.path()).await.unwrap();
+    let id = CoreSessionId::from("chat");
+    let mut header = CoreSessionHeader::new(id.clone(), 1);
+    header.cwd = Some(root.path().display().to_string());
+    let events = chat(32, 0);
+    let handle = backend.persistence.create(header.clone(), Default::default()).await.unwrap();
+    for group in events.chunks(4) {
+        handle.append(group).await.unwrap();
+    }
+    handle.close().await.unwrap();
+    let path = backend.persistence.locate(&header).unwrap().path;
+    let mut bytes = std::fs::read(&path).unwrap();
+    let scan = scan_zstd_frames(&bytes, None).unwrap();
+    assert!(scan.frames.len() > 65);
+    let damaged = if unknown_event {
+        let mut first = events[..4].to_vec();
+        first[0].kind = "future-required/event".into();
+        format!("{}\n", encode_event_lines(&first).unwrap())
+    } else {
+        "this is not a JSON record\n".into()
+    };
+    let first = &scan.frames[1];
+    bytes.splice(first.start..first.end, compress_zstd_frame(damaged.as_bytes()).unwrap());
+    std::fs::write(&path, &bytes).unwrap();
+
+    let newest = backend.session_events(request(json!({
+        "maxMessages": 500, "turnWindow": { "minMessages": 50, "minTurns": 2 }
+    }))).await.expect("the latest page does not decode the first frame");
+    assert_eq!(newest["cursor"], events.len() - 1);
+    assert_eq!(newest["hasMore"], true);
+    let first = newest["records"][0]["event"]["seq"].as_u64().unwrap();
+    assert!(first > 4);
+
+    let full = backend.read_session("chat").await.unwrap_err();
+    let follow = |activate| serde_json::from_value(json!({
+        "address": {"kind": "session", "sessionId": "chat"}, "activate": activate
+    })).unwrap();
+    let passive = backend.session_follow_stream(follow(false)).await.err().expect("follow reads the entire log");
+    let active = backend.session_follow_stream(follow(true)).await.err().expect("the chat cannot be activated");
+    let older = backend.session_events(request(json!({"beforeSeq": first}))).await.unwrap_err();
+    let prompt = serde_json::from_value(json!({
+        "sessionId": "chat", "requestId": "fixture-send", "mode": "queue",
+        "content": [{"type": "text", "text": "do not write this"}]
+    })).unwrap();
+    let error = backend.session_prompt(prompt, None).await.unwrap_err();
+    assert_eq!(std::fs::read(&path).unwrap(), bytes, "no path changes the damaged log");
+    assert!(backend.runtime.materialized_session(&id).is_none());
+
+    let expected = if unknown_event { "not marked ignorable" } else { "unparsable committed event" };
+    assert!(full.message.contains(expected), "{}", full.message);
+    assert_eq!(passive.message, full.message);
+    assert!(active.message.contains(&full.message), "{}", active.message);
+    assert!(error.message.contains(&full.message), "the prompt reports the cause: {}", error.message);
+    assert_eq!(older.message, full.message, "an older page reports the damage, not a missing chat");
+    assert_eq!(older.code, full.code);
+    assert_eq!(full.code, "session/read-failed");
+}
+
+#[tokio::test]
+async fn damaged_history_keeps_the_newest_page_but_refuses_a_bad_line_on_full_reads() {
+    check_old_damage(false).await;
+}
+
+#[tokio::test]
+async fn damaged_history_keeps_the_newest_page_but_refuses_an_unknown_required_event() {
+    check_old_damage(true).await;
 }

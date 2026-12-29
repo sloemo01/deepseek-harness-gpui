@@ -136,7 +136,7 @@ use dsh_llm_llm::units::u085b::types::{LlmCallConfig, LlmModelDiscoveryRequest};
 use dsh_attachment_attachment::units::u009a::{AttachmentStore, FileAttachmentRef};
 use dsh_llm_llm::units::u085c::runtime::{FileReadPathResolver, LlmRuntime};
 use dsh_session_session_persistence::{
-    SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError, off_worker,
+    SessionPersistence, SessionPersistenceError, SessionPersistenceRuntime, SessionPersistenceRuntimeError, off_worker,
 };
 use dsh_session_session_persistence_jsonl::JsonlCompression;
 use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
@@ -657,10 +657,10 @@ fn page_start(
     (first == 0).then_some(0)
 }
 
-/// The newest `session/events` page of a stored top-level Session, read from
-/// the end of its log. `None` where the whole log has to be read: for another
-/// page, a Session that is not stored, and a log [`read_log_end`] leaves to a
-/// complete read.
+/// The newest `session/events` page of a stored top-level Session. This checks
+/// the frame boundaries, header and decoded tail, not the older event contents.
+/// Follow, activation and requests for older pages read the complete log.
+/// Returns `None` if [`read_log_end`] cannot supply the requested page.
 ///
 /// [`read_log_end`]: JsonlSessionPersistence::read_log_end
 fn newest_stored_page(store: &JsonlSessionPersistence, request: &SessionPageRequest) -> Option<SessionEventsPage> {
@@ -6585,16 +6585,27 @@ impl BrowserBackend {
         session_id: &str,
     ) -> Result<(CoreSessionHeader, Vec<EventEnvelope>), RemoteFailure> {
         let id = CoreSessionId::from(session_id);
+        let read_failure = |error: SessionPersistenceRuntimeError| match error {
+            SessionPersistenceRuntimeError::NotFound(_)
+            | SessionPersistenceRuntimeError::Persistence(SessionPersistenceError::NotFound { .. }) => {
+                session_not_found(session_id, error.to_string())
+            }
+            _ => failure_with_details("session/read-failed", error.to_string(), json!({ "sessionId": session_id })),
+        };
         let inspection = match runtime.inspect_session(&id).await {
             Ok(inspection) => inspection,
             Err(error) => {
-                let Some(store) = harness_sessions else {
-                    return Err(session_not_found(session_id, error.to_string()));
+                let error = read_failure(error);
+                let Some(store) = harness_sessions.filter(|_| error.code == "session/not-found") else {
+                    return Err(error);
                 };
                 SessionPersistenceRuntime::new(Arc::new(store.clone()))
                     .inspect_session(&id)
                     .await
-                    .map_err(|_| session_not_found(session_id, error.to_string()))?
+                    .map_err(|cause| {
+                        let other = read_failure(cause);
+                        if other.code == "session/not-found" { error } else { other }
+                    })?
             }
         };
         Ok((inspection.meta, inspection.events))

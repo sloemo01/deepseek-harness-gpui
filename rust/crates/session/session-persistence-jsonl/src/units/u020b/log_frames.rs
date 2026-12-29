@@ -78,13 +78,14 @@ pub struct LogEnd {
 }
 
 impl JsonlSessionPersistence {
-    /// Read the log of `id` from its end until `enough` accepts the events, or
-    /// all of them are read. The time it takes depends on the events read, not
-    /// on the length of the log.
+    /// Scan the compressed frame boundaries and validate the header and events
+    /// decoded from the end until `enough` accepts them, or all are read. Older
+    /// frame contents outside that window are not validated. A complete read
+    /// for follow, activation or older history can still report damage there.
     ///
     /// Returns `None` where only a complete read gives the right answer or the
-    /// right error: a log that is absent, empty, damaged, torn, of another format or
-    /// not compressed. It also does for one that is already decoded in memory.
+    /// right error: an absent or empty log, a torn frame, damage in the part
+    /// checked, another format or encoding, or a log already decoded in memory.
     pub fn read_log_end(
         &self,
         id: &SessionId,
