@@ -1112,12 +1112,14 @@ impl Hero {
             });
         }
         let preset = self.composer_preset_seat(card - 16.0, window, cx);
+        let attachment_strip = self.attachment_strip.clone();
         props.render_slot = Some(Box::new(move |slot, locked, _, cx| {
             use dsh_client_ui_conversation::units::u119c::InputBarSlot;
             let values = figures.borrow();
             match slot {
                 InputBarSlot::Attachments => {
                     composer_files::rail(
+                        &attachment_strip,
                         &attachment_rows,
                         projections.borrow().image_limits.as_ref(),
                         locked,

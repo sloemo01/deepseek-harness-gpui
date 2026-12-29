@@ -393,6 +393,7 @@ pub(crate) struct Hero {
     /// Edits of pictures whose preview was closed before they were added.
     kept_edits: lightbox::KeptEdits,
     file_events: composer_files::FileEvents,
+    attachment_strip: composer_files::AttachmentStrip,
     _copy_shortcut: gpui::Subscription,
     /// Global panels the sidebar selects, and the sidebar's More menus.
     pages: pages::Pages,
@@ -921,6 +922,7 @@ impl Hero {
             lightbox: None,
             kept_edits: Default::default(),
             file_events: composer_files::FileEvents::install(main, window, cx),
+            attachment_strip: Default::default(),
             _copy_shortcut: selection::copy_shortcut(cx),
             pages: pages::Pages::default(),
             trash: trash::TrashState::default(),

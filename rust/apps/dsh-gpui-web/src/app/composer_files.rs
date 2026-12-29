@@ -74,9 +74,8 @@ impl Strip {
     }
 }
 
-thread_local! {
-    static STRIP: RefCell<Strip> = RefCell::default();
-}
+#[derive(Clone, Default)]
+pub(super) struct AttachmentStrip(Rc<RefCell<Strip>>);
 
 /// Whether content lies beyond the left and the right edge.
 fn edges(handle: &ScrollHandle) -> (bool, bool) {
@@ -87,21 +86,23 @@ fn edges(handle: &ScrollHandle) -> (bool, bool) {
 /// Oracle `ComposerAttachments`: the draft's files in one row that scrolls
 /// sideways, `None` without any.
 pub(super) fn rail(
+    state: &AttachmentStrip,
     rows: &[Attachment],
     limits: Option<&ImageLimits>,
     locked: bool,
     hero: &WeakEntity<Hero>,
     cx: &App,
 ) -> Option<AnyElement> {
-    let (handle, grew, open) = STRIP.with_borrow_mut(|strip| {
+    let (handle, grew, open) = {
+        let mut strip = state.0.borrow_mut();
         let open = strip.opened(!rows.is_empty());
         if rows.is_empty() {
-            *strip = Strip { open: strip.open, ..Strip::default() };
+            *strip = Strip { open: strip.open.take(), ..Strip::default() };
         }
         let grew = strip.count.is_some_and(|count| rows.len() > count);
         strip.count = (!rows.is_empty()).then_some(rows.len());
         (strip.handle.clone(), grew, open)
-    });
+    };
     // The next frame after a step of the way.
     let next = || {
         canvas(|_, window, _| window.on_next_frame(|window, _| window.refresh()), |_, (), _, _| {})
@@ -114,6 +115,7 @@ pub(super) fn rail(
     }
     let drawn = edges(&handle);
     let (wheeled, settled) = (handle.clone(), handle.clone());
+    let (wheel_state, glide_state) = (state.clone(), state.clone());
     Some(
         div()
             .relative()
@@ -145,7 +147,7 @@ pub(super) fn rail(
                             delta.x
                         };
                         scroll_to(&wheeled, f32::from(wheeled.offset().x + step));
-                        STRIP.with_borrow_mut(|strip| strip.target = None);
+                        wheel_state.0.borrow_mut().target = None;
                         window.refresh();
                         cx.stop_propagation();
                     })
@@ -160,8 +162,9 @@ pub(super) fn rail(
                         if grew {
                             scroll_to(&settled, f32::MIN);
                         }
-                        glide(&settled);
-                        let gliding = STRIP.with_borrow(|strip| strip.target.is_some());
+                        let mut strip = glide_state.0.borrow_mut();
+                        glide(&settled, &mut strip);
+                        let gliding = strip.target.is_some();
                         if grew || gliding || edges(&settled) != drawn {
                             window.on_next_frame(|window, _| window.refresh());
                         }
@@ -172,10 +175,10 @@ pub(super) fn rail(
                 .size_0(),
             )
             .when(drawn.0, |rail| {
-                rail.child(arrow("left", &handle, 1.0, cx).left(px(14.0)))
+                rail.child(arrow("left", state, &handle, 1.0, cx).left(px(14.0)))
             })
             .when(drawn.1, |rail| {
-                rail.child(arrow("right", &handle, -1.0, cx).right(px(14.0)))
+                rail.child(arrow("right", state, &handle, -1.0, cx).right(px(14.0)))
             })
             .into_any_element(),
     )
@@ -187,27 +190,26 @@ fn scroll_to(handle: &ScrollHandle, x: f32) {
 }
 
 /// Move one frame toward the paging target.
-fn glide(handle: &ScrollHandle) {
-    STRIP.with_borrow_mut(|strip| {
-        let Some(target) = strip.target else {
-            return;
-        };
-        let x = f32::from(handle.offset().x);
-        if (target - x).abs() < 1.0 {
-            scroll_to(handle, target);
-            strip.target = None;
-            strip.moved = None;
-        } else {
-            let now = Instant::now();
-            let since = strip.moved.replace(now).map_or(1.0 / 60.0, |last| (now - last).as_secs_f32());
-            let share = 1.0 - (1.0 - GLIDE).powf(since.min(0.1) * 60.0);
-            scroll_to(handle, x + (target - x) * share);
-        }
-    });
+fn glide(handle: &ScrollHandle, strip: &mut Strip) {
+    let Some(target) = strip.target else {
+        return;
+    };
+    let x = f32::from(handle.offset().x);
+    if (target - x).abs() < 1.0 {
+        scroll_to(handle, target);
+        strip.target = None;
+        strip.moved = None;
+    } else {
+        let now = Instant::now();
+        let since = strip.moved.replace(now).map_or(1.0 / 60.0, |last| (now - last).as_secs_f32());
+        let share = 1.0 - (1.0 - GLIDE).powf(since.min(0.1) * 60.0);
+        scroll_to(handle, x + (target - x) * share);
+    }
 }
 
 fn arrow(
     side: &'static str,
+    state: &AttachmentStrip,
     handle: &ScrollHandle,
     direction: f32,
     cx: &App,
@@ -215,6 +217,7 @@ fn arrow(
     let theme = cx.theme();
     let p = theme.palette;
     let handle = handle.clone();
+    let state = state.clone();
     div()
         .id(side)
         .absolute()
@@ -237,7 +240,7 @@ fn arrow(
             if motion::reduced() {
                 scroll_to(&handle, target);
             } else {
-                STRIP.with_borrow_mut(|strip| strip.target = Some(target));
+                state.0.borrow_mut().target = Some(target);
             }
             window.refresh();
         })
@@ -1098,6 +1101,27 @@ mod tests {
     use super::*;
     use gpui::TestAppContext;
     use serde_json::json;
+
+    #[gpui::test]
+    fn a_populated_attachment_strip_leaves_an_empty_composer_closed(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (main, cx) = cx.add_window_view(Hero::new);
+        let side = cx.update(|window, cx| cx.new(|cx| Hero::new(window, cx)));
+        let file = crate::platform::file_from_bytes("note.txt", "text/plain", vec![1]).unwrap();
+        let rows = [Attachment::queued(file)];
+        cx.update(|_, cx| {
+            let main_strip = &main.read(cx).attachment_strip;
+            let side_strip = &side.read(cx).attachment_strip;
+            assert!(rail(main_strip, &rows, None, false, &main.downgrade(), cx).is_some());
+            let empty = rail(side_strip, &[], None, false, &side.downgrade(), cx);
+            assert!(empty.is_none(), "the empty view has no strip gap");
+            assert_eq!(main_strip.0.borrow().count, Some(1));
+        });
+    }
 
     #[gpui::test]
     fn a_native_drop_is_read_later_and_updates_its_own_draft(cx: &mut TestAppContext) {
