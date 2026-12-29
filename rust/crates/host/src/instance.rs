@@ -107,8 +107,30 @@ impl TakeLimit for std::os::unix::net::UnixStream {
 ///
 /// An advisory lock decides ownership atomically; the socket only carries
 /// activation, so a stale socket from a crashed owner is replaced safely.
+///
+/// Fails with `TimedOut` when the profile has an owner that does not answer:
+/// the caller must not open the profile then.
 #[cfg(unix)]
 pub fn claim(directory: &Path, activation: &Activation) -> io::Result<Claim> {
+    use std::time::{Duration, Instant};
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        if let Some(claim) = try_claim(directory, activation)? {
+            return Ok(claim);
+        }
+        if Instant::now() >= deadline {
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                "another start owns this profile but does not answer",
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// `None` while the owner has the lock but no socket yet.
+#[cfg(unix)]
+fn try_claim(directory: &Path, activation: &Activation) -> io::Result<Option<Claim>> {
     use std::os::{fd::AsRawFd, unix::fs::DirBuilderExt, unix::net::UnixListener};
     fs::DirBuilder::new()
         .recursive(true)
@@ -126,9 +148,20 @@ pub fn claim(directory: &Path, activation: &Activation) -> io::Result<Claim> {
         if error.kind() != io::ErrorKind::WouldBlock {
             return Err(error);
         }
-        let mut stream = std::os::unix::net::UnixStream::connect(&socket)?;
+        let mut stream = match std::os::unix::net::UnixStream::connect(&socket) {
+            Ok(stream) => stream,
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
+                ) =>
+            {
+                return Ok(None);
+            }
+            Err(error) => return Err(error),
+        };
         stream.write_all(encode(activation))?;
-        return Ok(Claim::Forwarded);
+        return Ok(Some(Claim::Forwarded));
     }
     match fs::remove_file(&socket) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
@@ -136,11 +169,11 @@ pub fn claim(directory: &Path, activation: &Activation) -> io::Result<Claim> {
     }
     let listener = UnixListener::bind(&socket)?;
     fs::set_permissions(&socket, std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
-    Ok(Claim::Primary(Owner {
+    Ok(Some(Claim::Primary(Owner {
         _lock: lock,
         listener,
         socket,
-    }))
+    })))
 }
 
 /// `sockaddr_un` paths are limited to about 104 bytes; long profile
@@ -203,6 +236,31 @@ mod tests {
             received.recv_timeout(Duration::from_secs(5)).unwrap(),
             Activation::Focus
         );
+        let _ = fs::remove_dir_all(directory);
+    }
+
+    /// The first start has the lock, but its socket comes a moment later.
+    #[cfg(unix)]
+    #[test]
+    fn a_second_launch_waits_for_an_owner_that_still_starts() {
+        use std::os::{fd::AsRawFd, unix::net::UnixListener};
+        let directory = std::env::temp_dir().join(format!("dsh-instance-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&directory).unwrap();
+        let lock = File::create(directory.join("instance.lock")).unwrap();
+        // SAFETY: flock on a descriptor we own.
+        assert_eq!(unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) }, 0);
+        let second = {
+            let directory = directory.clone();
+            std::thread::spawn(move || claim(&directory, &Activation::Focus))
+        };
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(!second.is_finished());
+        let listener = UnixListener::bind(socket_path(&directory)).unwrap();
+        assert!(matches!(second.join().unwrap().unwrap(), Claim::Forwarded));
+        drop(listener);
+        // An owner that never answers still owns the profile.
+        let refused = claim(&directory, &Activation::Focus).err().unwrap();
+        assert_eq!(refused.kind(), io::ErrorKind::TimedOut);
         let _ = fs::remove_dir_all(directory);
     }
 }

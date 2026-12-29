@@ -382,6 +382,10 @@ impl Launch {
             }
             Err(error) => {
                 tracing_error(&format!("single-instance ownership unavailable: {error}"));
+                // Two copies would write the same chats and settings.
+                if error.kind() == std::io::ErrorKind::TimedOut {
+                    return Startup::Forwarded;
+                }
             }
         }
         let runtime = tokio::runtime::Builder::new_multi_thread()
