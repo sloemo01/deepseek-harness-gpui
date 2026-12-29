@@ -16,6 +16,16 @@ pub const TOOL_ORDER_REST: &str = "<unlisted-tools>";
 pub const HARNESS_IDENTITY_ORDER: i64 = -1000;
 pub const DEPLOYMENT_PERSONA_PREFIX_ORDER: i64 = 0;
 pub const BEHAVIOR_PROGRESS_UPDATES_ORDER: i64 = 100;
+pub const BEHAVIOR_PROGRESS_UPDATES_DETAIL_ORDER: i64 = 101;
+pub const PROGRESS_UPDATES_DETAIL_SECTION: &str = "behavior:progress-updates-detail";
+pub const PROGRESS_UPDATES_DETAIL_TEXT: &str = concat!(
+    "The user follows your work through these updates. Thinking and tool calls don't count as an update.\n",
+    "- Write one before your first tool call.\n",
+    "- Write another when you learn something, finish a part, or change direction, and no later than eight replies without one.\n",
+    "- Put it in the same reply as your next tool call, as normal text in the `commentary` channel if available. A reply without a tool call ends your turn.\n",
+    "- If the user writes to you while you work, answer in a sentence first, then continue.\n",
+    "- Don't repeat an earlier update, ask questions, or list commands in these updates.",
+);
 pub const PLAN_POLICY_ORDER: i64 = 500;
 pub const TEAM_POLICY_ORDER: i64 = 600;
 pub const PTC_ONLY_ORDER: i64 = 800;
@@ -60,7 +70,7 @@ pub const WEB_SURFACE_CONTEXT_ORDER: i64 = 210;
 pub const PLUGIN_CLIS_CONTEXT_ORDER: i64 = 220;
 
 /// Owner-resolved placement of a repository prompt section, keyed by the exact
-/// `SECTION_ORDERS` member name in `packages/core/system-prompt/src/index.ts`.
+/// `SECTION_ORDERS` member name or a DSH-owned section name.
 /// `None` for names outside the owner table, matching the oracle's compile-time
 /// rejection of keys outside `keyof typeof SECTION_ORDERS`.
 pub fn section_order(name: &str) -> Option<i64> {
@@ -68,6 +78,7 @@ pub fn section_order(name: &str) -> Option<i64> {
         "HARNESS_IDENTITY" => HARNESS_IDENTITY_ORDER,
         "DEPLOYMENT_PERSONA_PREFIX" => DEPLOYMENT_PERSONA_PREFIX_ORDER,
         "BEHAVIOR_PROGRESS_UPDATES" => BEHAVIOR_PROGRESS_UPDATES_ORDER,
+        "BEHAVIOR_PROGRESS_UPDATES_DETAIL" => BEHAVIOR_PROGRESS_UPDATES_DETAIL_ORDER,
         "PLAN_POLICY" => PLAN_POLICY_ORDER,
         "TEAM_POLICY" => TEAM_POLICY_ORDER,
         "PTC_ONLY" => PTC_ONLY_ORDER,

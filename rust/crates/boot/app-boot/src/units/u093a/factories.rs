@@ -35,9 +35,9 @@ use dsh_core_session::SessionHeader;
 use dsh_core_system_prompt::units::u042a::{
     ContributionText, PromptSection, SystemPrompt,
     render::{
-        BEHAVIOR_PROGRESS_UPDATES_ORDER, DEPLOYMENT_PERSONA_PREFIX_ORDER,
+        BEHAVIOR_PROGRESS_UPDATES_DETAIL_ORDER, BEHAVIOR_PROGRESS_UPDATES_ORDER, DEPLOYMENT_PERSONA_PREFIX_ORDER,
         DEPLOYMENT_PERSONA_SUFFIX_ORDER, HARNESS_IDENTITY_ORDER,
-        PERSONA_PREFIX_SECTION, PERSONA_SUFFIX_SECTION,
+        PERSONA_PREFIX_SECTION, PERSONA_SUFFIX_SECTION, PROGRESS_UPDATES_DETAIL_SECTION, PROGRESS_UPDATES_DETAIL_TEXT,
     },
 };
 use dsh_core_tools::units::u022a::{
@@ -1398,6 +1398,8 @@ impl Plugin for ProgressUpdates {
     async fn apply(&self, ctx: &Context) -> Result<()> {
         let prompt = ctx.get::<SystemPrompt>("systemPrompt")
             .ok_or_else(|| dsh_prelude::anyhow::anyhow!("systemPrompt service is unavailable"))?;
+        let agents = ctx.get::<LiveAgentRegistry>("agents")
+            .ok_or_else(|| anyhow!("agents service is unavailable"))?;
         let scope = ctx.get::<ScopeKey>(PRESET_REGISTRATION_SCOPE_SERVICE).as_deref().copied();
         prompt.section(ctx, scope, PromptSection::static_text(
             "behavior:progress-updates", BEHAVIOR_PROGRESS_UPDATES_ORDER,
@@ -1406,11 +1408,21 @@ impl Plugin for ProgressUpdates {
                 "Say what you just found or finished, and what you're doing next.",
             ),
         ))?;
+        prompt.section(ctx, scope, PromptSection {
+            interpolate: Some(false),
+            text: ContributionText::Dynamic(Arc::new(move |assembly| {
+                if assembly.scope.and_then(|scope| agents.get_by_scope(scope)).is_some_and(|agent| agent.is_subagent()) {
+                    return Ok(String::new());
+                }
+                Ok(PROGRESS_UPDATES_DETAIL_TEXT.to_owned())
+            })),
+            ..PromptSection::static_text(PROGRESS_UPDATES_DETAIL_SECTION, BEHAVIOR_PROGRESS_UPDATES_DETAIL_ORDER, "")
+        })?;
         Ok(())
     }
 }
 
-struct ProgressUpdatesFactory([String; 1]);
+struct ProgressUpdatesFactory([String; 2]);
 
 impl NativeFactory for ProgressUpdatesFactory {
     fn required_services(&self) -> &[String] { &self.0 }
@@ -1867,7 +1879,7 @@ pub fn register_core_factories(registry: &mut Registry) {
     );
     registry.register_default(
         "@deepseek-ai/dsh-progress-updates",
-        Arc::new(ProgressUpdatesFactory(["systemPrompt".into()])),
+        Arc::new(ProgressUpdatesFactory(["systemPrompt".into(), "agents".into()])),
     );
     registry.register_default("@deepseek-ai/dsh-commands", Arc::new(CommandsFactory));
     registry.register_default(

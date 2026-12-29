@@ -174,12 +174,29 @@ pub async fn compose_system_prompt(
         } else {
             crate::product::section_text(&section.name).map_or(section.text, str::to_owned)
         };
+        let mut definition = PromptSection::static_text(section.name, section.order, "");
+        if definition.name == dsh_core_system_prompt::units::u042a::render::PROGRESS_UPDATES_DETAIL_SECTION {
+            let agents = policies.agents.clone();
+            let sessions = cwd_by_scope.clone();
+            definition.interpolate = Some(false);
+            definition.text = ContributionText::Dynamic(Arc::new(move |assembly| {
+                let header = assembly.scope.and_then(|scope| {
+                    agents.as_ref().and_then(|agents| agents.get_by_scope(scope)).map(|agent| agent.header())
+                        .or_else(|| sessions.lock().expect("session cwd map poisoned").get(&scope).map(LiveSession::header))
+                });
+                if header.is_some_and(|header| {
+                    header.origin == Some(dsh_core::session_header::SessionOrigin::Subagent)
+                        || matches!(header.agent_preset.as_deref(), Some("chat" | "minimal" | "claude" | "claude-code"))
+                }) {
+                    return Ok(String::new());
+                }
+                Ok(text.clone())
+            }));
+        } else {
+            definition.text = ContributionText::Static(text);
+        }
         system_prompt
-            .section(
-                &ctx,
-                None,
-                PromptSection::static_text(section.name, section.order, text),
-            )
+            .section(&ctx, None, definition)
             .map_err(|error| format!("system prompt section registration failed: {error}"))?;
     }
 
@@ -836,7 +853,8 @@ mod tests {
 
     #[tokio::test]
     async fn composed_prompt_has_oracle_sections_and_scoped_working_directory() {
-        use dsh_core::session_header::SessionHeader;
+        use dsh_core::session_header::{SessionHeader, SessionOrigin};
+        use dsh_core_system_prompt::units::u042a::render::{PROGRESS_UPDATES_DETAIL_SECTION, PROGRESS_UPDATES_DETAIL_TEXT};
         let cwd_by_scope: SessionCwdByScope = Arc::new(SyncMutex::new(HashMap::new()));
         let scope = ScopeKey::new();
         let mut header = SessionHeader::new(dsh_core::ids::SessionId::from("s"), 1);
@@ -849,7 +867,7 @@ mod tests {
         let composition = compose_system_prompt(
             "/fallback-cwd",
             "http://127.0.0.1:3080",
-            cwd_by_scope,
+            cwd_by_scope.clone(),
             Arc::new(SyncMutex::new(String::new())),
             SessionPolicies::default(),
             None,
@@ -860,7 +878,7 @@ mod tests {
             .system_prompt
             .assemble(Some(scope))
             .expect("assemble scoped prompt");
-        assert_eq!(assembly.sections.len(), 20);
+        assert_eq!(assembly.sections.len(), 21);
         assert_eq!(assembly.sections[0].name, "harness:identity");
         assert_eq!(assembly.sections[1].name, "deployment:persona-prefix");
         assert_eq!(
@@ -870,6 +888,24 @@ mod tests {
         assert_eq!(assembly.sections[2].name, "behavior:progress-updates");
         assert_eq!(assembly.sections[2].order, 100);
         assert!(assembly.sections[2].text.contains("a 1–2 sentence update"));
+        assert_eq!(assembly.sections[3].name, PROGRESS_UPDATES_DETAIL_SECTION);
+        assert_eq!(assembly.sections[3].order, 101);
+        assert_eq!(assembly.sections[3].text, PROGRESS_UPDATES_DETAIL_TEXT);
+        for (key, preset, is_worker) in [
+            ("chat", "chat", false), ("minimal", "minimal", false),
+            ("claude", "claude-code", false), ("worker", "standard", true),
+        ] {
+            let scope = ScopeKey::new();
+            let mut header = SessionHeader::new(key.into(), 1);
+            header.agent_preset = Some(preset.into());
+            if is_worker {
+                header.origin = Some(SessionOrigin::Subagent);
+                header.parent_session = Some("parent".into());
+            }
+            cwd_by_scope.lock().unwrap().insert(scope, LiveSession::new(header, vec![]).unwrap());
+            let excluded = composition.system_prompt.assemble(Some(scope)).unwrap();
+            assert!(excluded.sections.iter().all(|part| part.name != PROGRESS_UPDATES_DETAIL_SECTION || part.text.is_empty()), "extra guidance leaked into {key}");
+        }
         assert_eq!(
             assembly.sections.last().expect("last section").name,
             "app:web-surface"
@@ -906,6 +942,7 @@ mod tests {
             })
             .expect("append");
         let moved = composition.system_prompt.assemble(Some(scope)).expect("assemble in the worktree");
+        assert_eq!(moved.sections[3].text, assembly.sections[3].text);
         assert_eq!(moved.contexts[0].text, "Current working directory: \"/tmp/v41-worktree\".");
         assert!(moved.contexts[1].text.contains("/tmp/v41-worktree"));
         let told = assembly

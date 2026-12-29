@@ -1,8 +1,8 @@
 //! Composition-derived plugin inventory projection for the browser host.
 //!
 //! The oracle inventory is a read-only projection of the composed Cordis Loader
-//! tree. This module keeps the same separation: bundle patch YAML and package
-//! display metadata are embedded migration data, while the effective rows,
+//! tree. This module keeps the same separation: shipped patch YAML and package
+//! display metadata are embedded, while the effective rows,
 //! enablement, presets, bundle rows, and live dynamic picker entries are
 //! recomputed from the profile on every Remote call.
 
@@ -11,7 +11,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use dsh_boot_app_boot::units::u093a::{
-    bundle_patch_paths, compose_entries, load_optional_patches, parse_patch_list, resolve_bundle_dir,
+    bundle_patch_paths, compose_entries, embedded_bundle_patches, load_optional_patches,
+    parse_patch_list, resolve_bundle_dir,
 };
 use dsh_boot_app_boot::units::u093d::{PluginPackages, PluginPackagesConfig};
 use dsh_boot_plugin_manager::units::u094b::manager::{OfficialCatalogFacade, RustOfficialCatalog};
@@ -89,7 +90,11 @@ fn bundle_fact(name: &str) -> Option<&'static Value> {
     embedded_at(&["bundleFacts", name])
 }
 
-fn bundle_patch_files(name: &str) -> Vec<(String, String)> {
+/// Share native bundle patches with the inventory and the installation seeder.
+pub(crate) fn bundle_patch_files(name: &str) -> Vec<(String, String)> {
+    if let Some(patches) = embedded_bundle_patches(name) {
+        return patches.iter().map(|(path, body)| (format!("./{path}"), (*body).to_owned())).collect();
+    }
     embedded_at(&["bundlePatches", name])
         .and_then(Value::as_array)
         .into_iter()
@@ -187,7 +192,7 @@ fn embedded_bundle_layers(bundle: &str) -> Result<Vec<Vec<Value>>, String> {
 pub(crate) fn bundle_layers(profile_dir: &Path) -> Result<Vec<Vec<Value>>, String> {
     let mut layers = Vec::new();
     for bundle in selected_bundles(profile_dir) {
-        if embedded_at(&["bundlePatches", &bundle]).is_some() {
+        if embedded_bundle_patches(&bundle).is_some() || embedded_at(&["bundlePatches", &bundle]).is_some() {
             layers.extend(embedded_bundle_layers(&bundle)?);
         } else {
             layers.extend(installed_bundle_layers(profile_dir, &bundle));
@@ -847,16 +852,7 @@ mod tests {
     }
 
     #[test]
-    fn session_data_patches_match_the_native_provider_and_project_once() {
-        for bundle in ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-sdk-minimal", "@deepseek-ai/dsh-web-app"] {
-            let native = dsh_boot_app_boot::units::u093a::embedded_bundle_patches(bundle).unwrap();
-            let files = bundle_patch_files(bundle);
-            assert_eq!(files.len(), native.len(), "{bundle}");
-            for ((name, body), (path, content)) in files.iter().zip(native) {
-                assert_eq!(name.strip_prefix("./").unwrap_or(name), *path, "{bundle}");
-                assert!(body == content, "{bundle} {path} differs from native boot");
-            }
-        }
+    fn inventory_projects_the_native_session_data_provider_once() {
         let root = tempfile::tempdir().unwrap();
         let profile = seed_profile(root.path());
         let snapshot = inventory_snapshot(&profile, DirectoryPickerInventoryKind::Native).unwrap();
@@ -867,6 +863,17 @@ mod tests {
         assert_eq!(owner["entryId"], "include:session-data-persisted");
         assert_eq!(owner["enabled"], true);
         assert!(owners.next().is_none());
+    }
+
+    #[test]
+    fn inventory_projects_the_live_progress_update_row_only_for_work_presets() {
+        let root = tempfile::tempdir().unwrap();
+        let rows = composed_rows(root.path()).unwrap();
+        for (id, expected) in [("standard", true), ("ptc", true), ("cordis", true), ("chat", false), ("minimal", false)] {
+            let preset = rows.iter().find(|row| row["name"] == AGENT_PRESET_MODULE && row["config"]["id"] == id).unwrap();
+            let plugins = preset["config"]["plugins"].as_array().unwrap();
+            assert_eq!(plugins.iter().filter(|plugin| plugin["name"] == "@deepseek-ai/dsh-progress-updates").count(), usize::from(expected), "{id}");
+        }
     }
 
     #[test]
@@ -956,9 +963,10 @@ mod tests {
         let presets = snapshot["agentPresets"].as_array().expect("presets");
         assert_eq!(presets.len(), 5);
         let standard_rows = presets[0]["rows"].as_array().expect("rows");
-        assert_eq!(standard_rows.len(), 30);
-        assert_eq!(standard_rows[20]["entryId"], json!("tool-plugin-market"));
-        assert_eq!(standard_rows[21]["entryId"], json!("plan-mode"));
+        assert_eq!(standard_rows.len(), 31);
+        assert_eq!(standard_rows[1]["entryId"], json!("progress-updates"));
+        assert_eq!(standard_rows[21]["entryId"], json!("tool-plugin-market"));
+        assert_eq!(standard_rows[22]["entryId"], json!("plan-mode"));
         let plugins =
             list_plugins(&profile, DirectoryPickerInventoryKind::Native).expect("plugins");
         let plugins = plugins.as_array().expect("plugin rows");
@@ -999,7 +1007,7 @@ mod tests {
         );
         assert_eq!(bundles[2]["rows"].as_array().expect("market rows").len(), 2);
         let expected_rows = [
-            103, 117, 2, 2, 4, 2, 19, 38, 5, 4, 1, 2, 1, 2, 1, 3, 1, 2, 2, 27, 1, 7, 1, 1, 1, 0, 0,
+            103, 117, 2, 2, 4, 2, 20, 38, 5, 4, 1, 2, 1, 2, 1, 3, 1, 2, 2, 27, 1, 7, 1, 1, 1, 0, 0,
         ];
         for (bundle, expected) in bundles.iter().zip(expected_rows) {
             assert_eq!(

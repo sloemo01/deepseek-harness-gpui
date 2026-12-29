@@ -8,4 +8,6 @@ Supply native factories in `Registry` before boot. Use `LegacyResolver` to admit
 
 The prompt service publishes `PromptService` under `systemPrompt`. Its adapter resolves the named section orders and owns the registration effects in the supplied context. It renders section text through the system prompt registry's existing template evaluation path.
 
+The progress-updates row owns the original guidance and the adjacent DSH detail section. Both follow the same preset lifecycle. The detail section resolves to empty text for subagents, even when they inherit the preset.
+
 When booting a command-line app, supply `dsh_boot_cmdline::units::u100a::Launcher` as a process-owned provider. A stdio protocol owns reading stdin and passes its EOF notification to `exit_on_stdin_end`. Settle `AppReady` after startup commits or fails so EOF during activation can preserve the startup outcome.

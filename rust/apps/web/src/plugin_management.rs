@@ -94,20 +94,6 @@ fn bundle_fact(name: &str) -> Option<&'static Value> {
     embedded_at(&["bundleFacts", name])
 }
 
-fn bundle_patch_files(name: &str) -> Vec<(String, String)> {
-    embedded_at(&["bundlePatches", name])
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|file| {
-            Some((
-                file.get("path")?.as_str()?.to_owned(),
-                file.get("content")?.as_str()?.to_owned(),
-            ))
-        })
-        .collect()
-}
-
 fn installation_bundles() -> Vec<String> {
     bundle_order()
         .into_iter()
@@ -192,7 +178,7 @@ fn bundle_version(bundle: &str) -> &'static str {
 /// rather than preserved as user data.
 fn seed_bundle_package(installation: &Path, bundle: &str) -> Result<(), String> {
     let package_dir = installation.join("node_modules").join(bundle);
-    let patches = bundle_patch_files(bundle);
+    let patches = crate::plugin_inventory::bundle_patch_files(bundle);
     if patches.is_empty() {
         return Err(format!(
             "embedded inventory names no patch files for {bundle}"
@@ -494,7 +480,7 @@ mod tests {
         .expect("base bundle patch");
         assert!(base_patch.contains("tool-bash"));
         assert!(base_patch.contains("plugin-manager"));
-        for bundle in ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-sdk-minimal"] {
+        for bundle in ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-sdk-minimal", "@deepseek-ai/dsh-web-app"] {
             let native = dsh_boot_app_boot::units::u093a::embedded_bundle_patches(bundle).unwrap();
             for (file, body) in native {
                 let path = root.join("installation/node_modules").join(bundle).join(file);
@@ -506,7 +492,7 @@ mod tests {
                 .join("node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml"),
         )
         .expect("web preset patch");
-        assert!(web_patch.contains("agent-preset"));
+        assert!(web_patch.contains("@deepseek-ai/dsh-progress-updates"));
         let voice = root.join("installation/node_modules").join(crate::speech::VOICE_INPUT_BUNDLE);
         for (path, content) in VOICE_DETAIL_FILES {
             assert_eq!(std::fs::read_to_string(voice.join(path)).unwrap(), *content);

@@ -588,10 +588,14 @@ mod tests {
     #[tokio::test]
     async fn progress_updates_are_scoped_to_the_shipped_work_presets() {
         use crate::units::u093a::{ComposeProfile, Platform, compose_profile, register_builtin_factories_without_ports};
+        use dsh_core::session_header::{SessionHeader, SessionOrigin};
+        use dsh_core_agent::{Agent, LiveAgentRegistry};
+        use dsh_core_session::units::u023a::LiveSession;
         use dsh_core_system_prompt::units::u042a::{PromptSection, SystemPrompt};
 
         const NAME: &str = "@deepseek-ai/dsh-progress-updates";
         const SECTION: &str = "behavior:progress-updates";
+        const DETAILS: &str = "behavior:progress-updates-detail";
         const WORDS: &str = concat!(
             "Send the user a 1–2 sentence update before starting and at natural checkpoints so they can follow along. ",
             "Say what you just found or finished, and what you're doing next.",
@@ -614,6 +618,8 @@ mod tests {
         let host = row.0.lock().unwrap().clone().unwrap();
         let prompt = Arc::new(SystemPrompt::new());
         host.provide("systemPrompt", prompt.clone()).unwrap();
+        let agents = Arc::new(LiveAgentRegistry::new());
+        host.provide("agents", agents.clone()).unwrap();
         prompt.section(&host, None, PromptSection::static_text("tool:fixture", 1_000, "Tool instructions")).unwrap();
         for (id, expected) in [("standard", true), ("ptc", true), ("cordis", true), ("chat", false), ("minimal", false)] {
             let config = &web.tree.entries.iter().find(|row| row["config"]["id"] == id).unwrap()["config"];
@@ -629,15 +635,36 @@ mod tests {
             let mounted = mounter.mount(&host, &definition).await.unwrap();
             let scope = ScopeKey::from_routing_id(mounted.routing_key().unwrap());
             let count = |scope| prompt.assemble(scope).unwrap().sections.into_iter()
-                .filter(|part| part.name == SECTION).count();
+                .filter(|part| matches!(part.name.as_str(), SECTION | DETAILS)).count();
             assert_eq!(count(None), 0, "the mounted preset cannot change another session's prompt");
             let assembled = prompt.assemble(Some(scope)).unwrap();
-            assert_eq!(count(Some(scope)), usize::from(expected));
+            assert_eq!(count(Some(scope)), 2 * usize::from(expected));
             if expected {
                 let order: Vec<_> = assembled.sections.iter().map(|part| part.name.as_str()).collect();
-                assert_eq!(&order[..3], &["deployment:persona-prefix", SECTION, "tool:fixture"]);
+                assert_eq!(&order[..4], &["deployment:persona-prefix", SECTION, DETAILS, "tool:fixture"]);
                 assert_eq!(assembled.sections[1].order, 100);
                 assert_eq!(assembled.sections[1].text, WORDS);
+                assert_eq!(assembled.sections[2].order, 101);
+                let detail = &assembled.sections[2].text;
+                for clause in ["before your first tool call", "eight replies", "`commentary` channel",
+                    "without a tool call ends your turn", "answer in a sentence first", "repeat an earlier update",
+                    "ask questions", "list commands"]
+                {
+                    assert!(detail.contains(clause), "the guidance includes {clause}");
+                }
+                assert_eq!(prompt.assemble(Some(scope)).unwrap().sections[2].text, *detail);
+
+                let child_scope = ScopeKey::new();
+                let mut header = SessionHeader::new(format!("child-{id}").into(), 1);
+                header.origin = Some(SessionOrigin::Subagent);
+                header.parent_session = Some(format!("parent-{id}").into());
+                let child = LiveSession::new(header, vec![]).unwrap();
+                let child = Agent::compose_with_scope(child, Default::default(), child_scope).unwrap();
+                prompt.scope_graph().bind_scope_parent(child_scope, scope).unwrap();
+                agents.register(child).unwrap();
+                let worker = prompt.assemble(Some(child_scope)).unwrap();
+                assert!(worker.sections.iter().any(|part| part.name == SECTION && part.text == WORDS));
+                assert!(!worker.sections.iter().any(|part| part.name == DETAILS && !part.text.is_empty()), "workers get no extra update text");
             }
             mounted.dispose().await;
             assert_eq!(count(Some(scope)), 0, "disposing a preset removes its guidance");
