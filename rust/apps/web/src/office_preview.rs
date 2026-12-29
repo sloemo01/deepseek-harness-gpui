@@ -1,10 +1,10 @@
 //! Word and PowerPoint files as PDFs for the client's file preview.
 //!
-//! The conversion runs in the LibreOffice helper of the
-//! `@deepseek-ai/libreoffice-kit-<platform>` package, whose folder is looked
-//! for beside the executable as [`ENGINE`].
+//! The conversion uses the LibreOffice helper in `dsh-web-office` beside the
+//! host executable or in the platform engine package under `DSH_RUNTIME_DIR`.
 
 use std::collections::VecDeque;
+use std::env::{self, consts};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
@@ -148,8 +148,41 @@ struct Engine {
 }
 
 /// The installed helper, with absolute paths.
-fn engine() -> Option<Engine> {
-    let folder = std::env::current_exe().ok()?.parent()?.join(ENGINE);
+fn engine() -> Result<Engine, OfficeFailure> {
+    let executable = env::current_exe().ok();
+    let runtime = env::var_os("DSH_RUNTIME_DIR").map(PathBuf::from);
+    let package = runtime_package(consts::OS, consts::ARCH, cfg!(target_env = "gnu"));
+    discover_engine(executable.as_deref().and_then(Path::parent), runtime.as_deref(), package)
+}
+
+fn runtime_package(os: &str, arch: &str, glibc: bool) -> Option<&'static str> {
+    Some(match (os, arch) {
+        ("macos", "aarch64") => "libreoffice-kit-darwin-arm64",
+        ("macos", "x86_64") => "libreoffice-kit-darwin-x64",
+        ("linux", "aarch64") if glibc => "libreoffice-kit-linux-arm64-glibc",
+        ("linux", "x86_64") if glibc => "libreoffice-kit-linux-x64-glibc",
+        ("windows", "aarch64") => "libreoffice-kit-win32-arm64",
+        ("windows", "x86_64") => "libreoffice-kit-win32-x64",
+        _ => return None,
+    })
+}
+
+/// An explicit engine wins. Without a runtime directory or a matching native
+/// package, only the explicit engine can be found.
+fn discover_engine(
+    bin: Option<&Path>,
+    runtime: Option<&Path>,
+    package: Option<&str>,
+) -> Result<Engine, OfficeFailure> {
+    bin.and_then(|bin| read_engine(&bin.join(ENGINE)))
+        .or_else(|| {
+            let runtime = runtime.filter(|path| !path.as_os_str().is_empty())?;
+            read_engine(&runtime.join("node_modules/@deepseek-ai").join(package?))
+        })
+        .ok_or(OfficeFailure::Unavailable)
+}
+
+fn read_engine(folder: &Path) -> Option<Engine> {
     let folder = folder.canonicalize().ok()?;
     let manifest = std::fs::read(folder.join("prebuilds.json")).ok()?;
     let Manifest { engine } = serde_json::from_slice(&manifest).ok()?;
@@ -214,10 +247,9 @@ struct Reply {
 }
 
 async fn run(path: &Path, format: &str) -> Result<Converted, OfficeFailure> {
-    let found = tokio::task::spawn_blocking(|| engine().map(|engine| (engine, fonts()))).await;
-    let Some((engine, fonts)) = found.ok().flatten() else {
-        return Err(OfficeFailure::Unavailable);
-    };
+    let (engine, fonts) = tokio::task::spawn_blocking(|| engine().map(|engine| (engine, fonts())))
+        .await
+        .map_err(|_| OfficeFailure::Unavailable)??;
     let failed = |error: std::io::Error| {
         tracing::warn!(%error, "office conversion");
         OfficeFailure::Failed
@@ -321,6 +353,14 @@ async fn run(path: &Path, format: &str) -> Result<Converted, OfficeFailure> {
 mod tests {
     use super::*;
 
+    const PACKAGE: &str = "libreoffice-kit-darwin-arm64";
+    const MANIFEST: &str = r#"{"engine":{"executable":"bin/dsoffice","programDirectory":"program"}}"#;
+
+    fn write_manifest(dir: &Path, contents: &str) {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join("prebuilds.json"), contents).unwrap();
+    }
+
     #[test]
     fn the_format_comes_from_the_suffix() {
         assert_eq!(format(Path::new("/a/Plan.DOCX")), Some("docx"));
@@ -329,10 +369,91 @@ mod tests {
         assert_eq!(format(Path::new("/a/docx")), None);
     }
 
-    #[tokio::test]
-    async fn without_the_engine_the_preview_is_unavailable() {
-        let file = tempfile::Builder::new().suffix(".docx").tempfile().unwrap();
-        let failure = convert(file.path(), "docx").await.err();
-        assert_eq!(failure, Some(OfficeFailure::Unavailable));
+    #[test]
+    fn without_the_engine_the_preview_is_unavailable() {
+        let dir = tempfile::tempdir().unwrap();
+        for runtime in [None, Some(dir.path())] {
+            assert!(matches!(
+                discover_engine(Some(dir.path()), runtime, Some(PACKAGE)),
+                Err(OfficeFailure::Unavailable)
+            ));
+        }
+    }
+
+    #[test]
+    fn the_runtime_manifest_supplies_the_engine_when_there_is_no_adjacent_manifest() {
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("MacOS");
+        let runtime = dir.path().join("Resources");
+        let bundled = runtime.join("node_modules/@deepseek-ai/libreoffice-kit-darwin-arm64");
+        write_manifest(&bundled, MANIFEST);
+
+        let engine = discover_engine(Some(&bin), Some(&runtime), Some(PACKAGE)).unwrap();
+        let bundled = bundled.canonicalize().unwrap();
+        assert_eq!(engine.executable, bundled.join("bin/dsoffice"));
+        assert_eq!(engine.program_directory, bundled.join("program"));
+        assert!(matches!(
+            discover_engine(Some(&bin), Some(&runtime), None),
+            Err(OfficeFailure::Unavailable)
+        ));
+    }
+
+    #[test]
+    fn the_adjacent_engine_takes_priority_and_does_not_require_a_runtime_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("MacOS");
+        let runtime = dir.path().join("Resources");
+        let local = bin.join(ENGINE);
+        write_manifest(&local, MANIFEST);
+        write_manifest(&runtime.join("node_modules/@deepseek-ai").join(PACKAGE), MANIFEST);
+
+        let local = local.canonicalize().unwrap();
+        for runtime in [None, Some(runtime.as_path())] {
+            let engine = discover_engine(Some(&bin), runtime, Some(PACKAGE)).unwrap();
+            assert_eq!(engine.executable, local.join("bin/dsoffice"));
+            assert_eq!(engine.program_directory, local.join("program"));
+        }
+    }
+
+    #[test]
+    fn a_manifest_must_name_both_engine_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("MacOS");
+        let runtime = dir.path().join("Resources");
+        let local = bin.join(ENGINE);
+        let bundled = runtime.join("node_modules/@deepseek-ai").join(PACKAGE);
+        write_manifest(&bundled, MANIFEST);
+        let executable = bundled.canonicalize().unwrap().join("bin/dsoffice");
+
+        for manifest in [
+            "{",
+            r#"{"engine":{"executable":"bin/dsoffice"}}"#,
+            r#"{"engine":{"programDirectory":"program"}}"#,
+        ] {
+            write_manifest(&local, manifest);
+            assert!(matches!(
+                discover_engine(Some(&bin), None, Some(PACKAGE)),
+                Err(OfficeFailure::Unavailable)
+            ));
+            let engine = discover_engine(Some(&bin), Some(&runtime), Some(PACKAGE)).unwrap();
+            assert_eq!(engine.executable, executable);
+        }
+    }
+
+    #[test]
+    fn the_runtime_package_matches_the_host_target() {
+        for (os, arch, glibc, expected) in [
+            ("macos", "aarch64", false, Some(PACKAGE)),
+            ("macos", "x86_64", false, Some("libreoffice-kit-darwin-x64")),
+            ("linux", "aarch64", true, Some("libreoffice-kit-linux-arm64-glibc")),
+            ("linux", "x86_64", true, Some("libreoffice-kit-linux-x64-glibc")),
+            ("windows", "aarch64", false, Some("libreoffice-kit-win32-arm64")),
+            ("windows", "x86_64", false, Some("libreoffice-kit-win32-x64")),
+            ("linux", "x86_64", false, None),
+            ("linux", "riscv64", true, None),
+            ("freebsd", "aarch64", false, None),
+        ] {
+            assert_eq!(runtime_package(os, arch, glibc), expected);
+        }
     }
 }

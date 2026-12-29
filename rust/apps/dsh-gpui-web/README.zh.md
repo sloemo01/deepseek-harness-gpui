@@ -218,7 +218,7 @@ Linux 面板测试打开了一个目录和一个 40 字节文本预览。稳定�
 
 会话的聊天可以留在右侧栏标签页中（`src/app/side_chat.rs`）：在会话面板中对子代理使用 "Open in sidebar"，或把会话行从左侧栏拖到右侧。该标签页持有第二个 `Hero`，只绘制聊天列；从中打开的文件、diff、链接与其他会话进入窗口自己的 `Hero`。窗口快捷键留在主聊天。子代理的消息框接受图片，但不接受其他文件、命令或引用，也没有模型菜单；其图片随 `subagents/prompt` 内部传输。
 
-Word 与 PowerPoint 文件以 PDF 页面显示。Host 用 `@deepseek-ai/libreoffice-kit-<platform>` 包的原生 helper 转换它们（`apps/web/src/office_preview.rs`）：把该包的文件夹复制或链接为 `dsh-web` 可执行文件旁的 `dsh-web-office`。没有它，预览会显示 Office 预览不可用。文档指定但无已安装字体提供的字体（`apps/web/src/office_fonts.rs`）会被替换为已安装的近亲，并列在预览工具栏的警告按钮下。
+Word 与 PowerPoint 文件以 PDF 页面显示。打开 Office 预览时，Host 先在其可执行文件旁的 `dsh-web-office` 中查找原生辅助程序的 `prebuilds.json`。独立运行 `dsh-web` 时，可以把引擎包复制或通过符号链接放到这里。如果这里没有有效的清单，Host 会查找 `$DSH_RUNTIME_DIR/node_modules/@deepseek-ai/libreoffice-kit-<platform>`。已安装的 macOS 应用将 `DSH_RUNTIME_DIR` 设为应用包内的 Resources 目录。两个位置都没有有效清单时，预览会提示 Office 预览不可用。文档指定但无已安装字体提供的字体（`apps/web/src/office_fonts.rs`）会被替换为已安装的近亲，并列在预览工具栏的警告按钮下。
 
 起始页的 **Browser** 卡片与 `Option+Command+T` 打开浏览器标签页（`src/app/browser.rs`）。导航、地址验证与历史来自 `dsh-client-ui-sidebar-browser`；页面是放置在画布上方的沙盒 iframe。每一帧，面板把 iframe 移动到其视口，并用 `clip-path` 裁掉 GPUI 在前方绘制的阻挡鼠标的元素与提示（`Window::occlusions_above`）。切换标签页或会话会隐藏 iframe 并保留其文档。Host 的 `frame-src http: https:` 策略允许这些页面，禁止内嵌的站点保持空白。浏览器重载后页面不恢复。
 
