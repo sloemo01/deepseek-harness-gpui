@@ -5,6 +5,7 @@ use dsh_prelude::serde_json::json;
 use std::path::PathBuf;
 
 const ID: &str = "long";
+const PARALLEL_WORKERS: usize = 4;
 
 /// Text that hardly compresses, so that a log of it is long on disk too.
 fn noise(seed: u64, length: usize) -> String {
@@ -83,26 +84,27 @@ fn read_in_order(bytes: &[u8]) -> Result<Vec<EventEnvelope>, String> {
     Ok(scanner.finish().map_err(|error| error.to_string())?.events)
 }
 
-fn read_on_threads(bytes: &[u8]) -> Result<Vec<EventEnvelope>, String> {
+fn read_with_workers(bytes: &[u8], workers: usize) -> Result<Vec<EventEnvelope>, String> {
     let (service, _) = service("decode");
     let log = service
-        .decode_zstd_log(bytes)
+        .decode_zstd_log(bytes, workers)
         .map_err(|error| error.to_string())?;
     Ok(log.2)
 }
 
-fn uses_threads(bytes: &[u8]) -> bool {
+fn uses_threads(bytes: &[u8], workers: usize) -> bool {
     let scan = scan_zstd_frames(bytes, None).unwrap();
-    read_frames(bytes, &scan.frames[1..]).is_some()
+    read_frames(bytes, &scan.frames[1..], workers).is_some()
 }
 
 #[test]
 fn a_long_log_reads_the_same_on_several_threads() {
     let bytes = frames(long_log(900));
-    assert!(uses_threads(&bytes), "{} bytes", bytes.len());
-    let events = read_on_threads(&bytes).unwrap();
+    assert!(!uses_threads(&bytes, 1));
+    assert!(uses_threads(&bytes, PARALLEL_WORKERS), "{} bytes", bytes.len());
+    let events = read_with_workers(&bytes, PARALLEL_WORKERS).unwrap();
     assert_eq!(events.len(), 900);
-    assert_eq!(events, read_in_order(&bytes).unwrap());
+    assert_eq!(events, read_with_workers(&bytes, 1).unwrap());
 }
 
 #[test]
@@ -121,8 +123,9 @@ fn a_damaged_line_gives_the_same_result_on_several_threads() {
         ("no event", broken(299, "[1,2]\n")),
         ("nothing but a line end", broken(120, "\n")),
     ] {
-        assert!(uses_threads(&bytes), "{name}");
-        assert_eq!(read_on_threads(&bytes), read_in_order(&bytes), "{name}");
+        assert!(!uses_threads(&bytes, 1), "{name}");
+        assert!(uses_threads(&bytes, PARALLEL_WORKERS), "{name}");
+        assert_eq!(read_with_workers(&bytes, PARALLEL_WORKERS), read_with_workers(&bytes, 1), "{name}");
     }
 }
 
@@ -132,10 +135,10 @@ fn a_line_across_two_frames_is_read_by_one_thread() {
     let rest = texts[150].split_off(700);
     texts.insert(151, rest);
     let bytes = frames(texts);
-    assert!(!uses_threads(&bytes));
-    let events = read_on_threads(&bytes).unwrap();
+    assert!(!uses_threads(&bytes, PARALLEL_WORKERS));
+    let events = read_with_workers(&bytes, PARALLEL_WORKERS).unwrap();
     assert_eq!(events.len(), 900);
-    assert_eq!(events, read_in_order(&bytes).unwrap());
+    assert_eq!(events, read_with_workers(&bytes, 1).unwrap());
 }
 
 #[test]

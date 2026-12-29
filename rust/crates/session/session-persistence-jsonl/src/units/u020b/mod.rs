@@ -2097,7 +2097,7 @@ impl JsonlSessionPersistence {
         revision: SessionPersistenceRevision,
     ) -> Result<Arc<CurrentStoredLog>, SessionPersistenceError> {
         let parsed = if self.inner.compression == JsonlCompression::Zstd {
-            self.decode_zstd_log(buffer)
+            self.decode_zstd_log(buffer, log_frames::available_workers())
         } else {
             let scan = scan_log(buffer)?;
             Ok::<_, SessionPersistenceError>((
@@ -2149,6 +2149,7 @@ impl JsonlSessionPersistence {
     fn decode_zstd_log(
         &self,
         buffer: &[u8],
+        threads: usize,
     ) -> Result<
         (
             SessionHeader,
@@ -2169,7 +2170,7 @@ impl JsonlSessionPersistence {
         let mut scanner =
             SessionLogScanner::new(&header_plaintext, SessionFormatRecovery::Recoverable)?;
         let frames = &scan.frames[1..];
-        match log_frames::read_frames(buffer, frames) {
+        match log_frames::read_frames(buffer, frames, threads) {
             Some(runs) => {
                 for (rows, failed) in runs {
                     scanner.write_rows(rows)?;

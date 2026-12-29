@@ -23,13 +23,14 @@ const FIRST_FRAMES: usize = 64;
 /// The lines of some frames in log order, and what went wrong after them.
 type Run = (Vec<(Row, usize)>, Option<SessionPersistenceError>);
 
+pub(super) fn available_workers() -> usize {
+    std::thread::available_parallelism().map_or(1, usize::from).min(MOST_THREADS)
+}
+
 /// The lines of `frames` in log order, read on several threads. `None` for a
 /// log that is not worth them, and for one with a line that spans two frames.
-pub(super) fn read_frames(buffer: &[u8], frames: &[ZstdFrameRange]) -> Option<Vec<Run>> {
+pub(super) fn read_frames(buffer: &[u8], frames: &[ZstdFrameRange], threads: usize) -> Option<Vec<Run>> {
     let bytes = frames.last()?.end - frames[0].start;
-    let threads = std::thread::available_parallelism()
-        .map_or(1, usize::from)
-        .min(MOST_THREADS);
     if bytes < WORTH_THREADS || threads < 2 {
         return None;
     }
@@ -136,9 +137,10 @@ fn read_end(
     assert_stored_id(id, &meta).ok()?;
     let mut events = Vec::new();
     let mut take = FIRST_FRAMES;
+    let threads = available_workers();
     while !unread.is_empty() {
         let (before, part) = unread.split_at(unread.len().saturating_sub(take));
-        let runs = match read_frames(buffer, part) {
+        let runs = match read_frames(buffer, part, threads) {
             Some(runs) => runs,
             None => vec![read_run(buffer, part)?],
         };
