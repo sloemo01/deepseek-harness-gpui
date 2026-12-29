@@ -449,6 +449,31 @@ fn motion(glyph: &str) -> Option<(u64, Motion)> {
             }
             put(4, STILL);
         }),
+        // A command is typed, runs, and the prompt is ready again.
+        "terminal-outline" => (1600, |t, put| {
+            put(0, STILL);
+            put(1, moved(0.9 * bump(t, 0.0, 0.34), 0.0));
+            put(2, redrawn(t, 0.2, 0.86));
+        }),
+        // The robot nods and blinks; the one behind it follows.
+        "agents-outline" => (1900, |t, put| {
+            let nod = moved(0.0, 0.7 * bump(t, 0.0, 0.4));
+            let blink = 1.0 - 0.85 * (bump(t, 0.42, 0.54) + bump(t, 0.6, 0.72));
+            put_all(put, 0..2, nod);
+            for (eye, x) in [(2, 5.05), (3, 7.75)] {
+                put(eye, Pose { scale: (1.0, blink), about: (x, 6.05), ..nod });
+            }
+            put(4, STILL);
+            put_all(put, 5..7, moved(0.8 * bump(t, 0.3, 0.8), 0.0));
+        }),
+        // The front page steps forward, then its plus and its minus are written.
+        "files-diff-outline" => (1300, |t, put| {
+            let apart = 0.7 * bump(t, 0.0, 0.5);
+            put(0, moved(apart, -apart));
+            put(1, moved(-apart, apart));
+            put(2, Pose { by: (-apart, apart), ..sized(1.0 - 0.5 * bump(t, 0.3, 0.75), (6.5, 8.0)) });
+            put(3, Pose { by: (-apart, apart), ..redrawn(t, 0.45, 1.0) });
+        }),
         // Written once from the left, down the short side and up the long one.
         "check-outline" => (420, |t, put| {
             let to = 0.08 + 0.92 * span(t, 0.0, 0.95);
@@ -488,7 +513,7 @@ fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
 }
 
 impl Drawing {
-    /// The paths and circles of `svg`; `None` when it holds something else.
+    /// The paths, circles and rounded rectangles of `svg`; `None` when it holds something else.
     fn read(glyph: &str, svg: &str) -> Option<Self> {
         let mut tags = svg.split('<').skip(1).filter(|tag| !tag.starts_with('/'));
         let root = tags.next()?;
@@ -502,6 +527,15 @@ impl Drawing {
         for tag in tags {
             let parts = if tag.starts_with("path ") {
                 read_path(attribute(tag, "d")?)?
+            } else if tag.starts_with("rect ") {
+                let number = |name| attribute(tag, name)?.parse::<f32>().ok();
+                let (x, y, r) = (number("x")?, number("y")?, number("rx")?);
+                let (right, bottom) = (x + number("width")?, y + number("height")?);
+                read_path(&format!(
+                    "M{} {y}H{}A{r} {r} 0 0 1 {right} {}V{}A{r} {r} 0 0 1 {} {bottom}\
+                     H{}A{r} {r} 0 0 1 {x} {}V{}A{r} {r} 0 0 1 {} {y}Z",
+                    x + r, right - r, y + r, bottom - r, right - r, x + r, bottom - r, y + r, x + r
+                ))?
             } else if tag.starts_with("circle ") {
                 let number = |name| attribute(tag, name)?.parse::<f32>().ok();
                 let (x, y, r) = (number("cx")?, number("cy")?, number("r")?);
@@ -979,7 +1013,10 @@ impl RenderOnce for LiveMark {
 mod tests {
     use super::*;
 
-    const GLYPHS: [&str; 39] = [
+    const GLYPHS: [&str; 42] = [
+        "terminal-outline",
+        "agents-outline",
+        "files-diff-outline",
         "browse-outline",
         "search-outline",
         "edit-outline",
@@ -1098,6 +1135,16 @@ mod tests {
             Plan, Questions, Computer, Tools,
         ] {
             assert!(motion(kind.glyph()).is_some(), "{}", kind.glyph());
+        }
+    }
+
+    #[test]
+    fn every_session_island_part_has_a_motion() {
+        use super::super::session_island::part_icon;
+        for id in ["subagents", "background-jobs", "computer-use-apps", "other"] {
+            let glyph = part_icon(id);
+            assert!(motion(glyph).is_some(), "{id}: {glyph}");
+            assert!(Drawing::of(glyph).is_some(), "{id}: {glyph} artwork");
         }
     }
 

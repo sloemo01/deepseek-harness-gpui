@@ -25,6 +25,7 @@ use gpui::prelude::*;
 use gpui::{AnyElement, App, Div, FontWeight, Hsla, Stateful, div, px};
 
 use super::Hero;
+use super::live_mark::live_mark;
 use super::motion::{row_item, sprung};
 use dsh_ui_prelude::icons::icon;
 
@@ -66,7 +67,7 @@ impl Hero {
 }
 
 /// The glyph each part shows (`conversation.session.panel.activity.icon`).
-fn part_icon(id: &str) -> &'static str {
+pub(super) fn part_icon(id: &str) -> &'static str {
     match id {
         "subagents" => "agents-outline",
         "background-jobs" => "terminal-outline",
@@ -85,6 +86,7 @@ pub(super) fn session_panel_toggle(parts: &[IslandPart], open: bool, narrow: boo
     let summarized = !open && !ongoing.is_empty();
     let tight = ongoing.len() > 1 && narrow && dsh_ui_prelude::touch::is();
     let (hover, active) = (p.alias_interactive_bg_hover, p.alias_interactive_bg_active);
+    let ink = if open { p.alias_label_primary } else { p.alias_label_secondary };
     div()
         .id("session-panel")
         .debug_selector(|| "session-panel-toggle".into())
@@ -96,7 +98,7 @@ pub(super) fn session_panel_toggle(parts: &[IslandPart], open: bool, narrow: boo
         .min_w(px(HEIGHT))
         .rounded(px(RADIUS))
         .cursor_pointer()
-        .text_color(if open { p.alias_label_primary } else { p.alias_label_secondary })
+        .text_color(ink)
         // rc.3: the open toggle rests on the hover fill and presses on hover.
         .when(open, |button| button.bg(hover))
         .hover(move |style| style.bg(if open { active } else { hover }))
@@ -130,7 +132,13 @@ pub(super) fn session_panel_toggle(parts: &[IslandPart], open: bool, narrow: boo
                             .bg(p.alias_border_l3),
                     )
                 })
-                .child(icon(part_icon(&part.id)).size(16.0))
+                .child(live_mark(
+                    &format!("session-island-{}-mark", part.id),
+                    part_icon(&part.id),
+                    part.ongoing(),
+                    16.0,
+                    ink.into(),
+                ))
                 .child(row_item(format!("session-island-{}-title", part.id).into(), alone, 0.0, false, title))
                 .when_some(shown_count(part).filter(|count| *count > usize::from(tight)), |row, count| {
                     row.child(

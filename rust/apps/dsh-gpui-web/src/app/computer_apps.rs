@@ -15,7 +15,6 @@ use dsh_client_ui_session_panel::units::u126b::{
 use dsh_ui_prelude::ActiveTheme;
 use dsh_ui_prelude::Locale;
 use dsh_ui_prelude::hint::hover_card;
-use dsh_ui_prelude::icons::icon;
 use dsh_ui_prelude::locale::Catalog;
 use dsh_ui_prelude::metrics::radius;
 use gpui::prelude::*;
@@ -26,6 +25,7 @@ use serde_json::{Value, json};
 use super::Hero;
 use super::cua_authorize::{decode_icon, locales};
 use super::header_menus::HeaderMenu;
+use super::live_mark::live_mark;
 use crate::transport::{Mux, unary};
 
 /// The longest icon the Host sends, as a data URL.
@@ -343,9 +343,7 @@ fn row(
                         .size(px(16.0))
                         .rounded(px(radius::XS))
                         .into_any_element(),
-                    None => icon("cursor-outline")
-                        .size(16.0)
-                        .color(p.alias_label_secondary)
+                    None => live_mark(&id, "cursor-outline", status == Status::Running, 16.0, p.alias_label_secondary.into())
                         .into_any_element(),
                 }),
         )
