@@ -1,5 +1,6 @@
 //! pnpm `allowBuilds` policy extraction and approval edits.
 
+use dsh_prelude::yaml_rust2::scanner::{Scanner, Token, TokenType};
 use regex::Regex;
 use std::fs;
 use std::path::Path;
@@ -111,19 +112,34 @@ fn parse_policy(text: &str) -> (Vec<String>, Vec<String>) {
     (keys, pending)
 }
 
-pub fn read_pending_builds(dir: &Path) -> Result<Vec<String>, String> {
-    let text = fs::read_to_string(policy_path(dir)).unwrap_or_default();
-    if text.contains('&') || text.contains('*') && text.contains("<<:") {
+fn read_policy(dir: &Path) -> Result<Option<String>, String> {
+    let text = match fs::read_to_string(policy_path(dir)) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    };
+    // References elsewhere in the document can affect the policy through YAML merges.
+    let mut tokens = Scanner::new(text.chars());
+    if tokens.by_ref().any(|Token(_, token)| matches!(token, TokenType::Anchor(_) | TokenType::Alias(_))) {
         return Err("allowBuilds must not contain YAML anchors or aliases".into());
     }
-    Ok(parse_policy(&text).1)
+    if let Some(error) = tokens.get_error() {
+        return Err(error.to_string());
+    }
+    Ok(Some(text))
 }
 
-fn write_policy(dir: &Path, entries: &[(String, String)]) -> Result<(), String> {
-    let mut text = fs::read_to_string(policy_path(dir)).unwrap_or_else(|_| {
+pub fn read_pending_builds(dir: &Path) -> Result<Vec<String>, String> {
+    Ok(parse_policy(read_policy(dir)?.as_deref().unwrap_or_default()).1)
+}
+
+fn write_policy(dir: &Path, original: Option<String>, entries: &[(String, String)]) -> Result<(), String> {
+    let mut text = original.unwrap_or_else(|| {
         "packages:\n  - .\n\nnodeLinker: hoisted\nautoInstallPeers: false\n".into()
     });
-    let start = text.find("allowBuilds:");
+    let start = text.match_indices("allowBuilds:").find_map(|(start, _)| {
+        (start == 0 || text.as_bytes()[start - 1] == b'\n').then_some(start)
+    });
     if let Some(start) = start {
         let mut lines = text[start..].split_inclusive('\n');
         let mut end = start + lines.next().map_or(0, str::len);
@@ -154,8 +170,7 @@ fn write_policy(dir: &Path, entries: &[(String, String)]) -> Result<(), String> 
     fs::rename(temp, path).map_err(|e| e.to_string())
 }
 
-fn current_entries(dir: &Path) -> Vec<(String, String)> {
-    let text = fs::read_to_string(policy_path(dir)).unwrap_or_default();
+fn current_entries(text: &str) -> Vec<(String, String)> {
     let mut entries = Vec::new();
     let mut in_builds = false;
     for line in text.lines() {
@@ -177,9 +192,11 @@ fn current_entries(dir: &Path) -> Vec<(String, String)> {
 
 /// Record blocked build names and return every exact key awaiting a decision.
 pub fn record_pending_builds(dir: &Path, output: &str) -> Result<Vec<String>, String> {
-    let mut entries = current_entries(dir);
+    let original = read_policy(dir)?;
+    let text = original.as_deref().unwrap_or_default();
+    let mut entries = current_entries(text);
     let known: Vec<String> = entries.iter().map(|(key, _)| key.clone()).collect();
-    let mut pending = parse_policy(&fs::read_to_string(policy_path(dir)).unwrap_or_default()).1;
+    let mut pending = parse_policy(text).1;
     let mut added = false;
     for name in blocked_build_names(output) {
         if !known.contains(&name) {
@@ -190,32 +207,62 @@ pub fn record_pending_builds(dir: &Path, output: &str) -> Result<Vec<String>, St
     }
     // A run that blocked nothing leaves the profile files exactly as they were.
     if added {
-        write_policy(dir, &entries)?;
+        write_policy(dir, original, &entries)?;
     }
     Ok(pending)
 }
 
 /// Persist approval for names that are still pending; no partial approvals are written.
 pub fn approve_builds(dir: &Path, names: &[String]) -> Result<(), String> {
-    let pending = read_pending_builds(dir)?;
+    let original = read_policy(dir)?;
+    let text = original.as_deref().unwrap_or_default();
+    let pending = parse_policy(text).1;
     if names.iter().any(|name| !pending.contains(name)) {
         return Err("stale-approval".into());
     }
     if names.is_empty() {
         return Ok(());
     }
-    let mut entries = current_entries(dir);
+    let mut entries = current_entries(text);
     for (key, value) in &mut entries {
         if names.contains(key) {
             *value = "true".into();
         }
     }
-    write_policy(dir, &entries)
+    write_policy(dir, original, &entries)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn approves_builds_with_ampersands_in_comments_and_quoted_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = policy_path(dir.path());
+        let key = "package@git+file:///repo#commit&path:plugin folder";
+        fs::write(
+            &path,
+            format!("# allowBuilds: builds & tests\nallowBuilds:\n  \"{key}\": '{UNDECIDED_BUILD}'\n"),
+        )
+        .unwrap();
+        approve_builds(dir.path(), &[key.into()]).unwrap();
+        let text = fs::read_to_string(path).unwrap();
+        assert!(text.starts_with("# allowBuilds: builds & tests\n"));
+        assert!(text.contains(&format!("\"{key}\": true")));
+    }
+
+    #[test]
+    fn does_not_rewrite_build_policies_that_use_yaml_references() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = policy_path(dir.path());
+        let original = format!("defaults: &shared\n  existing: true\nallowBuilds:\n  <<: *shared\n  other: '{UNDECIDED_BUILD}'\n");
+        fs::write(&path, &original).unwrap();
+        assert!(approve_builds(dir.path(), &["other".into()]).is_err());
+        assert!(record_pending_builds(dir.path(), "Ignored build scripts: script").is_err());
+        assert_eq!(fs::read_to_string(path).unwrap(), original);
+    }
+
     #[test]
     fn keys_containing_colons_round_trip_through_the_policy_file() {
         let dir = tempfile::tempdir().unwrap();
