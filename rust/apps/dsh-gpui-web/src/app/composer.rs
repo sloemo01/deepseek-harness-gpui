@@ -170,6 +170,30 @@ fn initial_follow_request(address: Value) -> Value {
     request
 }
 
+/// The loaded prefix may join a fresh suffix only at a contiguous sequence cut.
+fn history_prefix(loaded: &[String], first: i64, cursor: i64) -> Option<Vec<Value>> {
+    let last: Value = serde_json::from_str(loaded.last()?).ok()?;
+    let last = last.get("seq")?.as_i64()?;
+    if last.saturating_add(1) < first || last > cursor {
+        return None;
+    }
+    let mut prefix = Vec::new();
+    let mut previous: Option<i64> = None;
+    for raw in loaded {
+        let event: Value = serde_json::from_str(raw).ok()?;
+        let seq = event.get("seq")?.as_i64()?;
+        if seq >= first {
+            break;
+        }
+        if previous.is_some_and(|seq_before| seq_before.checked_add(1) != Some(seq)) {
+            return None;
+        }
+        previous = Some(seq);
+        prefix.push(json!({"type": "event", "event": event}));
+    }
+    (previous.is_some_and(|seq| seq.checked_add(1) == Some(first))).then_some(prefix)
+}
+
 #[cfg(test)]
 mod history_window_tests {
     use super::{SessionWireEvent, initial_follow_request, initial_history_request, last_replies};
@@ -1750,13 +1774,24 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if value.get("type").and_then(Value::as_str) == Some("snapshot")
-            && let Some(records) = value.get_mut("records").and_then(Value::as_array_mut)
-        {
-            for record in records.iter_mut().filter_map(Value::as_object_mut) {
-                record
-                    .entry("type")
-                    .or_insert_with(|| Value::String("event".into()));
+        let mut reading_position = None;
+        if value.get("type").and_then(Value::as_str) == Some("snapshot") {
+            reading_position = self.turn.follow.position(&self.turn.list, &self.turn.lines.borrow());
+            let cursor = value.get("cursor").and_then(Value::as_i64);
+            if let Some(records) = value.get_mut("records").and_then(Value::as_array_mut) {
+                for record in records.iter_mut().filter_map(Value::as_object_mut) {
+                    record.entry("type").or_insert_with(|| Value::String("event".into()));
+                }
+                if reading_position.is_some()
+                    && let Some(cursor) = cursor
+                    && let Some(first) = records.first().and_then(|entry| entry.pointer("/event/seq"))
+                        .and_then(Value::as_i64)
+                    && let Some(mut prefix) = history_prefix(&self.turn.events, first, cursor)
+                {
+                    prefix.append(records);
+                    *records = prefix;
+                    value["hasMore"] = self.turn.has_more.into();
+                }
             }
         }
         match value.get("type").and_then(Value::as_str) {
@@ -1894,7 +1929,10 @@ impl Hero {
             super::plugin_bridge::content_settled();
             // A newly opened session starts at its floor, on the latest Turn;
             // a reader who scrolled the history page shown before keeps place.
-            if !self.turn.snapshot_ready && !std::mem::take(&mut self.turn.history_preview) {
+            let preview = std::mem::take(&mut self.turn.history_preview);
+            if let Some(position) = reading_position {
+                self.turn.follow = super::follow::Follow::restoring(Some(position));
+            } else if !self.turn.snapshot_ready && !preview {
                 self.turn.rail.reader_scrolled = false;
             }
             self.turn.snapshot_ready = true;
@@ -3222,6 +3260,52 @@ mod reconnect_tests {
             assert_eq!(chat.turn.lines.borrow().len(), shown + 37, "every message has its row");
             assert_ne!(chat.turn.derived.map(|(at, _)| at), derived);
             assert!(!chat.turn.streamed && !chat.turn.derive_waits);
+        });
+    }
+
+    #[gpui::test]
+    fn reconnect_keeps_loaded_history_and_uses_fresh_overlapping_events(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (chat, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        let history = |range: std::ops::RangeInclusive<u64>, fresh: bool| {
+            let last = *range.end();
+            let records: Vec<_> = range.map(|seq| json!({"type": "event", "event": {
+                "type": "user/message", "seq": seq, "time": seq, "surfaceOp": "append",
+                "data": {"id": format!("m{seq}"), "role": "user", "source": {"kind": "user"},
+                    "content": [{"type": "text", "text": format!("message {seq}, fresh: {fresh}")}]}
+            }})).collect();
+            json!({"type": "snapshot", "cursor": last, "hasMore": fresh, "records": records, "projections": {}})
+        };
+        chat.update_in(cx, |chat, window, cx| {
+            chat.turn.session = Some("chat".to_owned());
+            chat.receive_session(history(1..=12, false), window, cx);
+            chat.turn.follow.release();
+            chat.turn.list.scroll_to(gpui::ListOffset { item_ix: 1, offset_in_item: px(3.0) });
+            let anchor = |chat: &Hero| {
+                let top = chat.turn.list.logical_scroll_top();
+                let key = chat.turn.lines.borrow()[top.item_ix].key().unwrap().to_owned();
+                (key, top.offset_in_item)
+            };
+            let position = anchor(chat);
+
+            chat.turn.snapshot_ready = false; // The per-chat stream ended; the reader stays here.
+            chat.receive_session(history(10..=15, true), window, cx);
+            let seqs: Vec<_> = chat.turn.events.iter().map(|raw| {
+                serde_json::from_str::<SessionWireEvent>(raw).unwrap().seq
+            }).collect();
+            assert_eq!(seqs, (1..=15).collect::<Vec<_>>(), "keep the loaded prefix, without duplicates");
+            assert!(chat.turn.events[9].contains("message 10, fresh: true"));
+            assert!(!chat.turn.has_more, "the retained page reached the start of history");
+            chat.settle_transcript(window);
+            assert_eq!(anchor(chat), position);
+
+            chat.receive_session(history(20..=25, true), window, cx);
+            assert_eq!(chat.turn.events.len(), 6, "do not join pages across a gap");
+            assert!(chat.turn.has_more);
         });
     }
 
