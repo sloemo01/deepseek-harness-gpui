@@ -8427,10 +8427,25 @@ impl BrowserBackend {
     /// Stop the running work of `ids` the way archiving does: cancel the
     /// agent, close the log, dispose the live agent and kill background jobs.
     /// Parents stop first so none of them reacts to a child ending, and tasks
-    /// before their session: a due one would start it again.
-    async fn stop_session_work(&self, ids: &[CoreSessionId]) {
+    /// before their session: a due one would start it again. With `keep`, a
+    /// chat that can't be saved stays loaded and its error is returned: closing
+    /// it would drop what only the memory holds.
+    async fn stop_session_work(&self, ids: &[CoreSessionId], keep: bool) -> Result<(), String> {
         const STOP_GRACE: Duration = Duration::from_secs(5);
         let agents = self.agent_host.live_registry();
+        let save = async |id: &CoreSessionId| match agents.get(id).filter(|_| keep) {
+            Some(agent) => self
+                .runtime
+                .flush_session(&agent.session())
+                .await
+                .map(drop)
+                .map_err(|error| format!("session \"{id}\" could not be saved: {error}")),
+            None => Ok(()),
+        };
+        // Before anything stops, so that a full disk changes nothing.
+        for id in ids {
+            save(id).await?;
+        }
         for id in ids {
             self.stop_session_tasks(id.as_str()).await;
             if let Some(agent) = agents.get(id) {
@@ -8442,6 +8457,7 @@ impl BrowserBackend {
                     tracing::warn!("session \"{id}\" did not stop before leaving the sidebar");
                 }
             }
+            save(id).await?;
             // Disposal closes the log in the background; closing it first means
             // the write lock is free when the directory is removed.
             if let Err(error) = self.runtime.close_session(id).await {
@@ -8456,6 +8472,7 @@ impl BrowserBackend {
                 }
             }
         }
+        Ok(())
     }
 
     /// Tell open clients that the workspaces listing `ids` changed.
@@ -8517,7 +8534,9 @@ impl BrowserBackend {
         let _create_guard = self.session_create_lock.lock().await;
         let _mutation = self.workspace_mutations.lock().await;
         let tree = self.session_tree(&request.session_id).await?;
-        self.stop_session_work(&tree).await;
+        self.stop_session_work(&tree, true)
+            .await
+            .map_err(|error| failure("session/trash-failed", error))?;
         self.trash
             .insert(&[request.session_id.clone()], now_ms())
             .map_err(|error| failure("session/trash-failed", error))?;
@@ -8772,7 +8791,7 @@ impl BrowserBackend {
             if let Some(chats) = &self.claude_chats {
                 open_claude.extend(chats.open_ones(&doomed));
             }
-            self.stop_session_work(&doomed).await;
+            let _ = self.stop_session_work(&doomed, false).await;
             // The root goes only in a round whose fresh read found no
             // subagents, so a child created during this round is still seen.
             let targets = if doomed.len() == 1 { &doomed[..] } else { &doomed[1..] };
@@ -18062,7 +18081,7 @@ export function apply(ctx, config) {
         let _ = std::fs::remove_dir_all(root);
     }
 
-    fn session_log_bytes(root: &std::path::Path, session_id: &str) -> Vec<u8> {
+    fn session_log_path(root: &std::path::Path, session_id: &str) -> std::path::PathBuf {
         fn find(dir: &std::path::Path, session_id: &str) -> Option<std::path::PathBuf> {
             for entry in std::fs::read_dir(dir).ok()?.flatten() {
                 let path = entry.path();
@@ -18082,7 +18101,11 @@ export function apply(ctx, config) {
             }
             None
         }
-        std::fs::read(find(root, session_id).expect("session log file")).expect("read log")
+        find(root, session_id).expect("session log file")
+    }
+
+    fn session_log_bytes(root: &std::path::Path, session_id: &str) -> Vec<u8> {
+        std::fs::read(session_log_path(root, session_id)).expect("read log")
     }
 
     #[tokio::test]
@@ -20955,6 +20978,37 @@ export function apply(ctx) {
         std::fs::remove_dir_all(root).unwrap();
     }
 
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_chat_that_cannot_be_saved_does_not_go_to_the_trash() {
+        use std::os::unix::fs::PermissionsExt;
+        let (root, backend, dispatcher) = trash_fixture("session-trash-unsaved", 30).await;
+        let live = || backend.agent_host.live_registry().get(&CoreSessionId::from("first"));
+        let session = live().expect("a new chat is loaded").session();
+        backend.runtime.flush_session(&session).await.unwrap();
+        let log = session_log_path(&root, "first");
+        let allow = |mode| {
+            std::fs::set_permissions(&log, std::fs::Permissions::from_mode(mode)).unwrap();
+        };
+        // As on a full disk: the log takes no more.
+        allow(0o400);
+        dsh_core_session::units::u023a::append_plugin_record(&session, "plugin:test", json!({ "kept": true }))
+            .unwrap();
+        let delete = || invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": "first"}}));
+        assert_eq!(delete().await.unwrap_err().code, "session/trash-failed");
+        assert!(live().is_some(), "it stays loaded with what is not saved");
+        let trash = backend.session_trash_list().await.unwrap();
+        assert_eq!(trash["items"], json!([]));
+
+        allow(0o600);
+        delete().await.unwrap();
+        assert!(live().is_none());
+        let (_, saved) = backend.read_session("first").await.unwrap();
+        assert!(saved.iter().any(|event| event.kind == "plugin:test"), "nothing was lost");
+        drop((session, dispatcher, backend));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     #[tokio::test]
     async fn trash_hides_sessions_and_restore_keeps_workspace_order() {
         let (root, backend, dispatcher) = trash_fixture("session-trash-restore", 30).await;
@@ -22277,7 +22331,7 @@ export function apply(ctx) {
         })
         .await
         .expect("the chosen model is saved");
-        backend.stop_session_work(&[session_id.to_owned().into()]).await;
+        backend.stop_session_work(&[session_id.to_owned().into()], true).await.unwrap();
         std::fs::remove_dir_all(root).unwrap();
     }
 
