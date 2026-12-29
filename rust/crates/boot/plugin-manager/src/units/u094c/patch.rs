@@ -135,6 +135,34 @@ mod tests {
     }
 
     #[test]
+    fn switching_an_entry_in_braces_changes_only_its_own_field() {
+        let switched = |text: &str| {
+            let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+            let span = item_spans(&text.lines().collect::<Vec<_>>())[0].clone();
+            update_item(&mut lines, &span, true);
+            lines.join("\n")
+        };
+        for (before, after) in [
+            ("- {id: x, disabled: false}", "- {id: x, disabled: true}"),
+            ("- {id: x}", "- {id: x, disabled: true}"),
+            ("- { id: x, }", "- { id: x, disabled: true }"),
+            ("- {id: x, config: {disabled: false}}", "- {id: x, config: {disabled: false}, disabled: true}"),
+            ("- {id: x, config: {disabled: false}, disabled: false}", "- {id: x, config: {disabled: false}, disabled: true}"),
+            ("- {disabled: false, id: x} # mine: {a}", "- {disabled: true, id: x} # mine: {a}"),
+            ("- {id: x, \"disabled\":false}", "- {id: x, \"disabled\": true}"),
+            ("- &a {id: x, note: \"}, disabled: false\"}", "- &a {id: x, note: \"}, disabled: false\", disabled: true}"),
+            ("- {id: x, note: 'it''s, disabled: no'}", "- {id: x, note: 'it''s, disabled: no', disabled: true}"),
+            ("- {id: x, note: it's, disabled: false}", "- {id: x, note: it's, disabled: true}"),
+            ("- {id: x, # one, two\n   config: [1, 2]\n  }\n- id: y", "- {id: x, # one, two\n   config: [1, 2], disabled: true\n  }\n- id: y"),
+            ("- {id: x, # why\n   disabled: false # so\n  }", "- {id: x, # why\n   disabled: true # so\n  }"),
+            ("- disabled: false # mine\n  id: x", "- disabled: true # mine\n  id: x"),
+            ("- id: x # not {disabled: false}", "- id: x # not {disabled: false}\n  disabled: true"),
+        ] {
+            assert_eq!(switched(before), after);
+        }
+    }
+
+    #[test]
     fn flattens_group_children_depth_first() {
         let rows = vec![
             json!({"id":"a","group":true,"config":[{"id":"b","group":true,"config":[{"id":"c"}]}]}),
@@ -235,36 +263,113 @@ fn scalar_line(disabled: bool) -> String {
     format!("  disabled: {}", if disabled { "true" } else { "false" })
 }
 
-fn replace_inline_disabled(line: &str, disabled: bool) -> Option<String> {
-    let key = "disabled:";
-    let start = line.find(key)? + key.len();
-    let bytes = line.as_bytes();
-    let mut end = start;
-    while end < bytes.len() && !matches!(bytes[end], b',' | b'}') {
-        end += 1;
+/// An entry written as `{id: x, config: {…}}`, also over several lines.
+struct InlineEntry {
+    /// The value of its own `disabled`; one in its config does not count.
+    disabled: Option<std::ops::Range<usize>>,
+    /// Where a further field goes, and whether a comma comes before it.
+    end: usize,
+    comma: bool,
+}
+
+/// Reads the entry whose `{` is at `open`. `None` when it does not end.
+fn inline_entry(text: &str, open: usize) -> Option<InlineEntry> {
+    let (mut depth, mut quote, mut comment) = (0usize, None, false);
+    let (mut name, mut colon) = (None, None);
+    let mut disabled = None;
+    let mut last = '{';
+    let mut end = open + 1;
+    let mut chars = text[open..].char_indices().map(|(at, c)| (at + open, c)).peekable();
+    while let Some((at, c)) = chars.next() {
+        if comment {
+            comment = c != '\n';
+            continue;
+        }
+        if let Some(open) = quote {
+            if c == '\\' && open == '"' {
+                chars.next();
+            } else if c == open && !(c == '\'' && chars.next_if(|(_, next)| *next == '\'').is_some()) {
+                quote = None;
+            }
+            (last, end) = (c, at + c.len_utf8());
+            continue;
+        }
+        if c == '#' && text[..at].ends_with([' ', '\t', '\n']) {
+            comment = true;
+            continue;
+        }
+        let ends = depth == 1 && matches!(c, ',' | '}');
+        if ends && let (Some(name), Some(colon)) = (name.take(), colon.take()) {
+            if text[name..colon].trim().trim_matches(['"', '\'']) == "disabled" {
+                let value = &text[colon + 1..end.max(colon + 1)];
+                let start = colon + 1 + value.len() - value.trim_start().len();
+                disabled = Some(start..end.max(start));
+            }
+        }
+        match c {
+            '{' | '[' => depth += 1,
+            '}' if depth == 1 => {
+                return Some(InlineEntry { disabled, end, comma: !matches!(last, '{' | ',') });
+            }
+            '}' | ']' => depth = depth.checked_sub(1)?,
+            ':' if depth == 1 && colon.is_none() => colon = Some(at),
+            // A quote inside a plain word is a letter of it.
+            '"' | '\'' if matches!(last, '{' | '[' | ',' | ':') => quote = Some(c),
+            _ => {}
+        }
+        if !c.is_whitespace() {
+            (last, end) = (c, at + c.len_utf8());
+            if depth == 1 && !matches!(c, '{' | '}' | ',') {
+                name.get_or_insert(at);
+            }
+        }
     }
-    Some(format!("{} {}{}", &line[..start], disabled, &line[end..]))
+    None
+}
+
+/// Sets `disabled` in an entry written with braces. False for any other entry.
+fn update_inline_item(lines: &mut Vec<String>, span: &ItemSpan, disabled: bool) -> bool {
+    let mut text = lines[span.start..span.end].join("\n");
+    // After the dash there can be an anchor or a tag.
+    let mut open = 1;
+    loop {
+        open += text[open..].len() - text[open..].trim_start().len();
+        if !text[open..].starts_with(['&', '!']) {
+            break;
+        }
+        open += text[open..].find(char::is_whitespace).unwrap_or(text.len() - open);
+    }
+    if !text[open..].starts_with('{') {
+        return false;
+    }
+    let Some(entry) = inline_entry(&text, open) else {
+        return false;
+    };
+    match entry.disabled {
+        Some(value) => {
+            let space = if text[..value.start].ends_with(':') { " " } else { "" };
+            text.replace_range(value, &format!("{space}{disabled}"));
+        }
+        None => {
+            let comma = if entry.comma { "," } else { "" };
+            text.insert_str(entry.end, &format!("{comma} disabled: {disabled}"));
+        }
+    }
+    lines.splice(span.start..span.end, text.split('\n').map(str::to_owned));
+    true
 }
 
 fn update_item(lines: &mut Vec<String>, span: &ItemSpan, disabled: bool) {
-    if let Some(replaced) = replace_inline_disabled(&lines[span.start], disabled) {
-        lines[span.start] = replaced;
+    if update_inline_item(lines, span, disabled) {
         return;
-    }
-    if lines[span.start].contains('{') && lines[span.start].contains('}') {
-        if let Some(close) = lines[span.start].rfind('}') {
-            let mut line = lines[span.start].clone();
-            line.insert_str(close, &format!(", disabled: {disabled}"));
-            lines[span.start] = line;
-            return;
-        }
     }
     // Fields of the entry itself; a deeper `disabled` belongs to its config.
     let field = field_indent(&lines[span.start]);
     let indent = |line: &str| line.len() - line.trim_start().len();
-    for index in span.start + 1..span.end {
+    for index in span.start..span.end {
         let line = &lines[index];
-        if indent(line) != field || !line.trim_start().starts_with("disabled:") {
+        let own = index == span.start || indent(line) == field;
+        if !own || !line.get(field..).is_some_and(|text| text.starts_with("disabled:")) {
             continue;
         }
         let comment = line.find('#').map(|position| line[position..].to_owned());
