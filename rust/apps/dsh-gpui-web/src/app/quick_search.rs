@@ -907,6 +907,32 @@ mod tests {
     }
 
     #[gpui::test]
+    fn an_open_sidebar_search_can_reopen_on_the_compact_rail(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (hero, cx) = cx.add_window_view(Hero::new);
+        cx.simulate_resize(gpui::size(px(1280.0), px(860.0)));
+        hero.update_in(cx, |hero, window, cx| {
+            assert!(hero.sidebar_open());
+            hero.open_search(window, cx);
+            assert!(!hero.quick_search_open());
+        });
+        cx.run_until_parked();
+        cx.simulate_input("plugins");
+        hero.update_in(cx, |hero, window, cx| {
+            assert_eq!(hero.sessions.search.as_ref().unwrap().query, "plugins");
+            hero.toggle_sidebar(window, cx);
+            assert!(!hero.sidebar_open());
+            hero.open_search(window, cx);
+            assert!(hero.quick_search_open(), "search should open in the compact sidebar's box");
+            assert_eq!(hero.sessions.search.as_ref().unwrap().query, "plugins");
+        });
+    }
+
+    #[gpui::test]
     fn a_compact_sidebar_searches_in_the_box(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
             dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);

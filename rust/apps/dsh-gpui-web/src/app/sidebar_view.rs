@@ -410,12 +410,14 @@ impl Hero {
             cx.t(ns::WORKSPACE, "search.placeholder")
         };
         if let Some(search) = self.sessions.search.as_mut() {
-            if !search.expanded {
+            if !search.expanded || search.floating != floating {
                 search.input.update(cx, |input, cx| input.set_placeholder(placeholder, cx));
+                if !search.expanded {
+                    search.before = before;
+                }
                 search.expanded = true;
                 search.flipped_at = flipped_at;
                 search.floating = floating;
-                search.before = before;
                 if floating {
                     super::quick_search::settle();
                 }
