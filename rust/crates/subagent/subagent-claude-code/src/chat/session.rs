@@ -324,14 +324,15 @@ impl Chat {
     }
 
     /// Sends a message ahead while Claude works, which then reads it after the
-    /// calls that run. Without work it is left to the next request.
-    pub async fn steer(&self, message: &Message) {
+    /// calls that run. Without work it is left to the next request. `wanted` is
+    /// false once the person took it back.
+    pub async fn steer(&self, message: &Message, wanted: impl Fn() -> bool) {
         if let (Some(link), Some(id)) = (self.0.link(), &message.id)
             && link.rounds() > 0
         {
             let typed = by_person(message);
             let content = self.0.host.content(message);
-            if link.give(id, false, typed, content).await.is_some() {
+            if link.give(id, false, typed, wanted, content).await.is_some() {
                 link.make_way(id);
             }
         }
@@ -785,7 +786,7 @@ impl Reply {
             if let Some(id) = &message.id {
                 let typed = self::by_person(message);
                 let content = chat.host.content(message);
-                asked.extend(link.give(id, true, typed, content).await);
+                asked.extend(link.give(id, true, typed, || true, content).await);
             }
         }
         asked.retain(|id| !running.read.contains(id) && !running.done.contains(id));

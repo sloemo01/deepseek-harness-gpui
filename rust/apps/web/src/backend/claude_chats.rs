@@ -549,24 +549,36 @@ impl AgentProgram for Program {
         }
         let weak = chat.downgrade();
         let chats = Arc::downgrade(&self.0);
+        // Messages the person took back; one can be put in again under its id.
+        let taken_back = Arc::new(SyncMutex::new(HashSet::<String>::new()));
         agent.observe_inbox(move |notice| {
             let Some(chat) = weak.upgrade() else { return };
+            let gone = || taken_back.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             match notice {
                 InboxNotification::Inserted(message) => {
                     let Ok(message) = serde_json::from_value::<Message>(message.as_value().clone())
                     else {
                         return;
                     };
-                    let chats = chats.clone();
+                    let id = message.id.clone().unwrap_or_default();
+                    gone().remove(&id);
+                    let (chats, taken_back) = (chats.clone(), taken_back.clone());
                     tokio::spawn(async move {
-                        chat.steer(&message).await;
+                        let wanted = || {
+                            let gone = taken_back.lock();
+                            !gone.unwrap_or_else(|poisoned| poisoned.into_inner()).contains(&id)
+                        };
+                        chat.steer(&message, wanted).await;
                         // A call that waits for subagents ends, so Claude reads it now.
                         if let Some(backend) = chats.upgrade().and_then(|chats| chats.backend()) {
                             backend.subagent_desk().look();
                         }
                     });
                 }
-                InboxNotification::Discarded(message) => chat.withdraw(message.id()),
+                InboxNotification::Discarded(message) => {
+                    gone().insert(message.id().to_owned());
+                    chat.withdraw(message.id());
+                }
                 InboxNotification::Claimed { .. } => {}
             }
         });

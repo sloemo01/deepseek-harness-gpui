@@ -42,6 +42,8 @@ pub(super) struct Link {
 struct State {
     /// The messages Claude Code was given, by their id in DSH's log.
     given: HashMap<String, Given>,
+    /// How many messages were given.
+    gives: u64,
     calls: HashMap<String, watch::Sender<Call>>,
     /// The calls without a result, in the order Claude made them.
     running: Vec<Running>,
@@ -111,6 +113,10 @@ struct Given {
     typed: bool,
     /// The calls that run are moved out of its way.
     clears: bool,
+    /// Claude Code has it. Until then it is still being read for Claude.
+    sent: bool,
+    /// Which give this is: a message that was changed comes again under its id.
+    give: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -332,16 +338,17 @@ impl Link {
 
     /// Gives Claude Code the message `id` of DSH's log, unless it has it already.
     /// `asked` is false for a message that is sent ahead, `typed` for one the
-    /// person did not write. Returns the id Claude Code knows it by, or `None`
-    /// when it is not for Claude.
+    /// person did not write. `wanted` is false once the person took it back.
+    /// Returns the id Claude Code knows it by, or `None` when it is not for Claude.
     pub async fn give(
         &self,
         id: &str,
         asked: bool,
         typed: bool,
+        wanted: impl Fn() -> bool,
         content: impl Future<Output = Option<Vec<Value>>>,
     ) -> Option<String> {
-        let own = {
+        let (own, give) = {
             let mut state = self.state();
             if let Some(given) = state.given.get_mut(id)
                 && given.stage != Stage::Failed
@@ -353,20 +360,29 @@ impl Link {
             let failed = state.given.contains_key(id);
             let own = Uuid::parse_str(id).ok().filter(|_| !failed && !state.ended);
             let own = own.unwrap_or_else(Uuid::new_v4).to_string();
+            state.gives += 1;
+            let give = state.gives;
             let given = Given {
                 id: own.clone(),
                 stage: Stage::Waiting,
                 asked,
                 typed,
                 clears: false,
+                sent: false,
+                give,
             };
             state.given.insert(id.to_owned(), given);
-            own
+            (own, give)
         };
-        let Some(content) = content.await else {
-            self.state().given.remove(id);
+        let content = content.await;
+        // The message and a cancel for it leave in this order: both hold the state.
+        let mut state = self.state();
+        let given = state.given.get_mut(id).filter(|given| given.give == give)?;
+        let Some(content) = content.filter(|_| wanted()) else {
+            state.given.remove(id);
             return None;
         };
+        given.sent = true;
         self.process.send(wire::user(&own, content));
         Some(own)
     }
@@ -446,10 +462,14 @@ impl Link {
 
     /// Takes a message back that was sent ahead, unless Claude has read it.
     pub fn take_back(&self, id: &str) {
-        let state = self.state();
+        let mut state = self.state();
         if let Some(given) = state.given.get(id)
             && given.stage == Stage::Waiting
         {
+            if !given.sent {
+                state.given.remove(id);
+                return;
+            }
             let request = Uuid::new_v4().to_string();
             self.process.send(wire::cancel_message(&request, &given.id));
         }

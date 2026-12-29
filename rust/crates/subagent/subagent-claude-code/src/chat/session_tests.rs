@@ -521,7 +521,7 @@ async fn a_steered_message_is_sent_at_once_and_only_once() {
         assert!(!turns.chat.person_waits());
         let mut ahead = Turns::new(&desk);
         ahead.say(&id, "be brief");
-        turns.chat.steer(&ahead.log[0].message).await;
+        turns.chat.steer(&ahead.log[0].message, || true).await;
         assert!(turns.chat.person_waits());
     };
     let (outcome, ()) = tokio::join!(running, steering);
@@ -555,7 +555,7 @@ async fn a_steered_message_moves_a_running_command_to_the_background() {
     let steering = async {
         let mut ahead = Turns::new(&desk);
         ahead.say(&id, "be brief");
-        turns.chat.steer(&ahead.log[0].message).await;
+        turns.chat.steer(&ahead.log[0].message, || true).await;
     };
     let (outcome, ()) = tokio::join!(running, steering);
     assert!(output(outcome).starts_with("Command was manually backgrounded"));
@@ -603,7 +603,7 @@ async fn messages_that_wait_together_ask_once_for_the_way() {
             let mut ahead = Turns::new(&desk);
             ahead.say(id, text);
             ahead.log[0].message.source = Some(json!({ "kind": source }));
-            turns.chat.steer(&ahead.log[0].message).await;
+            turns.chat.steer(&ahead.log[0].message, || true).await;
         };
         let moves = || {
             let sent = desk.sent();
@@ -681,7 +681,7 @@ async fn a_message_steered_into_the_last_reply_begins_a_new_step() {
     ahead.say(&id, "be brief");
     let link = turns.chat.0.link().unwrap();
     // As if it was sent while the first words came.
-    link.give(&id, false, true, desk.content(&ahead.log[0].message))
+    link.give(&id, false, true, || true, desk.content(&ahead.log[0].message))
         .await;
     let mut ends = 0;
     while let Some(chunk) = stream.next().await {
@@ -693,6 +693,39 @@ async fn a_message_steered_into_the_last_reply_begins_a_new_step() {
     let said = turns.reply(&signal).await.unwrap();
     assert_eq!(said.text.len(), 1);
     assert_eq!(said.end, Some(FinishReason::Stop));
+}
+
+/// Its picture was still being read when the person took it back.
+#[tokio::test]
+async fn a_message_taken_back_before_it_was_sent_never_reaches_claude() {
+    let desk = Desk::new("take; play steer 1 1; take; play steer 2 10; take");
+    let (_stop, signal) = CancelSource::new();
+    let mut turns = Turns::new(&desk);
+    turns.say(&recorded("steer", 0), "tell me");
+    let mut stream = turns.stream(&signal).await;
+    assert!(stream.next().await.unwrap().is_ok());
+    let link = turns.chat.0.link().unwrap();
+    let words = |text: &str| Some(vec![json!({ "type": "text", "text": text })]);
+    let id = recorded("steer", 1);
+    let content = async {
+        turns.chat.withdraw(&id);
+        words("taken back")
+    };
+    assert!(link.give(&id, false, true, || true, content).await.is_none());
+    // Taken back before the message was taken up at all.
+    let content = async { words("taken back early") };
+    assert!(link.give(&id, false, true, || false, content).await.is_none());
+    // Changed while the first version was still being read.
+    let next = "5b0a1f0e-7c50-4a7e-a7a4-0d5f0f6f6a03";
+    let content = async {
+        turns.chat.withdraw(next);
+        let content = async { words("kept") };
+        assert!(link.give(next, false, true, || true, content).await.is_some());
+        words("the first version")
+    };
+    assert!(link.give(next, false, true, || true, content).await.is_none());
+    until("the kept one is sent", || desk.sent().len() == 3).await;
+    assert_eq!(desk.sent(), ["initialize", "say tell me", "say kept"]);
 }
 
 #[tokio::test]
@@ -785,7 +818,7 @@ async fn a_stop_also_ends_an_open_question_and_a_message_that_waits() {
     let said = turns.reply(&signal).await.unwrap();
     let mut ahead = Turns::new(&desk);
     ahead.say(&recorded("stop", 0), "one more thing");
-    turns.chat.steer(&ahead.log[0].message).await;
+    turns.chat.steer(&ahead.log[0].message, || true).await;
     let running = turns.chat.run(&said.calls[0], &signal);
     let stopping = async {
         until("the question is open", || {
