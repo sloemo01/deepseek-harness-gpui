@@ -9,6 +9,7 @@ use std::{
     fs::{self, File},
     io::{self, BufRead, BufReader, Write},
     path::{Path, PathBuf},
+    time::{Duration, Instant},
 };
 
 /// URL scheme the desktop shell registers.
@@ -39,6 +40,12 @@ fn decode(line: &str) -> Option<Activation> {
     (line == "focus").then_some(Activation::Focus)
 }
 
+const ACCEPTED: u8 = b'a';
+const QUITTING: u8 = b'q';
+const FORWARD_TIMEOUT: Duration = Duration::from_secs(2);
+// An owner that explicitly declines needs time to finish Host teardown.
+const REOPEN_TIMEOUT: Duration = Duration::from_secs(25);
+
 /// Outcome of claiming desktop ownership.
 pub enum Claim {
     /// This process owns the desktop profile; accept later launches with it.
@@ -56,20 +63,26 @@ pub struct Owner {
 }
 
 impl Owner {
-    /// Serve later launches on a dedicated thread until the process exits.
+    /// Serve later launches until exit. Return false from `on_activation` once
+    /// quitting begins; the request is declined without releasing the lock.
     #[cfg(unix)]
-    pub fn accept(self, mut on_activation: impl FnMut(Activation) + Send + 'static) {
+    pub fn accept(self, mut on_activation: impl FnMut(Activation) -> bool + Send + 'static) {
+        use std::io::Read as _;
+
         std::thread::Builder::new()
             .name("dsh-single-instance".into())
             .spawn(move || {
                 for stream in self.listener.incoming() {
-                    let Ok(stream) = stream else { continue };
+                    let Ok(mut stream) = stream else { continue };
+                    let _ = stream.set_read_timeout(Some(FORWARD_TIMEOUT));
+                    let _ = stream.set_write_timeout(Some(FORWARD_TIMEOUT));
                     let mut line = String::new();
-                    let read = BufReader::new(stream.take_limit()).read_line(&mut line);
+                    let read = BufReader::new((&mut stream).take(64)).read_line(&mut line);
                     if read.is_ok()
                         && let Some(activation) = decode(line.trim_end())
                     {
-                        on_activation(activation);
+                        let reply = if on_activation(activation) { ACCEPTED } else { QUITTING };
+                        let _ = stream.write_all(&[reply]);
                     }
                 }
                 let _keep = &self;
@@ -88,35 +101,25 @@ impl Drop for Owner {
     }
 }
 
-#[cfg(unix)]
-trait TakeLimit {
-    fn take_limit(self) -> io::Take<std::os::unix::net::UnixStream>;
-}
-
-#[cfg(unix)]
-impl TakeLimit for std::os::unix::net::UnixStream {
-    fn take_limit(self) -> io::Take<Self> {
-        use std::io::Read;
-        let _ = self.set_read_timeout(Some(std::time::Duration::from_secs(2)));
-        self.take(64)
-    }
-}
-
 /// Claim ownership under `directory` (created with owner-only permissions),
-/// or forward `activation` to the current owner.
+/// or forward `activation` to the current owner and wait for confirmation.
 ///
 /// An advisory lock decides ownership atomically; the socket only carries
 /// activation, so a stale socket from a crashed owner is replaced safely.
 ///
 /// Fails with `TimedOut` when the profile has an owner that does not answer:
-/// the caller must not open the profile then.
+/// the caller must not open the profile then. A quitting owner gets a longer
+/// deadline to release the lock; forwarding resumes if another owner takes it.
 #[cfg(unix)]
 pub fn claim(directory: &Path, activation: &Activation) -> io::Result<Claim> {
-    use std::time::{Duration, Instant};
-    let deadline = Instant::now() + Duration::from_secs(2);
+    let started = Instant::now();
+    let mut deadline = started + FORWARD_TIMEOUT;
     loop {
-        if let Some(claim) = try_claim(directory, activation)? {
-            return Ok(claim);
+        let time_left = deadline.saturating_duration_since(Instant::now());
+        match try_claim(directory, activation, time_left)? {
+            ClaimAttempt::Settled(claim) => return Ok(claim),
+            ClaimAttempt::Pending => {}
+            ClaimAttempt::Quitting => deadline = started + REOPEN_TIMEOUT,
         }
         if Instant::now() >= deadline {
             return Err(io::Error::new(
@@ -128,9 +131,16 @@ pub fn claim(directory: &Path, activation: &Activation) -> io::Result<Claim> {
     }
 }
 
-/// `None` while the owner has the lock but no socket yet.
 #[cfg(unix)]
-fn try_claim(directory: &Path, activation: &Activation) -> io::Result<Option<Claim>> {
+enum ClaimAttempt {
+    Settled(Claim),
+    Pending,
+    Quitting,
+}
+
+#[cfg(unix)]
+fn try_claim(directory: &Path, activation: &Activation, time_left: Duration) -> io::Result<ClaimAttempt> {
+    use std::io::Read as _;
     use std::os::{fd::AsRawFd, unix::fs::DirBuilderExt, unix::net::UnixListener};
     fs::DirBuilder::new()
         .recursive(true)
@@ -156,12 +166,26 @@ fn try_claim(directory: &Path, activation: &Activation) -> io::Result<Option<Cla
                     io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
                 ) =>
             {
-                return Ok(None);
+                return Ok(ClaimAttempt::Pending);
             }
             Err(error) => return Err(error),
         };
-        stream.write_all(encode(activation))?;
-        return Ok(Some(Claim::Forwarded));
+        let timeout = time_left.max(Duration::from_millis(1)).min(FORWARD_TIMEOUT);
+        stream.set_write_timeout(Some(timeout))?;
+        stream.set_read_timeout(Some(timeout))?;
+        let mut reply = [0];
+        let answer = stream.write_all(encode(activation)).and_then(|()| stream.read_exact(&mut reply));
+        return match answer {
+            Ok(()) if reply[0] == ACCEPTED => Ok(ClaimAttempt::Settled(Claim::Forwarded)),
+            Ok(()) if reply[0] == QUITTING => Ok(ClaimAttempt::Quitting),
+            Ok(()) => Ok(ClaimAttempt::Pending),
+            Err(error) if matches!(error.kind(), io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset
+                | io::ErrorKind::UnexpectedEof | io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut) =>
+            {
+                Ok(ClaimAttempt::Pending)
+            }
+            Err(error) => Err(error),
+        };
     }
     match fs::remove_file(&socket) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
@@ -169,7 +193,7 @@ fn try_claim(directory: &Path, activation: &Activation) -> io::Result<Option<Cla
     }
     let listener = UnixListener::bind(&socket)?;
     fs::set_permissions(&socket, std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
-    Ok(Some(Claim::Primary(Owner {
+    Ok(ClaimAttempt::Settled(Claim::Primary(Owner {
         _lock: lock,
         listener,
         socket,
@@ -225,9 +249,7 @@ mod tests {
             panic!("first claim must own the profile");
         };
         let (sender, received) = mpsc::channel();
-        owner.accept(move |activation| {
-            let _ = sender.send(activation);
-        });
+        owner.accept(move |activation| sender.send(activation).is_ok());
         assert!(matches!(
             claim(&directory, &Activation::Focus).unwrap(),
             Claim::Forwarded
@@ -237,6 +259,30 @@ mod tests {
             Activation::Focus
         );
         let _ = fs::remove_dir_all(directory);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reopening_owns_the_profile_after_the_quitting_owner_exits() {
+        let directory = std::env::temp_dir().join(format!("dsh-instance-{}", uuid::Uuid::new_v4()));
+        let Claim::Primary(owner) = claim(&directory, &Activation::Focus).unwrap() else {
+            panic!("first claim must own the profile");
+        };
+        let second = std::thread::scope(|scope| {
+            let second = scope.spawn(|| claim(&directory, &Activation::Focus));
+            let (mut stream, _) = owner.listener.accept().unwrap();
+            stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            let mut request = String::new();
+            BufReader::new(&mut stream).read_line(&mut request).unwrap();
+            assert_eq!(request, "focus\n");
+            let _ = stream.write_all(b"q");
+            drop(owner);
+            second.join().unwrap().unwrap()
+        });
+        let owns_profile = matches!(&second, Claim::Primary(_));
+        drop(second);
+        let _ = fs::remove_dir_all(directory);
+        assert!(owns_profile, "quitting did not accept the activation");
     }
 
     /// The first start has the lock, but its socket comes a moment later.
@@ -256,6 +302,12 @@ mod tests {
         std::thread::sleep(Duration::from_millis(200));
         assert!(!second.is_finished());
         let listener = UnixListener::bind(socket_path(&directory)).unwrap();
+        let (mut stream, _) = listener.accept().unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let mut request = String::new();
+        BufReader::new(&mut stream).read_line(&mut request).unwrap();
+        assert_eq!(request, "focus\n");
+        stream.write_all(&[ACCEPTED]).unwrap();
         assert!(matches!(second.join().unwrap().unwrap(), Claim::Forwarded));
         drop(listener);
         // An owner that never answers still owns the profile.

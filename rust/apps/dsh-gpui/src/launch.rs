@@ -371,13 +371,19 @@ impl Launch {
     /// Claim ownership before any profile state is touched.
     pub fn claim() -> Startup {
         let (activations, pending) = mpsc::unbounded_channel();
+        let quitting = Arc::new(AtomicBool::new(false));
         #[cfg(unix)]
         match instance::claim(&instance_directory(), &Activation::Focus) {
             Ok(Claim::Forwarded) => return Startup::Forwarded,
             Ok(Claim::Primary(owner)) => {
                 let activations = activations.clone();
+                let quitting = quitting.clone();
                 owner.accept(move |activation| {
+                    if quitting.load(Ordering::SeqCst) {
+                        return false;
+                    }
                     let _ = activations.send(activation);
+                    true
                 });
             }
             Err(error) => {
@@ -451,7 +457,7 @@ impl Launch {
             activations,
             pending: Some(pending),
             backend_states: Some(backend_states),
-            quitting: Arc::new(AtomicBool::new(false)),
+            quitting,
         })
     }
 
