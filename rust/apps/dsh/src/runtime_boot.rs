@@ -34,6 +34,7 @@ use std::{
     collections::{BTreeSet, HashMap},
     path::{Path, PathBuf},
     sync::Arc,
+    time::Duration,
 };
 use tokio::sync::watch;
 
@@ -78,9 +79,9 @@ pub struct RuntimeBootOptions {
     /// Receives the composition-derived agent preset roster before activation,
     /// for the desktop Host's early `agentPresets/list` endpoint.
     pub agent_presets: Option<Arc<watch::Sender<Option<serde_json::Value>>>>,
-    /// When present, activation work waits until this gate sends `true`. The
+    /// When present, wait briefly for the desktop to request activation. The
     /// composition fingerprint is still published first so early disk-backed
-    /// desktop endpoints can serve shell content while the full profile sleeps.
+    /// desktop endpoints can serve shell content before the full profile starts.
     pub activation: Option<watch::Receiver<bool>>,
     /// The settings document at launch, whose saved plugin settings the
     /// profile rows take over. Live recompositions use the same values: a later
@@ -1177,6 +1178,16 @@ impl JsHostServiceHandler for WorkerCrashMarker {
     }
 }
 
+const DESKTOP_ACTIVATION_GRACE: Duration = Duration::from_secs(4);
+
+async fn wait_for_desktop_activation(mut activation: watch::Receiver<bool>, budget: Duration) -> Result<bool> {
+    match tokio::time::timeout(budget, activation.wait_for(|open| *open)).await {
+        Ok(Ok(_)) => Ok(true),
+        Ok(Err(_)) => Err(anyhow!("profile activation demand channel closed")),
+        Err(_) => Ok(false),
+    }
+}
+
 /// Compose and activate one profile. Startup failure is loud and the partially
 /// mounted tree is unwound by the loader before this returns an error.
 pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
@@ -1399,19 +1410,16 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         let bridge = node_bridge.clone();
         async move { bridge.start_ahead().await }
     });
-    if let Some(mut activation) = options.activation.clone() {
+    if let Some(activation) = options.activation.clone() {
         tracing::info!(
             profile = %options.profile_name,
             "profile boot: activation waiting for demand"
         );
-        activation
-            .wait_for(|open| *open)
-            .await
-            .map_err(|_| anyhow!("profile activation demand channel closed"))?;
-        tracing::info!(
-            profile = %options.profile_name,
-            "profile boot: activation demanded"
-        );
+        if wait_for_desktop_activation(activation, DESKTOP_ACTIVATION_GRACE).await? {
+            tracing::info!(profile = %options.profile_name, "profile boot: activation demanded");
+        } else {
+            tracing::info!(profile = %options.profile_name, "profile boot: activating without demand");
+        }
     }
     let _ = starting.await;
     let bridge: Arc<dyn JsBridge> = node_bridge_diet.clone();
@@ -1647,6 +1655,32 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
 mod tests {
     use super::*;
     use dsh_cordis::js_bridge::JsServiceValue;
+
+    #[tokio::test]
+    async fn desktop_activation_continues_without_a_window_signal() {
+        let (_demand, activation) = watch::channel(false);
+        let signalled = tokio::time::timeout(
+            Duration::from_secs(5),
+            wait_for_desktop_activation(activation, Duration::ZERO),
+        )
+        .await
+        .expect("profile activation must not wait indefinitely for the window")
+        .unwrap();
+        assert!(!signalled);
+    }
+
+    #[tokio::test]
+    async fn desktop_activation_honors_an_existing_signal() {
+        let (_demand, activation) = watch::channel(true);
+        assert!(wait_for_desktop_activation(activation, Duration::ZERO).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn desktop_activation_preserves_a_closed_channel_error() {
+        let (demand, activation) = watch::channel(false);
+        drop(demand);
+        assert!(wait_for_desktop_activation(activation, Duration::ZERO).await.is_err());
+    }
 
     #[test]
     fn the_worker_passes_on_what_is_relayed() {
