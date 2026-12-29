@@ -184,16 +184,18 @@ fn openai_compat(model: &PiAiModel) -> OpenAiCompat {
     let lower = base_url.to_ascii_lowercase();
     let nvidia = model.provider == "nvidia" || lower.contains("integrate.api.nvidia.com");
     let deepseek = model.provider == "deepseek" || lower.contains("deepseek.com");
-    let zai = model.provider.starts_with("zai")
+    let zai = matches!(model.provider.as_str(), "zai" | "zai-coding-cn")
         || lower.contains("api.z.ai")
         || lower.contains("open.bigmodel.cn");
-    let moonshot = model.provider.starts_with("moonshotai") || lower.contains("api.moonshot.");
+    let moonshot = matches!(model.provider.as_str(), "moonshotai" | "moonshotai-cn")
+        || lower.contains("api.moonshot.");
     let together = model.provider == "together"
         || lower.contains("api.together.ai")
         || lower.contains("api.together.xyz");
     let ant_ling = model.provider == "ant-ling" || lower.contains("api.ant-ling.com");
     let xai = model.provider == "xai" || lower.contains("api.x.ai");
-    let cloudflare = model.provider.starts_with("cloudflare-") || lower.contains("cloudflare.com");
+    let cloudflare_workers_ai = model.provider == "cloudflare-workers-ai"
+        || lower.contains("api.cloudflare.com");
     let cloudflare_ai_gateway = model.provider == "cloudflare-ai-gateway"
         || lower.contains("gateway.ai.cloudflare.com");
     let openrouter = model.provider == "openrouter" || lower.contains("openrouter.ai");
@@ -209,7 +211,8 @@ fn openai_compat(model: &PiAiModel) -> OpenAiCompat {
         || together
         || ant_ling
         || xai
-        || cloudflare
+        || cloudflare_workers_ai
+        || cloudflare_ai_gateway
         || model.provider == "cerebras"
         || lower.contains("cerebras.ai")
         || model.provider == "opencode"
@@ -2635,6 +2638,73 @@ mod tests {
             },
             digest: None,
         }
+    }
+
+    fn detected_request_fields(provider: &str, url: &str, compat: Value) -> Value {
+        let mut model = compat_model(provider, "m", compat);
+        model.base_url = Some(url.into());
+        model.reasoning = true;
+        let options = PiAiStreamOptions {
+            max_tokens: Some(128.0),
+            reasoning: Some("high".into()),
+            ..Default::default()
+        };
+        let context = request_context(None, Vec::new(), Vec::new());
+        let mut body = openai_request_body(&model, &context, &options);
+        body.as_object_mut().unwrap().retain(|key, _| matches!(key.as_str(),
+            "thinking" | "max_tokens" | "max_completion_tokens" | "store" | "reasoning_effort"
+        ));
+        body
+    }
+
+    #[test]
+    fn completion_compatibility_matches_exact_provider_names() {
+        let generic = json!({"max_completion_tokens":128,"store":false,"reasoning_effort":"high"});
+        let zai = json!({"max_tokens":128,"thinking":{"type":"enabled","clear_thinking":false}});
+        let expected = [
+            ("zai", zai.clone()),
+            ("zai-coding-cn", zai),
+            ("zai-proxy", generic.clone()),
+            ("moonshotai", json!({"max_tokens":128})),
+            ("moonshotai-cn", json!({"max_tokens":128})),
+            ("moonshotai-proxy", generic.clone()),
+            ("cloudflare-workers-ai", json!({"max_completion_tokens":128,"reasoning_effort":"high"})),
+            ("cloudflare-ai-gateway", json!({"max_tokens":128})),
+            ("cloudflare-proxy", generic),
+        ];
+        let sent: Vec<_> = expected.iter().map(|(provider, _)| {
+            (*provider, detected_request_fields(provider, "https://example.test/v1", json!({})))
+        }).collect();
+        assert_eq!(sent, expected);
+    }
+
+    #[test]
+    fn completion_compatibility_recognizes_the_known_addresses() {
+        let expected = [
+            ("https://API.Z.AI/v1", json!({"max_tokens":128,"thinking":{"type":"enabled","clear_thinking":false}})),
+            ("https://api.cloudflare.com/v1", json!({"max_completion_tokens":128,"reasoning_effort":"high"})),
+            ("https://gateway.ai.cloudflare.com/v1", json!({"max_tokens":128})),
+            ("https://www.cloudflare.com/v1", json!({"max_completion_tokens":128,"store":false,"reasoning_effort":"high"})),
+        ];
+        let sent: Vec<_> = expected.iter().map(|(url, _)| {
+            (*url, detected_request_fields("zai-proxy", url, json!({})))
+        }).collect();
+        assert_eq!(sent, expected);
+    }
+
+    #[test]
+    fn completion_compatibility_prefers_explicit_model_options() {
+        let fields = detected_request_fields("zai-proxy", "https://example.test/v1", json!({
+            "thinkingFormat": "string-thinking"
+        }));
+        assert_eq!(fields, json!({"max_completion_tokens":128,"store":false,"thinking":"high"}));
+        let fields = detected_request_fields("zai-proxy", "https://api.z.ai/v1", json!({
+            "thinkingFormat": "openai",
+            "maxTokensField": "max_completion_tokens",
+            "supportsReasoningEffort": true,
+            "supportsStore": true,
+        }));
+        assert_eq!(fields, json!({"max_completion_tokens":128,"store":false,"reasoning_effort":"high"}));
     }
 
     #[test]
