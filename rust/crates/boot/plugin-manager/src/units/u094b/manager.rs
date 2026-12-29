@@ -38,6 +38,7 @@ use dsh_cordis::js_bridge::JsServiceValue;
 use dsh_cordis::{Context as CordisContext, Plugin};
 use dsh_host_plugin_inventory::tier_index::Part;
 use dsh_prelude::async_trait;
+use dsh_prelude::tokio::sync::watch;
 use dsh_util_atomic_write::{
     FileLockOptions, WriteFileAtomicOptions, with_file_lock, write_file_atomic,
 };
@@ -124,7 +125,34 @@ impl PluginManagerConfig {
 struct InstallControl {
     cancellation: OperationCancellation,
     applying: bool,
-    result: Arc<Mutex<Option<ChangeResult>>>,
+    result: watch::Sender<Option<ChangeResult>>,
+}
+
+struct ActiveInstall<'a> {
+    installs: &'a Mutex<HashMap<PluginInstallRequestId, InstallControl>>,
+    id: &'a str,
+    result: watch::Sender<Option<ChangeResult>>,
+}
+
+impl ActiveInstall<'_> {
+    fn mark_applying(&self) {
+        if let Ok(mut installs) = self.installs.lock()
+            && let Some(control) = installs.get_mut(self.id)
+            && control.result.same_channel(&self.result)
+        {
+            control.applying = true;
+        }
+    }
+}
+
+impl Drop for ActiveInstall<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut installs) = self.installs.lock()
+            && installs.get(self.id).is_some_and(|control| control.result.same_channel(&self.result))
+        {
+            installs.remove(self.id);
+        }
+    }
 }
 
 /// The profile manifest's `dependencies` field in document order. Oracle
@@ -1836,20 +1864,21 @@ impl PluginManager {
         }
         let request_id = options.request_id.clone();
         let cancellation = self.lifetime.child();
-        let result_slot = Arc::new(Mutex::new(None::<ChangeResult>));
-        if let Some(id) = &request_id {
-            if let Ok(mut installs) = self.installs.lock() {
-                installs.insert(
-                    id.clone(),
-                    InstallControl {
-                        cancellation: cancellation.clone(),
-                        applying: false,
-                        result: result_slot.clone(),
-                    },
-                );
-            }
-        }
-        let cleanup = request_id.clone();
+        let registration = request_id.as_ref().and_then(|id| {
+            let mut installs = self.installs.lock().ok()?;
+            let (result, _) = watch::channel(None);
+            installs.insert(
+                id.clone(),
+                InstallControl {
+                    cancellation: cancellation.clone(),
+                    applying: false,
+                    result: result.clone(),
+                },
+            );
+            Some(ActiveInstall { installs: &self.installs, id, result })
+        });
+        let active = registration.as_ref();
+        let operation_id = request_id.as_ref();
         let this = self;
         // One lock for the whole installation: undoing it puts back the profile
         // files read here, which nothing else may have changed since.
@@ -1908,7 +1937,7 @@ impl PluginManager {
                     &cancellation,
                     &before_dependencies,
                     &files,
-                    request_id.as_ref(),
+                    operation_id,
                 )
                 .await
             {
@@ -1931,12 +1960,10 @@ impl PluginManager {
             // cannot be stopped any more. Applying it can end this manager,
             // which waits for the operations still under way.
             drop(running);
-            if let Some(id) = &request_id {
-                if let Ok(mut installs) = this.installs.lock()
-                    && let Some(control) = installs.get_mut(id)
-                {
-                    control.applying = true;
-                }
+            if let Some(active) = active {
+                active.mark_applying();
+            }
+            if let Some(id) = operation_id {
                 this.emit_event(
                     PLUGIN_MANAGER_INSTALL_STATE_EVENT,
                     serde_json::json!({"requestId": id, "phase": "applying"}),
@@ -1997,14 +2024,17 @@ impl PluginManager {
         .await;
         if let Ok(result) = &mut outcome {
             result.enabled = Some(requested_enabled);
-            if let Ok(mut slot) = result_slot.lock() {
-                *slot = Some(result.clone());
-            }
         }
-        if let Some(id) = cleanup {
-            if let Ok(mut installs) = self.installs.lock() {
-                installs.remove(&id);
-            }
+        if let Some(active) = registration {
+            let settled = match &outcome {
+                Ok(result) => result.clone(),
+                Err(error) => {
+                    let mut failure = self.failed_result(ChangeStage::Install, spec, ManagementError::operation(error));
+                    failure.enabled = Some(requested_enabled);
+                    failure
+                }
+            };
+            active.result.send_replace(Some(settled));
         }
         if let Ok(result) = &outcome {
             self.emit_changed(result, PluginChangeReason::Install);
@@ -2285,23 +2315,12 @@ impl PluginManager {
         })
     }
 
-    /// Wait for an active installation this process owns. Completed results are
-    /// not retained after the operation is removed from the active map.
+    /// Wait for an active installation this process owns. Accepted waiters keep
+    /// its result after removal; new requests only see active installations.
     pub async fn wait_for_install(&self, request_id: &str) -> Option<ChangeResult> {
-        loop {
-            let state = self.installs.lock().ok().and_then(|installs| {
-                installs
-                    .get(request_id)
-                    .map(|control| control.result.lock().ok().and_then(|result| result.clone()))
-            });
-            match state {
-                Some(Some(result)) => return Some(result),
-                Some(None) => {
-                    dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-                }
-                None => return None,
-            }
-        }
+        let mut result = self.installs.lock().ok()?.get(request_id)?.result.subscribe();
+        let settled = result.wait_for(Option::is_some).await.ok()?;
+        settled.clone()
     }
 
     /// Request a stop. The installation reply reports when rollback has settled.
@@ -4699,7 +4718,7 @@ print("added dsh-plugin-bad")
 
     #[dsh_prelude::tokio::test]
     async fn cancelling_a_run_restores_the_profile_files() {
-        let result = cancel_run(false).await;
+        let result = cancel_run(false, false).await;
         assert_eq!(result.application, ChangeApplication::Cancelled);
         assert!(result.error.is_none(), "{:?}", result.error);
         assert!(!result.changed);
@@ -4707,12 +4726,20 @@ print("added dsh-plugin-bad")
 
     #[dsh_prelude::tokio::test]
     async fn cancelling_a_run_reports_a_failed_rollback() {
-        let result = cancel_run(true).await;
+        let result = cancel_run(true, false).await;
         assert_eq!(result.application, ChangeApplication::Failed);
         assert!(result.error.is_some());
     }
 
-    async fn cancel_run(block_rollback: bool) -> ChangeResult {
+    #[dsh_prelude::tokio::test]
+    async fn accepted_install_waiter_keeps_the_terminal_result() {
+        cancel_run(false, true).await;
+        cancel_run(true, true).await;
+    }
+
+    async fn cancel_run(block_rollback: bool, recover: bool) -> ChangeResult {
+        use std::{future::Future as _, task::Poll, time::Duration};
+
         let (root, mut config) = fixture();
         let profile = config.profile_dir.clone();
         let original =
@@ -4761,11 +4788,23 @@ print("added dsh-plugin-bad")
         if block_rollback {
             fs::create_dir(profile.join("pnpm-lock.yaml")).unwrap();
         }
+        let mut waiting = std::pin::pin!(manager.wait_for_install("cancel-me"));
+        if recover {
+            let first_poll = std::future::poll_fn(|cx| Poll::Ready(waiting.as_mut().poll(cx))).await;
+            assert!(first_poll.is_pending(), "the install is active and has no result yet");
+        }
         assert_eq!(
             manager.cancel_install("cancel-me"),
             PluginInstallCancellation::Cancelled
         );
         let result = install.await.expect("result");
+        if recover {
+            let recovered = dsh_prelude::tokio::time::timeout(Duration::from_secs(5), waiting)
+                .await.unwrap().expect("the accepted waiter should receive the terminal result");
+            assert_eq!(recovered.application, result.application);
+            assert_eq!(recovered.error, result.error);
+            assert!(manager.wait_for_install("cancel-me").await.is_none());
+        }
         assert_eq!(
             fs::read_to_string(profile.join("package.json")).expect("manifest"),
             original
