@@ -2159,6 +2159,36 @@ mod tests {
         );
     }
 
+    #[test]
+    fn progress_reminder_leaves_the_deepseek_request_prefix_unchanged() {
+        let mut options: canonical_types::GenerateOptions = serde_json::from_value(json!({
+            "provider":"deepseek", "model":"deepseek-flash", "sessionId":"stable-session",
+            "system":"Stable instructions", "tools":[{"name":"read","description":"Read","parameters":{"type":"object"}}],
+            "messages":[
+                {"role":"user","content":[{"type":"text","text":"Start"}]},
+                {"role":"assistant","id":"a1","source":{"kind":"model","provider":"deepseek","model":"deepseek-flash"},
+                    "content":[{"type":"text","text":"Checking"},
+                        {"type":"tool-call","id":"c1","name":"read","arguments":"{}"}]},
+                {"role":"tool","id":"t1","toolCallId":"c1","source":{"kind":"tool","callId":"c1"},
+                    "content":[{"type":"text","text":"Result"}]}
+            ]
+        })).unwrap();
+        let serialize = |options: &canonical_types::GenerateOptions| {
+            serialize_request_body(&legacy_generate_options(options).unwrap()).unwrap()
+        };
+        let before = serialize(&options);
+        let note = "<system-reminder>\nWrite a progress update.\n</system-reminder>";
+        options.messages.push(serde_json::from_value(json!({"id":"note","role":"user",
+            "source":{"kind":"progress-reminder"},"content":[{"type":"text","text":note}]})).unwrap());
+        let mut after = serialize(&options);
+        // Messages uses one user turn for the tool result and following text.
+        // Only the final turn's block list is extended.
+        let tail = after["messages"].as_array_mut().unwrap().last_mut().unwrap();
+        assert_eq!(tail["role"], "user");
+        assert_eq!(tail["content"].as_array_mut().unwrap().pop(), Some(json!({"type":"text","text":note})));
+        assert_eq!(serde_json::to_vec(&after).unwrap(), serde_json::to_vec(&before).unwrap());
+    }
+
     /// DeepSeek-V4-Pro takes system text only ahead of the conversation, so a
     /// switch to it in a running chat extends the `system` field.
     #[test]

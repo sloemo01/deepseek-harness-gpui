@@ -525,6 +525,33 @@ mod tests {
     }
 
     #[test]
+    fn progress_reminder_only_extends_the_responses_input() -> Result<(), Box<dyn std::error::Error>> {
+        let mut options: GenerateOptions = serde_json::from_value(json!({
+            "provider":"openai-codex", "model":"gpt-6.2-fixture", "sessionId":"stable-session",
+            "system":"Stable instructions", "tools":[{"name":"read","description":"Read","parameters":{"type":"object"}}],
+            "messages":[
+                {"role":"user","content":[{"type":"text","text":"Start"}]},
+                {"role":"assistant","id":"a1","source":{"kind":"model","provider":"openai-codex","model":"gpt-6.2-fixture",
+                    "replayState":{"response":{"kind":"openai-codex","version":1},"blocks":[
+                        {"type":"text","id":"msg_1","phase":"commentary"},{"type":"tool-call","id":"fc_1"}]}},
+                    "content":[{"type":"text","text":"Checking"},
+                        {"type":"tool-call","id":"c1","name":"read","arguments":"{}"}]},
+                {"role":"tool","id":"t1","toolCallId":"c1","source":{"kind":"tool","callId":"c1"},
+                    "content":[{"type":"text","text":"Result"}]}
+            ]
+        }))?;
+        let before = body(&options, &Preferences::default())?;
+        let note = "<system-reminder>\nWrite a progress update.\n</system-reminder>";
+        options.messages.push(serde_json::from_value(json!({"id":"note","role":"user",
+            "source":{"kind":"progress-reminder"},"content":[{"type":"text","text":note}]}))?);
+        let mut after = body(&options, &Preferences::default())?;
+        assert_eq!(after["input"].as_array_mut().unwrap().pop(),
+            Some(json!({"role":"user","content":[{"type":"input_text","text":note}]})));
+        assert_eq!(serde_json::to_vec(&after)?, serde_json::to_vec(&before)?);
+        Ok(())
+    }
+
+    #[test]
     fn preserves_tools_and_scopes_opaque_replay_to_model() -> Result<(), Box<dyn std::error::Error>>
     {
         let mut opts: GenerateOptions = serde_json::from_value(json!({

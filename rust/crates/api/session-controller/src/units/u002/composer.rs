@@ -62,6 +62,7 @@ use tokio_util::sync::CancellationToken;
 use super::agent_program::{AgentProgram, ProgramHooks, ProgramModel, ProgramTools, Served};
 
 mod profile_model;
+mod progress;
 
 fn failure(code: impl Into<String>, message: impl Into<String>) -> Failure {
     Failure::new(code, message)
@@ -1320,6 +1321,7 @@ pub struct LiveAgentTurnSession {
     /// The running Turn's stop signal, so waits inside commits end on Stop.
     turn_signal: Mutex<Option<Cancellation>>,
     served: Option<Arc<Served>>,
+    preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
 }
 
 struct PromptCapture {
@@ -1439,6 +1441,7 @@ impl LiveAgentTurnSession {
             workspace_changes: None,
             turn_signal: Mutex::new(None),
             served: None,
+            preset_registry: None,
         }
     }
 
@@ -1725,6 +1728,22 @@ fn system_draft_message(draft: &SystemMessageDraft) -> Value {
 impl LiveAgentTurnSession {
     fn program_answers(&self) -> bool {
         self.served.as_ref().is_some_and(|served| served.answers(&self.agent))
+    }
+
+    fn progress_updates_enabled(&self) -> bool {
+        if self.program_answers() || self.agent.is_subagent() {
+            return false;
+        }
+        let preset = self.preset_registry.as_ref()
+            .and_then(|registry| registry.composed_preset_for_scope(self.agent.scope_key().id()))
+            .or_else(|| self.agent.header().agent_preset);
+        if matches!(preset.as_deref(), Some("chat" | "minimal")) {
+            return false;
+        }
+        self.prompt_capture.lock().expect("prompt capture lock poisoned").as_ref().is_some_and(|capture| {
+            capture.sections.iter().any(|section| matches!(section,
+                RenderedSection::Active { name, text, .. } if name == "behavior:progress-updates" && !text.is_empty()))
+        })
     }
 
     fn assemble_prompt(&self) -> Result<PromptAssembly, Failure> {
@@ -3424,6 +3443,7 @@ pub struct AgentTurnComposer {
     _retry_registration: HookRegistration,
     _plan_registration: Option<HookRegistration>,
     _model_switch_registration: Option<HookRegistration>,
+    _progress_registration: Option<HookRegistration>,
     _goal_registration: Option<HookRegistration>,
     _compaction_registrations: Vec<HookRegistration>,
     _js_pre_step_registration: Option<HookRegistration>,
@@ -3447,6 +3467,7 @@ impl AgentTurnComposer {
         session.provider_context = services.provider_context.clone();
         session.js_runtime_context = services.js_bridge.is_some();
         session.workspace_changes = services.workspace_changes.clone();
+        session.preset_registry = services.preset_registry.clone();
         let served = services.agent_program.as_deref().map(|program| Served::open(program, &agent));
         session.served = served.clone();
         let session = Arc::new(session);
@@ -3470,6 +3491,13 @@ impl AgentTurnComposer {
                 executor: dsh_llm_llm_retry::LlmRetryExecutor::new(agent.clone()),
             }),
         );
+        // The outermost pre-step listener appends the reminder after every
+        // other listener has decided what enters the request.
+        let progress_registration = (!agent.is_subagent()).then(|| {
+            hooks.register_pre_step(
+                Some(agent.scope_key()), Arc::new(progress::ProgressPreStep::new(session.clone())),
+            )
+        });
         // As in the original, a subagent keeps the model it was given.
         let model_switch_registration = (!agent.is_subagent()).then(|| {
             hooks.register_pre_step(Some(agent.scope_key()), Arc::new(ModelSwitchPreStep { agent: agent.clone() }))
@@ -3584,6 +3612,7 @@ impl AgentTurnComposer {
             _retry_registration: retry_registration,
             _plan_registration: plan_registration,
             _model_switch_registration: model_switch_registration,
+            _progress_registration: progress_registration,
             _goal_registration: goal_registration,
             _compaction_registrations: compaction_registrations,
             _js_pre_step_registration: js_pre_step_registration,
