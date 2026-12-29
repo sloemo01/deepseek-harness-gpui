@@ -251,17 +251,16 @@ pub trait SessionTitleProvider: Send + Sync {
 #[derive(Clone, Default)]
 pub struct TitleAbortSignal {
     aborted: Arc<AtomicBool>,
-    notify: Arc<tokio::sync::Notify>,
+    sources: Arc<[TitleAbortSignal]>,
 }
 
 impl TitleAbortSignal {
     pub fn aborted(&self) -> bool {
-        self.aborted.load(AtomicOrdering::SeqCst)
+        self.aborted.load(AtomicOrdering::SeqCst) || self.sources.iter().any(TitleAbortSignal::aborted)
     }
 
     pub fn abort(&self) {
         self.aborted.store(true, AtomicOrdering::SeqCst);
-        self.notify.notify_waiters();
     }
 
     pub fn throw_if_aborted(&self) -> Result<(), SessionTitleError> {
@@ -273,25 +272,7 @@ impl TitleAbortSignal {
 
     /// Composite of several signals: aborts when any source aborts.
     pub fn any(sources: &[TitleAbortSignal]) -> TitleAbortSignal {
-        let composite = TitleAbortSignal::default();
-        if sources.iter().any(TitleAbortSignal::aborted) {
-            composite.abort();
-            return composite;
-        }
-        for source in sources {
-            let source = source.clone();
-            let composite = composite.clone();
-            tokio::spawn(async move {
-                loop {
-                    if source.aborted() {
-                        composite.abort();
-                        return;
-                    }
-                    source.notify.notified().await;
-                }
-            });
-        }
-        composite
+        TitleAbortSignal { sources: Arc::from(sources), ..TitleAbortSignal::default() }
     }
 }
 
@@ -336,12 +317,25 @@ struct PendingAutomaticWork {
 }
 
 /// Provider call currently allowed to commit for one session.
-struct ActiveProviderWork {
-    revision: u64,
-    through_seq: SessionSeq,
+struct ActiveProviderWork<'a> {
+    signals: &'a Mutex<HashMap<String, TitleAbortSignal>>,
+    session_id: String,
     controller: TitleAbortSignal,
-    signal: TitleAbortSignal,
-    registration_id: u64,
+    settled: bool,
+}
+
+impl Drop for ActiveProviderWork<'_> {
+    fn drop(&mut self) {
+        if !self.settled {
+            self.controller.abort();
+        }
+        let mut signals = self.signals.lock().expect("signals poisoned");
+        if signals.get(&self.session_id).is_some_and(|controller| {
+            Arc::ptr_eq(&controller.aborted, &self.controller.aborted)
+        }) {
+            signals.remove(&self.session_id);
+        }
+    }
 }
 
 /// Mutable concurrency state scoped to one live session.
@@ -373,7 +367,7 @@ pub struct SessionTitleService {
     registration: Mutex<Option<Arc<Registration>>>,
     next_registration_id: Mutex<u64>,
     work: Mutex<HashMap<String, SessionTitleWorkState>>,
-    work_signals: Mutex<HashMap<String, Arc<Mutex<Option<ActiveProviderWork>>>>>,
+    work_signals: Mutex<HashMap<String, TitleAbortSignal>>,
     lifetime: TitleAbortSignal,
 }
 
@@ -408,10 +402,8 @@ impl SessionTitleService {
             registration.closing.store(true, AtomicOrdering::SeqCst);
         }
         let signals = self.work_signals.lock().expect("work poisoned");
-        for cell in signals.values() {
-            if let Some(active) = cell.lock().expect("active poisoned").as_ref() {
-                active.controller.abort();
-            }
+        for controller in signals.values() {
+            controller.abort();
         }
     }
 
@@ -599,15 +591,13 @@ impl SessionTitleService {
         state.pending = None;
         state.revision += 1;
         let revision = state.revision;
-        if let Some(cell) = self
+        if let Some(controller) = self
             .work_signals
             .lock()
             .expect("signals poisoned")
             .get(session_id)
         {
-            if let Some(active) = cell.lock().expect("active poisoned").as_ref() {
-                active.controller.abort();
-            }
+            controller.abort();
         }
         revision
     }
@@ -634,22 +624,9 @@ impl SessionTitleService {
             sources.push(upstream);
         }
         let signal = TitleAbortSignal::any(&sources);
-        {
-            let cell = self
-                .work_signals
-                .lock()
-                .expect("signals poisoned")
-                .entry(session.id())
-                .or_insert_with(|| Arc::new(Mutex::new(None)))
-                .clone();
-            *cell.lock().expect("active poisoned") = Some(ActiveProviderWork {
-                revision,
-                through_seq,
-                controller: controller.clone(),
-                signal: signal.clone(),
-                registration_id: registration.id,
-            });
-        }
+        let session_id = session.id();
+        self.work_signals.lock().expect("signals poisoned").insert(session_id.clone(), controller.clone());
+        let mut active = ActiveProviderWork { signals: &self.work_signals, session_id, controller, settled: false };
         let result = registration
             .provider
             .generate(SessionTitleProviderRequest {
@@ -660,23 +637,8 @@ impl SessionTitleService {
                 signal: signal.clone(),
             })
             .await;
-        {
-            // Publish completion before acceptance; a stale revision never commits.
-            let cell = self
-                .work_signals
-                .lock()
-                .expect("signals poisoned")
-                .get(&session.id())
-                .cloned();
-            if let Some(cell) = cell {
-                let mut guard = cell.lock().expect("active poisoned");
-                if guard.as_ref().is_some_and(|active| {
-                    active.revision == revision && active.registration_id == registration.id
-                }) {
-                    *guard = None;
-                }
-            }
-        }
+        active.settled = true;
+        drop(active);
         signal.throw_if_aborted()?;
         self.assert_current(&session, &registration, revision)?;
         let result = result.map_err(SessionTitleError)?;
@@ -934,15 +896,9 @@ impl SessionTitleService {
 
     /// `session/disposed` hook: abort active work and drop session state.
     pub fn on_session_disposed(&self, session_id: &str) {
-        if let Some(cell) = self
-            .work_signals
-            .lock()
-            .expect("signals poisoned")
-            .get(session_id)
-        {
-            if let Some(active) = cell.lock().expect("active poisoned").as_ref() {
-                active.controller.abort();
-            }
+        let controller = self.work_signals.lock().expect("signals poisoned").remove(session_id);
+        if let Some(controller) = controller {
+            controller.abort();
         }
         self.work.lock().expect("work poisoned").remove(session_id);
     }
@@ -1055,6 +1011,59 @@ mod tests {
             Arc::new(WarnLog),
         )
         .expect("config")
+    }
+
+    struct ScopedProvider {
+        finish: bool,
+        signal: Mutex<Option<TitleAbortSignal>>,
+    }
+
+    #[async_trait]
+    impl SessionTitleProvider for ScopedProvider {
+        fn id(&self) -> &str { "scoped" }
+
+        fn automatic(&self) -> SessionTitleAutomaticMode { SessionTitleAutomaticMode::FirstPrompt }
+
+        async fn generate(&self, request: SessionTitleProviderRequest) -> Result<SessionTitleProviderResult, String> {
+            if self.finish {
+                return Ok(SessionTitleProviderResult {
+                    title: "A generated title".into(),
+                    message_seqs: request.messages.iter().map(|message| message.seq).collect(),
+                    model: None,
+                });
+            }
+            *self.signal.lock().unwrap() = Some(request.signal);
+            std::future::pending().await
+        }
+    }
+
+    #[tokio::test]
+    async fn completed_title_generation_releases_cancellation_sources() {
+        let service = service();
+        let provider = Arc::new(ScopedProvider { finish: true, signal: Mutex::default() });
+        let _registration = service.register(provider).unwrap();
+        let session = TestSession::new("complete");
+        session.push_user("a prompt");
+        let references = Arc::strong_count(&service.lifetime.aborted);
+        assert_eq!(service.refresh(session).await.unwrap().unwrap().title, "A generated title");
+        assert_eq!(Arc::strong_count(&service.lifetime.aborted), references);
+    }
+
+    #[tokio::test]
+    async fn dropped_title_generation_clears_active_work() {
+        use std::{future::Future as _, task::Poll};
+
+        let service = service();
+        let provider = Arc::new(ScopedProvider { finish: false, signal: Mutex::default() });
+        let _registration = service.register(provider.clone()).unwrap();
+        let session = TestSession::new("dropped");
+        session.push_user("a prompt");
+        let mut attempt = Box::pin(service.refresh(session));
+        assert!(std::future::poll_fn(|cx| Poll::Ready(attempt.as_mut().poll(cx))).await.is_pending());
+        let signal = provider.signal.lock().unwrap().take().expect("provider began");
+        drop(attempt);
+        assert!(!service.work_signals.lock().unwrap().contains_key("dropped"));
+        assert!(signal.aborted());
     }
 
     #[test]
