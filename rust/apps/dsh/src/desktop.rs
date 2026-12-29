@@ -841,6 +841,7 @@ pub async fn run_with_control(
             &advertised,
             &webserver,
             launched_through_ssh,
+            crate::startup_surface::Output::LogFile,
         )
         .await)
     } else {

@@ -23,6 +23,16 @@ const BROWSER_STDERR_CAPTURE_BYTES: usize = 4 * 1024;
 /// How long the start waits for the plugins' links.
 const PLUGIN_LINKS_LIMIT: std::time::Duration = std::time::Duration::from_secs(5);
 
+/// Where the launcher's output ends up.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Output {
+    /// In front of the person who started it.
+    Terminal,
+    /// In a file that stays. The app's own link opens it with full rights, so
+    /// no link is written there.
+    LogFile,
+}
+
 pub struct StartupSurfaceGuard {
     /// The links plugins added, for as long as the server advertises them.
     _plugin_links: Option<RegistrationGuard>,
@@ -82,10 +92,12 @@ pub(crate) fn collect_startup_surface(
 /// borrows the plan; no second unbounded copy is retained.
 fn startup_output_lines(
     plan: &dsh_bundle_web_app::units::u099c::StartupAnnouncement,
+    output: Output,
 ) -> impl Iterator<Item = &str> {
     plan.printed_lines
         .iter()
         .map(String::as_str)
+        .filter(move |_| output == Output::Terminal)
         .chain(plan.browser_url.as_ref().map(|_| opening_browser_line()))
 }
 
@@ -137,6 +149,7 @@ pub async fn publish_startup_surface(
     advertised_url: &str,
     webserver: &WebServer,
     ssh_launch: bool,
+    output: Output,
 ) -> StartupSurfaceGuard {
     let links = if config.print_url || should_handoff_browser(config, ssh_launch) {
         plugin_links(runtime, advertised_url, webserver).await
@@ -146,7 +159,7 @@ pub async fn publish_startup_surface(
     let Some(plan) = collect_startup_surface(config, advertised_url, webserver, ssh_launch) else {
         return StartupSurfaceGuard { _plugin_links: links, browser: None };
     };
-    for line in startup_output_lines(&plan) {
+    for line in startup_output_lines(&plan, output) {
         println!("{line}");
     }
     let browser = plan.browser_url.map(BrowserHandoffGuard::start);
@@ -399,7 +412,7 @@ export function apply(ctx) {
             Some("https://web.test/?token=first")
         );
         assert_eq!(
-            startup_output_lines(&plan).collect::<Vec<_>>(),
+            startup_output_lines(&plan, Output::Terminal).collect::<Vec<_>>(),
             [opening_browser_line()]
         );
     }
@@ -416,7 +429,7 @@ export function apply(ctx) {
             collect_startup_surface(&config(true, true), "https://web.test/", &server, false)
                 .expect("print and open plan startup");
         assert_eq!(
-            startup_output_lines(&plan).collect::<Vec<_>>(),
+            startup_output_lines(&plan, Output::Terminal).collect::<Vec<_>>(),
             [
                 "dsh remote: https://remote.test/invite",
                 "dsh web: https://web.test/?token=first",
@@ -424,6 +437,18 @@ export function apply(ctx) {
                 opening_browser_line(),
             ]
         );
+    }
+
+    #[test]
+    fn a_log_file_gets_no_link() {
+        let server = webserver();
+        let _entries = [
+            contribute_entry(&server, "dsh web", "https://web.test/?token=first", true),
+            contribute_entry(&server, "dsh mine", "https://web.test/mine?key=second", false),
+        ];
+        let plan = collect_startup_surface(&config(true, true), "https://web.test/", &server, false)
+            .expect("the links are still collected");
+        assert_eq!(startup_output_lines(&plan, Output::LogFile).collect::<Vec<_>>(), [opening_browser_line()]);
     }
 
     #[test]

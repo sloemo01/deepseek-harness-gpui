@@ -494,6 +494,7 @@ async fn serve_web(
                     &advertised,
                     &webserver,
                     launched_through_ssh,
+                    startup_surface::Output::Terminal,
                 )
                 .await);
             }
