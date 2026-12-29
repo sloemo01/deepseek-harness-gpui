@@ -185,7 +185,7 @@ A running turn can begin before the loaded history page. Its work and running ro
 
 Assistant progress text appears between work groups while the turn runs, in all transcript views. The model's progress notes are context rows, not prompts, waiting messages, or turn triggers.
 
-The transcript rail has a mark for each turn and for later human messages delivered within it. Hover shows the message and its last settled reply. Clicking an older mark loads the intervening pages and lands on that message, not just its turn. A queued message gets a mark only once delivered. Older Hosts can show the additional marks for messages loaded into the window.
+The transcript rail has a mark for each turn and for later human messages delivered within it. It appears when there is room beside the text after the right panel takes its space. Hover shows the message and its last settled reply. Clicking an older mark loads the intervening pages and lands on that message, not just its turn. A queued message gets a mark only once delivered. Older Hosts can show the additional marks for messages loaded into the window.
 
 ### Workspace switching
 

@@ -2841,7 +2841,7 @@ impl Hero {
             }
             self.turn.moving_rows.begin_frame();
         }
-        let mut over: Vec<gpui::AnyElement> = self.turn_rail(column, window, cx).into_iter().collect();
+        let mut over: Vec<gpui::AnyElement> = self.turn_rail(column, content_width, window, cx).into_iter().collect();
         over.extend(self.to_bottom_button(content_width, column, cx));
         let lines = self.turn.lines.clone();
         let selection = self.turn.selection.clone();

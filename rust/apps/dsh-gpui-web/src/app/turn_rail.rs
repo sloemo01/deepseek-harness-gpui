@@ -116,10 +116,10 @@ const MAX_RAIL: f32 = 420.0;
 const FRAME_LEFT: f32 = 12.0;
 const FRAME_WIDTH: f32 = 28.0;
 const TICK_WIDTH: f32 = 20.0;
+const PREVIEW_WIDTH: f32 = 300.0;
 const PREVIEW_HEIGHT: f32 = 100.0;
 const PREVIEW_GAP: f32 = 10.0;
-/// `@container (max-width: 900px)` on the slot's content box.
-const HIDE_AT_OR_BELOW: f32 = 900.0;
+const PREVIEW_EDGE: f32 = 8.0;
 /// Previews mirror the loaded rail and the host outline bounds.
 const PROMPT_PREVIEW_LIMIT: usize = 50;
 const RESPONSE_PREVIEW_LIMIT: usize = 120;
@@ -633,8 +633,23 @@ fn busy_opacity(now: f64) -> f32 {
 }
 
 /// Whether the rail has room beside the transcript at this width.
-fn fits(area_width: f32) -> bool {
-    area_width - 2.0 * super::composer::text_side() > HIDE_AT_OR_BELOW
+fn fits(column: f32, text: f32, main: bool) -> bool {
+    // The main chat also has a handle for resizing the text column.
+    (column - text) / 2.0 >= if main { 74.0 } else { 48.0 }
+}
+
+fn preview_size(
+    column: f32,
+    frame_top: f32,
+    transcript: gpui::Bounds<gpui::Pixels>,
+    window: gpui::Size<gpui::Pixels>,
+) -> gpui::Size<gpui::Pixels> {
+    let left = FRAME_LEFT + FRAME_WIDTH + PREVIEW_GAP;
+    let room = f32::from(window.width - transcript.origin.x).min(column);
+    let width = (room - left - PREVIEW_EDGE).clamp(0.0, PREVIEW_WIDTH);
+    let bottom = window.height.min(transcript.bottom());
+    let height = (f32::from(bottom - transcript.top()) - frame_top).clamp(0.0, PREVIEW_HEIGHT);
+    gpui::size(px(width), px(height))
 }
 
 impl Hero {
@@ -944,22 +959,26 @@ impl Hero {
         cx.notify();
     }
 
-    /// The rail over the transcript area, or `None` when fewer than two Turns
-    /// are known or the area is too narrow.
+    /// The rail over the transcript, when at least two marks fit beside the text.
     pub(super) fn turn_rail(
         &mut self,
-        area_width: f32,
+        column: f32,
+        content_width: f32,
         window: &Window,
         cx: &mut gpui::Context<Self>,
     ) -> Option<AnyElement> {
-        let band = f32::from(self.turn.list.viewport_bounds().size.height);
-        if self.turn.rail.items.len() < 2 || !fits(area_width) || band <= 0.0 {
+        let viewport = self.turn.list.viewport_bounds();
+        let band = f32::from(viewport.size.height);
+        if self.turn.rail.items.len() < 2 || !fits(column, content_width, !self.embedded()) || band <= 0.0 {
             crate::diagnostics::set_turn_rail(|| serde_json::json!({
                 "hidden": true,
                 "count": self.turn.rail.items.len(),
             }));
             self.turn.rail.height = 0.0;
             self.turn.rail.follow = None;
+            self.turn.rail.pointer_inside = false;
+            self.turn.rail.preview = None;
+            self.turn.rail.preview_top = None;
             return None;
         }
         let now = crate::platform::date_now();
@@ -1040,15 +1059,17 @@ impl Hero {
         self.turn.rail.marks.retain(|turn, _| known.contains(turn));
 
         let frame_top = band / 2.0 - height / 2.0;
+        let size = preview_size(column, frame_top, viewport, window.viewport_size());
         let preview = preview_turn
+            .filter(|_| size.width > px(0.0) && size.height > px(0.0))
             .and_then(|turn| self.turn.rail.index_of(turn))
             .filter(|index| materialized(count, scroll_top, height).contains(index))
             .map(|index| {
                 let item = self.turn.rail.items[index].clone();
                 let center = mark_center(index) - scroll_top;
-                let target = (center - PREVIEW_HEIGHT / 2.0)
-                    .min(height - PREVIEW_HEIGHT)
-                    .max(0.0);
+                let card_height = f32::from(size.height);
+                let max_top = (height - card_height).max(0.0);
+                let target = (center - card_height / 2.0).clamp(0.0, max_top);
                 let rail = &mut self.turn.rail;
                 let top = match rail.preview_top {
                     Some((from, to, start)) if to == target || reduced => {
@@ -1085,9 +1106,7 @@ impl Hero {
                     }
                     cubic_bezier((0.0, 0.0, 0.58, 1.0), t)
                 };
-                let content = area_width - 2.0 * super::composer::text_side();
-                let width = (content - 120.0).min(300.0);
-                preview_card(&item, top, width, entered, cx)
+                preview_card(&item, top.clamp(0.0, max_top), size, entered, cx)
             });
         if moving {
             window.request_motion_frame();
@@ -1217,7 +1236,7 @@ fn mark(
         .into_any_element()
 }
 
-fn preview_card(item: &RailItem, top: f32, width: f32, entered: f32, cx: &App) -> AnyElement {
+fn preview_card(item: &RailItem, top: f32, size: gpui::Size<gpui::Pixels>, entered: f32, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let p = theme.palette;
     let prompt: SharedString = if item.prompt.is_empty() {
@@ -1229,8 +1248,8 @@ fn preview_card(item: &RailItem, top: f32, width: f32, entered: f32, cx: &App) -
         .absolute()
         .top(px(top))
         .left(px(FRAME_WIDTH + PREVIEW_GAP - 4.0 * (1.0 - entered)))
-        .w(px(width))
-        .max_h(px(PREVIEW_HEIGHT))
+        .w(size.width)
+        .max_h(size.height)
         .overflow_hidden()
         .px(px(12.0))
         .py(px(10.0))
@@ -1860,6 +1879,30 @@ mod tests {
     fn centers_only_outside_the_fade_free_band() {
         assert_eq!(center_target(20, 100, 150.0, 100.0, true), None);
         assert_eq!(center_target(10, 100, 0.0, 100.0, true), Some(56.0));
+    }
+
+    #[test]
+    fn a_main_chat_with_680_pixels_of_text_fits_the_rail_at_828_pixels() {
+        assert!(!fits(827.0, 680.0, true));
+        assert!(fits(828.0, 680.0, true), "74 pixels beside the text is enough");
+        assert!(!fits(828.0, 681.0, true), "the actual text width, not a viewport breakpoint");
+        let (column, panel) = (1_148.0, 320.0);
+        assert!(fits(column, 680.0, true));
+        assert!(fits(column - panel, 680.0, true));
+        assert!(!fits(column - panel - 1.0, 680.0, true));
+        assert!(!fits(775.0, 680.0, false));
+        assert!(fits(776.0, 680.0, false));
+        assert!(!fits(390.0, 358.0, true));
+    }
+
+    #[test]
+    fn the_preview_fits_between_the_rail_and_visible_edges() {
+        let window = gpui::size(px(828.0), px(220.0));
+        let ample = gpui::Bounds::new(gpui::point(px(0.0), px(0.0)), window);
+        assert_eq!(preview_size(828.0, 40.0, ample, window), gpui::size(px(300.0), px(100.0)));
+        let near_edge = gpui::Bounds::new(gpui::point(px(650.0), px(160.0)), window);
+        assert_eq!(preview_size(828.0, 40.0, near_edge, window), gpui::size(px(120.0), px(20.0)));
+        assert_eq!(preview_size(90.0, 40.0, ample, window).width, px(32.0));
     }
 
     #[test]
