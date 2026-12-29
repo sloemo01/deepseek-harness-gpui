@@ -24,7 +24,7 @@ use crate::units::u167a::error::{
 };
 use crate::units::u167a::stream::ByteStream;
 use crate::units::u167a::types::{
-    EncodedFileUploadRequest, FileAttachmentRef, FileUploadReceiptId, FileUploadValue,
+    AttachmentId, EncodedFileUploadRequest, FileAttachmentRef, FileUploadReceiptId, FileUploadValue,
     ImageAttachmentLimits, ImageAttachmentRef, ImageMediaType, ImageUploadValue,
     SaveImageAttachment, SessionId, StagedAttachment,
 };
@@ -633,6 +633,18 @@ impl FileUploads {
             all.get(session_key)
                 .is_some_and(|rows| rows.values().any(|row| row.request_id.is_none()))
         })
+    }
+
+    /// The stored file behind each receipt. A message box or a queued prompt
+    /// can still send it, and no log names it yet.
+    pub fn staged_attachments(&self) -> Vec<AttachmentId> {
+        let all = self.staged_files.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let rows = all.values().flat_map(HashMap::values);
+        rows.map(|row| match &row.attachment {
+            StagedAttachment::File { attachment } => attachment.attachment_id.clone(),
+            StagedAttachment::Image { attachment, .. } => attachment.attachment_id.clone(),
+        })
+        .collect()
     }
 
     /// Session-disposal hook corresponding to the oracle's WeakMap cleanup.

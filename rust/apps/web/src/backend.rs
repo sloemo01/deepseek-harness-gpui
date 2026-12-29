@@ -8650,9 +8650,9 @@ impl BrowserBackend {
     }
 
     /// Delete attachment objects that no session log references, trashed
-    /// sessions included. Does nothing when any log cannot be read, because the
-    /// referenced set would be incomplete. Objects younger than the grace
-    /// period stay.
+    /// sessions included, and that no unsent message holds. Does nothing when any
+    /// log cannot be read, because the referenced set would be incomplete.
+    /// Objects younger than the grace period stay.
     pub async fn sweep_attachments(&self) {
         use dsh_attachment_attachment_local::units::u009b::sweep;
         let grace = self.settings.attachment_sweep_grace(self.attachment_sweep_grace);
@@ -8690,6 +8690,9 @@ impl BrowserBackend {
         if let Err(error) = self.harness_references(&mut referenced).await {
             tracing::warn!("attachment cleanup skipped, reading Harness sessions failed: {error}");
             return;
+        }
+        for held in self.file_uploads.uploads.staged_attachments() {
+            sweep::collect_referenced(held.as_str(), &mut referenced);
         }
         let root = self.attachment_root.clone();
         let swept = tokio::task::spawn_blocking(move || {
@@ -21403,9 +21406,23 @@ export function apply(ctx) {
             .unwrap();
         backend.append_events("second", vec![reference('a')]).await.unwrap();
 
+        // A file in an unsent message is in no log.
+        let held = invoke(&dispatcher, "fileUploads", "upload",
+            json!({"agentId": "first", "request": {"data": "AQID", "name": "notes.bin"}}))
+            .await
+            .unwrap();
+        let held = held["file"]["attachmentId"].as_str().unwrap().to_owned();
+        let stored = || {
+            use dsh_attachment_attachment_local::units::u009b::sweep;
+            let found = sweep::removable(&root.join("state/attachments/v1"), Duration::ZERO, std::time::SystemTime::now());
+            found.unwrap().iter().any(|digest| held.ends_with(digest.as_str()))
+        };
+
         // Nothing is purged yet, but the sweep already removes the orphan.
+        assert!(stored());
         backend.sweep_attachments().await;
         assert!(shared.exists() && only_first.exists() && !orphan.exists());
+        assert!(stored(), "the message can still be sent");
 
         // Trashed sessions still count as references.
         invoke(&dispatcher, "session", "delete", json!({"request": {"sessionId": "first"}}))
@@ -21419,6 +21436,7 @@ export function apply(ctx) {
             .unwrap();
         assert!(shared.exists(), "the fork still references the shared image");
         assert!(!only_first.exists(), "no log references it any more");
+        assert!(!stored(), "its message box is gone");
         std::fs::remove_dir_all(root).unwrap();
     }
 
