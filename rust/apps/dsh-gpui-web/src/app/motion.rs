@@ -93,13 +93,26 @@ pub(super) fn row_item(key: SharedString, shown: bool, gap: f32, shrinks: bool, 
         if t >= 1.0 {
             return seat.child(item).into_any_element();
         }
-        seat.overflow_hidden()
-            .ml(px(-gap * (1.0 - t)))
-            .w(width.unwrap_or_default() * t)
-            .opacity(t * t)
-            .when(t > 0.0, |seat| seat.child(div().flex().flex_none().child(item)))
+        if t <= 0.0 {
+            return div().hidden().into_any_element();
+        }
+        coming(seat, f32::from(width.unwrap_or_default()) * t, gap, t, shrinks)
+            .child(div().flex().flex_none().child(item))
             .into_any_element()
     })
+}
+
+/// Reserve the visible width and take back the unused share of the row's gap.
+/// Taffy mismeasures negative margins on zero-width or non-shrinking items
+/// when the containing row sizes to its content.
+fn coming(seat: gpui::Div, width: f32, gap: f32, t: f32, shrinks: bool) -> gpui::Div {
+    let width = px(width.max(1.0));
+    seat.overflow_hidden()
+        .flex_shrink()
+        .when(!shrinks, |seat| seat.min_w(width))
+        .ml(px(-gap * (1.0 - t)))
+        .w(width)
+        .opacity(t * t)
 }
 
 /// The value under `key` now, and whether it is still on its way.
@@ -195,29 +208,26 @@ pub(super) fn row_mark(
     gap: f32,
     mark: gpui::Svg,
 ) -> AnyElement {
-    sprung(key, if shown { 1.0 } else { 0.0 }, 0.34, move |t| {
-        div()
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_end()
-            .overflow_hidden()
-            // An absent mark takes back the gap the row puts before it.
-            .ml(px(-gap * (1.0 - t)))
-            .w(px(size * t))
-            .h(px(size))
-            .opacity(t * t)
-            .child(
-                div()
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(size))
-                    .child(mark.size(px(size * (0.5 + 0.5 * t)))),
-            )
-            .into_any_element()
-    })
+    sprung(key, if shown { 1.0 } else { 0.0 }, 0.34, move |t| mark_at(t, size, gap, mark))
+}
+
+/// The mark of [`row_mark`], `t` of the way in.
+fn mark_at(t: f32, size: f32, gap: f32, mark: gpui::Svg) -> AnyElement {
+    if t <= 0.0 {
+        return div().hidden().into_any_element();
+    }
+    let seat = div().flex_none().flex().items_center().justify_end().h(px(size));
+    coming(seat, size * t, gap, t, false)
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(px(size))
+                .child(mark.size(px(size * (0.5 + 0.5 * t)))),
+        )
+        .into_any_element()
 }
 
 /// Opacity half of the message-send spring; the rise rides on the composer's
@@ -420,4 +430,64 @@ pub(super) fn turning_chevron(
             .with_transformation(Transformation::rotate(radians(turn * std::f32::consts::PI)))
             .into_any_element()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::InteractiveElement as _;
+
+    const MARKS: [f32; 3] = [13.0, 14.0, 14.0];
+
+    struct Row {
+        shown: [f32; 3],
+        effort: f32,
+    }
+
+    impl gpui::Render for Row {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            let mut effort = div().debug_selector(|| "effort".into()).w(px(self.effort)).h(px(20.0));
+            effort.style().flex_shrink = Some(1000.0);
+            div().size_full().flex().items_start().child(
+                div()
+                    .debug_selector(|| "row".into())
+                    .flex()
+                    .min_w_0()
+                    .gap(px(4.0))
+                    .child(div().debug_selector(|| "name".into()).w(px(112.0)).h(px(20.0)))
+                    .when(self.effort > 0.0, |row| row.child(effort))
+                    .children(self.shown.into_iter().zip(MARKS).map(|(t, size)| mark_at(t, size, 4.0, svg())))
+                    .child(div().flex_none().size(px(12.0))),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn a_name_and_effort_keep_their_width_while_marks_slide(cx: &mut gpui::TestAppContext) {
+        let (row, cx) = cx.add_window_view(|_, _| Row { shown: [0.0; 3], effort: 0.0 });
+        let mut row_widths = Vec::new();
+        for (ix, effort) in [(0, 48.0), (1, 0.0), (2, 32.0)] {
+            for step in (0..=20).chain((0..20).rev()) {
+                let t = step as f32 / 20.0;
+                let mut shown = [0.0; 3];
+                shown[ix] = t;
+                row.update(cx, |row, cx| {
+                    *row = Row { shown, effort };
+                    cx.notify();
+                });
+                cx.run_until_parked();
+                let mut width = |name| f32::from(cx.debug_bounds(name).unwrap().size.width);
+                assert_eq!(width("name"), 112.0, "mark {ix} at {t} cuts off the name");
+                if effort > 0.0 {
+                    assert_eq!(width("effort"), effort, "mark {ix} at {t} cuts off the effort");
+                }
+                let mark = if t > 0.0 { (MARKS[ix] * t).max(1.0) + 4.0 * t } else { 0.0 };
+                let want = 112.0 + 4.0 + 12.0 + mark + if effort > 0.0 { effort + 4.0 } else { 0.0 };
+                row_widths.push((ix, t, width("row"), want));
+            }
+        }
+        for (ix, t, got, want) in row_widths {
+            assert!((got - want).abs() <= 1.0, "mark {ix} at {t}: row width {got}, expected {want}");
+        }
+    }
 }
