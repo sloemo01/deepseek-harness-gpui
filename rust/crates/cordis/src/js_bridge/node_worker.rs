@@ -123,11 +123,10 @@ impl Default for NodeJsBridgeConfig {
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
             // V8 otherwise retains a large young generation in every mostly
             // idle plugin worker. Four MiB semi-spaces keep the worker's
-            // footprint proportional to the plugin heap it really uses.
-            // `--optimize-for-size` trades peak JIT throughput for a smaller
-            // heap and code space: about 60 MB less resident memory for the
-            // desktop plugin set, which is mostly event and service glue.
-            node_args: vec!["--max-semi-space-size=4".into(), "--optimize-for-size".into()],
+            // footprint proportional to the plugin heap it really uses. The
+            // worker adds `--optimize-for-size` itself once the plugins have
+            // started, see `spareMemory` in its script.
+            node_args: vec!["--max-semi-space-size=4".into()],
             config_eval_anchor: None,
             cwd: None,
             host_program: None,
@@ -3627,6 +3626,8 @@ import { Duplex, Readable } from 'node:stream';
 import { format as formatLog, isDeepStrictEqual } from 'node:util';
 import { spawn as nodeSpawn } from 'node:child_process';
 import nodeTimers from 'node:timers';
+import v8 from 'node:v8';
+import vm from 'node:vm';
 import zlib from 'node:zlib';
 
 // Bridge runtime objects: Contexts, fibers and loader entries. The oracle
@@ -16197,8 +16198,40 @@ function importLoaderModule(loader, name, getOuterStack) {
   });
 }
 
+// With this setting V8 grows the heap in small steps and collects it often. It
+// more than halves the memory many running subagents take here, but a plugin that
+// builds a lot while it starts then waits for the collector most of the time. So
+// it is off until no new plugin was loaded for this long.
+const PLUGINS_START_MS = 10_000;
+// A subagent can start plugins again under load. Those are not new.
+const loadedPlugins = new Set();
+let sparesMemory = false;
+function spareMemory() {
+  sparesMemory = true;
+  v8.setFlagsFromString('--optimize-for-size');
+  // What the start left behind goes at once, not when the heap grows next.
+  v8.setFlagsFromString('--expose-gc');
+  const collect = vm.runInNewContext('gc');
+  v8.setFlagsFromString('--no-expose-gc');
+  collect({ type: 'major', execution: 'sync', flavor: 'last-resort' });
+}
+const pluginsStarted = setTimeout(spareMemory, PLUGINS_START_MS);
+pluginsStarted.unref();
+function useMemory() {
+  if (sparesMemory) v8.setFlagsFromString('--no-optimize-for-size');
+  sparesMemory = false;
+}
+// Compiled code is kept for the next start as this process ends. V8 takes it
+// only with the settings it was compiled under, and the next start has it off.
+process.on('exit', useMemory);
+
 async function importPluginModule(specifier, baseUrl) {
   const target = resolveSpecifier(specifier, baseUrl);
+  if (!loadedPlugins.has(target)) {
+    loadedPlugins.add(target);
+    useMemory();
+    pluginsStarted.refresh();
+  }
   try {
     const ns = await import(target);
     if (target.startsWith('file:')) importedPluginTargets.add(target);
@@ -21605,6 +21638,49 @@ try {
 } catch (error) { console.error(error); process.exit(1); }
 "#,
             "surface-position-replace-passed",
+        );
+    }
+
+    #[test]
+    fn memory_is_spared_only_while_no_plugin_starts() {
+        run_worker_module_driver(
+            "spares-memory",
+            r#"
+try {
+  const assert = (await import('node:assert/strict')).default;
+  // V8 stamps compiled code with this. It changes with its settings.
+  const settings = () => v8.cachedDataVersionTag();
+  const started = settings();
+  const plugin = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-spares-')), 'index.mjs');
+  fs.writeFileSync(plugin, 'export default 1;\n');
+  const load = () => importPluginModule(pathToFileURL(plugin).href, undefined);
+  spareMemory();
+  assert.notEqual(settings(), started);
+  const sparing = settings();
+  assert.equal((await load()).default, 1);
+  assert.equal(settings(), started, 'a new plugin starts with room');
+  spareMemory();
+  await load();
+  assert.equal(settings(), sparing, 'a plugin that is there already changes nothing');
+  // A module that Node.js has itself, and one that is not there.
+  for (const each of ['node:os', '@nobody/none']) {
+    const load = () => importPluginModule(each, undefined).catch(() => {});
+    await load();
+    assert.equal(settings(), started);
+    spareMemory();
+    await load();
+    assert.equal(settings(), sparing, each);
+  }
+  assert.equal(typeof globalThis.gc, 'undefined');
+  // The last thing before the compiled code is kept.
+  process.on('exit', () => {
+    fs.rmSync(path.dirname(plugin), { recursive: true });
+    if (settings() === started) fs.writeSync(1, 'spares-memory-passed\n');
+  });
+  process.exit(0);
+} catch (error) { console.error(error); process.exit(1); }
+"#,
+            "spares-memory-passed",
         );
     }
 
