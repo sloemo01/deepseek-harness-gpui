@@ -197,8 +197,8 @@ pub(super) struct Sessions {
     pub(super) width: f32,
     /// Width of the sidebar that closed last.
     pub(super) closing_width: f32,
-    /// Pointer position and sidebar width where a resize started.
-    pub(super) width_drag: Option<(f32, f32)>,
+    /// The current gesture on the sidebar edge, including while it is folded.
+    pub(super) width_drag: Option<super::shell::SidebarDrag>,
     /// Window width the sidebar was last laid out for.
     pub(super) viewport: f32,
     loading: bool,

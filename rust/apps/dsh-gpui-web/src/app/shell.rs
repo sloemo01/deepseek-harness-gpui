@@ -142,6 +142,8 @@ fn list_box() -> gpui::Div {
 pub(super) const SIDEBAR_WIDTH: f32 = SIDEBAR_DEFAULT;
 /// Collapsed rail width: `RAIL_BUTTON` plus both rail paddings.
 pub(super) const RAIL_WIDTH: f32 = sb::RAIL_BUTTON + 2.0 * sb::RAIL_PADDING_X;
+const SIDEBAR_FOLD_AT: f32 = (RAIL_WIDTH + SIDEBAR_MIN) / 2.0;
+const SIDEBAR_UNFOLD_AT: f32 = SIDEBAR_FOLD_AT + 24.0;
 /// Oracle gap between the New Session button and the first navigation row.
 const NAV_MARGIN_TOP: f32 = 18.0;
 const TOUCH_NAV_MARGIN_TOP: f32 = 8.0;
@@ -176,6 +178,13 @@ pub(super) fn sidebar_fill(cx: &App) -> gpui::Hsla {
 pub(super) struct SidebarSlide {
     started: f64,
     from: f32,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct SidebarDrag {
+    pointer: f32,
+    base: f32,
+    saved: f32,
 }
 
 impl SidebarSlide {
@@ -300,6 +309,7 @@ impl Hero {
             .any(|edge| (before < *edge) != (width < *edge))
         {
             self.sessions.narrow_open = false;
+            self.sessions.width_drag = None;
             self.sidebar_slide = None;
         }
         super::set_sidebar_width(self.sidebar_column(crate::platform::date_now()));
@@ -330,33 +340,39 @@ impl Hero {
     }
 
     pub(super) fn toggle_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let now = crate::platform::date_now();
-        let from = self.sidebar_width_at(now);
         self.sessions.width_drag = None;
-        if self.sidebar_open() {
-            self.sessions.closing_width = self.expanded_sidebar();
-            // Oracle: closing forgets the dragged width, except the closing of
-            // a sidebar that opened over a narrow window.
-            if self.sessions.viewport >= AUTO_COLLAPSE_BELOW {
-                self.sessions.width = SIDEBAR_DEFAULT;
-                self.save_widths();
+        self.flip_sidebar(window, cx, |hero| {
+            // Closing with the button forgets the dragged width, except in a narrow window.
+            if hero.sidebar_open() && hero.sessions.viewport >= AUTO_COLLAPSE_BELOW {
+                hero.sessions.width = SIDEBAR_DEFAULT;
+                hero.save_widths();
             }
-        }
-        if self.sessions.viewport < AUTO_COLLAPSE_BELOW {
-            self.sessions.narrow_open = !self.sessions.narrow_open;
-        } else {
-            self.sessions.open = !self.sessions.open;
-        }
-        self.sidebar_slide =
-            (!super::motion::reduced()).then_some(SidebarSlide { started: now, from });
-        if self.sidebar_open() {
-            self.refresh_sessions(window, cx);
-        }
+        });
         super::set_sidebar_width(self.sidebar_width());
         window.only_moves(|window| {
             self.sync_composer(window, cx);
             cx.notify();
         });
+    }
+
+    fn flip_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>, width: impl FnOnce(&mut Self)) {
+        let now = crate::platform::date_now();
+        let from = self.sidebar_width_at(now);
+        let open = !self.sidebar_open();
+        if !open {
+            self.sessions.closing_width = self.expanded_sidebar();
+        }
+        width(self);
+        if self.sessions.viewport < AUTO_COLLAPSE_BELOW {
+            self.sessions.narrow_open = open;
+        } else {
+            self.sessions.open = open;
+        }
+        self.sidebar_slide =
+            (!super::motion::reduced()).then_some(SidebarSlide { started: now, from });
+        if open {
+            self.refresh_sessions(window, cx);
+        }
     }
 
     /// Whether an enabled package contributes a Settings page, per the
@@ -455,6 +471,7 @@ impl Hero {
         let sliding = self.sidebar_slide.is_some();
         let fill = sidebar_fill(cx);
         let column = self.sidebar_column(now);
+        let drag_events = (!touch::is()).then(|| self.sidebar_drag_events(cx));
         let Some(top) = pill_frame(window) else {
             window.set_background_effect_rect(None, px(0.0));
             return div()
@@ -472,6 +489,7 @@ impl Hero {
                 .font_family(font)
                 .child(inner)
                 .children(self.sidebar_edge(column - 8.0, 0.0, cx))
+                .children(drag_events)
                 .into_any_element();
         };
         let viewport_height = f32::from(window.viewport_size().height);
@@ -569,6 +587,7 @@ impl Hero {
                     .child(inner),
             )
             .children(self.sidebar_edge(column - PILL_GUTTER, top, cx))
+            .children(drag_events)
             .into_any_element()
     }
 
@@ -584,15 +603,11 @@ impl Hero {
             .into_any_element()
     }
 
-    /// Oracle `.handle`: an invisible 8px strip at the open sidebar's trailing
-    /// edge. It stays off the main column, whose native pages would be cut out
-    /// below it. Dragging tracks the pointer across the whole window.
+    /// An invisible strip at the trailing edge, outside the compact rail's buttons.
     fn sidebar_edge(&self, left: f32, top: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !self.sidebar_open() || self.sidebar_slide.is_some() {
+        if touch::is() || self.sidebar_slide.is_some() {
             return None;
         }
-        let base = self.expanded_sidebar();
-        let hero = cx.entity().downgrade();
         Some(
             div()
                 .id("sidebar-edge")
@@ -605,56 +620,80 @@ impl Hero {
                 .occlude()
                 .on_mouse_down(
                     gpui::MouseButton::Left,
-                    cx.listener(move |hero, event: &gpui::MouseDownEvent, _, cx| {
+                    cx.listener(|hero, event: &gpui::MouseDownEvent, _, cx| {
                         cx.stop_propagation();
-                        hero.sessions.width_drag = Some((f32::from(event.position.x), base));
+                        let base = if hero.sidebar_open() { hero.expanded_sidebar() } else { RAIL_WIDTH };
+                        hero.sessions.width_drag = Some(SidebarDrag {
+                            pointer: f32::from(event.position.x),
+                            base,
+                            saved: hero.sessions.width,
+                        });
                     }),
-                )
-                .child(
-                    canvas(
-                        |_, _, _| {},
-                        // Registered every frame: a drag can end before the
-                        // frame after its mouse-down.
-                        move |_, _, window, _| {
-                            let move_hero = hero.clone();
-                            window.on_mouse_event(move |event: &gpui::MouseMoveEvent, _, window, cx| {
-                                let _ = move_hero.update(cx, |hero, cx| {
-                                    let Some((start, base)) = hero.sessions.width_drag else {
-                                        return;
-                                    };
-                                    // The button can come up over a web view,
-                                    // which keeps the mouse-up.
-                                    if event.pressed_button != Some(gpui::MouseButton::Left) {
-                                        hero.sessions.width_drag = None;
-                                        hero.save_widths();
-                                        cx.notify();
-                                        return;
-                                    }
-                                    let wanted = base + f32::from(event.position.x) - start;
-                                    hero.sessions.width = expanded_width(wanted, None);
-                                    super::set_sidebar_width(hero.sidebar_width());
-                                    window.only_drags(|window| {
-                                        hero.sync_right_width(window);
-                                        hero.sync_composer(window, cx);
-                                        cx.notify();
-                                    });
-                                });
-                            });
-                            let up_hero = hero.clone();
-                            window.on_mouse_event(move |_: &gpui::MouseUpEvent, _, _, cx| {
-                                let _ = up_hero.update(cx, |hero, cx| {
-                                    if hero.sessions.width_drag.take().is_some() {
-                                        hero.save_widths();
-                                        cx.notify();
-                                    }
-                                });
-                            });
-                        },
-                    )
-                    .size_full(),
                 )
                 .into_any_element(),
         )
+    }
+
+    /// The shell follows the pointer even when a slide replaces the handle.
+    fn sidebar_drag_events(&self, cx: &mut Context<Self>) -> AnyElement {
+        let hero = cx.weak_entity();
+        canvas(
+            |_, _, _| {},
+            move |_, _, window, _| {
+                let move_hero = hero.clone();
+                window.on_mouse_event(move |event: &gpui::MouseMoveEvent, phase, window, cx| {
+                    if phase == gpui::DispatchPhase::Capture {
+                        let _ = move_hero.update(cx, |hero, cx| hero.move_sidebar_edge(event, window, cx));
+                    }
+                });
+                let up_hero = hero.clone();
+                window.on_mouse_event(move |event: &gpui::MouseUpEvent, phase, _, cx| {
+                    if phase == gpui::DispatchPhase::Capture && event.button == gpui::MouseButton::Left {
+                        let _ = up_hero.update(cx, |hero, cx| hero.end_sidebar_drag(cx));
+                    }
+                });
+            },
+        )
+        .absolute()
+        .inset_0()
+        .into_any_element()
+    }
+
+    fn end_sidebar_drag(&mut self, cx: &mut Context<Self>) {
+        if self.sessions.width_drag.take().is_some() {
+            self.save_widths();
+            cx.notify();
+        }
+    }
+
+    fn move_sidebar_edge(&mut self, event: &gpui::MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(drag) = self.sessions.width_drag else { return };
+        // A web view can receive the release instead of the shell.
+        if event.pressed_button != Some(gpui::MouseButton::Left) {
+            self.end_sidebar_drag(cx);
+            return;
+        }
+        let wanted = drag.base + f32::from(event.position.x) - drag.pointer;
+        let width = expanded_width(wanted, None);
+        if self.sidebar_open() {
+            if wanted < SIDEBAR_FOLD_AT {
+                self.flip_sidebar(window, cx, |hero| hero.sessions.width = drag.saved);
+            } else if self.sessions.width != width {
+                self.sessions.width = width;
+            } else {
+                return;
+            }
+        } else if wanted > SIDEBAR_UNFOLD_AT {
+            self.flip_sidebar(window, cx, |hero| hero.sessions.width = width);
+        } else {
+            return;
+        }
+        super::set_sidebar_width(self.sidebar_width());
+        window.only_drags(|window| {
+            self.sync_right_width(window);
+            self.sync_composer(window, cx);
+            cx.notify();
+        });
     }
 
     /// The sidebar's toggle and the new-session and search buttons to the right
@@ -1430,5 +1469,107 @@ mod tests {
         });
         cx.run_until_parked();
         assert_eq!(width(cx), 400.0);
+    }
+
+    #[cfg(target_os = "macos")]
+    fn drag_fixture(cx: &mut gpui::TestAppContext, width: f32) -> (gpui::Entity<Hero>, &mut gpui::VisualTestContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (hero, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        cx.simulate_resize(gpui::size(px(width), px(800.0)));
+        cx.run_until_parked();
+        (hero, cx)
+    }
+
+    #[gpui::test]
+    #[cfg(target_os = "macos")]
+    fn a_sidebar_drag_folds_reverses_and_keeps_its_final_width(cx: &mut gpui::TestAppContext) {
+        let (hero, cx) = drag_fixture(cx, 1400.0);
+        let left = gpui::MouseButton::Left;
+        let mods = gpui::Modifiers::default();
+        let pos = |x| point(px(x), px(400.0));
+        let state = |cx: &mut gpui::VisualTestContext| {
+            hero.read_with(cx, |hero, _| (hero.sidebar_open(), hero.sessions.width))
+        };
+        cx.simulate_mouse_down(pos(292.0), left, mods);
+        cx.simulate_mouse_move(pos(352.0), left, mods);
+        cx.simulate_mouse_up(pos(352.0), left, mods);
+        cx.run_until_parked();
+        assert_eq!(state(cx), (true, 340.0));
+
+        let fold = (RAIL_WIDTH + SIDEBAR_MIN) / 2.0;
+        let at = |wanted| pos(352.0 + wanted - 340.0);
+        cx.simulate_mouse_down(pos(352.0), left, mods);
+        cx.simulate_mouse_move(at(fold + 1.0), left, mods);
+        assert_eq!(state(cx), (true, SIDEBAR_MIN));
+        cx.simulate_mouse_move(at(fold - 1.0), left, mods);
+        assert_eq!(state(cx), (false, 340.0), "folds and saves the pre-drag width");
+        cx.run_until_parked();
+        cx.simulate_mouse_move(at(fold + 23.0), left, mods);
+        assert_eq!(state(cx), (false, 340.0), "does not flicker around the threshold");
+        cx.simulate_mouse_move(at(fold + 25.0), left, mods);
+        assert_eq!(state(cx), (true, SIDEBAR_MIN), "the same drag can reopen the sidebar");
+        cx.simulate_mouse_move(at(310.0), left, mods);
+        cx.simulate_mouse_up(at(310.0), left, mods);
+        assert_eq!(state(cx), (true, 310.0));
+        assert!(hero.read_with(cx, |hero, _| hero.sessions.width_drag.is_none()));
+    }
+
+    #[gpui::test]
+    #[cfg(target_os = "macos")]
+    fn a_sidebar_drag_without_an_up_keeps_the_previous_width(cx: &mut gpui::TestAppContext) {
+        let (hero, cx) = drag_fixture(cx, 1400.0);
+        let left = gpui::MouseButton::Left;
+        let mods = gpui::Modifiers::default();
+        let pos = |x| point(px(x), px(400.0));
+        cx.simulate_mouse_down(pos(292.0), left, mods);
+        cx.simulate_mouse_move(pos(120.0), left, mods);
+        cx.run_until_parked();
+        cx.simulate_mouse_move(pos(200.0), None, mods);
+        cx.simulate_mouse_move(pos(320.0), left, mods);
+        hero.read_with(cx, |hero, _| {
+            assert!(!hero.sidebar_open());
+            assert!(hero.sessions.width_drag.is_none());
+            assert_eq!(hero.sessions.width, SIDEBAR_DEFAULT);
+        });
+        hero.update_in(cx, |hero, window, cx| hero.toggle_sidebar(window, cx));
+        hero.read_with(cx, |hero, _| {
+            assert!(hero.sidebar_open());
+            assert_eq!(hero.expanded_sidebar(), SIDEBAR_DEFAULT);
+        });
+    }
+
+    #[gpui::test]
+    #[cfg(target_os = "macos")]
+    fn a_compact_sidebar_drag_changes_only_the_narrow_sidebar(cx: &mut gpui::TestAppContext) {
+        let (hero, cx) = drag_fixture(cx, 900.0);
+        let left = gpui::MouseButton::Left;
+        let mods = gpui::Modifiers::default();
+        let start = RAIL_WIDTH + 2.0 * PILL_GUTTER - 4.0;
+        let pos = |wanted| point(px(start + wanted - RAIL_WIDTH), px(400.0));
+        let unfold = (RAIL_WIDTH + SIDEBAR_MIN) / 2.0 + 24.0;
+        assert!(!hero.read_with(cx, |hero, _| hero.sidebar_open()));
+        cx.simulate_mouse_down(pos(RAIL_WIDTH), left, mods);
+        cx.simulate_mouse_move(pos(unfold - 1.0), left, mods);
+        assert!(!hero.read_with(cx, |hero, _| hero.sidebar_open()));
+        cx.simulate_mouse_move(pos(unfold + 1.0), left, mods);
+        assert!(hero.read_with(cx, |hero, _| hero.sessions.narrow_open));
+        cx.simulate_mouse_move(pos(315.0), left, mods);
+        cx.simulate_mouse_up(pos(315.0), left, mods);
+        assert_eq!(hero.read_with(cx, |hero, _| hero.expanded_sidebar()), 315.0);
+
+        cx.simulate_resize(gpui::size(px(700.0), px(800.0)));
+        cx.run_until_parked();
+        cx.simulate_mouse_down(pos(RAIL_WIDTH), left, mods);
+        cx.simulate_mouse_move(pos(350.0), left, mods);
+        cx.simulate_mouse_up(pos(350.0), left, mods);
+        hero.read_with(cx, |hero, _| {
+            assert!(hero.sessions.open, "the wide sidebar's choice is unchanged");
+            assert!(!hero.sessions.narrow_open, "a drawer has no drag handle");
+            assert_eq!(hero.sessions.width, 315.0);
+        });
     }
 }
