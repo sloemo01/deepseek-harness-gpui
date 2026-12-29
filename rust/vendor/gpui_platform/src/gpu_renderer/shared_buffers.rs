@@ -18,14 +18,24 @@ const FAILED: u8 = 2;
 /// A copy command in every frame makes Metal keep about 60 MB of driver
 /// memory while a window draws. Each frame writes into a buffer no earlier
 /// frame still uses, so the ring grows to the number of frames in flight.
-#[derive(Default)]
 pub(super) struct SharedBuffers {
+    usage: wgpu::BufferUsages,
     ring: Vec<(wgpu::Buffer, Arc<AtomicU8>)>,
+}
+
+impl Default for SharedBuffers {
+    fn default() -> Self {
+        Self::new(wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE)
+    }
 }
 
 impl SharedBuffers {
     /// The feature that lets the GPU read a buffer the CPU has mapped.
     pub(super) const FEATURE: wgpu::Features = wgpu::Features::MAPPABLE_PRIMARY_BUFFERS;
+
+    pub(super) fn new(usage: wgpu::BufferUsages) -> Self {
+        Self { usage, ring: Vec::new() }
+    }
 
     /// Write `data`, whose length is a multiple of four, into a buffer of its
     /// own for this frame. Submit the frame, then [`Self::give_back`] it.
@@ -49,9 +59,7 @@ impl SharedBuffers {
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("shared"),
                 size: wanted,
-                usage: wgpu::BufferUsages::VERTEX
-                    | wgpu::BufferUsages::STORAGE
-                    | wgpu::BufferUsages::MAP_WRITE,
+                usage: self.usage | wgpu::BufferUsages::MAP_WRITE,
                 mapped_at_creation: true,
             })
         });

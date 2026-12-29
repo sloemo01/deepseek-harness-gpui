@@ -5,6 +5,7 @@
 
 use crate::{DevicePixels, Scene, Size};
 use anyhow::{Context as _, Result};
+use ::wgpu::TextureUsages;
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) use super::web::atlas;
@@ -45,6 +46,16 @@ fn mark_first_frame_presented() {
         return;
     }
     mark_launch_event("frame.first.presented");
+}
+
+fn surface_usage(supported: TextureUsages) -> TextureUsages {
+    // On Metal a per-frame copy retains driver buffers. With no copy source
+    // the renderer samples its own frame texture before presenting it.
+    if cfg!(target_os = "macos") {
+        TextureUsages::RENDER_ATTACHMENT
+    } else {
+        TextureUsages::RENDER_ATTACHMENT | (supported & TextureUsages::COPY_SRC)
+    }
 }
 
 /// A `wgpu` device drawing into one window's surface.
@@ -109,10 +120,7 @@ impl GpuRenderer {
             .alpha_modes
             .contains(&::wgpu::CompositeAlphaMode::PreMultiplied);
         let config = ::wgpu::SurfaceConfiguration {
-            // WebGL2 cannot copy from a surface: backdrops then draw into a
-            // frame of their own.
-            usage: ::wgpu::TextureUsages::RENDER_ATTACHMENT
-                | (capabilities.usages & ::wgpu::TextureUsages::COPY_SRC),
+            usage: surface_usage(capabilities.usages),
             format,
             width: size.width.0.max(1) as u32,
             height: size.height.0.max(1) as u32,

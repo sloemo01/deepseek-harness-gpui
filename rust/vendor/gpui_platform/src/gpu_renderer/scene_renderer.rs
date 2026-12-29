@@ -411,9 +411,14 @@ pub(super) struct SceneRenderer {
     written_globals: Option<([f32; 2], [f32; 2])>,
     written_coverage: Option<[f32; 2]>,
     backdrop_buffer: Option<(wgpu::Buffer, wgpu::BindGroup)>,
+    /// The bound buffer stays unmapped until different bytes replace it.
+    backdrop_shared: Option<SharedBuffers>,
+    written_backdrop_uniforms: Vec<u8>,
     uniform_stride: usize,
     instances: Vec<u8>,
     backdrop_uniforms: Vec<u8>,
+    #[cfg(all(test, target_os = "macos"))]
+    backdrop_writes: u32,
     ops: Vec<Op>,
     pending_textures: Vec<TextureSpec>,
     pending_uploads: Vec<PendingUpload>,
@@ -841,9 +846,14 @@ impl SceneRenderer {
             written_globals: None,
             written_coverage: None,
             backdrop_buffer: None,
+            backdrop_shared: (cfg!(target_os = "macos") && device.features().contains(SharedBuffers::FEATURE))
+                .then(|| SharedBuffers::new(wgpu::BufferUsages::UNIFORM)),
+            written_backdrop_uniforms: Vec::new(),
             uniform_stride: BACKDROP_UNIFORM_SIZE.next_multiple_of(alignment),
             instances: Vec::new(),
             backdrop_uniforms: Vec::new(),
+            #[cfg(all(test, target_os = "macos"))]
+            backdrop_writes: 0,
             ops: Vec::new(),
             pending_textures: Vec::new(),
             pending_uploads: Vec::new(),
@@ -1533,6 +1543,51 @@ impl SceneRenderer {
         grew
     }
 
+    fn prepare_backdrop_uniforms(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        if cfg!(target_os = "macos") && self.backdrop_buffer.is_some()
+            && (self.backdrop_uniforms.is_empty() || self.backdrop_uniforms == self.written_backdrop_uniforms)
+        {
+            return;
+        }
+        #[cfg(all(test, target_os = "macos"))]
+        if !self.backdrop_uniforms.is_empty() {
+            self.backdrop_writes += 1;
+        }
+        let (mut buffer, mut bind_group) = self.backdrop_buffer.take().unzip();
+        let replaced = if let Some(shared) = &mut self.backdrop_shared {
+            let next = shared.write(device, &self.backdrop_uniforms);
+            if let Some(old) = buffer.replace(next) {
+                // Every use of the old buffer has been submitted. Mapping it
+                // only completes after the GPU finishes reading it.
+                drop(bind_group.take());
+                shared.give_back(old);
+            }
+            true
+        } else {
+            Self::upload(device, queue, &mut buffer, &self.backdrop_uniforms, wgpu::BufferUsages::UNIFORM)
+        };
+        let buffer = buffer.expect("backdrop buffer exists");
+        let bind_group = match (replaced, bind_group) {
+            (false, Some(bind_group)) => bind_group,
+            _ => device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("backdrop"),
+                layout: &self.layouts.backdrop,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: &buffer,
+                        offset: 0,
+                        size: wgpu::BufferSize::new(BACKDROP_UNIFORM_SIZE as u64),
+                    }),
+                }],
+            }),
+        };
+        self.backdrop_buffer = Some((buffer, bind_group));
+        if cfg!(target_os = "macos") {
+            self.written_backdrop_uniforms.clone_from(&self.backdrop_uniforms);
+        }
+    }
+
     /// Draw `scene` into `target`, a surface texture of `size` device pixels.
     pub(super) fn draw(
         &mut self,
@@ -1674,30 +1729,8 @@ impl SceneRenderer {
                 wgpu::BufferUsages::VERTEX,
             );
         }
-        let (mut backdrop_buffer, old_bind_group) = self.backdrop_buffer.take().unzip();
-        let grew = Self::upload(
-            device,
-            queue,
-            &mut backdrop_buffer,
-            &self.backdrop_uniforms,
-            wgpu::BufferUsages::UNIFORM,
-        );
-        let backdrop_buffer = backdrop_buffer.expect("backdrop buffer exists");
-        let backdrop_bind_group = match (grew, old_bind_group) {
-            (false, Some(bind_group)) => bind_group,
-            _ => device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("backdrop"),
-                layout: &self.layouts.backdrop,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                        buffer: &backdrop_buffer,
-                        offset: 0,
-                        size: wgpu::BufferSize::new(BACKDROP_UNIFORM_SIZE as u64),
-                    }),
-                }],
-            }),
-        };
+        self.prepare_backdrop_uniforms(device, queue);
+        let (_, backdrop_bind_group) = self.backdrop_buffer.as_ref().expect("backdrop buffer exists");
 
         let mut encoder = device.create_command_encoder(&Default::default());
         let clear_color = if transparent {
@@ -1740,13 +1773,13 @@ impl SceneRenderer {
                 });
                 pass.set_bind_group(0, &self.globals_bind_group, &[]);
                 if let Some(op) = resume.take() {
-                    self.encode_composite(device, &mut pass, &self.ops[op], &backdrop_bind_group);
+                    self.encode_composite(device, &mut pass, &self.ops[op], backdrop_bind_group);
                 }
                 while let Some(op) = self.ops.get(index) {
                     match op {
                         Op::Draw { .. } => self.encode_draw(&mut pass, op),
                         Op::Paths { group, .. } if *group == covered => {
-                            self.encode_composite(device, &mut pass, op, &backdrop_bind_group)
+                            self.encode_composite(device, &mut pass, op, backdrop_bind_group)
                         }
                         _ => break,
                     }
@@ -1761,7 +1794,7 @@ impl SceneRenderer {
                 self.encode_coverage(&mut encoder, covered);
                 continue;
             }
-            self.encode_offscreen(device, &mut encoder, op, &backdrop_bind_group, copy_source);
+            self.encode_offscreen(device, &mut encoder, op, backdrop_bind_group, copy_source);
             resume = Some(index);
             index += 1;
         }
@@ -1793,7 +1826,6 @@ impl SceneRenderer {
         {
             shared.give_back(buffer);
         }
-        self.backdrop_buffer = Some((backdrop_buffer, backdrop_bind_group));
     }
 
     /// GPU memory held right now, split by texture and buffer kind.
@@ -1802,6 +1834,7 @@ impl SceneRenderer {
         let mut stats = MemoryStats {
             scratch_capacity_bytes: self.instances.capacity()
                 + self.backdrop_uniforms.capacity()
+                + self.written_backdrop_uniforms.capacity()
                 + self.path_vertices.capacity() * size_of::<PathRasterizationVertex>()
                 + self.path_sprites.capacity() * size_of::<PathSprite>()
                 + self.pending_textures.capacity() * size_of::<TextureSpec>()
@@ -1848,6 +1881,7 @@ impl SceneRenderer {
             + self.shared.as_ref().map_or(0, SharedBuffers::bytes);
         stats.uniform_buffer_bytes = self.globals.size() as usize
             + self.path_globals.size() as usize
+            + self.backdrop_shared.as_ref().map_or(0, SharedBuffers::bytes)
             + self
                 .backdrop_buffer
                 .as_ref()
@@ -2204,15 +2238,7 @@ mod tests {
         draw_sized(atlas, scene, required_features, [WIDTH, HEIGHT], true)
     }
 
-    /// The red channel of a frame of `size`, whose width is a multiple of 64.
-    /// Without `copies` the renderer cannot read its target back.
-    fn draw_sized(
-        atlas: &WebAtlas,
-        scene: &Scene,
-        required_features: wgpu::Features,
-        [width, height]: [u32; 2],
-        copies: bool,
-    ) -> Option<Vec<u8>> {
+    fn metal(required_features: wgpu::Features) -> Option<(wgpu::Adapter, wgpu::Device, wgpu::Queue)> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::METAL,
             ..wgpu::InstanceDescriptor::new_without_display_handle()
@@ -2225,9 +2251,11 @@ mod tests {
                 ..Default::default()
             }))
             .ok()?;
-        let format = wgpu::TextureFormat::Rgba8Unorm;
-        let mut renderer = SceneRenderer::new(&device, &adapter, format);
-        let target = device.create_texture(&wgpu::TextureDescriptor {
+        Some((adapter, device, queue))
+    }
+
+    fn color_target(device: &wgpu::Device, [width, height]: [u32; 2]) -> wgpu::Texture {
+        device.create_texture(&wgpu::TextureDescriptor {
             label: Some("test target"),
             size: wgpu::Extent3d {
                 width,
@@ -2237,11 +2265,25 @@ mod tests {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format,
+            format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
             texture_binding_view_dimension: None,
-        });
+        })
+    }
+
+    /// The red channel of a frame of `size`, whose width is a multiple of 64.
+    /// `copies` allows copies during rendering, not the final test readback.
+    fn draw_sized(
+        atlas: &WebAtlas,
+        scene: &Scene,
+        required_features: wgpu::Features,
+        [width, height]: [u32; 2],
+        copies: bool,
+    ) -> Option<Vec<u8>> {
+        let (adapter, device, queue) = metal(required_features)?;
+        let mut renderer = SceneRenderer::new(&device, &adapter, wgpu::TextureFormat::Rgba8Unorm);
+        let target = color_target(&device, [width, height]);
         let view = target.create_view(&Default::default());
         let frame = Size {
             width: DevicePixels(width as i32),
@@ -2258,6 +2300,11 @@ mod tests {
             false,
         );
 
+        Some(read_pixels(&device, &queue, &target).chunks_exact(4).map(|pixel| pixel[0]).collect())
+    }
+
+    fn read_pixels(device: &wgpu::Device, queue: &wgpu::Queue, target: &wgpu::Texture) -> Vec<u8> {
+        let (width, height) = (target.width(), target.height());
         let readback = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("readback"),
             size: (width * 4 * height) as u64,
@@ -2288,7 +2335,78 @@ mod tests {
             .slice(..)
             .get_mapped_range()
             .expect("mapped readback");
-        Some(bytes.chunks(4).map(|pixel| pixel[0]).collect())
+        bytes.to_vec()
+    }
+
+    #[test]
+    fn unchanged_mac_backdrops_do_not_write_uniforms_again() {
+        assert_eq!(super::super::surface_usage(wgpu::TextureUsages::all()), wgpu::TextureUsages::RENDER_ATTACHMENT);
+        let scenes = |shift: f32| {
+            let frame = size(ScaledPixels(WIDTH as f32), ScaledPixels(HEIGHT as f32));
+            let origin = point(ScaledPixels(0.), ScaledPixels(0.));
+            let mask = ContentMask { bounds: Bounds { origin, size: frame } };
+            let quad = |x, y, w, h| Quad {
+                bounds: Bounds {
+                    origin: point(ScaledPixels(x), ScaledPixels(y)),
+                    size: size(ScaledPixels(w), ScaledPixels(h)),
+                },
+                content_mask: mask.clone(),
+                ..Default::default()
+            };
+            let mut scene = Scene::default();
+            scene.insert_primitive(Quad { background: hsla(0., 1., 0.5, 1.).into(), ..quad(0., 0., 28., 48.) });
+            scene.insert_primitive(Quad { background: hsla(0.66, 1., 0.5, 1.).into(), ..quad(28., 0., 36., 48.) });
+            scene.insert_primitive(Quad { backdrop_filter: [3., 1.2, 1.], ..quad(8. + shift, 2., 42., 32.) });
+            scene.insert_primitive(Quad { backdrop_filter: [5., 1., 1.], ..quad(4., 20., 44., 23.) });
+            scene.finish();
+            scene
+        };
+        let still = scenes(0.);
+        let moved = scenes(3.);
+        let empty = Scene::default();
+        let mut reference = None;
+        for features in [wgpu::Features::empty(), SharedBuffers::FEATURE] {
+            let Some((adapter, device, queue)) = metal(features) else {
+                eprintln!("Metal device unavailable; skipped backdrop uniform test for {features:?}");
+                return;
+            };
+            let mut renderer = SceneRenderer::new(&device, &adapter, wgpu::TextureFormat::Rgba8Unorm);
+            let target = color_target(&device, [WIDTH, HEIGHT]);
+            let view = target.create_view(&Default::default());
+            let atlas = WebAtlas::new();
+            let frame = size(DevicePixels(WIDTH as i32), DevicePixels(HEIGHT as i32));
+            let draw = |renderer: &mut SceneRenderer, scene: &Scene| {
+                renderer.draw(&device, &queue, scene, &atlas, frame, &view, None, false);
+            };
+            draw(&mut renderer, &still);
+            assert_eq!(renderer.backdrop_writes, 1);
+            let usage = renderer.backdrop_buffer.as_ref().unwrap().0.usage();
+            assert_eq!(usage.contains(wgpu::BufferUsages::MAP_WRITE), !features.is_empty());
+            assert_eq!(usage.contains(wgpu::BufferUsages::COPY_DST), features.is_empty());
+            draw(&mut renderer, &still);
+            assert_eq!(renderer.backdrop_writes, 1, "identical bytes must not be uploaded again");
+            let still_pixels = read_pixels(&device, &queue, &target);
+            // Submit changed frames without a readback or a wait in between.
+            draw(&mut renderer, &moved);
+            draw(&mut renderer, &still);
+            draw(&mut renderer, &moved);
+            assert_eq!(renderer.backdrop_writes, 4);
+            let moved_pixels = read_pixels(&device, &queue, &target);
+            assert_ne!(moved_pixels, still_pixels);
+            if let Some((still, moved)) = &reference {
+                assert_eq!(&still_pixels, still);
+                assert_eq!(&moved_pixels, moved);
+            } else {
+                reference = Some((still_pixels, moved_pixels));
+            }
+            assert!(renderer.frame.is_some());
+            for _ in 0..=IDLE_TARGET_FRAMES {
+                draw(&mut renderer, &empty);
+            }
+            assert!(renderer.frame.is_none());
+            assert_eq!(renderer.backdrop_writes, 4);
+            eprintln!("Metal {}: identical backdrop uniforms reused; moved cards rendered", adapter.get_info().name);
+        }
     }
 
     /// Where a coordinate outside `0..length` falls on a line mirrored at its ends.
@@ -2344,14 +2462,7 @@ mod tests {
             .collect();
         // Small enough for a copy out of the target, and too large for it.
         let (small, large) = ([117, 90, 230, 181], [9, 6, 495, 371]);
-        for (area, sigma, copies) in [
-            (small, 80., true),
-            (large, 40., true),
-            (small, 24., true),
-            (small, 10., true),
-            (small, 10., false),
-            (small, 3., true),
-        ] {
+        for (area, sigma) in [(small, 80.), (large, 40.), (small, 24.), (small, 10.), (small, 3.)] {
             let mut scene = Scene::default();
             for shape in &shapes {
                 scene.insert_primitive(Quad {
@@ -2362,10 +2473,6 @@ mod tests {
             scene.insert_primitive(Quad { backdrop_filter: [sigma, 1., 1.], ..quad(area) });
             scene.finish();
             let atlas = WebAtlas::new();
-            let Some(red) = draw_sized(&atlas, &scene, wgpu::Features::empty(), FRAME, copies) else {
-                eprintln!("no Metal adapter; skipped");
-                return;
-            };
             let [left, top, width, height] = area.map(|side| side as usize);
             let row = |y: usize| (top + y) * FRAME[0] as usize + left;
             let rows: Vec<_> =
@@ -2373,17 +2480,28 @@ mod tests {
             let columns: Vec<_> = (0..width)
                 .map(|x| blurred(&rows.iter().map(|row| row[x]).collect::<Vec<_>>(), sigma))
                 .collect();
-            let (mut most, mut sum) = (0f32, 0f32);
-            for (x, column) in columns.iter().enumerate() {
-                for (y, exact) in column.iter().enumerate() {
-                    let off = (red[row(y) + x] as f32 - exact).abs();
-                    most = most.max(off);
-                    sum += off;
+            for copies in [true, false] {
+                let Some(red) = draw_sized(&atlas, &scene, wgpu::Features::empty(), FRAME, copies) else {
+                    eprintln!("no Metal adapter; skipped");
+                    return;
+                };
+                if let Some(shared) = draw_sized(&atlas, &scene, SharedBuffers::FEATURE, FRAME, copies) {
+                    assert!(red == shared, "mapped memory changes the blur at sigma {sigma}, copies {copies}");
+                } else {
+                    eprintln!("Metal mappable primary buffers unavailable; skipped shared comparison");
                 }
+                let (mut most, mut sum) = (0f32, 0f32);
+                for (x, column) in columns.iter().enumerate() {
+                    for (y, exact) in column.iter().enumerate() {
+                        let off = (red[row(y) + x] as f32 - exact).abs();
+                        most = most.max(off);
+                        sum += off;
+                    }
+                }
+                let mean = sum / (width * height) as f32;
+                eprintln!("sigma {sigma} over {width}x{height}, copies {copies}: off by {mean:.2}, at most {most:.1}");
+                assert!(most <= 6. && mean <= 1., "sigma {sigma} over {width}x{height}, copies {copies}");
             }
-            let mean = sum / (width * height) as f32;
-            eprintln!("sigma {sigma} over {width}x{height}, copies {copies}: off by {mean:.2}, at most {most:.1}");
-            assert!(most <= 6. && mean <= 1., "sigma {sigma} over {width}x{height}");
         }
     }
 
