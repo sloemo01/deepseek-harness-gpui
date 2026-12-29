@@ -2833,7 +2833,9 @@ impl Hero {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> (gpui::AnyElement, Vec<gpui::AnyElement>) {
-        self.turn.trim_history(cx);
+        if self.turn.trim_history(cx) {
+            window.request_motion_frame();
+        }
         // The rows that a still frame shows again did not leave.
         if !window.still() {
             if self.turn.moving_rows.finish_program_closes() {
@@ -3582,7 +3584,7 @@ mod reconnect_tests {
                     if many_turns && i % 10 == 9 {
                         feed(&mut chat, "turn/end", json!({"turn": turn, "reason": {"kind": "completed"}}));
                     }
-                    chat.trim_history(cx);
+                    while chat.trim_history(cx) {}
                 }
                 assert!(input >= 200 << 20);
                 assert_eq!(chat.activity.is_running(), !many_turns);

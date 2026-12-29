@@ -15,11 +15,17 @@ use super::tool_call::{ResultAccess, ToolCall};
 use super::{Hero, composer::Turn};
 use dsh_ui_prelude::{ActiveTheme, Localize};
 
+#[cfg(test)]
+mod frame_trim_tests;
+
 /// Budget for the loaded journal text. Visible, open and required replay data
 /// can exceed it; no whole-turn exception prevents eviction of settled results.
 pub(super) const CHAT_HISTORY_BYTES: usize = 32 << 20;
 /// The layout can still be showing the frame before these events arrived.
 const RECENT_EVENTS: usize = 16;
+/// Bound the result bytes decoded for eviction in one frame. A result larger
+/// than this can be trimmed by itself, so large results do not stall eviction.
+const FRAME_TRIM_BYTES: usize = 192 << 10;
 
 pub(super) struct Entry {
     pub(super) seq: Option<i64>,
@@ -79,9 +85,14 @@ impl Entry {
 }
 
 impl Turn {
-    pub(super) fn trim_history(&mut self, cx: &App) {
+    /// Trim settled, unpinned results; return true if another slice can help.
+    pub(super) fn trim_history(&mut self, cx: &App) -> bool {
+        self.trim_history_up_to(FRAME_TRIM_BYTES, cx)
+    }
+
+    pub(super) fn trim_history_up_to(&mut self, bytes: usize, cx: &App) -> bool {
         if self.history_bytes <= CHAT_HISTORY_BYTES {
-            return;
+            return false;
         }
         let mut pinned: HashSet<_> = self.moving_rows.tool_body_seqs().into_iter().collect();
         let mut pin = |member: &super::steps::Member| {
@@ -124,16 +135,25 @@ impl Turn {
             .filter_map(|call| Some((call.result_seq()?, call)))
             .collect();
         let eligible = self.events.len().saturating_sub(RECENT_EVENTS);
+        let mut processed = 0usize;
         for entry in &mut self.events[..eligible] {
             if self.history_bytes <= CHAT_HISTORY_BYTES {
                 break;
             }
-            if let Some(seq) = entry.seq.filter(|seq| !pinned.contains(seq))
+            if entry.raw.len() > 512
+                && let Some(seq) = entry.seq.filter(|seq| !pinned.contains(seq))
                 && let Some(call) = calls.get(&seq)
+                && call.can_evict_result()
             {
+                let next = processed.saturating_add(entry.raw.len());
+                if processed > 0 && next > bytes {
+                    return true;
+                }
+                processed = next;
                 self.history_bytes -= entry.slim_result(call, cx);
             }
         }
+        false
     }
 
     pub(super) fn restore_history_result(&mut self, call: &ToolCall, raw: Option<Arc<str>>) {

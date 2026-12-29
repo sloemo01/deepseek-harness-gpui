@@ -301,11 +301,14 @@ impl ToolCall {
         self.0.access.get()
     }
 
+    pub(super) fn can_evict_result(&self) -> bool {
+        self.access() == ResultAccess::Present && self.0.result_event.borrow().is_some()
+            && !matches!(self.name(), "ask_user_question" | "todo_write" | "codex_image_generate" | "codex_sketch")
+            && !super::cordis_cards::owns(self.name())
+    }
+
     pub(super) fn evict_result(&self, cx: &App) -> bool {
-        if self.0.result_event.borrow().is_none()
-            || matches!(self.name(), "ask_user_question" | "todo_write" | "codex_image_generate" | "codex_sketch")
-            || super::cordis_cards::owns(self.name())
-        {
+        if !self.can_evict_result() {
             return false;
         }
         // Preserve the complete header, including classified output and exact
