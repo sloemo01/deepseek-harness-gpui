@@ -455,6 +455,13 @@ fn keys(line: &ChatLine) -> impl Iterator<Item = &str> {
 }
 
 impl Rows {
+    /// Open card bodies and retiring seats are swept by a full transcript
+    /// picture. While one is held, keep that sweep on incoming activity.
+    pub(super) fn needs_full_activity_frame(&self) -> bool {
+        let state = self.0.borrow();
+        !state.tool_bodies.is_empty() || !state.closing_groups.is_empty() || !state.closing_programs.is_empty()
+    }
+
     /// Another transcript is shown.
     pub(super) fn clear(&self) {
         let mut state = self.0.borrow_mut();

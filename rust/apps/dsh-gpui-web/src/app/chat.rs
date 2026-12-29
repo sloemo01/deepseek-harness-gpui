@@ -1660,6 +1660,8 @@ pub(super) fn render_line(
     hero: WeakEntity<Hero>,
     cx: &App,
 ) -> AnyElement {
+    #[cfg(test)]
+    super::redraw_tests::note_line(line);
     #[cfg(not(target_arch = "wasm32"))]
     {
         use std::sync::atomic::{AtomicBool, Ordering};

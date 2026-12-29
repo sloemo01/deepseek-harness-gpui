@@ -138,6 +138,8 @@ The keyless test defaults to ten turns in the same session. Use `--turns 40` for
 
 The transcript renders through GPUI's variable-height `ListState` with 512 pixels of overdraw, so only rows near the viewport are laid out and painted. A changed row is re-measured. The scroll anchor keeps its offset when its row survives the change.
 
+During a live turn, arriving work reuses the drawing of unchanged transcript rows and panels. Changes to the whole view, such as appearance or language, redraw it normally. Open tool bodies and retiring rows use the full transcript pass that releases their unused content.
+
 On Linux headless Chromium 158 with SwiftShader, 40-turn runs retained 292,200 bytes of assistant text in both themes. Each theme reached its allocator high-water mark by turn 2 and held it through turn 40:
 
 | Measure | Light (bytes) | Dark (bytes) |
@@ -179,7 +181,7 @@ Closed work rows keep their headers but not their card bodies. Opening a row bui
 
 An edit row lists its paths on one line, with one ellipsis if needed. The size and changed-line counts remain visible beyond it. In a finished row, only the visible names of openable files are underlined and clickable; a comma or an empty part of the row still opens or closes the edit details.
 
-The window targets 32 MiB of loaded history text per chat. It releases the oldest eligible result bodies outside the visible rows, even within a running turn, but keeps their sequence and headings. Opening one loads its original event; a failed load can be retried. Visible and open cards, call and message inputs, and results used by specialized rows or conversation state take priority over the budget. Search and export still read the authoritative Host history.
+The window targets 32 MiB of loaded history text per chat. It releases the oldest eligible result bodies outside the visible rows, even within a running turn, but keeps their sequence and headings. If many results need eviction at once, it processes them across successive frames. Opening one loads its original event; a failed load can be retried. Visible and open cards, call and message inputs, and results used by specialized rows or conversation state take priority over the budget. Search and export still read the authoritative Host history.
 
 Opening a stored chat asks for about 4 MiB of history records, keeping at least the newest 50 messages when available. Follow extends a verified preview from its last sequence, sending only the intervening records and then the live stream. If it cannot extend that page, it sends a new authoritative page instead. Callers that omit the byte limit still get the message-aligned window.
 

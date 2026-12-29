@@ -108,6 +108,10 @@ pub(crate) mod measurement {
         });
     }
 
+    pub(crate) fn current() -> Bytes {
+        SAMPLE.with(|sample| sample.get().expect("measurement in progress"))
+    }
+
     /// Net live allocation and maximum delta on the caller's thread.
     pub(crate) fn measured(f: impl FnOnce()) -> Bytes {
         SAMPLE.with(|sample| assert!(sample.replace(Some(Bytes::default())).is_none()));

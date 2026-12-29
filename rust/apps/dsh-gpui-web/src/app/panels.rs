@@ -1235,6 +1235,12 @@ impl std::ops::DerefMut for Panels {
 }
 
 impl Panels {
+    #[cfg(test)]
+    pub(super) fn show_redraw_fixture(&mut self) {
+        self.open = true;
+        self.panes[0].open(Tab::Plan { text: "A steady plan in the right panel.".into(), title: "Plan".into() }, true);
+    }
+
     /// The open sidebar shows the Timeline tab in its selected pane.
     pub(super) fn timeline_active(&self) -> bool {
         self.open && matches!(self.panes[self.selected].active_tab(), Some(Tab::Timeline(_)))
@@ -3814,6 +3820,8 @@ impl Hero {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        #[cfg(test)]
+        super::redraw_tests::note_dock_pane();
         let pane = &self.panels.panes[ix];
         let p = cx.theme().palette;
         let body = match pane.active_tab().cloned() {

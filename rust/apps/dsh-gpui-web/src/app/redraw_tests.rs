@@ -1,0 +1,429 @@
+//! Keyless measurements of the shell, the transcript list and live-follow input.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use dsh_ui_prelude::navigation::{NavigationRow, SessionActivity, SessionDecoration, SessionRow};
+use gpui::{
+    AnyElement, App, IntoElement, ListOffset, TestAppContext, VisualTestContext, div, px, size,
+};
+use serde_json::{Value, json};
+
+use super::{Hero, chat::ChatLine, composer::Turn};
+use crate::stack_segment::measurement::{current, measured};
+
+const FINISHED: &str = "Synthetic finished reply ";
+const ARRIVALS: usize = 20;
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Builds {
+    finished: usize,
+    live: usize,
+    sidebar: usize,
+    dock: usize,
+    spinner: usize,
+}
+
+thread_local! {
+    static BUILDS: Cell<Option<Builds>> = const { Cell::new(None) };
+    static SPINNER_ZERO: Cell<Option<gpui::Instant>> = const { Cell::new(None) };
+}
+
+fn count(f: impl FnOnce(&mut Builds)) {
+    BUILDS.with(|slot| {
+        if let Some(mut builds) = slot.get() {
+            f(&mut builds);
+            slot.set(Some(builds));
+        }
+    });
+}
+
+fn spinner_time() -> Option<f64> {
+    count(|builds| builds.spinner += 1);
+    let from = SPINNER_ZERO.get().unwrap_or_else(gpui::frame_now);
+    Some(
+        gpui::frame_now()
+            .saturating_duration_since(from)
+            .as_secs_f64()
+            * 1000.0,
+    )
+}
+
+pub(super) fn note_line(line: &ChatLine) {
+    count(|builds| match line {
+        ChatLine::Assistant { text, .. } if text.starts_with(FINISHED) => builds.finished += 1,
+        ChatLine::Live { .. } => builds.live += 1,
+        _ => {}
+    });
+}
+
+pub(super) fn note_dock_pane() {
+    count(|builds| builds.dock += 1);
+}
+
+#[derive(Debug)]
+struct SidebarCounter;
+
+impl SessionDecoration for SidebarCounter {
+    fn trailing(&self, _: &App) -> AnyElement {
+        count(|builds| builds.sidebar += 1);
+        div().into_any_element()
+    }
+
+    fn hover(&self, _: &App) -> AnyElement {
+        div().into_any_element()
+    }
+}
+
+fn log(old_turns: usize, old_tool: bool) -> (Value, Vec<Value>) {
+    let mut seq = 0;
+    let mut event = |kind, data, append: bool| {
+        let at = seq;
+        seq += 1;
+        let mut event = json!({"type":kind,"seq":at,"time":1_000+at,"data":data});
+        if append {
+            event["surfaceOp"] = json!("append");
+        }
+        json!({"type":"event","event":event})
+    };
+    let text = |label: String| json!([{"type":"text","text":label}]);
+    let mut records = Vec::new();
+    for turn in 1..=old_turns + 1 {
+        records.push(event("turn/start", json!({"turn":turn}), false));
+        records.push(event(
+            "user/message",
+            json!({"id":format!("u{turn}"),"role":"user","source":{"kind":"user"},
+            "content":text(format!("Question {turn}"))}),
+            true,
+        ));
+        if turn == 1 && old_tool {
+            records.push(event("assistant/message", json!({"turn":1,"step":1,"message":{
+                "source":{"kind":"model","provider":"fixture","model":"fixture"},"content":[{
+                    "type":"tool-call","id":"older-read","name":"read","arguments":"{\"path\":\"older.txt\"}"}]}}), true));
+        }
+        if turn <= old_turns {
+            records.push(event("assistant/message", json!({"turn":turn,"step":1,"stream":[],
+                "message":{"id":format!("a{turn}"),"role":"assistant","source":{"kind":"model","provider":"fixture","model":"fixture"},
+                    "content":text(format!("{FINISHED}{turn}"))}}), true));
+            records.push(event(
+                "turn/end",
+                json!({"turn":turn,"reason":{"kind":"completed"}}),
+                false,
+            ));
+        }
+    }
+    let snapshot = json!({"type":"snapshot","cursor":records.last().unwrap()["event"]["seq"],"hasMore":false,
+        "records":records,"projections":{}});
+
+    let live = old_turns + 1;
+    let mut updates = Vec::new();
+    for step in 1..=ARRIVALS / 5 {
+        let id = format!("call-{step}");
+        updates.push(event("step/start", json!({"turn":live,"step":step}), false));
+        updates.push(event("assistant/message", json!({"turn":live,"step":step,"stream":[],
+            "message":{"id":format!("live-{step}"),"role":"assistant","source":{"kind":"model","provider":"fixture","model":"fixture"},
+                "content":[{"type":"tool-call","id":id,"name":"read","arguments":"{}"}]}}), true));
+        updates.push(event(
+            "tool/call",
+            json!({"turn":live,"step":step,"callId":id,"name":"read"}),
+            false,
+        ));
+        updates.push(event(
+            "tool/result",
+            json!({"turn":live,"step":step,"message":{"id":format!("r{step}"),
+            "role":"tool","source":{"kind":"tool","callId":id},"content":text("Result".into())}}),
+            true,
+        ));
+        updates.push(event("step/end", json!({"turn":live,"step":step}), false));
+    }
+    (snapshot, updates)
+}
+
+fn draw(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| window.draw(cx).clear());
+}
+
+fn rolling_scroll(
+    cx: &mut TestAppContext,
+    large: bool,
+    force_full: bool,
+) -> (Builds, Builds, [usize; 2]) {
+    cx.update(|cx| {
+        dsh_ui_prelude::init(
+            cx,
+            dsh_ui_prelude::Appearance::Dark,
+            dsh_ui_prelude::Locale::En,
+        )
+    });
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let mut hero = Hero::new(window, cx);
+        hero.draft_restored = true;
+        hero.model_catalog_pending = true;
+        hero
+    });
+    // The regular row style has a minimum turn height. Keep at least 30
+    // finished replies in sight without changing their spacing for the test.
+    let (height, turns) = if large { (7600.0, 65) } else { (1200.0, 18) };
+    cx.simulate_resize(size(px(1806.0), px(height)));
+    let (snapshot, updates) = log(turns, false);
+    let sidebar = (0..12)
+        .map(|index| NavigationRow::Session {
+            id: format!("sidebar-{index}").into(),
+            title: format!("Sidebar chat {index}").into(),
+            depth: 0,
+            row: SessionRow {
+                activity: if index == 0 {
+                    SessionActivity::Running
+                } else {
+                    SessionActivity::Idle
+                },
+                decoration: Some(Rc::new(SidebarCounter)),
+                ..Default::default()
+            },
+        })
+        .collect();
+
+    let mut first = Builds::default();
+    let mut scrolling = Builds::default();
+    let mut checkpoints = [0; 4];
+    let mut state_uses = [0; 2];
+    let opening = gpui::Instant::now();
+    SPINNER_ZERO.set(Some(opening));
+    let settled = opening + std::time::Duration::from_millis(300);
+    let memory = measured(|| {
+        view.update_in(cx, |hero, window, cx| {
+            // Keep the sidebar in its settled list state, not the launch fade.
+            hero.workspace_baseline_ready = true;
+            hero.sessions.baseline_ready = true;
+            hero.sessions.view.group_by = super::sidebar_view::GroupBy::Flat;
+            hero.sessions.items =
+                vec![serde_json::from_value(json!({"sessionId":"sidebar-0"})).unwrap()];
+            hero.receive_session(snapshot, window, cx);
+            hero.sessions.open = true;
+            hero.sessions.list.update(cx, |list, cx| {
+                list.replace_rows(sidebar, window, cx);
+                list.set_spinner_clock(spinner_time);
+            });
+            hero.panels.show_redraw_fixture();
+            hero.turn.follow.release();
+            hero.turn.list.scroll_to(ListOffset {
+                item_ix: 0,
+                offset_in_item: px(0.0),
+            });
+            cx.notify();
+        });
+        gpui::at_test_frame(opening, || draw(cx));
+        view.update_in(cx, |hero, window, _| {
+            hero.turn.follow.release();
+            hero.turn.list.scroll_to(ListOffset {
+                item_ix: 0,
+                offset_in_item: px(0.0),
+            });
+            window.refresh();
+        });
+        BUILDS.set(Some(Builds::default()));
+        gpui::at_test_frame(settled, || {
+            cx.update(|window, cx| {
+                window.refresh();
+                window.draw(cx).clear();
+            })
+        });
+        first = BUILDS.replace(Some(Builds::default())).unwrap();
+        checkpoints[0] = current().retained;
+        state_uses[0] = cx.update(|window, _| window.frame_state_uses());
+        state_uses[1] = state_uses[0];
+        for (index, frame) in updates.into_iter().enumerate() {
+            let step_ended = frame["event"]["type"] == "step/end";
+            view.update_in(cx, |hero, window, cx| {
+                hero.turn.list.scroll_by(px(2.0));
+                hero.receive_session(frame, window, cx);
+                if step_ended {
+                    // Apply the chrome changes of a successful unary reply
+                    // without a connection to a Host or a model catalog.
+                    hero.refresh_conversation_chrome("synthetic", json!({}), true, window, cx);
+                }
+            });
+            let picture = settled + std::time::Duration::from_millis((index as u64 + 1) * 8);
+            gpui::at_test_frame(picture, || {
+                cx.update(|window, cx| {
+                    if force_full {
+                        window.refresh();
+                    }
+                    window.draw(cx).clear();
+                    state_uses[1] = state_uses[1].max(window.frame_state_uses());
+                })
+            });
+        }
+        scrolling = BUILDS.take().unwrap();
+        checkpoints[1] = current().retained;
+        view.update_in(cx, |hero, _, cx| {
+            let end = hero.turn.list.item_count();
+            hero.turn.list.scroll_to(ListOffset {
+                item_ix: end,
+                offset_in_item: px(0.0),
+            });
+            cx.notify();
+        });
+        draw(cx);
+        checkpoints[2] = current().retained;
+        view.update_in(cx, |hero, window, cx| {
+            hero.turn = Turn::new();
+            hero.panels = Default::default();
+            hero.sessions
+                .list
+                .update(cx, |list, cx| list.replace_rows(Vec::new(), window, cx));
+            cx.notify();
+        });
+        draw(cx);
+        checkpoints[3] = current().retained;
+    });
+    eprintln!(
+        "{turns} turns; full {force_full}; initial {first:?}; during {ARRIVALS} arrivals {scrolling:?}; state uses initial/most {state_uses:?}; retained opened/older/bottom/closed {checkpoints:?}, peak {}",
+        memory.peak
+    );
+    assert!(
+        first.finished >= if large { 30 } else { 4 } && first.sidebar == 12 && first.dock == 1,
+        "fixture did not show its expected contents"
+    );
+    assert!(
+        scrolling.spinner > 0,
+        "the spinner paints on kept as well as full frames"
+    );
+    (first, scrolling, state_uses)
+}
+
+#[gpui::test]
+fn full_redraw_reference_for_live_scrolling(cx: &mut TestAppContext) {
+    let (first, scrolling, _) = rolling_scroll(cx, true, true);
+    assert!(scrolling.finished >= first.finished * (ARRIVALS - 1));
+}
+
+#[gpui::test]
+fn arriving_steps_do_not_rebuild_finished_rows_or_unchanged_chrome(cx: &mut TestAppContext) {
+    let (first, scrolling, uses) = rolling_scroll(cx, true, false);
+    assert!(
+        scrolling.finished < first.finished * 4 && scrolling.sidebar < 48 && scrolling.dock < 4,
+        "unchanged visible content rebuilt during scrolling: {scrolling:?}"
+    );
+    assert!(
+        uses[1] <= uses[0] * 2,
+        "the same rows do not grow the state-use ranges: {uses:?}"
+    );
+}
+
+#[gpui::test]
+fn a_short_transcript_also_reuses_rows_during_live_scrolling(cx: &mut TestAppContext) {
+    let (first, scrolling, uses) = rolling_scroll(cx, false, false);
+    assert!(
+        scrolling.finished < first.finished * 4 && scrolling.sidebar < 48 && scrolling.dock < 4
+    );
+    assert!(uses[1] <= uses[0] * 2);
+}
+
+#[gpui::test]
+fn full_redraw_reference_for_a_short_transcript(cx: &mut TestAppContext) {
+    let (first, scrolling, _) = rolling_scroll(cx, false, true);
+    assert!(scrolling.finished >= first.finished * (ARRIVALS - 1));
+}
+
+#[gpui::test]
+fn late_chat_details_and_new_preferences_replace_kept_rows(cx: &mut TestAppContext) {
+    use dsh_client_ui_settings_general::units::u158b::general_controls::TranscriptViewMode;
+    use dsh_ui_prelude::{Appearance, Catalog, Locale, Theme};
+
+    cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Dark, Locale::En));
+    let (snapshot, _) = log(12, true);
+    let next = snapshot["cursor"].as_i64().unwrap() + 1;
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let mut hero = Hero::new(window, cx);
+        hero.draft_restored = true;
+        hero.turn.prefs.detail = TranscriptViewMode::Verbose;
+        hero.receive_session(snapshot, window, cx);
+        hero.turn.follow.release();
+        hero.turn.list.scroll_to(ListOffset {
+            item_ix: 0,
+            offset_in_item: px(0.0),
+        });
+        hero
+    });
+    cx.simulate_resize(size(px(1100.0), px(900.0)));
+    draw(cx);
+    view.update_in(cx, |hero, window, cx| {
+        hero.receive_session(json!({"type":"event","event":{"seq":next,"time":6000,"type":"tool/result","surfaceOp":"append","data":{
+            "turn":1,"message":{"role":"tool","source":{"kind":"tool","callId":"older-read"},
+                "content":[{"type":"text","text":"The older result is now ready."}]}}}}), window, cx);
+    });
+    draw(cx);
+    BUILDS.set(Some(Builds::default()));
+    view.update_in(cx, |hero, window, cx| {
+        let feedback_key = {
+            let lines = hero.turn.lines.borrow();
+            let call = lines.iter().flat_map(|line| match line {
+                ChatLine::Step { member, .. } => std::slice::from_ref(member),
+                ChatLine::Summary { members, .. } => members.as_slice(),
+                _ => &[],
+            }).filter_map(|member| member.step.call.as_ref()).find(|call| call.call_id() == "older-read").unwrap();
+            assert_eq!(call.result_seq(), Some(next));
+            lines.iter().find_map(|line| match line {
+                ChatLine::Actions { key, .. } => key.strip_suffix(":actions").map(str::to_owned), _ => None,
+            }).unwrap()
+        };
+        hero.set_feedback(feedback_key, true, cx);
+        assert!(hero.turn.lines.borrow().iter().any(|line| matches!(line, ChatLine::Actions { feedback: Some(true), .. })));
+
+        hero.sessions.items.push(serde_json::from_value(json!({"sessionId":"synthetic"})).unwrap());
+        hero.turn.session = Some("synthetic".to_owned());
+        hero.receive_session(json!({"type":"event","event":{"seq":next+1,"time":6100,"type":"session/title", "data":{"title":"New title"}}}), window, cx);
+        assert_eq!(hero.sessions.title_of("synthetic").unwrap(), "New title");
+        hero.turn.session = None;
+        hero.turn.prefs.font_size += 6.0;
+        super::settings::adopt_cached(Some("light"), Some("zh"), cx);
+        cx.refresh_windows();
+    });
+    draw(cx);
+    assert!(BUILDS.take().unwrap().finished > 0);
+    cx.update(|_, cx| {
+        assert_eq!(cx.global::<Theme>().appearance, Appearance::Light);
+        assert_ne!(cx.global::<Catalog>().locale(), Locale::En);
+    });
+
+    // The button is still a real clickable control while older rows are kept.
+    draw(cx);
+    let button = cx
+        .debug_bounds("transcript-to-bottom")
+        .expect("away from the bottom");
+    cx.simulate_click(button.center(), gpui::Modifiers::none());
+    for _ in 0..64 {
+        draw(cx);
+    }
+    assert!(view.read_with(cx, |hero, _| hero.turn.follow.is_following()));
+    BUILDS.set(Some(Builds::default()));
+    view.update_in(cx, |hero, window, cx| hero.redraw_turn_clock(window, cx));
+    draw(cx);
+    assert!(
+        BUILDS.take().unwrap().live > 0,
+        "the elapsed row updates at the bottom"
+    );
+    view.update_in(cx, |hero, window, cx| {
+        hero.receive_session(
+            json!({"type":"event","event":{"seq":next+2,"time":12000,"type":"turn/end","data":{
+            "turn":13,"reason":{"kind":"completed"}}}}),
+            window,
+            cx,
+        );
+        assert!(!hero.turn_running());
+        assert!(
+            hero.turn
+                .activity
+                .duration(13)
+                .is_some_and(|duration| duration > 10_000)
+        );
+        assert!(
+            hero.turn
+                .lines
+                .borrow()
+                .iter()
+                .all(|line| !matches!(line, ChatLine::Live { .. }))
+        );
+    });
+}

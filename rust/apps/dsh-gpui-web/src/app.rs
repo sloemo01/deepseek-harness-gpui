@@ -86,6 +86,8 @@ mod files_panel;
 mod file_view;
 #[cfg(test)]
 mod drawing_tests;
+#[cfg(test)]
+mod redraw_tests;
 mod fish;
 mod fixture;
 mod flight;

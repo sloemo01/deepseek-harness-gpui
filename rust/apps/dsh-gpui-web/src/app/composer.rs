@@ -448,7 +448,8 @@ pub(super) struct Turn {
     pub(super) unchecked_files: Vec<Vec<crate::platform::File>>,
     /// How many groups of files are being read before they join the draft.
     pub(super) reading: Rc<std::cell::Cell<usize>>,
-    projections_dirty: bool,
+    /// Pending repeat read; true only if every queued request is from a step.
+    projections_dirty: Option<bool>,
     pub(super) activity: Activity,
     ticking: bool,
     /// Shared row texts reused across re-derivations.
@@ -550,7 +551,7 @@ impl Turn {
             projections_read: false,
             unchecked_files: Vec::new(),
             reading: Rc::default(),
-            projections_dirty: false,
+            projections_dirty: None,
             activity: Activity::default(),
             ticking: false,
             texts: HashMap::new(),
@@ -1732,7 +1733,7 @@ impl Hero {
         // Reads of the stream left behind are dropped when they return, so
         // none of them ends these waits.
         self.turn.projections_pending = false;
-        self.turn.projections_dirty = false;
+        self.turn.projections_dirty = None;
         self.turn.rail.forget_reads();
         let generation = self.turn.follow_generation;
         let owner = cx.weak_entity();
@@ -1894,6 +1895,7 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         let mut reading_position = None;
+        let was_running = self.turn.wait_for_end;
         let opened = value["type"] == "snapshot";
         if opened {
             reading_position = self.turn.follow.position(&self.turn.list, &self.turn.lines.borrow());
@@ -1940,11 +1942,14 @@ impl Hero {
         }
         let event_type = value.pointer("/event/type").and_then(Value::as_str);
         // A reply shows the files as its turn left them.
-        if matches!(event_type, Some("assistant/message" | "turn/end"))
-            && let Some(session) = self.turn.session.as_deref()
-        {
-            super::message_images::files_changed(session);
-        }
+        let images_changed = matches!(event_type, Some("assistant/message" | "turn/end"))
+            && self.turn.session.as_deref().is_some_and(super::message_images::files_changed);
+        // These records only change transcript rows and live controls built by
+        // the conversation. New event kinds get a full redraw by default.
+        let transcript_only = value["type"] == "event"
+            && !images_changed
+            && matches!(event_type, Some("assistant/message" | "assistant/attempt" | "step/start"
+                | "step/end" | "tool/call" | "tool/result" | "tool/ptc-dispatch-start" | "tool/ptc-dispatch"));
         let queue_changed = event_type == Some("agent/inbox/spliced");
         self.sync_queue();
         // Todo, plan and goal events change the composer dock mid-turn, and a
@@ -2060,7 +2065,7 @@ impl Hero {
             }
         }
         if ended || opened || dock_event || step_ended || directory_changed {
-            self.refresh_projections(window, cx);
+            self.read_projections(step_ended && transcript_only && was_running, window, cx);
         }
         if ended || opened || dock_event {
             self.load_changes(window, cx);
@@ -2104,7 +2109,13 @@ impl Hero {
         if opened {
             self.publish_sessions(window, cx);
         }
-        cx.notify();
+        if transcript_only && was_running && self.turn.wait_for_end && had_rows {
+            // derive_all_rows removes kept parts for changed indices, including
+            // a tool result that arrives for a row in an older turn.
+            self.notify_activity(window, cx);
+        } else {
+            cx.notify();
+        }
     }
 
     /// Send the prompt waiting on a permission or model switch, if any.
@@ -2407,12 +2418,12 @@ impl Hero {
                 };
                 cx.background_executor().timer(wait).await;
                 let keep = this
-                    .update(cx, |this, cx| {
+                    .update_in(cx, |this, window, cx| {
                         if this.turn.follow_generation != generation || !this.turn.wait_for_end {
                             this.turn.ticking = false;
                             return false;
                         }
-                        cx.notify();
+                        this.redraw_turn_clock(window, cx);
                         true
                     })
                     .unwrap_or(false);
@@ -2422,6 +2433,21 @@ impl Hero {
             }
         })
         .detach();
+    }
+
+    pub(super) fn redraw_turn_clock(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(ix) = self.turn.lines.borrow().iter().rposition(|line| matches!(line, ChatLine::Live { .. })) {
+            self.turn.list.invalidate_paint(ix);
+        }
+        self.notify_activity(window, cx);
+    }
+
+    fn notify_activity(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.turn.moving_rows.needs_full_activity_frame() {
+            cx.notify();
+        } else {
+            window.only_moves(|_| cx.notify());
+        }
     }
 
     /// Derive the rows from what arrived since the last frame.
@@ -2438,20 +2464,24 @@ impl Hero {
         }
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(wait).await;
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 this.turn.derive_waits = false;
-                cx.notify();
+                this.notify_activity(window, cx);
             });
         })
         .detach();
     }
 
     pub(super) fn refresh_projections(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.read_projections(false, window, cx);
+    }
+
+    fn read_projections(&mut self, from_step: bool, window: &Window, cx: &mut Context<Self>) {
         let Some(session_id) = self.turn.session.clone() else {
             return;
         };
         if self.turn.projections_pending {
-            self.turn.projections_dirty = true;
+            self.turn.projections_dirty = Some(from_step && self.turn.projections_dirty.unwrap_or(true));
             return;
         }
         self.turn.projections_pending = true;
@@ -2497,16 +2527,7 @@ impl Hero {
                         this.sync_action_cards(cx);
                         this.sync_timeline(window, cx);
                         this.turn.rail.read_outlines(as_of_seq, &mut wire);
-                        this.adopt_subagents(&session_id, wire, window, cx);
-                        this.turn.sync_rail();
-                        this.sync_goal_activation(window, cx);
-                        this.load_claude_context(window, cx);
-                        this.predict(window, cx);
-                        if this.model_catalog.borrow().is_none() {
-                            this.load_model_names(window, cx);
-                        }
-                        this.sync_composer(window, cx);
-                        cx.notify();
+                        this.refresh_conversation_chrome(&session_id, wire, from_step && !stood_in, window, cx);
                     }
                     Err(error) => {
                         crate::diagnostics::note_projection_refresh(Err(&error));
@@ -2517,12 +2538,44 @@ impl Hero {
                     }
                 }
                 this.admit_waiting_files(window, cx);
-                if std::mem::take(&mut this.turn.projections_dirty) {
-                    this.refresh_projections(window, cx);
+                if let Some(from_step) = this.turn.projections_dirty.take() {
+                    this.read_projections(from_step, window, cx);
                 }
             });
         })
         .detach();
+    }
+
+    // Children in the chat header and the composer do not change the content
+    // inside kept panes. Timeline, cards and other projection consumers keep
+    // their own notifications, including a full redraw where needed.
+    pub(super) fn refresh_conversation_chrome(
+        &mut self, session: &str, wire: Value, from_step: bool,
+        window: &mut Window, cx: &mut Context<Self>,
+    ) {
+        let local = from_step && self.turn.wait_for_end && !self.turn.moving_rows.needs_full_activity_frame();
+        let adopt = |window: &mut Window| self.adopt_subagents(session, wire, window, cx);
+        if local {
+            window.only_moves(adopt);
+        } else {
+            adopt(window);
+        }
+        self.turn.sync_rail();
+        self.sync_goal_activation(window, cx);
+        self.load_claude_context(window, cx);
+        self.predict(window, cx);
+        if self.model_catalog.borrow().is_none() {
+            self.load_model_names(window, cx);
+        }
+        let mut update = |window: &mut Window| {
+            self.sync_composer(window, cx);
+            cx.notify();
+        };
+        if local {
+            window.only_moves(update);
+        } else {
+            update(window);
+        }
     }
 
     /// Stop the running turn through the Host cancel endpoint.

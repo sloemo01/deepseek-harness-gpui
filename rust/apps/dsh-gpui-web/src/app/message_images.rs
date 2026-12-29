@@ -673,15 +673,22 @@ fn trim_soon(cx: &App) {
 
 /// The files of `session` may have changed, or its chat is shown again: read
 /// its workspace images once more and retry those that failed.
-pub(super) fn files_changed(session: &str) {
-    let own = format!("workspace:{session}:");
+/// Returns whether an existing image row may need to be built again.
+pub(super) fn files_changed(session: &str) -> bool {
     IMAGES.with_borrow_mut(|images| {
+        if images.states.is_empty() {
+            return false;
+        }
+        let own = format!("workspace:{session}:");
+        let before = images.states.len();
         images.states.retain(|key, (state, _)| {
             !(matches!(state, State::Failed) && (key.starts_with(&own) || key.starts_with("remote:")))
         });
-        let shown = images.states.keys().filter(|key| key.starts_with(&own)).cloned();
+        let mut shown = images.states.keys().filter(|key| key.starts_with(&own)).cloned().peekable();
+        let changed = before != images.states.len() || shown.peek().is_some();
         images.stale.extend(shown);
-    });
+        changed
+    })
 }
 
 impl Loaded {

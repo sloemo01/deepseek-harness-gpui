@@ -224,3 +224,76 @@ fn replaying_list_rows_does_not_add_more_layout_state_uses(cx: &mut TestAppConte
         assert!(built.get() <= 20, "at most the normal age-based renewal");
     });
 }
+
+struct InteractionTip;
+
+impl Render for InteractionTip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().child("Finished reply details")
+    }
+}
+
+#[derive(Default)]
+struct RetainedHits {
+    built: Cell<usize>,
+    tip: Cell<bool>,
+    hover: Cell<Option<usize>>,
+    click: Cell<Option<usize>>,
+}
+
+struct RetainedRows(gpui::ListState, gpui::TextSelection, Rc<RetainedHits>, bool);
+
+impl Render for RetainedRows {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        self.1.begin_frame(gpui::hsla(0.2, 0.5, 0.5, 1.0));
+        let (selection, hits, taller) = (self.1.clone(), self.2.clone(), self.3);
+        gpui::list(self.0.clone(), move |ix, _, _| {
+            hits.built.set(hits.built.get() + 1);
+            let (tip, hover, click) = (hits.clone(), hits.clone(), hits.clone());
+            let row = div().id(ix).w_full().h(px(if ix == 3 && taller { 80.0 } else { 24.0 }))
+                .text_size(px(14.0)).line_height(px(20.0))
+                .child(StyledText::new(format!("Finished reply {ix}")))
+                .on_hover(move |over, _, _| hover.hover.set(over.then_some(ix)))
+                .tooltip(move |_, cx| { tip.tip.set(true); cx.new(|_| InteractionTip).into() })
+                .on_click(move |_, _, _| click.click.set(Some(ix)));
+            gpui::selectable_row(&selection, ix, row).into_any_element()
+        }).keep_items(1).size_full()
+    }
+}
+
+#[gpui::test]
+fn kept_transcript_rows_preserve_anchor_hover_click_and_selected_text(cx: &mut TestAppContext) {
+    let list = gpui::ListState::new(40, gpui::ListAlignment::Top, px(72.0));
+    let selection = gpui::TextSelection::default();
+    let hits = Rc::new(RetainedHits::default());
+    let (view, cx) = cx.add_window_view(|_, _| RetainedRows(list.clone(), selection.clone(), hits.clone(), false));
+    cx.simulate_resize(size(px(390.0), px(160.0)));
+    let here = gpui::ListOffset { item_ix: 5, offset_in_item: px(4.0) };
+    list.scroll_to(here);
+    cx.update(|window, cx| { window.refresh(); window.draw(cx).clear(); });
+    let first = list.bounds_for_item(5).unwrap();
+    hits.built.set(0);
+    view.update_in(cx, |view, window, cx| {
+        view.3 = true;
+        list.remeasure(3..4);
+        window.only_moves(|_| cx.notify());
+    });
+    cx.update(|window, cx| { window.draw(cx).clear(); assert!(window.still()); });
+    assert_eq!(list.bounds_for_item(5).unwrap().top(), first.top());
+    assert!(hits.built.get() <= 4, "rows outside the height change can replay");
+    let at = list.bounds_for_item(7).unwrap().origin + point(px(12.0), px(9.0));
+    cx.simulate_mouse_move(at, None, gpui::Modifiers::none());
+    assert_eq!(hits.hover.get(), Some(7));
+    cx.executor().advance_clock(std::time::Duration::from_secs(1));
+    cx.run_until_parked();
+    assert!(hits.tip.get());
+    cx.simulate_click(at, gpui::Modifiers::none());
+    assert_eq!(hits.click.get(), Some(7));
+
+    let copy = selection.clone();
+    cx.update(|window, cx| {
+        window.with_all_painted(cx, move |_, _| { copy.press(at, 3, false); copy.release(); });
+    });
+    cx.update(|window, cx| { window.refresh(); window.draw(cx).clear(); });
+    assert_eq!(selection.text().as_deref(), Some("Finished reply 7"));
+}

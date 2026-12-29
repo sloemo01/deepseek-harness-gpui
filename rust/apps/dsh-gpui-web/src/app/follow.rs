@@ -254,6 +254,7 @@ impl Hero {
         Some(
             div()
                 .id("transcript-to-bottom")
+                .debug_selector(|| "transcript-to-bottom".into())
                 .absolute()
                 .bottom(px(16.0))
                 .right(px(right))

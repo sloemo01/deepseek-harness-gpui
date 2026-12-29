@@ -85,6 +85,10 @@ const LONGEST_KEPT: Duration = Duration::from_millis(500);
 pub(crate) const FREE: Range<Pixels> = px(f32::NEG_INFINITY)..px(f32::INFINITY);
 
 impl KeptPart {
+    pub(crate) fn mark_stale(&self) {
+        self.stale.mark();
+    }
+
     /// Have it built for the next frame.
     pub(crate) fn set_fresh(&mut self) {
         self.fresh = true;

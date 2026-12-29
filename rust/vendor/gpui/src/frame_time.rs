@@ -59,6 +59,19 @@ pub fn in_frame<R>(tick: Option<Instant>, draw: impl FnOnce() -> R) -> R {
     draw()
 }
 
+/// Draw a test picture at a repeatable animation time, without a display tick.
+#[cfg(feature = "test-support")]
+pub fn at_test_frame<R>(at: Instant, draw: impl FnOnce() -> R) -> R {
+    struct Restore(Option<Instant>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            FRAME.set(self.0);
+        }
+    }
+    let _restore = Restore(FRAME.replace(Some(at)));
+    draw()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

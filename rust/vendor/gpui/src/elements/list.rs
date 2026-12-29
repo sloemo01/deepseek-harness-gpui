@@ -391,6 +391,14 @@ impl ListState {
         state.items = new_items;
     }
 
+    /// Do not replay an item's drawing in the next still frame. Use this when
+    /// its underlying data and height did not change, such as a clock label.
+    pub fn invalidate_paint(&self, index: usize) {
+        if let Some(part) = self.0.borrow().kept.get(&index) {
+            part.mark_stale();
+        }
+    }
+
     /// Set a handler that will be called when the list is scrolled.
     pub fn set_scroll_handler(
         &self,
