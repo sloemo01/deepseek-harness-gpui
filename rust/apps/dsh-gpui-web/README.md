@@ -173,6 +173,8 @@ The Sessions control loads the latest 128 sessions from the Host. Choose New ses
 
 A saved chat opens at its newest page, even if that page starts inside a turn. The Host can include `openingTurn` with the actual start and the omitted usage records; these are not additional transcript events. The window reads earlier pages when the transcript is too short to scroll or the reader reaches the top.
 
+A settled tool call shares the exact-sized text of its history event. The call keeps header facts rather than a second parsed result; cards and plugin views can read the full result from that text.
+
 ### Workspace switching
 
 Choose a workspace from the hero chip. The selected workspace scopes the sidebar history and supplies the `workspaceId` for the next session. Use `--workspaces true --sessions true` to exercise the workspace picker and restore a session from the selected workspace using the mock.

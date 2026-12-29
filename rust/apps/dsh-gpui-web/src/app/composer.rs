@@ -12,6 +12,7 @@ use std::{
     cell::RefCell,
     collections::{HashMap, HashSet},
     rc::Rc,
+    sync::Arc,
 };
 
 use serde::Deserialize;
@@ -188,7 +189,7 @@ fn initial_follow_request(address: Value) -> Value {
 }
 
 /// The loaded prefix may join a fresh suffix only at a contiguous sequence cut.
-fn history_prefix(loaded: &[String], first: i64, cursor: i64) -> Option<Vec<Value>> {
+fn history_prefix(loaded: &[Arc<str>], first: i64, cursor: i64) -> Option<Vec<Value>> {
     let last: Value = serde_json::from_str(loaded.last()?).ok()?;
     let last = last.get("seq")?.as_i64()?;
     if last.saturating_add(1) < first || last > cursor {
@@ -448,7 +449,7 @@ pub(super) struct Turn {
     pub(super) presented: super::presented::PresentedUi,
     /// Compact serialized raw events of the loaded window, oldest first; an
     /// older history page deserializes them to refold the activity.
-    pub(super) events: Vec<String>,
+    pub(super) events: Vec<Arc<str>>,
     pub(super) opening_turn: Option<super::activity::OpeningTurn>,
     /// The Host holds history before the loaded window.
     pub(super) has_more: bool,
@@ -614,6 +615,12 @@ impl Turn {
 
     pub(super) fn has_rows(&self) -> bool {
         !self.lines.borrow().is_empty()
+    }
+
+    pub(super) fn fold_record(&mut self, event: &Value) {
+        let raw = Arc::from(event.to_string());
+        self.activity.apply_saved(event, &raw);
+        self.events.push(raw);
     }
 
     pub(super) fn can_page_history(&self) -> bool {
@@ -1767,10 +1774,8 @@ impl Hero {
                         .is_some_and(|seq| opening.start_seq < seq)
                 }));
         }
-        self.turn.events = records
-            .iter()
-            .filter_map(|record| serde_json::to_string(record.get("event").unwrap_or(record)).ok())
-            .collect();
+        self.turn.events.clear();
+        self.turn.events.reserve(records.len());
         self.turn.activity.clear();
         let cwd = self
             .turn
@@ -1780,9 +1785,7 @@ impl Hero {
         self.turn.activity.set_cwd(cwd);
         self.turn.activity.seed_history(self.turn.opening_turn.as_ref());
         for record in records {
-            self.turn
-                .activity
-                .apply(record.get("event").unwrap_or(record));
+            self.turn.fold_record(record.get("event").unwrap_or(record));
         }
     }
 
@@ -1858,10 +1861,7 @@ impl Hero {
             Some("snapshot") => self.replace_records(&value, kept_prefix),
             Some("event") => {
                 if let Some(event) = value.get("event") {
-                    self.turn.activity.apply(event);
-                    if let Ok(raw) = serde_json::to_string(event) {
-                        self.turn.events.push(raw);
-                    }
+                    self.turn.fold_record(event);
                 }
             }
             _ => {}

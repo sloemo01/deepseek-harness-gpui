@@ -8,7 +8,7 @@
 //! the active mark recenters only outside the fade-free band while the pointer
 //! is elsewhere.
 
-use std::collections::{BTreeMap, HashMap};
+use std::{collections::{BTreeMap, HashMap}, sync::Arc};
 
 use dsh_client_ui_core::chat::format::preview_text;
 use dsh_client_ui_core::layout::metrics::motion::cubic_bezier;
@@ -742,10 +742,7 @@ impl Hero {
             wire.extend(self.turn.events.iter().filter_map(|raw| serde_json::from_str(raw).ok()));
         }
         self.turn.transcript.prepend_events(&wire);
-        let mut events: Vec<String> = older
-            .iter()
-            .filter_map(|event| serde_json::to_string(event).ok())
-            .collect();
+        let mut events: Vec<Arc<str>> = older.iter().map(|event| Arc::from(event.to_string())).collect();
         events.append(&mut self.turn.events);
         self.turn.events = events;
         let cwd = self
@@ -758,7 +755,7 @@ impl Hero {
         self.turn.activity.seed_history(self.turn.opening_turn.as_ref());
         for raw in &self.turn.events {
             if let Ok(event) = serde_json::from_str::<Value>(raw) {
-                self.turn.activity.apply(&event);
+                self.turn.activity.apply_saved(&event, raw);
             }
         }
         self.turn.sync_lines();

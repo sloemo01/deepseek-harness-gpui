@@ -294,10 +294,12 @@ pub(super) fn card(
     hero: &WeakEntity<Hero>,
     cx: &App,
 ) -> Option<AnyElement> {
-    let (name, call_id, block) = (call.name(), call.call_id(), call.block());
+    let (name, call_id) = (call.name(), call.call_id());
     if !owns(name) {
         return None;
     }
+    let full = call.block();
+    let block = full.as_ref();
     if name == "cordis_run"
         && let UiBlock::Result(_) = block
     {

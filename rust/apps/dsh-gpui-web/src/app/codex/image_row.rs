@@ -59,7 +59,8 @@ pub(crate) fn row(
         return None;
     }
     let p = cx.theme().palette;
-    let result = call.block().result();
+    let block = call.block();
+    let result = block.result();
     let failed = result.is_some_and(|result| result.is_error);
     let secondary = Hsla::from(p.alias_label_secondary);
     let (leading, state) = match result {

@@ -8,6 +8,7 @@
 use std::{
     collections::{BTreeMap, HashMap},
     rc::Rc,
+    sync::Arc,
 };
 
 pub(super) use dsh_client_ui_core::chat::model::TurnTokenUsage as TurnUsage;
@@ -1452,8 +1453,13 @@ impl Activity {
         Some(self.turns.entry(turn).or_default())
     }
 
-    /// Fold one raw Session event (`{type, seq, time, data}`).
+    #[cfg(test)]
     pub(super) fn apply(&mut self, event: &Value) {
+        self.apply_saved(event, &Arc::from(event.to_string()));
+    }
+
+    /// Fold one raw Session event. A result borrows the history's text, not its JSON tree.
+    pub(super) fn apply_saved(&mut self, event: &Value, saved: &Arc<str>) {
         let kind = event
             .get("type")
             .and_then(Value::as_str)
@@ -1925,7 +1931,7 @@ impl Activity {
                     step.awaiting_result = !settled;
                     if settled && let Some(call) = &step.call {
                         step.generated = generated_images(name, data, data, failed);
-                        step.call = Some(call.settled(result_of(event, data, data, failed, None)));
+                        step.call = Some(call.settled_from_event(result_of(event, data, data, failed, None), saved));
                     }
                     return;
                 }
@@ -1937,7 +1943,7 @@ impl Activity {
                 let started =
                     ToolCall::started(call_id, name, &raw, Some(parent), self.cwd.as_deref());
                 let call = if settled {
-                    started.settled(result_of(event, data, data, failed, None))
+                    started.settled_from_event(result_of(event, data, data, failed, None), saved)
                 } else {
                     started
                 };
@@ -2048,20 +2054,24 @@ impl Activity {
                 else {
                     return;
                 };
-                let previous_todos = self.latest_todos();
-                let step = self
+                let target = self
                     .turns
-                    .values_mut()
+                    .iter()
                     .rev()
-                    .flat_map(|steps| steps.iter_mut().rev())
-                    .find(|step| step.call_id.as_deref() == Some(call_id));
-                if let Some(step) = step {
+                    .find_map(|(&turn, steps)| {
+                        steps.iter().rposition(|step| step.call_id.as_deref() == Some(call_id))
+                            .map(|index| (turn, index))
+                    });
+                if let Some((turn, index)) = target {
+                    let previous_todos = self.turns[&turn][index].call.as_ref()
+                        .filter(|call| call.name() == "todo_write").and_then(|_| self.latest_todos());
+                    let step = &mut self.turns.get_mut(&turn).expect("located result's turn")[index];
                     step.error = failed;
                     step.awaiting_result = false;
                     if let Some(call) = &step.call {
                         step.generated = generated_images(call.name(), message, data, failed);
                         let result = result_of(event, data, message, failed, previous_todos);
-                        step.call = Some(call.settled(result));
+                        step.call = Some(call.settled_from_event(result, saved));
                     }
                 }
             }

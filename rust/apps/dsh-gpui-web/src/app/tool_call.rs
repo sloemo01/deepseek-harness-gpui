@@ -4,9 +4,11 @@
 //! A call is immutable: its result replaces the whole record, so equal rows
 //! compare by pointer and the derived row is computed once.
 
+use std::borrow::Cow;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::fmt;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use dsh_client_ui_primitives::units::u129b::AnsiLine;
 use dsh_client_ui_primitives::units::u130a::diff_block;
@@ -42,13 +44,35 @@ struct Record {
     /// Another one for every change of a call.
     version: u64,
     name: String,
+    /// A settled block keeps only the call head and small result facts.
     block: ToolCallBlock,
+    /// The same exact-sized event the conversation keeps for history replay.
+    result_event: Option<Arc<str>>,
     /// Checked before narrowing raw result blocks into displayable content.
     protected_result: bool,
     cwd: Option<String>,
     /// List the preceding `todo_write` left, for this one's comparison.
     previous_todos: Option<Vec<TodoItem>>,
     view: RefCell<Option<(String, Option<String>, Option<&'static str>, Rc<View>)>>,
+}
+
+impl Record {
+    fn full_block(&self) -> Cow<'_, ToolCallBlock> {
+        let (Some(raw), ToolCallBlock::Result(head)) = (&self.result_event, &self.block) else {
+            return Cow::Borrowed(&self.block);
+        };
+        let Ok(mut event) = serde_json::from_str::<Value>(raw) else {
+            return Cow::Borrowed(&self.block);
+        };
+        let direct = event["type"] == "tool/result";
+        let data = &mut event["data"];
+        let content = if direct { data.pointer("/message/content") } else { data.get("content") };
+        let mut result = head.clone();
+        result.content = result_content(content);
+        result.error = result_error(data.get("error"));
+        result.meta = data.as_object_mut().and_then(|data| data.remove("meta")).filter(|meta| !meta.is_null());
+        Cow::Owned(ToolCallBlock::Result(result))
+    }
 }
 
 #[derive(Clone)]
@@ -84,6 +108,7 @@ impl ToolCall {
         cwd: Option<String>,
         previous_todos: Option<Vec<TodoItem>>,
         protected_result: bool,
+        result_event: Option<Arc<str>>,
     ) -> Self {
         thread_local!(static LAST: Cell<u64> = const { Cell::new(0) });
         LAST.set(LAST.get() + 1);
@@ -91,6 +116,7 @@ impl ToolCall {
             version: LAST.get(),
             name: name.to_owned(),
             block,
+            result_event,
             protected_result,
             cwd,
             previous_todos,
@@ -109,7 +135,7 @@ impl ToolCall {
             args_raw: None,
             sub_calls: Vec::new(),
         });
-        Self::new(name, block, cwd.map(str::to_owned), None, false)
+        Self::new(name, block, cwd.map(str::to_owned), None, false, None)
     }
 
     pub(super) fn started(
@@ -128,10 +154,19 @@ impl ToolCall {
             args_raw: Some(raw.to_owned()),
             sub_calls: Vec::new(),
         });
-        Self::new(name, block, cwd.map(str::to_owned), None, false)
+        Self::new(name, block, cwd.map(str::to_owned), None, false, None)
     }
 
+    #[cfg(test)]
     pub(super) fn settled(&self, settled: Settled<'_>) -> Self {
+        self.settle(settled, None)
+    }
+
+    pub(super) fn settled_from_event(&self, settled: Settled<'_>, event: &Arc<str>) -> Self {
+        self.settle(settled, Some(event.clone()))
+    }
+
+    fn settle(&self, settled: Settled<'_>, result_event: Option<Arc<str>>) -> Self {
         let record = &self.0;
         let raw = match &record.block {
             ToolCallBlock::Running(call) => call.args_raw.clone().unwrap_or_default(),
@@ -149,18 +184,12 @@ impl ToolCall {
                     items.iter().any(|item| !item.get("type").or_else(|| item.get("kind")).is_some_and(Value::is_string))
                 }))
         );
-        let error = settled
-            .error
-            .and_then(Value::as_object)
-            .map(|error| ToolError {
-                name: text_of(error.get("name")),
-                code: text_of(error.get("code")),
-                extra: error
-                    .iter()
-                    .filter(|(key, _)| !matches!(key.as_str(), "name" | "code"))
-                    .map(|(key, value)| (key.clone(), value.clone()))
-                    .collect(),
-            });
+        let (content, error, meta) = if result_event.is_some() {
+            (Vec::new(), summary_error(settled.error), summary_meta(settled.meta))
+        } else {
+            (result_content(settled.content), result_error(settled.error),
+                settled.meta.filter(|meta| !meta.is_null()).cloned())
+        };
         let block = ToolCallBlock::Result(ToolResultNode {
             kind: "tool-result".to_owned(),
             seq: settled.seq,
@@ -174,16 +203,10 @@ impl ToolCall {
                 args_raw: raw,
             }),
             call_time: None,
-            content: settled
-                .content
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(ToolContentBlock::from_value)
-                .collect(),
+            content,
             is_error: settled.is_error,
             error,
-            meta: settled.meta.filter(|meta| !meta.is_null()).cloned(),
+            meta,
             sub_calls: Vec::new(),
         });
         Self::new(
@@ -192,12 +215,13 @@ impl ToolCall {
             record.cwd.clone(),
             settled.previous_todos,
             protected_result,
+            result_event,
         )
     }
 
     /// A call its turn ended without answering.
     pub(super) fn interrupted(&self) -> Self {
-        self.settled(Settled {
+        self.settle(Settled {
             content: None,
             is_error: true,
             error: Some(&serde_json::json!({ "name": "AbortError", "code": "interrupted" })),
@@ -205,7 +229,7 @@ impl ToolCall {
             seq: 0,
             time: 0,
             previous_todos: None,
-        })
+        }, None)
     }
 
     /// The shell command of this call, or the text it types into a terminal.
@@ -296,7 +320,8 @@ impl ToolCall {
         if let Some(parent) = record.block.parent_call_id() {
             block["parentCallId"] = parent.into();
         }
-        let (phase, args, denied) = match &record.block {
+        let full = record.full_block();
+        let (phase, args, denied) = match full.as_ref() {
             ToolCallBlock::Running(call) => {
                 let phase = if call.phase == RunningPhase::Preparing { "preparing" } else { "start" };
                 block["phase"] = phase.into();
@@ -350,8 +375,9 @@ impl ToolCall {
         &self.0.name
     }
 
-    pub(super) fn block(&self) -> &ToolCallBlock {
-        &self.0.block
+    /// A temporary block for a card or the plugin wire projection.
+    pub(super) fn block(&self) -> Cow<'_, ToolCallBlock> {
+        self.0.full_block()
     }
 
     /// The row this call draws in the current language.
@@ -386,6 +412,43 @@ impl ToolCall {
 
 fn text_of(value: Option<&Value>) -> String {
     value.and_then(Value::as_str).unwrap_or_default().to_owned()
+}
+
+fn result_content(content: Option<&Value>) -> Vec<ToolContentBlock> {
+    content.and_then(Value::as_array).into_iter().flatten().filter_map(ToolContentBlock::from_value).collect()
+}
+
+fn result_error(error: Option<&Value>) -> Option<ToolError> {
+    let error = error?.as_object()?;
+    Some(ToolError {
+        name: text_of(error.get("name")),
+        code: text_of(error.get("code")),
+        extra: error.iter().filter(|(key, _)| !matches!(key.as_str(), "name" | "code"))
+            .map(|(key, value)| (key.clone(), value.clone())).collect(),
+    })
+}
+
+fn summary_error(error: Option<&Value>) -> Option<ToolError> {
+    let error = error?.as_object()?;
+    let name = text_of(error.get("name"));
+    let code = text_of(error.get("code"));
+    let mut extra = std::collections::BTreeMap::new();
+    if name == "AutoReviewDeniedError" && code == "AUTO_REVIEW_DENIED"
+        && let Some(reason) = error.get("reason").and_then(Value::as_str)
+    {
+        extra.insert("reason".into(), reason.into());
+    }
+    Some(ToolError { name, code, extra })
+}
+
+fn summary_meta(meta: Option<&Value>) -> Option<Value> {
+    let meta = meta?.as_object()?;
+    let facts: serde_json::Map<_, _> = ["path", "stopped", "offset", "totalLines", "exitCode"]
+        .into_iter().filter_map(|key| {
+            let value = meta.get(key)?;
+            (!value.is_array() && !value.is_object()).then(|| (key.to_owned(), value.clone()))
+        }).collect();
+    (!facts.is_empty()).then_some(Value::Object(facts))
 }
 
 /// What pressing the summary opens.
@@ -651,9 +714,8 @@ fn action_output(result: &ToolResultNode, locale: &str) -> String {
 impl View {
     /// Both protocols must pass the same gate before deriving *any* displayed
     /// arguments, summaries, generic details, inspection links or image sources.
-    fn computer(record: &Record, locale: &str, platform: Option<&str>, denied: bool) -> Self {
+    fn computer(record: &Record, block: &ToolCallBlock, locale: &str, platform: Option<&str>, denied: bool) -> Self {
         use computer_use::copy::text;
-        let block = &record.block;
         let name = record.name.as_str();
         let (state, raw) = match block {
             ToolCallBlock::Running(call) => (
@@ -753,11 +815,12 @@ impl View {
     }
 
     fn derive(record: &Record, home: Option<&str>, locale: &str, t: &TranslateFn<'_>, platform: Option<&str>) -> Self {
-        let (block, name) = (&record.block, record.name.as_str());
+        let full = record.full_block();
+        let (block, name) = (full.as_ref(), record.name.as_str());
         let cwd = record.cwd.as_deref();
-        let denial = tool_row_model(name, block, cwd, home, None).auto_review_denial;
+        let denial = tool_row_model(name, &record.block, cwd, home, None).auto_review_denial;
         if computer_use::owns(name) {
-            return Self::computer(record, locale, platform, denial.is_some());
+            return Self::computer(record, block, locale, platform, denial.is_some());
         }
         let mut row = assemble_tool_row(block, name, cwd, home, locale, true, t);
         let shell = matches!(name, "bash" | "pwsh");
@@ -1061,6 +1124,80 @@ mod tests {
             .fold(key.to_owned(), |text, (_, value)| format!("{text} {value}"))
     }
 
+    /// Heap bytes of a value apart from the slot that holds the value itself.
+    fn json_heap(value: &Value) -> usize {
+        match value {
+            Value::String(text) => text.capacity(),
+            Value::Array(items) => items.capacity() * std::mem::size_of::<Value>()
+                + items.iter().map(json_heap).sum::<usize>(),
+            Value::Object(fields) => fields.iter().map(|(key, value)| {
+                std::mem::size_of::<(String, Value)>() + key.capacity() + json_heap(value)
+            }).sum(),
+            _ => 0,
+        }
+    }
+
+    /// The buffers and nodes retained by this read-only fixture, including a painted card.
+    fn retained_read_bytes(turn: &super::super::composer::Turn) -> usize {
+        let events = turn.events.capacity() * std::mem::size_of::<Arc<str>>()
+            + turn.events.iter().map(|raw| raw.len() + 2 * std::mem::size_of::<usize>()).sum::<usize>();
+        let steps = turn.activity.steps(1);
+        let calls = steps.iter().map(|step| {
+            let call = step.call.as_ref().unwrap();
+            let record = &*call.0;
+            let result = record.block.result().unwrap();
+            let content = result.content.capacity() * std::mem::size_of::<ToolContentBlock>()
+                + result.content.iter().filter_map(|item| item.text.as_ref()).map(String::capacity).sum::<usize>();
+            let card = record.view.borrow().as_ref().map_or(0, |(_, _, _, view)| {
+                let Some(Body::Read(read)) = &view.body else { panic!("the fixture painted a read card") };
+                std::mem::size_of::<View>() + read.label.capacity()
+                    + read.lines.capacity() * std::mem::size_of_val(&read.lines[0])
+                    + read.lines.iter().map(|line| line.text.capacity()).sum::<usize>()
+            });
+            std::mem::size_of::<Record>() + record.name.capacity() + result.name.capacity()
+                + result.call_id.capacity() + result.args.source().len()
+                + result.call.as_ref().map_or(0, |head| head.args_raw.capacity() + head.name.capacity())
+                + step.summary.len() + step.live_detail.len() + step.call_id().map_or(0, str::len)
+                + content + result.meta.as_ref().map_or(0, json_heap) + card
+        }).sum::<usize>();
+        events + std::mem::size_of_val(steps) + calls
+    }
+
+    #[test]
+    fn a_chat_retains_one_copy_of_each_read_result() {
+        use super::super::composer::Turn;
+        use serde_json::json;
+        let mut turn = Turn::new();
+        let keep = |turn: &mut Turn, event: Value| turn.fold_record(&event);
+        let line = "The test fixture contains ordinary file text. ".repeat(2);
+        let lines: Vec<_> = (1..=50).map(|number| json!({"number": number, "text": line})).collect();
+        let body = (1..=50).map(|n| format!("{n}: {line}")).collect::<Vec<_>>().join("\n");
+        let content = format!("<path>/work/test.txt</path>\n<type>file</type>\n<content>\n{body}\n</content>");
+        keep(&mut turn, json!({"seq": 0, "time": 0, "type": "turn/start", "data": {"turn": 1}}));
+        for n in 0..300 {
+            let id = format!("read-{n}");
+            keep(&mut turn, json!({"seq": n * 2 + 1, "type": "assistant/message", "data": {"turn": 1, "message": {
+                "content": [{"type": "tool-call", "id": id, "name": "read", "arguments": {"file_path": "test.txt"}}]
+            }}}));
+            keep(&mut turn, json!({"seq": n * 2 + 2, "type": "tool/result", "data": {"turn": 1, "message": {
+                "source": {"callId": id}, "content": [{"type": "text", "text": content}]
+            }, "meta": {"path": "/work/test.txt", "offset": 1, "totalLines": 50, "lines": lines}}}));
+        }
+        assert_eq!(turn.activity.steps(1).len(), 300);
+        for (n, step) in turn.activity.steps(1).iter().enumerate() {
+            let shared = step.call.as_ref().unwrap().0.result_event.as_ref().unwrap();
+            assert!(Arc::ptr_eq(shared, &turn.events[2 * n + 2]));
+        }
+        let last = turn.activity.steps(1).last().unwrap().call.as_ref().unwrap();
+        let painted = View::derive(&last.0, None, "en", &keys, None);
+        assert!(matches!(&painted.body, Some(Body::Read(card)) if card.lines.len() == 50));
+        *last.0.view.borrow_mut() = Some(("en".into(), None, None, Rc::new(painted)));
+        let log_bytes: usize = turn.events.iter().map(|raw| raw.len()).sum();
+        let retained = retained_read_bytes(&turn);
+        eprintln!("retained {retained} bytes for {log_bytes} bytes of events");
+        assert!(retained * 10 <= log_bytes * 13, "retained {retained} bytes for {log_bytes} bytes of events");
+    }
+
     fn result(name: &str, args: Value, text: &str, is_error: bool, meta: Value) -> View {
         let content = serde_json::json!([{ "type": "text", "text": text }]);
         let call = ToolCall::started("c1", name, &args.to_string(), None, Some("/work")).settled(
@@ -1129,6 +1266,47 @@ phase('Look')"#;
         assert_eq!(block["call"]["argsRaw"], r#"{"title":"Plan"}"#);
         assert_eq!((value["denied"].as_bool(), block["isError"].as_bool()), (Some(false), Some(false)));
         assert_ne!(done.0.version, running.0.version, "the page hears of the result");
+    }
+
+    #[test]
+    fn journal_backed_results_keep_the_existing_plugin_json_bytes() {
+        use serde_json::json;
+        let meta: Value = serde_json::from_str(r#"{"z":2.5,"a":[-0.0,9007199254740993],"test":1.0}"#).unwrap();
+        let error = json!({"message": "fixture", "code": "TEST", "info": {"q":1.0, "p":-0.0}, "name": "Error"});
+        let content = json!([
+            {"type":"text", "text":"fixture", "z":{"foo":1.5, "bar":1.0}, "a":-0.0},
+            {"kind":"image", "attachment":{"height":10,"width":20,"attachmentId":"fixture"}}
+        ]);
+        for (kind, data) in [
+            ("tool/result", json!({"error": error, "meta": meta, "message": {"content": content}})),
+            ("tool/ptc-dispatch", json!({"error": error, "meta": meta, "content": content})),
+        ] {
+            let raw = Arc::from(json!({"seq": 7, "time": 8, "type": kind, "data": data}).to_string());
+            let head = ToolCall::started("c1", "render_ui", r#"{"text":"fixture"}"#, Some("parent"), None);
+            let settled = || Settled { content: Some(&content), is_error: true, error: Some(&error),
+                meta: Some(&meta), seq: 7, time: 8, previous_todos: None };
+            let old = head.settled(settled());
+            let shared = head.settled_from_event(settled(), &raw);
+            assert_eq!((shared.for_plugin("row").read)(), (old.for_plugin("row").read)());
+            assert!(shared.0.block.result().unwrap().content.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_saved_sensitive_result_is_checked_before_discarding_its_json_tree() {
+        use serde_json::json;
+        let content = json!([
+            {"type":"image", "attachment":{"attachmentId":"fixture"}},
+            {"type": null, "private": {"sensitive": true}}
+        ]);
+        let raw = Arc::from(json!({"seq": 3, "type": "tool/ptc-dispatch", "data": {"content": content}}).to_string());
+        let call = ToolCall::started("c1", "cua", r#"{"method":"screenshot"}"#, Some("program"), None)
+            .settled_from_event(Settled { content: Some(&content), is_error: false, error: None,
+                meta: None, seq: 3, time: 3, previous_todos: None }, &raw);
+        assert!(call.0.protected_result);
+        let view = View::derive(&call.0, None, "en", &keys, None);
+        assert!(view.body.is_none());
+        assert!(matches!(view.link, Link::None));
     }
 
     #[test]

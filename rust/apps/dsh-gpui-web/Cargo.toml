@@ -122,7 +122,8 @@ jiff = { version = "1" }
 log = "0.4"
 rkyv = "0.8"
 serde = { workspace = true }
-serde_json = { workspace = true }
+# Replaying a tool result from its event text must retain the same float value.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 stacksafe = "0.1.4"
 syntect = { version = "5.3", default-features = false, features = ["parsing", "dump-load", "regex-fancy"] }
 two-face = { version = "0.5.3", default-features = false, features = ["syntect-fancy"] }
