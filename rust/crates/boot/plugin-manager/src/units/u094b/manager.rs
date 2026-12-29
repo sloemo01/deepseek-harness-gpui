@@ -225,7 +225,11 @@ async fn restore_profile_files(files: &[(PathBuf, Option<String>)]) -> Result<()
                 .map_err(|error| error.to_string())?;
             }
             None => {
-                let _ = fs::remove_file(path);
+                if let Err(error) = fs::remove_file(path)
+                    && error.kind() != std::io::ErrorKind::NotFound
+                {
+                    return Err(format!("{}: {error}", path.display()));
+                }
             }
         }
     }
@@ -1910,7 +1914,12 @@ impl PluginManager {
             {
                 Ok(validated) => validated,
                 Err(mut result) => {
-                    let _ = restore_profile_files(&files).await;
+                    if let Err(error) = restore_profile_files(&files).await {
+                        result.application = ChangeApplication::Failed;
+                        result.error = Some(ManagementError::operation(error));
+                        result.failed_at = None;
+                        result.pending_builds = None;
+                    }
                     result.changed = this
                         .disk_state()
                         .map(|after| after != before_disk)
@@ -2295,7 +2304,7 @@ impl PluginManager {
         }
     }
 
-    /// Stop an active installation this process owns.
+    /// Request a stop. The installation reply reports when rollback has settled.
     pub fn cancel_install(&self, request_id: &str) -> PluginInstallCancellation {
         let control = self.installs.lock().ok().and_then(|installs| {
             installs
@@ -4690,6 +4699,20 @@ print("added dsh-plugin-bad")
 
     #[dsh_prelude::tokio::test]
     async fn cancelling_a_run_restores_the_profile_files() {
+        let result = cancel_run(false).await;
+        assert_eq!(result.application, ChangeApplication::Cancelled);
+        assert!(result.error.is_none(), "{:?}", result.error);
+        assert!(!result.changed);
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn cancelling_a_run_reports_a_failed_rollback() {
+        let result = cancel_run(true).await;
+        assert_eq!(result.application, ChangeApplication::Failed);
+        assert!(result.error.is_some());
+    }
+
+    async fn cancel_run(block_rollback: bool) -> ChangeResult {
         let (root, mut config) = fixture();
         let profile = config.profile_dir.clone();
         let original =
@@ -4735,18 +4758,19 @@ print("added dsh-plugin-bad")
             }
         }
         assert!(saw_write, "the fake run never wrote the dependency");
+        if block_rollback {
+            fs::create_dir(profile.join("pnpm-lock.yaml")).unwrap();
+        }
         assert_eq!(
             manager.cancel_install("cancel-me"),
             PluginInstallCancellation::Cancelled
         );
         let result = install.await.expect("result");
-        assert_eq!(result.application, ChangeApplication::Cancelled);
-        assert!(result.error.is_none(), "{:?}", result.error);
         assert_eq!(
             fs::read_to_string(profile.join("package.json")).expect("manifest"),
             original
         );
-        assert!(!result.changed);
+        result
     }
 
     /// Start the manager as the app does and an installation without a request

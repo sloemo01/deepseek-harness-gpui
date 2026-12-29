@@ -189,6 +189,7 @@ pub(super) struct InstallRequest {
 enum CancelState {
     WaitingForStart,
     InFlight { ticket: Ticket, acknowledged: bool },
+    Accepted,
 }
 
 impl Manager {
@@ -870,7 +871,7 @@ impl Manager {
             phase,
             InstallPhase::Starting | InstallPhase::Running | InstallPhase::Unconfirmed
         ) || self.request.as_ref().is_none_or(|request| {
-            matches!(request.cancellation, Some(CancelState::InFlight { .. }))
+            matches!(request.cancellation, Some(CancelState::InFlight { .. } | CancelState::Accepted))
         }) {
             return;
         }
@@ -897,7 +898,6 @@ impl Manager {
         id: RequestId,
         ticket: Ticket,
         answer: Answer<Cancellation>,
-        now: u64,
     ) {
         let Some(request) = &mut self.request else {
             return;
@@ -924,10 +924,13 @@ impl Manager {
                 self.uncertain(uncertainty, error.message);
             }
             Ok(Cancellation::Cancelled) => {
-                self.finish_analytics(false, Some("user_cancelled"), None, now);
-                self.offer_spec_again();
-                self.notice(NoticeKind::Cancelled);
-                self.load();
+                request.acknowledged = true;
+                request.cancellation = Some(CancelState::Accepted);
+                if self.state.install.phase != InstallPhase::Applying {
+                    self.state.install.phase = InstallPhase::Cancelling;
+                    self.state.install.failure = None;
+                }
+                self.reconcile_install();
             }
             Ok(Cancellation::TooLate) => {
                 request.acknowledged = true;

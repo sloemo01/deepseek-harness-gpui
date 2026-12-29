@@ -271,7 +271,7 @@ impl Manager {
             Event::Installed(request, answer) => self.installed(request, answer, now),
             Event::Reconciled(request, answer) => self.reconciled(request, answer, now),
             Event::Cancelled(request, ticket, answer) => {
-                self.cancelled(request, ticket, answer, now)
+                self.cancelled(request, ticket, answer)
             }
             Event::Progress(progress) => self.progress(progress),
             Event::Log(chunk) => self.append_log(chunk),

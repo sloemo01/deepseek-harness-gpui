@@ -359,6 +359,7 @@ pub struct InstallAttempt {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cancellation {
+    /// The Host accepted the stop request; the installation has not necessarily settled.
     Cancelled,
     TooLate,
     NotRunning,

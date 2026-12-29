@@ -275,6 +275,28 @@ fn waits_for_mirror_probe_only_if_registry_choice_is_untouched() {
 }
 
 #[test]
+fn cancellation_acknowledgement_keeps_install_pending_until_rollback_completes() {
+    let mut manager = manager();
+    let inspection = prepare(&mut manager, "example");
+    let request = accept(&mut manager, inspection);
+    let cancelling = manager.act(Action::CancelInstall, 5);
+    let [Effect::CancelInstall(_, ticket)] = cancelling.as_slice() else {
+        panic!("{cancelling:?}");
+    };
+    let effects = manager.receive(
+        Event::Cancelled(request.clone(), *ticket, Ok(Cancellation::Cancelled)),
+        6,
+    );
+    assert_eq!(manager.snapshot().install.phase, InstallPhase::Cancelling);
+    assert!(effects.is_empty(), "inventory must not refresh before rollback");
+    assert!(manager.snapshot().notice.is_none());
+
+    manager.receive(Event::Installed(request, Ok(download_result(Application::Cancelled))), 7);
+    assert_eq!(manager.snapshot().install.phase, InstallPhase::Idle);
+    assert_eq!(manager.snapshot().notice.as_ref().unwrap().kind, NoticeKind::Cancelled);
+}
+
+#[test]
 fn retries_cancellation_overtaking_host_acceptance_and_discards_late_reply() {
     let mut manager = manager();
     let inspection = prepare(&mut manager, "example");
@@ -311,8 +333,12 @@ fn retries_cancellation_overtaking_host_acceptance_and_discards_late_reply() {
         9,
     );
     manager.receive(
-        Event::Installed(request, Ok(download_result(Application::Applied))),
+        Event::Installed(request.clone(), Ok(download_result(Application::Cancelled))),
         10,
+    );
+    manager.receive(
+        Event::Installed(request, Ok(download_result(Application::Applied))),
+        11,
     );
     assert_eq!(manager.snapshot().install.phase, InstallPhase::Idle);
     assert_eq!(manager.snapshot().install.spec, "example");
