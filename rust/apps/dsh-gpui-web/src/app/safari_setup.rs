@@ -1141,7 +1141,7 @@ impl Hero {
         .detach();
     }
 
-    /// The offer, once: over the page's lower right corner, on a phone at its top.
+    /// The offer, once: at the top of the page, where it leaves the message box free.
     pub(super) fn safari_card(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         // The keyboard leaves too little of the page for the card.
         let typing = self.touch_keyboard.open(window.viewport_size());
@@ -1216,7 +1216,7 @@ impl Hero {
             .justify_center()
             .map(|seat| match self.drawer() {
                 true => seat.top(px(60.0)).left(px(12.0)).right(px(12.0)),
-                false => seat.bottom(px(20.0)).right(px(20.0)),
+                false => seat.top(px(60.0)).right(px(20.0)),
             });
         Some(
             gpui::deferred(seat.child(super::motion::dialog("safari-card", card)))
@@ -1965,6 +1965,31 @@ mod tests {
                 hero.safari_card(window, cx).is_some()
             });
             assert_eq!(card, shown, "a page {width} wide, sidebar open: {open}");
+        }
+    }
+
+    #[gpui::test]
+    fn the_card_stays_at_the_top_of_the_page(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Light);
+            dsh_ui_prelude::Catalog::init(cx, Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (chat, cx) = cx.add_window_view(|window, cx| Hero::new_before_host(window, cx));
+        chat.update(cx, |hero, cx| {
+            hero.safari_setup.device = Some(Device::Mac);
+            hero.safari_setup.speed = Some(Speed::Held);
+            hero.safari_setup.card = true;
+            cx.notify();
+        });
+        // The message box of a chat, with Send, fills the lower part of the page.
+        for (width, height) in [(1000.0, 600.0), (1280.0, 821.0), (1806.0, 1087.0)] {
+            cx.simulate_resize(size(px(width), px(height)));
+            cx.run_until_parked();
+            let card = cx.debug_bounds("safari-card").expect("the card");
+            assert!(card.top() >= px(57.0), "below the header, {width} wide");
+            assert!(card.bottom() <= px(height / 3.0), "above the message box, {width} wide");
+            assert_eq!(card.right(), px(width - 20.0));
         }
     }
 
