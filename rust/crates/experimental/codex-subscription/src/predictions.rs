@@ -11,7 +11,9 @@ use std::{
 use tokio::sync::OnceCell;
 
 const KEPT: Duration = Duration::from_secs(300);
-const INSTRUCTIONS: &str = "Predict a follow-up message from the user, using the conversation. Return only the requested JSON. Do not call tools or perform tasks.";
+const INSTRUCTIONS: &str = "Predict a follow-up message from the user, using the conversation. \
+Return only the requested JSON. Do not call tools or perform tasks. \
+Write it in the user's own voice, the way they write in this conversation, never as an offer from the assistant.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Refusal {
@@ -129,7 +131,14 @@ fn suggestion(sse: &str) -> Option<Option<String>> {
     if units(text) > 600 || text.contains(control) {
         return None;
     }
-    Some(Some(text.trim().to_owned()).filter(|text| !text.is_empty()))
+    let text = text.trim();
+    let start = text.trim_matches(|c| matches!(c, '"' | '\'' | '`' | '“' | '”'))
+        .split_whitespace().collect::<Vec<_>>().join(" ").to_ascii_lowercase().replace('’', "'");
+    let assistant = [
+        "would you like", "do you want me to", "shall i", "should i", "i can ", "i'll ",
+        "i will ", "let me ", "here is", "here's", "sure,",
+    ].iter().any(|&prefix| start.starts_with(prefix));
+    Some((!text.is_empty() && !assistant).then(|| text.to_owned()))
 }
 
 type Shared = Arc<OnceCell<Option<String>>>;
@@ -370,6 +379,36 @@ mod tests {
             assert_eq!(suggestion(&sse), None, "{sse}");
         }
     }
+    #[test]
+    fn suggestion_keeps_the_users_voice() {
+        for line in [
+            "can you check that?",
+            "i want to try the other version",
+            "should we change the name?",
+            "the second one please",
+            "yep do that",
+            "not this tab, the other tab",
+            "why does it say Let me?",
+            "这个也能修吗？",
+        ] {
+            assert_eq!(suggestion(&frame(json!(line), &[])), Some(Some(line.into())));
+        }
+        for line in [
+            "Would you like the other one?",
+            "Do you want me to try again?",
+            "SHALL I run it?",
+            "should i continue?",
+            "I can make that change.",
+            "I'll check it.",
+            "I will find it.",
+            " Let me fix it.",
+            "Here is the result.",
+            "Here’s an example.",
+            "Sure, I'll do it.",
+        ] {
+            assert_eq!(suggestion(&frame(json!(line), &[])), Some(None), "{line}");
+        }
+    }
     #[tokio::test]
     async fn one_turn_is_asked_about_once_without_tools() {
         let (service, calls) = service(config(json!({})), 200).await;
@@ -381,8 +420,12 @@ mod tests {
         assert_eq!(sent.len(), 2, "the settings, then one request");
         let body: Value = serde_json::from_str(sent[1].split_once("\r\n\r\n").unwrap().1).unwrap();
         assert_eq!((&body["tools"], &body["tool_choice"], &body["store"]), (&json!([]), &json!("none"), &json!(false)));
-        assert_eq!(body["input"][2]["content"][0]["text"], "Predict the next user message as JSON.");
-        assert_eq!(body["input"][1]["content"][0]["type"], "output_text");
+        assert_eq!(body["input"], json!([
+            {"role":"user","content":[{"type":"input_text","text":"修复按钮，先别发布。"}]},
+            {"role":"assistant","content":[{"type":"output_text","text":"已修复并测试。"}]},
+            {"role":"user","content":[{"type":"input_text","text":"Predict the next user message as JSON."}]},
+        ]));
+        assert!(body["instructions"].as_str().unwrap().contains("in the user's own voice"));
         let metadata: Value = serde_json::from_str(body["client_metadata"]["x-codex-turn-metadata"].as_str().unwrap()).unwrap();
         assert_eq!(metadata["prediction_source_turn_id"], "turn-one");
         assert!(!body.to_string().contains("account-one") && !body.to_string().contains("fixture"));

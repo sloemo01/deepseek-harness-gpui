@@ -29,10 +29,12 @@ use super::composer::{AssistantFrameHub, LiveAgentTurnSession};
 
 /// Instruction appended after the cached conversation prefix.
 const INSTRUCTION: &str = "[Suggestion mode] Do not continue the task and do not call tools. \
-Predict the next message the user is most likely to type to you now, written in the user's \
-voice and language, as one short line (at most 12 words). Prefer a concrete next step that \
-follows from your last reply. If there is no obvious next step, reply with nothing. \
-Reply with only the message text: no quotes, no preamble, no explanation.";
+Write the message this user would type to you next, as if they were typing it themselves. \
+Copy how they write in their own earlier messages: their language, length, casing, punctuation \
+and slang. It can be a question, a short go-ahead, a correction or the next thing they want. \
+If your last reply asked or offered something, write their answer to it. Never write as the assistant: \
+no offers, no \"Would you like\", \"I can\", \"Let me\" or \"Here is\". At most 20 words, on one line. \
+If nothing fits, reply with nothing. Reply with only the message: no quotes, no preamble, no explanation.";
 
 /// Maximum characters kept from a model suggestion.
 const MAX_SUGGESTION_CHARS: usize = 160;
@@ -325,13 +327,7 @@ impl PromptSuggestionBackend {
         ) {
             return Err("the turn did not end on an assistant reply".to_owned());
         }
-        messages.push(ModelMessage::from(Message {
-            role: MessageRole::User,
-            content: dsh_prelude::serde_json::json!([{ "type": "text", "text": INSTRUCTION }]),
-            id: None,
-            source: Some(dsh_prelude::serde_json::json!({ "kind": "prompt-suggestion" })),
-            name: None,
-        }));
+        append_instruction(&mut messages);
         // The output cap is not part of the cached prompt.
         header.config.max_tokens = Some(self.config.max_output_tokens);
         let prepared = self
@@ -371,8 +367,19 @@ impl PromptSuggestionBackend {
     }
 }
 
+fn append_instruction(messages: &mut Vec<ModelMessage>) {
+    messages.push(ModelMessage::from(Message {
+        role: MessageRole::User,
+        content: dsh_prelude::serde_json::json!([{ "type": "text", "text": INSTRUCTION }]),
+        id: None,
+        source: Some(dsh_prelude::serde_json::json!({ "kind": "prompt-suggestion" })),
+        name: None,
+    }));
+}
+
 /// Reduce model output to one composer line: first non-empty line, outer
 /// quotes removed, whitespace collapsed, at most [`MAX_SUGGESTION_CHARS`].
+/// A line that starts with an assistant offer is not a suggestion.
 fn clean(output: &str) -> String {
     let line = output
         .lines()
@@ -384,6 +391,16 @@ fn clean(output: &str) -> String {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
+    let start = line.to_ascii_lowercase().replace('’', "'");
+    if [
+        "would you like", "do you want me to", "shall i", "should i", "i can ", "i'll ",
+        "i will ", "let me ", "here is", "here's", "sure,",
+    ]
+    .iter()
+    .any(|&prefix| start.starts_with(prefix))
+    {
+        return String::new();
+    }
     line.chars().take(MAX_SUGGESTION_CHARS).collect()
 }
 
@@ -396,6 +413,68 @@ mod tests {
         assert_eq!(clean("\n  \"Run the tests\"\nextra"), "Run the tests");
         assert_eq!(clean("   "), "");
         assert_eq!(clean("a   b\tc"), "a b c");
+    }
+
+    #[test]
+    fn suggestion_keeps_the_users_voice() {
+        for line in [
+            "can you check the other one too?",
+            "i want the short version",
+            "should we keep it?",
+            "please do the second one",
+            "yep, go ahead",
+            "not that one — the other one",
+            "why did it say I can run it?",
+            "这个也能修吗？",
+        ] {
+            assert_eq!(clean(line), line);
+        }
+        for line in [
+            "Would you like me to help?",
+            "do you want me to retry?",
+            "SHALL I run it?",
+            "should i take care of it?",
+            "I can fix this.",
+            "I'll run the tests.",
+            "I will take a look.",
+            "“Let me fix it.”",
+            "Here is the result.",
+            "Here’s what I found.",
+            "Sure, I'll do it.",
+        ] {
+            assert_eq!(clean(line), "", "{line}");
+        }
+    }
+
+    #[test]
+    fn the_instruction_only_appends_to_the_cached_prefix() {
+        use dsh_prelude::serde_json::{json, to_vec};
+        let mut messages = [
+            (MessageRole::System, "System instructions\n"),
+            (MessageRole::User, "could you check this?  "),
+            (MessageRole::Assistant, "可以。\n"),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(i, (role, text))| ModelMessage::from(Message {
+            role,
+            content: json!([{ "type": "text", "text": text }]),
+            id: Some(i.to_string()),
+            source: None,
+            name: None,
+        }))
+        .collect::<Vec<_>>();
+        let wire = |messages: &[ModelMessage]| {
+            to_vec(&messages.iter().map(|row| &row.message).collect::<Vec<_>>()).unwrap()
+        };
+        let before = wire(&messages);
+        append_instruction(&mut messages);
+        assert_eq!(messages.len(), 4);
+        assert_eq!(wire(&messages[..3]), before);
+        let instruction = &messages[3].message;
+        assert_eq!(instruction.role, MessageRole::User);
+        assert_eq!(instruction.source.as_ref().unwrap()["kind"], "prompt-suggestion");
+        assert_eq!(instruction.content[0]["text"], INSTRUCTION);
     }
 
     #[test]
