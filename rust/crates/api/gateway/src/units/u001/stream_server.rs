@@ -253,7 +253,6 @@ pub async fn serve_remote_stream_mux_framed<S, E>(
     });
     let activity = Arc::new(Activity::default());
     let writer_outbox = Arc::clone(&outbox);
-    let writer_activity = Arc::clone(&activity);
     let mut writer_task = tokio::spawn(async move {
         while let Some(outgoing) = outgoing_rx.recv().await {
             let result = writer.send(outgoing.message).await;
@@ -262,13 +261,6 @@ pub async fn serve_remote_stream_mux_framed<S, E>(
                 Ok(()) => Ok(()),
                 Err(error) => Err(error.to_string()),
             };
-            if wire.is_ok() {
-                // tokio-tungstenite does not expose the pre/post write buffer
-                // transition that `ws` uses to classify peer activity. Counting
-                // every completed write is conservative for liveness but exact
-                // for the compressed/buffered cases the original rule protects.
-                writer_activity.reset();
-            }
             let failed = wire.is_err();
             let _ = outgoing.ack.send(wire);
             if failed {
@@ -845,6 +837,32 @@ mod tests {
             stream_outbox_bytes: 4096,
             compression: false,
         }
+    }
+
+    #[tokio::test]
+    async fn heartbeat_expires_even_when_ping_writes_succeed() {
+        let (socket, input, mut output) = socket();
+        let server = tokio::spawn(serve_remote_stream_mux_framed(
+            socket,
+            Arc::new(PendingOpener),
+            PeerScope::owner(),
+            RemoteStreamMuxServerOptions { heartbeat_interval_ms: 5, ..options() },
+        ));
+        let (closed, pings) = timeout(Duration::from_secs(5), async {
+            let mut count = 0;
+            while let Some(message) = output.next().await {
+                assert!(matches!(message, Message::Ping(_)));
+                count += 1;
+                if count > MAX_MISSED_HEARTBEATS {
+                    return (false, count);
+                }
+            }
+            (true, count)
+        }).await.unwrap();
+        drop(input);
+        timeout(Duration::from_secs(5), server).await.unwrap().unwrap();
+        assert!(closed, "sending pings without a peer reply did not expire the connection");
+        assert_eq!(pings, MAX_MISSED_HEARTBEATS);
     }
 
     #[tokio::test]
