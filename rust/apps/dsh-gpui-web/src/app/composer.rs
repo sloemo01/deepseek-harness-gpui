@@ -333,6 +333,22 @@ mod startup_tests {
     }
 }
 
+#[derive(Default)]
+pub(super) struct StoredDraft {
+    pub(super) text: String,
+    pub(super) quotes: Vec<super::quotes::QuoteAnchor>,
+    attachments: Vec<Attachment>,
+    pub(super) unchecked_files: Vec<Vec<crate::platform::File>>,
+    reading: Rc<std::cell::Cell<usize>>,
+}
+
+impl StoredDraft {
+    pub(super) fn has_parts(&self) -> bool {
+        !self.quotes.is_empty() || !self.attachments.is_empty()
+            || !self.unchecked_files.is_empty() || self.reading.get() > 0
+    }
+}
+
 pub(super) struct Turn {
     pub(super) draft: String,
     /// Quotes of the current draft, in draft order.
@@ -399,8 +415,8 @@ pub(super) struct Turn {
     projections_pending: bool,
     /// Whether the session's projections were read, with or without success.
     projections_read: bool,
-    /// Files that wait for the Host's image limits.
-    pub(super) unchecked_files: Vec<crate::platform::File>,
+    /// File batches waiting for the Host's image limits, in admission order.
+    pub(super) unchecked_files: Vec<Vec<crate::platform::File>>,
     /// How many groups of files are being read before they join the draft.
     pub(super) reading: Rc<std::cell::Cell<usize>>,
     projections_dirty: bool,
@@ -868,29 +884,34 @@ impl Hero {
     fn store_draft(&mut self) {
         let key = self.draft_session().unwrap_or_default().to_owned();
         self.persist_draft(self.draft_session(), &self.turn.draft);
-        let draft = std::mem::take(&mut self.turn.draft);
-        let quotes = std::mem::take(&mut self.turn.quotes);
-        let mut files = std::mem::take(&mut self.turn.attachments);
-        files.extend(self.turn.unchecked_files.drain(..).map(Attachment::queued));
-        for file in &mut files {
+        let mut draft = StoredDraft {
+            text: std::mem::take(&mut self.turn.draft),
+            quotes: std::mem::take(&mut self.turn.quotes),
+            attachments: std::mem::take(&mut self.turn.attachments),
+            unchecked_files: std::mem::take(&mut self.turn.unchecked_files),
+            reading: std::mem::take(&mut self.turn.reading),
+        };
+        for file in &mut draft.attachments {
             // Receipts belong to one session, and progress reports only reach
             // the open one.
             if key.is_empty() || matches!(file.state, Upload::Uploading(_)) {
                 file.state = Upload::Queued;
             }
         }
-        if draft.is_empty() && quotes.is_empty() && files.is_empty() {
+        if draft.text.is_empty() && !draft.has_parts() {
             self.drafts.remove(&key);
         } else {
-            self.drafts.insert(key, (draft, files, quotes));
+            self.drafts.insert(key, draft);
         }
     }
 
     fn restore_draft(&mut self, id: Option<&str>) {
-        if let Some((draft, files, quotes)) = self.drafts.remove(id.unwrap_or_default()) {
-            self.turn.draft = draft;
-            self.turn.attachments = files;
-            self.turn.quotes = quotes;
+        if let Some(draft) = self.drafts.remove(id.unwrap_or_default()) {
+            self.turn.draft = draft.text;
+            self.turn.attachments = draft.attachments;
+            self.turn.quotes = draft.quotes;
+            self.turn.unchecked_files = draft.unchecked_files;
+            self.turn.reading = draft.reading;
             return;
         }
         if self.turn.draft.is_empty() {
@@ -2365,8 +2386,7 @@ impl Hero {
                         }
                     }
                 }
-                let files = std::mem::take(&mut this.turn.unchecked_files);
-                this.admit_files(files, window, cx);
+                this.admit_waiting_files(window, cx);
                 if std::mem::take(&mut this.turn.projections_dirty) {
                     this.refresh_projections(window, cx);
                 }

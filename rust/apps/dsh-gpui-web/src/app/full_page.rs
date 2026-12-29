@@ -499,7 +499,7 @@ impl Hero {
     fn take_page_draft(&mut self, session: Option<&str>, text: String, window: &mut Window, cx: &mut Context<Self>) {
         if self.turn.session.as_deref() != session {
             let kept = session.unwrap_or_default();
-            if self.drafts.get(kept).is_some_and(|(_, files, quotes)| !files.is_empty() || !quotes.is_empty()) {
+            if self.drafts.get(kept).is_some_and(super::composer::StoredDraft::has_parts) {
                 return;
             }
             self.drafts.remove(kept);

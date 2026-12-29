@@ -756,11 +756,11 @@ impl Hero {
                 self.track_trigger(window, cx);
             } else {
                 let text = {
-                    let (text, _, quotes) = self.drafts.entry(draft.session.clone()).or_default();
-                    let before = text.clone();
-                    append_mentions(text, mentions);
-                    super::quotes::reanchor(quotes, &before, text);
-                    text.clone()
+                    let saved = self.drafts.entry(draft.session.clone()).or_default();
+                    let before = saved.text.clone();
+                    append_mentions(&mut saved.text, mentions);
+                    super::quotes::reanchor(&mut saved.quotes, &before, &saved.text);
+                    saved.text.clone()
                 };
                 self.persist_draft((!draft.session.is_empty()).then_some(draft.session.as_str()), &text);
             }
@@ -864,11 +864,13 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if files.is_empty() {
+            return;
+        }
         if self.owns_draft(draft) {
             self.take_files(files, window, cx);
         } else {
-            let (_, waiting, _) = self.drafts.entry(draft.session.clone()).or_default();
-            waiting.extend(files.into_iter().map(Attachment::queued));
+            self.drafts.entry(draft.session.clone()).or_default().unchecked_files.push(files);
         }
     }
 
@@ -880,11 +882,22 @@ impl Hero {
         cx: &mut Context<Self>,
     ) -> bool {
         if !self.turn.limits_settled() {
-            self.turn.unchecked_files.extend(files);
+            self.turn.unchecked_files.push(files);
             self.ensure_composer_session(window, cx);
             return true;
         }
         self.admit_files(files, window, cx)
+    }
+
+    pub(super) fn admit_waiting_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let batches = std::mem::take(&mut self.turn.unchecked_files);
+        let mut refused = false;
+        for files in batches {
+            refused |= !self.admit_files(files, window, cx);
+        }
+        if refused {
+            self.sync_composer(window, cx);
+        }
     }
 
     /// Add files to the draft unless they break an image limit.
@@ -1099,6 +1112,7 @@ struct DraftAddress {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+    use dsh_client_ui_subagent::units::u156a::{SubagentAddress, SubagentMode};
     use gpui::TestAppContext;
     use serde_json::json;
 
@@ -1151,43 +1165,133 @@ mod tests {
         cx.run_until_parked();
         chat.update_in(cx, |chat, _, _| {
             assert!(chat.turn.draft.is_empty(), "the new chat did not receive the old drop");
-            assert_eq!(chat.drafts["first"].0, format!("check @\"{}\" ", path.display()));
+            assert_eq!(chat.drafts["first"].text, format!("check @\"{}\" ", path.display()));
         });
     }
 
-    #[gpui::test]
-    fn a_file_reaches_the_draft_it_was_dropped_into(cx: &mut TestAppContext) {
+    fn attachment_test_chat(cx: &mut TestAppContext) -> (gpui::Entity<Hero>, &mut gpui::VisualTestContext) {
         cx.update(|cx| {
             dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
             dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
             dsh_ui_prelude::components::InputModality::init(cx);
         });
-        let (chat, cx) = cx.add_window_view(Hero::new);
-        cx.run_until_parked();
+        cx.add_window_view(Hero::new)
+    }
+
+    fn show_started(chat: &mut Hero, id: &str, window: &mut Window, cx: &mut Context<Hero>) {
+        chat.open_session(Some(id), window, cx);
+        let started = json!({"type": "event", "seq": 1, "time": 1, "event": {"type": "turn/start",
+            "seq": 1, "time": 1, "data": {"turn": 1}, "surfaceOp": "append"}});
+        let snapshot = json!({"type": "snapshot", "cursor": 1, "hasMore": false,
+            "records": [started], "projections": {}});
+        chat.receive_session(snapshot, window, cx);
+        assert_eq!(chat.draft_session(), Some(id));
+    }
+
+    fn check_limits(chat: &mut Hero, count: usize, window: &mut Window, cx: &mut Context<Hero>) {
+        let limits = json!({"maxImageBytes": 5, "maxImagesPerMessage": count, "maxMessageImageBytes": 20,
+            "maxImageDimension": 512, "mediaTypes": ["image/png"]});
+        chat.turn.projections.borrow_mut().image_limits = Some(serde_json::from_value(limits).unwrap());
+        chat.admit_waiting_files(window, cx);
+    }
+
+    fn image(name: &str, bytes: usize) -> crate::platform::File {
+        crate::platform::file_from_bytes(name, "image/png", vec![1; bytes]).unwrap()
+    }
+
+    #[gpui::test]
+    fn a_file_reaches_the_draft_it_was_dropped_into(cx: &mut TestAppContext) {
+        let (chat, cx) = attachment_test_chat(cx);
         chat.update_in(cx, |chat, window, cx| {
-            let open = |chat: &mut Hero, id: &str, window: &mut Window, cx: &mut Context<Hero>| {
-                chat.turn = super::super::composer::Turn::new();
-                chat.turn.session = Some(id.to_owned());
-                let started = json!({"type": "event", "seq": 1, "time": 1, "event": {"type": "turn/start",
-                    "seq": 1, "time": 1, "data": {"turn": 1}, "surfaceOp": "append"}});
-                let snapshot = json!({"type": "snapshot", "cursor": 1, "hasMore": false,
-                    "records": [started], "projections": {}});
-                chat.receive_session(snapshot, window, cx);
-                assert_eq!(chat.draft_session(), Some(id));
-            };
-            let file = |name: &str| vec![crate::platform::file_from_bytes(name, "image/png", vec![1]).unwrap()];
-            let here = |chat: &Hero| chat.turn.attachments.len() + chat.turn.unchecked_files.len();
-
-            open(chat, "a", window, cx);
+            show_started(chat, "a", window, cx);
+            chat.turn.draft = "Please check this".into();
+            super::super::quotes::insert(&mut chat.turn.quotes, 0, "Example".into());
             let draft = chat.draft_address();
-            open(chat, "b", window, cx);
-            chat.deliver_files(&draft, file("one.png"), window, cx);
-            assert_eq!(here(chat), 0, "another chat is open");
-            assert_eq!(chat.drafts["a"].1.len(), 1);
+            show_started(chat, "b", window, cx);
+            chat.deliver_files(&draft, vec![image("large.png", 6)], window, cx);
+            chat.deliver_files(&draft, vec![image("small.png", 1)], window, cx);
+            assert!(chat.turn.attachments.is_empty() && chat.turn.unchecked_files.is_empty());
+            assert_eq!(chat.drafts["a"].unchecked_files.iter().flatten().count(), 2);
 
-            open(chat, "a", window, cx);
-            chat.deliver_files(&draft, file("two.png"), window, cx);
-            assert_eq!(here(chat), 1, "its own chat is open again");
+            show_started(chat, "a", window, cx);
+            assert_eq!(chat.turn.draft, "Please check this");
+            assert_eq!(chat.turn.quotes.len(), 1);
+            assert!(chat.turn.attachments.is_empty(), "unchecked files must not start an upload");
+            assert!(chat.turn.uploads_pending(), "do not send until both files were checked");
+            let toasts = chat.toast_seq;
+            check_limits(chat, 2, window, cx);
+            assert_eq!(chat.toast_seq, toasts + 1, "the large image is refused visibly");
+            assert_eq!(chat.turn.attachments.len(), 1);
+            assert_eq!(chat.turn.attachments[0].file.name(), "small.png");
+        });
+    }
+
+    #[gpui::test]
+    fn a_restored_drop_respects_the_count_of_existing_images(cx: &mut TestAppContext) {
+        let (chat, cx) = attachment_test_chat(cx);
+        chat.update_in(cx, |chat, window, cx| {
+            show_started(chat, "a", window, cx);
+            let mut kept = Attachment::queued(image("already.png", 1));
+            kept.state = Upload::Ready("already-uploaded".into());
+            let kept_id = kept.id;
+            chat.turn.attachments.push(kept);
+            let draft = chat.draft_address();
+            show_started(chat, "b", window, cx);
+            chat.deliver_files(&draft, vec![image("extra.png", 1)], window, cx);
+            show_started(chat, "a", window, cx);
+            let toasts = chat.toast_seq;
+            check_limits(chat, 1, window, cx);
+            assert_eq!(chat.toast_seq, toasts + 1, "the extra image is refused visibly");
+            assert_eq!(chat.turn.attachments.len(), 1);
+            assert_eq!(chat.turn.attachments[0].id, kept_id);
+            assert!(!chat.turn.uploads_pending());
+        });
+    }
+
+    #[gpui::test]
+    fn a_restored_drop_refuses_a_non_image_in_a_child_chat(cx: &mut TestAppContext) {
+        let (chat, cx) = attachment_test_chat(cx);
+        chat.update_in(cx, |chat, window, cx| {
+            let child = SubagentAddress {
+                parent_session_id: "b".into(),
+                child_session_id: "a".into(),
+                mode: SubagentMode::Continuable,
+            };
+            chat.subagents.know(&child);
+            show_started(chat, "a", window, cx);
+            let draft = chat.draft_address();
+            show_started(chat, "b", window, cx);
+            let file = crate::platform::file_from_bytes("note.txt", "text/plain", vec![1]).unwrap();
+            chat.deliver_files(&draft, vec![file], window, cx);
+            show_started(chat, "a", window, cx);
+            assert!(chat.subagents.address_of("a").is_some(), "the child has its own limits");
+            let toasts = chat.toast_seq;
+            check_limits(chat, 2, window, cx);
+            assert_eq!(chat.toast_seq, toasts + 1, "non-images are refused visibly in a child");
+            assert!(chat.turn.attachments.is_empty());
+        });
+    }
+
+    #[gpui::test]
+    fn an_image_waiting_for_limits_keeps_waiting_after_a_switch(cx: &mut TestAppContext) {
+        let (chat, cx) = attachment_test_chat(cx);
+        chat.update_in(cx, |chat, window, cx| {
+            show_started(chat, "a", window, cx);
+            chat.take_files(vec![image("large.png", 6)], window, cx);
+            assert_eq!(chat.turn.unchecked_files.len(), 1);
+            let reading = chat.draft_address().reading;
+            reading.set(1);
+            show_started(chat, "b", window, cx);
+            show_started(chat, "a", window, cx);
+            assert_eq!(chat.turn.unchecked_files.len(), 1, "waiting must not become uploading");
+            assert!(Rc::ptr_eq(&chat.turn.reading, &reading), "the still-running read belongs to A");
+            let toasts = chat.toast_seq;
+            check_limits(chat, 2, window, cx);
+            assert_eq!(chat.toast_seq, toasts + 1);
+            assert!(chat.turn.attachments.is_empty());
+            assert!(chat.turn.uploads_pending());
+            reading.set(0);
+            assert!(!chat.turn.uploads_pending());
         });
     }
 }

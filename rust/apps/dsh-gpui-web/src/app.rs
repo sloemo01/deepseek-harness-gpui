@@ -294,10 +294,7 @@ pub(crate) struct Hero {
     /// Unsent messages of the conversations that are not open, by session;
     /// the empty key is the next new conversation's. Quotes travel with the
     /// draft they were inserted into.
-    drafts: std::collections::HashMap<
-        String,
-        (String, Vec<attachments::Attachment>, Vec<quotes::QuoteAnchor>),
-    >,
+    drafts: std::collections::HashMap<String, composer::StoredDraft>,
     /// Transcript selection action state.
     selection_quotes: quotes::SelectionState,
     turn: Turn,
