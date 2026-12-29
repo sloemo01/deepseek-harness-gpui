@@ -40,7 +40,7 @@ use dsh_ui_prelude::{
     locale::Catalog,
     surface::{From, surface},
 };
-use gpui::{AnyElement, App, Context, SharedString, Window, prelude::*, px};
+use gpui::{AnyElement, App, Context, EntityInputHandler, SharedString, Window, prelude::*, px};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -1051,18 +1051,14 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let mut draft = self.turn.draft.clone();
-        let bounds = replacement_bounds(&draft, span);
-        let caret = bounds.start + text.len();
-        draft.replace_range(bounds, text);
-        super::quotes::reanchor(&mut self.turn.quotes, &self.turn.draft, &draft);
-        // The editor takes the text here, with the caret after what was put in.
         let editor = self.composer.read(cx).editor();
-        editor.update(cx, |editor, cx| {
-            let mut shown = dsh_ui_prelude::composer::Draft::new(&draft);
-            shown.select_to(caret, false);
-            editor.set_draft(shown, cx);
+        let draft = editor.update(cx, |editor, cx| {
+            let bounds = replacement_bounds(editor.draft().text(), span);
+            let range = editor.draft().range_to_utf16(bounds);
+            editor.replace_text_in_range(Some(range), text, window, cx);
+            editor.draft().text().to_owned()
         });
+        super::quotes::reanchor(&mut self.turn.quotes, &self.turn.draft, &draft);
         self.turn.draft = draft;
         self.turn.draft_revision += 1;
         self.track_trigger(window, cx);
@@ -1390,6 +1386,40 @@ mod tests {
             dsh_ui_prelude::components::InputModality::init(cx);
         });
         cx.add_window_view(|window, cx| Hero::new(window, cx))
+    }
+
+    #[gpui::test]
+    fn accepting_a_mention_preserves_draft_undo(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (hero, cx) = cx.add_window_view(|window, cx| Hero::new_before_host(window, cx));
+        cx.simulate_resize(gpui::size(gpui::px(900.0), gpui::px(700.0)));
+        cx.run_until_parked();
+        hero.update_in(cx, |hero, window, cx| hero.focus_composer(window, cx));
+        let prefix = "préface ";
+        let typed = "préface @rea";
+        let completed = "préface @/workspace/readme.md ";
+        cx.simulate_input(prefix);
+        cx.simulate_input("@rea");
+        let original_quotes = hero.update_in(cx, |hero, window, cx| {
+            assert_eq!(hero.turn.draft, typed);
+            super::super::quotes::insert(&mut hero.turn.quotes, typed.len(), "quoted text".into());
+            let quotes = hero.turn.quotes.clone();
+            hero.replace_draft(prefix.len()..typed.len(), "@/workspace/readme.md ", window, cx);
+            let editor = hero.composer.read(cx).editor();
+            assert_eq!(editor.read(cx).draft().caret(), completed.len());
+            quotes
+        });
+        let draft = |cx: &mut gpui::VisualTestContext| hero.read_with(cx, |hero, _| hero.turn.draft.clone());
+        assert_eq!(draft(cx), completed);
+        cx.simulate_keystrokes("cmd-z");
+        assert_eq!(draft(cx), typed, "undo should remove only the accepted mention");
+        assert_eq!(hero.read_with(cx, |hero, _| hero.turn.quotes.clone()), original_quotes);
+        cx.simulate_keystrokes("cmd-z");
+        assert_eq!(draft(cx), "préface @re", "undo should still reach the earlier typing");
     }
 
     #[gpui::test]
