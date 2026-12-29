@@ -771,13 +771,15 @@ impl Hero {
             self.show_composer_toast(cx.t(NS, "attachment.dropBlocked").into(), window, cx);
             return;
         }
+        let draft = self.draft_address();
         cx.spawn_in(window, async move |hero, cx| {
-            let file = message_images::from_page(&address).await;
-            let _ = hero.update_in(cx, |hero, window, cx| match file {
-                Some(file) => {
-                    hero.add_files(vec![file], window, cx);
-                }
-                None => {
+            let files = match message_images::from_page(&address).await {
+                Some(file) => picture_kinds::for_model(vec![file], cx).await,
+                None => Vec::new(),
+            };
+            let _ = hero.update_in(cx, |hero, window, cx| match files.is_empty() {
+                false => hero.deliver_files(&draft, files, window, cx),
+                true => {
                     let text = cx.t(NS, "native.imageViewer.addFailed").into();
                     hero.show_composer_toast(text, window, cx);
                 }
@@ -817,21 +819,44 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let reading = self.turn.reading.clone();
-        reading.set(reading.get() + 1);
+        let draft = self.draft_address();
+        draft.reading.set(draft.reading.get() + 1);
         self.sync_composer(window, cx);
         cx.spawn_in(window, async move |hero, cx| {
             let files = picture_kinds::for_model(files, cx).await;
             let _ = hero.update_in(cx, |hero, window, cx| {
-                reading.set(reading.get() - 1);
-                // Another conversation has a draft of its own.
-                if std::rc::Rc::ptr_eq(&reading, &hero.turn.reading) {
-                    hero.take_files(files, window, cx);
-                    hero.sync_composer(window, cx);
-                }
+                draft.reading.set(draft.reading.get() - 1);
+                hero.deliver_files(&draft, files, window, cx);
+                hero.sync_composer(window, cx);
             });
         })
         .detach();
+    }
+
+    fn draft_address(&self) -> DraftAddress {
+        DraftAddress {
+            reading: self.turn.reading.clone(),
+            session: self.draft_session().unwrap_or_default().to_owned(),
+        }
+    }
+
+    /// Add files that had to be read first to the draft they were meant for.
+    /// It waits in `drafts` while another conversation is open.
+    fn deliver_files(
+        &mut self,
+        draft: &DraftAddress,
+        files: Vec<crate::platform::File>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if Rc::ptr_eq(&draft.reading, &self.turn.reading)
+            || self.draft_session().unwrap_or_default() == draft.session
+        {
+            self.take_files(files, window, cx);
+        } else {
+            let (_, waiting, _) = self.drafts.entry(draft.session.clone()).or_default();
+            waiting.extend(files.into_iter().map(Attachment::queued));
+        }
     }
 
     /// Add files that need no further reading to the draft.
@@ -1005,4 +1030,56 @@ impl Hero {
 
 fn illustration(svg: &'static [u8]) -> Arc<Image> {
     Arc::new(Image::from_bytes(ImageFormat::Svg, svg.to_vec()))
+}
+
+/// The draft a file was dropped or pasted into.
+struct DraftAddress {
+    /// The open conversation's count of files being read. It stays the same when
+    /// a new conversation gets its first message.
+    reading: Rc<std::cell::Cell<usize>>,
+    /// The conversation's id, empty for one that has not started.
+    session: String,
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use gpui::TestAppContext;
+    use serde_json::json;
+
+    #[gpui::test]
+    fn a_file_reaches_the_draft_it_was_dropped_into(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (chat, cx) = cx.add_window_view(Hero::new);
+        cx.run_until_parked();
+        chat.update_in(cx, |chat, window, cx| {
+            let open = |chat: &mut Hero, id: &str, window: &mut Window, cx: &mut Context<Hero>| {
+                chat.turn = super::super::composer::Turn::new();
+                chat.turn.session = Some(id.to_owned());
+                let started = json!({"type": "event", "seq": 1, "time": 1, "event": {"type": "turn/start",
+                    "seq": 1, "time": 1, "data": {"turn": 1}, "surfaceOp": "append"}});
+                let snapshot = json!({"type": "snapshot", "cursor": 1, "hasMore": false,
+                    "records": [started], "projections": {}});
+                chat.receive_session(snapshot, window, cx);
+                assert_eq!(chat.draft_session(), Some(id));
+            };
+            let file = |name: &str| vec![crate::platform::file_from_bytes(name, "image/png", vec![1]).unwrap()];
+            let here = |chat: &Hero| chat.turn.attachments.len() + chat.turn.unchecked_files.len();
+
+            open(chat, "a", window, cx);
+            let draft = chat.draft_address();
+            open(chat, "b", window, cx);
+            chat.deliver_files(&draft, file("one.png"), window, cx);
+            assert_eq!(here(chat), 0, "another chat is open");
+            assert_eq!(chat.drafts["a"].1.len(), 1);
+
+            open(chat, "a", window, cx);
+            chat.deliver_files(&draft, file("two.png"), window, cx);
+            assert_eq!(here(chat), 1, "its own chat is open again");
+        });
+    }
 }
