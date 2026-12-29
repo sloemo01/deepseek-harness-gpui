@@ -30,6 +30,7 @@ pub trait BrowserTerminalProcess: Send + Sync {
     fn pid(&self) -> u32;
     async fn read_output(&self) -> Result<Option<Vec<u8>>, String>;
     async fn wait_done(&self) -> Result<SubprocessOutcome, String>;
+    /// Write in order. Cancelling the future can leave a prefix in the PTY, but must drop the unwritten data.
     async fn write(&self, data: &str) -> Result<(), String>;
     async fn resize(&self, cols: usize, rows: usize) -> Result<(), String>;
     async fn inspect_activity(&self) -> Result<SubprocessTerminalActivity, String>;
@@ -359,10 +360,13 @@ impl BrowserTerminal {
                 {
                     retention.invalidate();
                 }
-                self.handle
-                    .write(&data)
-                    .await
-                    .map_err(InputFailure::Failed)?;
+                dsh_prelude::tokio::select! {
+                    biased;
+                    _ = cancellation.cancelled() => {
+                        return Err(InputFailure::Cancelled(Cancelled(cancellation.reason().unwrap_or_default())));
+                    }
+                    written = self.handle.write(&data) => written.map_err(InputFailure::Failed)?,
+                }
             }
             TerminalInput::Resize { cols, rows, .. } => {
                 if cols < 2 || cols > limits.max_cols || rows < 1 || rows > limits.max_rows {

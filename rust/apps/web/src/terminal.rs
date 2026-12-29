@@ -8,6 +8,8 @@
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsString;
 use std::io::{Read, Write};
+#[cfg(unix)]
+use std::os::fd::{AsRawFd, BorrowedFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -36,6 +38,8 @@ use dsh_subprocess_subprocess_local::units::u104a::{
 };
 use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 use serde_json::{Value, json};
+#[cfg(unix)]
+use tokio::io::{Interest, unix::AsyncFd};
 use tokio::sync::{mpsc, watch};
 
 /// Shared synchronous handoff from the backend's projection-aware working
@@ -277,11 +281,16 @@ type OutputReceiver = mpsc::Receiver<Result<Vec<u8>, String>>;
 type OutputSender = mpsc::Sender<Result<Vec<u8>, String>>;
 type SharedOutcome = Result<SubprocessOutcome, String>;
 
+#[cfg(unix)]
+const TERMINAL_WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// One local PTY process adapted to the controller's process primitive.
 struct PortablePtyProcess {
     pid: u32,
     master: Mutex<Box<dyn MasterPty + Send>>,
     writer: Mutex<Box<dyn Write + Send>>,
+    #[cfg(unix)]
+    io: Arc<AsyncFd<OwnedFd>>,
     output: tokio::sync::Mutex<OutputReceiver>,
     outcome: watch::Receiver<Option<SharedOutcome>>,
     killer: Mutex<Box<dyn portable_pty::ChildKiller + Send + Sync>>,
@@ -370,6 +379,8 @@ impl PortablePtyProcess {
                 pixel_height: 0,
             })
             .map_err(|error| error.to_string())?;
+        #[cfg(unix)]
+        let io = Arc::new(nonblocking_pty(pair.master.as_ref()).map_err(|error| error.to_string())?);
         let mut command = CommandBuilder::new(program);
         command.args(argv.iter().skip(1));
         command.cwd(&spec.cwd);
@@ -404,11 +415,16 @@ impl PortablePtyProcess {
             .take_writer()
             .map_err(|error| error.to_string())?;
         let (output_sender, output_receiver) = mpsc::channel(32);
+        #[cfg(unix)]
+        tokio::spawn(read_terminal_output(io.clone(), reader, output_sender));
+        #[cfg(not(unix))]
         std::thread::spawn(move || read_terminal_output(reader, output_sender));
         Ok(Self {
             pid,
             master: Mutex::new(pair.master),
             writer: Mutex::new(writer),
+            #[cfg(unix)]
+            io,
             output: tokio::sync::Mutex::new(output_receiver),
             outcome,
             killer: Mutex::new(killer),
@@ -517,6 +533,44 @@ impl PortablePtyProcess {
     }
 }
 
+#[cfg(unix)]
+fn nonblocking_pty(master: &dyn MasterPty) -> std::io::Result<AsyncFd<OwnedFd>> {
+    let raw = master.as_raw_fd().ok_or(std::io::ErrorKind::Unsupported)?;
+    // The master keeps the borrowed descriptor open until the duplicate is owned here.
+    let fd = unsafe { BorrowedFd::borrow_raw(raw) }.try_clone_to_owned()?;
+    // The reader and writer also duplicate the master, so the flag applies to both.
+    let flags = unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_GETFL) };
+    if flags < 0 || unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    AsyncFd::new(fd)
+}
+
+#[cfg(unix)]
+async fn read_terminal_output(io: Arc<AsyncFd<OwnedFd>>, mut reader: Box<dyn Read + Send>, output: OutputSender) {
+    let mut buffer = [0u8; 8192];
+    loop {
+        let read = tokio::select! {
+            result = io.async_io(Interest::READABLE, |_| reader.read(&mut buffer)) => result,
+            _ = output.closed() => break,
+        };
+        match read {
+            Ok(0) => break,
+            Ok(count) => {
+                if output.send(Ok(buffer[..count].to_vec())).await.is_err() {
+                    break;
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(error) => {
+                let _ = output.send(Err(error.to_string())).await;
+                break;
+            }
+        }
+    }
+}
+
+#[cfg(not(unix))]
 fn read_terminal_output(mut reader: Box<dyn Read + Send>, output: OutputSender) {
     let mut buffer = [0u8; 8192];
     loop {
@@ -587,11 +641,32 @@ impl BrowserTerminalProcess for PortablePtyProcess {
 
     async fn write(&self, data: &str) -> Result<(), String> {
         self.invalidate_shell_activity();
-        let mut writer = self.writer.lock().expect("terminal writer poisoned");
-        writer
-            .write_all(data.as_bytes())
-            .map_err(|error| error.to_string())?;
-        writer.flush().map_err(|error| error.to_string())
+        #[cfg(unix)]
+        {
+            tokio::time::timeout(TERMINAL_WRITE_TIMEOUT, async {
+                let mut bytes = data.as_bytes();
+                while !bytes.is_empty() {
+                    match self.io.async_io(Interest::WRITABLE, |_| {
+                        self.writer.lock().expect("terminal writer poisoned").write(bytes)
+                    }).await {
+                        Ok(0) => return Err(std::io::ErrorKind::WriteZero.into()),
+                        Ok(written) => bytes = &bytes[written..],
+                        Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                        Err(error) => return Err(error),
+                    }
+                }
+                self.writer.lock().expect("terminal writer poisoned").flush()
+            })
+            .await
+            .unwrap_or_else(|_| Err(std::io::ErrorKind::TimedOut.into()))
+            .map_err(|error| error.to_string())
+        }
+        #[cfg(not(unix))]
+        {
+            let mut writer = self.writer.lock().expect("terminal writer poisoned");
+            writer.write_all(data.as_bytes()).map_err(|error| error.to_string())?;
+            writer.flush().map_err(|error| error.to_string())
+        }
     }
 
     async fn resize(&self, cols: usize, rows: usize) -> Result<(), String> {
@@ -843,6 +918,66 @@ mod tests {
         assert!(Path::new(&private).exists());
         activity.dispose();
         assert!(!Path::new(&private).exists());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn full_terminal_input_queue_does_not_block_the_runtime() {
+        use std::{os::unix::net::UnixListener, sync::mpsc as thread_channel, time::Duration};
+
+        let root = tempfile::tempdir().unwrap();
+        let gate = root.path().join("gate");
+        let listener = UnixListener::bind(&gate).unwrap();
+        let process = PortablePtyProcess::spawn(TerminalSpawnSpec {
+            argv: vec![
+                "python3".into(),
+                "-I".into(),
+                "-c".into(),
+                r#"import os, socket, sys, tty
+tty.setraw(0)
+with socket.socket(socket.AF_UNIX) as gate:
+    gate.connect(sys.argv[1])
+    os.write(1, b'ready')
+    gate.recv(1)
+"#.into(),
+                gate.display().to_string(),
+            ],
+            cwd: root.path().display().to_string(),
+            rows: 24,
+            cols: 80,
+            terminal_type: "xterm-256color".into(),
+            env: BTreeMap::new(),
+            shell_activity: false,
+            grace_ms: 100,
+        }).unwrap();
+        tokio::time::timeout(Duration::from_secs(10), async {
+            let mut output = Vec::new();
+            while !output.ends_with(b"ready") {
+                output.extend(process.read_output().await.unwrap().expect("fixture reported readiness"));
+            }
+        }).await.unwrap();
+
+        let (gate, _) = listener.accept().unwrap();
+        let (release, wait) = thread_channel::channel::<()>();
+        let watchdog = std::thread::spawn(move || {
+            // Close the gate even if the runtime is stuck in a blocking write.
+            let _ = wait.recv_timeout(Duration::from_secs(10));
+            drop(gate);
+        });
+        let paste = "x".repeat(32 * 1024);
+        let yielded = tokio::select! {
+            biased;
+            _ = process.write(&paste) => false,
+            _ = tokio::task::yield_now() => true,
+        };
+        let timed_out = yielded && process.write(&paste).await == Err(std::io::ErrorKind::TimedOut.to_string());
+        let resized = process.resize(100, 30).await;
+        let _ = release.send(());
+        watchdog.join().unwrap();
+        let _ = tokio::time::timeout(Duration::from_secs(5), process.wait_done()).await.unwrap().unwrap();
+        assert!(yielded, "a full PTY must let the runtime progress before the foreground exits");
+        assert!(timed_out, "the unwritten bytes are abandoned while the foreground is still running");
+        resized.unwrap();
     }
 
     #[cfg(unix)]
