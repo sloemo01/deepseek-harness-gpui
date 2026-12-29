@@ -877,6 +877,7 @@ impl Hero {
                 self.known_projections.keep(previous, &self.turn.projections.borrow());
             }
             let left = std::mem::replace(&mut self.turn, Turn::new());
+            self.permission.enter_chat();
             self.turn.opening = id.is_some_and(|id| !self.sessions.blank(id));
             self.turn.follow = super::follow::Follow::restoring(
                 id.and_then(|id| self.reading_positions.get(id).cloned()),
@@ -922,7 +923,6 @@ impl Hero {
             }
             self.reset_dock();
             self.trigger.reset();
-            self.permission.reset();
             super::effort_slider::clear_pending();
             self.close_trajectory();
             crate::diagnostics::reset_transcript();
@@ -1153,10 +1153,9 @@ impl Hero {
         let compact = card - 16.0 <= chat::PERMISSION_LABEL_MIN_ROW;
         let compact_usage = self.turn.prefs.compact_usage;
         let hero_defaults = self.turn.session.is_none();
-        let default_permission = hero_defaults.then(|| {
-            self.shown_permission().cloned().unwrap_or_else(|| super::permission::DEFAULT.to_owned())
-        });
+        let default_permission = hero_defaults.then(|| self.shown_permission().cloned()).flatten();
         let permission = self.permission.clone();
+        let permission_display = self.permission_display.clone();
         // The original's `PermissionSelect` renders nothing while the Host's
         // permission catalog is unavailable, which is the case during an outage.
         let offline = matches!(
@@ -1219,16 +1218,19 @@ impl Hero {
                         cx,
                     )
                 }
-                InputBarSlot::Permission if offline => None,
-                InputBarSlot::Permission => super::permission::chip(
-                    &values,
-                    compact,
-                    default_permission.as_deref(),
-                    &permission,
-                    locked,
-                    hero.clone(),
-                    cx,
-                ),
+                InputBarSlot::Permission => {
+                    let projections = projections.borrow();
+                    let own = projections.permissions.as_ref().and_then(|view| view.current_value.as_deref());
+                    let default = default_permission.as_deref();
+                    let shown = (!offline).then(|| permission.display(!hero_defaults, own, default, &permission_display)).flatten();
+                    if let Some(shown) = shown {
+                        let selected = permission.menu_value(!hero_defaults, own, default);
+                        Some(super::permission::chip(shown, selected, permission_display.clone(), compact, &permission, locked, hero.clone(), cx))
+                    } else {
+                        permission_display.borrow_mut().take();
+                        None
+                    }
+                }
                 InputBarSlot::Plan => {
                     super::dock::plan_chip(&values, locked, plan_seat, plan_owner.clone(), cx)
                 }
@@ -1779,6 +1781,7 @@ impl Hero {
         self.turn.carrier = None;
         let delivered = std::mem::take(&mut self.turn.snapshot_ready);
         let Some(session) = self.turn.session.clone().filter(|_| delivered) else {
+            self.permission.initial_follow_failed();
             return self.turn_failed(error, window, cx);
         };
         log::warn!("session/follow ended, opening it again: {error}");
@@ -2486,6 +2489,7 @@ impl Hero {
         }
         self.turn.projections_pending = true;
         let generation = self.turn.follow_generation;
+        let permission_revision = self.permission.projection_request();
         let team = self.team_changes.read_mark(&session_id);
         let ultracode = self.ultracode_changes.read_mark(&session_id);
         cx.spawn_in(window, async move |this, cx| {
@@ -2515,6 +2519,7 @@ impl Hero {
                 this.turn.projections_pending = false;
                 this.turn.projections_read = true;
                 let stood_in = this.turn.stand_in.take().is_some();
+                let access_changed = this.permission.projection_answer(permission_revision, result.is_ok());
                 match result {
                     Ok((mut values, as_of_seq, mut wire)) => {
                         crate::diagnostics::note_projection_refresh(Ok(()));
@@ -2532,7 +2537,7 @@ impl Hero {
                     Err(error) => {
                         crate::diagnostics::note_projection_refresh(Err(&error));
                         log::warn!("{error}");
-                        if stood_in {
+                        if stood_in || access_changed {
                             this.sync_composer(window, cx);
                         }
                     }

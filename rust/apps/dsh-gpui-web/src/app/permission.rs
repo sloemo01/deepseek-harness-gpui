@@ -8,7 +8,7 @@
 
 use dsh_ui_prelude::morph::morph;
 use dsh_ui_prelude::menu_style::{self, MenuStyle};
-use std::{cell::Cell, rc::Rc};
+use std::{cell::{Cell, RefCell}, rc::Rc};
 
 use dsh_client_ui_primitives::units::u131a::render::{RiskConfirmationProps, risk_confirmation};
 use dsh_ui_prelude::{
@@ -74,6 +74,23 @@ struct Preset {
 /// The permission of new sessions while the settings name none.
 pub(super) const DEFAULT: &str = "workspace-write";
 
+#[derive(Clone)]
+pub(super) struct DisplayMode {
+    value: SharedString,
+    scope: u64,
+}
+
+/// The last painted chip, not a permission used for session actions.
+pub(super) type DisplayMemory = Rc<RefCell<Option<DisplayMode>>>;
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Projection {
+    #[default]
+    Waiting,
+    Read,
+    Failed,
+}
+
 #[derive(Clone, Default)]
 pub(super) struct Picker {
     options: Option<Rc<Vec<Preset>>>,
@@ -83,6 +100,11 @@ pub(super) struct Picker {
     acknowledged: bool,
     pending: Option<String>,
     pub(super) saving: Option<String>,
+    projection: Projection,
+    scope: u64,
+    /// The write succeeded, but reads sent before it can carry the old value.
+    confirmed: Option<String>,
+    write_revision: u64,
     pub(super) anchor: Rc<Cell<Bounds<Pixels>>>,
     /// The keyboard row of the open menu; `None` before the keyboard entered it.
     active: Option<usize>,
@@ -120,6 +142,73 @@ impl Picker {
         self.dismiss();
         self.saving = None;
         self.focus = None;
+    }
+
+    /// Opening a different stored chat or starting a new draft gets a fresh
+    /// label. Allocating the draft's session does not leave this scope.
+    pub(super) fn enter_chat(&mut self) {
+        self.reset();
+        self.scope = self.scope.wrapping_add(1);
+        self.projection = Projection::Waiting;
+        self.confirmed = None;
+    }
+
+    pub(super) fn projection_request(&self) -> u64 {
+        self.write_revision
+    }
+
+    pub(super) fn projection_answer(&mut self, revision: u64, success: bool) -> bool {
+        let phase = if success { Projection::Read } else { Projection::Failed };
+        let changed = std::mem::replace(&mut self.projection, phase) != phase;
+        if success && revision == self.write_revision {
+            self.confirmed = None;
+        }
+        if !success {
+            self.open = false;
+            self.active = None;
+        }
+        changed
+    }
+
+    pub(super) fn initial_follow_failed(&mut self) {
+        if self.projection == Projection::Waiting {
+            self.projection_answer(self.write_revision, false);
+        }
+    }
+
+    fn confirm_write(&mut self, value: String) {
+        self.write_revision = self.write_revision.wrapping_add(1);
+        self.confirmed = Some(value);
+    }
+
+    pub(super) fn display(
+        &self, session: bool, own: Option<&str>, default: Option<&str>, last: &DisplayMemory,
+    ) -> Option<DisplayMode> {
+        if session && self.projection == Projection::Failed {
+            return None;
+        }
+        let mode = self.saving.as_deref().or(self.pending.as_deref()).or(self.confirmed.as_deref())
+            .or(own).or_else(|| (!session).then(|| default.unwrap_or(DEFAULT)));
+        let last = last.borrow();
+        if let Some(mode) = mode {
+            let value = last.as_ref().filter(|last| last.value.as_ref() == mode)
+                .map_or_else(|| SharedString::from(mode.to_owned()), |last| last.value.clone());
+            Some(DisplayMode { value, scope: self.scope })
+        } else if self.projection == Projection::Waiting {
+            last.clone()
+        } else {
+            None
+        }
+    }
+
+    pub(super) fn menu_value<'a>(&self, session: bool, own: Option<&'a str>, default: Option<&'a str>) -> Option<&'a str> {
+        if !session {
+            Some(default.unwrap_or(DEFAULT))
+        } else if self.projection == Projection::Read && self.confirmed.is_none() {
+            own
+        } else {
+            None
+        }
     }
 }
 
@@ -351,9 +440,9 @@ fn option_row(
         .into_any_element()
 }
 
-pub(super) fn menu(
+fn menu(
     picker: &Picker,
-    current: &str,
+    current: Option<&str>,
     owner: WeakEntity<Hero>,
     cx: &App,
 ) -> Option<AnyElement> {
@@ -381,7 +470,7 @@ pub(super) fn menu(
             option_row(
                 picker,
                 &option.value,
-                option.value == current,
+                current == Some(option.value.as_str()),
                 picker.active == Some(at),
                 &owner,
                 cx,
@@ -430,22 +519,18 @@ fn trigger_hint(
 /// query: a trigger that carries a mode glyph drops its label
 /// (`PermissionSelect.module.css:68-73`).
 pub(super) fn chip(
-    values: &super::chat::ProjectionValues,
+    display: DisplayMode,
+    selected: Option<&str>,
+    last: DisplayMemory,
     compact: bool,
-    fallback: Option<&str>,
     picker: &Picker,
     locked: bool,
     owner: WeakEntity<Hero>,
     cx: &App,
-) -> Option<AnyElement> {
+) -> AnyElement {
     let p = cx.theme().palette;
-    let value = values
-        .permissions
-        .as_ref()
-        .and_then(|permissions| permissions.current_value.as_deref())
-        .or(fallback)
-        .unwrap_or(DEFAULT);
-    let value = picker.saving.as_deref().unwrap_or(value);
+    let value = display.value.as_ref();
+    let scope = display.scope;
     let glyph = presentation(value).0;
     let disabled = locked || picker.busy();
     let toggle = owner.clone();
@@ -453,6 +538,8 @@ pub(super) fn chip(
     let open = picker.open && !disabled;
     let label = label(picker, value, cx);
     let icon_only = compact && glyph.is_some();
+    #[cfg(test)]
+    display_tests::observe(value, &label, glyph, icon_only, scope, selected);
     let tip = trigger_hint(
         icon_only,
         &label,
@@ -510,6 +597,7 @@ pub(super) fn chip(
         .when(!icon_only, |chip| {
             chip.child(
                 div()
+                    .id(gpui::ElementId::Integer(scope))
                     .min_w_0()
                     .truncate()
                     .child(morph("composer-permission-name", label)),
@@ -523,7 +611,10 @@ pub(super) fn chip(
             p.alias_label_caption,
         ))
         .child(
-            gpui::canvas(|_, _, _| (), move |bounds, (), _, _| anchor.set(bounds))
+            gpui::canvas(|_, _, _| (), move |bounds, (), _, _| {
+                anchor.set(bounds);
+                *last.borrow_mut() = Some(display.clone());
+            })
                 .absolute()
                 .inset_0(),
         );
@@ -545,12 +636,15 @@ pub(super) fn chip(
     });
     chip = chip.when_some(
         (!disabled)
-            .then(|| menu(picker, value, owner, cx))
+            .then(|| menu(picker, selected, owner, cx))
             .flatten(),
         |chip, menu| chip.child(menu),
     );
-    Some(chip.into_any_element())
+    chip.into_any_element()
 }
+
+#[cfg(test)]
+mod display_tests;
 
 impl Hero {
     /// Arrow, Enter and Escape handling for the open access menu. Escape is
@@ -688,6 +782,9 @@ impl Hero {
     pub(super) fn queue_permission(&mut self, value: String, window: &mut Window, cx: &mut Context<Self>) {
         self.permission.pending = Some(value);
         self.ensure_composer_session(window, cx);
+        if !self.turn.snapshot_ready {
+            self.sync_composer(window, cx);
+        }
         self.dispatch_permission(window, cx);
     }
 
@@ -715,7 +812,7 @@ impl Hero {
                     return;
                 }
                 hero.permission.saving = None;
-                if let Err(error) = result.and_then(|value| {
+                match result.and_then(|value| {
                     if value.get("matched").and_then(Value::as_bool) == Some(false)
                         || value.pointer("/result/kind").and_then(Value::as_str) == Some("error")
                     {
@@ -724,7 +821,8 @@ impl Hero {
                         Ok(())
                     }
                 }) {
-                    log::warn!("{error}");
+                    Ok(()) => hero.permission.confirm_write(value),
+                    Err(error) => log::warn!("{error}"),
                 }
                 hero.refresh_projections(window, cx);
                 hero.send_queued_prompt(window, cx);
