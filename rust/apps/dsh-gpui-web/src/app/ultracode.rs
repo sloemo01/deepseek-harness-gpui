@@ -62,33 +62,6 @@ pub(super) fn offered<'a>(mut efforts: impl Iterator<Item = &'a str>) -> bool {
     efforts.any(|effort| effort == "xhigh")
 }
 
-/// A change on its way to the Host.
-#[derive(Clone, Default)]
-pub(super) struct Change {
-    saving: bool,
-    /// The value last sent for a chat, shown until the saved one was read.
-    sent: Option<(String, bool)>,
-}
-
-impl Change {
-    pub(super) fn saving(&self) -> bool {
-        self.saving
-    }
-
-    fn shown(&self, session: &str, saved: Option<bool>) -> bool {
-        let sent = self.sent.as_ref().filter(|(of, _)| of == session);
-        sent.map_or(saved.unwrap_or_default(), |(_, enabled)| *enabled)
-    }
-
-    /// `saved` was read, and nothing changed since the read began if `current`.
-    fn settle(&mut self, saved: Option<bool>, current: bool) {
-        let sent = self.sent.as_ref().map(|(_, enabled)| *enabled);
-        if sent == Some(saved.unwrap_or_default()) || current && !self.saving {
-            self.sent = None;
-        }
-    }
-}
-
 pub(super) fn mark() -> Svg {
     svg().flex_none().path("picker/ultracode.svg")
 }
@@ -136,15 +109,12 @@ impl Hero {
         };
         let saved = self.turn.projections.borrow().claude_ultracode;
         let main = self.subagents.root_of(session).is_none();
-        main.then(|| self.model_menu.ultracode_change.shown(session, saved))
+        main.then(|| self.ultracode_changes.target(session).or(saved).unwrap_or_default())
     }
 
     pub(super) fn ultracode_saving(&self) -> bool {
-        self.model_menu.ultracode_change.saving()
-    }
-
-    pub(super) fn settle_ultracode(&mut self, saved: Option<bool>, current: bool) {
-        self.model_menu.ultracode_change.settle(saved, current);
+        self.turn.session.as_deref()
+            .is_some_and(|id| self.ultracode_changes.in_flight(id).is_some())
     }
 
     fn choose_ultracode(&mut self, enabled: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -168,33 +138,41 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.model_menu.ultracode_change = Change {
-            saving: true,
-            sent: Some((session.clone(), enabled)),
-        };
+        let Some(version) = self.ultracode_changes.start(&session, enabled) else { return };
         cx.spawn_in(window, async move |this, cx| {
             let request = json!({ "sessionId": &session, "enabled": enabled });
             let result = transport::call("claude/setUltracode", request).await;
             let _ = this.update_in(cx, |hero, window, cx| {
-                hero.model_menu.ultracode_change.saving = false;
-                if let Err(error) = result {
-                    log::warn!("claude/setUltracode: {error}");
-                    hero.model_menu.ultracode_change.sent = None;
-                    hero.show_composer_toast(local_copy(NOT_SAVED, cx), window, cx);
-                }
-                if hero.turn.session.as_ref() == Some(&session) {
-                    hero.refresh_projections(window, cx);
-                }
-                if hero.turn.snapshot_ready {
-                    hero.send_queued_prompt(window, cx);
-                }
-                hero.sync_composer(window, cx);
-                cx.notify();
+                hero.finish_ultracode_save(&session, version, result, window, cx);
             });
         })
         .detach();
         self.sync_composer(window, cx);
         cx.notify();
+    }
+
+    pub(super) fn finish_ultracode_save(
+        &mut self,
+        session: &str,
+        version: u64,
+        result: Result<(), String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let saved = result.is_ok();
+        if self.ultracode_changes.finish(session, version, saved).is_none() {
+            return;
+        }
+        let open = self.turn.session.as_deref() == Some(session);
+        if let Err(error) = result {
+            log::warn!("claude/setUltracode: {error}");
+            if open {
+                self.show_composer_toast(local_copy(NOT_SAVED, cx), window, cx);
+            }
+        }
+        if open {
+            self.resume_after_setting_save(saved, window, cx);
+        }
     }
 }
 
@@ -207,34 +185,5 @@ mod tests {
         assert!(offered(["low", "high", "xhigh", "max"].into_iter()));
         assert!(!offered(["low", "medium", "high", "max"].into_iter()));
         assert!(!offered([].into_iter()));
-    }
-
-    #[test]
-    fn a_change_shows_until_the_saved_value_was_read() {
-        let mut change = Change {
-            saving: true,
-            sent: Some(("s1".to_owned(), true)),
-        };
-        assert!(change.shown("s1", None));
-        assert!(!change.shown("s2", None));
-        // A read that began before the change was saved.
-        change.settle(None, true);
-        assert!(change.shown("s1", None));
-        change.saving = false;
-        change.settle(None, false);
-        assert!(change.shown("s1", None));
-        change.settle(Some(true), false);
-        assert!(change.sent.is_none());
-        assert!(change.shown("s1", Some(true)));
-    }
-
-    #[test]
-    fn a_change_that_another_window_took_back_does_not_stay() {
-        let mut change = Change {
-            saving: false,
-            sent: Some(("s1".to_owned(), true)),
-        };
-        change.settle(Some(false), true);
-        assert!(!change.shown("s1", Some(false)));
     }
 }

@@ -6,7 +6,7 @@
 //! The list keeps one keyboard row. [`View::picks`] lists its rows in display
 //! order, and both the keys and the painted rows take their model from it.
 
-use std::rc::Rc;
+use std::{collections::HashMap, rc::Rc};
 
 use dsh_client_ui_core::workspace::text_search::{SearchKeys, TextSearchIndex};
 use dsh_client_ui_primitives::units::{
@@ -307,6 +307,69 @@ struct Disable {
     error: Option<String>,
 }
 
+/// Optimistic toggle values retained until a read started after their save.
+#[derive(Default)]
+pub(super) struct ToggleChanges {
+    next: u64,
+    sessions: HashMap<String, ToggleChange>,
+}
+
+struct ToggleChange {
+    version: u64,
+    enabled: bool,
+    saving: bool,
+}
+
+impl ToggleChanges {
+    pub(super) fn start(&mut self, session: &str, enabled: bool) -> Option<u64> {
+        if self.in_flight(session).is_some() {
+            return None;
+        }
+        self.next += 1;
+        let version = self.next;
+        self.sessions.insert(
+            session.to_owned(),
+            ToggleChange { version, enabled, saving: true },
+        );
+        Some(version)
+    }
+
+    pub(super) fn in_flight(&self, session: &str) -> Option<u64> {
+        let change = self.sessions.get(session)?;
+        change.saving.then_some(change.version)
+    }
+
+    pub(super) fn target(&self, session: &str) -> Option<bool> {
+        Some(self.sessions.get(session)?.enabled)
+    }
+
+    /// Finish only the operation this reply belongs to, returning its target.
+    pub(super) fn finish(&mut self, session: &str, version: u64, saved: bool) -> Option<bool> {
+        let change = self.sessions.get_mut(session)?;
+        if !change.saving || change.version != version {
+            return None;
+        }
+        let enabled = change.enabled;
+        if saved {
+            change.saving = false;
+        } else {
+            self.sessions.remove(session);
+        }
+        Some(enabled)
+    }
+
+    pub(super) fn read_mark(&self, session: &str) -> Option<u64> {
+        let change = self.sessions.get(session)?;
+        (!change.saving).then_some(change.version)
+    }
+
+    pub(super) fn settle(&mut self, session: &str, read_mark: Option<u64>) {
+        if read_mark.is_some() && self.read_mark(session) == read_mark {
+            self.sessions.remove(session);
+        }
+    }
+}
+
 /// State of the menu. Clones share the scroll position and the search field.
 #[derive(Clone, Default)]
 pub(super) struct ModelMenu {
@@ -331,13 +394,9 @@ pub(super) struct ModelMenu {
     /// disabled (`TeamModeToggle.tsx:41,58`).
     team_selectable: bool,
     team_saving: bool,
-    /// The value last sent for a Session, shown until its `agentTeam`
-    /// projection arrives so a draft's button does not vanish once its
-    /// Session is created.
-    team_target: Option<(String, bool)>,
     /// Ultracode of the shown Session; `None` hides its button.
     ultracode: Option<bool>,
-    pub(super) ultracode_change: super::ultracode::Change,
+    ultracode_saving: bool,
     disable: Option<Disable>,
     /// How high the page gets, while the keyboard of a phone still closes over the
     /// picker, or zero.
@@ -602,13 +661,6 @@ fn team_row_visible(draft: bool, root_session: bool, has_projection: bool) -> bo
 /// may still carry an earlier draft's value, so it gets the shown one too.
 pub(super) fn team_on_create(pending: Option<bool>, reused: bool, default: bool) -> Option<bool> {
     pending.or(reused.then_some(default))
-}
-
-/// The value just sent for `session`, standing in until its projection loads.
-fn team_target(target: Option<&(String, bool)>, session: &str) -> Option<bool> {
-    target
-        .filter(|(target, _)| target == session)
-        .map(|(_, enabled)| *enabled)
 }
 
 /// Turning the switch off after the Session used a model asks first
@@ -1526,7 +1578,7 @@ fn controls(view: &View, state: &ModelMenu, hero: &WeakEntity<Hero>, cx: &App) -
         tools.push(team_button(view, state, hero, cx));
     }
     if let Some(enabled) = view.ultracode {
-        let idle = !state.ultracode_change.saving() && view.team_selectable;
+        let idle = !state.ultracode_saving && view.team_selectable;
         tools.push(super::ultracode::button(enabled, idle, hero, cx));
     }
     if levels.is_empty() && tools.is_empty() {
@@ -1639,7 +1691,9 @@ impl Hero {
             quota: self.quota.clone(),
             codex: self.turn.codex_picker.clone(),
             team: self.team_mode(),
+            team_saving: self.team_saving(),
             ultracode: self.ultracode_mode(),
+            ultracode_saving: self.ultracode_saving(),
             // A draft has no projections yet; `choose_team` creates its
             // Session and applies the choice once it exists.
             team_selectable: self.turn.session.is_none()
@@ -1663,7 +1717,7 @@ impl Hero {
             // A change shows at once and stands until the saved state has been
             // read again, so the older one never shows in between.
             Some(session) => {
-                team_target(self.model_menu.team_target.as_ref(), session).or_else(|| {
+                self.team_changes.target(session).or_else(|| {
                     self.turn.projections.borrow().agent_team.as_ref().map(|team| team.enabled)
                 })
             }
@@ -1940,7 +1994,7 @@ impl Hero {
 
     /// Change Agent teamwork; leaving it once a turn has run asks first.
     fn choose_team(&mut self, enabled: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if self.model_menu.team_saving {
+        if self.team_saving() {
             return;
         }
         let used = self
@@ -1970,18 +2024,14 @@ impl Hero {
         }
     }
 
-    /// The saved teamwork state was read, `current` when nothing changed since
-    /// the read began: from here on it is shown instead of the value sent.
-    pub(super) fn settle_team_target(&mut self, saved: Option<bool>, current: bool) {
-        let sent = self.model_menu.team_target.as_ref().map(|(_, enabled)| *enabled);
-        if saved.is_some() && (saved == sent || current && !self.model_menu.team_saving) {
-            self.model_menu.team_target = None;
-        }
+    pub(super) fn leave_team_confirmation(&mut self) {
+        self.model_menu.disable = None;
     }
 
-    /// Whether an `agentTeams/setEnabled` call is in flight.
+    /// Whether the open chat's teamwork save is in flight.
     pub(super) fn team_saving(&self) -> bool {
-        self.model_menu.team_saving
+        self.turn.session.as_deref()
+            .is_some_and(|id| self.team_changes.in_flight(id).is_some())
     }
 
     /// Save a Session's teamwork value. One the person has `chosen` becomes the
@@ -1994,8 +2044,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.model_menu.team_saving = true;
-        self.model_menu.team_target = Some((session.clone(), enabled));
+        let Some(version) = self.team_changes.start(&session, enabled) else { return };
         cx.spawn_in(window, async move |this, cx| {
             let result = transport::call(
                 "agentTeams/setEnabled",
@@ -2003,42 +2052,47 @@ impl Hero {
             )
             .await;
             let _ = this.update_in(cx, |hero, window, cx| {
-                hero.model_menu.team_saving = false;
-                if result.is_err() {
-                    hero.model_menu.team_target = None;
-                } else if chosen {
-                    hero.save_team_default(enabled, window, cx);
-                }
-                let dialog = hero
-                    .model_menu
-                    .disable
-                    .as_mut()
-                    .filter(|dialog| dialog.session == session);
-                match (result, dialog) {
-                    (Ok(()), Some(_)) => hero.model_menu.disable = None,
-                    (Ok(()), None) => {}
-                    (Err(error), Some(dialog)) => {
-                        dialog.saving = false;
-                        dialog.error = Some(error);
-                    }
-                    (Err(error), None) => {
-                        let text = cx.t_with(TEAM, "mode.failed", &[("message", &error)]);
-                        hero.show_composer_toast(text, window, cx);
-                    }
-                }
-                if hero.turn.session.as_ref() == Some(&session) {
-                    hero.refresh_projections(window, cx);
-                }
-                if hero.turn.snapshot_ready {
-                    hero.send_queued_prompt(window, cx);
-                }
-                hero.sync_composer(window, cx);
-                cx.notify();
+                hero.finish_team_save(&session, version, chosen, result, window, cx);
             });
         })
         .detach();
         self.sync_composer(window, cx);
         cx.notify();
+    }
+
+    pub(super) fn finish_team_save(
+        &mut self,
+        session: &str,
+        version: u64,
+        chosen: bool,
+        result: Result<(), String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let saved = result.is_ok();
+        let Some(enabled) = self.team_changes.finish(session, version, saved) else { return };
+        if let Err(error) = &result {
+            log::warn!("agentTeams/setEnabled: {error}");
+        } else if chosen {
+            self.save_team_default(enabled, window, cx);
+        }
+        if self.turn.session.as_deref() != Some(session) {
+            return;
+        }
+        let dialog = self.model_menu.disable.as_mut().filter(|dialog| dialog.session == session);
+        match (result, dialog) {
+            (Ok(()), Some(_)) => self.model_menu.disable = None,
+            (Ok(()), None) => {}
+            (Err(error), Some(dialog)) => {
+                dialog.saving = false;
+                dialog.error = Some(error);
+            }
+            (Err(error), None) => {
+                let text = cx.t_with(TEAM, "mode.failed", &[("message", &error)]);
+                self.show_composer_toast(text, window, cx);
+            }
+        }
+        self.resume_after_setting_save(saved, window, cx);
     }
 
     pub(super) fn team_confirmation(&self, cx: &Context<Self>) -> Option<AnyElement> {
@@ -2063,7 +2117,9 @@ impl Hero {
         };
         let confirm = move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
             let _ = owner.update(cx, |hero, cx| {
-                let Some(dialog) = hero.model_menu.disable.as_mut() else {
+                let Some(dialog) = hero.model_menu.disable.as_mut().filter(|dialog| {
+                    !dialog.saving && hero.turn.session.as_deref() == Some(dialog.session.as_str())
+                }) else {
                     return;
                 };
                 dialog.saving = true;
@@ -2220,11 +2276,29 @@ mod tests {
     }
 
     #[test]
-    fn a_sent_teamwork_value_stands_in_only_for_its_own_session() {
-        let target = ("s1".to_owned(), true);
-        assert_eq!(team_target(Some(&target), "s1"), Some(true));
-        assert_eq!(team_target(Some(&target), "s2"), None);
-        assert_eq!(team_target(None, "s1"), None);
+    fn a_sent_toggle_value_stands_in_until_its_own_acknowledged_read() {
+        let mut changes = ToggleChanges::default();
+        let a = changes.start("a", true).unwrap();
+        let before_ack = changes.read_mark("a");
+        assert_eq!(changes.start("a", false), None, "do not overlap writes to the same toggle");
+        assert_eq!(changes.target("b"), None);
+        let b = changes.start("b", false).unwrap();
+        assert_eq!(changes.finish("a", a, true), Some(true));
+        assert_eq!(changes.finish("b", b, true), Some(false));
+        changes.settle("a", before_ack);
+        assert_eq!(changes.target("a"), Some(true));
+        changes.settle("b", changes.read_mark("b"));
+        assert_eq!(changes.target("b"), None);
+        assert_eq!(changes.target("a"), Some(true));
+
+        let before_second_save = changes.read_mark("a");
+        let newer = changes.start("a", false).unwrap();
+        assert_eq!(changes.finish("a", a, false), None);
+        assert_eq!(changes.finish("a", newer, true), Some(false));
+        changes.settle("a", before_second_save);
+        assert_eq!(changes.target("a"), Some(false));
+        changes.settle("a", changes.read_mark("a"));
+        assert!(changes.sessions.is_empty());
     }
 
     #[test]

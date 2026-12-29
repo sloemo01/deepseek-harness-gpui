@@ -786,6 +786,7 @@ impl Hero {
                 super::read_aloud::leave(previous, cx);
             }
             self.store_draft();
+            self.leave_team_confirmation();
             self.subagents.enter(id);
             if let Some(previous) = &previous_session
                 && self.turn.limits_settled()
@@ -1965,6 +1966,29 @@ impl Hero {
         }
     }
 
+    /// Called only for the open chat. A failed save must not send its waiting prompt.
+    pub(super) fn resume_after_setting_save(
+        &mut self,
+        saved: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.refresh_projections(window, cx);
+        if saved {
+            if self.turn.snapshot_ready {
+                self.send_queued_prompt(window, cx);
+            }
+        } else if self.turn.queued.take().is_some() {
+            // The submitted text, quotes and files remain in the composer until acceptance.
+            self.turn.submitted = None;
+            self.turn.steer = false;
+            self.withdraw_echo();
+            self.persist_draft(self.draft_session(), &self.turn.draft);
+        }
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
     fn send_prompt(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(session_id) = self.turn.session.clone() else {
             return;
@@ -2284,6 +2308,8 @@ impl Hero {
         }
         self.turn.projections_pending = true;
         let generation = self.turn.follow_generation;
+        let team = self.team_changes.read_mark(&session_id);
+        let ultracode = self.ultracode_changes.read_mark(&session_id);
         cx.spawn_in(window, async move |this, cx| {
             #[derive(Deserialize)]
             struct Projections {
@@ -2315,9 +2341,8 @@ impl Hero {
                         if values.model().is_some_and(|model| model.provider == super::claude_context::PROVIDER) {
                             values.claude_context = this.turn.projections.borrow().claude_context.clone();
                         }
-                        let team = values.agent_team.as_ref().map(|team| team.enabled);
-                        this.settle_team_target(team, !this.turn.projections_dirty);
-                        this.settle_ultracode(values.claude_ultracode, !this.turn.projections_dirty);
+                        this.team_changes.settle(&session_id, team);
+                        this.ultracode_changes.settle(&session_id, ultracode);
                         *this.turn.projections.borrow_mut() = values;
                         this.sync_action_cards(cx);
                         this.sync_timeline(window, cx);
@@ -3137,6 +3162,124 @@ mod start_tests {
         assert!(short < three && three < five, "{short:?} {three:?} {five:?}");
         assert_eq!(card("Run the tests"), short);
         dsh_ui_prelude::touch::set(false);
+    }
+}
+
+#[cfg(test)]
+mod model_save_regression {
+    use super::*;
+
+    #[derive(Clone, Copy)]
+    enum Setting {
+        Teamwork,
+        Ultracode,
+    }
+
+    impl Setting {
+        fn start(
+            self, chat: &mut Hero, session: &str, enabled: bool, window: &mut Window, cx: &mut Context<Hero>,
+        ) -> u64 {
+            match self {
+                Self::Teamwork => chat.save_team(session.to_owned(), enabled, false, window, cx),
+                Self::Ultracode => chat.save_ultracode(session.to_owned(), enabled, window, cx),
+            }
+            self.changes(chat).in_flight(session).expect("a save was started")
+        }
+
+        fn finish(
+            self, chat: &mut Hero, session: &str, version: u64, result: Result<(), String>,
+            window: &mut Window, cx: &mut Context<Hero>,
+        ) {
+            match self {
+                Self::Teamwork => chat.finish_team_save(session, version, false, result, window, cx),
+                Self::Ultracode => chat.finish_ultracode_save(session, version, result, window, cx),
+            }
+        }
+
+        fn changes(self, chat: &Hero) -> &super::super::model_menu::ToggleChanges {
+            match self {
+                Self::Teamwork => &chat.team_changes,
+                Self::Ultracode => &chat.ultracode_changes,
+            }
+        }
+    }
+
+    fn chat_fixture(cx: &mut gpui::TestAppContext) -> (gpui::Entity<Hero>, &mut gpui::VisualTestContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        cx.add_window_view(|window, cx| Hero::new(window, cx))
+    }
+
+    fn exercise_two_chats(setting: Setting, cx: &mut gpui::TestAppContext) {
+        let (chat, cx) = chat_fixture(cx);
+        chat.update_in(cx, |chat, window, cx| {
+            chat.turn.session = Some("a".into());
+            chat.turn.snapshot_ready = true;
+            let a = setting.start(chat, "a", true, window, cx);
+            chat.open_session(Some("b"), window, cx);
+            assert_eq!(chat.turn.session.as_deref(), Some("b"));
+            chat.turn.snapshot_ready = true;
+            chat.turn.queued = Some("B's first message".into());
+            chat.send_queued_prompt(window, cx);
+            assert!(chat.turn.queued.is_none(), "A's save must not hold back B's message");
+            assert!(matches!(chat.turn.submission_phase, InputPhase::Sending));
+            chat.submission_failed("fixture: finish the first transport attempt");
+
+            assert_eq!(setting.changes(chat).target("b"), None);
+            let b = setting.start(chat, "b", false, window, cx);
+            chat.turn.queued = Some("B's own queued message".into());
+            chat.send_queued_prompt(window, cx);
+            assert!(chat.turn.queued.is_some(), "B waits for its own save");
+            setting.finish(chat, "a", a, Ok(()), window, cx);
+            assert_eq!(chat.turn.queued.as_deref(), Some("B's own queued message"));
+            assert_eq!(setting.changes(chat).target("b"), Some(false));
+            chat.open_session(Some("a"), window, cx);
+            assert_eq!(chat.turn.session.as_deref(), Some("b"), "the waiting send cannot be left behind");
+            setting.finish(chat, "b", b, Ok(()), window, cx);
+            assert!(chat.turn.queued.is_none(), "B sends once its save is acknowledged");
+            let request = chat.turn.opening_request.clone().expect("B started a request");
+            chat.send_queued_prompt(window, cx);
+            assert_eq!(chat.turn.opening_request.as_ref(), Some(&request));
+            chat.submission_failed("fixture: finish B's transport attempt");
+            chat.open_session(Some("a"), window, cx);
+            assert_eq!(chat.turn.session.as_deref(), Some("a"));
+            assert_eq!(setting.changes(chat).target("a"), Some(true), "A keeps its new value until read");
+        });
+    }
+
+    #[gpui::test]
+    fn a_teamwork_save_is_local_to_its_chat(cx: &mut gpui::TestAppContext) {
+        exercise_two_chats(Setting::Teamwork, cx);
+    }
+
+    #[gpui::test]
+    fn an_ultracode_save_is_local_to_its_chat(cx: &mut gpui::TestAppContext) {
+        exercise_two_chats(Setting::Ultracode, cx);
+    }
+
+    #[gpui::test]
+    fn a_failed_setting_save_leaves_the_message_in_its_own_draft(cx: &mut gpui::TestAppContext) {
+        let (chat, cx) = chat_fixture(cx);
+        chat.update_in(cx, |chat, window, cx| {
+            for (session, setting) in [("a", Setting::Teamwork), ("c", Setting::Ultracode)] {
+                chat.turn = Turn::new();
+                chat.turn.session = Some(session.into());
+                chat.turn.snapshot_ready = true;
+                chat.turn.draft = "wait for this setting".into();
+                let version = setting.start(chat, session, true, window, cx);
+                chat.submit_text("wait for this setting", false, window, cx);
+                chat.open_session(Some("b"), window, cx);
+                assert_eq!(chat.turn.session.as_deref(), Some(session), "an unaccepted message stays put");
+                setting.finish(chat, session, version, Err("fixture refused the save".into()), window, cx);
+                assert!(matches!(chat.turn.submission_phase, InputPhase::Plain), "do not send under the old value");
+                assert!(chat.turn.queued.is_none() && chat.turn.unaccepted.is_none());
+                assert_eq!(chat.turn.draft, "wait for this setting");
+                assert_eq!(setting.changes(chat).target(session), None, "roll back the toggle");
+            }
+        });
     }
 }
 
