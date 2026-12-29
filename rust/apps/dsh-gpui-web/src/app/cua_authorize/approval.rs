@@ -381,7 +381,9 @@ impl Hero {
         label: &str,
         cx: &mut Context<Self>,
     ) {
-        self.settle_question(event_id, Ok(answer(item_id, label)), cx);
+        if self.approvals.was_read(&event_id) {
+            self.settle_question(event_id, Ok(answer(item_id, label)), cx);
+        }
     }
 }
 

@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 
 use dsh_client_ui_core::interaction::{
-    MAX_PENDING_INTERACTIONS, PlanReview, QuestionDraftAnswer, QuestionItem, RemoteEventInvocation,
+    PlanReview, QuestionDraftAnswer, QuestionItem, RemoteEventInvocation,
     choose_option, edit_custom, initial_question_drafts, markdown_plain_text, parse_question_items,
     parse_recommended_label, plan_review_of, question_answer_value, remote_event_rejection_args,
     remote_event_result_args, skip_draft,
@@ -286,9 +286,6 @@ impl Hero {
             row.event_id == event_id && row.agent_id == invocation.agent_id && row.review_opened
         });
         self.questions.cancel(&event_id);
-        if self.questions.pending.len() >= MAX_PENDING_INTERACTIONS {
-            self.questions.pending.remove(0);
-        }
         let visible = self.pages.active.is_none()
             && self.turn.session.as_deref() == Some(invocation.agent_id.as_str());
         let timeout = Observation::watch(&row_id, &invocation.agent_id, &invocation.request, visible, window, cx);
@@ -613,6 +610,9 @@ impl Hero {
     pub(super) fn takeover(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         crate::diagnostics::clear_plan_review_bounds();
         crate::diagnostics::set_card_count("pendingQuestions", self.questions.count());
+        let session = self.turn.session.as_deref();
+        let question = || Some(self.questions.latest(session?)?.row_id.as_str());
+        self.approvals.note_shown(self.shown_approval_id().or_else(question));
         if let Some(card) = self.approval_card(window, cx) {
             return Some(card.into_any_element());
         }

@@ -3,8 +3,8 @@
 //! `$events/result`.
 
 use dsh_client_ui_core::interaction::{
-    ApprovalDecision, AskingSubagent, MAX_PENDING_INTERACTIONS, RemoteEventDownlink, localized_text,
-    parse_approval_request, parse_remote_event_downlink, remote_event_result_args,
+    ApprovalDecision, AskingSubagent, RemoteEventDownlink, localized_text, parse_approval_request,
+    parse_remote_event_downlink, remote_event_result_args,
 };
 use dsh_client_ui_primitives::units::u131b::controls::{
     StateDotAppearance, StateDotState, state_dot,
@@ -13,14 +13,21 @@ use dsh_client_ui_subagent::units::u156a::{SubagentAddress, SubagentMode};
 use dsh_ui_prelude::metrics::{composer as cm, radius};
 use dsh_ui_prelude::{ActiveTheme, Localize};
 use gpui::{
-    BoxShadow, Context, FocusHandle, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
-    point, prelude::*, px,
+    BoxShadow, Context, FocusHandle, FontWeight, Instant, IntoElement, ParentElement, SharedString, Styled,
+    Window, div, point, prelude::*, px,
 };
 use serde_json::{Value, json};
+use std::cell::RefCell;
+use std::time::Duration;
 
 use super::Hero;
 use super::cards::{ButtonVariant, button};
 use crate::transport;
+
+/// How long a card is on screen before it takes an answer. The next card
+/// appears in the same place right after an answer, so the second press of a
+/// double press would answer a request nobody has read.
+const READ_FIRST: Duration = Duration::from_millis(500);
 
 pub(super) struct PendingApproval {
     event_id: String,
@@ -50,9 +57,27 @@ pub(super) struct Approvals {
     /// The card's focus; Enter and Escape answer only while it holds focus,
     /// as the oracle's keydown checks `currentTarget.contains(activeElement)`.
     focus: Option<FocusHandle>,
+    /// The request whose card is on screen, and since when.
+    shown: RefCell<Option<(String, Instant)>>,
 }
 
 impl Approvals {
+    /// Notes which request the composer's card asks about, at each draw.
+    pub(super) fn note_shown(&self, id: Option<&str>) {
+        let mut shown = self.shown.borrow_mut();
+        if shown.as_ref().map(|(id, _)| id.as_str()) != id {
+            *shown = id.map(|id| (id.to_owned(), Instant::now()));
+        }
+    }
+
+    /// Whether the card of `id` is on screen, long enough to have been read.
+    pub(super) fn was_read(&self, id: &str) -> bool {
+        self.shown
+            .borrow()
+            .as_ref()
+            .is_some_and(|(shown, since)| shown == id && since.elapsed() >= READ_FIRST)
+    }
+
     /// Whether any approval question waits for an answer.
     #[cfg(target_os = "macos")]
     pub(super) fn waiting(&self) -> bool {
@@ -106,9 +131,6 @@ impl Hero {
                 self.approvals
                     .pending
                     .retain(|row| row.event_id != invocation.event_id);
-                if self.approvals.pending.len() >= MAX_PENDING_INTERACTIONS {
-                    self.approvals.pending.remove(0);
-                }
                 self.approvals.focus.get_or_insert_with(|| cx.focus_handle());
                 self.approvals.pending.push(PendingApproval {
                     event_id: invocation.event_id,
@@ -148,23 +170,22 @@ impl Hero {
         self.approvals.pending.iter().any(|row| row.shows_in(session))
     }
 
+    /// The approval whose card the open chat shows, the oldest one. It stays
+    /// until the Host has its answer.
+    fn shown_approval(&self) -> Option<&PendingApproval> {
+        let session = self.turn.session.as_deref()?;
+        self.approvals.pending.iter().find(|row| row.shows_in(session))
+    }
+
+    pub(super) fn shown_approval_id(&self) -> Option<&str> {
+        self.shown_approval().map(|row| row.event_id.as_str())
+    }
+
     /// Answer the shown approval from the approval-card keys: Enter allows
-    /// once, Escape rejects. Returns whether one was answered.
-    pub(super) fn answer_first_approval(
-        &mut self,
-        allow: bool,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let session = self.turn.session.as_deref();
-        let Some(event_id) = self
-            .approvals
-            .pending
-            .iter()
-            .find(|row| session.is_some_and(|session| row.shows_in(session)) && !row.answered)
-            .map(|row| row.event_id.clone())
-        else {
-            return false;
+    /// once, Escape rejects. A card that waits for the Host takes no key.
+    fn answer_shown_approval(&mut self, allow: bool, window: &Window, cx: &mut Context<Self>) {
+        let Some(event_id) = self.shown_approval_id().map(str::to_owned) else {
+            return;
         };
         let decision = if allow {
             ApprovalDecision::AllowedOnce
@@ -172,7 +193,6 @@ impl Hero {
             ApprovalDecision::Rejected
         };
         self.answer_approval(event_id, decision, window, cx);
-        true
     }
 
     /// The `$events` client identity once the stream is ready.
@@ -187,6 +207,9 @@ impl Hero {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
+        if !self.approvals.was_read(&event_id) {
+            return;
+        }
         let Some(client_id) = self.approvals.client_id.clone() else {
             return;
         };
@@ -241,11 +264,7 @@ impl Hero {
                 .count(),
         );
         let session = self.turn.session.as_deref()?;
-        let row = self
-            .approvals
-            .pending
-            .iter()
-            .find(|row| row.shows_in(session))?;
+        let row = self.shown_approval()?;
         let subagent = row.started_by(session);
         let p = cx.theme().palette;
         let code = cx.theme().typography.code_family.clone();
@@ -378,7 +397,7 @@ impl Hero {
                                         }
                                         cx.stop_propagation();
                                         hero.stop_press = None;
-                                        hero.answer_first_approval(allow, window, cx);
+                                        hero.answer_shown_approval(allow, window, cx);
                                     },
                                 ))
                         })
@@ -523,13 +542,71 @@ mod tests {
     use super::*;
     use gpui::TestAppContext;
 
-    #[gpui::test]
-    fn a_subagents_question_shows_in_the_chat_that_started_it(cx: &mut TestAppContext) {
+    fn init(cx: &mut TestAppContext) {
         cx.update(|cx| {
             dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
             dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
             dsh_ui_prelude::components::InputModality::init(cx);
         });
+    }
+
+    fn asks(id: &str, chat: &str) -> Value {
+        json!({"type":"waterfall", "event":"approval/request", "eventId":id, "agentId":chat,
+            "request":{"toolName":"bash"}})
+    }
+
+    #[gpui::test]
+    fn a_double_press_answers_only_the_request_that_was_read(cx: &mut TestAppContext) {
+        init(cx);
+        let (hero, cx) = cx.add_window_view(Hero::new);
+        hero.update_in(cx, |hero, window, cx| {
+            hero.approvals.client_id = Some("window".into());
+            hero.receive_remote_event(&asks("e1", "chat"), window, cx);
+            hero.receive_remote_event(&asks("e2", "chat"), window, cx);
+            hero.turn.session = Some("chat".into());
+            let draw = |hero: &Hero| hero.approvals.note_shown(hero.shown_approval_id());
+            let read = |hero: &Hero| hero.approvals.shown.borrow_mut().as_mut().unwrap().1 -= READ_FIRST;
+            let answered = |hero: &Hero| hero.approvals.pending.iter().map(|row| row.answered).collect::<Vec<_>>();
+
+            draw(hero);
+            hero.answer_shown_approval(true, window, cx);
+            assert_eq!(answered(hero), [false, false], "nobody can have read it yet");
+            read(hero);
+            hero.answer_shown_approval(true, window, cx);
+            assert_eq!(answered(hero), [true, false]);
+            // The first card stays until the Host has the answer.
+            draw(hero);
+            hero.answer_shown_approval(true, window, cx);
+            assert_eq!(answered(hero), [true, false]);
+
+            hero.approvals.pending.remove(0);
+            draw(hero);
+            hero.answer_shown_approval(true, window, cx);
+            assert_eq!(answered(hero), [false], "the next card came up under the same key");
+            draw(hero);
+            read(hero);
+            hero.answer_shown_approval(false, window, cx);
+            assert_eq!(answered(hero), [true]);
+        });
+    }
+
+    #[gpui::test]
+    fn every_request_stays_until_it_is_answered(cx: &mut TestAppContext) {
+        init(cx);
+        let (hero, cx) = cx.add_window_view(Hero::new);
+        hero.update_in(cx, |hero, window, cx| {
+            for at in 0..40 {
+                hero.receive_remote_event(&asks(&format!("e{at}"), &format!("chat{at}")), window, cx);
+            }
+            for at in 0..40 {
+                assert!(hero.approval_card_present_for(&format!("chat{at}")), "{at}");
+            }
+        });
+    }
+
+    #[gpui::test]
+    fn a_subagents_question_shows_in_the_chat_that_started_it(cx: &mut TestAppContext) {
+        init(cx);
         let (hero, cx) = cx.add_window_view(Hero::new);
         hero.update_in(cx, |hero, window, cx| {
             let asks = json!({"type":"waterfall", "event":"approval/request", "eventId":"e1", "agentId":"child",
