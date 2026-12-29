@@ -15,7 +15,7 @@ use dsh_client_ui_core::spring::Spring;
 use dsh_ui_prelude::markdown;
 use gpui::{
     AnyElement, App, Bounds, ContentMask, Element, ElementId, GlobalElementId, HighlightStyle,
-    InspectorElementId, Instant, IntoElement, LayoutId, ParentElement, Pixels, SharedString, Style,
+    InspectorElementId, Instant, InteractiveElement, IntoElement, LayoutId, ParentElement, Pixels, SharedString, Style,
     Styled, WeakEntity, Window, div, point, px, relative,
 };
 
@@ -329,6 +329,7 @@ struct Row {
     preview: Option<Preview>,
     heading: Option<Box<GroupHeading>>,
     disclosure: Disclosure,
+    retiring: bool,
 }
 
 /// The body is laid out only when open. A closing body is painted at its old
@@ -427,6 +428,7 @@ struct Height {
 struct State {
     rows: HashMap<String, Row>,
     closing_groups: HashMap<String, Rc<[Member]>>,
+    closing_programs: HashMap<String, Vec<(f32, Member)>>,
     frame: u64,
     moving: bool,
     /// End of [`SETTLING`].
@@ -457,6 +459,7 @@ impl Rows {
         let mut state = self.0.borrow_mut();
         state.rows.clear();
         state.closing_groups.clear();
+        state.closing_programs.clear();
     }
 
     /// A frame that builds every row in sight is about to be drawn.
@@ -718,6 +721,108 @@ impl Rows {
         self.0.borrow().closing_groups.get(key).cloned()
     }
 
+    /// Keep only the branch members that were drawn. They remain siblings of
+    /// the header, so their existing heights and positions survive the click.
+    pub(super) fn retire_program(&self, key: &str, before: &[ChatLine]) {
+        if super::motion::reduced() {
+            return;
+        }
+        let active = |member: &Member| member.key == key && member.expanded
+            && matches!(member.seat, super::steps::Seat::Program { collapsible: true, .. });
+        let children = before.iter().enumerate().find_map(|(ix, line)| {
+            let tail: Box<dyn Iterator<Item = (f32, &Member)>> = match line {
+                ChatLine::Step { member, .. } if active(member) => Box::new(
+                    before[ix + 1..].iter().map_while(|line| match line {
+                        ChatLine::Step { top, member: child } if child.depth > member.depth => Some((*top, child)),
+                        _ => None,
+                    }),
+                ),
+                ChatLine::Summary { members, expanded: true, .. } => {
+                    let at = members.iter().position(active)?;
+                    let depth = members[at].depth;
+                    Box::new(members[at + 1..].iter().take_while(move |child| child.depth > depth).map(|child| (0.0, child)))
+                }
+                _ => return None,
+            };
+            Some(tail)
+        });
+        let Some(children) = children else { return };
+        let mut state = self.0.borrow_mut();
+        let frame = state.frame;
+        let mut visible = Vec::new();
+        for (top, member) in children {
+            // A parent close takes over a nested close, including its current height.
+            state.closing_programs.remove(&member.key);
+            if let Some(row) = state.rows.get_mut(&member.key).filter(|row| row.seen(frame)) {
+                row.born = None;
+                row.retiring = true;
+                visible.push((top, member.clone()));
+            }
+        }
+        if !visible.is_empty() {
+            state.closing_programs.insert(key.to_owned(), visible);
+        }
+    }
+
+    pub(super) fn reopen_program(&self, key: &str) {
+        let mut state = self.0.borrow_mut();
+        if let Some(children) = state.closing_programs.remove(key) {
+            for (_, member) in children {
+                if let Some(row) = state.rows.get_mut(&member.key) {
+                    row.retiring = false;
+                }
+            }
+        }
+    }
+
+    pub(super) fn seat_retiring_programs(&self, lines: &mut Vec<ChatLine>) {
+        let state = self.0.borrow();
+        let closing = &state.closing_programs;
+        if closing.is_empty() {
+            return;
+        }
+        let mut ix = 0;
+        while ix < lines.len() {
+            match &mut lines[ix] {
+                ChatLine::Step { member, .. } if !member.expanded => {
+                    if let Some(children) = closing.get(&member.key) {
+                        lines.splice(ix + 1..ix + 1, children.iter().map(|(top, member)| ChatLine::Step {
+                            top: *top, member: member.clone(),
+                        }));
+                        ix += children.len();
+                    }
+                }
+                ChatLine::Summary { members, expanded: true, .. } => {
+                    let mut at = 0;
+                    while at < members.len() {
+                        if !members[at].expanded && let Some(children) = closing.get(&members[at].key) {
+                            members.splice(at + 1..at + 1, children.iter().map(|(_, member)| member.clone()));
+                            at += children.len();
+                        }
+                        at += 1;
+                    }
+                }
+                _ => {}
+            }
+            ix += 1;
+        }
+    }
+
+    /// Report completed branches once so the list can drop their seats together.
+    pub(super) fn finish_program_closes(&self) -> bool {
+        let mut state = self.0.borrow_mut();
+        let State { closing_programs, rows, frame, .. } = &mut *state;
+        if closing_programs.is_empty() {
+            return false;
+        }
+        let before = closing_programs.len();
+        let reduce = super::motion::reduced();
+        closing_programs.retain(|_, children| !reduce && children.iter().any(|(_, child)| {
+            rows.get(&child.key).is_some_and(|row| row.seen(*frame) && !row.closed_seat())
+        }));
+        before != closing_programs.len()
+    }
+
     fn preview_at(&self, key: &str, next: SharedString, live: bool, now: Instant) -> Previewed {
         let whole = |text| Previewed { text, before: SharedString::default(), share: 1.0 };
         let mut state = self.0.borrow_mut();
@@ -761,7 +866,7 @@ impl Rows {
     pub(super) fn children_moving(&self, members: &[Member]) -> bool {
         let state = self.0.borrow();
         members.iter().any(|member| state.rows.get(&member.key).is_some_and(|row| {
-            row.born.is_some() || row.disclosure == Disclosure::Closing
+            row.born.is_some() || row.disclosure == Disclosure::Closing || row.retiring
                 || row.height.as_ref().is_some_and(|height| !height.spring.resting())
         }))
     }
@@ -771,16 +876,25 @@ impl Rows {
             return row;
         }
         let now = gpui::frame_now();
-        let (born, closing) = self.0.borrow().rows.get(key).map_or((None, false), |row| {
-            (row.born, row.disclosure == Disclosure::Closing)
+        let (born, closing, retiring, closed) = self.0.borrow().rows.get(key).map_or((None, false, false, false), |row| {
+            (row.born, row.disclosure == Disclosure::Closing, row.retiring, row.closed_seat())
         });
+        if closed {
+            return div().size(px(0.0)).into_any_element();
+        }
+        let row = if retiring {
+            div().relative().child(gpui::unselectable(row))
+                .child(div().absolute().inset_0().occlude()).into_any_element()
+        } else {
+            row
+        };
         let share = born.map_or(1.0, |born| (seconds(born, now) / ENTER).min(1.0));
         let row = if share < 1.0 {
             div().w_full().opacity(share * (2.0 - share)).child(row).into_any_element()
         } else {
             row
         };
-        Seat { rows: self.clone(), key: key.to_owned(), row, column, hole: 0.0, direct, closing }.into_any_element()
+        Seat { rows: self.clone(), key: key.to_owned(), row, column, hole: 0.0, direct, closing, retiring }.into_any_element()
     }
 }
 
@@ -792,6 +906,10 @@ impl Row {
 
     fn seen(&self, frame: u64) -> bool {
         self.height.as_ref().is_some_and(|height| height.visible && height.frame + 1 >= frame)
+    }
+
+    fn closed_seat(&self) -> bool {
+        self.retiring && self.height.as_ref().is_none_or(|height| height.spring.target() == 0.0 && height.spring.resting())
     }
 }
 
@@ -832,6 +950,7 @@ struct Seat {
     hole: f32,
     direct: bool,
     closing: bool,
+    retiring: bool,
 }
 
 impl Seat {
@@ -873,7 +992,7 @@ impl Seat {
             height.column = self.column;
             height.reflows = Some(now + REFLOWING);
         }
-        if height.reflows.is_some_and(|until| now < until) {
+        if !self.retiring && height.reflows.is_some_and(|until| now < until) {
             return None;
         }
         let dt = seconds(std::mem::replace(&mut height.at, now), now);
@@ -909,6 +1028,9 @@ impl Seat {
             if row.disclosure == Disclosure::Closing {
                 row.disclosure = Disclosure::Closed;
                 state.closing_groups.remove(&self.key);
+                window.request_frame_here();
+            }
+            if self.retiring {
                 window.request_frame_here();
             }
             return;
@@ -982,8 +1104,9 @@ impl Element for Seat {
         cx: &mut App,
     ) -> Option<ContentMask<Pixels>> {
         let natural = window.layout_bounds(*inner).size.height;
-        self.settle(f32::from(natural), *height, bounds.intersects(&window.sight()), window);
-        let cut = self.closing || height.is_some_and(|height| height + 0.5 < f32::from(natural));
+        self.settle(if self.retiring { 0.0 } else { f32::from(natural) }, *height,
+            bounds.intersects(&window.sight()), window);
+        let cut = self.closing || self.retiring || height.is_some_and(|height| height + 0.5 < f32::from(natural));
         // Only the bottom is cut: shadows and marks reach over the sides.
         let mask = cut.then(|| {
             let all = window.content_mask().bounds;
@@ -1231,6 +1354,107 @@ mod tests {
         let restored = Rows::default();
         restored.update(&[], &after, Change::Placed);
         assert!(restored.0.borrow().rows.values().all(|row| row.born.is_none()));
+    }
+
+    #[test]
+    fn program_close_keeps_painted_children_in_their_seats() {
+        use super::super::steps;
+        let program = "work:step:0";
+        let visible = "work:step:1";
+        let hidden = "work:step:2";
+        for grouped in [false, true] {
+            let rows = Rows::default();
+            let ChatLine::Summary { mut members, .. } = open_group(3) else { unreachable!() };
+            members[0].seat = steps::Seat::Program { sub_calls: Vec::new(), collapsible: true };
+            members[0].expanded = true;
+            members[1].depth = 1;
+            members[2].depth = 1;
+            steps::assign_guides(&mut members);
+            let lines = |members: Vec<Member>| {
+                if grouped {
+                    vec![ChatLine::Summary {
+                        key: "program-group".into(), top: 0.0, kinds: Vec::new(), live: None, expanded: true, members,
+                    }]
+                } else {
+                    members.into_iter().map(|member| ChatLine::Step { top: 0.0, member }).collect()
+                }
+            };
+            let before = lines(members.clone());
+            rows.update(&[], &before, Change::Placed);
+            rows.0.borrow_mut().rows.entry(visible.into()).or_default().height = Some(Height {
+                spring: Spring::from_duration(74.0, GROW, 0.0), column: 500.0, reflows: None,
+                frame: 0, visible: true, at: Instant::now(),
+            });
+            members[0].expanded = false;
+            members.truncate(1);
+            let closed = lines(members);
+            let mut next = closed.clone();
+            rows.retire_program(program, &before);
+            rows.seat_retiring_programs(&mut next);
+            let keys: Vec<_> = next.iter().flat_map(keys).collect();
+            assert!(keys.contains(&visible), "the painted child must remain during collapse");
+            assert!(!keys.contains(&hidden), "nothing offscreen needs a retiring row");
+            rows.update(&before, &next, Change::Toggled);
+            let move_child = |height| {
+                let mut state = rows.0.borrow_mut();
+                let child = state.rows.get_mut(visible).unwrap();
+                assert!(child.retiring);
+                child.height.as_mut().unwrap().spring.snap(height);
+            };
+            move_child(32.0);
+            rows.reopen_program(program);
+            rows.update(&next, &before, Change::Toggled);
+            let state = rows.0.borrow();
+            let child = &state.rows[visible];
+            assert!(!child.retiring && child.born.is_none());
+            assert_eq!(child.height.as_ref().unwrap().spring.value(), 32.0);
+            drop(state);
+
+            rows.retire_program(program, &before);
+            move_child(0.0);
+            assert!(rows.finish_program_closes());
+            assert!(!rows.finish_program_closes(), "the completed close is reported once");
+            rows.update(&next, &closed, Change::Placed);
+            assert!(!rows.0.borrow().rows.contains_key(visible));
+        }
+    }
+
+    #[gpui::test]
+    fn a_retiring_program_seat_paints_until_its_height_reaches_zero(cx: &mut TestAppContext) {
+        struct Branch {
+            rows: Rows,
+            painted: Rc<std::cell::Cell<bool>>,
+        }
+        impl Render for Branch {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                self.rows.begin_frame();
+                let painted = self.painted.clone();
+                let child = gpui::canvas(|_, _, _| (), move |_, _, window, _| {
+                    painted.set(window.content_mask().bounds.size.height > px(0.0));
+                }).h(px(80.0)).w_full();
+                div().size_full().child(self.rows.seat("child", child.into_any_element(), 400.0))
+            }
+        }
+        let painted = Rc::new(std::cell::Cell::new(false));
+        let (branch, cx) = cx.add_window_view(|_, _| Branch { rows: Rows::default(), painted: painted.clone() });
+        let draw = |cx: &mut VisualTestContext| {
+            painted.set(false);
+            cx.update(|window, _| window.refresh());
+            cx.run_until_parked();
+            painted.get()
+        };
+        assert!(draw(cx));
+        branch.update(cx, |branch, cx| {
+            branch.rows.0.borrow_mut().rows.get_mut("child").unwrap().retiring = true;
+            cx.notify();
+        });
+        assert!(draw(cx), "the first closing frame still draws the content");
+        let until = Instant::now() + Duration::from_secs(5);
+        while draw(cx) {
+            assert!(Instant::now() < until, "the child still paints after the seat closed");
+            std::thread::yield_now();
+        }
+        assert!(!draw(cx));
     }
 
     fn reply(key: &str, text: &str, live: bool) -> ChatLine {

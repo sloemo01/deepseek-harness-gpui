@@ -651,7 +651,7 @@ impl Turn {
         self.echoes
             .retain(|echo| !self.activity.observed(&echo.request));
         let transcript: Vec<_> = self.echoes.iter().filter(|echo| !echo.queued).collect();
-        let (next, loaded_turns) = chat::derive_lines(
+        let (mut next, loaded_turns) = chat::derive_lines(
             &self.transcript.rows,
             &self.expanded,
             &self.feedback,
@@ -767,6 +767,7 @@ impl Turn {
             crate::diagnostics::set_running_status_label("");
         }
         let mut lines = self.lines.borrow_mut();
+        self.moving_rows.seat_retiring_programs(&mut next);
         self.moving_rows.update(&lines, &next, change);
         let previous_len = lines.len();
         let kept = previous_len.min(next.len());
@@ -2490,7 +2491,10 @@ impl Hero {
     }
 
     pub(super) fn toggle_turn(&mut self, key: String, cx: &mut Context<Self>) {
-        if !self.turn.expanded.remove(&key) {
+        if self.turn.expanded.remove(&key) {
+            self.turn.moving_rows.retire_program(&key, &self.turn.lines.borrow());
+        } else {
+            self.turn.moving_rows.reopen_program(&key);
             self.turn.expanded.insert(key);
         }
         self.turn.derive_rows(Change::Toggled);
@@ -2722,6 +2726,9 @@ impl Hero {
     ) -> (gpui::AnyElement, Vec<gpui::AnyElement>) {
         // The rows that a still frame shows again did not leave.
         if !window.still() {
+            if self.turn.moving_rows.finish_program_closes() {
+                self.turn.derive_rows(Change::Placed);
+            }
             self.turn.moving_rows.begin_frame();
         }
         let mut over: Vec<gpui::AnyElement> = self.turn_rail(column, window, cx).into_iter().collect();
