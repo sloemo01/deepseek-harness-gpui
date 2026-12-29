@@ -151,8 +151,8 @@ pub trait SessionProjection: Send + Sync {
 /// The state of one unit for one session, kept decoded between two events.
 /// It must agree with the unit's own `apply` and `wire_view`.
 pub trait DecodedState: Send {
-    /// Fold one event in place. Returns `false` when the state is as it was;
-    /// a needless `true` only costs a comparison of two views.
+    /// Fold one event in place. Return whether the wire view may have changed.
+    /// Updating private state alone need not invalidate its wire view.
     fn apply(&mut self, event: &ProjectionEvent) -> bool;
     /// The state as [`SessionProjection::apply`] returns it.
     fn encode(&self) -> Value;
@@ -296,7 +296,7 @@ impl CellState {
         }
     }
 
-    /// Fold one event. Returns whether the state changed.
+    /// Fold one event. Returns whether the wire view may have changed.
     fn apply(&mut self, def: &dyn SessionProjection, event: &ProjectionEvent) -> bool {
         if let Self::Json(state) = self
             && let Some(decoded) = def.decode(state)

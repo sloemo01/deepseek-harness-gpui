@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::borrow::Borrow;
 use std::collections::{BTreeMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -377,7 +378,7 @@ impl TranscriptProjection {
     /// ascend by sequence and end before the window's first event; already
     /// projected sequences are skipped. The reader asked for the page, so the
     /// memory budget grows to hold it beside the default window.
-    pub fn prepend_events(&mut self, events: &[SessionWireEvent]) {
+    pub fn prepend_events(&mut self, events: impl IntoIterator<Item = impl Borrow<SessionWireEvent>>) {
         let mut older = Self {
             budget: TranscriptMemoryBudget {
                 max_rows: usize::MAX,
@@ -387,6 +388,7 @@ impl TranscriptProjection {
             ..Self::default()
         };
         for event in events {
+            let event = event.borrow();
             if event.seq >= 0 && self.seen_sequences.contains(&event.seq) {
                 continue;
             }

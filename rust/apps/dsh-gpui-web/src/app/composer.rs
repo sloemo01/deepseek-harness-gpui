@@ -467,6 +467,7 @@ pub(super) struct Turn {
     pub(super) has_more: bool,
     /// Loaded Turns and the line each one starts at.
     loaded_turns: Vec<super::turn_rail::LoadedTurn>,
+    loaded_messages: Vec<super::turn_rail::LoadedMessage>,
     pub(super) rail: super::turn_rail::TurnRail,
     /// Generation of the running turn jump; a newer jump or session drops it.
     pub(super) jump_generation: u64,
@@ -561,6 +562,7 @@ impl Turn {
             opening_turn: None,
             has_more: false,
             loaded_turns: Vec::new(),
+            loaded_messages: Vec::new(),
             rail: super::turn_rail::TurnRail::default(),
             jump_generation: 0,
         }
@@ -632,11 +634,9 @@ impl Turn {
         self.carrier = None;
     }
 
-    /// Merge the loaded Turns with the `turnOutline` projection.
+    /// Match whole-log navigation previews with rows from this window.
     pub(super) fn sync_rail(&mut self) {
-        let projections = self.projections.borrow();
-        self.rail.items =
-            super::turn_rail::merge(&self.loaded_turns, projections.turn_outline.as_ref());
+        self.rail.sync_loaded(&self.loaded_turns, &self.loaded_messages);
     }
 
     pub(super) fn has_rows(&self) -> bool {
@@ -806,6 +806,8 @@ impl Turn {
                 .sum(),
         );
         self.loaded_turns = loaded_turns;
+        self.moving_rows.seat_retiring_programs(&mut next);
+        self.loaded_messages = super::turn_rail::loaded_messages(&self.transcript.rows, &next, &self.activity);
         self.sync_rail();
         if !next
             .iter()
@@ -814,7 +816,6 @@ impl Turn {
             crate::diagnostics::set_running_status_label("");
         }
         let mut lines = self.lines.borrow_mut();
-        self.moving_rows.seat_retiring_programs(&mut next);
         self.moving_rows.update(&lines, &next, change);
         let previous_len = lines.len();
         let kept = previous_len.min(next.len());
@@ -1962,6 +1963,12 @@ impl Hero {
                         || kind == "subagent/catalog"
                 });
         let frame: Option<SessionFollowFrame> = if opened {
+            if let Some(baseline) = value.get_mut("projections") {
+                let seq = baseline["asOfSeq"].as_i64();
+                if let Some(values) = baseline.get_mut("values") {
+                    self.turn.rail.read_outlines(seq, values);
+                }
+            }
             drop(value);
             None
         } else {
@@ -2454,6 +2461,8 @@ impl Hero {
         cx.spawn_in(window, async move |this, cx| {
             #[derive(Deserialize)]
             struct Projections {
+                #[serde(default, rename = "asOfSeq")]
+                as_of_seq: Option<i64>,
                 #[serde(default)]
                 values: Value,
             }
@@ -2467,7 +2476,7 @@ impl Hero {
                 let mut values = ProjectionValues::deserialize(&read.values)
                     .map_err(|error| format!("session/projections: {error}"))?;
                 values.timeline = super::timeline_ui::read_view(&read.values);
-                Ok((values, read.values))
+                Ok((values, read.as_of_seq, read.values))
             });
             let _ = this.update_in(cx, |this, window, cx| {
                 if this.turn.follow_generation != generation {
@@ -2477,7 +2486,7 @@ impl Hero {
                 this.turn.projections_read = true;
                 let stood_in = this.turn.stand_in.take().is_some();
                 match result {
-                    Ok((mut values, wire)) => {
+                    Ok((mut values, as_of_seq, mut wire)) => {
                         crate::diagnostics::note_projection_refresh(Ok(()));
                         if values.model().is_some_and(|model| model.provider == super::claude_context::PROVIDER) {
                             values.claude_context = this.turn.projections.borrow().claude_context.clone();
@@ -2487,6 +2496,7 @@ impl Hero {
                         *this.turn.projections.borrow_mut() = values;
                         this.sync_action_cards(cx);
                         this.sync_timeline(window, cx);
+                        this.turn.rail.read_outlines(as_of_seq, &mut wire);
                         this.adopt_subagents(&session_id, wire, window, cx);
                         this.turn.sync_rail();
                         this.sync_goal_activation(window, cx);

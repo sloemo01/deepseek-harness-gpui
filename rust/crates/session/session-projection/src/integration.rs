@@ -27,6 +27,9 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
+mod message_outline;
+pub use message_outline::{MESSAGE_OUTLINE_KEY, message_outline_definition};
+
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId, SessionLogOffset, SessionSeq};
 use dsh_core_agent::units::u031b::ModelSelectionProjectionState;

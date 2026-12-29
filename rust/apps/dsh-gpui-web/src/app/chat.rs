@@ -3768,9 +3768,6 @@ pub(super) struct ProjectionValues {
     /// Cards the model offered. A value this version cannot read counts as none.
     #[serde(default, deserialize_with = "super::action_cards::read_view")]
     pub(super) action_cards: Option<std::rc::Rc<super::action_cards::View>>,
-    /// Every Turn of the session, as wire data the rail validates.
-    #[serde(default)]
-    pub(super) turn_outline: Option<serde_json::Value>,
     /// The `timeline` face, read on its own from the wire values: its view
     /// rejects unknown fields, and a mismatch must not drop the other values.
     #[serde(skip)]

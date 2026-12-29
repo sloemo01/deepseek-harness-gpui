@@ -8,7 +8,7 @@ use dsh_cordis::js_bridge::JsHostServiceHandler;
 use dsh_prelude::serde::Deserialize;
 use dsh_prelude::serde_json::Value;
 use dsh_preset_agent_preset_registry::units::u103b::{Registry, SERVICE};
-use dsh_session_session_projection::integration::SessionProjectionRuntime;
+use dsh_session_session_projection::integration::{MESSAGE_OUTLINE_KEY, SessionProjectionRuntime};
 use dsh_session_session_projection::units::u038a::{ProjectionCheckpointRow, SessionProjectionRegistry};
 
 use super::{plugin_default_model, plugin_presets, plugin_shell};
@@ -28,6 +28,9 @@ struct View {
 fn view(shipped: &SessionProjectionRegistry, params: &Value) -> Result<Value, String> {
     let View { key, row } =
         View::deserialize(params).map_err(|error| format!("unreadable sessionProjections/view: {error}"))?;
+    if key == MESSAGE_OUTLINE_KEY {
+        return Ok(Value::Null);
+    }
     Ok(shipped.view_checkpoint_row(&key, &row).unwrap_or(Value::Null))
 }
 

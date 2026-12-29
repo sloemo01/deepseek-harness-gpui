@@ -4860,6 +4860,9 @@ impl BrowserBackend {
             projections
         };
         projections
+            .register(dsh_session_session_projection::integration::message_outline_definition())
+            .map_err(|error| format!("message navigation projection registration failed: {error}"))?;
+        projections
             .register_projection(Arc::new(crate::command_plane::ContinuationProjectionUnit))
             .map_err(|error| format!("continuation projection registration failed: {error}"))?;
         projections
@@ -4894,19 +4897,20 @@ impl BrowserBackend {
                     let Some(session_id) = session_id else {
                         return;
                     };
+                    let changes: Vec<_> = changes.iter().filter(|(key, value)| {
+                        key != dsh_session_session_projection::integration::MESSAGE_OUTLINE_KEY
+                            || !value.as_array().is_some_and(Vec::is_empty)
+                    }).map(|(key, value)| SessionProjectionChangeValue {
+                        key: key.clone(), val: value.clone(),
+                    }).collect();
+                    if changes.is_empty() { return; }
                     // A lagging or absent receiver drops the frame here; the
                     // control stream's next baseline realigns it, matching the
                     // follow streams' lagged-frame policy.
                     let _ = control_sender.send(SessionControlFrame::Projection {
                         session_id: session_id.as_str().into(),
                         seq,
-                        changes: changes
-                            .iter()
-                            .map(|(key, value)| SessionProjectionChangeValue {
-                                key: key.clone(),
-                                val: value.clone(),
-                            })
-                            .collect(),
+                        changes,
                     });
                 }));
         }
@@ -9709,6 +9713,12 @@ struct BrowserSessionControllerBackend {
     backend: Arc<BrowserBackend>,
 }
 
+fn omit_message_outline(block: &mut Value) {
+    if let Some(values) = block.get_mut("values").and_then(Value::as_object_mut) {
+        values.remove(dsh_session_session_projection::integration::MESSAGE_OUTLINE_KEY);
+    }
+}
+
 #[async_trait]
 impl SessionControllerBackend for BrowserSessionControllerBackend {
     async fn list(&self) -> Result<Value, String> {
@@ -9719,10 +9729,12 @@ impl SessionControllerBackend for BrowserSessionControllerBackend {
     }
 
     async fn projections(&self, request: SessionProjectionsRequest) -> Result<Value, String> {
-        self.backend
+        let mut snapshot = self.backend
             .session_projections(request)
             .await
-            .map_err(remote_failure_text)
+            .map_err(remote_failure_text)?;
+        omit_message_outline(&mut snapshot);
+        Ok(snapshot)
     }
 
     async fn rename(&self, request: SessionRenameRequest) -> Result<Value, String> {
@@ -10016,6 +10028,12 @@ impl BrowserSessionControllerBackend {
                     .session_follow_stream(request)
                     .await
                     .map_err(remote_failure_text)?
+                    .map(|frame| frame.map(|value| value.map(|mut value| {
+                        if let Some(projections) = value.get_mut("projections") {
+                            omit_message_outline(projections);
+                        }
+                        value
+                    }))).boxed()
             }
             "searchStream" => {
                 let request = serde_json::from_value(request)
@@ -10026,7 +10044,18 @@ impl BrowserSessionControllerBackend {
                 .backend
                 .session_control_stream()
                 .await
-                .map_err(remote_failure_text)?,
+                .map_err(remote_failure_text)?
+                .filter_map(|frame| async move {
+                    let Ok(Some(mut value)) = frame else { return Some(frame) };
+                    if let Some(blocks) = value.pointer_mut("/value/projections").and_then(Value::as_object_mut) {
+                        blocks.values_mut().for_each(omit_message_outline);
+                    }
+                    if let Some(changes) = value.get_mut("changes").and_then(Value::as_array_mut) {
+                        changes.retain(|change| change["key"] != dsh_session_session_projection::integration::MESSAGE_OUTLINE_KEY);
+                        if changes.is_empty() { return None; }
+                    }
+                    Some(Ok(Some(value)))
+                }).boxed(),
             "observeEvent" => {
                 let request: dsh_api_session_controller::units::u003::wire::SessionObserveEventRequest =
                     serde_json::from_value(request)
@@ -17718,6 +17747,78 @@ export function apply(ctx, config) {
             assert!(values.contains_key(key), "missing baseline key {key}");
         }
         assert_eq!(projections["asOfSeq"], json!(-1));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn a_clipped_follow_has_the_delivered_messages_of_the_whole_turn() {
+        let (backend, id, root) = backend_with_session().await;
+        let session = backend.runtime.materialized_session(&CoreSessionId::from(id.as_str())).unwrap();
+        let append = |kind: &str, data: Value, surface: bool| session.append(SessionEventInput {
+            kind: kind.into(), data, time: None, surface_op: surface.then(|| json!("append")),
+            source_event_seqs: None, ignorable: None,
+        }).unwrap();
+        let user = |label: &str| append("user/message", json!({"id":label,"role":"user","source":{"kind":"user"},
+            "content":[{"type":"text","text":label}]}), true);
+        let reply = |label: &str, step| append("assistant/message", json!({"turn":1,"step":step,"stream":[],
+            "message":{"id":label,"role":"assistant","source":{"kind":"model","provider":"fixture","model":"fixture"},
+                "content":[{"type":"text","text":label}]}}), true);
+        let turn = append("turn/start", json!({"turn":1}), false);
+        let mut changes = backend.control_events.subscribe();
+        let first = user("Start the work");
+        reply("Started", 1);
+        append("agent/inbox/spliced", json!({"target":"next-step","start":0,"removedCount":0,
+            "inserted":[{"id":"wait","role":"user","source":{"kind":"user"},"content":[{"type":"text","text":"Waiting"}]}]}), false);
+        let second = user("Check the fixture");
+        append("user/message", json!({"id":"note","role":"user","source":{"kind":"progress-reminder"},
+            "content":[{"type":"text","text":"Internal note"}]}), true);
+        reply("Fixture checked", 2);
+        append("turn/end", json!({"turn":1,"reason":{"kind":"completed"}}), false);
+        let request = || SessionFollowRequest {
+            address: SessionAddress::Session { session_id: id.as_str().into() },
+            max_messages: Some(1), turn_window: None, activate: None, assistant_stream: None,
+            max_bytes: Some(2048), after_seq: None, compact_durable_streams: None,
+        };
+        let expected_turn = json!([{"turn":1,"seq":turn.seq.get(),"prompt":"Start the work","response":"Fixture checked"}]);
+        let expected_messages = json!([
+            {"turn":1,"seq":first.seq.get(),"prompt":"Start the work","response":"Started"},
+            {"turn":1,"seq":second.seq.get(),"prompt":"Check the fixture","response":"Fixture checked"},
+        ]);
+        let changes = std::iter::from_fn(|| changes.try_recv().ok()).filter_map(|frame| {
+            let SessionControlFrame::Projection { seq, changes, .. } = frame else { return None };
+            changes.into_iter().any(|change| change.key == "messageOutline").then_some(seq)
+        }).collect::<Vec<_>>();
+        assert_eq!(changes, [first.seq.get() as i64, second.seq.get() as i64, session.seq() as i64 - 1],
+            "queueing, nonhuman delivery and assistant drafts do not publish the outline");
+        for cold in [false, true] {
+            let host = if cold {
+                backend.runtime.close_all().await.unwrap();
+                BrowserBackend::open(&root).await.unwrap()
+            } else {
+                backend.clone()
+            };
+            let mut stream = host.session_follow_stream(request()).await.unwrap();
+            let frame = stream.next().await.unwrap().unwrap().unwrap();
+            assert_eq!(frame["hasMore"], true);
+            assert!(frame["records"][0]["event"]["seq"].as_u64().unwrap() > second.seq.get());
+            let values = &frame["projections"]["values"];
+            assert_eq!(serde_json::to_vec(&values["turnOutline"]).unwrap(), serde_json::to_vec(&expected_turn).unwrap());
+            assert_eq!(values["messageOutline"], expected_messages, "cold={cold}");
+            let worker = BrowserSessionControllerBackend { backend: host.clone() };
+            let plugin = worker.projections(SessionProjectionsRequest { session_id: id.as_str().into() }).await.unwrap();
+            assert_eq!(plugin["values"]["turnOutline"], expected_turn);
+            assert!(plugin["values"].get("messageOutline").is_none());
+            let mut plugin_follow = worker.frames("follow", serde_json::to_value(request()).unwrap()).await.unwrap();
+            let plugin_frame = plugin_follow.next().await.unwrap().unwrap().unwrap();
+            assert!(plugin_frame["projections"]["values"].get("messageOutline").is_none());
+            if !cold {
+                let mut control = worker.frames("control", Value::Null).await.unwrap();
+                let control = control.next().await.unwrap().unwrap().unwrap();
+                let baseline = &control["value"]["projections"][id.as_str()]["values"];
+                assert_eq!(baseline["turnOutline"], expected_turn);
+                assert!(baseline.get("messageOutline").is_none());
+            }
+        }
         let _ = std::fs::remove_dir_all(root);
     }
 

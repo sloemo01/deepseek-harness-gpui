@@ -30,16 +30,25 @@ fn is_segment(layout: Layout) -> bool {
 // retained segment, which is only returned for a request of that same layout.
 unsafe impl GlobalAlloc for SegmentCache {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let allocated = |address: *mut u8| {
+            #[cfg(test)]
+            if !address.is_null() {
+                measurement::change(layout.size() as isize);
+            }
+            address
+        };
         if is_segment(layout) {
             let spare = self.spare.swap(ptr::null_mut(), Ordering::Relaxed);
             if !spare.is_null() {
-                return spare;
+                return allocated(spare);
             }
         }
-        unsafe { System.alloc(layout) }
+        allocated(unsafe { System.alloc(layout) })
     }
 
     unsafe fn dealloc(&self, block: *mut u8, layout: Layout) {
+        #[cfg(test)]
+        measurement::change(-(layout.size() as isize));
         if is_segment(layout)
             && self
                 .spare
@@ -52,11 +61,21 @@ unsafe impl GlobalAlloc for SegmentCache {
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        unsafe { System.alloc_zeroed(layout) }
+        let address = unsafe { System.alloc_zeroed(layout) };
+        #[cfg(test)]
+        if !address.is_null() {
+            measurement::change(layout.size() as isize);
+        }
+        address
     }
 
     unsafe fn realloc(&self, block: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        unsafe { System.realloc(block, layout, new_size) }
+        let address = unsafe { System.realloc(block, layout, new_size) };
+        #[cfg(test)]
+        if !address.is_null() {
+            measurement::change(new_size as isize - layout.size() as isize);
+        }
+        address
     }
 }
 
@@ -64,3 +83,39 @@ unsafe impl GlobalAlloc for SegmentCache {
 static ALLOCATOR: SegmentCache = SegmentCache {
     spare: AtomicPtr::new(ptr::null_mut()),
 };
+
+#[cfg(test)]
+pub(crate) mod measurement {
+    use std::cell::Cell;
+
+    #[derive(Clone, Copy, Default)]
+    pub(crate) struct Bytes {
+        pub(crate) retained: isize,
+        pub(crate) peak: isize,
+    }
+
+    thread_local! {
+        static SAMPLE: Cell<Option<Bytes>> = const { Cell::new(None) };
+    }
+
+    pub(super) fn change(bytes: isize) {
+        let _ = SAMPLE.try_with(|sample| {
+            if let Some(mut memory) = sample.get() {
+                memory.retained += bytes;
+                memory.peak = memory.peak.max(memory.retained);
+                sample.set(Some(memory));
+            }
+        });
+    }
+
+    /// Net live allocation and maximum delta on the caller's thread.
+    pub(crate) fn measured(f: impl FnOnce()) -> Bytes {
+        SAMPLE.with(|sample| assert!(sample.replace(Some(Bytes::default())).is_none()));
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+        let bytes = SAMPLE.with(|sample| sample.replace(None).unwrap());
+        if let Err(error) = outcome {
+            std::panic::resume_unwind(error);
+        }
+        bytes
+    }
+}

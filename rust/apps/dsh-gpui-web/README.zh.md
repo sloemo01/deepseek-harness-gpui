@@ -170,6 +170,8 @@ node apps/dsh-gpui-web/smoke/composer-e2e.mjs --screenshot /tmp/gpui-turn.png
 
 Sessions 控件从 Host 加载最近 128 个会话。选择 New session 返回 hero，或选择一个已保存的会话恢复其转录。浏览器保持一条活跃的会话 follow 流。用 `--sessions true` 运行免密钥测试以验证两条路径。
 
+转录左侧为每一轮以及该轮中后来送达的人类消息显示标记。悬停可查看消息和最后一条已确定的回复。点击较早的标记会加载中间的历史，并定位到那条消息，而不是只定位到所在的轮次。待发送的消息在送达后才出现标记。使用旧版 Host 时，额外的标记只覆盖窗口中已经加载的消息。
+
 ### 工作区切换
 
 从 hero chip 选择工作区。所选工作区限定侧栏历史的范围，并为下一个会话提供 `workspaceId`。用 `--workspaces true --sessions true` 检验工作区选择器，并用 mock 从所选工作区恢复一个会话。
