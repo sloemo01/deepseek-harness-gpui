@@ -3169,7 +3169,9 @@ impl CompactionPreviewBackend for NativeCompactionBackend {
             through_seq: Some(summary_seq as i64),
             before_seq: None,
             max_messages: Some(1),
+            max_bytes: None,
             turn_window: None,
+            compact_durable_streams: None,
         };
         let page = self
             .client

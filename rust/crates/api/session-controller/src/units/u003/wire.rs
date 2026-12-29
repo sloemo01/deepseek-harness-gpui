@@ -796,10 +796,12 @@ pub struct SessionWireEvent {
 impl SessionWireEvent {
     /// Compact a durable assistant stream to the final usage sample needed by
     /// presentation projections, dropping replay chunks from the wire copy.
-    pub fn compact_durable_stream(&self) -> Self {
-        let mut compact = self.clone();
-        let Some(data) = compact.data.as_object_mut() else {
-            return compact;
+    pub fn compact_durable_stream(mut self) -> Self {
+        if !matches!(self.event_type.as_str(), "assistant/message" | "assistant/attempt") {
+            return self;
+        }
+        let Some(data) = self.data.as_object_mut() else {
+            return self;
         };
         let usage = data
             .get("stream")
@@ -813,7 +815,7 @@ impl SessionWireEvent {
         } else {
             data.remove("stream");
         }
-        compact
+        self
     }
 }
 
@@ -849,8 +851,13 @@ pub struct SessionPageRequest {
     pub before_seq: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_messages: Option<usize>,
+    /// Soft limit on serialized history records, with a fifty-message floor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_bytes: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub turn_window: Option<SessionTurnWindow>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compact_durable_streams: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -863,6 +870,11 @@ pub struct SessionFollowRequest {
     pub assistant_stream: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_messages: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_bytes: Option<usize>,
+    /// The client already holds a contiguous page through this sequence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after_seq: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub turn_window: Option<SessionTurnWindow>,
     /// Compact durable assistant stream records to their final usage sample.
@@ -980,6 +992,9 @@ pub enum SessionFollowFrame {
     Snapshot {
         header: SessionWireHeader,
         cursor: i64,
+        /// When present, records extend the client's page rather than replacing it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resumed_after_seq: Option<i64>,
         #[serde(default)]
         records: Vec<SessionHistoryRecord>,
         has_more: bool,
@@ -1192,6 +1207,7 @@ mod tests {
             source_event_seqs: None,
             surface_op: None,
         };
+        let original_bytes = serde_json::to_string(&event).unwrap().len();
         let compact = event.compact_durable_stream();
         let stream = compact
             .data
@@ -1205,7 +1221,7 @@ mod tests {
         );
         assert!(
             serde_json::to_string(&compact).unwrap().len()
-                < serde_json::to_string(&event).unwrap().len()
+                < original_bytes
         );
     }
 }

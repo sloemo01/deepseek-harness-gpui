@@ -63,7 +63,7 @@ use dsh_api_session_controller::units::u003::wire::{
 use dsh_api_session_controller::units::u003::wire::{
     SessionAttachmentRequest, SessionForkRequest, SessionUpdateQueueRequest,
 };
-use dsh_api_session_controller::units::u010b::history_records::OpeningTurnScan;
+use dsh_api_session_controller::units::u010b::history_records::{HistoryCut, OpeningTurnScan, history_entry_bytes, resume_suffix};
 use dsh_api_settings_controller::units::u006b::{
     self as settings_controller, SettingsController, StaticServiceLocator,
 };
@@ -541,6 +541,7 @@ fn validate_history_page_request(request: &SessionPageRequest) -> Result<(), Rem
         }
         if request.through_seq.is_some_and(|through| through != at) || request.before_seq.is_some()
             || request.max_messages.is_some_and(|max| max != 1) || request.turn_window.is_some()
+            || request.max_bytes.is_some() || request.compact_durable_streams == Some(true)
         {
             return Err(bad_request("atSeq cannot be combined with a history window"));
         }
@@ -567,6 +568,7 @@ fn validate_history_page_request(request: &SessionPageRequest) -> Result<(), Rem
             return Err(bad_request("maxMessages must be a positive safe integer"));
         }
     }
+    validate_history_bytes(request.max_bytes)?;
     if let Some(window) = &request.turn_window {
         let maximum = request.max_messages.unwrap_or(DEFAULT_HISTORY_MAX_MESSAGES);
         if window.min_messages == 0
@@ -586,30 +588,11 @@ fn validate_history_page_request(request: &SessionPageRequest) -> Result<(), Rem
     Ok(())
 }
 
-fn is_append_surface_event(event: &EventEnvelope) -> bool {
-    event.surface_op.as_ref().and_then(Value::as_str) == Some("append")
-}
-
-/// Logical source seqs. Persistence decoding expands physical `[start,end]`
-/// pairs before events reach this host; accepting the pair form here as well
-/// keeps this pure projection correct for directly supplied physical rows.
-fn event_source_seqs(event: &EventEnvelope) -> Vec<i64> {
-    let mut output = Vec::new();
-    let Some(items) = event.source_event_seqs.as_ref().and_then(Value::as_array) else {
-        return output;
-    };
-    for item in items {
-        if let Some(seq) = item.as_i64() {
-            output.push(seq);
-        } else if let Some(range) = item.as_array()
-            && range.len() == 2
-            && let Some(start) = range[0].as_i64()
-            && let Some(end) = range[1].as_i64()
-        {
-            output.extend(start..=end);
-        }
+fn validate_history_bytes(limit: Option<usize>) -> Result<(), RemoteFailure> {
+    if limit.is_some_and(|bytes| bytes == 0 || bytes as u128 > JSON_SAFE_INTEGER_MAX as u128) {
+        return Err(bad_request("maxBytes must be a positive safe integer"));
     }
-    output
+    Ok(())
 }
 
 /// Oracle `paginate`: one contiguous backwards, message-aligned page. The cut
@@ -619,6 +602,7 @@ fn paginate_session_history<'a>(
     events: &'a [EventEnvelope],
     before_seq: Option<usize>,
     max_messages: usize,
+    max_bytes: Option<usize>,
     through_seq: i64,
     turn_window: Option<&SessionTurnWindow>,
 ) -> (Vec<&'a EventEnvelope>, bool) {
@@ -630,7 +614,7 @@ fn paginate_session_history<'a>(
     let end = through_end
         .min(before_seq.unwrap_or(through_end))
         .min(events.len());
-    let cut = page_start(&events[..end], max_messages, turn_window).unwrap_or(0);
+    let cut = page_start(&events[..end], max_messages, max_bytes, turn_window).unwrap_or(0);
     (events[cut..end].iter().collect(), cut > 0)
 }
 
@@ -640,37 +624,24 @@ fn paginate_session_history<'a>(
 fn page_start(
     events: &[EventEnvelope],
     max_messages: usize,
+    max_bytes: Option<usize>,
     turn_window: Option<&SessionTurnWindow>,
 ) -> Option<usize> {
     let first = events.first().map_or(0, |event| event.seq.get() as usize);
-    let mut count = 0usize;
-    let mut turns = 0usize;
+    let mut window = HistoryCut::new(max_messages, max_bytes, turn_window);
     for event in events.iter().rev() {
-        if let Some(window) = turn_window
-            && event.kind == "turn/start"
+        if let Some(start) = window.visit(event.seq.get() as i64, &event.kind, event.surface_op.as_ref(),
+            event.source_event_seqs.as_ref(), || history_entry_bytes(event))
         {
-            turns += 1;
-            if count >= window.min_messages && turns >= window.min_turns {
-                return Some(event.seq.get() as usize);
-            }
-        }
-        if !matches!(event.kind.as_str(), "user/message" | "assistant/message")
-            || !is_append_surface_event(event)
-        {
-            continue;
-        }
-        count += 1;
-        let mut group_start = event.seq.get() as i64;
-        for source in event_source_seqs(event) {
-            if source >= 0 && source < group_start {
-                group_start = source;
-            }
-        }
-        if count >= max_messages {
-            return Some(group_start as usize).filter(|start| *start >= first);
+            return Some(start as usize).filter(|start| *start >= first);
         }
     }
     (first == 0).then_some(0)
+}
+
+fn history_record(event: &EventEnvelope, compact: bool) -> SessionEventEntry {
+    let event = wire_event(event);
+    SessionEventEntry { event: if compact { event.compact_durable_stream() } else { event } }
 }
 
 fn opening_events(events: &[EventEnvelope]) -> impl Iterator<Item = (&str, i64, i64, &Value)> {
@@ -703,7 +674,7 @@ fn newest_stored_page(store: &JsonlSessionPersistence, request: &SessionPageRequ
         .read_log_end_with_prefix(
             &CoreSessionId::from(session_id.as_str()),
             &mut |events| {
-                start.set(page_start(events, max_messages, request.turn_window.as_ref()));
+                start.set(page_start(events, max_messages, request.max_bytes, request.turn_window.as_ref()));
                 start.get().is_some()
             },
             &mut |events| {
@@ -728,7 +699,7 @@ fn newest_stored_page(store: &JsonlSessionPersistence, request: &SessionPageRequ
     let first = log.events.first()?.seq.get() as usize;
     Some(SessionEventsPage {
         cursor: last.seq.get() as i64,
-        records: log.events[start - first..].iter().map(|event| SessionEventEntry { event: wire_event(event) }).collect(),
+        records: log.events[start - first..].iter().map(|event| history_record(event, request.compact_durable_streams == Some(true))).collect(),
         has_more: start > 0,
         opening_turn: scan.opening,
     })
@@ -769,7 +740,7 @@ fn stored_history_window(store: &JsonlSessionPersistence, request: &SessionPageR
             if at.is_some() {
                 return true;
             }
-            cut.set(page_start(events, max, request.turn_window.as_ref()));
+            cut.set(page_start(events, max, request.max_bytes, request.turn_window.as_ref()));
             cut.get().is_some()
         },
         at.is_none().then_some(&mut visit as &mut dyn FnMut(&[EventEnvelope]) -> bool),
@@ -789,7 +760,7 @@ fn stored_history_window(store: &JsonlSessionPersistence, request: &SessionPageR
     } else { (&[][..], false) };
     Some(SessionEventsPage {
         cursor, has_more, opening_turn: scan.opening,
-        records: page.iter().map(|event| SessionEventEntry { event: wire_event(event) }).collect(),
+        records: page.iter().map(|event| history_record(event, request.compact_durable_streams == Some(true))).collect(),
     })
 }
 
@@ -852,6 +823,7 @@ fn history_page(
         events,
         before_seq,
         max_messages,
+        request.max_bytes,
         cursor,
         request.turn_window.as_ref(),
     );
@@ -860,9 +832,7 @@ fn history_page(
             .filter(|event| !known_opening_turn(request, event))),
         records: page_events
             .into_iter()
-            .map(|event| SessionEventEntry {
-                event: wire_event(event),
-            })
+            .map(|event| history_record(event, request.compact_durable_streams == Some(true)))
             .collect(),
         has_more,
         cursor,
@@ -9495,6 +9465,8 @@ impl BrowserBackend {
         &self,
         request: SessionFollowRequest,
     ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
+        let window = dsh_api_session_controller::units::u010b::web_controller::resolve_history_request(&request)
+            .map_err(|error| failure_with_details(&error.code, error.message, error.details))?;
         let session_id = match &request.address {
             SessionAddress::Session { session_id } => session_id.clone(),
             SessionAddress::Subagent {
@@ -9559,32 +9531,19 @@ impl BrowserBackend {
             )?;
         }
         self.join_plugin_projections(session_id.as_str(), &mut projections).await;
-        // Oracle `resolveHistoryRequest`: the opening snapshot is the newest
-        // history page under the request's message budget and turn window.
-        let (page_events, has_more) = paginate_session_history(
-            &events,
-            None,
-            request.max_messages.unwrap_or(DEFAULT_HISTORY_MAX_MESSAGES),
-            cursor,
-            request.turn_window.as_ref(),
-        );
         let compact_durable_streams = request.compact_durable_streams == Some(true);
-        let opening_turn = opening_turn(&events, page_events.first().copied());
-        let records = page_events
-            .into_iter()
-            .map(
-                |event| dsh_api_session_controller::units::u003::wire::SessionEventEntry {
-                    event: {
-                        let event = wire_event(event);
-                        if compact_durable_streams {
-                            event.compact_durable_stream()
-                        } else {
-                            event
-                        }
-                    },
-                },
-            )
-            .collect::<Vec<_>>();
+        let (resumed_after_seq, records, has_more, opening_turn) = if let Some((cut, tail)) =
+            resume_suffix(&events, request.after_seq, cursor, window.max_bytes, |event| event.seq.get() as i64)
+        {
+            // A page already in the window owns its history and turn prefix.
+            (Some(cut), tail.iter().map(|event| history_record(event, compact_durable_streams)).collect(), cut >= 0, None)
+        } else {
+            let (page, more) = paginate_session_history(&events, None, window.max_messages, window.max_bytes,
+                cursor, window.turn_window.as_ref());
+            let opening = opening_turn(&events, page.first().copied());
+            (None, page.into_iter().map(|event| history_record(event, compact_durable_streams)).collect(), more, opening)
+        };
+        drop(events);
         let mut assistant_stream = None;
         if let Some((listener, _)) = &assistant_binding {
             let (baseline, ordinal) = listener.snapshot();
@@ -9594,6 +9553,7 @@ impl BrowserBackend {
         let snapshot = SessionFollowFrame::Snapshot {
             header: wire_header(&header),
             cursor,
+            resumed_after_seq,
             records,
             has_more,
             opening_turn,
@@ -9667,7 +9627,7 @@ impl BrowserBackend {
                 } };
                 match selected {
                     Follow::Event(id, event) => {
-                        if id != session_key || event.seq <= cursor {
+                        if id != session_key || event.seq <= delivered {
                             continue;
                         }
                         if let Some(listener) = listener.filter(|_| assistant_open) {
@@ -9697,7 +9657,7 @@ impl BrowserBackend {
                         let mut lagged = false;
                         while delivered < entry.after_seq {
                             match receiver.try_recv() {
-                                Ok((id, event)) if id == session_key && event.seq > cursor => {
+                                Ok((id, event)) if id == session_key && event.seq > delivered => {
                                     delivered = event.seq;
                                     yield event_frame(event);
                                 }
@@ -17733,6 +17693,8 @@ export function apply(ctx, config) {
                 turn_window: None,
                 activate: None,
                 assistant_stream: None,
+                max_bytes: None,
+                after_seq: None,
                 compact_durable_streams: None,
             })
             .await
@@ -17792,6 +17754,8 @@ export function apply(ctx, config) {
                 turn_window: None,
                 activate: None,
                 assistant_stream: None,
+                max_bytes: None,
+                after_seq: None,
                 compact_durable_streams: None,
             })
         };
@@ -17840,6 +17804,8 @@ export function apply(ctx, config) {
                 turn_window: None,
                 activate: None,
                 assistant_stream: None,
+                max_bytes: None,
+                after_seq: None,
                 compact_durable_streams: None,
             })
             .await
@@ -17887,6 +17853,8 @@ export function apply(ctx, config) {
                 turn_window: None,
                 activate: None,
                 assistant_stream: Some(true),
+                max_bytes: None,
+                after_seq: None,
                 compact_durable_streams: None,
             })
             .await
@@ -17962,6 +17930,8 @@ export function apply(ctx, config) {
                 turn_window: None,
                 activate: None,
                 assistant_stream: Some(true),
+                max_bytes: None,
+                after_seq: None,
                 compact_durable_streams: None,
             })
             .await
@@ -18008,6 +17978,8 @@ export function apply(ctx, config) {
             turn_window: None,
             activate: None,
             assistant_stream: Some(true),
+            max_bytes: None,
+            after_seq: None,
             compact_durable_streams: None,
         };
         let mut stream = backend.session_follow_stream(request).await.expect("follow stream");
@@ -18044,6 +18016,40 @@ export function apply(ctx, config) {
     }
 
     #[tokio::test]
+    async fn follow_resumes_the_prefetched_cut_and_then_delivers_live_events_once() {
+        let (backend, session_id, _) = backend_with_session().await;
+        backend.session_agents.resolve_agent(&session_id).await.unwrap();
+        let agent = backend.agent_host.live_registry().get(&CoreSessionId::from(session_id.as_str())).unwrap();
+        let a = agent.append_event("test/preloaded", json!({"label":"visible early"})).unwrap().seq.get();
+        let address = SessionAddress::Session { session_id: session_id.as_str().into() };
+        let request = serde_json::from_value(json!({"address":address,"maxBytes":4194304})).unwrap();
+        let page = backend.session_events(request).await.unwrap();
+        assert_eq!(page["cursor"], a);
+        let b = agent.append_event("test/before-follow", json!({})).unwrap().seq.get();
+        let request = serde_json::from_value(json!({"address":address,"maxBytes":4194304,"afterSeq":a})).unwrap();
+        let mut carrier = backend.session_follow_stream(request).await.unwrap();
+        let c = agent.append_event("test/while-opening", json!({})).unwrap().seq.get();
+        let first = carrier.next().await.unwrap().unwrap().unwrap();
+        assert_eq!(first["resumedAfterSeq"], a);
+        assert_eq!(first["cursor"], b);
+        assert_eq!(first["records"].as_array().unwrap().len(), 1);
+        assert_eq!(first["records"][0]["event"]["seq"], b);
+        let d = agent.append_event("test/after-opening", json!({})).unwrap().seq.get();
+        for seq in [c, d] {
+            let frame = tokio::time::timeout(Duration::from_secs(2), carrier.next()).await.unwrap().unwrap().unwrap().unwrap();
+            assert_eq!(frame["type"], "event");
+            assert_eq!(frame["event"]["seq"], seq);
+        }
+        assert_eq!([a, b, c, d], [d - 3, d - 2, d - 1, d]);
+
+        let request = serde_json::from_value(json!({"address":address,"afterSeq":d + 1})).unwrap();
+        let mut reset = backend.session_follow_stream(request).await.unwrap();
+        let reset = reset.next().await.unwrap().unwrap().unwrap();
+        assert!(reset.get("resumedAfterSeq").is_none(), "an unavailable cut asks the client to replace the page");
+        assert_eq!(reset["cursor"], d);
+    }
+
+    #[tokio::test]
     async fn follow_stream_delivers_interrupted_turn_events_immediately() {
         let (backend, session_id, root) = backend_with_session().await;
         // Creation leaves the Session live; resolving through the controller
@@ -18062,6 +18068,8 @@ export function apply(ctx, config) {
                 turn_window: None,
                 activate: None,
                 assistant_stream: Some(true),
+                max_bytes: None,
+                after_seq: None,
                 compact_durable_streams: None,
             })
             .await
@@ -18149,6 +18157,8 @@ export function apply(ctx, config) {
             turn_window: None,
             activate: activate.then_some(true),
             assistant_stream: None,
+            max_bytes: None,
+            after_seq: None,
             compact_durable_streams: None,
         }
     }
@@ -18374,6 +18384,8 @@ export function apply(ctx, config) {
                 turn_window: None,
                 activate: None,
                 assistant_stream: None,
+                max_bytes: None,
+                after_seq: None,
                 compact_durable_streams: None,
             })
             .await
@@ -18434,6 +18446,8 @@ export function apply(ctx, config) {
                 turn_window: None,
                 activate: None,
                 assistant_stream: Some(true),
+                max_bytes: None,
+                after_seq: None,
                 compact_durable_streams: None,
             })
             .await

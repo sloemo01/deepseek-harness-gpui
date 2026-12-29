@@ -1,4 +1,5 @@
 use super::*;
+use std::time::Instant;
 use dsh_core::events::validate_event_sequence;
 use dsh_core::ids::SessionSeq;
 use dsh_session_session_persistence_jsonl::{
@@ -259,4 +260,148 @@ async fn an_older_page_and_a_single_result_do_not_decode_unrelated_frames() {
     assert_eq!(backend.session_events(older.clone()).await.unwrap(), encode(history_page(&older, &events).unwrap()).unwrap());
     assert_eq!(backend.read_session("chat").await.unwrap_err().code, "session/read-failed");
     assert!(backend.runtime.materialized_session(&id).is_none(), "the bounded reads did not activate the chat");
+}
+
+async fn large_open_fixture(root: &Path) -> (Arc<BrowserBackend>, CoreSessionId, usize, u64) {
+    let backend = BrowserBackend::open(root).await.unwrap();
+    let id = CoreSessionId::from("chat");
+    let mut header = CoreSessionHeader::new(id.clone(), 1);
+    header.cwd = Some(root.display().to_string());
+    let handle = backend.persistence.create(header.clone(), Default::default()).await.unwrap();
+    let make = |seq, kind, surface, data: Value| {
+        let mut row = event(seq, kind, surface, None);
+        row.data = data.into();
+        row
+    };
+    let mut seq = 2;
+    let mut logical = 0;
+    let lines: Vec<_> = (1..=256).map(|number| {
+        json!({"number":number, "text":format!("{number}: {}", "Synthetic file bytes abcdefghijklmnopqrstuvwxyz. ".repeat(2))})
+    }).collect();
+    let text = lines.iter().filter_map(|row| row["text"].as_str()).collect::<Vec<_>>().join("\n");
+    let start = [
+        make(0, "turn/start", false, json!({"turn":1})),
+        make(1, "user/message", true, json!({"turn":1,"id":"prompt","source":{"kind":"user"},
+            "role":"user","content":[{"type":"text","text":"Read the fixtures."}]})),
+    ];
+    handle.append(&start).await.unwrap();
+    for step in 1..=980 {
+        let call_id = format!("call-{step}");
+        let rows = [
+            make(seq, "step/start", false, json!({"turn":1,"step":step})),
+            make(seq + 1, "assistant/message", true, json!({"turn":1,"step":step,"stream":[],"message":{
+                "role":"assistant","id":format!("reply-{step}"),"source":{"kind":"model","provider":"fixture","model":"fixture"},
+                "content":[{"type":"tool-call","id":call_id,"name":"read","arguments":r#"{"file_path":"fixture.txt"}"#}]}})),
+            make(seq + 2, "tool/result", true, json!({"turn":1,"step":step,"name":"read","message":{
+                "role":"tool","id":format!("result-{step}"),"toolCallId":call_id,"source":{"kind":"tool","callId":call_id},
+                "content":[{"type":"text","text":text}]},
+                "meta":{"path":"/fixture.txt","offset":1,"totalLines":256,"lines":lines}})),
+            make(seq + 3, "step/end", false, json!({"turn":1,"step":step})),
+        ];
+        logical += encode_event_lines(&rows).unwrap().len();
+        handle.append(&rows).await.unwrap();
+        seq += 4;
+    }
+    handle.append(&[make(seq, "turn/end", false, json!({"turn":1,"reason":{"kind":"completed"}}))]).await.unwrap();
+    handle.close().await.unwrap();
+    let path = backend.persistence.locate(&header).unwrap().path;
+    (backend, id, logical, std::fs::metadata(path).unwrap().len())
+}
+
+fn window_request() -> Value {
+    json!({"maxMessages":500,"turnWindow":{"minMessages":50,"minTurns":2}})
+}
+
+const OPENING_BYTES: usize = 4 << 20;
+
+fn budgeted_window(bytes: usize) -> Value {
+    let mut options = window_request();
+    options["maxBytes"] = bytes.into();
+    options
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_long_chat_opens_with_the_same_byte_budget_for_page_and_follow() {
+    let root = tempfile::tempdir().unwrap();
+    let (backend, id, logical, _) = large_open_fixture(root.path()).await;
+    assert!(logical >= 50 << 20);
+    let page = backend.session_events(request(budgeted_window(OPENING_BYTES))).await.unwrap();
+    let records = page["records"].as_array().unwrap();
+    let bytes = serde_json::to_vec(records).unwrap().len();
+    assert!(bytes <= OPENING_BYTES, "the initial record list used {bytes} bytes");
+    assert_eq!(page["hasMore"], true);
+    assert_eq!(page["openingTurn"]["startSeq"], 0);
+    let messages = |records: &[Value]| records.iter().filter(|entry| {
+        entry["event"]["type"] == "assistant/message" || entry["event"]["type"] == "user/message"
+    }).count();
+    assert!(messages(records) >= 50);
+    let floor = backend.session_events(request(budgeted_window(2048))).await.unwrap();
+    assert_eq!(messages(floor["records"].as_array().unwrap()), 50, "even one oversized message cannot erase the newest 50");
+    let mut follow = budgeted_window(OPENING_BYTES);
+    follow["address"] = json!({"kind":"session","sessionId":id.as_str()});
+    let mut carrier = backend.session_follow_stream(serde_json::from_value(follow).unwrap()).await.unwrap();
+    let snapshot = carrier.next().await.unwrap().unwrap().unwrap();
+    assert_eq!(snapshot["cursor"], page["cursor"]);
+    assert_eq!(snapshot["records"], page["records"]);
+    assert_eq!(snapshot["openingTurn"], page["openingTurn"]);
+}
+
+#[tokio::test]
+async fn an_optional_byte_budget_keeps_the_small_legacy_page() {
+    let events = chat(28, 4);
+    let store = stored(&events, |_| {}).await;
+    let prior = newest_stored_page(&store, &request(window_request())).unwrap();
+    let budgeted = newest_stored_page(&store, &request(budgeted_window(OPENING_BYTES))).unwrap();
+    assert_eq!(budgeted, prior);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "opt-in timing on a synthetic log"]
+async fn measure_synthetic_history_open() {
+    let root = tempfile::tempdir().unwrap();
+    let (backend, id, logical, stored) = large_open_fixture(root.path()).await;
+    let elapsed = |start: Instant| start.elapsed().as_secs_f64() * 1_000.0;
+    let follow = || serde_json::from_value::<SessionFollowRequest>(json!({
+        "address":{"kind":"session","sessionId":id.as_str()}, "compactDurableStreams":true,
+        "assistantStream":true,"maxMessages":500,"maxBytes":OPENING_BYTES,"turnWindow":{"minMessages":50,"minTurns":2}
+    })).unwrap();
+    let start = Instant::now();
+    let page = backend.session_events(request(budgeted_window(OPENING_BYTES))).await.unwrap();
+    let page_ms = elapsed(start);
+    let start = Instant::now();
+    let page_bytes = serde_json::to_vec(&page).unwrap().len();
+    let encode_ms = elapsed(start);
+    let cursor = page["cursor"].as_i64().unwrap();
+    drop(page);
+    let snapshot = |backend: Arc<BrowserBackend>, follow| async move {
+        let mut stream = backend.session_follow_stream(follow).await.unwrap();
+        stream.next().await.unwrap().unwrap().unwrap()
+    };
+    let start = Instant::now();
+    let passive = snapshot(backend.clone(), follow()).await;
+    let passive_ms = elapsed(start);
+    let follow_bytes = serde_json::to_vec(&passive).unwrap().len();
+    let passive_count = passive["records"].as_array().unwrap().len();
+    assert_eq!(passive["cursor"], cursor);
+    drop(passive);
+    // Activation after the read may share the storage decoder's recent memo.
+    let start = Instant::now();
+    backend.agent_host.resolve_agent(id.as_str()).await.unwrap();
+    let activate_ms = elapsed(start);
+    let start = Instant::now();
+    let active = snapshot(backend.clone(), follow()).await;
+    let active_ms = elapsed(start);
+    let active_cursor = active["cursor"].as_i64().unwrap();
+    assert!(active_cursor >= cursor);
+    drop(active);
+    let mut resumed = follow();
+    resumed.after_seq = Some(cursor);
+    let start = Instant::now();
+    let resumed = snapshot(backend, resumed).await;
+    let resume_ms = elapsed(start);
+    let resume_count = resumed["records"].as_array().unwrap().len();
+    let resume_bytes = serde_json::to_vec(&resumed["records"]).unwrap().len();
+    assert_eq!(resumed["resumedAfterSeq"], cursor);
+    assert_eq!(resume_count as i64, active_cursor - cursor);
+    eprintln!("synthetic open: {logical} logical / {stored} stored bytes; newest {page_bytes} bytes in {page_ms:.1} ms, encode {encode_ms:.1} ms; cold follow {follow_bytes} bytes ({passive_count} records) in {passive_ms:.1} ms; activate after read {activate_ms:.1} ms; live follow {active_ms:.1} ms; resumed follow {resume_bytes} record bytes ({resume_count} records) in {resume_ms:.1} ms");
 }

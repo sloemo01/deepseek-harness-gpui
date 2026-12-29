@@ -454,6 +454,7 @@ impl Mux {
                 }
                 serde_json::from_str::<Frame>(&data).map_err(|_| "invalid mux frame".to_owned())
             })();
+            drop(event);
             match result {
                 Ok(Frame::Item { stream_id, value }) => {
                     if let Some((endpoint, _)) = streams.iter().find(|(_, id)| *id == stream_id) {

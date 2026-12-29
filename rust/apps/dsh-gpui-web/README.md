@@ -179,6 +179,8 @@ Closed work rows keep their headers but not their card bodies. Opening a row bui
 
 The window targets 32 MiB of loaded history text per chat. It releases the oldest eligible result bodies outside the visible rows, even within a running turn, but keeps their sequence and headings. Opening one loads its original event; a failed load can be retried. Visible and open cards, call and message inputs, and results used by specialized rows or conversation state take priority over the budget. Search and export still read the authoritative Host history.
 
+Opening a stored chat asks for about 4 MiB of history records, keeping at least the newest 50 messages when available. Follow extends a verified preview from its last sequence, sending only the intervening records and then the live stream. If it cannot extend that page, it sends a new authoritative page instead. Callers that omit the byte limit still get the message-aligned window.
+
 ### Workspace switching
 
 Choose a workspace from the hero chip. The selected workspace scopes the sidebar history and supplies the `workspaceId` for the next session. Use `--workspaces true --sessions true` to exercise the workspace picker and restore a session from the selected workspace using the mock.

@@ -730,7 +730,9 @@ impl NativeSessionEventStream {
             through_seq: None,
             before_seq: Some(options.before_seq),
             max_messages: Some(options.max_messages),
+            max_bytes: None,
             turn_window: Some(options.turn_window),
+            compact_durable_streams: None,
         };
         let page: SessionPage = self
             .client
@@ -777,6 +779,8 @@ impl NativeSessionEventStream {
                 activate: Some(true),
                 assistant_stream: Some(true),
                 max_messages: Some(options.max_messages),
+                max_bytes: None,
+                after_seq: None,
                 turn_window: Some(options.turn_window),
                 compact_durable_streams: Some(true),
             };

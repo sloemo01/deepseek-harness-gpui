@@ -10,6 +10,7 @@ use crate::units::u003::wire::{
 use crate::units::u010b::assistant_streams::{
     AssistantStreamListener, SessionAssistantStreamsListener,
 };
+use crate::units::u010b::history_records::{HistoryCut, history_entry_bytes, resume_suffix};
 use async_trait::async_trait;
 use futures::stream::BoxStream;
 use serde_json::json;
@@ -34,12 +35,6 @@ fn bad_request(message: impl Into<String>) -> RemoteFailure {
 
 fn internal(message: impl Into<String>) -> RemoteFailure {
     remote_error("gateway/internal", message, json!({}))
-}
-
-fn compact_history_record(record: &SessionHistoryRecord) -> SessionHistoryRecord {
-    crate::units::u003::wire::SessionEventEntry {
-        event: record.event.compact_durable_stream(),
-    }
 }
 
 /// Select the Session whose log an address names.
@@ -78,6 +73,7 @@ pub struct ResolvedHistoryRequest {
     pub through_seq: Option<i64>,
     pub before_seq: Option<i64>,
     pub max_messages: usize,
+    pub max_bytes: Option<usize>,
     pub turn_window: Option<SessionTurnWindow>,
 }
 
@@ -89,12 +85,20 @@ fn valid_nonnegative(value: i64) -> bool {
 pub fn resolve_history_request(
     request: &SessionFollowRequest,
 ) -> Result<ResolvedHistoryRequest, RemoteFailure> {
-    resolve_history_window(
+    if request.max_bytes.is_some_and(|bytes| bytes == 0 || bytes as u128 > 9_007_199_254_740_991) {
+        return Err(bad_request("maxBytes must be a positive safe integer"));
+    }
+    if request.after_seq.is_some_and(|seq| seq != -1 && !valid_nonnegative(seq)) {
+        return Err(bad_request("afterSeq must be a safe integer greater than or equal to -1"));
+    }
+    let mut window = resolve_history_window(
         request.turn_window.clone(),
         request.max_messages,
         None,
         None,
-    )
+    )?;
+    window.max_bytes = request.max_bytes;
+    Ok(window)
 }
 
 /// Validate page-shaped window fields shared by follow and explicit page reads.
@@ -132,6 +136,7 @@ pub fn resolve_history_window(
         through_seq,
         before_seq,
         max_messages,
+        max_bytes: None,
         turn_window,
     })
 }
@@ -325,13 +330,19 @@ pub fn history(
             observation.cursor
         )));
     }
-    let (events, has_more) = paginate(
-        &observation.events,
-        request.before_seq,
-        request.max_messages,
-        cursor,
-        request.turn_window.as_ref(),
-    );
+    let (events, has_more) = if request.max_bytes.is_some() {
+        let end = (cursor + 1).min(request.before_seq.unwrap_or(cursor + 1)).max(0) as usize;
+        let end = end.min(observation.events.len());
+        let mut window = HistoryCut::new(request.max_messages, request.max_bytes, request.turn_window.as_ref());
+        let cut = observation.events[..end].iter().rev().find_map(|event| {
+            window.visit(event.seq, &event.event_type, event.surface_op.as_ref(), event.source_event_seqs.as_ref(),
+                || history_entry_bytes(event))
+        }).unwrap_or(0).max(0) as usize;
+        let cut = cut.min(end);
+        (observation.events[cut..end].to_vec(), cut > 0)
+    } else {
+        paginate(&observation.events, request.before_seq, request.max_messages, cursor, request.turn_window.as_ref())
+    };
     let mut scan = super::history_records::OpeningTurnScan::default();
     if let Some(first) = events.first().filter(|event| event.event_type != "turn/start") {
         let cut = observation.events.partition_point(|event| event.seq < first.seq);
@@ -699,7 +710,13 @@ impl<H: WebHistoryController + ?Sized + 'static> WebController<H> {
             Err(error) => return Err(error),
         };
         validate_observation_address(&request.address, &observation)?;
-        let page = history(&observation, &spec)?;
+        let resumed = resume_suffix(&observation.events, request.after_seq, observation.cursor, spec.max_bytes, |event| event.seq);
+        let (resumed_after_seq, page) = if let Some((cut, tail)) = resumed {
+            (Some(cut), WebHistoryPage { cursor: observation.cursor, has_more: cut >= 0, opening_turn: None,
+                records: tail.iter().cloned().map(|event| SessionHistoryRecord { event }).collect() })
+        } else {
+            (None, history(&observation, &spec)?)
+        };
         let projections = projections(&observation)?;
         let mut assistant_stream: Option<SessionAssistantStreamBaseline> = None;
         if let Some(listener) = &assistant_listener {
@@ -711,13 +728,14 @@ impl<H: WebHistoryController + ?Sized + 'static> WebController<H> {
         let cursor = page.cursor;
         let compact_durable_streams = request.compact_durable_streams == Some(true);
         let records = if compact_durable_streams {
-            page.records.iter().map(compact_history_record).collect()
+            page.records.into_iter().map(|record| SessionHistoryRecord { event: record.event.compact_durable_stream() }).collect()
         } else {
             page.records
         };
         let snapshot = SessionFollowFrame::Snapshot {
             header: observation.header.clone(),
             cursor: page.cursor,
+            resumed_after_seq,
             records,
             has_more: page.has_more,
             opening_turn: page.opening_turn,

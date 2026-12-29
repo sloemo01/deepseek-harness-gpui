@@ -624,6 +624,7 @@ impl Mux {
                     SocketEvent::Text(data) => data,
                 };
                 let frame = decode_frame(&data, MAX_MUX_BYTES);
+                drop(data);
                 match frame {
                     Ok(Frame::Item { stream_id, value }) => {
                         if let Some((endpoint, _)) = streams.iter().find(|(_, id)| *id == stream_id) {

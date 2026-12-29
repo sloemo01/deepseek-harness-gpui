@@ -118,6 +118,8 @@ fn initial_history_request(address: Value) -> Value {
     json!({
         "address": address,
         "maxMessages": HISTORY_MAX_MESSAGES,
+        "maxBytes": HISTORY_OPENING_BYTES,
+        "compactDurableStreams": true,
         "turnWindow": {
             "minMessages": HISTORY_MIN_MESSAGES,
             "minTurns": HISTORY_MIN_TURNS,
@@ -125,15 +127,20 @@ fn initial_history_request(address: Value) -> Value {
     })
 }
 
-/// The newest `session/events` page of a Session.
-struct HistoryPreview {
-    page: Value,
-    events: Vec<SessionWireEvent>,
+/// Target for the serialized opening page, alongside its message floor.
+const HISTORY_OPENING_BYTES: usize = 4 << 20;
+
+fn inner_record(record: &Value) -> &Value {
+    record.get("event").unwrap_or(record)
+}
+
+fn into_record(mut record: Value) -> Value {
+    record.get_mut("event").map(Value::take).unwrap_or(record)
 }
 
 /// Read the newest page of the Session at `address`, and compile what the code
 /// blocks of its last replies need to be coloured.
-async fn read_history_preview(address: Value) -> Result<HistoryPreview, String> {
+async fn read_history_preview(address: Value) -> Result<Value, String> {
     // A long Session's newest page can exceed the default 1 MiB RPC cap; the
     // oracle reads it without a response limit.
     let page = transport::unary_result_within::<Value>(
@@ -147,28 +154,22 @@ async fn read_history_preview(address: Value) -> Result<HistoryPreview, String> 
         UnaryFailure::Remote(error) => error.to_string(),
     })?
     .ok_or("session/events returned no value")?;
-    let events = page
-        .get("records")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|record| SessionWireEvent::deserialize(record.get("event").unwrap_or(record)).ok())
-        .collect::<Vec<_>>();
     // The one thread of a browser's page would only do this work earlier.
-    if cfg!(not(target_arch = "wasm32")) {
-        last_replies(&events, WARMED_BYTES).for_each(super::highlight::warm);
+    if cfg!(not(target_arch = "wasm32")) && let Some(records) = page["records"].as_array() {
+        last_replies(records, WARMED_BYTES).for_each(super::highlight::warm);
     }
-    Ok(HistoryPreview { page, events })
+    Ok(page)
 }
 
 /// The texts of the replies in `events` from the last one back, until they
 /// have `bytes`.
-fn last_replies(events: &[SessionWireEvent], bytes: usize) -> impl Iterator<Item = &str> {
+fn last_replies(events: &[Value], bytes: usize) -> impl Iterator<Item = &str> {
     events
         .iter()
         .rev()
-        .filter(|event| event.event_type == "assistant/message")
-        .filter_map(|event| event.data.pointer("/message/content")?.as_array())
+        .map(inner_record)
+        .filter(|event| event["type"] == "assistant/message")
+        .filter_map(|event| event.pointer("/data/message/content")?.as_array())
         .flatten()
         .filter(|block| block.get("type").and_then(Value::as_str) == Some("text"))
         .filter_map(|block| block.get("text")?.as_str())
@@ -179,23 +180,25 @@ fn last_replies(events: &[SessionWireEvent], bytes: usize) -> impl Iterator<Item
         })
 }
 
-fn initial_follow_request(address: Value) -> Value {
+fn initial_follow_request(address: Value, after: Option<i64>) -> Value {
     let mut request = initial_history_request(address);
     if let Some(object) = request.as_object_mut() {
         object.insert("activate".into(), json!(true));
         object.insert("assistantStream".into(), json!(true));
-        object.insert("compactDurableStreams".into(), json!(true));
+        if let Some(after) = after {
+            object.insert("afterSeq".into(), after.into());
+        }
     }
     request
 }
 
 /// The loaded prefix may join a fresh suffix only at a contiguous sequence cut.
-fn history_prefix(loaded: &[super::history::Entry], first: i64, cursor: i64) -> Option<Vec<Value>> {
+fn history_prefix(loaded: &[super::history::Entry], first: i64, cursor: i64) -> Option<usize> {
     let last = loaded.last()?.seq?;
     if last.saturating_add(1) < first || last > cursor {
         return None;
     }
-    let mut prefix = Vec::new();
+    let mut count = 0;
     let mut previous: Option<i64> = None;
     for saved in loaded {
         let seq = saved.seq?;
@@ -206,24 +209,26 @@ fn history_prefix(loaded: &[super::history::Entry], first: i64, cursor: i64) -> 
             return None;
         }
         previous = Some(seq);
-        let event: Value = serde_json::from_str(&saved.raw).ok()?;
-        prefix.push(json!({"type": "event", "event": event}));
+        count += 1;
     }
-    (previous.is_some_and(|seq| seq.checked_add(1) == Some(first))).then_some(prefix)
+    (previous.is_some_and(|seq| seq.checked_add(1) == Some(first))).then_some(count)
+}
+
+fn continues_after(records: &[Value], after: i64, cursor: i64) -> bool {
+    if after < -1 || cursor < after || cursor.checked_sub(after).and_then(|count| usize::try_from(count).ok()) != Some(records.len()) {
+        return false;
+    }
+    records.iter().enumerate().all(|(offset, record)| inner_record(record)["seq"].as_i64() == Some(after + 1 + offset as i64))
 }
 
 #[cfg(test)]
 mod history_window_tests {
-    use super::{SessionWireEvent, initial_follow_request, initial_history_request, last_replies};
+    use super::{initial_follow_request, initial_history_request, last_replies};
     use serde_json::json;
 
     #[test]
     fn the_last_replies_are_read_past_steps_without_text() {
-        let event = |kind: &str, content: serde_json::Value| SessionWireEvent {
-            event_type: kind.into(),
-            data: json!({"message": {"content": content}}),
-            ..SessionWireEvent::default()
-        };
+        let event = |kind: &str, content: serde_json::Value| json!({"type":kind,"data":{"message":{"content":content}}});
         let events = [
             event("assistant/message", json!([{"type": "text", "text": "too far back"}])),
             event("assistant/message", json!([{"type": "reasoning", "text": "no"}, {"type": "text", "text": "with code"}])),
@@ -242,6 +247,8 @@ mod history_window_tests {
             json!({
                 "address": address,
                 "maxMessages": 500,
+                "maxBytes": 4194304,
+                "compactDurableStreams": true,
                 "turnWindow": {"minMessages": 50, "minTurns": 2},
             })
         );
@@ -251,13 +258,15 @@ mod history_window_tests {
     fn initial_follow_pairs_the_oracle_window_with_live_stream_options() {
         let address = json!({"kind": "session", "sessionId": "session-1"});
         assert_eq!(
-            initial_follow_request(address.clone()),
+            initial_follow_request(address.clone(), Some(193)),
             json!({
                 "address": address,
                 "activate": true,
                 "assistantStream": true,
                 "compactDurableStreams": true,
+                "afterSeq": 193,
                 "maxMessages": 500,
+                "maxBytes": 4194304,
                 "turnWindow": {"minMessages": 50, "minTurns": 2},
             })
         );
@@ -388,6 +397,8 @@ pub(super) struct Turn {
     pub(super) snapshot_ready: bool,
     /// Whether a `session/events` page was shown before the follow snapshot.
     history_preview: bool,
+    preview_cursor: Option<i64>,
+    requested_resume: Option<i64>,
     /// A conversation with messages was opened and its log is on the way.
     pub(super) opening: bool,
     /// Figures of the conversation before, shown until this one's are read.
@@ -510,6 +521,8 @@ impl Turn {
             carrier: None,
             snapshot_ready: false,
             history_preview: false,
+            preview_cursor: None,
+            requested_resume: None,
             opening: false,
             stand_in: None,
             creating: false,
@@ -635,6 +648,13 @@ impl Turn {
         saved.fold(event, &mut self.activity);
         self.history_bytes += saved.raw.len();
         self.events.push(saved);
+    }
+
+    fn fold_open_record(&mut self, event: Value) {
+        self.fold_record(&event);
+        if let Ok(event) = serde_json::from_value::<SessionWireEvent>(event) {
+            self.transcript.append_event(&event);
+        }
     }
 
     pub(super) fn can_page_history(&self) -> bool {
@@ -868,8 +888,11 @@ impl Hero {
             if let Some(id) = id {
                 super::message_images::files_changed(id);
                 self.turn.session = Some(id.to_owned());
-                self.follow_session(id.to_owned(), window, cx);
-                self.preview_history(id, window, cx);
+                if self.turn.opening {
+                    self.preview_history(id, window, cx);
+                } else {
+                    self.follow_session(id.to_owned(), window, cx);
+                }
                 if self.turn.opening {
                     // With the history rather than after the follow opens, so
                     // that the goal, the to-dos and the Timeline show with it.
@@ -1715,8 +1738,10 @@ impl Hero {
         let failed_owner = owner.clone();
         let target = window.to_async(cx);
         let failed_target = target.clone();
+        let resume = self.turn.preview_cursor.take();
+        self.turn.requested_resume = resume;
         let args = json!({
-            "request": initial_follow_request(self.subagents.wire_address(&id)),
+            "request": initial_follow_request(self.subagents.wire_address(&id), resume),
         });
         let result = Mux::open(
             &[(FOLLOW, args)],
@@ -1769,31 +1794,25 @@ impl Hero {
 
     /// Replace the session's events and activity with the `records` and
     /// `hasMore` of a follow snapshot or `session/events` page.
-    fn replace_records(&mut self, value: &Value, kept_prefix: bool) {
+    fn replace_records(&mut self, value: &mut Value, kept_prefix: usize) {
         self.turn.rail.checked_fill = false;
-        let records = value
-            .get("records")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
-        self.turn.has_more = value
-            .get("hasMore")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
-        if !kept_prefix {
+        let records = match value.get_mut("records").map(Value::take) {
+            Some(Value::Array(records)) => records,
+            _ => Vec::new(),
+        };
+        if kept_prefix == 0 {
+            self.turn.has_more = value["hasMore"].as_bool().unwrap_or(false);
             self.turn.opening_turn = value.get("openingTurn")
                 .and_then(|opening| super::activity::OpeningTurn::deserialize(opening).ok())
                 .filter(|opening| records.first().is_some_and(|record| {
-                    record.get("event").unwrap_or(record)["seq"].as_i64()
+                    inner_record(record)["seq"].as_i64()
                         .is_some_and(|seq| opening.start_seq < seq)
                 }));
         }
-        let mut reused: HashMap<_, _> = std::mem::take(&mut self.turn.events).into_iter()
-            .filter_map(|entry| Some((entry.seq?, entry))).filter(|(_, entry)| entry.replay.is_some())
-            .collect();
+        self.turn.events.truncate(kept_prefix);
         self.turn.history_bytes = 0;
-        self.turn.events.reserve(records.len());
         self.turn.activity.clear();
+        self.turn.transcript.replace_events(std::iter::empty());
         let cwd = self
             .turn
             .session
@@ -1801,29 +1820,33 @@ impl Hero {
             .and_then(|id| self.sessions.cwd_of(id));
         self.turn.activity.set_cwd(cwd);
         self.turn.activity.seed_history(self.turn.opening_turn.as_ref());
-        for record in records {
-            let event = record.get("event").unwrap_or(record);
-            if kept_prefix && let Some(saved) = event["seq"].as_i64().and_then(|seq| reused.remove(&seq))
-                && saved.raw.as_ref() == event.to_string()
-            {
-                self.turn.history_bytes += saved.raw.len();
-                saved.fold(event, &mut self.turn.activity);
-                self.turn.events.push(saved);
-            } else {
-                self.turn.fold_record(event);
+        // Refold the retained prefix one record at a time. Don't parse it all
+        // into a Value tree alongside the new page.
+        for saved in &self.turn.events {
+            self.turn.history_bytes += saved.raw.len();
+            if let Ok(event) = serde_json::from_str::<Value>(&saved.raw) {
+                saved.fold(&event, &mut self.turn.activity);
+                if let Ok(event) = serde_json::from_value::<SessionWireEvent>(event) {
+                    self.turn.transcript.append_event(&event);
+                }
             }
+        }
+        self.turn.events.reserve(records.len());
+        for record in records {
+            self.turn.fold_open_record(into_record(record));
         }
     }
 
     /// Show the newest `session/events` page of a top-level Session while its
-    /// `session/follow` opens, which a Host still booting answers only once
-    /// its backend is ready. The follow snapshot replaces these rows; a page
-    /// read after it, or for a session no longer open, is dropped.
-    fn preview_history(&mut self, id: &str, window: &Window, cx: &mut Context<Self>) {
+    /// Host starts. Follow can then continue from this cut rather than sending
+    /// the same records again. A failed preview still opens a full follow.
+    fn preview_history(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let address = self.subagents.wire_address(id);
         if address.get("kind").and_then(Value::as_str) != Some("session") {
+            self.follow_session(id.to_owned(), window, cx);
             return;
         }
+        let id = id.to_owned();
         let generation = self.turn.follow_generation;
         cx.spawn_in(window, async move |this, cx| {
             let reading = read_history_preview(address);
@@ -1831,7 +1854,7 @@ impl Hero {
             #[cfg(not(target_arch = "wasm32"))]
             let reading = cx.background_executor().spawn(reading);
             let read = reading.await;
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 if this.turn.follow_generation != generation || this.turn.snapshot_ready {
                     return;
                 }
@@ -1839,15 +1862,23 @@ impl Hero {
                     Ok(read) => this.show_history_page(read, cx),
                     Err(error) => log::warn!("session/events: {error}"),
                 }
+                this.follow_session(id, window, cx);
             });
         })
         .detach();
     }
 
-    fn show_history_page(&mut self, HistoryPreview { page, events }: HistoryPreview, cx: &mut Context<Self>) {
+    fn show_history_page(&mut self, mut page: Value, cx: &mut Context<Self>) {
         self.turn.history_preview = true;
-        self.replace_records(&page, false);
-        self.turn.transcript.replace_events(&events);
+        self.turn.preview_cursor = page["cursor"].as_i64().filter(|&cursor| {
+            page["records"].as_array().is_some_and(|records| {
+                let after = if let Some(first) = records.first() {
+                    inner_record(first)["seq"].as_i64().and_then(|seq| seq.checked_sub(1))
+                } else { Some(-1) };
+                after.is_some_and(|after| continues_after(records, after, cursor))
+            })
+        });
+        self.replace_records(&mut page, 0);
         self.turn.sync_lines();
         if self.turn.activity.all_presented().next().is_some() {
             self.load_present_host(cx);
@@ -1862,34 +1893,49 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         let mut reading_position = None;
-        let mut kept_prefix = false;
-        if value.get("type").and_then(Value::as_str) == Some("snapshot") {
+        let opened = value["type"] == "snapshot";
+        if opened {
             reading_position = self.turn.follow.position(&self.turn.list, &self.turn.lines.borrow());
-            let cursor = value.get("cursor").and_then(Value::as_i64);
-            if let Some(records) = value.get_mut("records").and_then(Value::as_array_mut) {
-                for record in records.iter_mut().filter_map(Value::as_object_mut) {
-                    record.entry("type").or_insert_with(|| Value::String("event".into()));
+            let requested = self.turn.requested_resume.take();
+            let cursor = value["cursor"].as_i64();
+            if let Some(after) = value["resumedAfterSeq"].as_i64() {
+                let loaded = self.turn.events.last().and_then(|entry| entry.seq).unwrap_or(-1);
+                if requested != Some(after) || loaded != after || !cursor.is_some_and(|cursor| {
+                    value["records"].as_array().is_some_and(|records| continues_after(records, after, cursor))
+                }) {
+                    // The untrusted suffix did not extend our page. Ask for
+                    // the authoritative window, without the resume hint.
+                    if let Some(session) = self.turn.session.clone() {
+                        self.follow_session(session, window, cx);
+                    }
+                    return;
                 }
-                if let Some(cursor) = cursor
-                    && let Some(first) = records.first().and_then(|entry| entry.pointer("/event/seq"))
-                        .and_then(Value::as_i64)
-                    && let Some(mut prefix) = history_prefix(&self.turn.events, first, cursor)
-                {
-                    prefix.append(records);
-                    *records = prefix;
-                    value["hasMore"] = self.turn.has_more.into();
-                    kept_prefix = true;
+                if let Value::Array(records) = value["records"].take() {
+                    for record in records {
+                        self.turn.fold_open_record(into_record(record));
+                    }
+                }
+            } else {
+                let prefix = cursor.and_then(|cursor| {
+                    let first = inner_record(value["records"].as_array()?.first()?)["seq"].as_i64()?;
+                    history_prefix(&self.turn.events, first, cursor)
+                }).unwrap_or(0);
+                self.replace_records(&mut value, prefix);
+            }
+            self.turn.transcript.replace_assistant_baseline(value.get("assistantStream"));
+        } else if value["type"] == "event" && let Some(event) = value.get("event") {
+            if let Some(last) = self.turn.events.last().and_then(|entry| entry.seq)
+                && let Some(seq) = event["seq"].as_i64()
+            {
+                if seq <= last {
+                    return;
+                }
+                if self.turn.snapshot_ready && seq != last + 1 {
+                    self.follow_ended("session follow skipped a committed record".into(), window, cx);
+                    return;
                 }
             }
-        }
-        match value.get("type").and_then(Value::as_str) {
-            Some("snapshot") => self.replace_records(&value, kept_prefix),
-            Some("event") => {
-                if let Some(event) = value.get("event") {
-                    self.turn.fold_record(event);
-                }
-            }
-            _ => {}
+            self.turn.fold_record(event);
         }
         let event_type = value.pointer("/event/type").and_then(Value::as_str);
         // A reply shows the files as its turn left them.
@@ -1915,41 +1961,47 @@ impl Hero {
                         || kind.starts_with("plugin:timeline/")
                         || kind == "subagent/catalog"
                 });
-        let frame: SessionFollowFrame = match serde_json::from_value(value) {
-            Ok(frame) => frame,
-            Err(error) => {
-                self.turn.snapshot_ready = false;
-                self.turn_failed(format!("{FOLLOW}: {error}"), window, cx);
-                return;
+        let frame: Option<SessionFollowFrame> = if opened {
+            drop(value);
+            None
+        } else {
+            match serde_json::from_value(value) {
+                Ok(frame) => Some(frame),
+                Err(error) => {
+                    self.turn.snapshot_ready = false;
+                    self.turn_failed(format!("{FOLLOW}: {error}"), window, cx);
+                    return;
+                }
             }
         };
-        let opened = matches!(frame, SessionFollowFrame::Snapshot { .. });
-        let ended = matches!(&frame, SessionFollowFrame::Event { event }
+        let ended = matches!(&frame, Some(SessionFollowFrame::Event { event })
             if event.event_type == "turn/end");
         let sidebar_turn = match &frame {
-            SessionFollowFrame::Event { event } if event.event_type == "turn/start" || ended => {
+            Some(SessionFollowFrame::Event { event }) if event.event_type == "turn/start" || ended => {
                 Some((event.time, !ended))
             }
             _ => None,
         };
         let sidebar_title = match &frame {
-            SessionFollowFrame::Event { event } if event.event_type == "session/title" => event
+            Some(SessionFollowFrame::Event { event }) if event.event_type == "session/title" => event
                 .data
                 .get("title")
                 .and_then(serde_json::Value::as_str)
                 .map(|title| SharedString::from(title.to_owned())),
             _ => None,
         };
-        let step_ended = matches!(&frame, SessionFollowFrame::Event { event }
+        let step_ended = matches!(&frame, Some(SessionFollowFrame::Event { event })
             if event.event_type == "step/end");
-        let directory_changed = matches!(&frame, SessionFollowFrame::Event { event }
+        let directory_changed = matches!(&frame, Some(SessionFollowFrame::Event { event })
             if event.event_type == "workspace-root/change");
         let had_rows = self.turn.has_rows();
-        let streamed = matches!(frame, SessionFollowFrame::AssistantStream { .. });
+        let streamed = matches!(frame, Some(SessionFollowFrame::AssistantStream { .. }));
         if opened {
             self.turn.opening = false;
         }
-        self.turn.transcript.apply_frame(frame);
+        if let Some(frame) = frame {
+            self.turn.transcript.apply_frame(frame);
+        }
         if streamed {
             // A fast model sends many parts a frame; the next frame shows them.
             // A covered chat takes them in when it is drawn again.
@@ -3648,6 +3700,39 @@ mod reconnect_tests {
     }
 
     #[gpui::test]
+    fn follow_extends_the_visible_preview_without_refolding_or_repeating_it(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (chat, cx) = cx.add_window_view(Hero::new);
+        let record = |seq| json!({"type":"event", "event": {"seq":seq,"time":seq,"type":"user/message",
+            "surfaceOp":"append","data":{"id":format!("message-{seq}"),"source":{"kind":"user"},"role":"user",
+                "content":[{"type":"text","text":format!("message {seq}")}]}}});
+        chat.update_in(cx, |chat, window, cx| {
+            chat.show_history_page(json!({"cursor":9,"hasMore":true,"records":[record(8), record(9)]}), cx);
+            let first = chat.turn.events[0].raw.clone();
+            let before = chat.turn.lines.borrow().len();
+            chat.turn.requested_resume = chat.turn.preview_cursor.take();
+            assert_eq!(chat.turn.requested_resume, Some(9));
+            chat.receive_session(json!({"type":"snapshot","cursor":11,"resumedAfterSeq":9,
+                "hasMore":false,"records":[record(10),record(11)],"projections":{}}), window, cx);
+            assert_eq!(chat.turn.lines.borrow().len(), before + 2);
+            assert!(chat.turn.has_more && chat.turn.snapshot_ready);
+            assert!(std::sync::Arc::ptr_eq(&chat.turn.events[0].raw, &first), "the preview was not built again");
+            chat.receive_session(record(12), window, cx);
+            chat.receive_session(record(12), window, cx);
+            assert_eq!(chat.turn.events.iter().filter_map(|row| row.seq).collect::<Vec<_>>(), (8..=12).collect::<Vec<_>>());
+
+            chat.turn.requested_resume = Some(12);
+            chat.receive_session(json!({"type":"snapshot","cursor":14,"resumedAfterSeq":12,
+                "records":[record(14)],"hasMore":false,"projections":{}}), window, cx);
+            assert_eq!(chat.turn.events.last().unwrap().seq, Some(12), "a discontinuous suffix is not added");
+        });
+    }
+
+    #[gpui::test]
     fn damaged_history_keeps_the_newest_page_and_the_unsent_message(cx: &mut TestAppContext) {
         cx.update(|cx| {
             dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
@@ -3662,7 +3747,7 @@ mod reconnect_tests {
                 "data": {"id": "newest", "role": "user", "source": {"kind": "user"},
                     "content": [{"type": "text", "text": "The newest message"}]}});
             let page = json!({"records": [{"event": &newest}], "cursor": 80, "hasMore": true});
-            chat.show_history_page(HistoryPreview { page, events: vec![serde_json::from_value(newest).unwrap()] }, cx);
+            chat.show_history_page(page, cx);
             let row_count = chat.turn.lines.borrow().len();
             assert!(row_count > 0, "the preview was drawn");
 

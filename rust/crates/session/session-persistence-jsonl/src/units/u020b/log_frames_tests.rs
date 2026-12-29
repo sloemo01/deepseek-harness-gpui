@@ -167,6 +167,34 @@ fn the_end_of_a_log_is_read_without_its_start() {
 }
 
 #[test]
+fn an_accounting_prefix_keeps_its_sequences_without_tool_bodies() {
+    let lines = (0..32).map(|seq| {
+        if seq % 2 == 0 {
+            line(seq)
+        } else {
+            json!({"type":"tool/result","seq":seq,"time":seq,"surfaceOp":"append","data":{
+                "message":{"source":{"kind":"tool","callId":"fixture"},"content":[{"type":"text","text":noise(seq, 6000)}]}
+            }}).to_string() + "\n"
+        }
+    });
+    let compressed = frames(lines);
+    let scan = scan_zstd_frames(&compressed, None).unwrap();
+    let full = frame_events(&compressed, &scan.frames[1..], PARALLEL_WORKERS).unwrap();
+    let prefix = accounting_prefix(&compressed, &scan.frames[1..], PARALLEL_WORKERS).unwrap();
+    assert_eq!(prefix, accounting_prefix(&compressed, &scan.frames[1..], 1).unwrap());
+    assert!(validate_event_sequence(&prefix, SessionSeq::try_from(0).unwrap()).is_ok());
+    for (small, original) in prefix.iter().zip(full.iter()) {
+        assert_eq!(small.seq, original.seq);
+        assert_eq!(small.kind, original.kind);
+        if original.kind == "tool/result" {
+            assert!(small.data.is_null() && !original.data.is_null());
+        } else {
+            assert_eq!(small.data, original.data);
+        }
+    }
+}
+
+#[test]
 fn an_end_that_is_not_certain_is_left_to_a_complete_read() {
     let (service, path) = service("uncertain");
     let id = SessionId::from(ID);

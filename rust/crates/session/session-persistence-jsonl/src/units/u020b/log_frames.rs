@@ -95,10 +95,11 @@ impl JsonlSessionPersistence {
         self.read_log_end_inner(id, enough, None)
     }
 
-    /// Like [`Self::read_log_end`], then visits older frames without retaining
-    /// them. `visit` sees the returned suffix first, then older chunks (each in
-    /// log order), until it returns true. Damage outside the suffix stops the
-    /// visit without invalidating the suffix.
+    /// Like [`Self::read_log_end`], then visits older frames for accounting.
+    /// `visit` sees the full returned suffix first, then older chunks in log
+    /// order until it returns true. Older chunks omit tool result payloads;
+    /// their envelopes are checked, not replayed. An unreadable prefix stops
+    /// the visit without invalidating the suffix.
     pub fn read_log_end_with_prefix(
         &self,
         id: &SessionId,
@@ -181,7 +182,7 @@ fn read_end(
         let mut next = events.first()?.seq.get();
         while !unread.is_empty() {
             let (before, part) = unread.split_at(unread.len().saturating_sub(FIRST_FRAMES));
-            let Some(older) = frame_events(buffer, part, threads) else { break };
+            let Some(older) = accounting_prefix(buffer, part, threads) else { break };
             let Some(first) = older.first() else { break };
             if validate_event_sequence(&older, first.seq).is_err()
                 || older.last().and_then(|row| row.seq.get().checked_add(1)) != Some(next)
@@ -197,6 +198,39 @@ fn read_end(
         }
     }
     Some(LogEnd { meta, events })
+}
+
+fn accounting_prefix(buffer: &[u8], frames: &[ZstdFrameRange], threads: usize) -> Option<Vec<EventEnvelope>> {
+    // Compressed byte size is not a good estimate here: repetitive tool output
+    // still has to be scanned after decompression. Each worker holds one frame.
+    if frames.len() < 16 || threads < 2 {
+        return accounting_frames(buffer, frames);
+    }
+    std::thread::scope(|scope| {
+        let parts: Vec<_> = frames.chunks(frames.len().div_ceil(threads))
+            .map(|part| scope.spawn(move || accounting_frames(buffer, part))).collect();
+        let mut out = Vec::new();
+        for part in parts {
+            let mut events = part.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))?;
+            out.append(&mut events);
+        }
+        Some(out)
+    })
+}
+
+fn accounting_frames(buffer: &[u8], frames: &[ZstdFrameRange]) -> Option<Vec<EventEnvelope>> {
+    let mut events = Vec::new();
+    for frame in frames {
+        let text = decompress_zstd_frame(&buffer[frame.start..frame.end]).ok()?;
+        if text.last().is_some_and(|byte| *byte != b'\n') {
+            return None;
+        }
+        for line in std::str::from_utf8(&text).ok()?.lines() {
+            let Row::Event { event, .. } = Row::read_accounting_prefix(line.as_bytes()) else { return None };
+            events.push((*event).ok()?);
+        }
+    }
+    Some(events)
 }
 
 fn frame_events(buffer: &[u8], frames: &[ZstdFrameRange], threads: usize) -> Option<Vec<EventEnvelope>> {

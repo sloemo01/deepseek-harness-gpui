@@ -518,6 +518,14 @@ impl TranscriptProjection {
             )
     }
 
+    /// Replace only the transient assistant state after extending a durable page.
+    pub fn replace_assistant_baseline(&mut self, baseline: Option<&Value>) {
+        self.clear_live();
+        if let Some(baseline) = baseline {
+            self.apply_assistant_baseline(baseline);
+        }
+    }
+
     fn apply_assistant_baseline(&mut self, baseline: &Value) {
         let Some(active) = baseline.get("activeAttempt") else {
             return;

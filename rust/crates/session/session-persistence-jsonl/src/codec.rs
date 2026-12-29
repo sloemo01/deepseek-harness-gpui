@@ -314,6 +314,29 @@ impl Row {
         let Ok(value) = serde_json::from_slice::<Value>(line) else {
             return Self::Unparsable;
         };
+        Self::from_value(value)
+    }
+
+    /// The accounting scan needs the envelope but not tool output. Parse its
+    /// JSON structure without materializing content or metadata for that scan.
+    pub(crate) fn read_accounting_prefix(line: &[u8]) -> Self {
+        #[derive(serde::Deserialize)]
+        struct Prefix<'a> {
+            #[serde(borrow, rename = "data")]
+            _payload: &'a serde_json::value::RawValue,
+            #[serde(flatten)]
+            fields: serde_json::Map<String, Value>,
+        }
+        let Ok(Prefix { mut fields, .. }) = serde_json::from_slice(line) else { return Self::Unparsable };
+        if matches!(fields.get("type").and_then(Value::as_str), Some("tool/result" | "tool/ptc-dispatch")) {
+            fields.insert("data".into(), Value::Null);
+            Self::from_value(Value::Object(fields))
+        } else {
+            Self::read(line)
+        }
+    }
+
+    fn from_value(value: Value) -> Self {
         if let Err(error) = admit_row(&value) {
             return Self::Refused(error);
         }
