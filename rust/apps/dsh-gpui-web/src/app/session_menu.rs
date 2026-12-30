@@ -616,30 +616,6 @@ impl Hero {
         }
     }
 
-    /// The other workspace that already has the name in the field.
-    fn rename_conflict(&self, cx: &gpui::App) -> Option<String> {
-        let dialog = self.sessions.rename.as_ref()?;
-        let DialogTarget::RenameWorkspace(id) = &dialog.target else {
-            return None;
-        };
-        let text = dialog
-            .input
-            .as_ref()?
-            .read(cx)
-            .draft()
-            .text()
-            .trim()
-            .to_owned();
-        let default_name = cx.t(ns::COMMON, "workspace.defaultName");
-        self.workspaces
-            .iter()
-            .any(|row| {
-                row.workspace_id != id.as_ref()
-                    && (row.title == text || row.display_title(&default_name) == text)
-            })
-            .then_some(text)
-    }
-
     /// Whether the open dialog cannot be confirmed now.
     fn rename_blocked(&self, cx: &gpui::App) -> bool {
         let Some(dialog) = &self.sessions.rename else {
@@ -651,7 +627,7 @@ impl Hero {
         let text = input.read(cx).draft().text().trim().to_owned();
         let unchanged = matches!(dialog.target, DialogTarget::RenameWorkspace(_))
             && text == dialog.initial.trim();
-        dialog.busy || text.is_empty() || unchanged || self.rename_conflict(cx).is_some()
+        dialog.busy || text.is_empty() || unchanged
     }
 
     fn confirm_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -844,15 +820,12 @@ impl Hero {
             .as_ref()
             .map(|input| input.read(cx).draft().text().trim().to_owned())
             .unwrap_or_default();
-        let conflict = self
-            .rename_conflict(cx)
-            .map(|name| cx.t_with(ns::WORKSPACE, "conflict.named", &[("name", name.as_str())]));
         let refusal = dialog
             .error
             .as_ref()
             .filter(|(asked, _)| *asked == typed)
             .map(|(_, refusal)| refusal.clone());
-        let error = conflict.or(refusal).map(|text| {
+        let error = refusal.map(|text| {
             div()
                 .text_size(px(12.0))
                 .line_height(px(18.0))
@@ -1445,5 +1418,32 @@ mod delete_dialog_tests {
             cx.run_until_parked();
             assert_eq!(cx.debug_bounds("dialog-warning").is_some(), warns);
         }
+    }
+
+    #[gpui::test]
+    fn a_workspace_may_take_the_name_of_another(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (hero, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        cx.update(|window, cx| {
+            hero.update(cx, |hero, cx| {
+                hero.workspaces = vec![serde_json::from_value(
+                    json!({ "workspaceId": "b", "title": "App", "path": "/b" }),
+                )
+                .unwrap()];
+                hero.open_dialog(
+                    DialogTarget::RenameWorkspace("a".into()),
+                    Some("Site".into()),
+                    window,
+                    cx,
+                );
+            });
+        });
+        cx.run_until_parked();
+        cx.simulate_input("App");
+        assert!(!hero.read_with(cx, |hero, cx| hero.rename_blocked(cx)));
     }
 }

@@ -7488,19 +7488,6 @@ impl BrowserBackend {
             .workspace
             .get(&id)
             .ok_or_else(|| workspace_not_found(&request.workspace_id))?;
-        if title != workspace.title()
-            && self.workspace.list().iter().any(|candidate| {
-                candidate.id.as_str() != workspace.id.as_str() && candidate.title() == title
-            })
-        {
-            let mut details = serde_json::Map::new();
-            details.insert("name".into(), json!(title));
-            return Err(RemoteFailure::with_details(
-                "workspace/name-conflict",
-                format!("Workspace name '{title}' is already in use"),
-                details,
-            ));
-        }
         if title != workspace.title() {
             workspace
                 .set_title(title)
@@ -22048,15 +22035,16 @@ export function apply(ctx) {
             json!([first_id.clone(), second_id.clone()])
         );
 
-        let conflict = invoke(
+        let namesake = invoke(
             &dispatcher,
             "workspace",
             "rename",
             json!({"request": {"workspaceId": second_id, "title": "first"}}),
         )
         .await
-        .unwrap_err();
-        assert_eq!(conflict.code, "workspace/name-conflict");
+        .unwrap();
+        assert_eq!(namesake["workspace"]["title"], json!("first"));
+        assert_eq!(namesake["workspace"]["workspaceId"], json!(second_id.clone()));
 
         for session_id in ["session-one", "session-two"] {
             backend

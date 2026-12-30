@@ -81,7 +81,11 @@ pub fn project_choices(workspaces: &[WorkspaceChoiceInput], default_name: &str) 
             .collect(),
         default_cwd: workspaces
             .iter()
-            .find(|workspace| workspace.title == DEFAULT_WORKSPACE_DIRECTORY)
+            .filter(|workspace| workspace.title == DEFAULT_WORKSPACE_DIRECTORY)
+            // Another workspace may have the same name; the default one is also in the folder of that name.
+            .min_by_key(|workspace| {
+                workspace.path.rsplit(['/', '\\']).next() != Some(DEFAULT_WORKSPACE_DIRECTORY)
+            })
             .or_else(|| workspaces.first())
             .map(|workspace| workspace.path.clone())
             .unwrap_or_default(),
@@ -1335,6 +1339,17 @@ mod tests {
         assert_eq!(choices.default_cwd, "/default");
         assert_eq!(choices.items[1].label, "Default workspace");
         assert_eq!(choices.items[0].label, "alpha");
+    }
+
+    #[test]
+    fn a_namesake_of_the_default_workspace_is_not_picked_over_it() {
+        let choice = |path: &str| WorkspaceChoiceInput {
+            title: DEFAULT_WORKSPACE_DIRECTORY.into(),
+            path: path.into(),
+        };
+        let folder = "/home/deepseek-harness/default-workspace";
+        let choices = project_choices(&[choice("/renamed"), choice(folder)], "Default");
+        assert_eq!(choices.default_cwd, folder);
     }
 
     #[test]
