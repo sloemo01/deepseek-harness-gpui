@@ -153,7 +153,10 @@ pub(crate) fn keep_main_window(window: &mut gpui::Window, cx: &mut gpui::App) {
 
 /// For the Dock icon, which macOS reports when no window is to be seen.
 pub(crate) fn show_main_window(cx: &mut gpui::App) {
-    let Some(main) = MAIN_WINDOW.get() else { return };
+    let Some(main) = MAIN_WINDOW.get() else {
+        cx.activate(true);
+        return;
+    };
     let _ = main.update(cx, |_, window, cx| {
         #[cfg(target_os = "macos")]
         if let Some(window) = ns_window(window) {

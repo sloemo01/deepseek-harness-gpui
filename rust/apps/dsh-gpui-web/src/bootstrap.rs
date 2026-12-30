@@ -3,6 +3,7 @@
 //! is ready wait for it, and a submission waits for the session baselines the
 //! Host serves. Native only.
 
+use dsh_host::instance::Activation;
 use gpui::{App, AppContext as _};
 
 use crate::app::{self, Hero, pages};
@@ -10,11 +11,13 @@ use crate::transport::Connection;
 
 /// Run the app against a supervised Host: `wait` resolves to the Host origin
 /// and its auth cookie once the backend is ready, or to why it never will be;
-/// `lost` resolves when a backend that was ready fails.
+/// `lost` resolves when a backend that was ready fails. Later launches send
+/// their focus requests to `activations`.
 pub fn run_native_bootstrapped(
     wait: impl std::future::Future<Output = Result<(String, String), String>> + Send + 'static,
     lost: impl std::future::Future<Output = String> + Send + 'static,
     runtime: tokio::runtime::Handle,
+    mut activations: tokio::sync::mpsc::UnboundedReceiver<Activation>,
     profile_dir: std::path::PathBuf,
     on_quit: impl FnOnce() + 'static,
 ) {
@@ -44,6 +47,13 @@ pub fn run_native_bootstrapped(
                 async {}
             })
             .detach();
+            cx.spawn(async move |cx| {
+                while let Some(Activation::Focus) = activations.recv().await {
+                    if cx.update(crate::platform::show_main_window).is_err() {
+                        break;
+                    }
+                }
+            }).detach();
             // Settling from the runtime thread wakes every waiting request at
             // once; the window only hears about a startup failure.
             let (failed, failure) = futures::channel::oneshot::channel::<String>();

@@ -156,7 +156,7 @@ fn main() {
         launch::Startup::Forwarded => return,
     };
     dsh_gpui_web::mark("launch.claimed");
-    let _ = launch.activations();
+    let activations = launch.activations().expect("activation receiver is taken once");
     let mut states = launch.backend_states();
     if let Some(error) = launch.backend_error() {
         eprintln!("dsh-native: {error}");
@@ -172,7 +172,7 @@ fn main() {
     let states = states.take().expect("backend states are taken once");
     let (wait, lost) = start_failure::watch(backend, states);
     let profile_dir = dsh_host::desktop_runtime::layout(&launch::instance_directory()).project_dir;
-    dsh_gpui_web::run_native_bootstrapped(wait, lost, runtime.clone(), profile_dir, move || {
+    dsh_gpui_web::run_native_bootstrapped(wait, lost, runtime.clone(), activations, profile_dir, move || {
         runtime.block_on(launch.quit());
     });
 }

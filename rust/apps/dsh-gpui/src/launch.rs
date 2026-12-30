@@ -367,6 +367,17 @@ pub struct Launch {
     quitting: Arc<AtomicBool>,
 }
 
+#[cfg(any(unix, test))]
+fn forward_activation(
+    activations: &mpsc::UnboundedSender<Activation>,
+    quitting: &AtomicBool,
+    activation: Activation,
+) -> bool {
+    !quitting.load(Ordering::SeqCst)
+        && activations.send(activation).is_ok()
+        && !quitting.load(Ordering::SeqCst)
+}
+
 impl Launch {
     /// Claim ownership before any profile state is touched.
     pub fn claim() -> Startup {
@@ -378,13 +389,7 @@ impl Launch {
             Ok(Claim::Primary(owner)) => {
                 let activations = activations.clone();
                 let quitting = quitting.clone();
-                owner.accept(move |activation| {
-                    if quitting.load(Ordering::SeqCst) {
-                        return false;
-                    }
-                    let _ = activations.send(activation);
-                    true
-                });
+                owner.accept(move |activation| forward_activation(&activations, &quitting, activation));
             }
             Err(error) => {
                 tracing_error(&format!("single-instance ownership unavailable: {error}"));
@@ -528,6 +533,23 @@ impl Launch {
             let _ = teardown.await;
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn a_later_launch_is_acknowledged_only_while_the_window_can_receive_it() {
+    let (activations, mut window) = mpsc::unbounded_channel();
+    let quitting = AtomicBool::new(false);
+    assert!(forward_activation(&activations, &quitting, Activation::Focus));
+    assert_eq!(window.try_recv().unwrap(), Activation::Focus);
+
+    quitting.store(true, Ordering::SeqCst);
+    assert!(!forward_activation(&activations, &quitting, Activation::Focus));
+    assert!(window.try_recv().is_err());
+
+    quitting.store(false, Ordering::SeqCst);
+    drop(window);
+    assert!(!forward_activation(&activations, &quitting, Activation::Focus));
 }
 
 fn host_layout(
