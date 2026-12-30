@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+use dsh_util_official_bundles::units::u072b::listed_in_plugins;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::units::u153b::{
@@ -22,41 +23,9 @@ use crate::units::u153b::{
     },
 };
 
-/// Official built-in application and profile bundles never represented in cards or details.
-pub const HIDDEN_BUNDLES: &[&str] = &[
-    "@deepseek-ai/dsh-base",
-    "@deepseek-ai/dsh-web-app",
-    "@deepseek-ai/dsh-headless",
-    "@deepseek-ai/dsh-sdk-app",
-    "@deepseek-ai/dsh-acp-app",
-    "@deepseek-ai/dsh-sdk-minimal",
-    "@deepseek-ai/dsh-experimental-tool-worktree",
-    "@deepseek-ai/dsh-cua-mcp",
-];
-
-/// Optional bundles ranked first, in exactly the Web page's order.
-pub const EXTENSION_BUNDLES: &[&str] = &[
-    "@deepseek-ai/dsh-experimental-voice-input-bundle",
-    "@deepseek-ai/dsh-read-aloud-bundle",
-    "@deepseek-ai/dsh-experimental-plugin-market-bundle",
-    "@deepseek-ai/dsh-experimental-auto-review",
-];
-
-/// Optional bundles held back from the main list until enabled; ranked last on More.
-pub const MORE_BUNDLES: &[&str] = &[
-    "@deepseek-ai/dsh-experimental-inspector-profile",
-    "@deepseek-ai/dsh-cua-bundle",
-    "@deepseek-ai/dsh-timeline",
-    "@deepseek-ai/dsh-experimental-terminal-bundle",
-    "@deepseek-ai/dsh-experimental-cot-translation-bundle",
-    "@deepseek-ai/dsh-experimental-session-search",
-    "@deepseek-ai/dsh-experimental-session-titles-bundle",
-    "@deepseek-ai/dsh-experimental-badge-skill-bundle",
-    "@deepseek-ai/dsh-experimental-ralph-bundle",
-    "@deepseek-ai/dsh-deepseek-chat-import",
-    "@deepseek-ai/dsh-subagent-codex",
-    "@deepseek-ai/dsh-subagent-claude-code",
-];
+/// The official bundle lists: hidden ones, the ones ranked first, and the ones
+/// held back until enabled.
+pub use dsh_util_official_bundles::units::u072b::{EXTENSION_BUNDLES, HIDDEN_BUNDLES, MORE_BUNDLES};
 
 /// Navigation value of the page's own tab; contributed tabs use registration ids.
 pub const INSTALLED_TAB: &str = "installed";
@@ -561,12 +530,15 @@ pub fn listed_packages(packages: &[PackageView]) -> Vec<&PackageView> {
     packages
         .iter()
         .filter(|pkg| {
-            !HIDDEN_BUNDLES.contains(&pkg.name.as_str())
-                && (pkg.listed_by_default != Some(false)
-                    || pkg.enabled
-                    || pkg.installed
-                    || rows_running(pkg))
-                && (pkg.installed || pkg.official || pkg.error.is_some())
+            listed_in_plugins(
+                &pkg.name,
+                pkg.official,
+                pkg.installed,
+                pkg.enabled || rows_running(pkg),
+                pkg.error.is_some(),
+                pkg.listed_by_default,
+                cfg!(not(target_family = "wasm")),
+            )
         })
         .collect()
 }
@@ -1116,6 +1088,15 @@ mod tests {
         assert!(!pinned_to_main_list(&p));
         p.enabled = true;
         assert!(pinned_to_main_list(&p));
+    }
+
+    #[test]
+    fn session_auto_resume_is_held_back_and_marked_experimental() {
+        let mut resume = pkg("@deepseek-ai/dsh-session-auto-resume", true, false);
+        assert!(!pinned_to_main_list(&resume));
+        resume.enabled = true;
+        let (_, experimental) = crate::units::u153b::presentation::package_text(&resume, |_| String::new());
+        assert!(experimental);
     }
 
     #[test]

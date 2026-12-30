@@ -53,9 +53,25 @@ pub fn profile_templates() -> HashMap<&'static str, ProfileTemplate> {
             },
         ),
         (
+            "sdk-preset",
+            ProfileTemplate {
+                bundles: &[
+                    "@deepseek-ai/dsh-base",
+                    "@deepseek-ai/dsh-sdk-app",
+                    "@deepseek-ai/dsh-sdk-preset",
+                ],
+            },
+        ),
+        (
             "sdk-minimal",
             ProfileTemplate {
                 bundles: &["@deepseek-ai/dsh-sdk-minimal"],
+            },
+        ),
+        (
+            "cua-mcp",
+            ProfileTemplate {
+                bundles: &["@deepseek-ai/dsh-cua-mcp"],
             },
         ),
     ])
@@ -134,13 +150,22 @@ pub const PROTECTED_PLUGINS: &[&str] = &[
 pub const HIDDEN_BUNDLES: &[&str] = &[
     "@deepseek-ai/dsh-base",
     "@deepseek-ai/dsh-web-app",
+    "@deepseek-ai/dsh-desktop-host",
     "@deepseek-ai/dsh-headless",
     "@deepseek-ai/dsh-sdk-app",
+    "@deepseek-ai/dsh-sdk-preset",
     "@deepseek-ai/dsh-acp-app",
     "@deepseek-ai/dsh-sdk-minimal",
     "@deepseek-ai/dsh-experimental-tool-worktree",
     "@deepseek-ai/dsh-cua-mcp",
+    // Folders on another machine: switched on by hand in the profile.
+    "@deepseek-ai/dsh-client-ui-exec-host",
 ];
+
+/// Bundles the plugin manager lists only in the desktop application. A bundle
+/// that needs it, such as the read-only Office preview, goes here and into
+/// [`OPTIONAL_BUNDLES`].
+pub const DESKTOP_ONLY_BUNDLES: &[&str] = &[];
 
 /// Optional bundles the plugin manager main and More lists rank first.
 pub const EXTENSION_BUNDLES: &[&str] = &[
@@ -153,6 +178,7 @@ pub const EXTENSION_BUNDLES: &[&str] = &[
 /// Optional bundles excluded from the main list until enabled; More ranks them last in this order.
 pub const MORE_BUNDLES: &[&str] = &[
     "@deepseek-ai/dsh-experimental-inspector-profile",
+    "@deepseek-ai/dsh-cua-bundle",
     "@deepseek-ai/dsh-timeline",
     "@deepseek-ai/dsh-experimental-terminal-bundle",
     "@deepseek-ai/dsh-experimental-cot-translation-bundle",
@@ -168,6 +194,7 @@ pub const MORE_BUNDLES: &[&str] = &[
 
 /// Official bundles the plugin manager marks with the Experimental badge.
 pub const EXPERIMENTAL_BUNDLES: &[&str] = &[
+    "@deepseek-ai/dsh-cua-bundle",
     "@deepseek-ai/dsh-cua-mcp",
     "@deepseek-ai/dsh-timeline",
     "@deepseek-ai/dsh-experimental-terminal-bundle",
@@ -188,6 +215,27 @@ pub const EXPERIMENTAL_BUNDLES: &[&str] = &[
     "@deepseek-ai/dsh-session-auto-resume",
     "@deepseek-ai/dsh-client-ui-connectors",
 ];
+
+/// Whether the plugin manager has an entry for a bundle. A hidden bundle never
+/// has one; a desktop-only bundle has one only in the desktop application; a
+/// bundle that is not listed by default has one while it is on or installed.
+pub fn listed_in_plugins(
+    name: &str,
+    official: bool,
+    installed: bool,
+    enabled: bool,
+    failed: bool,
+    listed_by_default: Option<bool>,
+    desktop: bool,
+) -> bool {
+    if HIDDEN_BUNDLES.contains(&name) || (!desktop && DESKTOP_ONLY_BUNDLES.contains(&name)) {
+        return false;
+    }
+    if listed_by_default == Some(false) && !enabled && !installed {
+        return false;
+    }
+    official || installed || failed
+}
 
 pub fn protected_plugin_set() -> HashSet<&'static str> {
     PROTECTED_PLUGINS.iter().copied().collect()
@@ -331,6 +379,39 @@ mod tests {
             profile_templates()["sdk-minimal"].bundles,
             &["@deepseek-ai/dsh-sdk-minimal"]
         );
+    }
+
+    #[test]
+    fn a_hidden_or_unlisted_bundle_has_no_entry() {
+        let listed = |name: &str, on: bool, by_default: Option<bool>| {
+            listed_in_plugins(name, true, false, on, false, by_default, true)
+        };
+        for hidden in [
+            "@deepseek-ai/dsh-desktop-host",
+            "@deepseek-ai/dsh-sdk-preset",
+            "@deepseek-ai/dsh-client-ui-exec-host",
+        ] {
+            assert!(!listed(hidden, true, None), "{hidden}");
+        }
+        assert!(listed("@deepseek-ai/dsh-timeline", false, None));
+        assert!(!listed("@acme/later", false, Some(false)));
+        assert!(listed("@acme/later", true, Some(false)));
+        assert!(!listed_in_plugins("@acme/gone", false, false, false, false, None, true));
+        assert!(listed_in_plugins("@acme/broken", false, false, false, true, None, false));
+    }
+
+    #[test]
+    fn bundles_dsh_keeps_are_never_retired() {
+        for kept in [
+            "@deepseek-ai/dsh-experimental-ralph-bundle",
+            "@deepseek-ai/dsh-deepseek-chat-import",
+        ] {
+            assert!(!RETIRED_BUNDLES.contains(&kept), "{kept}");
+            assert!(OPTIONAL_BUNDLES.contains(&kept), "{kept}");
+        }
+        let templates = profile_templates();
+        assert_eq!(templates["cua-mcp"].bundles, &["@deepseek-ai/dsh-cua-mcp"]);
+        assert_eq!(templates["sdk-preset"].bundles.len(), 3);
     }
 
     #[test]
