@@ -956,6 +956,53 @@ fn can_switch(pkg: &PackageView, busy: bool) -> bool {
             })))
 }
 
+/// The same choice as [`item_enable_switch`], as the one main button of the
+/// item's open page: busy while the change is saved.
+#[allow(clippy::too_many_arguments)]
+pub fn item_enable_button(
+    id: &str,
+    entry: EntryId,
+    checked: bool,
+    busy: bool,
+    writable: bool,
+    locale: Locale,
+    dispatch: Dispatch,
+    cx: &App,
+) -> AnyElement {
+    let label = super::detail_copy::detail_text(locale, if checked { "disable" } else { "enable" });
+    let content = div()
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .when(busy, |row| {
+            row.child(state_dot(
+                page_model::DotState::Ongoing,
+                ElementId::Name(SharedString::from(format!("item-progress-{id}"))),
+                cx,
+            ))
+        })
+        .child(label);
+    let button = button_element(
+        ElementId::Name(SharedString::from(format!("item-enable-{id}"))),
+        content,
+        !checked,
+        ButtonSize::Medium,
+        ButtonTone::Normal,
+        writable && !busy,
+        false,
+        false,
+        PageGesture::Manager(ManagerAction::SetRowEnabled { entry, enabled: !checked }),
+        dispatch,
+        cx,
+    );
+    div()
+        .debug_selector(|| "plugin-detail-enable".into())
+        .flex()
+        .flex_none()
+        .child(button)
+        .into_any_element()
+}
+
 /// An official item's on/off switch for the row that registers it, laid out
 /// as a bundle card's switch: a progress mark while the change runs, then the
 /// switch. A row the profile does not let the page change keeps its switch

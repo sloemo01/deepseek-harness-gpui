@@ -33,7 +33,7 @@ use std::time::Duration;
 
 use dsh_client_ui_plugin_manager::units::{
     u151a::{
-        Dispatch, PageGesture, PageInput, SlotContent, item_enable_switch,
+        Dispatch, PageGesture, PageInput, SlotContent, item_enable_button, item_enable_switch,
         page_model::toast_hold_ms, render_plugin_manager_page,
     },
     u151b::logic::{EnableGuidance, enable_guidance},
@@ -1959,15 +1959,19 @@ impl PluginManagerSurface {
                     let dispatch: Dispatch = Rc::new(move |gesture, _window, cx| {
                         let _ = surface.update(cx, |surface, cx| surface.gesture(gesture, cx));
                     });
-                    slots.item_controls.insert(
-                        item.id.clone(),
-                        vec![item_enable_switch(
-                            &item.id, entry, enabled, busy, writable, dispatch, cx,
-                        )],
-                    );
-                    // The original's page: its preview picture, then the
-                    // permission panel while Computer Use is on.
-                    let mut page = vec![super::cua_authorize::preview(matches!(locale, Locale::Zh))];
+                    // Its row has a switch; its open page has a button and the picture.
+                    let open = matches!(&self.navigation.view, View::Item { id } if *id == item.id);
+                    let control = if open {
+                        let chinese = matches!(locale, Locale::Zh);
+                        slots.preview = Some((super::cua_authorize::preview(chinese), 16.0 / 9.0));
+                        item_enable_button(&item.id, entry, enabled, busy, writable, locale, dispatch, cx)
+                    } else {
+                        item_enable_switch(&item.id, entry, enabled, busy, writable, dispatch, cx)
+                    };
+                    slots.item_controls.insert(item.id.clone(), vec![control]);
+                    // What holds whether Computer Use is on or off goes first, then
+                    // the permission panel while it is on.
+                    let mut page = Vec::new();
                     if enabled && let Some(card) = &self.cua_card {
                         page.push(card.clone().into_any_element());
                     }

@@ -1145,12 +1145,11 @@ pub(super) const PREVIEW_SVG: &[u8] = include_bytes!("assets/preview.svg");
 pub(super) const PREVIEW_ZH_SVG: &[u8] = include_bytes!("assets/preview.zh.svg");
 
 /// The preview's root element as the original ships it.
-const PREVIEW_ROOT: &str = r#"width="640" height="300" viewBox="0 0 640 300""#;
+const PREVIEW_ROOT: &str = r#"width="640" height="360" viewBox="0 0 640 360""#;
 
-/// The page's preview as the original's `.preview` shows it: the column's full
-/// width at the picture's 640:300 proportions, 24px above the panel. It is drawn
-/// at twice its size in two halves, since one image in GPUI's sprite atlas is
-/// at most 1024px a side and the whole picture at 2x is 1280px wide.
+/// The picture in the head of the page, 16:9, filling the box it is given. It is
+/// drawn at twice its size in two halves, since one image in GPUI's sprite atlas
+/// is at most 1024px a side and the whole picture at 2x is 1280px wide.
 pub(super) fn preview(chinese: bool) -> AnyElement {
     use std::sync::{Arc, OnceLock};
     static HALVES: [OnceLock<[Arc<gpui::Image>; 2]>; 2] = [OnceLock::new(), OnceLock::new()];
@@ -1158,16 +1157,16 @@ pub(super) fn preview(chinese: bool) -> AnyElement {
         let svg = std::str::from_utf8(if chinese { PREVIEW_ZH_SVG } else { PREVIEW_SVG })
             .expect("the preview is UTF-8");
         [0, 320].map(|left| {
-            let root = format!(r#"width="640" height="600" viewBox="{left} 0 320 300""#);
+            let root = format!(r#"width="640" height="720" viewBox="{left} 0 320 360""#);
             Arc::new(gpui::Image::from_bytes(
                 gpui::ImageFormat::Svg,
                 svg.replacen(PREVIEW_ROOT, &root, 1).into_bytes(),
             ))
         })
     });
-    let mut frame = gpui::div().flex().w_full().mb(gpui::px(24.0));
-    frame.style().aspect_ratio = Some(640.0 / 300.0);
-    frame
+    gpui::div()
+        .flex()
+        .size_full()
         .children(halves.iter().map(|half| gpui::img(half.clone()).w_1_2().h_full()))
         .into_any_element()
 }
