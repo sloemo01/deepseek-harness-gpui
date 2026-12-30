@@ -159,7 +159,7 @@ pub fn format_weekdays(weekdays: &[u32], t: &dyn Translate) -> String {
 }
 
 /// Localized clock text that omits fractional seconds and zero seconds.
-fn clock_label(time: &str) -> String {
+pub(crate) fn clock_label(time: &str) -> String {
     let no_fraction = match time.split_once('.') {
         Some((head, _)) => head,
         None => time,

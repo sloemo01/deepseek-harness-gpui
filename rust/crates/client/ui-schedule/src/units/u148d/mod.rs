@@ -225,6 +225,21 @@ mod tests {
     }
 
     #[test]
+    fn the_form_for_a_new_task_has_its_own_title_and_cancels() {
+        let en = TaskManagerCopy::new(Locale::En);
+        assert_eq!(en.t_key("host.createTitle", None), "New automation task");
+        assert_eq!(en.t_key("host.cancelCreate", None), "Cancel");
+        assert_eq!(en.t_key("rule.cancel", None), "Discard");
+        assert_eq!(en.t_key("host.location", None), "Run location");
+        assert_eq!(en.t_key("host.target", None), "Session");
+        assert_eq!(en.t_key("host.project", None), "Workspace");
+        assert_eq!(en.t_key("detail.name", None), "Name");
+        let zh = TaskManagerCopy::new(Locale::Zh);
+        assert_eq!(zh.t_key("host.cancelCreate", None), "取消");
+        assert_eq!(zh.t_key("host.targetNewOnce", None), "新建并复用");
+    }
+
+    #[test]
     fn spread_keys_are_present_at_oracle_positions() {
         let keys: Vec<_> = dictionary(Locale::En).iter().map(|(key, _)| *key).collect();
         let frequency_once = keys

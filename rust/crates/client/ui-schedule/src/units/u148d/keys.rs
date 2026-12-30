@@ -15,6 +15,10 @@ pub enum TaskManagerKey {
     HostManualCreate,
     /// `host.closeCreate`.
     HostCloseCreate,
+    /// `host.createTitle`.
+    HostCreateTitle,
+    /// `host.cancelCreate`.
+    HostCancelCreate,
     /// `host.creating`.
     HostCreating,
     /// `host.createError`.
@@ -23,6 +27,8 @@ pub enum TaskManagerKey {
     HostNotFuture,
     /// `host.invalidRule`.
     HostInvalidRule,
+    /// `host.location`.
+    HostLocation,
     /// `host.target`.
     HostTarget,
     /// `host.targetNewOnce`.
@@ -501,7 +507,7 @@ pub enum TaskManagerKey {
     CardDeleted,
 }
 
-pub const KEY_COUNT: usize = 248;
+pub const KEY_COUNT: usize = 251;
 
 impl TaskManagerKey {
     /// Every key in the English dictionary's insertion order.
@@ -512,10 +518,13 @@ impl TaskManagerKey {
         Self::HostCreatePrompt,
         Self::HostManualCreate,
         Self::HostCloseCreate,
+        Self::HostCreateTitle,
+        Self::HostCancelCreate,
         Self::HostCreating,
         Self::HostCreateError,
         Self::HostNotFuture,
         Self::HostInvalidRule,
+        Self::HostLocation,
         Self::HostTarget,
         Self::HostTargetNewOnce,
         Self::HostTargetNew,
@@ -765,10 +774,13 @@ impl TaskManagerKey {
             Self::HostCreatePrompt => "host.createPrompt",
             Self::HostManualCreate => "host.manualCreate",
             Self::HostCloseCreate => "host.closeCreate",
+            Self::HostCreateTitle => "host.createTitle",
+            Self::HostCancelCreate => "host.cancelCreate",
             Self::HostCreating => "host.creating",
             Self::HostCreateError => "host.createError",
             Self::HostNotFuture => "host.notFuture",
             Self::HostInvalidRule => "host.invalidRule",
+            Self::HostLocation => "host.location",
             Self::HostTarget => "host.target",
             Self::HostTargetNewOnce => "host.targetNewOnce",
             Self::HostTargetNew => "host.targetNew",

@@ -29,6 +29,7 @@ use crate::units::u148a::model::{
     ScheduleCatalogEntry, ScheduleRecord, ScheduleSessionCreateSpec, ScheduleTarget, ScheduleTiming,
 };
 use crate::units::u148a::rrule::{RRule, RRuleRejection};
+use crate::units::u148a::schedule_format::clock_label;
 use crate::units::u148a::text::Translate;
 
 use super::wire::{SchedulePatch, ScheduleTargetRequest};
@@ -906,7 +907,15 @@ pub fn render_task_editor_fields_with(
         cx,
     ));
     }
-    root = root.child(destination_rows);
+    root = root.child(
+        dsh_ui_prelude::div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .min_w_0()
+            .child(t.t0("host.location"))
+            .child(destination_rows),
+    );
 
     let mut rule_rows = dsh_ui_prelude::div()
         .flex()
@@ -1089,7 +1098,7 @@ pub fn render_task_editor_fields_with(
             t.t0("timing.time"),
             picker_trigger(
                 format!("{id_prefix}-time"),
-                clock.clone(),
+                clock_label(&clock),
                 "clock-outline",
                 TaskEditorGesture::OpenClock,
                 disabled,

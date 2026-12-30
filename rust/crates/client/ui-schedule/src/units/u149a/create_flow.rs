@@ -447,20 +447,20 @@ pub fn render_manual_create_panel(
             dsh_ui_prelude::div()
                 .flex()
                 .flex_none()
-                .items_center()
+                .items_start()
                 .justify_between()
                 .gap(px(20.))
-                .h(px(44.))
-                .min_h(px(44.))
+                .pt(px(28.))
                 .px(px(24.))
-                .border_b(dsh_ui_prelude::components::hairline())
-                .border_color(p.alias_border_l3)
                 .child(
                     dsh_ui_prelude::div()
-                        .text_size(px(14.))
-                        .line_height(px(22.4))
+                        .flex_1()
+                        .min_w(px(0.))
+                        .py(px(2.))
+                        .text_size(px(20.))
+                        .line_height(px(28.))
                         .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
-                        .child(t.t0("host.manualCreate")),
+                        .child(t.t0("host.createTitle")),
                 )
                 .child(
                     dsh_ui_prelude::div()
@@ -469,6 +469,7 @@ pub fn render_manual_create_panel(
                         .items_center()
                         .justify_center()
                         .size(px(28.))
+                        .mt(px(2.))
                         .rounded(px(radius::SM))
                         .cursor_pointer()
                         .tab_index(0)
@@ -515,7 +516,7 @@ pub fn render_manual_create_panel(
                 )
                 .child(manual_button(
                     "schedule-manual-create-discard",
-                    t.t0("rule.cancel"),
+                    t.t0("host.cancelCreate"),
                     false,
                     !busy,
                     ManualCreatePanelGesture::Discard,
