@@ -2204,6 +2204,37 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_refused_credentials_file_stops_the_start_with_its_reason() {
+        let mut registry = Registry::default();
+        register_core_factories(&mut registry);
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join(".credentials.yaml");
+        std::fs::write(&path, "version: made-up-marker-7Q\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let required = crate::units::u093a::required_startup_entry_ids()
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        let failure = activate(
+            vec![serde_json::json!({"id":"credentials","name":"@deepseek-ai/dsh-credentials-local","config":{"path":path.to_string_lossy()}})],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &required,
+        )
+        .await
+        .err()
+        .expect("the start fails")
+        .to_string();
+        assert!(failure.contains("does not recognize"), "no reason in the failure");
+        assert!(!failure.contains("made-up-marker-7Q"), "the failure quotes the file");
+    }
+
+    #[tokio::test]
     async fn web_connection_rows_boot_natively() {
         let root = tempfile::tempdir().unwrap();
         let credential_home = root.path().to_string_lossy().to_string();

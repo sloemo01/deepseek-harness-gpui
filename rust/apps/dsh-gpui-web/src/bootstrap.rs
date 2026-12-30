@@ -3,15 +3,17 @@
 //! is ready wait for it, and a submission waits for the session baselines the
 //! Host serves. Native only.
 
-use gpui::{App, AppContext as _, PromptLevel};
+use gpui::{App, AppContext as _};
 
 use crate::app::{self, Hero, pages};
 use crate::transport::Connection;
 
 /// Run the app against a supervised Host: `wait` resolves to the Host origin
-/// and its auth cookie once the backend is ready, or to why it never will be.
+/// and its auth cookie once the backend is ready, or to why it never will be;
+/// `lost` resolves when a backend that was ready fails.
 pub fn run_native_bootstrapped(
     wait: impl std::future::Future<Output = Result<(String, String), String>> + Send + 'static,
+    lost: impl std::future::Future<Output = String> + Send + 'static,
     runtime: tokio::runtime::Handle,
     profile_dir: std::path::PathBuf,
     on_quit: impl FnOnce() + 'static,
@@ -47,17 +49,19 @@ pub fn run_native_bootstrapped(
             let (failed, failure) = futures::channel::oneshot::channel::<String>();
             let host_runtime = runtime.clone();
             runtime.spawn(async move {
-                match wait.await {
-                    Ok((base_url, cookie)) => crate::transport::ready(Connection {
-                        base_url,
-                        cookie,
-                        runtime: host_runtime,
-                    }),
-                    Err(error) => {
-                        crate::transport::fail(error.clone());
-                        let _ = failed.send(error);
+                let error = match wait.await {
+                    Ok((base_url, cookie)) => {
+                        crate::transport::ready(Connection {
+                            base_url,
+                            cookie,
+                            runtime: host_runtime,
+                        });
+                        lost.await
                     }
-                }
+                    Err(error) => error,
+                };
+                crate::transport::fail(error.clone());
+                let _ = failed.send(error);
             });
             let options = app::main_window_options(cx);
             #[cfg(target_os = "macos")]
@@ -78,22 +82,7 @@ pub fn run_native_bootstrapped(
                 })
                 .expect("opening the window failed");
             crate::mark("window.opened");
-            cx.spawn(async move |cx| {
-                let Ok(error) = failure.await else {
-                    return;
-                };
-                eprintln!("dsh-native: {error}");
-                let _ = window.update(cx, |_, window, cx| {
-                    let _ = window.prompt(
-                        PromptLevel::Critical,
-                        "DSH could not start its backend",
-                        Some(&error),
-                        &["OK"],
-                        cx,
-                    );
-                });
-            })
-            .detach();
+            crate::start_failure::attend(window.into(), failure, runtime.clone(), cx);
             cx.activate(true);
         });
 }

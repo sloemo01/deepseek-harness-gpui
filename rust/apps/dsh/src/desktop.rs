@@ -528,9 +528,19 @@ pub async fn run_with_control(
         }
         Err(_) => false,
     };
-    let mut runtime = match wait_for_boot(boot, &mut reader, &events, &mut signals).await? {
-        Ok(runtime) => runtime,
-        Err(code) => return Ok(code),
+    let mut runtime = match wait_for_boot(boot, &mut reader, &events, &mut signals).await {
+        Ok(Ok(runtime)) => runtime,
+        Ok(Err(code)) => return Ok(code),
+        // The window shows the reason; without it the shell only sees the channel close.
+        Err(error) => {
+            events
+                .send(HostEvent::Fatal {
+                    message: format!("{error:#}"),
+                    diagnostic: None,
+                })
+                .await?;
+            return Ok(ExitCode::FAILURE);
+        }
     };
     for warning in &runtime.warnings {
         tracing::warn!("{warning}");

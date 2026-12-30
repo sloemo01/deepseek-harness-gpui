@@ -9,6 +9,8 @@
 mod app;
 #[cfg(not(target_arch = "wasm32"))]
 mod bootstrap;
+#[cfg(not(target_arch = "wasm32"))]
+mod start_failure;
 #[cfg(all())]
 mod diagnostics;
 #[cfg(target_os = "macos")]

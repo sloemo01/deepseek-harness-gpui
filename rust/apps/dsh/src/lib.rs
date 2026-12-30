@@ -10,6 +10,15 @@ pub mod runtime_boot;
 pub mod settings_profile;
 pub mod startup_surface;
 
+/// Why the saved credentials stop a start, and setting the file aside; for the
+/// shells that show it.
+pub mod credentials_recovery {
+    pub use dsh_credentials_credentials_local::units::u005b::{
+        CredentialsIssue, default_credentials_path, inspect_credentials_document,
+        reset_credentials_document, take_reset_note,
+    };
+}
+
 /// App activity signals that decide when the plugin worker may stop while
 /// idle and when to restart it ahead of use.
 pub use dsh_cordis::js_bridge::worker_idle_signals;

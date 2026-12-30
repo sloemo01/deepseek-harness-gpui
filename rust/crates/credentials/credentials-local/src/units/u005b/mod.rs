@@ -24,6 +24,12 @@ use tokio::sync::{Mutex, broadcast};
 use yaml_edit::{Mapping, ScalarValue, YamlFile};
 use yaml_rust2::{Yaml, YamlLoader};
 
+mod recovery;
+pub use recovery::{
+    CredentialsIssue, default_credentials_path, inspect_credentials_document, reset_credentials_document,
+    take_reset_note,
+};
+
 pub const CREDENTIALS_FILENAME: &str = ".credentials.yaml";
 pub const DOCUMENT_VERSION: u64 = 1;
 pub const DOCUMENT_LOCK_WAIT_MS: u64 = 30_000;
@@ -311,23 +317,25 @@ fn parse_records(
 /// Parse one credentials document with strict entry validation. Unknown
 /// top-level keys are retained as foreign content but resolve nothing.
 pub fn parse_credentials_document(text: &str, filename: &str) -> LocalResult<CredentialsDocument> {
-    let documents = YamlLoader::load_from_str(text).map_err(|scan| {
-        // Never include parser snippets: this document contains secrets.
-        error(format!("credentials-local: invalid document at {filename}: YAML scan error at line {}, column {}", scan.marker().line(), scan.marker().col()))
+    read_document(text).map_err(|issue| error(issue.message(filename)))
+}
+
+/// The errors of the entry parsers quote the file, so only the kind of failure
+/// leaves this function.
+fn read_document(text: &str) -> Result<CredentialsDocument, CredentialsIssue> {
+    let documents = YamlLoader::load_from_str(text).map_err(|scan| CredentialsIssue::Syntax {
+        line: scan.marker().line(),
+        column: scan.marker().col() + 1,
     })?;
     if documents.len() > 1 {
-        return Err(error(format!(
-            "credentials-local: invalid document at {filename}: multiple documents"
-        )));
+        return Err(CredentialsIssue::Content);
     }
     let root = documents.first().cloned().unwrap_or(Yaml::Null);
     let Yaml::Hash(root_hash) = root else {
         if matches!(root, Yaml::Null | Yaml::BadValue) {
             return Ok(CredentialsDocument::default());
         }
-        return Err(error(format!(
-            "credentials-local: {filename} must be a mapping"
-        )));
+        return Err(CredentialsIssue::Content);
     };
     if root_hash.is_empty() {
         return Ok(CredentialsDocument::default());
@@ -335,28 +343,20 @@ pub fn parse_credentials_document(text: &str, filename: &str) -> LocalResult<Cre
     let mut top = BTreeMap::new();
     for (key, value) in &root_hash {
         let Yaml::String(key) = key else {
-            return Err(error(format!(
-                "credentials-local: {filename} must be a mapping"
-            )));
+            return Err(CredentialsIssue::Content);
         };
         top.insert(key.clone(), value.clone());
     }
     if !top.contains_key("version") {
-        let count = top.len();
-        return Err(error(format!(
-            "credentials-local: {filename} uses the pre-release flat layout. Add `version: {DOCUMENT_VERSION}` and nest the existing {count} {} under `refs:`. No values need to change.",
-            if count == 1 { "entry" } else { "entries" },
-        )));
+        return Err(CredentialsIssue::Unversioned { entries: top.len() });
     }
-    let version = yaml_to_json(&top["version"], "version")?;
-    if version != DOCUMENT_VERSION {
-        return Err(error(format!(
-            "credentials-local: {filename} declares version {}; this build reads version {DOCUMENT_VERSION}",
-            dsh_prelude::serde_json::to_string(&version).unwrap_or_default(),
-        )));
+    if yaml_to_json(&top["version"], "version").ok() != Some(Value::from(DOCUMENT_VERSION)) {
+        return Err(CredentialsIssue::Version);
     }
-    let refs = parse_refs(top.get("refs"), filename)?;
-    let records = parse_records(top.get("records"), filename)?;
+    let refs = parse_refs(top.get("refs"), "")
+        .map_err(|_| CredentialsIssue::Entry { section: "refs" })?;
+    let records = parse_records(top.get("records"), "")
+        .map_err(|_| CredentialsIssue::Entry { section: "records" })?;
     let mut foreign = BTreeMap::new();
     let mut ignored_keys = Vec::new();
     for (key, value) in &top {
@@ -366,7 +366,7 @@ pub fn parse_credentials_document(text: &str, filename: &str) -> LocalResult<Cre
         ignored_keys.push(key.clone());
         foreign.insert(
             key.clone(),
-            yaml_to_json(value, &format!("top-level key \"{key}\""))?,
+            yaml_to_json(value, "a top-level key").map_err(|_| CredentialsIssue::Content)?,
         );
     }
     Ok(CredentialsDocument {

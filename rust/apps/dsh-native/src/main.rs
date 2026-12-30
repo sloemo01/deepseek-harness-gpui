@@ -4,6 +4,7 @@
 #[path = "../../dsh-gpui/src/launch.rs"]
 #[allow(dead_code)]
 mod launch;
+mod start_failure;
 
 #[cfg(target_os = "macos")]
 mod bundle;
@@ -168,33 +169,10 @@ fn main() {
     // The first run installs the plugin payload before the Host exists, which
     // can take minutes; the window opens immediately and shows the splash
     // until this resolves.
-    let wait = async move {
-        // Each backend state change wakes this; the host is available once
-        // the controller reports it ready.
-        let ready = async {
-            loop {
-                if let Some(host) = backend.host() {
-                    break host;
-                }
-                match states.as_mut() {
-                    Some(states) => {
-                        if states.recv().await.is_none() {
-                            std::future::pending::<()>().await
-                        }
-                    }
-                    None => std::future::pending::<()>().await,
-                }
-            }
-        };
-        let (_, host) = tokio::time::timeout(std::time::Duration::from_secs(600), ready)
-            .await
-            .map_err(|_| "desktop backend did not start".to_owned())?;
-        let ready = host.ready().await.map_err(|error| error.to_string())?;
-        eprintln!("dsh-native: host ready at {}", ready.url);
-        Ok((ready.url, ready.authentication_cookie))
-    };
+    let states = states.take().expect("backend states are taken once");
+    let (wait, lost) = start_failure::watch(backend, states);
     let profile_dir = dsh_host::desktop_runtime::layout(&launch::instance_directory()).project_dir;
-    dsh_gpui_web::run_native_bootstrapped(wait, runtime.clone(), profile_dir, move || {
+    dsh_gpui_web::run_native_bootstrapped(wait, lost, runtime.clone(), profile_dir, move || {
         runtime.block_on(launch.quit());
     });
 }
