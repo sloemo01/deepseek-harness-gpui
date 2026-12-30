@@ -195,6 +195,7 @@ mod read_aloud;
 mod voice_settings;
 mod wheel;
 mod worktree;
+mod workspace_dialog;
 
 use self::{composer::Turn, panels::Panels, sessions::Sessions, settings::Settings};
 use dsh_client_ui_conversation::units::u119c::InputBarEvent;
@@ -220,6 +221,8 @@ struct Workspace {
     updated_at: String,
     #[serde(default)]
     session_ids: Vec<String>,
+    #[serde(default)]
+    other_folders: Vec<String>,
 }
 
 impl Workspace {
@@ -378,6 +381,7 @@ pub(crate) struct Hero {
     adding_workspace: bool,
     quit_question: quit_question::QuitQuestion,
     folder_error: Option<add_workspace::FolderError>,
+    workspace_dialog: Option<workspace_dialog::Dialog>,
     greeting: greeting::Greeting,
     workspace_search: Entity<dsh_client_ui_primitives::units::u146c::TextInput>,
     /// Open Trajectory tab state; `None` shows the Chat tab.
@@ -919,6 +923,7 @@ impl Hero {
             adding_workspace: false,
             quit_question: Default::default(),
             folder_error: None,
+            workspace_dialog: None,
             greeting: Default::default(),
             workspace_search,
             trajectory: None,
@@ -1407,6 +1412,7 @@ impl Hero {
         }
         self.maybe_initialize_default_workspace(window, cx);
         self.reconcile_startup_composer(window, cx);
+        self.sync_workspace_dialog(cx);
         cx.notify();
     }
 }
@@ -1648,6 +1654,8 @@ impl Render for Hero {
             .children(self.floating_panel(window, cx))
             .children(self.add_workspace_dialog(cx))
             .children(self.folder_error_dialog(cx))
+            .children(self.edit_workspace_dialog(window, cx))
+            .children(self.workspace_folder_picker(cx))
             .children(self.quick_search(window, cx))
             .children(self.chat_import_dialog())
             .children(self.header_popover(window, cx))

@@ -528,6 +528,7 @@ impl super::Hero {
         }
     }
     pub(super) fn environment_focus(&mut self, cx: &mut Context<Self>) {
+        self.check_edited_workspace_folders(cx);
         if let Some(plugins) = self.pages.plugins() {
             plugins.update(cx, |page, cx| page.check_forge_hosts(false, cx));
         }

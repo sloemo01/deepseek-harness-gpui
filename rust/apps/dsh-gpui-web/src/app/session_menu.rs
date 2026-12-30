@@ -1143,6 +1143,7 @@ impl Hero {
             };
         let rename_id = workspace.clone();
         let rename_title = row.title.clone();
+        let edit_id = workspace.clone();
         let delete_id = workspace.clone();
         let delete_name = name.clone();
         let folder = super::presented::path_target(&row.path);
@@ -1161,6 +1162,17 @@ impl Hero {
                     )
                 }),
             ))
+            .when(self.workspace_baseline_ready && self.host_error.is_none(), |menu| {
+                menu.child(item(
+                    "workspace-menu-edit",
+                    "settings-outline",
+                    super::workspace_dialog::copy(cx).edit_menu.into(),
+                    Some(menu::Tone::Normal),
+                    std::rc::Rc::new(move |hero, window, cx| {
+                        hero.open_workspace_dialog(edit_id.as_ref(), window, cx);
+                    }),
+                ))
+            })
             .when(!dsh_ui_prelude::touch::is(), |menu| {
                 menu.child(item(
                     "workspace-menu-reveal",

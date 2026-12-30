@@ -21175,6 +21175,7 @@ export function apply(ctx) {
             vec![
                 "workspace/archiveAllSessions",
                 "workspace/archiveSession",
+                "workspace/canUpdateEnvironment",
                 "workspace/checkResources",
                 "workspace/create",
                 "workspace/delete",
@@ -21232,6 +21233,7 @@ export function apply(ctx) {
         std::fs::create_dir(&extra).unwrap();
         let backend = browse_backend(&root.path().join("state"), None).await;
         let dispatcher = compose_dispatcher_with_backend(backend);
+        assert_eq!(invoke(&dispatcher, "workspace", "canUpdateEnvironment", json!({})).await.unwrap(), true);
         let created = invoke(&dispatcher, "workspace", "create", json!({"request": {"path": main}}))
             .await.unwrap();
         assert!(created["workspace"].get("otherFolders").is_none());

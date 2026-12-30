@@ -1470,6 +1470,7 @@ fn cached_workspace(cached: &CachedWorkspace) -> Workspace {
         created_at: cached.created_at.clone(),
         updated_at: String::new(),
         session_ids: Vec::new(),
+        other_folders: Vec::new(),
     }
 }
 

@@ -137,6 +137,12 @@ async fn check_resources(request: CheckRequest) -> Result<Value, RemoteFailure> 
 }
 
 pub(super) fn register(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<BrowserBackend>) {
+    register_unary(dispatcher, "workspace", "canUpdateEnvironment", vec![], {
+        Arc::new(|_, invocation| Box::pin(async move {
+            require_owner(&invocation, "Changing workspace folders")?;
+            Ok(json!(true))
+        }))
+    });
     register_unary(
         dispatcher,
         "workspace",

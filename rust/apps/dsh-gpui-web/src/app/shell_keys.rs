@@ -197,6 +197,7 @@ impl Hero {
             || self.adding_workspace
             || self.quit_question_open()
             || self.folder_error.is_some()
+            || self.workspace_dialog.is_some()
             || self.phone.is_some()
             || self.workspace_open
             || self.worktree.overlay_open()

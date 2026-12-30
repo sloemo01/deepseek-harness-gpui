@@ -62,6 +62,14 @@ fn entry(wire: WireEntry) -> Entry {
     }
 }
 
+pub(super) async fn pick_native_directory() -> Result<Option<String>, transport::UnaryFailure> {
+    transport::unary_result("directoryPicker/pick", json!({})).await
+}
+
+pub(super) fn adding_workspace() -> bool {
+    ADDING.get()
+}
+
 /// `workspace/create` result: the registered workspace under `workspace`.
 #[derive(Deserialize)]
 struct CreatedWorkspace {
@@ -79,12 +87,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<DirectoryDialog> {
-        let locale = cx.global::<Catalog>().locale();
-        let dialog = cx.new(|cx| DirectoryDialog::new(locale, cx));
-        cx.subscribe_in(&dialog, window, |hero, _, request: &Request, window, cx| {
-            hero.list_directory_for_picker(request.ticket, request.path.clone(), window, cx);
-        })
-        .detach();
+        let dialog = Self::browse_directory_dialog(window, cx);
         cx.subscribe_in(
             &dialog,
             window,
@@ -98,6 +101,17 @@ impl Hero {
                 }
             },
         )
+        .detach();
+        dialog
+    }
+
+    /// A browse picker with directory listings and creation; its caller owns the selection.
+    pub(super) fn browse_directory_dialog(window: &mut Window, cx: &mut Context<Self>) -> Entity<DirectoryDialog> {
+        let locale = cx.global::<Catalog>().locale();
+        let dialog = cx.new(|cx| DirectoryDialog::new(locale, cx));
+        cx.subscribe_in(&dialog, window, |hero, dialog, request: &Request, window, cx| {
+            hero.list_directory_for_picker(dialog.clone(), request.ticket, request.path.clone(), window, cx);
+        })
         .detach();
         cx.subscribe_in(
             &dialog,
@@ -114,10 +128,12 @@ impl Hero {
     /// chooser (Finder on macOS); a Host composed with the browse picker
     /// answers `directory-picker/unavailable`, which opens the in-page dialog.
     pub(super) fn open_add_workspace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.workspace_dialog.is_some() {
+            return;
+        }
         ADDING.set(true);
         cx.spawn_in(window, async move |owner, cx| {
-            let picked =
-                transport::unary_optional::<String>("directoryPicker/pick", json!({})).await;
+            let picked = pick_native_directory().await.map_err(|error| error.message("directoryPicker/pick"));
             ADDING.set(false);
             let _ = owner.update_in(cx, |hero, window, cx| match picked {
                 Ok(Some(path)) => {
@@ -142,7 +158,7 @@ impl Hero {
     /// The folder a plugin's button beside "Add workspace" names. Its button
     /// hears whether it became a workspace.
     pub(super) fn add_workspace_for_plugins(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
-        if self.adding_workspace || ADDING.get() {
+        if self.adding_workspace || ADDING.get() || self.workspace_dialog.is_some() {
             super::plugin_bridge::workspace_added(false);
             return;
         }
@@ -152,12 +168,12 @@ impl Hero {
 
     fn list_directory_for_picker(
         &mut self,
+        dialog: Entity<DirectoryDialog>,
         ticket: dsh_client_ui_directory_picker_browse::units::u145b::Ticket,
         path: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let dialog = self.directory.clone();
         cx.spawn_in(window, async move |_, cx| {
             let result =
                 transport::unary::<WireListing>("directoryPicker/list", json!({ "path": path }))
