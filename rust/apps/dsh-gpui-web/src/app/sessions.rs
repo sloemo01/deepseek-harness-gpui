@@ -1135,9 +1135,11 @@ impl Hero {
                             .into()
                         }),
                         age: (!blank && row.updated_at > 0).then(|| {
-                            cx.t(ns::WORKSPACE, "time.ago")
-                                .replace("{t}", &super::chat::relative_time(row.updated_at, cx))
-                                .into()
+                            let time = super::chat::relative_time(row.updated_at, cx);
+                            if time == cx.t(ns::WORKSPACE, "time.now") {
+                                return time;
+                            }
+                            cx.t(ns::WORKSPACE, "time.ago").replace("{t}", &time).into()
                         }),
                         status: Some(cx.t(
                             ns::WORKSPACE,
