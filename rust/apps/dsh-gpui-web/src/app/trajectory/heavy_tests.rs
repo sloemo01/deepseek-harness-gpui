@@ -169,6 +169,9 @@ fn run(cx: &mut TestAppContext, events: usize) {
     );
     assert!(wheel_counts.ledger_built > 0 && wheel_counts.ledger_in_clip > 0);
     assert!(change_counts.ledger_built > 0 && chart_counts.chart_spans_painted > 0);
+    assert_eq!(wheel_counts.chart_inputs, 0, "scrolling the ledger cannot rederive the same chart");
+    assert_eq!(chart_counts.chart_inputs, 0, "chart hover only changes a marker");
+    assert!(change_counts.chart_inputs > 0, "real arrivals still update chart geometry");
 }
 
 #[gpui::test]

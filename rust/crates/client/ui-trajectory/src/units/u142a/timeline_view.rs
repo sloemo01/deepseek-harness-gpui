@@ -149,7 +149,8 @@ fn range_fraction(
 
 /// Native Chrome-Network-style overview timeline.
 pub struct TrajectoryTimelineView {
-    snapshot: TrajectoryTimelineSnapshot,
+    snapshot: Rc<TrajectoryTimelineSnapshot>,
+    model: Option<Rc<TrajectoryTimelineModel>>,
     locale_t: Translator,
     draft: Option<TrajectoryTimeRange>,
     hover: Option<HoverPoint>,
@@ -170,7 +171,8 @@ impl TrajectoryTimelineView {
     /// Create the overview for one translator.
     pub fn new(locale_t: Translator, cx: &mut Context<Self>) -> Self {
         Self {
-            snapshot: TrajectoryTimelineSnapshot::default(),
+            snapshot: Rc::default(),
+            model: None,
             locale_t,
             draft: None,
             hover: None,
@@ -199,8 +201,11 @@ impl TrajectoryTimelineView {
         cx: &mut Context<Self>,
     ) {
         let previous_selected = self.snapshot.selected_index;
-        self.snapshot = snapshot;
-        if let Some(model) = derive_trajectory_timeline(&self.snapshot.turns, self.snapshot.mode) {
+        let model = derive_trajectory_timeline(&snapshot.turns, snapshot.mode).map(Rc::new);
+        #[cfg(feature = "test-support")]
+        crate::measurement::record(|counts| counts.chart_inputs += model.as_ref().map_or(0, |model| model.spans.len()));
+        self.snapshot = Rc::new(snapshot);
+        if let Some(model) = model.as_deref() {
             if let Some(viewport) = self.viewport {
                 if viewport.end < model.start || viewport.start > model.end {
                     self.viewport = None;
@@ -213,12 +218,13 @@ impl TrajectoryTimelineView {
             }
             if self.snapshot.selected_index != previous_selected {
                 if let Some(selected) = self.snapshot.selected_index {
-                    self.reveal_selected(&model, selected);
+                    self.reveal_selected(model, selected);
                 }
             }
         } else {
             self.viewport = None;
         }
+        self.model = model;
         cx.notify();
     }
 
@@ -678,9 +684,7 @@ impl Render for TrajectoryTimelineView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = cx.theme().palette;
         let t = self.locale_t.clone();
-        let model = derive_trajectory_timeline(&self.snapshot.turns, self.snapshot.mode);
-        #[cfg(feature = "test-support")]
-        crate::measurement::record(|counts| counts.chart_inputs += model.as_ref().map_or(0, |model| model.spans.len()));
+        let model = self.model.clone();
         let focused = self.focus_handle.is_focused(window);
 
         let labels = div()
@@ -718,7 +722,6 @@ impl Render for TrajectoryTimelineView {
         let snapshot = self.snapshot.clone();
         let draft = self.draft;
         let hover = self.hover;
-        let turns = self.snapshot.turns.clone();
         let (domain_start, domain_duration) = match &model {
             Some(model) => {
                 let (_, start, duration, _) = self.domain(model);
@@ -740,7 +743,7 @@ impl Render for TrajectoryTimelineView {
                         domain_duration,
                         draft,
                         hover,
-                        &turns,
+                        &snapshot.turns,
                         bounds,
                         window,
                         cx,
