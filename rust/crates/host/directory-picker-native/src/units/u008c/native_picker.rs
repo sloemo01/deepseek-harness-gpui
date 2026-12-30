@@ -13,7 +13,7 @@ use crate::units::u008c::runner::{
 use crate::units::u008c::win32_dialog::{Win32DialogInternals, pick_win32_directory};
 
 /// The prompt every native chooser shows.
-pub const DIALOG_TITLE: &str = "Select Workspace Directory";
+pub const DIALOG_TITLE: &str = "Select folder";
 
 /**
  * macOS panel source, run by the system JXA host (`osascript -l JavaScript`).
@@ -360,7 +360,7 @@ mod tests {
             [
                 "--file-selection",
                 "--directory",
-                "--title=Select Workspace Directory"
+                "--title=Select folder"
             ]
         );
     }
@@ -388,7 +388,7 @@ mod tests {
                 "--getexistingdirectory",
                 ".",
                 "--title",
-                "Select Workspace Directory"
+                "Select folder"
             ]
         );
     }

@@ -20,7 +20,7 @@ use crate::units::u008c::win32_dialog_host::{
 use crate::units::u008c::win32_dialog_worker::{Win32DialogWorkerData, Win32DialogWorkerMessage};
 
 /// The dialog title every host shows.
-pub const DIALOG_TITLE: &str = "Select Workspace Directory";
+pub const DIALOG_TITLE: &str = "Select folder";
 
 /// `WM_CLOSE` re-post cadence while an abort waits for the worker to unwind.
 pub const CLOSE_RETRY_MS: u64 = 150;
