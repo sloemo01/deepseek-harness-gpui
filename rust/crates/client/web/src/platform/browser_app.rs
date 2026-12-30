@@ -13899,6 +13899,7 @@ fn plugin_more_bundle(name: &str) -> bool {
             | "@deepseek-ai/dsh-experimental-session-search"
             | "@deepseek-ai/dsh-experimental-session-titles-bundle"
             | "@deepseek-ai/dsh-experimental-badge-skill-bundle"
+            | "@deepseek-ai/dsh-office-frame-forwarding-bundle"
             | "@deepseek-ai/dsh-experimental-ralph-bundle"
             | "@deepseek-ai/dsh-deepseek-chat-import"
             | "@deepseek-ai/dsh-subagent-codex"
@@ -13919,6 +13920,7 @@ fn plugin_bundle_rank(name: &str) -> usize {
         "@deepseek-ai/dsh-experimental-session-search" => 9,
         "@deepseek-ai/dsh-experimental-session-titles-bundle" => 10,
         "@deepseek-ai/dsh-experimental-badge-skill-bundle" => 11,
+        "@deepseek-ai/dsh-office-frame-forwarding-bundle" => 11,
         "@deepseek-ai/dsh-experimental-ralph-bundle" => 12,
         "@deepseek-ai/dsh-deepseek-chat-import" => 13,
         "@deepseek-ai/dsh-subagent-codex" => 14,
@@ -13945,6 +13947,7 @@ fn plugin_catalog_official(name: &str) -> bool {
             | "@deepseek-ai/dsh-experimental-session-search"
             | "@deepseek-ai/dsh-experimental-session-titles-bundle"
             | "@deepseek-ai/dsh-experimental-badge-skill-bundle"
+            | "@deepseek-ai/dsh-office-frame-forwarding-bundle"
             | "@deepseek-ai/dsh-experimental-ralph-bundle"
             | "@deepseek-ai/dsh-deepseek-chat-import"
             | "@deepseek-ai/dsh-subagent-codex"
@@ -13978,6 +13981,7 @@ fn plugin_experimental_bundle(name: &str) -> bool {
             | "@deepseek-ai/dsh-experimental-session-search"
             | "@deepseek-ai/dsh-experimental-session-titles-bundle"
             | "@deepseek-ai/dsh-experimental-badge-skill-bundle"
+            | "@deepseek-ai/dsh-office-frame-forwarding-bundle"
             | "@deepseek-ai/dsh-experimental-ralph-bundle"
             | "@deepseek-ai/dsh-experimental-plugin-market-bundle"
             | "@deepseek-ai/dsh-experimental-liveshare"

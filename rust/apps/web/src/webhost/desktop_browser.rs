@@ -415,17 +415,18 @@ async fn web_response(response: axum::response::Response) -> WebResponse {
 }
 
 /// Routes of the browser host that a desktop Host serves as well.
-const SHARED_PATHS: [&str; 6] = [
+const SHARED_PATHS: [&str; 7] = [
     "/api/markdown-image",
     "/api/account/avatar",
     "/api/workspace-file.pdf",
     super::html_preview::INTERACTIVE_PATH,
     super::html_preview::STATIC_PATH,
     super::plugin_index_api::PATH,
+    super::office_live_api::PATH,
 ];
 
 fn routes(state: Arc<WebHostState>) -> Router {
-    let [image, avatar, pdf, interactive, fixed, plugin_index] = SHARED_PATHS;
+    let [image, avatar, pdf, interactive, fixed, plugin_index, office] = SHARED_PATHS;
     Router::new()
         .route(image, any(super::image_proxy_api::handle))
         .route(avatar, any(super::account_callback::avatar))
@@ -433,6 +434,7 @@ fn routes(state: Arc<WebHostState>) -> Router {
         .route(interactive, any(super::html_preview::handle))
         .route(fixed, any(super::html_preview::handle))
         .route(plugin_index, get(super::plugin_index_api::handle))
+        .route(office, any(super::office_live_api::handle))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             super::security::apply,

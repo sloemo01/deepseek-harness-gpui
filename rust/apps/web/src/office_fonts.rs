@@ -345,6 +345,134 @@ fn choose(wanted: &[(String, String)], installed: &HashMap<String, String>) -> V
         .collect()
 }
 
+/// Families that every document may draw with: bullets, symbols and the usual
+/// stand-ins.
+const BASE: [&str; 11] = [
+    "Arial",
+    "Times New Roman",
+    "Helvetica",
+    "Times",
+    "Courier New",
+    "Courier",
+    "Menlo",
+    "Symbol",
+    "Apple Symbols",
+    "Wingdings",
+    "Zapf Dingbats",
+];
+
+/// The XML parts of a document that carry its text and styles.
+fn parts(bytes: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
+    let parts = entries(bytes)?
+        .into_iter()
+        .filter(|entry| {
+            ["word/", "ppt/", "xl/"].iter().any(|folder| entry.name.starts_with(folder))
+                && entry.name.ends_with(".xml")
+        })
+        .filter_map(|entry| Some((entry.name.clone(), entry.contents(bytes)?)))
+        .collect();
+    Some(parts)
+}
+
+/// The families a DOCX, PPTX or XLSX names in its text and styles.
+pub fn named(bytes: &[u8], format: &str) -> Option<Families> {
+    if format != "xlsx" {
+        return families(bytes, format);
+    }
+    let parts = parts(bytes)?;
+    parts.iter().find(|(name, _)| name == "xl/workbook.xml")?;
+    let mut found = Families::new();
+    for (name, xml) in &parts {
+        if name == "xl/styles.xml" || name == "xl/sharedStrings.xml" {
+            elements(xml, &[b"name", b"rFont"], b"val", &mut found);
+        }
+    }
+    Some(found)
+}
+
+/// The values of `attribute` on the elements called one of `tags`.
+fn elements(xml: &[u8], tags: &[&[u8]], attribute: &[u8], found: &mut Families) {
+    let mut reader = Reader::from_reader(xml);
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(tag) | Event::Empty(tag)) if tags.contains(&tag.local_name().as_ref()) => {
+                for value in tag
+                    .attributes()
+                    .flatten()
+                    .filter(|a| a.key.local_name().as_ref() == attribute)
+                {
+                    let family = String::from_utf8_lossy(&value.value).trim().to_owned();
+                    let key = normalize(&family);
+                    if !family.is_empty() && !found.iter().any(|(known, _)| *known == key) {
+                        found.push((key, family));
+                    }
+                }
+            }
+            Ok(Event::Eof) | Err(_) => return,
+            Ok(_) => {}
+        }
+    }
+}
+
+/// Whether the usual Latin, Greek and Cyrillic fonts have every character.
+fn plain(xml: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(xml);
+    // A character written as a number could be any.
+    !text.contains("&#")
+        && text.chars().all(|c| {
+            matches!(c, '\0'..='\u{52f}' | '\u{1e00}'..='\u{2bff}' | '\u{f000}'..='\u{f0ff}' | '\u{feff}')
+        })
+}
+
+/// The files among `installed` that the document can draw with, so that the
+/// engine does not read every font of the computer. All of them when the text
+/// may need a font it does not name, as for Chinese or emoji.
+pub fn needed(bytes: &[u8], wanted: &Families, installed: Vec<PathBuf>) -> Vec<PathBuf> {
+    let Some(parts) = parts(bytes) else {
+        return installed;
+    };
+    let mut names = wanted.clone();
+    for (name, xml) in &parts {
+        if name.contains("/theme/") {
+            elements(xml, &[b"latin", b"ea", b"cs"], b"typeface", &mut names);
+        } else if !name.ends_with("/fontTable.xml") {
+            if !plain(xml) {
+                return installed;
+            }
+            // Symbols name their font here.
+            elements(xml, &[b"sym"], b"font", &mut names);
+        }
+    }
+    for family in BASE {
+        names.push((normalize(family), family.to_owned()));
+    }
+    let substitutes: Vec<String> = missing(&names, &installed)
+        .into_iter()
+        .filter_map(|font| font.substitute)
+        .collect();
+    let keys: BTreeSet<String> = names
+        .into_iter()
+        .map(|(key, _)| key)
+        .chain(substitutes.iter().map(|name| normalize(name)))
+        .collect();
+    let mut database = fontdb::Database::new();
+    for file in &installed {
+        let _ = database.load_font_file(file);
+    }
+    let chosen: BTreeSet<&PathBuf> = database
+        .faces()
+        .filter(|face| face.families.iter().any(|(name, _)| keys.contains(&normalize(name))))
+        .filter_map(|face| match &face.source {
+            fontdb::Source::File(path) => installed.iter().find(|file| *file == path),
+            _ => None,
+        })
+        .collect();
+    if chosen.is_empty() {
+        return installed;
+    }
+    chosen.into_iter().cloned().collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -383,5 +511,13 @@ mod tests {
     #[test]
     fn other_bytes_are_no_document() {
         assert_eq!(families(b"PK\x03\x04rest", "docx"), None);
+    }
+
+    #[test]
+    fn text_beyond_the_usual_scripts_keeps_every_font() {
+        assert!(plain("Grüße — Привет • 5 €".as_bytes()));
+        for other in ["中文", "😀", "&#x4E2D;"] {
+            assert!(!plain(other.as_bytes()), "{other}");
+        }
     }
 }

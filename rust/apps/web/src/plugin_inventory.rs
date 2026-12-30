@@ -834,7 +834,7 @@ mod tests {
         let profile = seed_profile(root.path());
         let rows = list_bundles(&profile, DirectoryPickerInventoryKind::Native).unwrap();
         let rows = rows.as_array().unwrap();
-        assert_eq!(rows.len(), 27);
+        assert_eq!(rows.len(), 28);
         assert_eq!(rows.iter().filter(|row| row["availability"] == "missing").count(), 2);
         for row in rows {
             if row["availability"] == "missing" {
@@ -995,7 +995,7 @@ mod tests {
         let bundles =
             list_bundles(&profile, DirectoryPickerInventoryKind::Native).expect("bundles");
         let bundles = bundles.as_array().expect("bundle rows");
-        assert_eq!(bundles.len(), 27);
+        assert_eq!(bundles.len(), 28);
         assert_eq!(bundles[0]["rows"].as_array().expect("base rows").len(), 103);
         assert_eq!(bundles[1]["rows"].as_array().expect("web rows").len(), 117);
         assert_eq!(
@@ -1007,7 +1007,7 @@ mod tests {
         );
         assert_eq!(bundles[2]["rows"].as_array().expect("market rows").len(), 2);
         let expected_rows = [
-            103, 117, 2, 2, 4, 2, 20, 38, 5, 4, 1, 2, 1, 2, 1, 3, 1, 2, 2, 27, 1, 7, 1, 1, 1, 0, 0,
+            103, 117, 2, 2, 4, 2, 20, 38, 5, 4, 1, 2, 1, 2, 1, 3, 1, 2, 2, 27, 1, 7, 1, 1, 1, 0, 0, 0,
         ];
         for (bundle, expected) in bundles.iter().zip(expected_rows) {
             assert_eq!(
@@ -1018,5 +1018,17 @@ mod tests {
             );
         }
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn the_office_preview_switch_is_off_and_starts_no_rows() {
+        let root = tempfile::tempdir().unwrap();
+        let profile = seed_profile(root.path());
+        let name = crate::office_live::BUNDLE;
+        assert!(!bundle_enabled(&profile, name));
+        let rows = list_bundles(&profile, DirectoryPickerInventoryKind::Native).unwrap();
+        let row = rows.as_array().unwrap().iter().find(|row| row["name"] == name).unwrap();
+        assert_eq!(row["rows"], json!([]));
+        assert!(row["meta"]["title"]["de"].is_string());
     }
 }

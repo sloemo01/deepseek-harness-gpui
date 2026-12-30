@@ -269,7 +269,7 @@ fn inventory_rows(
 
 /// Bundles whose server features read the profile on every call, so enabling
 /// or disabling them takes effect without a restart.
-const LIVE_BUNDLES: &[&str] = &[crate::speech::VOICE_INPUT_BUNDLE];
+const LIVE_BUNDLES: &[&str] = &[crate::speech::VOICE_INPUT_BUNDLE, crate::office_live::BUNDLE];
 
 /// Live profile reconcile for the web host. The host composes its services at
 /// startup; only the [`LIVE_BUNDLES`] re-read the profile per call. A change

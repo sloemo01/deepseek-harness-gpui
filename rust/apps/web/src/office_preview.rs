@@ -31,7 +31,7 @@ const COMPOUND_FILE: &[u8] = b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1";
 
 /// Settings of the helper's own profile, with the replacements of fonts that are
 /// not installed.
-fn profile(missing: &[Missing]) -> String {
+pub(crate) fn profile(missing: &[Missing]) -> String {
     let fonts: String = missing
         .iter()
         .filter_map(|font| {
@@ -142,13 +142,13 @@ struct Manifest {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Engine {
-    executable: PathBuf,
-    program_directory: PathBuf,
+pub(crate) struct Engine {
+    pub(crate) executable: PathBuf,
+    pub(crate) program_directory: PathBuf,
 }
 
 /// The installed helper, with absolute paths.
-fn engine() -> Result<Engine, OfficeFailure> {
+pub(crate) fn engine() -> Result<Engine, OfficeFailure> {
     let executable = env::current_exe().ok();
     let runtime = env::var_os("DSH_RUNTIME_DIR").map(PathBuf::from);
     let package = runtime_package(consts::OS, consts::ARCH, cfg!(target_env = "gnu"));
@@ -193,7 +193,7 @@ fn read_engine(folder: &Path) -> Option<Engine> {
 }
 
 /// The font files the helper may use.
-fn fonts() -> Vec<PathBuf> {
+pub(crate) fn fonts() -> Vec<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let mut folders: Vec<PathBuf> = if cfg!(target_os = "macos") {
         ["/System/Library/Fonts", "/Library/Fonts"]

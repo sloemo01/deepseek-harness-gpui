@@ -20090,7 +20090,7 @@ export function apply(ctx, config) {
         let bundles = invoke(&dispatcher, "pluginManager", "listBundles", json!({}))
             .await
             .expect("pluginManager/listBundles dispatches");
-        assert_eq!(bundles.as_array().unwrap().len(), 27);
+        assert_eq!(bundles.as_array().unwrap().len(), 28);
         let named = json!({"options":{"names":[bundles[1]["name"], "not-there"]}});
         let named = invoke(&dispatcher, "pluginManager", "listBundles", named).await.unwrap();
         assert_eq!(named, json!([bundles[1]]));

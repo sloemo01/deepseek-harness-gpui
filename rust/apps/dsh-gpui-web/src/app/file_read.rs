@@ -179,6 +179,7 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         self.watch_files(window, cx);
+        self.office_reload(&path, cx);
         match self.file_viewer(&path) {
             Viewer::Image => return self.load_image_file(path, cx),
             Viewer::Pdf => return self.load_pdf_file(path, cx),

@@ -105,6 +105,7 @@ pub const OPTIONAL_BUNDLES: &[&str] = &[
     "@deepseek-ai/dsh-experimental-ralph-bundle",
     "@deepseek-ai/dsh-experimental-terminal-bundle",
     "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+    "@deepseek-ai/dsh-office-frame-forwarding-bundle",
     "@deepseek-ai/dsh-experimental-session-titles-bundle",
     "@deepseek-ai/dsh-experimental-voice-input-bundle",
     "@deepseek-ai/dsh-read-aloud-bundle",
@@ -162,9 +163,8 @@ pub const HIDDEN_BUNDLES: &[&str] = &[
     "@deepseek-ai/dsh-client-ui-exec-host",
 ];
 
-/// Bundles the plugin manager lists only in the desktop application. A bundle
-/// that needs it, such as the read-only Office preview, goes here and into
-/// [`OPTIONAL_BUNDLES`].
+/// Bundles the plugin manager lists only in the desktop application. Such a
+/// bundle goes here and into [`OPTIONAL_BUNDLES`].
 pub const DESKTOP_ONLY_BUNDLES: &[&str] = &[];
 
 /// Optional bundles the plugin manager main and More lists rank first.
@@ -185,6 +185,7 @@ pub const MORE_BUNDLES: &[&str] = &[
     "@deepseek-ai/dsh-experimental-session-search",
     "@deepseek-ai/dsh-experimental-session-titles-bundle",
     "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+    "@deepseek-ai/dsh-office-frame-forwarding-bundle",
     "@deepseek-ai/dsh-experimental-ralph-bundle",
     "@deepseek-ai/dsh-deepseek-chat-import",
     "@deepseek-ai/dsh-session-auto-resume",
@@ -208,6 +209,7 @@ pub const EXPERIMENTAL_BUNDLES: &[&str] = &[
     "@deepseek-ai/dsh-experimental-session-search",
     "@deepseek-ai/dsh-experimental-session-titles-bundle",
     "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+    "@deepseek-ai/dsh-office-frame-forwarding-bundle",
     "@deepseek-ai/dsh-experimental-ralph-bundle",
     "@deepseek-ai/dsh-experimental-plugin-market-bundle",
     "@deepseek-ai/dsh-experimental-liveshare",
@@ -412,6 +414,15 @@ mod tests {
         let templates = profile_templates();
         assert_eq!(templates["cua-mcp"].bundles, &["@deepseek-ai/dsh-cua-mcp"]);
         assert_eq!(templates["sdk-preset"].bundles.len(), 3);
+    }
+
+    #[test]
+    fn the_office_preview_is_an_optional_experimental_bundle_listed_in_more() {
+        let name = "@deepseek-ai/dsh-office-frame-forwarding-bundle";
+        for list in [OPTIONAL_BUNDLES, MORE_BUNDLES, EXPERIMENTAL_BUNDLES] {
+            assert!(list.contains(&name));
+        }
+        assert!(!hidden_bundle_set().contains(name));
     }
 
     #[test]

@@ -49,6 +49,9 @@ pub fn embedded_bundle_patches(name: &str) -> Option<&'static [(&'static str, &'
         minimal::NAME => Some(minimal::PATCHES),
         web::NAME => Some(web::PATCHES),
         plugin_market::NAME => Some(plugin_market::PATCHES),
+        // The switch of the live Office preview. DSH draws it itself, so the
+        // package's own rows must not start.
+        "@deepseek-ai/dsh-office-frame-forwarding-bundle" => Some(&[("cordis.patch.yml", "[]\n")]),
         _ => None,
     }
 }

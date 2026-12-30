@@ -77,6 +77,7 @@ mod effort_slider;
 mod feedback;
 mod file_html;
 mod file_image;
+mod file_office;
 mod file_pdf;
 mod file_read;
 mod file_sheet;

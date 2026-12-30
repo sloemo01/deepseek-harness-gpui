@@ -10,6 +10,7 @@ pub mod session_state;
 mod background_jobs;
 pub mod command_plane;
 mod office_fonts;
+mod office_live;
 mod office_preview;
 mod pdf_preview;
 mod permission_plane;

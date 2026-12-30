@@ -15,6 +15,7 @@ mod image_proxy_api;
 mod market_detail_api;
 pub mod pairing_api;
 mod html_preview;
+mod office_live_api;
 mod pdf_api;
 mod phone_door;
 pub mod phones;
@@ -426,6 +427,7 @@ pub fn router(state: Arc<WebHostState>) -> Router {
             .route("/api/changes.diff", axum::routing::any(present_api::changes_diff))
             .route("/api/changes.open", axum::routing::any(present_api::changes_open))
             .route("/api/workspace-file.pdf", axum::routing::any(pdf_api::handle))
+            .route(office_live_api::PATH, axum::routing::any(office_live_api::handle))
             .route("/api/{*endpoint}", axum::routing::any(unary_api::handle));
     }
     if state.assets().is_some() && state.admission().is_some() {

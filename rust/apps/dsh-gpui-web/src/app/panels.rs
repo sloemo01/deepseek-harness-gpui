@@ -1422,6 +1422,14 @@ impl Panels {
             .collect()
     }
 
+    /// Whether a tab or the floating panel holds `path`, in front or not.
+    pub(super) fn has_file_tab(&self, path: &str) -> bool {
+        self.float.as_deref() == Some(path)
+            || self.panes.iter().any(|pane| {
+                pane.tabs.iter().any(|tab| matches!(tab, Tab::File { path: open, .. } if open == path))
+            })
+    }
+
     pub(super) fn shows_file(&self, path: &str) -> bool {
         self.float.as_deref() == Some(path)
             || self.panes.iter().any(|pane| {
@@ -1450,21 +1458,13 @@ impl Panels {
         self.images = shown;
         for image in &hidden {
             // A closed tab's image gets here too; its place is not kept.
-            if self.has_tab(&image.path)
+            if self.has_file_tab(&image.path)
                 && let Some(kept) = image.kept()
             {
                 self.places.insert(image.path.clone(), kept);
             }
         }
         hidden
-    }
-
-    /// Whether a tab or the floating panel still holds `path`, in front or not.
-    fn has_tab(&self, path: &str) -> bool {
-        self.float.as_deref() == Some(path)
-            || self.panes.iter().flat_map(|pane| &pane.tabs).any(|tab| {
-                matches!(tab, Tab::File { path: open, .. } if open == path)
-            })
     }
 
     fn keep_text(&mut self, preview: &Preview) {
@@ -1508,7 +1508,7 @@ impl Panels {
         }
         self.sheets.retain(|sheet| shown.contains(&sheet.path));
         let mut places = std::mem::take(&mut self.places);
-        places.retain(|path, _| self.has_tab(path));
+        places.retain(|path, _| self.has_file_tab(path));
         self.places = places;
         let watched = self.watched_files();
         self.watches.retain(|(path, _)| watched.contains(path));
@@ -5242,13 +5242,13 @@ impl Hero {
                 ))
                 .child(div().flex().flex_1().min_h_0().children(navigator));
         }
-        let rendered = match self.file_viewer(path) {
+        let rendered = self.office_body(path, window, cx).or_else(|| match self.file_viewer(path) {
             Viewer::Image => Some(self.image_file_body(path, window, cx)),
             Viewer::Pdf => Some(self.pdf_file_body(path, window, cx)),
             Viewer::Sheet => Some(self.sheet_file_body(path, cx)),
             Viewer::Html => Some(self.html_file_body(path, cx)),
             _ => None,
-        };
+        });
         let p = cx.theme().palette;
         let source = rendered.is_none();
         let preview = self

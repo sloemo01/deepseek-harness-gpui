@@ -351,6 +351,13 @@ pub(super) struct Page {
     text: Option<Vec<TextLine>>,
 }
 
+impl Page {
+    /// A page that only has a size.
+    pub(super) fn sized(size: (f32, f32)) -> Self {
+        Self { size, picture: None, drawn: 0, failure: None, text: None }
+    }
+}
+
 #[derive(Clone)]
 pub(super) enum Failure {
     Password,
