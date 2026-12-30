@@ -171,6 +171,44 @@ async fn a_full_page_says_that_there_is_more_and_the_next_one_goes_on() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_profile_sets_how_many_chats_an_expanded_search_lists() {
+    let desk = Desk::new().await;
+    let profile = desk.root.join("state/profile");
+    std::fs::create_dir_all(&profile).unwrap();
+    let patch = "- id: session-controller\n  name: '@deepseek-ai/dsh-api-session-controller'\n  config:\n    searchExpandedLimit: 3\n";
+    std::fs::write(profile.join("cordis.patch.yml"), patch).unwrap();
+    for at in 0..5 {
+        desk.store(&format!("chat-{at}"), at, None, vec![prompt("walrus")]).await;
+    }
+    let (first, done) = desk.search(json!({ "query": "walrus", "expanded": true })).await;
+    assert_eq!((first.len(), &done["hasMore"]), (3, &json!(true)));
+    let next = json!({ "query": "walrus", "expanded": true, "continuation": true, "seen": ids(&first) });
+    let (rest, done) = desk.search(next).await;
+    assert_eq!((rest.len(), &done["hasMore"]), (2, &json!(false)));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_search_that_could_not_read_a_chat_says_that_it_is_over() {
+    let desk = Desk::new().await;
+    desk.store("a", 1, None, vec![prompt("walrus")]).await;
+    desk.store("b", 2, None, vec![prompt("walrus")]).await;
+    // Bytes that are no frame leave the header readable and the log not.
+    let project = desk.root.join("project").display().to_string();
+    let log = dsh_session_session_persistence_jsonl::log_path(
+        &desk.root.join("state/sessions"),
+        Some(&project),
+        &"b".into(),
+        dsh_session_session_persistence_jsonl::JsonlCompression::Zstd,
+    )
+    .unwrap();
+    let mut log = std::fs::OpenOptions::new().append(true).open(log).unwrap();
+    std::io::Write::write_all(&mut log, b"not a frame").unwrap();
+    let (found, done) = desk.search(json!({ "query": "walrus" })).await;
+    assert_eq!(ids(&found), ["a"]);
+    assert_eq!((&done["complete"], &done["progress"]), (&json!(false), &json!({ "state": "settled" })));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_deleted_chat_leaves_no_text() {
     let desk = Desk::new().await;
     desk.store("a", 1, None, vec![prompt("walrus")]).await;

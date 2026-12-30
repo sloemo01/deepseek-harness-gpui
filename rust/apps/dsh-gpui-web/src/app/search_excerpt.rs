@@ -42,6 +42,24 @@ struct Mark {
     end: usize,
 }
 
+/// A title without the Markdown heading, quote or list sign that a title taken
+/// from a first message can start with.
+pub(super) fn plain_title(title: SharedString) -> SharedString {
+    let text = title.trim_start();
+    let hashes = text.len() - text.trim_start_matches('#').len();
+    let rest = if (1..=6).contains(&hashes) {
+        text[hashes..].strip_prefix(char::is_whitespace)
+    } else if let Some(rest) = text.strip_prefix('>') {
+        Some(rest)
+    } else {
+        text.strip_prefix(['-', '*', '+']).and_then(|rest| rest.strip_prefix(char::is_whitespace))
+    };
+    match rest.map(str::trim) {
+        Some(rest) if !rest.is_empty() => rest.to_owned().into(),
+        _ => title,
+    }
+}
+
 /// A text with the ranges to mark.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Marked {
@@ -204,6 +222,23 @@ fn joined(mut ranges: Vec<Range<usize>>) -> Vec<Range<usize>> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_title_loses_the_sign_it_starts_with() {
+        for (title, shown) in [
+            ("# Notes", "Notes"),
+            ("### Plan", "Plan"),
+            ("> quoted", "quoted"),
+            ("- item", "item"),
+            ("* item", "item"),
+            ("+ item", "item"),
+            ("#42 fails", "#42 fails"),
+            ("-v does nothing", "-v does nothing"),
+            ("# ", "# "),
+        ] {
+            assert_eq!(plain_title(title.into()).as_ref(), shown, "{title}");
+        }
+    }
 
     fn hit(field: &str, snippet: &str, words: &[&str]) -> SearchHit {
         let highlights: Vec<_> = words

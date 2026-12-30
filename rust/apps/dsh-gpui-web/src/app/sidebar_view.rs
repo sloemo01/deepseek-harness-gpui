@@ -11,7 +11,7 @@ use dsh_client_ui_core::states::{normalized_workspace_search_query, search_skele
 use dsh_client_ui_core::workspace::text_search::{Closeness, SearchKeys, TextSearchIndex, closeness};
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::metrics::{motion::cubic_bezier, radius, sidebar, states as metrics};
-use dsh_ui_prelude::{ActiveTheme, Localize, icon, locale::ns};
+use dsh_ui_prelude::{ActiveTheme, Locale, Localize, icon, locale::ns};
 use gpui::{
     Animation, AnimationExt, AnyElement, Context, Entity, Focusable, KeyDownEvent, MouseButton,
     SharedString, Subscription, Window, div, prelude::*, px,
@@ -19,15 +19,37 @@ use gpui::{
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::search_excerpt::{Marked, SearchHit};
+use super::search_excerpt::{Marked, SearchHit, plain_title};
+use super::session_menu::local_copy;
 use super::session_order::SessionOrders;
 use super::{Hero, shared_preferences};
 use crate::transport;
 
-const MAX_RESULTS: usize = 50;
+/// Chats listed before the end of the list asks for more.
+const PAGE: usize = 50;
 /// The rows of the search results that show a workspace, which are all as high.
 const SEARCH_ROW: u64 = 0x5ea2_c401;
 const SEARCH_DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(150);
+const PLACEHOLDER_COPY: &[(Locale, &str)] = &[
+    (Locale::En, "Search sessions"),
+    (Locale::Zh, "搜索会话"),
+    (Locale::Ja, "セッションを検索"),
+    (Locale::Es, "Buscar sesiones"),
+    (Locale::Fr, "Rechercher des sessions"),
+    (Locale::De, "Sitzungen durchsuchen"),
+    (Locale::Ru, "Поиск сессий"),
+    (Locale::Pt, "Pesquisar sessões"),
+];
+pub(super) const TITLES_ONLY_COPY: &[(Locale, &str)] = &[
+    (Locale::En, "Search covers only session titles, workspaces, and session IDs."),
+    (Locale::Zh, "仅搜索会话标题、工作区和会话 ID"),
+    (Locale::Ja, "検索対象はセッションのタイトル、ワークスペース、セッション ID のみです。"),
+    (Locale::Es, "La búsqueda solo incluye títulos de sesión, espacios de trabajo e ID de sesión."),
+    (Locale::Fr, "La recherche porte uniquement sur les titres de session, les espaces de travail et les identifiants de session."),
+    (Locale::De, "Die Suche umfasst nur Sitzungstitel, Arbeitsbereiche und Sitzungs-IDs."),
+    (Locale::Ru, "Поиск выполняется только по названиям сеансов, рабочим областям и идентификаторам сеансов."),
+    (Locale::Pt, "A busca abrange apenas títulos de sessão, espaços de trabalho e IDs de sessão."),
+];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -117,7 +139,19 @@ enum ViewPick {
 pub(super) enum SearchFrame {
     /// Chats found since the last one, best first.
     Matches { items: Vec<SearchHit> },
-    Done,
+    #[serde(rename_all = "camelCase")]
+    Done {
+        /// Another page can be asked for.
+        #[serde(default)]
+        has_more: bool,
+        /// The chats' text was searched, not only what the list knows of them.
+        #[serde(default = "yes")]
+        available: bool,
+    },
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// Open session search: its field, the last query and its matches.
@@ -127,6 +161,22 @@ pub(super) struct SessionSearch {
     generation: u64,
     pub(super) pending: bool,
     pub(super) hits: Vec<SearchHit>,
+    /// Rows the list may show of what was found.
+    pub(super) shown: usize,
+    /// Set as the rows are chosen: more were found than are shown.
+    pub(super) cut: std::cell::Cell<bool>,
+    /// The Host has a further page.
+    pub(super) has_more: bool,
+    /// That page is on its way.
+    pub(super) loading_more: bool,
+    /// Only titles, workspaces and ids could be searched.
+    pub(super) titles_only: bool,
+    /// How long the list was each time it was extended.
+    pub(super) breaks: Vec<usize>,
+    /// The chats listed when the page on its way was asked for.
+    listed: std::collections::HashSet<SharedString>,
+    /// Those of them it brought. Their rows stay as they are.
+    quiet: Vec<SharedString>,
     /// `hits` are of the text before this one.
     stale: bool,
     /// The answer on its way; dropping it ends the search.
@@ -210,11 +260,23 @@ impl SessionSearch {
         }
         match frame {
             Ok(SearchFrame::Matches { items }) => {
-                self.hits.extend(items);
-                self.hits.truncate(MAX_RESULTS);
+                for hit in items {
+                    if self.listed.contains(&hit.session_id) {
+                        self.quiet.push(hit.session_id);
+                    } else {
+                        self.hits.push(hit);
+                    }
+                }
             }
-            Ok(SearchFrame::Done) => self.end_search(),
+            Ok(SearchFrame::Done { has_more, available }) => {
+                self.has_more = has_more;
+                self.titles_only |= !available;
+                self.end_search();
+            }
             Err(error) => {
+                // A further page that fails leaves the chats already found.
+                self.titles_only |= !self.loading_more;
+                self.has_more = false;
                 self.end_search();
                 log::warn!("session/searchStream: {error}");
             }
@@ -223,7 +285,38 @@ impl SessionSearch {
 
     fn end_search(&mut self) {
         self.pending = false;
+        self.loading_more = false;
         self.answer = None;
+    }
+
+    /// Forget what was asked beyond the first page.
+    fn first_page(&mut self) {
+        self.shown = PAGE;
+        self.cut.set(false);
+        self.has_more = false;
+        self.loading_more = false;
+        self.titles_only = false;
+        self.breaks.clear();
+        self.listed.clear();
+        self.quiet.clear();
+    }
+
+    /// Make room for the Host's next page below the rows `listed`, and return
+    /// the chats it has already sent.
+    fn next_page(&mut self, listed: Vec<SharedString>) -> Vec<SharedString> {
+        self.loading_more = true;
+        self.shown += PAGE;
+        self.breaks.push(listed.len());
+        self.listed = listed.into_iter().collect();
+        // Nothing of the earlier request is taken any more.
+        self.generation += 1;
+        self.rows.take();
+        self.hits.iter().map(|hit| hit.session_id.clone()).chain(self.quiet.iter().cloned()).collect()
+    }
+
+    /// Whether the list goes on beyond its last row.
+    pub(super) fn goes_on(&self) -> bool {
+        !self.pending && (self.loading_more || self.has_more || self.cut.get())
     }
 
     /// What the search found in a chat's text.
@@ -407,7 +500,7 @@ impl Hero {
         let placeholder = if floating {
             super::quick_search::placeholder(cx)
         } else {
-            cx.t(ns::WORKSPACE, "search.placeholder")
+            local_copy(PLACEHOLDER_COPY, cx)
         };
         if let Some(search) = self.sessions.search.as_mut() {
             if !search.expanded || search.floating != floating {
@@ -443,6 +536,14 @@ impl Hero {
             generation: 0,
             pending: false,
             hits: Vec::new(),
+            shown: PAGE,
+            cut: Default::default(),
+            has_more: false,
+            loading_more: false,
+            titles_only: false,
+            breaks: Vec::new(),
+            listed: Default::default(),
+            quiet: Vec::new(),
             stale: false,
             answer: None,
             expanded: true,
@@ -472,6 +573,7 @@ impl Hero {
         search.query.clear();
         search.generation += 1;
         search.end_search();
+        search.first_page();
         search.hits.clear();
         search.restart_list();
         let before = search.before.take().filter(|_| search.floating);
@@ -515,6 +617,7 @@ impl Hero {
             search.hits.clear();
         }
         search.answer = None;
+        search.first_page();
         search.query.clone_from(&query);
         search.generation += 1;
         let generation = search.generation;
@@ -537,13 +640,45 @@ impl Hero {
             {
                 return;
             }
-            let _ = owner.update(cx, |hero, cx| hero.ask_search(query, generation, cx));
+            let _ = owner.update(cx, |hero, cx| hero.ask_search(query, generation, Vec::new(), cx));
         })
         .detach();
     }
 
+    /// The end of the results came into view, or was clicked: show the rows held
+    /// back, and then ask the Host for its next page.
+    pub(super) fn more_results(&mut self, cx: &mut Context<Self>) {
+        let Some(search) = &self.sessions.search else {
+            return;
+        };
+        if search.query.is_empty() || search.pending || search.loading_more {
+            return;
+        }
+        if search.cut.get() {
+            if let Some(search) = &mut self.sessions.search {
+                search.breaks.push(search.shown);
+                search.shown += PAGE;
+                search.cut.set(false);
+                search.rows.take();
+            }
+            cx.notify();
+            return;
+        }
+        if !search.has_more {
+            return;
+        }
+        let listed = self.found_sessions(search, cx);
+        let Some(search) = &mut self.sessions.search else {
+            return;
+        };
+        let seen = search.next_page(listed);
+        let (query, generation) = (search.query.clone(), search.generation);
+        self.ask_search(query, generation, seen, cx);
+    }
+
     /// Look for `query` in the chats' text and take the answer as it comes.
-    fn ask_search(&mut self, query: String, generation: u64, cx: &mut Context<Self>) {
+    /// `seen` holds the chats of earlier pages.
+    fn ask_search(&mut self, query: String, generation: u64, seen: Vec<SharedString>, cx: &mut Context<Self>) {
         let archived = match self.sessions.view.archived_filter {
             ArchiveFilter::Hide => "exclude",
             ArchiveFilter::All => "include",
@@ -553,7 +688,11 @@ impl Hero {
         let cx_here = cx.to_async();
         let take = std::rc::Rc::new(move |frame: Result<SearchFrame, String>| {
             let _ = owner.update(&mut cx_here.clone(), |hero, cx| {
-                let search = hero.sessions.search.as_mut().filter(|search| search.generation == generation && search.pending);
+                let search = hero
+                    .sessions
+                    .search
+                    .as_mut()
+                    .filter(|search| search.generation == generation && (search.pending || search.loading_more));
                 if let Some(search) = search {
                     search.answered(frame);
                     cx.notify();
@@ -561,15 +700,20 @@ impl Hero {
             });
         });
         let (failed, ended) = (take.clone(), take.clone());
+        let mut request = json!({ "query": query, "archived": archived, "expanded": true });
+        if !seen.is_empty() {
+            request["continuation"] = json!(true);
+            request["seen"] = json!(seen.iter().map(|id| id.as_ref()).collect::<Vec<_>>());
+        }
         let answer = transport::Mux::open_finite(
             "session/searchStream",
-            json!({ "request": { "query": query, "archived": archived, "expanded": true } }),
+            json!({ "request": request }),
             {
                 let take = take.clone();
                 move |frame| take(serde_json::from_value(frame).map_err(|error| error.to_string()))
             },
             move |error| failed(Err(error)),
-            move || ended(Ok(SearchFrame::Done)),
+            move || ended(Ok(SearchFrame::Done { has_more: false, available: true })),
         );
         if let Some(search) = self.sessions.search.as_mut() {
             match answer {
@@ -845,23 +989,23 @@ impl Hero {
         // A chat that holds the words leads one whose title only looks like them.
         let loose = named.partition_point(|(closeness, _)| *closeness <= Closeness::Words);
         let (named, loose) = named.split_at(loose);
+        let none_yet = named.is_empty() && !search.hits.iter().any(|hit| self.session_shown(&hit.session_id));
         let mut ids: Vec<SharedString> = Vec::new();
+        let mut listed = std::collections::HashSet::new();
         let mut add = |id: &SharedString| {
-            if !ids.contains(id) {
+            if listed.insert(id.clone()) {
                 ids.push(id.clone());
             }
         };
         named.iter().for_each(|(_, id)| add(id));
         search.hits.iter().map(|hit| &hit.session_id).filter(|id| self.session_shown(id)).for_each(&mut add);
-        // They wait for the rest of the answer, which would push them down.
-        if !search.pending || ids.is_empty() {
-            for (_, id) in loose {
-                if !ids.contains(id) {
-                    ids.push(id.clone());
-                }
-            }
+        // They wait for the rest of the answer and its further pages, which
+        // would push them down.
+        if (!search.pending && !search.has_more && !search.loading_more) || none_yet {
+            loose.iter().for_each(|(_, id)| add(id));
         }
-        ids.truncate(MAX_RESULTS);
+        search.cut.set(ids.len() > search.shown);
+        ids.truncate(search.shown);
         ids
     }
 
@@ -889,7 +1033,12 @@ impl Hero {
             // inside their border box.
             .px(px(sidebar::PAINT_INSET))
             .gap(px(2.0));
-        if ids.is_empty() && !search.pending {
+        if ids.is_empty() && !search.pending && !search.goes_on() {
+            let empty = if search.titles_only {
+                local_copy(TITLES_ONLY_COPY, cx)
+            } else {
+                cx.t(ns::WORKSPACE, "search.noMatches")
+            };
             return Some(
                 column
                     .child(
@@ -900,16 +1049,21 @@ impl Hero {
                             .line_height(px(16.0))
                             .text_size(px(13.0))
                             .text_color(p.alias_label_tertiary)
-                            .child(cx.t(ns::WORKSPACE, "search.noMatches")),
+                            .child(empty),
                     )
                     .into_any_element(),
             );
         }
-        let count = search_skeleton_rows(search.pending, ids.len());
+        // One grey row stands where the list goes on.
+        let more = search.goes_on();
+        let count = if more { 1 } else { search_skeleton_rows(search.pending, ids.len()) };
+        let note = (search.titles_only && !search.pending).then(|| local_copy(TITLES_ONLY_COPY, cx));
+        let excerpts: std::collections::HashMap<&str, &SearchHit> =
+            search.hits.iter().rev().map(|hit| (hit.session_id.as_ref(), hit)).collect();
         for (index, id) in ids.into_iter().enumerate() {
-            let title = self.sessions.title_of(&id).unwrap_or_else(|| id.clone());
+            let title = plain_title(self.sessions.title_of(&id).unwrap_or_else(|| id.clone()));
             let title = Marked::words(title, &search.query);
-            let excerpt = search.excerpt(&id);
+            let excerpt = excerpts.get(id.as_ref()).and_then(|hit| hit.excerpt());
             let workspace = self
                 .sessions
                 .cwd_of(&id)
@@ -1045,10 +1199,27 @@ impl Hero {
                             )),
                     )
             }));
-            column = if super::motion::reduced() {
+            let rows = if more {
+                let owner = cx.weak_entity();
+                div()
+                    .id("session-search-more")
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .cursor_pointer()
+                    .on_click(cx.listener(|hero, _, _, cx| hero.more_results(cx)))
+                    .child(rows)
+                    .child(end_sentinel(owner))
+                    .into_any_element()
+            } else {
+                rows.into_any_element()
+            };
+            // A row that only waits to be scrolled to does not move.
+            let still = super::motion::reduced() || (more && !search.loading_more);
+            column = if still {
                 column.child(rows)
             } else {
-                column.child(rows.with_animation(
+                column.child(div().child(rows).with_animation(
                     "workspace-search-skeleton",
                     Animation::new(metrics::SKELETON_PULSE).repeat(),
                     |rows, phase| {
@@ -1073,6 +1244,95 @@ impl Hero {
                 ))
             };
         }
+        if let Some(note) = note {
+            column = column.child(
+                div()
+                    .flex_none()
+                    .py(px(8.0))
+                    .px(px(12.0 - sidebar::PAINT_INSET))
+                    .line_height(px(16.0))
+                    .text_size(px(12.0))
+                    .text_color(p.alias_label_tertiary)
+                    .child(note),
+            );
+        }
         Some(column.into_any_element())
+    }
+}
+
+/// Fills the row it is in and asks for more results once that row is painted
+/// inside the visible part of its list.
+pub(super) fn end_sentinel(owner: gpui::WeakEntity<Hero>) -> impl IntoElement {
+    gpui::canvas(
+        |_, _, _| (),
+        move |bounds, (), window, cx| {
+            if bounds.intersects(&window.content_mask().bounds) {
+                window.defer(cx, move |_, cx| {
+                    let _ = owner.update(cx, |hero, cx| hero.more_results(cx));
+                });
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{TestAppContext, VisualTestContext};
+
+    #[gpui::test]
+    fn a_long_result_list_grows_at_its_end(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (hero, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        cx.simulate_resize(gpui::size(px(1280.0), px(860.0)));
+        cx.update(|window, cx| {
+            hero.update(cx, |hero, cx| {
+                hero.toggle_sidebar(window, cx);
+                hero.open_search(window, cx);
+            })
+        });
+        cx.run_until_parked();
+        cx.simulate_input("zq");
+        let answer = |cx: &mut VisualTestContext, frame: serde_json::Value| {
+            hero.update(cx, |hero, _| {
+                let frame = serde_json::from_value(frame).unwrap();
+                hero.sessions.search.as_mut().unwrap().answered(Ok(frame));
+            })
+        };
+        let matches = |range: std::ops::Range<usize>| {
+            let items: Vec<_> = range.map(|at| json!({ "sessionId": format!("x{at}") })).collect();
+            json!({ "type": "matches", "items": items })
+        };
+        let listed = |cx: &mut VisualTestContext| {
+            hero.read_with(cx, |hero, cx| {
+                let search = hero.sessions.search.as_ref().unwrap();
+                (hero.found_sessions(search, cx), search.goes_on())
+            })
+        };
+        answer(cx, matches(0..60));
+        answer(cx, json!({ "type": "done", "hasMore": true, "available": true, "complete": true }));
+        let (first, more) = listed(cx);
+        assert_eq!((first.len(), more), (50, true));
+        hero.update(cx, |hero, cx| hero.more_results(cx));
+        let (held, more) = listed(cx);
+        assert_eq!((held.len(), more), (60, true));
+        let seen = hero.update(cx, |hero, _| hero.sessions.search.as_mut().unwrap().next_page(held.clone()));
+        assert_eq!(seen.len(), 60);
+        // A chat that is listed already does not come again.
+        answer(cx, matches(59..63));
+        answer(cx, json!({ "type": "done", "hasMore": false, "available": true, "complete": true }));
+        let (all, more) = listed(cx);
+        assert_eq!((all.len(), more), (63, false));
+        assert_eq!(all[..60], held[..]);
+        // Without the chats' text the list says so.
+        cx.simulate_input("x");
+        answer(cx, json!({ "type": "done", "hasMore": false, "available": false, "complete": true }));
+        assert!(hero.read_with(cx, |hero, _| hero.sessions.search.as_ref().unwrap().titles_only));
     }
 }

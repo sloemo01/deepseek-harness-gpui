@@ -18,7 +18,8 @@ use gpui::{
 };
 
 use super::pages::{Panel, launchers};
-use super::search_excerpt::Marked;
+use super::search_excerpt::{Marked, plain_title};
+use super::sidebar_view::{TITLES_ONLY_COPY, end_sentinel};
 use super::session_menu::local_copy;
 use super::{Hero, menu, motion, shortcuts_web};
 
@@ -30,6 +31,8 @@ const FIELD: f32 = 52.0;
 const LIST_MAX: f32 = 404.0;
 const PAD: f32 = 6.0;
 const HEADING: f32 = 28.0;
+/// The line that says only titles were searched.
+const NOTE: f32 = 40.0;
 const ROW_MOUSE: f32 = 36.0;
 
 /// A result's height, which a finger can hit.
@@ -302,12 +305,23 @@ impl Hero {
             .iter()
             .filter_map(|row| Some((row.session_id.as_ref(), row.cwd.as_deref()?)))
             .collect();
-        let sessions = sessions
+        let mut rest: Vec<_> = sessions
             .into_iter()
             .map(|id| (SharedString::from(paths.get(id.as_ref()).copied().unwrap_or_default().to_owned()), id))
             .collect();
-        by_workspace(sessions)
+        // Each extension of a long result list is grouped by itself, so that no
+        // new chat goes between the rows already there.
+        let mut parts = Vec::new();
+        let mut taken = 0;
+        for &at in if typed { search.breaks.as_slice() } else { &[] } {
+            let tail = rest.split_off(at.saturating_sub(taken).min(rest.len()));
+            taken = at;
+            parts.push(std::mem::replace(&mut rest, tail));
+        }
+        parts.push(rest);
+        parts
             .into_iter()
+            .flat_map(by_workspace)
             .map(|(path, ids)| {
                 let shown = if typed { ids.len() } else { RECENT + search.more.get(&path).copied().unwrap_or(0) };
                 Group {
@@ -448,8 +462,10 @@ impl Hero {
         search.rows.set(Some(groups.clone()));
         let sizes: Vec<_> = groups.iter().map(|group| group.places.len()).collect();
         let count = sizes.iter().sum();
-        let waiting = waiting(search.pending, count);
-        let full = list_height(&sizes, waiting);
+        let waiting = if search.loading_more { 1 } else { waiting(search.pending, count) };
+        let goes_on = search.goes_on();
+        let note = search.titles_only && !search.pending;
+        let full = list_height(&sizes, waiting) + if note { NOTE } else { 0.0 };
         let height = full.min(list_max);
         let offset = (-f32::from(search.scroll.offset().y)).clamp(0.0, full - height);
         let aim = search.reveal.unwrap_or(offset);
@@ -489,6 +505,8 @@ impl Hero {
             }));
         }
         let (mut index, mut y, mut skipped) = (0, PAD, 0.0);
+        // Where the last chat ends.
+        let mut chats_end = 0.0;
         let space = |height: f32| (height > 0.0).then(|| div().flex_none().h(px(height)));
         for group in groups.iter() {
             if seen(y, HEADING) {
@@ -507,12 +525,27 @@ impl Hero {
                 }
                 y += row_height();
                 index += 1;
+                if matches!(place, Place::Session(_)) {
+                    chats_end = y;
+                }
             }
         }
         list = list.children(space(skipped));
+        if goes_on && !search.loading_more && chats_end < offset.max(aim) + height + SPARE {
+            // Laid over the list, so that it takes no room of its own.
+            list = list.child(
+                div()
+                    .absolute()
+                    .top(px((chats_end - 1.0).max(offset)))
+                    .left_0()
+                    .w_full()
+                    .h(px(1.0))
+                    .child(end_sentinel(cx.weak_entity())),
+            );
+        }
         if waiting > 0 {
             list = list.child(waiting_rows(waiting, cx));
-        } else if count == 0 {
+        } else if count == 0 && !goes_on {
             list = list.child(
                 div()
                     .flex()
@@ -523,6 +556,20 @@ impl Hero {
                     .text_size(px(13.0))
                     .text_color(p.alias_label_tertiary)
                     .child(cx.t(ns::WORKSPACE, "search.noMatches")),
+            );
+        }
+        if note {
+            list = list.child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .h(px(NOTE))
+                    .px(px(10.0))
+                    .text_size(px(12.0))
+                    .line_height(px(16.0))
+                    .text_color(p.alias_label_tertiary)
+                    .child(local_copy(TITLES_ONLY_COPY, cx)),
             );
         }
         let list = match search.reveal {
@@ -635,6 +682,7 @@ impl Hero {
             Place::Session(id) => {
                 excerpt = self.sessions.search.as_ref().and_then(|search| search.excerpt(id));
                 let title = self.sessions.title_of(id).unwrap_or_else(|| cx.t(ns::WORKSPACE, "session.untitled"));
+                let title = plain_title(title);
                 let unread =
                     self.sessions.reads.get(id.as_ref()).is_some_and(super::sessions::ReadState::unread);
                 let time = self.sessions.updated_at(id).map(|at| super::chat::relative_time(at, cx));

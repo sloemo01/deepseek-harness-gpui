@@ -12,7 +12,7 @@ use tokio::sync::mpsc;
 
 pub(super) mod plugins;
 
-/// The most chats one answer lists.
+/// The most chats one answer lists, unless the profile says otherwise.
 const EXPANDED_LIMIT: usize = 100;
 /// What was found so far is sent on when a pass takes longer than this.
 const BATCH_EVERY: Duration = Duration::from_millis(250);
@@ -23,6 +23,8 @@ pub(super) struct ChatTexts {
     cache: TextCache,
     /// The text of loaded chats, extended as they grow.
     live: Arc<SyncMutex<HashMap<String, LiveText>>>,
+    /// `searchExpandedLimit`, read when a search first needs it.
+    expanded_limit: std::sync::OnceLock<usize>,
 }
 
 struct LiveText {
@@ -38,7 +40,7 @@ pub(super) struct SearchStreamRequest {
     query: String,
     #[serde(default)]
     archived: Archived,
-    /// Ask for up to [`EXPANDED_LIMIT`] chats instead of the first page.
+    /// Ask for up to `searchExpandedLimit` chats instead of the first page.
     #[serde(default)]
     expanded: bool,
     /// Chats an earlier page delivered.
@@ -63,7 +65,8 @@ struct Search {
     /// Leave out subagents and side chats, which are no sidebar rows.
     rows_only: bool,
     seen: HashSet<String>,
-    limit: usize,
+    /// `None` for the profile's `searchExpandedLimit`.
+    limit: Option<usize>,
     only: Option<Only>,
 }
 
@@ -92,7 +95,11 @@ enum Pass {
 
 impl ChatTexts {
     pub(super) fn new(state_root: &Path) -> Self {
-        Self { cache: TextCache::new(state_root.join("cache").join("session-search")), live: Arc::default() }
+        Self {
+            cache: TextCache::new(state_root.join("cache").join("session-search")),
+            live: Arc::default(),
+            expanded_limit: Default::default(),
+        }
     }
 
     /// Remove the text of a deleted chat.
@@ -139,7 +146,24 @@ fn checked_query(query: &str) -> Result<Query, RemoteFailure> {
     Query::new(query).ok_or_else(|| bad_request("session search query must name something to find"))
 }
 
+/// `searchExpandedLimit` of the session-controller row, from 1 to 1000.
+fn configured_limit(rows: &[Value]) -> usize {
+    dsh_vendor_include::units::u102a::flatten(rows)
+        .values()
+        .find(|row| row.options["name"] == "@deepseek-ai/dsh-api-session-controller")
+        .and_then(|row| row.options["config"]["searchExpandedLimit"].as_u64())
+        .filter(|limit| (1..=1000).contains(limit))
+        .map_or(EXPANDED_LIMIT, |limit| limit as usize)
+}
+
 impl BrowserBackend {
+    fn expanded_limit(&self) -> usize {
+        *self.chat_texts.expanded_limit.get_or_init(|| {
+            crate::plugin_inventory::composed_rows(&self.plugin_profile_dir)
+                .map_or(EXPANDED_LIMIT, |rows| configured_limit(&rows))
+        })
+    }
+
     /// Chats whose title or messages hold every word of the query.
     pub(super) async fn session_search(self: &Arc<Self>, request: SessionSearchRequest) -> Result<Value, RemoteFailure> {
         let mut frames = Box::pin(self.search_frames(Search {
@@ -149,7 +173,7 @@ impl BrowserBackend {
             archived: Archived::Include,
             rows_only: false,
             seen: HashSet::new(),
-            limit: SESSION_SEARCH_RESULT_LIMIT,
+            limit: Some(SESSION_SEARCH_RESULT_LIMIT),
             only: None,
         }));
         let mut items = Vec::new();
@@ -178,7 +202,7 @@ impl BrowserBackend {
             archived: request.archived,
             rows_only: true,
             seen: request.seen.into_iter().collect(),
-            limit: if request.expanded { EXPANDED_LIMIT } else { SESSION_SEARCH_RESULT_LIMIT },
+            limit: (!request.expanded).then_some(SESSION_SEARCH_RESULT_LIMIT),
             only: None,
         });
         Ok(frames
@@ -186,7 +210,12 @@ impl BrowserBackend {
                 Ok(Some(match frame? {
                     Frame::Matches(hits) => json!({ "type": "matches", "items": hits.iter().map(item).collect::<Vec<_>>() }),
                     Frame::Done { has_more, complete } => {
-                        json!({ "type": "done", "hasMore": has_more, "available": true, "complete": complete })
+                        let mut done = json!({ "type": "done", "hasMore": has_more, "available": true, "complete": complete });
+                        // The sweep is over; asking again would not add the chats that failed.
+                        if !complete {
+                            done["progress"] = json!({ "state": "settled" });
+                        }
+                        done
                     }
                 }))
             })
@@ -206,7 +235,7 @@ impl BrowserBackend {
                     return;
                 }
             };
-            let mut left = search.limit;
+            let mut left = search.limit.unwrap_or_else(|| backend.expanded_limit());
             let mut has_more = false;
             let mut page = |mut hits: Vec<Hit>| {
                 has_more |= hits.len() > left;
@@ -224,6 +253,10 @@ impl BrowserBackend {
             let looking = tokio::task::spawn_blocking(move || {
                 let mut sent = std::time::Instant::now();
                 for (chat, text) in chats {
+                    // A newer search has taken this one's place.
+                    if sender.is_closed() {
+                        break;
+                    }
                     let text = match text {
                         Text::Loaded(session) => loaded_text(&live, &chat, &session),
                         Text::Stored { revision } => match cache.read(&chat, &revision) {

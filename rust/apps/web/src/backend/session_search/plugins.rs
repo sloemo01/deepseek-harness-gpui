@@ -95,12 +95,12 @@ impl PluginQuery {
         }
     }
 
-    fn limit(&self) -> Result<usize, String> {
+    fn limit(&self, most: usize) -> Result<usize, String> {
         match self.limit {
             None => Ok(SESSION_SEARCH_RESULT_LIMIT),
-            Some(limit) if limit.fract() == 0.0 && (1.0..=EXPANDED_LIMIT as f64).contains(&limit) => Ok(limit as usize),
+            Some(limit) if limit.fract() == 0.0 && (1.0..=most as f64).contains(&limit) => Ok(limit as usize),
             Some(_) => {
-                let message = format!("session-search limit must be an integer between 1 and {EXPANDED_LIMIT}");
+                let message = format!("session-search limit must be an integer between 1 and {most}");
                 Err(refused("INVALID_LIMIT", message))
             }
         }
@@ -124,7 +124,7 @@ impl BrowserBackend {
             archived: Archived::Include,
             rows_only: false,
             seen: HashSet::new(),
-            limit: query.limit()?,
+            limit: Some(query.limit(self.expanded_limit())?),
             only: Some(Only {
                 seq: query.event_seq.checked("eventSeq")?,
                 time: times(query.event_time.checked("eventTime")?),
@@ -183,7 +183,7 @@ impl BrowserBackend {
         let chat = query.session_id.as_deref().filter(|id| !id.is_empty()).ok_or_else(|| {
             refused("INVALID_FILTER", "session-search sessionId must be a non-empty string")
         })?;
-        let (text, limit) = (query.text()?, query.limit()?);
+        let (text, limit) = (query.text()?, query.limit(self.expanded_limit())?);
         let mut ranking = Ranking::new(text, &query.fields()?, false)
             .within(query.event_seq.checked("seq")?, times(query.event_time.checked("time")?));
         let (header, events) = self
@@ -221,8 +221,10 @@ impl JsHostServiceHandler for Handler {
     }
 
     fn call_sync(&self, service: &str, _params: &Value) -> Option<Result<Value, String>> {
-        (service == "sessionSearch/capabilities")
-            .then(|| Ok(json!({ "enabled": true, "indexedFields": Field::DEFAULT, "maxLimit": EXPANDED_LIMIT })))
+        (service == "sessionSearch/capabilities").then(|| {
+            let most = self.0.upgrade().map_or(EXPANDED_LIMIT, |backend| backend.expanded_limit());
+            Ok(json!({ "enabled": true, "indexedFields": Field::DEFAULT, "maxLimit": most }))
+        })
     }
 }
 

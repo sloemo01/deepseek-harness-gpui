@@ -1841,6 +1841,7 @@ fn trace_field_key(key: &str) -> Option<&'static str> {
         "Created" => "detail.field.time",
         "Availability" => "detail.field.availability",
         "Parent" => "detail.field.parent",
+        "Match" => "detail.field.match",
         "Best match" => "detail.field.bestMatch",
         "Target" => "detail.field.target",
         "Replaced by" => "detail.trace.replacedBy",
@@ -1852,7 +1853,22 @@ fn trace_field_key(key: &str) -> Option<&'static str> {
     })
 }
 
-fn text_fields(text: &str, t: &TranslateFn<'_>, _locale: &str) -> Vec<DetailField> {
+/// The two search texts that the shared catalog does not hold, by language:
+/// the match label and the note on history that cannot be searched.
+fn search_copy(locale: &str) -> (&'static str, &'static str) {
+    match locale {
+        "zh" => ("匹配项", "部分会话历史无法搜索"),
+        "ja" => ("一致箇所", "検索できないセッション履歴があります"),
+        "es" => ("Coincidencia", "Parte del historial de sesiones no se puede buscar"),
+        "fr" => ("Correspondance", "Une partie de l’historique des sessions ne peut pas être recherchée"),
+        "de" => ("Treffer", "Ein Teil des Sitzungsverlaufs kann nicht durchsucht werden"),
+        "ru" => ("Совпадение", "Поиск доступен не по всей истории сеансов"),
+        "pt" => ("Correspondência", "Não é possível pesquisar parte do histórico das sessões"),
+        _ => ("Match", "Some session history is not searchable"),
+    }
+}
+
+fn text_fields(text: &str, t: &TranslateFn<'_>, locale: &str) -> Vec<DetailField> {
     let pattern = Regex::new(r"^\s*([^:]+): (.+)$").ok();
     let Some(pattern) = pattern else {
         return Vec::new();
@@ -1869,10 +1885,12 @@ fn text_fields(text: &str, t: &TranslateFn<'_>, _locale: &str) -> Vec<DetailFiel
             } else {
                 raw.to_string()
             };
-            Some(DetailField {
-                label: tr(t, key),
-                value,
-            })
+            let label = if key == "detail.field.match" {
+                search_copy(locale).0.to_string()
+            } else {
+                tr(t, key)
+            };
+            Some(DetailField { label, value })
         })
         .collect()
 }
@@ -1883,14 +1901,32 @@ fn search_details(
     t: &TranslateFn<'_>,
     locale: &str,
 ) -> Option<ToolDetailsModel> {
+    // The tools append their notes after the results; an excerpt ends before them.
+    let capped = text.contains("\n\nResult cap reached.");
+    let incomplete = text.contains("\n\nThe search index ");
+    let notes = ["\n\nResult cap reached.", "\n\nThe search index "];
+    let end = notes.iter().filter_map(|note| text.find(note)).min().unwrap_or(text.len());
+    let mut captions = Vec::new();
+    if capped {
+        captions.push(tr(t, "detail.matches.capped"));
+    }
+    if incomplete {
+        captions.push(search_copy(locale).1.to_string());
+    }
+    let caption = (!captions.is_empty()).then(|| captions.join(" · "));
+    let text = &text[..end];
     if text == "No prior session matches found."
         || text.ends_with("\n\nNo prior event matches found.")
     {
-        return Some(detail_list(
+        let mut model = detail_list(
             Vec::new(),
             trp(t, "detail.matches.count", &[("count", "0".to_string())]),
             t,
-        ));
+        );
+        if caption.is_some() {
+            model.caption = caption;
+        }
+        return Some(model);
     }
     let blocks: Vec<&str> = Vec::new();
     // The scan above omits the final block; reconstruct with a simpler regex split
@@ -1912,8 +1948,7 @@ fn search_details(
     }
     let mut items = Vec::new();
     for block in blocks {
-        let snippet_pattern =
-            Regex::new(r"\n\s*Snippet: ([\s\S]*?)(?:\n\nResult cap reached\.|$)").ok()?;
+        let snippet_pattern = Regex::new(r"\n\s*Snippet: ([\s\S]*?)$").ok()?;
         let snippet = snippet_pattern
             .captures(block)
             .and_then(|captures| captures.get(1).map(|m| m.as_str().trim_end().to_string()));
@@ -1927,7 +1962,12 @@ fn search_details(
             item.fields = text_fields(block, t, locale);
             items.push(item);
         } else {
-            let pattern = Regex::new(r"^\d+\. seq (\d+) \| ([^|]+) \| ([^|]+) \| ([^\n]+)").ok()?;
+            // `seq N | field | time` or `title | title | time`; older logs
+            // read `seq N | event type | surface | time`.
+            let pattern = Regex::new(
+                r"^\d+\. (?:seq (\d+)|title) \| ([^|\n]+) \| (?:([^|\n]+) \| )?([^\n]+)",
+            )
+            .ok()?;
             let captures = pattern.captures(block)?;
             let mut item = ToolDetailItem::empty();
             item.title = Some(snippet.unwrap_or_else(|| {
@@ -1937,21 +1977,21 @@ fn search_details(
                     .unwrap_or_default()
                     .to_string()
             }));
-            item.subtitle = Some(format!(
-                "{} · #{}",
-                captures.get(2)?.as_str().trim(),
-                captures.get(1)?.as_str()
-            ));
-            item.fields = vec![
-                DetailField {
-                    label: tr(t, "detail.field.time"),
-                    value: captures.get(4)?.as_str().to_string(),
-                },
-                DetailField {
+            let kind = captures.get(2)?.as_str().trim();
+            item.subtitle = Some(match captures.get(1) {
+                Some(seq) => format!("{kind} · #{}", seq.as_str()),
+                None => kind.to_string(),
+            });
+            item.fields = vec![DetailField {
+                label: tr(t, "detail.field.time"),
+                value: captures.get(4)?.as_str().trim_end().to_string(),
+            }];
+            if let Some(surface) = captures.get(3) {
+                item.fields.push(DetailField {
                     label: tr(t, "detail.field.surface"),
-                    value: captures.get(3)?.as_str().trim().to_string(),
-                },
-            ];
+                    value: surface.as_str().trim().to_string(),
+                });
+            }
             items.push(item);
         }
     }
@@ -1961,8 +2001,8 @@ fn search_details(
         trp(t, "detail.matches.count", &[("count", count.to_string())]),
         t,
     );
-    if text.contains("Result cap reached.") {
-        model.caption = Some(tr(t, "detail.matches.capped"));
+    if caption.is_some() {
+        model.caption = caption;
     }
     Some(model)
 }
@@ -2440,6 +2480,39 @@ pub fn plan_summary(items: &[PlanItemLike]) -> (usize, usize, Option<String>, us
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn search_results_are_read_in_both_forms_with_their_notes() {
+        let translate = |key: &str, _: &[(&str, String)]| key.to_owned();
+        let found = |name: &str, text: &str| search_details(name, text, &translate, "en").unwrap();
+        let notes = "\n\nThe search index covers only part of the stored history. Some matches may be missing.";
+
+        let events = format!(
+            "Session s — Notes\n\n1. seq 12 | prompt | 2026-01-01\n   Snippet: a walrus\n2. title | title | 2026-01-02{notes}"
+        );
+        let model = found("session_event_search", &events);
+        assert_eq!(model.items.len(), 2);
+        assert_eq!(model.items[0].subtitle.as_deref(), Some("prompt · #12"));
+        assert_eq!(model.items[0].fields.len(), 1);
+        assert_eq!(model.items[1].subtitle.as_deref(), Some("title"));
+        assert_eq!(model.items[1].title.as_deref(), Some("title"));
+        assert_eq!(model.caption.as_deref(), Some("Some session history is not searchable"));
+
+        let old = "1. seq 3 | user/message | visible | 2026-01-01\n   Snippet: a walrus\n\nResult cap reached. Narrow it.";
+        let model = found("session_event_search", old);
+        assert_eq!(model.items[0].title.as_deref(), Some("a walrus"));
+        assert_eq!(model.items[0].fields[1].value, "visible");
+        assert_eq!(model.caption.as_deref(), Some("detail.matches.capped"));
+
+        let chats = format!("1. Session a — One\n   Match: title | title | 2026-01-01\n   Snippet: One{notes}");
+        let model = found("session_search", &chats);
+        assert_eq!(model.items[0].fields[0].label, "Match");
+        assert_eq!(model.items[0].description.as_deref(), Some("One"));
+
+        let none = found("session_search", &format!("No prior session matches found.{notes}"));
+        assert_eq!(none.items.len(), 0);
+        assert_eq!(none.caption.as_deref(), Some("Some session history is not searchable"));
+    }
 
     const LIST: &str = "Subagent capacity: running=1, limit=8\nlead [inactive] — root agent\nreview [running]\nreview/ui [inactive]\ndocs [inactive]\nold-id [unavailable]";
 
