@@ -4301,6 +4301,8 @@ impl Render for TrajectoryTable {
         }
         self.apply_pending_scroll();
         let all_records = self.all_records();
+        #[cfg(feature = "test-support")]
+        crate::measurement::record(|counts| counts.ledger_inputs += all_records.len());
         let records = self.projected_records();
         let streaming = self.streaming_map();
         let request_groups = self.request_groups();
@@ -4498,7 +4500,7 @@ impl Render for TrajectoryTable {
                 }
                 continue;
             }
-            ledger = ledger.child(self.row(
+            let row = self.row(
                 record,
                 position,
                 terminal,
@@ -4510,11 +4512,29 @@ impl Render for TrajectoryTable {
                 timeline_focus_indexes.as_ref(),
                 window,
                 cx,
-            ));
+            );
+            #[cfg(feature = "test-support")]
+            if crate::measurement::active() {
+                crate::measurement::record(|counts| counts.ledger_built += 1);
+                ledger = ledger.child(div().relative().flex_none().child(row).child(canvas(
+                    |_, _, _| (),
+                    |bounds, (), window, _| {
+                        let clip = window.content_mask().bounds;
+                        let visible = bounds.bottom() > clip.top() && bounds.top() < clip.bottom();
+                        crate::measurement::record(|counts| {
+                            counts.ledger_painted += 1;
+                            counts.ledger_in_clip += usize::from(visible);
+                        });
+                    },
+                ).absolute().top_0().left_0().size_full()));
+                continue;
+            }
+            ledger = ledger.child(row);
         }
 
         let scroller = div()
             .id("trajectory-table-scroll")
+            .debug_selector(|| "trajectory-table-scroll".into())
             .flex()
             .flex_col()
             .flex_1()

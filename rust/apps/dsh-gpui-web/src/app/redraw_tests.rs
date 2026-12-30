@@ -1,5 +1,7 @@
 //! Keyless measurements of the shell, the transcript list and live-follow input.
 
+mod heavy_sidebar;
+
 use std::cell::Cell;
 use std::rc::Rc;
 

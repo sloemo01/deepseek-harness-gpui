@@ -36,6 +36,9 @@ const MAX_MESSAGES: u64 = 400;
 /// Changes are laid out together at most this often.
 const LAYOUT_INTERVAL: Duration = Duration::from_millis(80);
 
+#[cfg(test)]
+mod heavy_tests;
+
 /// Open trajectory tab state.
 pub(super) struct Trajectory {
     view: Entity<TrajectoryView>,

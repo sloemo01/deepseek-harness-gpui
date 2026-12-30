@@ -500,10 +500,14 @@ impl TrajectoryTimelineView {
         };
 
         let active_range = range;
+        #[cfg(feature = "test-support")]
+        crate::measurement::record(|counts| counts.chart_span_visits += model.spans.len());
         for span in model.spans.iter().filter(|span| {
             Some(span.index) == snapshot.selected_index
                 || (span.end >= domain_start && span.start <= domain_start + domain_duration)
         }) {
+            #[cfg(feature = "test-support")]
+            crate::measurement::record(|counts| counts.chart_spans_painted += 1);
             let left_fraction = track_fraction(span.start);
             let width_fraction = ((span.end - span.start) / domain_duration) as f32;
             let equal_duration = snapshot.mode == TrajectoryTimelineMode::Time;
@@ -675,6 +679,8 @@ impl Render for TrajectoryTimelineView {
         let palette = cx.theme().palette;
         let t = self.locale_t.clone();
         let model = derive_trajectory_timeline(&self.snapshot.turns, self.snapshot.mode);
+        #[cfg(feature = "test-support")]
+        crate::measurement::record(|counts| counts.chart_inputs += model.as_ref().map_or(0, |model| model.spans.len()));
         let focused = self.focus_handle.is_focused(window);
 
         let labels = div()
@@ -749,6 +755,7 @@ impl Render for TrajectoryTimelineView {
 
         let mut track = div()
             .id("trajectory-timeline-track")
+            .debug_selector(|| "trajectory-timeline-track".into())
             .relative()
             .flex_1()
             .min_w_0()
