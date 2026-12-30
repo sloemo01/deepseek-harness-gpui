@@ -57,6 +57,10 @@ export function apply(ctx) {
   assert.ok(Object.isFrozen(p.config));
   assert.equal(p.measureContent([{type:'text',text:'😀é'}, {type:'image'}]), 2);
   assert.equal(p.pruneContent([{type:'text',text:'x'.repeat(64)}]), null);
+  const limits = { thresholdChars: 45, headChars: 2, tailChars: 1 };
+  assert.equal(p.measureContent(p.pruneContent([{type:'text',text:'x'.repeat(64)}], limits)), 42);
+  assert.throws(() => p.pruneContent([], { headChars: 64 }), /at most thresholdChars/);
+  assert.throws(() => p.pruneContent([], { head: 1 }), /unknown limit/);
   ctx.on('session/event', session => { globalThis.prunerSession = session; });
 }
 "#).await;

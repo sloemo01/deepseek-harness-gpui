@@ -21458,6 +21458,8 @@ const tasks = new Map([
 export function apply(ctx) {
   globalThis.stops = [];
   ctx.on('workspace/session-stop', async (request) => { globalThis.stops.push(request); });
+  globalThis.gone = [];
+  ctx.on('workspace/session-deleted', async (request) => { globalThis.gone.push(request); });
   ctx.provide('schedule', {
     catalog: () => [...tasks].map(([id, task]) => ({ id, ...task })),
     remoteEdit({ id, action }) {
@@ -21491,6 +21493,17 @@ export function apply(ctx) {
         let stops = bridge.eval_expression("globalThis.stops", &EvalScope::default()).await.unwrap();
         let dsh_cordis::js_bridge::EvalValue::Value(Value::Array(stops)) = stops else { panic!("{stops:?}") };
         assert!(!stops.is_empty() && stops.iter().all(|request| *request == stop), "{stops:?}");
+        // Only the purge deletes for good, and nothing waits for the listeners.
+        let gone = dsh_cordis::js_bridge::EvalValue::Value(json!([{ "sessionIds": ["first"] }]));
+        let mut heard = None;
+        for _ in 0..1000 {
+            heard = Some(bridge.eval_expression("globalThis.gone", &EvalScope::default()).await.unwrap());
+            if heard.as_ref() == Some(&gone) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(heard, Some(gone));
     }
 
     #[tokio::test]

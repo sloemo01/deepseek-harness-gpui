@@ -17,7 +17,25 @@ function makeToolResultPrunerProjection(descriptor) {
     return count;
   }
 
-  function pruneContent(blocks) {
+  // As in 0.4.0, `limits` replaces the three budgets for one call.
+  function budgets(limits) {
+    if (limits === undefined) return config;
+    const merged = { thresholdChars, headChars, tailChars, ...limits };
+    const unknown = Object.keys(limits).find((key) => !['thresholdChars', 'headChars', 'tailChars'].includes(key));
+    if (unknown !== undefined) throw new Error(`tool-result prune: unknown limit "${unknown}"`);
+    for (const [key, value] of Object.entries(merged)) {
+      if (!Number.isSafeInteger(value) || value < (key === 'thresholdChars' ? 1 : 0)) {
+        throw new Error(`tool-result prune: ${key} must be ${key === 'thresholdChars' ? 'a positive' : 'a non-negative'} integer`);
+      }
+    }
+    if (merged.headChars + Array.from(marker).length + merged.tailChars > merged.thresholdChars) {
+      throw new Error('tool-result prune: headChars + marker + tailChars must be at most thresholdChars');
+    }
+    return merged;
+  }
+
+  function pruneContent(blocks, limits) {
+    const { thresholdChars, headChars, tailChars } = budgets(limits);
     const total = measureContent(blocks);
     if (total <= thresholdChars) return null;
     const end = total - tailChars;

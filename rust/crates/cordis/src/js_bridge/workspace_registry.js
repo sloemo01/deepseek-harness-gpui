@@ -67,6 +67,8 @@ function routeWorkspacesThroughHost(registry) {
     return {
       id,
       get path() { return row().path; },
+      // One environment with one folder per Workspace, under the same id.
+      get defaultEnvironmentId() { return id; },
       get title() { return row().title; },
       get createdAt() { return row().createdAt; },
       get updatedAt() { return row().updatedAt; },
@@ -175,6 +177,8 @@ function routeWorkspacesThroughHost(registry) {
     }, 'deleteSession', 1),
   });
 
+  if (registry.environments === undefined) addNewerWorkspaceNames(registry, { read, rows, entityOf });
+
   // Plugins that extend the registry also use what it stores. The bundled
   // registry reads and fills a storage of its own while it starts; from then
   // on these are the application's state and records.
@@ -243,5 +247,52 @@ function routeWorkspacesThroughHost(registry) {
   routeStored('requireState', 0, ({ state }) => ({ ...state, [READ_WORKSPACE_STATE]: state }));
   routeStored('setState', 1, async ({ state }, next) => {
     await call('editState', { before: next[READ_WORKSPACE_STATE] ?? state, after: next });
+  });
+}
+
+// The workspace names of 0.4.0, for a registry from before it.
+function addNewerWorkspaceNames(registry, { read, rows, entityOf }) {
+  const environmentError = (message, code) => Object.assign(new Error(message), { code });
+  const rowOf = (id) => read()?.workspaces.find((candidate) => candidate.id === id);
+  const get = (id) => {
+    const row = rowOf(id);
+    return row === undefined ? undefined
+      : { id, resources: [{ kind: 'dir', path: row.path }], createdAt: row.createdAt, updatedAt: row.updatedAt };
+  };
+  const require = (id) => {
+    const found = get(id);
+    if (found === undefined) throw environmentError(`no environment has the id '${id}'`, 'ENVIRONMENT_UNKNOWN');
+    return found;
+  };
+  const isDirectory = async (file) => {
+    try {
+      return (await fs.promises.stat(file)).isDirectory();
+    } catch {
+      return false;
+    }
+  };
+  const environments = {
+    get,
+    require,
+    mainDirectory: (id) => require(id).resources[0].path,
+    async setResources(id) {
+      require(id);
+      throw environmentError('the folder of a workspace cannot be changed yet', 'ENVIRONMENT_RESOURCES_INVALID');
+    },
+    async unavailable(resources) {
+      const found = [];
+      for (const resource of resources) if (!await isDirectory(resource.path)) found.push(resource);
+      return found;
+    },
+  };
+  const add = (name, value) => Object.defineProperty(registry, name, { configurable: true, writable: true, value });
+  add('environments', environments);
+  add('findByMainDirectory', async (file) => {
+    const canonical = await fs.promises.realpath(file);
+    return rows(read()).filter((row) => row.path === canonical).map(entityOf);
+  });
+  add('resolveBySession', (sessionId) => {
+    const row = rows(read()).find((candidate) => candidate.sessionIds.includes(sessionId));
+    return row === undefined ? undefined : entityOf(row);
   });
 }

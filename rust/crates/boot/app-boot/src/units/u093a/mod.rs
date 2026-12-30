@@ -478,6 +478,7 @@ pub async fn boot_with(
             "home": home,
             "cwd": cwd,
             "patchPath": profile.directory.join(PATCH_FILENAME),
+            "runtimeVersion": compatibility::dsh_runtime_version(),
         }),
     );
     let mut preset_registry = registry.clone();

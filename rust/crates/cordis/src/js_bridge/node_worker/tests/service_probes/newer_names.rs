@@ -208,3 +208,104 @@ async fn a_plugin_searches_the_chats_as_in_0_4_0() {
     f.activate("searcher.mjs", SEARCHER).await;
     f.bridge.shutdown().await.unwrap();
 }
+
+const REACHER: &str = r#"
+import assert from 'node:assert/strict';
+export function apply(ctx) {
+  ctx.provide('lab.one', { name: 'first' });
+  ctx.reflect.namespace('lab');
+  assert.equal(ctx.lab.one.name, 'first');
+  assert.equal(ctx.lab.two, undefined);
+  assert.throws(() => ctx.reflect.namespace('std'), /already declared/);
+  globalThis.__reached = true;
+}
+"#;
+
+// The working directory service of before 0.4.0 in short.
+const FOLDERS: &str = r#"
+export function apply(ctx) {
+  ctx.provide('workingDirectory', {
+    async set(agent, path) { return path; },
+    host: (session) => session?.host,
+  });
+}
+"#;
+
+const MOVER: &str = r#"
+import assert from 'node:assert/strict';
+export const inject = ['workingDirectory'];
+export async function apply(ctx) {
+  const directory = ctx.workingDirectory;
+  const here = { session: {} };
+  assert.equal(await directory.set(here, '/a'), '/a');
+  assert.equal(await directory.set(here, '/a', undefined, null), '/a');
+  await directory.setHost(here, null);
+  const refused = { code: 'WORKING_DIRECTORY_INVALID', message: /another machine/ };
+  await assert.rejects(directory.set(here, '/a', undefined, { id: 'box', cwd: '/a' }), refused);
+  await assert.rejects(directory.setHost(here, { id: 'box', cwd: '/a' }), refused);
+  await assert.rejects(directory.setHost({ session: { host: { id: 'box' } } }, null), refused);
+  globalThis.__moved = true;
+}
+"#;
+
+#[tokio::test]
+async fn newer_names_do_what_they_say_or_refuse() {
+    let f = Fixture::new();
+    f.activate("reacher.mjs", REACHER).await;
+    f.activate("folders.mjs", FOLDERS).await;
+    f.activate("mover.mjs", MOVER).await;
+    let done = f.bridge.eval_expression("[globalThis.__reached, globalThis.__moved]", &f.scope).await.unwrap();
+    assert_eq!(done, EvalValue::Value(json!([true, true])));
+    f.bridge.shutdown().await.unwrap();
+}
+
+#[test]
+fn a_root_does_not_hide_a_tool_from_get_registration() {
+    run_worker_module_driver(
+        "newer-names-registration",
+        r#"
+try {
+  const assert = (await import('node:assert/strict')).default;
+  hostServiceCall = async () => {};
+  const tools = makeToolsProjection();
+  serviceRegistry.tools = tools;
+  const bash = { name: 'bash', description: 'bash', parameters: {}, output: { schema: {}, render: () => [] }, execute: async () => '' };
+  tools.register(bash);
+  tools.setRoot({ get: () => undefined, getAll: () => [] });
+  assert.equal(tools.get('bash'), undefined);
+  assert.equal(tools.getRegistration('bash')?.execute, bash.execute);
+  assert.equal(tools.getRegistration('other'), undefined);
+  console.error('newer-names-registration-passed'); process.stderr.write('\n', () => process.exit(0));
+} catch (error) { console.error(error?.stack ?? error); process.stderr.write('\n', () => process.exit(1)); }
+"#,
+        "newer-names-registration-passed",
+    );
+}
+
+#[test]
+fn a_workspace_registry_answers_to_the_names_of_0_4_0() {
+    run_worker_module_driver(
+        "newer-names-workspaces",
+        r#"
+try {
+  const assert = (await import('node:assert/strict')).default;
+  const folder = fs.realpathSync(process.cwd());
+  const row = { id: 'w', path: folder, title: 'here', createdAt: 'then', updatedAt: 'now', sessionIds: ['chat'] };
+  hostRowsSync = () => ({ workspaces: [row], archivedSessionIds: [], pinnedSessionIds: [] });
+  class WorkspaceRegistry { enqueueOperation() {} }
+  const registry = new WorkspaceRegistry();
+  routeWorkspacesThroughHost(registry);
+  const workspace = registry.resolveBySession('chat');
+  assert.equal(workspace.path, folder);
+  assert.equal(registry.resolveBySession('other'), undefined);
+  assert.equal(registry.environments.mainDirectory(workspace.defaultEnvironmentId), folder);
+  assert.deepEqual(registry.environments.get('w').resources, [{ kind: 'dir', path: folder }]);
+  assert.equal((await registry.findByMainDirectory(folder))[0], workspace);
+  assert.throws(() => registry.environments.mainDirectory('gone'), { code: 'ENVIRONMENT_UNKNOWN' });
+  await assert.rejects(registry.environments.setResources('w', []), { code: 'ENVIRONMENT_RESOURCES_INVALID' });
+  console.error('newer-names-workspaces-passed'); process.stderr.write('\n', () => process.exit(0));
+} catch (error) { console.error(error?.stack ?? error); process.stderr.write('\n', () => process.exit(1)); }
+"#,
+        "newer-names-workspaces-passed",
+    );
+}

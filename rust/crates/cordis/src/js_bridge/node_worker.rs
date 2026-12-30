@@ -4843,6 +4843,7 @@ function publishScopedService(ctx, name, value, owner) {
   if (name === 'web') routeWebThroughSubscription(value);
   if (name === 'workspaceRegistry') routeWorkspacesThroughHost(value);
   if (name === 'computerUse') routeComputerUseThroughHost(value);
+  if (name === 'workingDirectory') refuseOtherMachines(value);
   const store = scopedServiceStore(ctx, name, true);
   if (store !== undefined) {
     if (store.has(name)) throw new Error(`service "${name}" has been registered`);
@@ -6528,6 +6529,9 @@ function makeAgentScope(agent, base) {
       },
       has(name) {
         return serviceRegistry.tools?.has(name, agent) ?? false;
+      },
+      getRegistration(name, scope) {
+        return serviceRegistry.tools?.getRegistration(name, scope ?? agent);
       },
       getAll(scope) {
         return serviceRegistry.tools?.getAll(scope ?? agent) ?? [];
@@ -9415,6 +9419,10 @@ function makeToolsProjection() {
     },
     // What a scope's registrations offer, whichever root is selected.
     registrations: rootView,
+    // The tool a scope sees under this name, also one that a root keeps from the model.
+    getRegistration(name, scope) {
+      return viewDefinitions(scope).get(name);
+    },
     get(name, scope) {
       const root = selectedRoot(scope);
       if (root !== undefined) return callRoot(() => root.get(name, scope));
@@ -9826,6 +9834,7 @@ include_str!("service_members.js"), "\n",
 include_str!("telemetry_stand_ins.js"), "\n",
 include_str!("terminal_controller.js"), "\n",
 include_str!("jobs.js"), "\n",
+include_str!("newer_names.js"), "\n",
 include_str!("llm_request_extensions.js"), "\n",
 include_str!("page_config.js"), "\n",
 include_str!("plan_mode.js"), "\n",
@@ -16761,6 +16770,9 @@ async function handleActivate(params) {
       set(name, value) {
         noteGuardViolation('ctx.set');
         return writeServiceValue(serviceHostCtx ?? pluginCtx, name, value, activationId);
+      },
+      namespace(name) {
+        return this.accessor(name, namespaceAccessor(name));
       },
       accessor(name, options) {
         if (!activation.active) throw inactiveEffect();
