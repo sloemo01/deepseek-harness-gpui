@@ -135,13 +135,16 @@ struct ActiveInstall<'a> {
 }
 
 impl ActiveInstall<'_> {
-    fn mark_applying(&self) {
+    fn begin_applying(&self) -> bool {
         if let Ok(mut installs) = self.installs.lock()
             && let Some(control) = installs.get_mut(self.id)
             && control.result.same_channel(&self.result)
+            && !control.cancellation.is_cancelled()
         {
             control.applying = true;
+            return true;
         }
+        false
     }
 }
 
@@ -1983,7 +1986,7 @@ impl PluginManager {
             // Everything the attempts and the post-install validation leave
             // behind is undone as the oracle's catch undoes it: the profile
             // files go back as they were before the outcome is reported.
-            let validated = match this
+            let validation = this
                 .attempt_and_validate(
                     spec,
                     &options,
@@ -1992,8 +1995,17 @@ impl PluginManager {
                     &files,
                     operation_id,
                 )
-                .await
-            {
+                .await;
+            let validation = match validation {
+                Ok(_) if !active.map_or_else(|| !cancellation.is_cancelled(), ActiveInstall::begin_applying) => {
+                    let mut result = ChangeResult::initial(ChangeStage::Install, spec, this.config.hmr);
+                    result.application = ChangeApplication::Cancelled;
+                    result.restart_reason = None;
+                    Err(result)
+                }
+                other => other,
+            };
+            let validated = match validation {
                 Ok(validated) => validated,
                 Err(mut result) => {
                     if let Err(error) = restore_profile_files(&files).await {
@@ -2013,9 +2025,6 @@ impl PluginManager {
             // cannot be stopped any more. Applying it can end this manager,
             // which waits for the operations still under way.
             drop(running);
-            if let Some(active) = active {
-                active.mark_applying();
-            }
             if let Some(id) = operation_id {
                 this.emit_event(
                     PLUGIN_MANAGER_INSTALL_STATE_EVENT,
@@ -2376,22 +2385,23 @@ impl PluginManager {
 
     /// Request a stop. The installation reply reports when rollback has settled.
     pub fn cancel_install(&self, request_id: &str) -> PluginInstallCancellation {
-        let control = self.installs.lock().ok().and_then(|installs| {
-            installs
-                .get(request_id)
-                .map(|control| (control.cancellation.clone(), control.applying))
-        });
-        let Some((cancellation, applying)) = control else {
-            return PluginInstallCancellation::NotRunning;
-        };
-        if applying {
-            return PluginInstallCancellation::TooLate;
-        };
+        {
+            let Ok(installs) = self.installs.lock() else {
+                return PluginInstallCancellation::NotRunning;
+            };
+            let Some(control) = installs.get(request_id) else {
+                return PluginInstallCancellation::NotRunning;
+            };
+            if control.applying {
+                return PluginInstallCancellation::TooLate;
+            }
+            // The same lock guards the transition to applying.
+            control.cancellation.cancel();
+        }
         self.emit_event(
             PLUGIN_MANAGER_INSTALL_STATE_EVENT,
             serde_json::json!({"requestId": request_id, "phase": "cancelling"}),
         );
-        cancellation.cancel();
         PluginInstallCancellation::Cancelled
     }
 
@@ -4826,6 +4836,30 @@ exit 1
         let result = cancel_run(true, false).await;
         assert_eq!(result.application, ChangeApplication::Failed);
         assert!(result.error.is_some());
+    }
+
+    #[test]
+    fn an_accepted_cancel_and_applying_are_mutually_exclusive() {
+        let (_root, config) = fixture();
+        let manager = PluginManager::new(config);
+        for applying_first in [false, true] {
+            let id = "validating";
+            let (result, _) = watch::channel(None);
+            let cancellation = OperationCancellation::default();
+            manager.installs.lock().unwrap().insert(id.into(), InstallControl {
+                cancellation: cancellation.clone(), applying: false, result: result.clone(),
+            });
+            let active = ActiveInstall { installs: &manager.installs, id, result };
+            if applying_first {
+                assert!(active.begin_applying());
+                assert_eq!(manager.cancel_install(id), PluginInstallCancellation::TooLate);
+                assert!(!cancellation.is_cancelled());
+            } else {
+                assert_eq!(manager.cancel_install(id), PluginInstallCancellation::Cancelled);
+                assert!(!active.begin_applying());
+                assert!(cancellation.is_cancelled());
+            }
+        }
     }
 
     #[dsh_prelude::tokio::test]
