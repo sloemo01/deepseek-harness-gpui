@@ -185,7 +185,7 @@ fn compare_full(chat: &Turn) {
     assert_eq!(chat.loaded_turns, turns);
     assert_eq!(
         chat.loaded_messages,
-        super::super::turn_rail::loaded_messages(&chat.transcript.rows, &right, &chat.activity)
+        super::super::turn_rail::loaded_messages(&chat.transcript, &right, &chat.activity)
     );
 }
 

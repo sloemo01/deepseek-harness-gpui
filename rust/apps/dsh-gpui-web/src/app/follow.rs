@@ -183,6 +183,7 @@ impl Hero {
         self.turn.rail.older_failed = false;
         self.turn.follow.gliding = false;
         self.turn.follow.restore = None;
+        let released_landing = std::mem::replace(&mut self.turn.rail.landing_room, px(0.0)) != px(0.0);
         if delta > px(0.0) {
             self.turn.follow.active = false;
             self.turn.rail.local_page_requested = true;
@@ -194,7 +195,7 @@ impl Hero {
                 self.turn.follow.restore.is_some(),
                 self.turn.follow.active,
             );
-        if changed {
+        if changed || released_landing {
             cx.notify();
         }
         // The list applies the same event and repaints itself when it moves;
@@ -242,6 +243,7 @@ impl Hero {
             }
         }
         if self.turn.follow.active {
+            self.turn.rail.landing_room = px(0.0);
             self.turn.resume_bounded_follow();
             // Past the end clamps to the floor once rows are measured.
             self.turn.list.scroll_to(ListOffset {
@@ -364,6 +366,7 @@ impl Hero {
                         scroll_to(&list, event.position.y, grip);
                         let _ = hero.update(cx, |hero, cx| {
                             hero.turn.follow.release();
+                            hero.turn.rail.landing_room = px(0.0);
                             hero.turn.rail.reader_scrolled = true;
                             hero.turn.rail.local_page_requested = true;
                             cx.notify();

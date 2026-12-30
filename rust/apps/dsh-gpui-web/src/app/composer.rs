@@ -780,6 +780,7 @@ impl Turn {
             None
         };
         let transcript: Vec<_> = self.echoes.iter().filter(|echo| !echo.queued).collect();
+        let head = chat::ProjectionHead::read(&self.transcript, &self.activity);
         let (mut next, loaded_turns, tail) = chat::derive_lines(
             &self.transcript.rows,
             &self.expanded,
@@ -792,7 +793,7 @@ impl Turn {
             &self.presented,
             self.projections.borrow().action_cards.as_deref(),
             &transcript,
-            chat::ProjectionHead::read(&self.transcript, &self.activity),
+            head,
             None,
         );
         if let Some(reading) = &reading
@@ -816,7 +817,8 @@ impl Turn {
             self.derive_tail = tail;
         }
         self.moving_rows.seat_retiring_programs(&mut next);
-        self.loaded_messages = super::turn_rail::loaded_messages(&self.transcript.rows, &next, &self.activity);
+        self.loaded_messages = super::turn_rail::loaded_messages(&self.transcript, &next, &self.activity);
+        self.rail.set_clipped_head(head.turn, &self.transcript, &self.activity);
         self.sync_rail();
         self.install_rows(0, next, change);
         if let Some(landed) = landed {
@@ -958,7 +960,7 @@ impl Turn {
         turn.line += cut.line;
         let turns_changed = self.loaded_turns.last() != Some(&turn);
         if turns_changed { *self.loaded_turns.last_mut().unwrap() = turn; }
-        let messages = super::turn_rail::loaded_messages_at(&rows[cut.source..], &next, &self.activity, cut.line);
+        let messages = super::turn_rail::loaded_messages_at(&rows[cut.source..], &next, &self.activity, None, cut.line);
         let first = self.loaded_messages.partition_point(|message| message.line() < cut.line);
         let messages_changed = self.loaded_messages[first..] != messages;
         if messages_changed {
@@ -3130,7 +3132,8 @@ impl Hero {
                 if moving.children_moving(&members[super::steps::mounted_members(key, members.len())]));
             moving.seat_following(key, row, column, direct)
         };
-        let list = list(self.turn.list.clone(), move |ix, window, cx| rows(ix, window, cx));
+        let list = list(self.turn.list.clone(), move |ix, window, cx| rows(ix, window, cx))
+            .pb(self.turn.rail.landing_room);
         // A selection reads where its text is from the rows as they paint.
         let list = match selects {
             true => list,

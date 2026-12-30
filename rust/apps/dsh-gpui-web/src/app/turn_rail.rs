@@ -16,7 +16,7 @@ use gpui::{
     AnyElement, App, FontWeight, Hsla, IntoElement, MouseButton, ParentElement, Rgba,
     ScrollDelta, SharedString, Styled, WeakEntity, Window, div, prelude::*, px,
 };
-use dsh_client_ui_core::conversation::browser::{SessionWireEvent, TranscriptRow, TranscriptRowContent, TranscriptRowKind};
+use dsh_client_ui_core::conversation::browser::{SessionWireEvent, TranscriptProjection, TranscriptRow, TranscriptRowContent, TranscriptRowKind};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -116,6 +116,7 @@ const MAX_RAIL: f32 = 420.0;
 const FRAME_LEFT: f32 = 12.0;
 const FRAME_WIDTH: f32 = 28.0;
 const TICK_WIDTH: f32 = 20.0;
+const LANDING_INSET: f32 = 24.0;
 const PREVIEW_WIDTH: f32 = 300.0;
 const PREVIEW_HEIGHT: f32 = 100.0;
 const PREVIEW_GAP: f32 = 10.0;
@@ -198,13 +199,15 @@ impl MarkKey {
 /// Locate the delivered rows after layout seats retiring work rows. An older
 /// Host can only tell us about messages present in this window.
 pub(super) fn loaded_messages(
-    rows: &[TranscriptRow], lines: &[super::chat::ChatLine], activity: &super::activity::Activity,
+    projection: &TranscriptProjection, lines: &[super::chat::ChatLine], activity: &super::activity::Activity,
 ) -> Vec<LoadedMessage> {
-    loaded_messages_at(rows, lines, activity, 0)
+    let turn = super::chat::ProjectionHead::read(projection, activity).turn;
+    loaded_messages_at(&projection.rows, lines, activity, turn, 0)
 }
 
 pub(super) fn loaded_messages_at(
-    rows: &[TranscriptRow], lines: &[super::chat::ChatLine], activity: &super::activity::Activity, start: usize,
+    rows: &[TranscriptRow], lines: &[super::chat::ChatLine], activity: &super::activity::Activity,
+    leading_turn: Option<u64>, start: usize,
 ) -> Vec<LoadedMessage> {
     use super::chat::ChatLine;
     let seats: HashMap<_, _> = lines.iter().enumerate().filter_map(|(line, row)| match row {
@@ -212,7 +215,7 @@ pub(super) fn loaded_messages_at(
         _ => None,
     }).collect();
     let mut messages: Vec<LoadedMessage> = Vec::with_capacity(seats.len());
-    let mut turn = activity.leading_turn().and_then(|turn| u32::try_from(turn).ok());
+    let mut turn = leading_turn.and_then(|turn| u32::try_from(turn).ok());
     let mut first = false; // The prefix of a clipped opening may already contain a prompt.
     let mut pending = None::<usize>;
     let mut draft = Vec::new();
@@ -290,11 +293,13 @@ fn safe_index(value: &Value) -> Option<u64> {
 }
 
 /// Merge the `turnOutline` projection with the loaded window into the full
-/// ladder. Loaded anchors win; outline text fills only empty loaded previews.
+/// ladder. Loaded anchors win unless the visible turn has a clipped start.
+/// Outline text fills only empty loaded previews.
 /// Entries without a valid `turn` or `seq` drop; malformed previews read as
 /// empty.
-pub(super) fn merge(
+fn merge(
     loaded: &[LoadedTurn], messages: &[LoadedMessage], outline: Option<&Value>, message_outline: Option<&Value>,
+    head: Option<ClippedHead>,
 ) -> Vec<RailItem> {
     let parse = |raw: &Value| {
         let Some(object) = raw.as_object() else {
@@ -327,6 +332,12 @@ pub(super) fn merge(
     for item in loaded {
         let key = MarkKey::turn(item.turn);
         let outline = by_key.get(&key);
+        let hidden_start = head.filter(|head| head.turn == item.turn).and_then(|head| {
+            head.start_seq.or_else(|| outline.and_then(|item| match item.anchor {
+                Anchor::Unloaded { seq } if seq < head.first_seq => Some(seq),
+                _ => None,
+            }))
+        });
         let fill = |own: &str, other: Option<&String>| {
             if own.is_empty() {
                 other.cloned().unwrap_or_default()
@@ -339,7 +350,7 @@ pub(super) fn merge(
             message_seq: None,
             prompt: fill(&item.prompt, outline.map(|entry| &entry.prompt)),
             response: fill(&item.response, outline.map(|entry| &entry.response)),
-            anchor: Anchor::Loaded { line: item.line },
+            anchor: hidden_start.map_or(Anchor::Loaded { line: item.line }, |seq| Anchor::Unloaded { seq }),
         };
         by_key.insert(key, merged);
     }
@@ -436,12 +447,21 @@ struct MarkMotion {
 }
 
 /// Per-session rail state.
+/// The drawn window starts inside this turn, not at its navigation target.
+#[derive(Clone, Copy)]
+struct ClippedHead {
+    turn: u32,
+    first_seq: u64,
+    start_seq: Option<u64>,
+}
+
 #[derive(Default)]
 pub(super) struct TurnRail {
     pub(super) items: Vec<RailItem>,
     turn_outline: Option<Value>,
     message_outline: Option<Value>,
     outline_seq: Option<i64>,
+    head: Option<ClippedHead>,
     scroll_top: f32,
     height: f32,
     placed: bool,
@@ -473,6 +493,8 @@ pub(super) struct TurnRail {
     landed: Option<usize>,
     /// The landing's 24 px inset is still to be applied.
     inset_pending: bool,
+    /// Temporary room after the last row when a jump puts a short tail at the top.
+    pub(super) landing_room: gpui::Pixels,
 }
 
 impl TurnRail {
@@ -492,7 +514,26 @@ impl TurnRail {
     }
 
     pub(super) fn sync_loaded(&mut self, turns: &[LoadedTurn], messages: &[LoadedMessage]) {
-        self.items = merge(turns, messages, self.turn_outline.as_ref(), self.message_outline.as_ref());
+        self.items = merge(turns, messages, self.turn_outline.as_ref(), self.message_outline.as_ref(), self.head);
+    }
+
+    pub(super) fn set_clipped_head(&mut self, turn: Option<u64>, projection: &TranscriptProjection, activity: &super::activity::Activity) {
+        self.head = turn.and_then(|turn| {
+            let first_seq = projection.rows.iter().find_map(|row| row.seq).and_then(|seq| u64::try_from(seq).ok())?;
+            Some(ClippedHead {
+                turn: u32::try_from(turn).ok()?,
+                first_seq,
+                start_seq: activity.start_seq(turn).and_then(|seq| u64::try_from(seq).ok()).filter(|seq| *seq < first_seq),
+            })
+        });
+    }
+
+    fn preceding_mark(&self) -> Option<MarkKey> {
+        let head = self.head?;
+        self.items.iter().rev().find_map(|item| match item.anchor {
+            Anchor::Unloaded { seq } if item.key.turn == head.turn && seq < head.first_seq => Some(item.key),
+            _ => None,
+        })
     }
 
     /// Reads of the feed this chat followed before never report back.
@@ -582,8 +623,7 @@ impl TurnRail {
     fn landing_for(&self, key: MarkKey, seq: Option<u64>) -> Option<usize> {
         self.items.iter().filter(|item| match seq {
             Some(seq) => item.key.turn == key.turn && item.message_seq == Some(seq),
-            // Preserve the original behavior for a turn without a known prompt.
-            None => item.key.turn >= key.turn,
+            None => item.key == key,
         }).find_map(|item| match item.anchor {
             Anchor::Loaded { line } => Some(line),
             Anchor::Unloaded { .. } => None,
@@ -688,7 +728,8 @@ impl Hero {
         let max = f32::from(list.max_offset_for_scrollbar().height);
         let offset = -f32::from(list.scroll_px_offset_for_scrollbar().y);
         if (max - offset).abs() <= 25.0 {
-            return loaded.max_by_key(|(_, line)| *line).map(|(mark, _)| mark);
+            return loaded.max_by_key(|(_, line)| *line).map(|(mark, _)| mark)
+                .or_else(|| self.turn.rail.preceding_mark());
         }
         let viewport = list.viewport_bounds();
         let height = f32::from(viewport.size.height);
@@ -707,8 +748,9 @@ impl Hero {
             .clone()
             .filter(|(_, line)| *line <= reading)
             .max_by_key(|(_, line)| *line)
-            .or_else(|| loaded.min_by_key(|(_, line)| *line))
             .map(|(mark, _)| mark)
+            .or_else(|| self.turn.rail.preceding_mark())
+            .or_else(|| loaded.min_by_key(|(_, line)| *line).map(|(mark, _)| mark))
     }
 
     /// Scroll a loaded Turn's first row 24 px below the transcript top.
@@ -720,6 +762,7 @@ impl Hero {
         });
         // The inset waits until the row is laid out: rows above an unmeasured
         // row have no height yet, so an early offset lands on the wrong row.
+        self.turn.rail.landing_room = self.turn.list.viewport_bounds().size.height;
         self.turn.rail.inset_pending = true;
         self.turn.rail.settle = 3;
         self.turn.rail.landed = Some(line);
@@ -737,17 +780,28 @@ impl Hero {
         key: MarkKey,
         seq: u64,
         message_seq: Option<u64>,
+        mut fetch: impl AsyncFnMut(&Value, u64, Option<i64>) -> Result<HistoryPage, String> + 'static,
         window: &mut Window,
         cx: &mut gpui::Context<Self>,
     ) {
         self.cancel_jump();
+        let first_seq = self.window_first_seq();
+        if first_seq.is_some_and(|first| first <= seq) {
+            if i64::try_from(seq).ok().is_some_and(|seq| {
+                self.turn.events.iter().any(|entry| entry.seq == Some(seq))
+            }) {
+                self.restore_local_for_reader();
+                self.finish_jump(key, message_seq);
+            }
+            cx.notify();
+            return;
+        }
         let Some(session) = self.turn.session.clone() else {
             return;
         };
         let generation = self.turn.jump_generation;
         let follow = self.turn.follow_generation;
         self.turn.rail.busy = Some(key);
-        let first_seq = self.window_first_seq();
         let has_more = self.turn.has_more;
         let address = self.subagents.wire_address(&session);
         let known = self.known_turn_start();
@@ -756,7 +810,7 @@ impl Hero {
             let mut before = first_seq;
             let mut more = has_more;
             while more && before.is_some_and(|before| before > seq) {
-                let result = fetch_page(&address, before.unwrap_or_default(), 200, known).await;
+                let result = fetch(&address, before.unwrap_or_default(), known).await;
                 let stale = owner
                     .read_with(cx, |hero, _| {
                         hero.turn.jump_generation != generation
@@ -794,10 +848,13 @@ impl Hero {
                     cx.notify();
                     return;
                 }
-                if hero.prepend_jump(pages, more) {
+                if before.is_some_and(|before| before <= seq) && !pages.is_empty() {
+                    hero.prepend_keeping_place(|hero| { hero.prepend_jump(pages, more); });
                     hero.load_changes(window, cx);
+                    hero.finish_jump(key, message_seq);
+                } else {
+                    hero.turn.rail.busy = None;
                 }
-                hero.finish_jump(key, message_seq);
                 hero.sync_composer(window, cx);
                 cx.notify();
             });
@@ -922,6 +979,7 @@ impl Hero {
 
     fn prepend_jump(&mut self, mut pages: Vec<HistoryEntries>, more: bool) -> bool {
         let Some(oldest) = pages.last_mut() else { return false };
+        self.turn.remember_local_budget();
         let opening = oldest.opening_turn.take();
         let older = pages.into_iter().rev().flat_map(|page| page.records).collect();
         self.prepend_entries(older, more, opening);
@@ -998,6 +1056,14 @@ impl Hero {
     /// Activate one mark: a loaded Turn scrolls; an unloaded one pages
     /// history through its sequence first.
     fn navigate_turn(&mut self, key: MarkKey, window: &mut Window, cx: &mut gpui::Context<Self>) {
+        self.navigate_turn_with(key, async |address, before, known| fetch_page(address, before, 200, known).await, window, cx);
+    }
+
+    fn navigate_turn_with(
+        &mut self, key: MarkKey,
+        fetch: impl AsyncFnMut(&Value, u64, Option<i64>) -> Result<HistoryPage, String> + 'static,
+        window: &mut Window, cx: &mut gpui::Context<Self>,
+    ) {
         let Some(item) = self.turn.rail.item(key).cloned() else {
             return;
         };
@@ -1006,7 +1072,7 @@ impl Hero {
                 self.cancel_jump();
                 self.land_on_line(line);
             }
-            Anchor::Unloaded { seq } => self.jump_to_unloaded(key, seq, item.message_seq, window, cx),
+            Anchor::Unloaded { seq } => self.jump_to_unloaded(key, seq, item.message_seq, fetch, window, cx),
         }
         cx.notify();
     }
@@ -1021,6 +1087,30 @@ impl Hero {
     ) -> Option<AnyElement> {
         let viewport = self.turn.list.viewport_bounds();
         let band = f32::from(viewport.size.height);
+        if self.turn.rail.inset_pending
+            && let Some(line) = self.turn.rail.landed
+            && let Some(target) = self.turn.list.bounds_for_item(line)
+        {
+            let list = &self.turn.list;
+            self.turn.rail.inset_pending = false;
+            self.turn.rail.landing_room = list.item_count().checked_sub(1)
+                .and_then(|last| list.bounds_for_item(last))
+                .map_or(px(0.0), |last| (viewport.size.height - px(LANDING_INSET) - (last.bottom() - target.top())).max(px(0.0)));
+            let inset = px(LANDING_INSET);
+            list.scroll_to(gpui::ListOffset { item_ix: line, offset_in_item: px(0.0) });
+            list.scroll_by(-inset);
+            if let Some(target) = list.bounds_for_item(line) {
+                let visible = target.top() - viewport.top();
+                let top = list.logical_scroll_top();
+                if visible < inset && top.item_ix == 0 && top.offset_in_item == px(0.0) {
+                    list.scroll_to(gpui::ListOffset { item_ix: 0, offset_in_item: visible - inset });
+                }
+            }
+            self.turn.rail.settle = self.turn.rail.settle.max(2);
+        }
+        if self.turn.rail.inset_pending {
+            window.request_motion_frame();
+        }
         if self.turn.rail.items.len() < 2 || !fits(column, content_width, !self.embedded()) || band <= 0.0 {
             crate::diagnostics::set_turn_rail(|| serde_json::json!({
                 "hidden": true,
@@ -1041,17 +1131,6 @@ impl Hero {
             return None;
         }
         self.turn.rail.height = height;
-        if self.turn.rail.inset_pending
-            && let Some(line) = self.turn.rail.landed
-            && self.turn.list.bounds_for_item(line).is_some()
-        {
-            self.turn.rail.inset_pending = false;
-            self.turn.list.scroll_by(px(-24.0));
-            self.turn.rail.settle = self.turn.rail.settle.max(2);
-        }
-        if self.turn.rail.inset_pending {
-            window.request_motion_frame();
-        }
         if self.turn.rail.settle > 0 {
             self.turn.rail.settle -= 1;
             window.request_motion_frame();
@@ -1083,16 +1162,17 @@ impl Hero {
         let hero = cx.weak_entity();
         let mut marks = Vec::with_capacity(range.len());
         for index in range {
-            let item = self.turn.rail.items[index].clone();
-            let is_active = active == Some(item.key);
+            let item = &self.turn.rail.items[index];
+            let key = item.key;
+            let is_active = active == Some(key);
             let look = resting(
                 matches!(item.anchor, Anchor::Unloaded { .. }),
-                !is_active && preview_turn == Some(item.key),
+                !is_active && preview_turn == Some(key),
                 is_active,
             );
-            let (look, transitioning) = self.turn.rail.look_at(item.key, look, now);
+            let (look, transitioning) = self.turn.rail.look_at(key, look, now);
             moving |= transitioning;
-            let busy = busy_turn == Some(item.key) && !reduced;
+            let busy = busy_turn == Some(key) && !reduced;
             moving |= busy;
             let top = mark_start(index) - scroll_top;
             let center = top + TURN_SPACING / 2.0;
@@ -1103,12 +1183,11 @@ impl Hero {
             if fade_bottom && center > height - FADE {
                 opacity *= ((height - center) / FADE).clamp(0.0, 1.0);
             }
-            marks.push(mark(item.key, top, look, opacity, hero.clone()));
+            marks.push(mark(key, top, look, opacity, hero.clone()));
         }
-        // Drop transitions for marks no longer materialized.
-        let known: std::collections::HashSet<MarkKey> =
-            self.turn.rail.items.iter().map(|item| item.key).collect();
-        self.turn.rail.marks.retain(|turn, _| known.contains(turn));
+        // The merge already keeps the outline sorted by mark identity.
+        let items = &self.turn.rail.items;
+        self.turn.rail.marks.retain(|key, _| items.binary_search_by_key(key, |item| item.key).is_ok());
 
         let frame_top = band / 2.0 - height / 2.0;
         let size = preview_size(column, frame_top, viewport, window.viewport_size());
@@ -1926,7 +2005,7 @@ mod tests {
             {"turn":2,"seq":0,"prompt":"","response":"First scheduled run"},
             {"turn":3,"seq":7,"prompt":"","response":"Second scheduled run"},
         ]);
-        let items = merge(&[], &[], Some(&turns), Some(&json!([])));
+        let items = merge(&[], &[], Some(&turns), Some(&json!([])), None);
         assert_eq!(items.iter().map(|item| (item.key, item.message_seq)).collect::<Vec<_>>(),
             [(MarkKey::turn(2), None), (MarkKey::turn(3), None)]);
         assert_eq!(items[1].response, "Second scheduled run");
@@ -2043,6 +2122,7 @@ mod tests {
                 {"turn": -1, "seq": 0},
                 {"turn": 4, "seq": -0.0}
             ])),
+            None,
             None,
         );
         assert_eq!(merged.len(), 2);
