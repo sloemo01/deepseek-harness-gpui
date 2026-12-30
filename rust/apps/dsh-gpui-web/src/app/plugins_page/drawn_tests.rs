@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use super::*;
+use serde_json::json;
 use dsh_client_ui_plugin_manager::units::u153b::protocol::{Bundle, BundleRow, PluginEntry};
 use gpui::VisualTestContext;
 
@@ -141,6 +142,60 @@ fn the_permissions_follow_the_picture(cx: &mut gpui::TestAppContext) {
     }
 }
 
+/// Short pages leave the layout engine free to try the page at its content's size.
+#[gpui::test]
+fn the_bar_keeps_the_whole_width_on_every_page(cx: &mut gpui::TestAppContext) {
+    let (_, page, cx) = opened(vec![computer_use(), market()], cx);
+    page.update(cx, |page, cx| {
+        let served = [agent_loop_card::NAMESPACE, shell_card::BASH_NS, web_search_card::WEB_SEARCH_NS]
+            .map(|ns| json!({ "ns": ns, "revision": 1, "value": {}, "base": {}, "user": {} }));
+        page.apply_settings_directory(&served, true, cx);
+    });
+    let pages = [
+        None,
+        Some(crate::app::cua_authorize::ITEM),
+        Some(agent_loop_card::NAMESPACE),
+        Some(shell_card::ENTRY_ID),
+        Some(web_search_card::ENTRY_ID),
+    ];
+    for item in pages {
+        if let Some(item) = item {
+            page.update(cx, |page, cx| page.show_item(item, cx));
+        }
+        // In a narrow window a page has a way back in place of the bar.
+        let narrow = item.is_none().then_some(700.);
+        for width in narrow.into_iter().chain((0..12).map(|step| 1000. + 75. * step as f32)) {
+            cx.simulate_resize(gpui::size(px(width), px(821.)));
+            cx.run_until_parked();
+            cx.update(|window, _| window.refresh());
+            cx.run_until_parked();
+            let (bar, list) = (at("plugin-page-bar", cx), at("plugin-mine-scroll", cx));
+            assert!(bar.left() <= list.left(), "{item:?} {width}: {bar:?} {list:?}");
+            assert_eq!(bar.right(), px(width), "{item:?} {width}: {bar:?}");
+            assert!(bar.size.height <= px(53.), "{item:?} {width}: {bar:?}");
+        }
+    }
+}
+
+#[gpui::test]
+fn the_built_in_titles_have_an_entry_and_a_page_with_their_model(cx: &mut gpui::TestAppContext) {
+    let (_, page, cx) = opened(vec![computer_use()], cx);
+    page.update(cx, |page, cx| {
+        let served = json!({ "ns": "auxiliary-model-session-title", "revision": 0, "value": {} });
+        page.apply_settings_directory(&[served], true, cx);
+    });
+    cx.run_until_parked();
+    let listed = |page: &PluginManagerSurface| {
+        page.ledger.items.iter().map(|item| item.id.clone()).collect::<Vec<_>>()
+    };
+    page.read_with(cx, |page, _| {
+        assert_eq!(listed(page).last().map(String::as_str), Some(auxiliary::TITLES_ITEM));
+    });
+    page.update(cx, |page, cx| page.show_item(auxiliary::TITLES_ITEM, cx));
+    cx.run_until_parked();
+    at("builtin-titles-page", cx);
+}
+
 #[gpui::test]
 fn the_scrollbar_of_the_list_stands_beside_the_rows(cx: &mut gpui::TestAppContext) {
     let (_, _, cx) = opened(vec![computer_use()], cx);
@@ -239,4 +294,36 @@ fn the_line_glides_to_the_tab_and_the_page_comes_after_the_old_one(cx: &mut gpui
         names,
         "no name moves"
     );
+}
+
+#[gpui::test]
+fn the_version_information_is_a_tab_beside_the_settings(cx: &mut gpui::TestAppContext) {
+    use dsh_client_ui_plugin_manager::units::u153b::navigation::{Origin, View};
+    let mut voice = bundle("@deepseek-ai/voice", "voice", "voice");
+    voice.0.optional = true;
+    let (_, page, cx) = opened(vec![voice], cx);
+    page.update(cx, |page, cx| {
+        page.navigation.set_view(View::Package {
+            name: "@deepseek-ai/voice".into(),
+            origin: Origin::default(),
+        });
+        cx.notify();
+    });
+    cx.simulate_resize(gpui::size(px(1280.), px(1400.)));
+    let mut draw = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        cx.redraw_debug_bounds();
+    };
+    draw(cx);
+    assert!(cx.debug_bounds("plugin-detail-information").is_none());
+    let tab = at("plugin-detail-tab-information", cx);
+    cx.simulate_click(tab.center(), gpui::Modifiers::default());
+    draw(cx);
+    assert!(cx.debug_bounds("plugin-detail-information").is_some());
+    let settings = at("plugin-detail-tab-settings", cx);
+    cx.simulate_click(settings.center(), gpui::Modifiers::default());
+    draw(cx);
+    assert!(cx.debug_bounds("plugin-detail-information").is_none());
 }

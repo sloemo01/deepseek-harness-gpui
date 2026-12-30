@@ -788,7 +788,10 @@ pub(super) fn package_page(
                         cx,
                     ));
                 }
-                DetailSectionKind::Source => facts = facts.children(source_section(pkg, locale, cx)),
+                DetailSectionKind::Source => {
+                    let titled = !kinds.contains(&DetailSectionKind::Versions);
+                    facts = facts.children(source_section(pkg, titled, locale, cx));
+                }
                 _ => {}
             }
         }

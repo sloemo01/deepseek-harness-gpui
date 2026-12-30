@@ -102,6 +102,19 @@ const TEXTS: &[(&str, [&str; 8])] = &[
         ],
     ),
     (
+        "packageName",
+        [
+            "Package name",
+            "包名",
+            "パッケージ名",
+            "Nombre del paquete",
+            "Nom du paquet",
+            "Paketname",
+            "Имя пакета",
+            "Nome do pacote",
+        ],
+    ),
+    (
         "noSettings",
         [
             "This plugin has no registered settings.",

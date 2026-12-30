@@ -2,12 +2,13 @@
 
 use std::{cell::Cell, collections::HashMap, rc::Rc};
 
-/// A page at least this wide has the version information beside it.
-pub const RAIL_FROM: f32 = 672.0;
+/// A page at least this wide has the version information beside it; up to 740
+/// it is a tab.
+pub const RAIL_FROM: f32 = 741.0;
 pub const RAIL_WIDTH: f32 = 260.0;
 /// A page at least this wide has the preview beside the plugin's name.
-pub const PREVIEW_BESIDE_FROM: f32 = 692.0;
-pub const COLUMN_GAP: f32 = 32.0;
+pub const PREVIEW_BESIDE_FROM: f32 = 741.0;
+pub const COLUMN_GAP: f32 = 64.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DetailTab {

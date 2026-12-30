@@ -1325,7 +1325,8 @@ fn rows_section(
         .into_any_element()
 }
 
-fn source_section(pkg: &PackageView, locale: Locale, cx: &App) -> Option<AnyElement> {
+/// `titled`: no version list stands above, which would carry the heading.
+fn source_section(pkg: &PackageView, titled: bool, locale: Locale, cx: &App) -> Option<AnyElement> {
     if pkg.source.is_none()
         && !pkg.installed
         && pkg.availability == Availability::Installation
@@ -1348,11 +1349,19 @@ fn source_section(pkg: &PackageView, locale: Locale, cx: &App) -> Option<AnyElem
             tr0(locale, "sourceBuiltIn")
         }
     });
-    let mut facts = vec![(tr0(locale, "sourceSpec"), spec, pkg.source.is_some())];
+    let mut facts = Vec::new();
     if let Some(version) = &pkg.version {
         facts.push((tr0(locale, "sourceVersion"), version.clone(), false));
     }
-    if let Some(target) = &pkg.install_target {
+    facts.push((tr0(locale, "sourceSpec"), spec, pkg.source.is_some()));
+    let package_name = detail_copy::detail_text(locale, "packageName").to_owned();
+    facts.push((package_name, pkg.name.clone(), true));
+    // The two Subagent bridges come with DSH itself, whatever they target.
+    let bridge = matches!(
+        pkg.name.as_str(),
+        "@deepseek-ai/dsh-subagent-codex" | "@deepseek-ai/dsh-subagent-claude-code"
+    );
+    if let Some(target) = pkg.install_target.as_ref().filter(|_| !bridge) {
         facts.push((tr0(locale, "sourceTargetSpec"), target.spec.clone(), true));
         facts.push((tr0(locale, "sourceTargetVersion"), target.version.clone(), false));
     }
@@ -1361,12 +1370,14 @@ fn source_section(pkg: &PackageView, locale: Locale, cx: &App) -> Option<AnyElem
             .flex()
             .flex_col()
             .gap(px(style::detail::SECTION_GAP))
-            .child(text(
-                tr0(locale, "sourceTitle"),
-                style::detail::SECTION_TITLE_FONT,
-                style::detail::SECTION_TITLE_LINE,
-                p.alias_label_primary,
-            ))
+            .children(titled.then(|| {
+                text(
+                    tr0(locale, "versionsTitle"),
+                    style::detail::SECTION_TITLE_FONT,
+                    style::detail::SECTION_TITLE_LINE,
+                    p.alias_label_primary,
+                )
+            }))
             .child(div().flex().flex_col().children(facts.into_iter().map(
                 |(name, value, code)| {
                     // Oracle `.facts div`: label left, value right, one hairline apart.
@@ -2452,11 +2463,12 @@ pub fn render_plugin_manager_page(
         .flex()
         .flex_col()
         .relative()
-        .items_center()
         .h_full()
         .w_full()
         .text_color(p.alias_label_primary)
-        .children(top)
+        // The bar wraps its parts. As a direct child, or centred, it could keep the
+        // size of a layout trial without width, one part per line, on short pages.
+        .children(top.map(|bar| div().flex_none().child(bar)))
         .child(content);
 
     let add_menu_open = snapshot.add_menu_open;
