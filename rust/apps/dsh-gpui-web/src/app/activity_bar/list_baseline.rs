@@ -1,6 +1,6 @@
 //! Native Background Jobs header popover, with post-filter roster frames and no Host.
 
-use super::{Hero, JobStatus, JobView, Popover};
+use super::{FINISHED_ROW_PITCH, Hero, JobStatus, JobView, Popover};
 use crate::stack_segment::measurement::{current, measured};
 use gpui::{
     AnyElement, App, AppContext as _, Bounds, Context, Element, ElementId, Entity, GlobalElementId,
@@ -25,6 +25,8 @@ struct Visits {
     last_built: Option<usize>,
     changed_built: usize,
     changed_in_clip: usize,
+    finished_hit: Option<(usize, Bounds<Pixels>)>,
+    variable_finished: bool,
 }
 
 thread_local! {
@@ -103,11 +105,18 @@ impl Element for RowProbe {
     ) {
         if let Some((mut visits, changed)) = SAMPLE.get() {
             visits.painted += 1;
-            if bounds.intersects(&window.content_mask().bounds) {
+            let clip = window.content_mask().bounds;
+            if bounds.intersects(&clip) {
                 visits.in_clip += 1;
                 visits.first.get_or_insert(self.index);
                 visits.last = Some(self.index);
                 visits.changed_in_clip += usize::from(changed == Some(self.index));
+                if self.index >= LIVE {
+                    visits.variable_finished |= bounds.size.height != px(FINISHED_ROW_PITCH);
+                    if bounds.top() >= clip.top() && bounds.bottom() <= clip.bottom() {
+                        visits.finished_hit.get_or_insert((self.index, bounds));
+                    }
+                }
             }
             SAMPLE.set(Some((visits, changed)));
         }
@@ -169,7 +178,7 @@ fn wheel(cx: &mut VisualTestContext, scroll: &ScrollHandle, dy: f32, touch_phase
     });
 }
 
-fn baseline(n: usize, count_rows: bool) {
+fn baseline(n: usize, count_rows: bool, check_details: bool) {
     // This uses the ordinary keyless Hero constructor. Do not install a platform
     // or prepare a Host runtime; only the activity surfaces render in this window.
     assert!(crate::transport::host_origin().is_none());
@@ -244,6 +253,11 @@ fn baseline(n: usize, count_rows: bool) {
         let scroll = hero.read_with(cx, |hero, _| {
             hero.activity.scroll[Popover::Jobs.index()].clone()
         });
+        let focus = check_details.then(|| {
+            let focus = hero.read_with(cx, |hero, _| hero.activity_focus(Popover::Jobs).clone());
+            cx.update(|window, _| focus.focus(window));
+            focus
+        });
         assert_eq!(scroll.offset().y, px(0.0));
         assert!(scroll.max_offset().height > px(-WHEEL_DY * WHEELS as f32));
         let moving: [Visits; WHEELS] = std::array::from_fn(|ix| {
@@ -265,6 +279,9 @@ fn baseline(n: usize, count_rows: bool) {
             wheel(cx, &scroll, -distance, TouchPhase::Started)
         });
         assert_eq!(scroll.offset().y, -scroll.max_offset().height);
+        if let Some(focus) = &focus {
+            assert!(cx.update(|window, _| focus.is_focused(window)));
+        }
         checkpoint(2);
         // A single job begins stopping in each roster replacement, first off-screen and then in view.
         let offscreen = sample(cx, 528, Some(0), &mut |cx| publish(cx, 1));
@@ -274,10 +291,42 @@ fn baseline(n: usize, count_rows: bool) {
         assert_eq!(scroll.offset().y, px(0.0));
         checkpoint(3);
         let visible = sample(cx, 560, Some(1), &mut |cx| publish(cx, 2));
-        let closed = sample(cx, 576, None, &mut |cx| {
+        if check_details {
+            let (index, row) = visible.finished_hit.expect("a finished row is fully visible");
+            let key = format!("fixture-job-{index:04}");
+            let max = scroll.max_offset();
+            let expanded = sample(cx, 576, Some(index), &mut |cx| {
+                cx.simulate_click(row.center(), Modifiers::none());
+            });
+            assert!(hero.read_with(cx, |hero, _| hero.activity.expanded.contains(&key)));
+            assert!(expanded.changed_in_clip > 0 && expanded.variable_finished);
+            assert!(scroll.max_offset().height > max.height);
+            assert_eq!(scroll.offset().y, px(0.0));
+            sample(cx, 592, None, &mut |cx| {
+                cx.simulate_click(row.center(), Modifiers::none());
+            });
+            assert!(!hero.read_with(cx, |hero, _| hero.activity.expanded.contains(&key)));
+            assert_eq!(scroll.max_offset(), max);
+            let settled = sample(cx, 600, Some(index), &mut |_| {});
+            assert_eq!(settled.finished_hit, Some((index, row)));
+            assert!(!settled.variable_finished);
+
+            // GPUI's truncation still lays out explicit newlines. A producer's
+            // multiline row must contribute its real, taller height.
+            let multiline = sample(cx, 608, Some(index), &mut |cx| {
+                let mut rows = roster(n, now, 2);
+                rows[index].kind = "first\nsecond".into();
+                hero.update(cx, |hero, cx| hero.publish_jobs_fixture(SESSION, rows, cx));
+            });
+            assert!(multiline.changed_in_clip > 0 && multiline.variable_finished);
+            assert!(scroll.max_offset().height > max.height);
+            assert_eq!(scroll.offset().y, px(0.0));
+        }
+        let closing_at = if check_details { 624 } else { 576 };
+        let closed = sample(cx, closing_at, None, &mut |cx| {
             assert!(hero.update(cx, |hero, cx| hero.dismiss_activity(cx)));
         });
-        for ms in [676, 776, 876, 976] {
+        for ms in [100, 200, 300, 400].map(|ms| closing_at + ms) {
             gpui::at_test_frame(at(ms), || picture(cx));
         }
         checkpoint(4);
@@ -289,7 +338,7 @@ fn baseline(n: usize, count_rows: bool) {
             cx.notify();
         });
         cx.executor().advance_clock(Duration::from_secs(1));
-        gpui::at_test_frame(at(992), || picture(cx));
+        gpui::at_test_frame(at(closing_at + 416), || picture(cx));
         cx.run_until_parked();
         checkpoint(5);
 
@@ -306,6 +355,16 @@ fn baseline(n: usize, count_rows: bool) {
                 "not all jobs fit: {opened:?}"
             );
             assert!(moving.iter().all(|frame| frame.in_clip > 0));
+            for frame in [opened, bottom, top, offscreen, visible]
+                .into_iter()
+                .chain(moving)
+            {
+                // A sample can draw twice. Outside the clip, only the three
+                // live cards and a one-row margin at each edge may be mounted.
+                assert!(frame.built <= frame.in_clip + 4 * LIVE + 8, "{frame:?}");
+                assert!(frame.painted <= frame.in_clip + 4 * LIVE + 8, "{frame:?}");
+                assert!(!frame.variable_finished, "single-line finished pitch changed: {frame:?}");
+            }
             assert_eq!(bottom.last, Some(n - 1));
             assert_eq!(top.first, Some(0));
             assert_eq!(offscreen.changed_in_clip, 0);
@@ -333,13 +392,18 @@ fn baseline(n: usize, count_rows: bool) {
 
 #[test]
 fn jobs_list_baseline_20() {
-    baseline(20, true);
-    baseline(20, false);
+    baseline(20, true, false);
+    baseline(20, false, false);
 }
 
 #[test]
 #[ignore = "heavy Background Jobs paint and allocation sample; run explicitly"]
 fn jobs_list_baseline_200() {
-    baseline(200, true);
-    baseline(200, false);
+    baseline(200, true, false);
+    baseline(200, false, false);
+}
+
+#[test]
+fn jobs_list_baseline_keeps_focus_and_expanded_detail_height() {
+    baseline(200, true, true);
 }

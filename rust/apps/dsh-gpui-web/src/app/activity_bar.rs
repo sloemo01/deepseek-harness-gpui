@@ -11,6 +11,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -136,6 +137,8 @@ const FINISHED_ROW_PADDING_Y: f32 = 4.0;
 const FINISHED_ROW_PADDING_X: f32 = 7.0;
 const FINISHED_COMMAND_FONT: f32 = 12.0;
 const OUTCOME_FONT: f32 = 10.0;
+// The chevron is taller than each single-line cell; there is no gap between rows.
+const FINISHED_ROW_PITCH: f32 = CONTROL_SIZE + 2.0 * FINISHED_ROW_PADDING_Y;
 
 /// How long the armed stop waits for its confirming press.
 pub(super) const STOP_CONFIRM_MS: f64 = 4_000.0;
@@ -1174,7 +1177,7 @@ impl Hero {
             .overflow_y_scroll()
             .track_scroll(&self.activity.scroll[1])
             .child(self.running_section(copy, cx))
-            .child(self.finished_section(running, copy, cx));
+            .child(self.finished_section(running, copy, window, cx));
         self.popover_surface(
             bounds,
             JOBS_WIDTH,
@@ -1650,22 +1653,25 @@ impl Hero {
         &self,
         running: usize,
         copy: JobsCopy,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = cx.theme().palette;
-        let rows: Vec<JobView> = self
-            .job_rows()
-            .into_iter()
-            .filter(|job| !is_live(job) && !self.activity.cleared.contains(&job.id))
-            .collect();
-        if rows.is_empty() {
+        let Some(jobs) = &self.jobs else {
+            return div().into_any_element();
+        };
+        let snapshot = jobs.snapshot().borrow();
+        let Some(rows) = snapshot.rows.get(jobs.session()) else {
+            return div().into_any_element();
+        };
+        let count = rows.iter().filter(|job| self.shows_finished_job(job)).count();
+        if count == 0 {
             return div().into_any_element();
         }
         let open = finished_expanded(self.activity.finished_open, running);
         let owner = cx.weak_entity();
         let toggle_owner = owner.clone();
         let clear_owner = owner.clone();
-        let count = rows.len();
         let header = div()
             .id("activity-finished-header")
             .flex()
@@ -1715,19 +1721,118 @@ impl Hero {
                     })
                     .child(copy.t("section.clear")),
             );
-        let body: Vec<AnyElement> = if open {
-            rows.into_iter()
-                .map(|job| self.finished_row(&job, copy, cx))
-                .collect()
-        } else {
-            Vec::new()
-        };
-        div()
-            .flex()
-            .flex_col()
-            .child(header)
-            .children(body)
-            .into_any_element()
+        let mut section = div().flex().flex_col().child(header);
+        if open {
+            // Short lists use their ordinary layout. A separate layout root
+            // must not round the row positions differently at fractional scale.
+            let window_finished = count > 32 && window.scale_factor().fract() == 0.0;
+            if !window_finished {
+                let finished: Vec<_> = rows.iter().filter(|job| self.shows_finished_job(job)).collect();
+                let body: Vec<_> = finished.into_iter().map(|job| self.finished_row(job, copy, cx)).collect();
+                return section.children(body).into_any_element();
+            }
+            let mut start = 0;
+            let mut len = 0;
+            for (index, job) in rows
+                .iter()
+                .enumerate()
+                .filter(|(_, job)| self.shows_finished_job(job))
+            {
+                if self.fixed_finished_row(job) {
+                    if len == 0 {
+                        start = index;
+                    }
+                    len += 1;
+                    continue;
+                }
+                if len != 0 {
+                    section = section.child(self.finished_run(start..index, len, copy, cx));
+                    len = 0;
+                }
+                section = section.child(self.finished_row(job, copy, cx));
+            }
+            if len != 0 {
+                section = section.child(self.finished_run(start..rows.len(), len, copy, cx));
+            }
+        }
+        section.into_any_element()
+    }
+
+    fn shows_finished_job(&self, job: &JobView) -> bool {
+        !is_live(job) && !self.activity.cleared.contains(&job.id)
+    }
+
+    fn fixed_finished_row(&self, job: &JobView) -> bool {
+        // Truncation prevents soft wrapping, not explicit line breaks. Keep those
+        // producer strings and expanded output in the ordinary flow.
+        !self.activity.expanded.contains(&job.id)
+            && !job.label.contains('\n')
+            && !job.kind.contains('\n')
+            && job.detail.as_ref().is_none_or(|detail| !detail.contains('\n'))
+    }
+
+    /// Preserve the full height of a run while mounting only rows near the scroll clip.
+    fn finished_run(
+        &self,
+        roster_range: Range<usize>,
+        len: usize,
+        copy: JobsCopy,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let owner = cx.weak_entity();
+        gpui::canvas(
+            move |bounds, window, cx| {
+                // This is the current scroll clip and the origin after scroll clamping,
+                // including large wheel deltas and height changes above this run.
+                let clip = window.content_mask().bounds;
+                if clip.size.height <= px(0.0) || !bounds.intersects(&clip) {
+                    return None;
+                }
+                let row_at = |y: Pixels| f32::from(y - bounds.top()) / FINISHED_ROW_PITCH;
+                let first = (row_at(clip.top()).floor() as usize).saturating_sub(1);
+                let end = (row_at(clip.bottom()).ceil() as usize)
+                    .saturating_add(1)
+                    .min(len);
+                let mut visible = owner
+                    .update(cx, |hero, cx| {
+                        let jobs = hero.jobs.as_ref()?;
+                        let snapshot = jobs.snapshot().borrow();
+                        let rows = snapshot.rows.get(jobs.session())?.get(roster_range)?;
+                        Some(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .w(bounds.size.width)
+                                .children(
+                                    rows.iter()
+                                        .filter(|job| hero.shows_finished_job(job))
+                                        .skip(first)
+                                        .take(end.saturating_sub(first))
+                                        .map(|job| hero.finished_row(job, copy, cx)),
+                                )
+                                .into_any_element(),
+                        )
+                    })
+                    .ok()
+                    .flatten()?;
+                let origin =
+                    bounds.origin + point(px(0.0), px(first as f32 * FINISHED_ROW_PITCH));
+                visible.prepaint_as_root(
+                    origin,
+                    gpui::size(bounds.size.width.into(), gpui::AvailableSpace::MinContent),
+                    window,
+                    cx,
+                );
+                Some(visible)
+            },
+            |_, visible, window, cx| {
+                if let Some(mut visible) = visible {
+                    visible.paint(window, cx);
+                }
+            },
+        )
+        .flex_none()
+        .h(px(len as f32 * FINISHED_ROW_PITCH))
     }
 
     /// One finished row: status dot, kind tag, command, outcome, duration.
