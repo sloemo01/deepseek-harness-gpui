@@ -892,7 +892,7 @@ impl Turn {
                 ChatLine::Assistant { stopped: true, .. } => stopped_replies += 1,
                 ChatLine::MaxTokens { .. } => max_tokens += 1,
                 ChatLine::Actions { hover_only: true, .. } => footers += 1,
-                ChatLine::Plans { plans: shown } => plans += shown.len(),
+                ChatLine::Plans { plans: shown, .. } => plans += shown.len(),
                 ChatLine::Live { .. } => live = true,
                 _ => {}
             }

@@ -28,7 +28,7 @@ use gpui::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{Hero, connectors, plugin_bridge::PluginsTarget};
+use super::{Hero, chat::ChatLine, connectors, plugin_bridge::PluginsTarget};
 use crate::{platform, transport};
 
 pub(super) type View = ActionCardView;
@@ -179,12 +179,25 @@ impl Hero {
     }
 }
 
+/// Whether the row after `lines` stands under a card of the turn.
+pub(super) fn follows_card(lines: &[ChatLine]) -> bool {
+    matches!(
+        lines.last(),
+        Some(ChatLine::Changes { .. } | ChatLine::Presented { .. } | ChatLine::Plans { .. } | ChatLine::ActionCard { .. })
+    )
+}
+
+/// The distance of a card to the row above: `alone` after text, less between cards.
+pub(super) fn top(after_card: bool, alone: f32) -> f32 {
+    if after_card { 10.0 } else { alone }
+}
+
 /// Draws the row of `card`, with its distance to the row above.
-pub(super) fn draw(card: &str, hero: &WeakEntity<Hero>, cx: &App) -> (f32, AnyElement) {
+pub(super) fn draw(card: &str, after_card: bool, hero: &WeakEntity<Hero>, cx: &App) -> (f32, AnyElement) {
     let shown = hero.upgrade().and_then(|hero| {
         let shelf = hero.read(cx).action_cards.0.as_ref()?;
         let plugin = shelf.view.proposals.get(card)?.action == plugins::ACTION;
-        Some((if plugin { 12.0 } else { 16.0 }, shelf.shown.get(card)?.clone().into_any_element()))
+        Some((top(after_card, if plugin { 12.0 } else { 16.0 }), shelf.shown.get(card)?.clone().into_any_element()))
     });
     shown.unwrap_or_else(|| (0.0, div().into_any_element()))
 }
@@ -470,6 +483,15 @@ impl PreferenceStorage for Stored {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cards_of_a_turn_stand_closer_to_each_other_than_to_the_reply() {
+        let card = |after_card| ChatLine::Plans { plans: Vec::new(), after_card };
+        let reply = ChatLine::Inherited { key: "reply".into() };
+        assert!(!follows_card(&[card(false), reply]));
+        assert!(follows_card(&[card(false)]));
+        assert_eq!((top(false, 16.0), top(true, 16.0), top(true, 12.0)), (16.0, 10.0, 10.0));
+    }
     use dsh_ui_prelude::markdown;
 
     fn shown(source: &str, live: bool) -> Vec<String> {

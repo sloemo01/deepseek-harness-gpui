@@ -208,9 +208,12 @@ pub(super) enum ChatLine {
         all: bool,
         host: super::presented::HostState,
         views: Vec<super::presented::FileView>,
+        /// Stands under another card of the turn.
+        after_card: bool,
     },
     Plans {
         plans: Vec<SubmittedPlan>,
+        after_card: bool,
     },
     /// Consecutive steps under one title ("Ran commands, read files").
     Summary {
@@ -274,6 +277,7 @@ pub(super) enum ChatLine {
     ActionCard {
         key: String,
         card: String,
+        after_card: bool,
     },
     /// The turn's `workspace/changes` card ("Edited math.py +3 -0").
     Changes {
@@ -1325,6 +1329,7 @@ pub(super) fn derive_lines(
                 })
                 .collect();
             lines.push(ChatLine::Presented {
+                after_card: super::action_cards::follows_card(&lines),
                 all: expanded.contains(&key),
                 key,
                 files,
@@ -1336,6 +1341,7 @@ pub(super) fn derive_lines(
             && !activity.settled_plans(turn).is_empty()
         {
             lines.push(ChatLine::Plans {
+                after_card: super::action_cards::follows_card(&lines),
                 plans: activity.settled_plans(turn).to_vec(),
             });
         }
@@ -1363,12 +1369,10 @@ pub(super) fn derive_lines(
                 lines.push(ChatLine::ActionCard {
                     key: format!("{turn_key}:card"),
                     card: card.to_owned(),
+                    after_card: super::action_cards::follows_card(&lines),
                 });
             }
-            let after_card = matches!(
-                lines.last(),
-                Some(ChatLine::Changes { .. } | ChatLine::Presented { .. } | ChatLine::ActionCard { .. })
-            );
+            let after_card = super::action_cards::follows_card(&lines);
             let copy_text = lines[flow_start..].iter().rev().find_map(|line| match line {
                 ChatLine::Assistant { key, text, .. } if key == &closing.key => Some(text.clone()),
                 _ => None,
@@ -2460,8 +2464,8 @@ pub(super) fn render_line(
                 .into_any_element();
             (16.0, body)
         }
-        ChatLine::Plans { plans } => (
-            16.0,
+        ChatLine::Plans { plans, after_card } => (
+            super::action_cards::top(*after_card, 16.0),
             div()
                 .flex()
                 .flex_col()
@@ -2555,6 +2559,7 @@ pub(super) fn render_line(
             all,
             host,
             views,
+            after_card,
         } => {
             const COLLAPSED_COUNT: usize = 4;
             let host_usable = host.usable();
@@ -2855,7 +2860,7 @@ pub(super) fn render_line(
                     )
                 })
                 .into_any_element();
-            (16.0, body)
+            (super::action_cards::top(*after_card, 16.0), body)
         }
         ChatLine::Disclosure { failed: true, .. } => {
             let body = div()
@@ -3205,7 +3210,7 @@ pub(super) fn render_line(
             12.0,
             super::message_images::gallery(key, pictures, session, &hero, cx),
         ),
-        ChatLine::ActionCard { card, .. } => super::action_cards::draw(card, &hero, cx),
+        ChatLine::ActionCard { card, after_card, .. } => super::action_cards::draw(card, *after_card, &hero, cx),
         ChatLine::Changes {
             key,
             files,
