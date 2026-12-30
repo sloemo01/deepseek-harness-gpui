@@ -181,7 +181,7 @@ Closed work rows keep their headers but not their card bodies. Opening a row bui
 
 Large open work groups keep their full scrollbar extent but draw only members around the visible area. A running group follows the newest member until the reader scrolls up. A height change above the viewport keeps the member at the top in place.
 
-Wheeling a nested work group, tool card or menu, or dragging its scrollbar thumb, redraws its scrolling part without rebuilding the stationary transcript and other panes.
+Wheeling the desktop session sidebar or a nested work group, tool card or menu redraws its scrolling part without rebuilding the stationary transcript and other panes. Dragging a scrollbar thumb also keeps the other panes in place.
 
 An edit row lists its paths on one line, with one ellipsis if needed. The size and changed-line counts remain visible beyond it. In a finished row, only the visible names of openable files are underlined and clickable; a comma or an empty part of the row still opens or closes the edit details.
 

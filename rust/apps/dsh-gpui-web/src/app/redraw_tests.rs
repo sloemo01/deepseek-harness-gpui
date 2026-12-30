@@ -77,6 +77,21 @@ impl SessionDecoration for SidebarCounter {
     }
 }
 
+#[derive(Debug)]
+struct SidebarProbe(Rc<Cell<gpui::Point<gpui::Pixels>>>);
+
+impl SessionDecoration for SidebarProbe {
+    fn trailing(&self, _: &App) -> AnyElement {
+        count(|builds| builds.sidebar += 1);
+        let top = self.0.clone();
+        gpui::canvas(|_, _, _| (), move |bounds, (), _, _| top.set(bounds.origin)).into_any_element()
+    }
+
+    fn hover(&self, _: &App) -> AnyElement {
+        div().into_any_element()
+    }
+}
+
 fn log(old_turns: usize, old_tool: bool) -> (Value, Vec<Value>) {
     let mut seq = 0;
     let mut event = |kind, data, append: bool| {
@@ -145,11 +160,21 @@ fn draw(cx: &mut VisualTestContext) {
     cx.update(|window, cx| window.draw(cx).clear());
 }
 
-fn nested_scroll(cx: &mut TestAppContext, large: bool, drag: bool) {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ScrollFixture {
+    GroupWheel,
+    GroupThumb,
+    SidebarWheel,
+}
+
+fn nested_scroll(cx: &mut TestAppContext, large: bool, input: ScrollFixture) {
     use super::{activity::{Step, StepKind}, steps::{self, Member, Seat}};
     use gpui::{Modifiers, MouseButton, ScrollDelta, ScrollWheelEvent, TouchPhase, point};
 
     const KEY: &str = "nested-wheel-fixture";
+    let drag = input == ScrollFixture::GroupThumb;
+    let sidebar = input == ScrollFixture::SidebarWheel;
+    let sessions = if sidebar { 96 } else { 12 };
     let (height, turns, members) = if large { (7600.0, 65, 2_000) } else { (1200.0, 18, 30) };
     cx.update(|cx| dsh_ui_prelude::init(cx, dsh_ui_prelude::Appearance::Dark, dsh_ui_prelude::Locale::En));
     let (view, cx) = cx.add_window_view(|window, cx| {
@@ -163,6 +188,7 @@ fn nested_scroll(cx: &mut TestAppContext, large: bool, drag: bool) {
     SPINNER_ZERO.set(Some(at));
     let mut checkpoints = [0; 3];
     let mut totals = Builds::default();
+    let row_position = Rc::new(Cell::new(point(px(0.0), px(0.0))));
     let usage = measured(|| {
         view.update_in(cx, |hero, window, cx| {
             hero.workspace_baseline_ready = true;
@@ -181,11 +207,15 @@ fn nested_scroll(cx: &mut TestAppContext, large: bool, drag: bool) {
             hero.turn.list.splice(2..2, 1);
             hero.sessions.open = true;
             hero.sessions.list.update(cx, |list, cx| {
-                let rows = (0..12).map(|index| NavigationRow::Session {
+                let rows = (0..sessions).map(|index| NavigationRow::Session {
                     id: format!("sidebar-{index}").into(), title: format!("Sidebar chat {index}").into(), depth: 0,
                     row: SessionRow {
                         activity: if index == 0 { SessionActivity::Running } else { SessionActivity::Idle },
-                        decoration: Some(Rc::new(SidebarCounter)), ..SessionRow::default()
+                        decoration: Some(if sidebar && index == 8 {
+                            Rc::new(SidebarProbe(row_position.clone()))
+                        } else {
+                            Rc::new(SidebarCounter)
+                        }), ..SessionRow::default()
                     },
                 }).collect();
                 list.replace_rows(rows, window, cx);
@@ -197,11 +227,17 @@ fn nested_scroll(cx: &mut TestAppContext, large: bool, drag: bool) {
             cx.notify();
         });
         gpui::at_test_frame(at, || draw(cx));
-        let settled = at + std::time::Duration::from_millis(360);
+    let settled = at + std::time::Duration::from_millis(360);
         gpui::at_test_frame(settled, || draw(cx));
         let handle = steps::fixture_scroll_handle(KEY).expect("the open group is drawn");
         let box_bounds = handle.bounds();
-        let position = if drag {
+        let position = if sidebar {
+            let row = row_position.get();
+            assert!(row.x > px(60.0) && row.y > px(150.0), "the sidebar row painted: {row:?}");
+            // Keep the probe in a different row from the pointer; hover actions
+            // replace that row's trailing decoration while a mouse is on it.
+            point(px(85.0), row.y + px(180.0))
+        } else if drag {
             point(box_bounds.right() - px(dsh_ui_prelude::metrics::scrollbar::WIDTH / 2.0), box_bounds.top() + px(8.0))
         } else { box_bounds.center() };
         assert!(handle.max_offset().height > px(150.0));
@@ -213,6 +249,8 @@ fn nested_scroll(cx: &mut TestAppContext, large: bool, drag: bool) {
         }
         checkpoints[0] = current().retained;
         let before = handle.offset().y;
+        let transcript = view.read_with(cx, |hero, _| hero.turn.list.logical_scroll_top());
+        let sidebar_y = sidebar.then(|| row_position.get().y);
         BUILDS.set(Some(Builds::default()));
         for frame in 0..20 {
             gpui::at_test_frame(settled + std::time::Duration::from_millis(8 * (frame + 1)), || {
@@ -232,7 +270,13 @@ fn nested_scroll(cx: &mut TestAppContext, large: bool, drag: bool) {
         }
         totals = BUILDS.replace(None).unwrap();
         checkpoints[1] = current().retained;
-        if drag {
+        if let Some(y) = sidebar_y {
+            assert_eq!(y - row_position.get().y, px(120.0), "wheel at {position:?}; {totals:?}");
+            assert_eq!(before, handle.offset().y);
+            let after = view.read_with(cx, |hero, _| hero.turn.list.logical_scroll_top());
+            assert_eq!(transcript.item_ix, after.item_ix);
+            assert_eq!(transcript.offset_in_item, after.offset_in_item);
+        } else if drag {
             assert!(before - handle.offset().y > px(20.0), "the held scrollbar moved the inner box");
             cx.simulate_mouse_up(position + point(px(0.0), px(20.0)), MouseButton::Left, Modifiers::default());
         } else {
@@ -242,31 +286,41 @@ fn nested_scroll(cx: &mut TestAppContext, large: bool, drag: bool) {
         gpui::at_test_frame(settled + std::time::Duration::from_millis(480), || draw(cx));
         checkpoints[2] = current().retained;
     });
-    let input = if drag { "drag" } else { "wheel" };
-    eprintln!("nested {input} ({turns} turns, {members} members): {totals:?}, retained={checkpoints:?}, peak={}", usage.peak);
-    assert!(totals.groups >= 20);
-    assert!(totals.finished <= 2 && totals.sidebar <= 2 && totals.dock <= 2,
-        "the nested {input} rebuilt unrelated surfaces: {totals:?}");
+    eprintln!("{input:?} ({turns} turns, {members} members): {totals:?}, retained={checkpoints:?}, peak={}", usage.peak);
+    if sidebar {
+        assert!(totals.sidebar >= 20, "redraw the moved sidebar");
+        assert!(totals.finished <= 2 && totals.groups <= 2 && totals.dock <= 2,
+            "the sidebar wheel rebuilt unrelated surfaces: {totals:?}");
+    } else {
+        assert!(totals.groups >= 20);
+        assert!(totals.finished <= 2 && totals.sidebar <= 2 && totals.dock <= 2,
+            "the nested {input:?} rebuilt unrelated surfaces: {totals:?}");
+    }
 }
 
 #[gpui::test]
 fn wheel_inside_a_short_work_group_does_not_rebuild_the_shell(cx: &mut TestAppContext) {
-    nested_scroll(cx, false, false);
+    nested_scroll(cx, false, ScrollFixture::GroupWheel);
 }
 
 #[gpui::test]
 fn wheel_inside_a_long_work_group_does_not_rebuild_the_shell(cx: &mut TestAppContext) {
-    nested_scroll(cx, true, false);
+    nested_scroll(cx, true, ScrollFixture::GroupWheel);
 }
 
 #[gpui::test]
 fn dragging_a_short_work_group_scrollbar_reuses_unmoved_panes(cx: &mut TestAppContext) {
-    nested_scroll(cx, false, true);
+    nested_scroll(cx, false, ScrollFixture::GroupThumb);
 }
 
 #[gpui::test]
 fn dragging_a_long_work_group_scrollbar_reuses_unmoved_panes(cx: &mut TestAppContext) {
-    nested_scroll(cx, true, true);
+    nested_scroll(cx, true, ScrollFixture::GroupThumb);
+}
+
+#[gpui::test]
+fn wheel_in_the_sidebar_leaves_the_chat_and_dock_still(cx: &mut TestAppContext) {
+    nested_scroll(cx, false, ScrollFixture::SidebarWheel);
 }
 
 fn rolling_scroll(

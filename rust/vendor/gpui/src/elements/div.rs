@@ -1121,6 +1121,16 @@ pub trait StatefulInteractiveElement: InteractiveElement {
         self
     }
 
+    /// Track this scroller and invalidate its own kept part when built-in
+    /// wheel handling changes the offset. Use when nothing outside that part
+    /// observes the scrolled contents or position.
+    fn track_local_scroll(mut self, scroll_handle: &ScrollHandle) -> Self {
+        let state = self.interactivity();
+        state.tracked_scroll_handle = Some(scroll_handle.clone());
+        state.local_scroll = true;
+        self
+    }
+
     /// Track the scroll state of this element with the given handle.
     fn anchor_scroll(mut self, scroll_anchor: Option<ScrollAnchor>) -> Self {
         self.interactivity().scroll_anchor = scroll_anchor;
@@ -1577,6 +1587,7 @@ pub struct Interactivity {
     pub(crate) focusable: bool,
     pub(crate) tracked_focus_handle: Option<FocusHandle>,
     pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
+    pub(crate) local_scroll: bool,
     pub(crate) scroll_anchor: Option<ScrollAnchor>,
     /// Scroll bounds measured by the last prepaint; the wheel listener clamps against them.
     pub(crate) scroll_max: std::cell::Cell<Size<Pixels>>,
@@ -2570,8 +2581,7 @@ impl Interactivity {
             let scroll_max = self.scroll_max.get();
             let line_height = window.line_height();
             let hitbox = hitbox.clone();
-            let current_view = window.current_view();
-            window.on_mouse_event(move |event: &ScrollWheelEvent, phase, window, cx| {
+            let scroll = move |event: &ScrollWheelEvent, phase, window: &mut Window| {
                 if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {
                     let scroller = Rc::as_ptr(&scroll_offset) as usize;
                     let mut scroll_offset = scroll_offset.borrow_mut();
@@ -2617,11 +2627,25 @@ impl Interactivity {
                     if !own_x || window.takes_wheel(Axis::Horizontal, scroller, x != scroll_offset.x, place) {
                         scroll_offset.x = x;
                     }
-                    if *scroll_offset != old_scroll_offset {
-                        cx.notify(current_view);
-                    }
+                    return *scroll_offset != old_scroll_offset;
                 }
-            });
+                false
+            };
+            if self.local_scroll {
+                let scope = window.motion_scope();
+                window.on_mouse_event(move |event, phase, window, _| {
+                    if scroll(event, phase, window) {
+                        scope.invalidate(window);
+                    }
+                });
+            } else {
+                let view = window.current_view();
+                window.on_mouse_event(move |event, phase, window, cx| {
+                    if scroll(event, phase, window) {
+                        cx.notify(view);
+                    }
+                });
+            }
         }
     }
 

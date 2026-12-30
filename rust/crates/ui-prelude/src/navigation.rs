@@ -712,7 +712,9 @@ impl Render for NavigationList {
             .when(self.mode == NavigationMode::Tree, |list| {
                 list.pb(px(16.0)).px(px(sidebar::PAINT_INSET))
             })
-            .on_scroll_wheel(|_, window, _| window.refresh())
+            .when(finger || self.mode == NavigationMode::WorkspacePicker, |list| {
+                list.on_scroll_wheel(|_, window, _| window.refresh())
+            })
             .children(rows);
         let card_overlay = self.card_shown.as_ref().and_then(|shown| {
             if self.plain_rows || self.reorder.is_some() {
@@ -761,12 +763,14 @@ impl Render for NavigationList {
                     .flex()
                     .flex_col()
                     .map(|list| {
-                        let scroller = scroller.flex().flex_col().track_scroll(&self.scroll);
+                        let scroller = scroller.flex().flex_col();
                         // Under a finger the whole sidebar scrolls.
                         if crate::touch::is() {
-                            return list.flex_none().child(scroller);
+                            return list.flex_none().child(scroller.track_scroll(&self.scroll));
                         }
-                        list.flex_1().min_h_0().child(scroller.size_full().overflow_y_scroll())
+                        list.flex_1().min_h_0().child(
+                            scroller.size_full().overflow_y_scroll().track_local_scroll(&self.scroll),
+                        )
                     })
                     .children(exiting)
                     .child(bar)
