@@ -1212,7 +1212,7 @@ impl Hero {
                 let key = job.id.clone();
                 let expanded = self.activity.expanded.contains(&key);
                 let body = self.job_card(&job, expanded, copy, cx);
-                div()
+                let row = div()
                     .id(SharedString::from(format!("activity-card-{key}")))
                     .flex()
                     .flex_col()
@@ -1223,7 +1223,10 @@ impl Hero {
                         }
                     }))
                     .child(body)
-                    .into_any_element()
+                    .into_any_element();
+                #[cfg(all(test, not(target_arch = "wasm32")))]
+                let row = list_baseline::probe_row(row, &job.id);
+                row
             }))
             .into_any_element()
     }
@@ -1832,10 +1835,16 @@ impl Hero {
             row.child(self.output_body(job, copy, cx))
         } else {
             row
-        };
-        row.into_any_element()
+        }
+        .into_any_element();
+        #[cfg(all(test, not(target_arch = "wasm32")))]
+        let row = list_baseline::probe_row(row, &job.id);
+        row
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod list_baseline;
 
 #[cfg(test)]
 mod tests {

@@ -222,6 +222,43 @@ impl Hero {
     pub(super) fn jobs_section(&self) -> Option<Entity<JobsSectionView>> {
         self.jobs.as_ref().map(|jobs| jobs.view.clone())
     }
+
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    pub(super) fn publish_jobs_fixture(
+        &mut self,
+        session: &str,
+        rows: Vec<JobView>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.jobs.is_none() {
+            let locale = cx.global::<Catalog>().locale();
+            let view = cx.new(|cx| {
+                let mut view = JobsSectionView::new(
+                    session,
+                    JobsCopy::new(locale),
+                    JobsSectionActions { may_kill: true, ..Default::default() },
+                    cx,
+                );
+                view.set_reduced_motion(super::motion::reduced);
+                view
+            });
+            self.jobs = Some(Jobs {
+                session: session.to_owned(),
+                snapshot: Rc::default(),
+                may_kill: true,
+                _frames: cx.observe(&view, |_, _, cx| cx.notify()),
+                view,
+            });
+        }
+        let jobs = self.jobs.as_ref().unwrap();
+        assert_eq!(jobs.session, session);
+        jobs.snapshot
+            .borrow_mut()
+            .rows
+            .insert(session.to_owned(), rows);
+        jobs.view
+            .update(cx, |view, cx| view.update(&jobs.snapshot.borrow(), cx));
+    }
 }
 
 impl Jobs {
