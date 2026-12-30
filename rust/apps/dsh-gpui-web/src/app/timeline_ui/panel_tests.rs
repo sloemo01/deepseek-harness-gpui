@@ -10,6 +10,8 @@ use gpui::{
 };
 use serde_json::{Value, json};
 
+mod heavy;
+
 const NOTE: &str = "Picked the branches the Changes tab compares, then checked the list \
                     with a long name, a missing base and a repository without any remote";
 

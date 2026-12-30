@@ -8,6 +8,8 @@
 pub mod actions;
 pub mod annotations;
 pub mod interfaces;
+#[cfg(feature = "test-support")]
+pub mod measurement;
 pub mod panel;
 pub mod progress;
 pub mod store;

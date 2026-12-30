@@ -638,6 +638,8 @@ fn task_row(
         }));
     let hover = p.alias_bg_layer_1;
     let selector = format!("timeline-row-{}", row.task_id);
+    #[cfg(feature = "test-support")]
+    super::measurement::count(|counts| counts.tasks_built += 1);
     div()
         .flex()
         .map(|line| {
@@ -694,6 +696,13 @@ fn task_row(
                     format_progress(shown_progress(fill, row.progress), decimals)
                 )),
         )
+        .map(|row| {
+            #[cfg(feature = "test-support")]
+            if super::measurement::active() {
+                return row.relative().child(super::measurement::paint_probe(false));
+            }
+            row
+        })
         .into_any_element()
 }
 
@@ -1554,6 +1563,8 @@ impl Render for TaskTreeView {
         let Some(tree) = selected_tree(&view, &self.state) else {
             return root.child(self.empty(derived.missing, cx));
         };
+        #[cfg(feature = "test-support")]
+        super::measurement::count(|counts| counts.task_inputs += tree.tasks.len());
         let rows = Rc::new(self.rows());
         let measures = measure_all(&tree.tasks, self.segmented);
         let whole = measures.get(&None).map_or(Fill::default(), |measure| {

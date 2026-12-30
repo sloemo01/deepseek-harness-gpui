@@ -450,6 +450,8 @@ impl TimelinePanelView {
     ) -> AnyElement {
         let surface = self.surface(cx);
         let viewport = schedule_viewport(window);
+        #[cfg(feature = "test-support")]
+        super::super::measurement::count(|counts| counts.report_inputs += view.reports.len());
         let mut frame = Frame::new(self, view, viewport);
         // A scroll the user made since the last frame becomes the oracle `onScroll` update.
         let scroll_top = -f64::from(self.schedule.scroll.offset().y);
@@ -616,7 +618,7 @@ impl TimelinePanelView {
                     let border: Hsla = p.alias_border_l1.into();
                     border.opacity(0.55)
                 })
-                .child(
+                    .child(
                     div()
                         .absolute()
                         .left(px(3.0))
@@ -779,6 +781,7 @@ impl TimelinePanelView {
                                 div().min_w(px(min_width)).child(headers).child(
                                     div()
                                         .id("timeline-scroll")
+                                        .debug_selector(|| "timeline-report-scroll".into())
                                         .h(px(viewport as f32))
                                         .overflow_y_scroll()
                                         .track_scroll(&self.schedule.scroll)
@@ -891,6 +894,8 @@ impl TimelinePanelView {
         theme: &Theme,
         cx: &mut gpui::Context<Self>,
     ) -> AnyElement {
+        #[cfg(feature = "test-support")]
+        super::super::measurement::count(|counts| counts.reports_built += 1);
         let surface = self.surface(cx);
         let p = theme.palette;
         let (start, end) = (report.start, report.end);
@@ -1076,6 +1081,13 @@ impl TimelinePanelView {
                 }
                 cx.notify();
             }))
+            .map(|row| {
+                #[cfg(feature = "test-support")]
+                if super::super::measurement::active() {
+                    return row.child(super::super::measurement::paint_probe(true));
+                }
+                row
+            })
             .into_any_element()
     }
 }
