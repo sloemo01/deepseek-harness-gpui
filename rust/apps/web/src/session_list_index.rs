@@ -248,6 +248,13 @@ pub(crate) fn directory_identity(dir: &Path) -> Value {
     json!([dir.to_string_lossy(), entries])
 }
 
+/// [`directory_identity`] as one short text, for holding one per Session, and
+/// `None` where that is `null`. Parsed, the same takes several times the memory.
+pub(crate) fn directory_stamp(dir: &Path) -> Option<Box<str>> {
+    let identity = directory_identity(dir);
+    (!identity.is_null()).then(|| identity.to_string().into_boxed_str())
+}
+
 /// A SHA-256 over the running executable's identity and `inputs`, the
 /// values a profile's composition is computed from; `None` when the
 /// executable's identity is unknown. Only the digest is ever stored, so
@@ -360,6 +367,18 @@ fn build_identity() -> &'static Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_stamp_is_short_and_changes_with_the_files() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("session.jsonl"), "one").unwrap();
+        let first = directory_stamp(dir.path()).unwrap();
+        assert_eq!(directory_stamp(dir.path()).unwrap(), first);
+        assert!(first.len() < dir.path().to_string_lossy().len() + 120);
+        std::fs::write(dir.path().join("session.jsonl"), "one two").unwrap();
+        assert_ne!(directory_stamp(dir.path()).unwrap(), first);
+        assert_eq!(directory_stamp(&dir.path().join("missing")), None);
+    }
 
     #[test]
     fn a_composition_record_is_served_only_for_its_fingerprint_and_reports_contradictions() {

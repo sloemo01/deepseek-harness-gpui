@@ -3281,7 +3281,7 @@ struct BackendProjectionSession {
 /// the identity of the files in it, and the number of events they held.
 struct FoldedLog {
     dir: PathBuf,
-    identity: Value,
+    identity: Box<str>,
     event_count: u64,
 }
 
@@ -6985,7 +6985,7 @@ impl BrowserBackend {
         }
         let logs = self.folded_logs.lock().expect("folded logs poisoned");
         let log = logs.get(session_id)?;
-        if crate::session_list_index::directory_identity(&log.dir) != log.identity {
+        if crate::session_list_index::directory_stamp(&log.dir).as_ref() != Some(&log.identity) {
             return None;
         }
         let session = FoldedSession {
@@ -7005,7 +7005,7 @@ impl BrowserBackend {
         &self,
         session_id: &str,
     ) -> Result<SessionProjectionBaseline, RemoteFailure> {
-        use crate::session_list_index::directory_identity;
+        use crate::session_list_index::directory_stamp;
         let id = CoreSessionId::from(session_id);
         let dir = if self.attached(&id) {
             None
@@ -7013,16 +7013,15 @@ impl BrowserBackend {
             let log = self.persistence.resolve_current_log(&id).await.ok().flatten();
             log.and_then(|path| path.parent().map(Path::to_path_buf))
         };
-        let before = dir.as_deref().map(directory_identity);
+        let before = dir.as_deref().and_then(directory_stamp);
         let (header, events) = self.read_session(session_id).await?;
         let event_count = events.len() as u64;
         let baseline = self.projection_baseline_for_session(session_id, &header, Arc::new(events));
         let mut logs = self.folded_logs.lock().expect("folded logs poisoned");
         logs.remove(session_id);
         if let Some((dir, identity)) = dir.zip(before)
-            && !identity.is_null()
             && !self.attached(&id)
-            && directory_identity(&dir) == identity
+            && directory_stamp(&dir).as_ref() == Some(&identity)
         {
             logs.insert(session_id.to_owned(), FoldedLog { dir, identity, event_count });
         }
