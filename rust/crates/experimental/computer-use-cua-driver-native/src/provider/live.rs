@@ -470,18 +470,6 @@ impl Call {
         full_control(&self.session)
     }
 
-    /// Whether a viewer shows this chat's window, so the helper should report
-    /// where the agent aims.
-    pub(super) fn watched(&self) -> bool {
-        CHATS
-            .lock()
-            .unwrap()
-            .get(&self.session)
-            .filter(|c| c.id == self.chat && !c.stopped)
-            .and_then(|c| c.view.as_ref())
-            .is_some_and(|view| view.frame.is_some())
-    }
-
     /// A line for the agent when the person started or stopped watching this
     /// chat's window since the agent was last told.
     pub(super) fn watch_note(&self) -> Option<&'static str> {

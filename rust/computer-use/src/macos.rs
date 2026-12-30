@@ -437,10 +437,12 @@ async fn handle(driver: &Arc<CuaDriver>, request: Value) -> Result<Value, String
             }
             let key = args["session"].as_str().unwrap_or_default().to_owned();
             let mut aimed = platform_macos::cursor::overlay::last_target(&key).map(|(seq, ..)| seq);
-            let viewed = args["window_id"]
+            // The window to report aims in. The arguments of a call that names
+            // an element can leave it out.
+            let viewed = request["pointer"]
                 .as_u64()
                 .and_then(|id| u32::try_from(id).ok())
-                .filter(|_| method == "call" && request["pointer"] == true);
+                .filter(|_| method == "call");
             // The user's app is watched across the whole batch, not step by step.
             let _front = match batch_target(tool, args).filter(|_| method == "call") {
                 Some(pid) => tokio::task::spawn_blocking(move || platform_macos::key_focus_guard::hold(pid))

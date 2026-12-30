@@ -78,7 +78,7 @@ impl Glide {
 /// The size of the pointer on a picture shown this wide, so that it grows and
 /// shrinks with the picture and stays readable.
 pub(super) fn scale(shown_width: f32) -> f32 {
-    (shown_width / 720.0).clamp(0.6, 2.0)
+    (shown_width / 576.0).clamp(0.75, 2.5)
 }
 
 fn word(act: Act, locale: Locale) -> &'static str {
@@ -203,8 +203,8 @@ mod tests {
 
     #[test]
     fn the_pointer_follows_the_size_of_the_picture_within_limits() {
-        assert_eq!(scale(720.0), 1.0);
-        assert_eq!(scale(100.0), 0.6);
-        assert_eq!(scale(4000.0), 2.0);
+        assert_eq!(scale(720.0), 1.25);
+        assert_eq!(scale(100.0), 0.75);
+        assert_eq!(scale(4000.0), 2.5);
     }
 }

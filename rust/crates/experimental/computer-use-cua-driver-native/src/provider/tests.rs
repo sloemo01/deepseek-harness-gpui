@@ -865,9 +865,7 @@ async fn the_agent_pointer_reaches_only_the_viewed_window() {
     let _signal = agent.begin_driver_turn(1).unwrap();
     let call = live::Call::enter(&provider, &agent, "click").await.unwrap();
     call.show(&app, 7, 70, true);
-    assert!(!call.watched());
     live::frame(session, &live::target(session).unwrap(), 960, 540);
-    assert!(call.watched());
     call.point(&json!({"window_id": 71, "x": 0.5, "y": 0.5}));
     assert_eq!(live::target(session).unwrap().pointer, None);
     call.point(&json!({"window_id": 70, "x": 1.5, "y": 0.5}));
@@ -887,6 +885,35 @@ async fn the_agent_pointer_reaches_only_the_viewed_window() {
     // A new window starts without an aim.
     call.show(&app, 7, 80, true);
     assert_eq!(live::target(session).unwrap().pointer, None);
+    drop(call);
+    agent.end_driver_turn(1);
+}
+
+#[tokio::test]
+async fn a_live_view_that_opens_later_starts_with_the_last_aim() {
+    let _live = LIVE.lock().await;
+    let session = "test-live-aim";
+    let app = Application::from_helper(&json!({"name":"Test","pid":7}));
+    let Replay { provider, calls } = Replay::new(|tool, _| match tool {
+        "click" => json!({ "dsh_pointer": { "window_id": 70, "x": 0.25, "y": 0.75, "action": "click" } }),
+        _ => Value::Null,
+    });
+    let provider = Arc::new(provider);
+    let agent = live_session(session);
+    let _signal = agent.begin_driver_turn(1).unwrap();
+    let call = live::Call::enter(&provider, &agent, "click").await.unwrap();
+    // The click names a control and no window, and nobody watches yet.
+    let click = json!({ "session": session, "element_token": "s1:1" });
+    provider.reach(catalog::tool("click").unwrap(), &app, click, Some(&call), None).await.unwrap();
+    let asked = |tool: &str| {
+        let calls = calls.lock().unwrap();
+        calls.iter().find(|call| call["tool"] == tool).map(|call| call["pointer"].clone())
+    };
+    assert_eq!(asked("click"), Some(json!(70)));
+    assert_eq!(asked("list_windows"), Some(Value::Null));
+    let view = live::target(session).unwrap();
+    let aim = view.pointer.unwrap();
+    assert_eq!((aim.x, aim.y, aim.act), (0.25, 0.75, Some(live::Act::Click)));
     drop(call);
     agent.end_driver_turn(1);
 }

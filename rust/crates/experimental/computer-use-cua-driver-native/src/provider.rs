@@ -823,7 +823,7 @@ impl ComputerUse {
             // returns one unless the model wants none.
             let every = self.pictures.load(Ordering::Relaxed) || pictured(application, call);
             let picture = take_picture(&mut arguments).or(every.then_some(true));
-            return self.act(tool, pid, before, &arguments, picture, call.map(|c| (c, application)), check).await;
+            return self.act(tool, pid, before, &arguments, window, picture, call.map(|c| (c, application)), check).await;
         }
         let mut content = Vec::new();
         if tool.name == "get_window_state"
@@ -929,20 +929,24 @@ impl ComputerUse {
 
     /// Run one or more actions, then read what they changed, also when one of
     /// them failed. `picture` says whether that read has a picture; `None`
-    /// leaves it to the action: one that was aimed by position has.
+    /// leaves it to the action: one that was aimed by position has. `window` is
+    /// the one it acts in, also when the call names only an element.
     async fn act(
         &self,
         tool: &Tool,
         pid: i64,
         before: Vec<Window>,
         arguments: &Value,
+        window: Option<i64>,
         picture: Option<bool>,
         live: Option<(&live::Call, &Application)>,
         check: Option<&InputCheck<'_>>,
     ) -> Result<Vec<Value>, HarnessError> {
         let session = arguments["session"].as_str().expect("session set by call");
         let named = arguments["window_id"].as_i64();
-        let watched = live.is_some_and(|(call, _)| call.watched());
+        // Asked for without a viewer too: a Live View that opens later starts
+        // with the last aim.
+        let aims = window.filter(|_| live.is_some());
         if let Some(window) = named.or(before.first().map(|window| window.id)) {
             self.off_the_edge(tool.name, arguments, window)?;
         }
@@ -954,7 +958,7 @@ impl ComputerUse {
             && let Some((steps, looks)) = looked(&arguments["steps"])?
         {
             return self
-                .checked_steps(pid, &before, arguments, steps, looks, watched, picture != Some(false), check)
+                .checked_steps(pid, &before, arguments, steps, looks, aims, picture != Some(false), check)
                 .await;
         }
         if tool.name == STEPS && interrupt::asked() {
@@ -972,9 +976,9 @@ impl ComputerUse {
             if let Some(window) = named.or(before.first().map(|window| window.id)) {
                 batch["window_id"] = json!(window);
             }
-            (self.answer_watched(STEPS, &batch, watched, check).await?, by_pixel)
+            (self.answer_aimed(STEPS, &batch, aims, check).await?, by_pixel)
         } else {
-            (self.answer_watched(tool.name, arguments, watched, check).await?, steps::by_pixel(arguments))
+            (self.answer_aimed(tool.name, arguments, aims, check).await?, steps::by_pixel(arguments))
         };
         if let Some((call, _)) = live {
             call.point(&answer["dsh_pointer"]);
@@ -1397,7 +1401,7 @@ impl ComputerUse {
         arguments: &Value,
         steps: Value,
         looks: Vec<Option<looks::Look>>,
-        watched: bool,
+        aims: Option<i64>,
         shows: bool,
         check: Option<&InputCheck<'_>>,
     ) -> Result<Vec<Value>, HarnessError> {
@@ -1446,7 +1450,7 @@ impl ComputerUse {
                 let before = &step["wait_for"];
                 if !before.is_null() {
                     let waits = batch(json!({ "wait_for": before }));
-                    let answer = self.answer_watched(STEPS, &waits, watched, check).await?;
+                    let answer = self.answer_aimed(STEPS, &waits, aims, check).await?;
                     if answer["isError"] == true {
                         let said = joined(answer["content"].as_array().map_or(&[], Vec::as_slice));
                         failure = Some(format!("Step {number} failed: {said}"));
@@ -1462,11 +1466,11 @@ impl ComputerUse {
                     Value::Null => Value::Null,
                     after => {
                         let checks = batch(json!({ "expect": after }));
-                        self.answer_watched(STEPS, &checks, watched, check).await?
+                        self.answer_aimed(STEPS, &checks, aims, check).await?
                     }
                 }
             } else {
-                self.answer_watched(STEPS, &batch(step), watched, check).await?
+                self.answer_aimed(STEPS, &batch(step), aims, check).await?
             };
             if answer["isError"] == true {
                 let mut said = joined(answer["content"].as_array().map_or(&[], Vec::as_slice));
@@ -2033,16 +2037,16 @@ impl ComputerUse {
         Ok(json!({ "type": "image", "attachment": saved }))
     }
 
-    async fn answer_watched(
+    async fn answer_aimed(
         &self,
         tool: &str,
         arguments: &Value,
-        pointer: bool,
+        aims: Option<i64>,
         check: Option<&InputCheck<'_>>,
     ) -> Result<Value, HarnessError> {
         let mut request = json!({ "method": "call", "tool": tool, "arguments": arguments });
-        if pointer {
-            request["pointer"] = json!(true);
+        if let Some(window) = aims {
+            request["pointer"] = json!(window);
         }
         let sent = self.helper.request_checked(request, || {
             check.map_or(Ok(()), |guard| guard.validate(&self.access, Instant::now()))
@@ -2069,7 +2073,7 @@ impl ComputerUse {
     async fn driver_checked(
         &self, tool: &str, arguments: &Value, check: Option<&InputCheck<'_>>,
     ) -> Result<Value, HarnessError> {
-        let answer = self.answer_watched(tool, arguments, false, check).await?;
+        let answer = self.answer_aimed(tool, arguments, None, check).await?;
         if answer["isError"] == true {
             return Err(failed(joined(answer["content"].as_array().map_or(&[], Vec::as_slice))));
         }
