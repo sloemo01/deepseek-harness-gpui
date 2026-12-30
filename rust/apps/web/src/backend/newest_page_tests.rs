@@ -136,6 +136,64 @@ async fn a_page_cut_inside_one_long_turn_carries_its_real_start_and_accounting_p
     assert!(full.get("openingTurn").is_none(), "old readers get the original fields at a turn boundary");
 }
 
+#[tokio::test]
+async fn a_turn_aligned_page_reads_its_claimed_message_from_an_older_frame() {
+    let root = tempfile::tempdir().unwrap();
+    let store = JsonlSessionPersistence::open_root(root.path(), JsonlCompression::Zstd).unwrap();
+    let mut header = CoreSessionHeader::new(CoreSessionId::from("chat"), 1);
+    header.cwd = Some(root.path().display().to_string());
+    let handle = store.create(header, Default::default()).await.unwrap();
+    let mut events = vec![event(0, "turn/start", false, None)];
+    let mut add = |kind: &str, data: Value| {
+        let mut row = event(events.len(), kind, kind == "user/message", None);
+        row.data = data.into();
+        events.push(row);
+    };
+    add("agent/inbox/spliced", json!({
+        "target": "next-turn", "start": 0, "removedCount": 0,
+        "inserted": [{"id": "waiting", "source": {"kind": "user", "rpcId": "send"},
+            "content": [{"type": "text", "text": "queued before the cut"}]}],
+    }));
+    for step in 1..=44 {
+        add("step/start", json!({"turn": 1, "step": step}));
+        add("step/end", json!({"turn": 1, "step": step}));
+    }
+    add("turn/end", json!({"turn": 1, "reason": {"kind": "completed"}}));
+    add("turn/start", json!({"turn": 2}));
+    add("agent/inbox/spliced", json!({"target": "next-turn", "start": 0, "removedCount": 1, "inserted": []}));
+    add("turn/end", json!({"turn": 2, "reason": {"kind": "aborted"}}));
+    add("turn/start", json!({"turn": 3}));
+    add("user/message", json!({"id": "new", "role": "user", "source": {"kind": "user"},
+        "content": [{"type": "text", "text": "a later prompt"}]}));
+    add("turn/end", json!({"turn": 3, "reason": {"kind": "completed"}}));
+    let start_seq = events.len() - 6;
+    // Each append is one frame; the insertion is before the newest 64 frames.
+    for event in &events {
+        handle.append(std::slice::from_ref(event)).await.unwrap();
+    }
+    handle.close().await.unwrap();
+
+    let mut options = json!({"maxMessages": 10, "turnWindow": {"minMessages": 1, "minTurns": 2}});
+    let newest_request = request(options.clone());
+    validate_history_page_request(&newest_request).unwrap();
+    let newest = encode(newest_stored_page(&store, &newest_request).expect("a cold newest page")).unwrap();
+    let warm = encode(history_page(&newest_request, &events).unwrap()).unwrap();
+    assert_eq!(newest, warm);
+    assert_eq!(newest["records"][0]["event"]["seq"], start_seq);
+    let opening = &newest["openingTurn"];
+    assert_eq!(opening["inboxOnly"], true);
+    assert_eq!(opening["startSeq"], start_seq);
+    let queued = opening["inboxPrefix"].as_array().unwrap().iter()
+        .find(|event| event["seq"] == 1).expect("the earlier insertion");
+    assert_eq!(queued["data"]["inserted"][0]["content"][0]["text"], "queued before the cut");
+
+    options["throughSeq"] = (events.len() - 1).into();
+    let older_request = request(options);
+    validate_history_page_request(&older_request).unwrap();
+    let older = encode(stored_history_window(&store, &older_request).expect("a cold older page")).unwrap();
+    assert_eq!(older, newest);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn only_the_newest_page_of_a_top_level_chat_comes_from_the_end() {
     let events = chat(20, 0);
