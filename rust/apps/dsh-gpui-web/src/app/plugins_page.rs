@@ -3199,10 +3199,14 @@ impl PluginManagerSurface {
                 });
             }
             Effect::WaitForInstall(request) => {
-                let call = rpc(
-                    "pluginManager/waitForInstall",
-                    json!({ "requestId": request.0.clone() }),
-                );
+                let args = json!({ "requestId": request.0.clone() });
+                let call: Call = Box::pin(async move {
+                    // No active result is a valid reply after reconnecting.
+                    transport::unary_optional::<Value>("pluginManager/waitForInstall", args)
+                        .await
+                        .map(|reply| reply.unwrap_or(Value::Null))
+                        .map_err(|message| HostRpcError { code: "transport".into(), message })
+                });
                 Self::settle(cx, call, wire::optional_change, move |answer| {
                     Event::Reconciled(request, answer)
                 });
