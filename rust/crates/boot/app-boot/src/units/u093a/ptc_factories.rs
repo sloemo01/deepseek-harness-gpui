@@ -155,6 +155,21 @@ impl PtcHost for ComposedPtcHost {
         self.images.readable_path(reference)
     }
 
+    fn lend_execution_mode(&self, exec: &ToolRunContext, mode: ptc::SandboxMode) -> Box<dyn Send> {
+        // What a plugin allowed covers the program itself, never the calls it makes.
+        if exec.agent.as_ref().is_some_and(|agent| plugin_allowed(agent, &exec.call_id)) {
+            return Box::new(());
+        }
+        match (self.services.get::<SandboxPolicyService>("sandboxPolicy"), &exec.agent) {
+            (Some(service), Some(agent)) => Box::new(service.register_execution_mode(
+                &agent.session(),
+                exec.token,
+                sandbox_mode(mode),
+            )),
+            _ => Box::new(()),
+        }
+    }
+
     async fn approve_escalation(
         &self,
         exec: &ToolRunContext,
@@ -201,6 +216,20 @@ impl PtcHost for ComposedPtcHost {
         let approved = approved.map_err(escalation_failure_to_harness)?;
         Ok(ptc_mode(approved))
     }
+}
+
+/// Whether a plugin, not the person, answered the last approval asked for `call_id`.
+fn plugin_allowed(agent: &Arc<Agent>, call_id: &str) -> bool {
+    let events = agent.session().events();
+    let Some(asked) = events.iter().rev().find(|event| event.kind == "approval/asked" && event.data["callId"] == call_id)
+    else {
+        return false;
+    };
+    events.iter().rev().any(|event| {
+        event.kind == "approval/decided"
+            && event.data["id"] == asked.data["id"]
+            && event.data.get("answeredBy").is_some()
+    })
 }
 
 /// Whether native `run_code` keeps program memory for an Agent across calls.
@@ -474,6 +503,27 @@ mod tests {
             Arc::new(LocalSandboxProvider::for_host(None)),
         );
         assert_eq!(ptc::PtcRuntime::retains_state(&runtime), NATIVE_RUN_CODE_RETAINS_STATE);
+    }
+
+    #[test]
+    fn what_a_plugin_allowed_is_told_apart_from_what_the_person_allowed() {
+        use dsh_core_agent::units::u031b::AgentOptions;
+        use dsh_core_session::units::u023a::LiveSession;
+        let session = LiveSession::new(
+            dsh_core::session_header::SessionHeader::new(dsh_core::ids::SessionId::from("asking"), 0),
+            Vec::new(),
+        )
+        .expect("live session");
+        let agent = Agent::compose(session, AgentOptions::default()).expect("live agent");
+        let answer = |id: &str, decided: Value| {
+            agent.append_event("approval/asked", json!({ "id": id, "toolName": "run_code", "callId": "call-1" })).unwrap();
+            agent.append_event("approval/decided", decided).unwrap();
+        };
+        answer("first", json!({ "id": "first", "outcome": "allowed-once", "answeredBy": "a-plugin" }));
+        assert!(plugin_allowed(&agent, "call-1"));
+        // The same call id in a later turn, answered by the person.
+        answer("second", json!({ "id": "second", "outcome": "allowed-once" }));
+        assert!(!plugin_allowed(&agent, "call-1"));
     }
 
     #[test]

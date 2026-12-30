@@ -5,7 +5,8 @@
 //! Schema subset.
 
 use dsh_core_tools::units::u022a::assert_supported_json_schema;
-use dsh_prelude::serde_json::Value;
+use dsh_prelude::serde_json::{Map, Value, json};
+use dsh_sandbox_sandbox::units::u110b::{ESCALATION_TARGETS, sandbox_permissions_description};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToolSdkSchema {
@@ -236,6 +237,63 @@ fn render_bash_example(schemas: &[ToolSdkSchema]) -> String {
     )
 }
 
+/// The `sandbox_permissions` and `justification` parameters each tool family declares.
+fn escalation_fields() -> [(Value, Value); 3] {
+    let targets: Vec<&str> = ESCALATION_TARGETS.iter().map(|mode| mode.as_str()).collect();
+    let pair = |permissions: String, justification: String| {
+        (
+            json!({ "type": "string", "enum": targets, "description": permissions }),
+            json!({ "type": "string", "description": justification }),
+        )
+    };
+    let retry = |subject: &str| {
+        format!(
+            "Required with sandbox_permissions: one sentence for the user explaining why this exact {subject} needs the wider access. Use the language of the user’s current request."
+        )
+    };
+    [
+        pair(sandbox_permissions_description("command"), retry("command")),
+        pair(sandbox_permissions_description("operation"), retry("file operation")),
+        pair(
+            "Wider sandbox mode for this complete program execution; requires justification and approval.".into(),
+            "Reason this complete program needs wider access, shown to the user for approval. Use the language of the user’s current request.".into(),
+        ),
+    ]
+}
+
+/// Take the standard escalation parameters out of a tool's parameters and say
+/// whether it had them. Parameters of the same name that mean something else stay.
+pub fn omit_sandbox_parameters(parameters: &mut Map<String, Value>) -> bool {
+    let is_object = parameters.get("type").and_then(Value::as_str) == Some("object");
+    let Some(properties) = parameters.get("properties").and_then(Value::as_object).filter(|_| is_object) else {
+        return false;
+    };
+    let standard = escalation_fields().iter().any(|(permissions, justification)| {
+        properties.get("sandbox_permissions") == Some(permissions)
+            && properties.get("justification") == Some(justification)
+    });
+    if !standard {
+        return false;
+    }
+    let escalation = |name: &str| name == "sandbox_permissions" || name == "justification";
+    // Built anew, because removing from a map moves its last key forward.
+    let kept: Map<String, Value> = properties
+        .iter()
+        .filter(|(name, _)| !escalation(name))
+        .map(|(name, property)| (name.clone(), property.clone()))
+        .collect();
+    parameters.insert("properties".into(), Value::Object(kept));
+    if let Some(mut required) = parameters.get("required").and_then(Value::as_array).cloned() {
+        required.retain(|name| !name.as_str().is_some_and(escalation));
+        if required.is_empty() {
+            parameters.retain(|key, _| key != "required");
+        } else {
+            parameters.insert("required".into(), Value::Array(required));
+        }
+    }
+    true
+}
+
 const PREAMBLE: &str = r#"```ts
 type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
 
@@ -386,5 +444,34 @@ mod tests {
         ]
         .join("\n\n");
         assert_eq!(parts, expected);
+    }
+
+    #[test]
+    fn standard_escalation_parameters_are_left_out() {
+        let (permissions, justification) = escalation_fields()[0].clone();
+        let parameters = |justification: &Value| {
+            json!({
+                "type": "object",
+                "properties": {
+                    "command": { "type": "string" },
+                    "justification": justification,
+                    "sandbox_permissions": permissions,
+                },
+                "required": ["command"],
+            })
+            .as_object()
+            .expect("object")
+            .clone()
+        };
+        let mut standard = parameters(&justification);
+        assert!(omit_sandbox_parameters(&mut standard));
+        assert_eq!(
+            Value::Object(standard),
+            json!({ "type": "object", "properties": { "command": { "type": "string" } }, "required": ["command"] })
+        );
+        let other = parameters(&json!({ "type": "string", "description": "Why the order is wanted" }));
+        let mut kept = other.clone();
+        assert!(!omit_sandbox_parameters(&mut kept));
+        assert_eq!(kept, other);
     }
 }

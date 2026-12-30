@@ -2765,6 +2765,8 @@ impl JsBridge for NodeJsBridge {
                     json!({
                         "agentId": agent.and_then(|agent| agent.get("id")),
                         "scopeKey": agent.and_then(|agent| agent.get("scopeKey")),
+                        "parent": facts.parent,
+                        "name": facts.name,
                     }),
                 )
                 .await
@@ -14760,6 +14762,7 @@ function installBridgeProjections(scope, scopeServices) {
   const names = scope?.serviceNames ?? [];
   if (names.includes('sandboxPolicy') && scope?.services?.sandboxPolicyDefaults !== undefined) {
     const defaults = scope.services.sandboxPolicyDefaults;
+    const executionModes = new Map();
     serviceRegistry.sandboxPolicy = {
       __bridgeProjection: 'sandboxPolicy',
       defaultMode: defaults.mode,
@@ -14800,11 +14803,25 @@ function installBridgeProjections(scope, scopeServices) {
         const owner = this?.ctx;
         return typeof owner?.effect === 'function' ? owner.effect(() => release) : release;
       },
-      resolve({ session, mode } = {}) {
+      // A plugin that runs programs lends its approved mode to the calls under
+      // one execution token. It reaches only what plugins resolve here.
+      registerExecutionMode(token, mode) {
+        if (mode !== 'read-only' && mode !== 'workspace-write' && mode !== 'danger-full-access') {
+          throw new TypeError(`sandbox-policy: unknown sandbox mode ${JSON.stringify(mode)}`);
+        }
+        executionModes.set(token, mode);
+        const release = () => { executionModes.delete(token); };
+        const owner = this?.ctx;
+        return typeof owner?.effect === 'function' ? owner.effect(() => release) : release;
+      },
+      resolve({ session, mode, parent } = {}) {
         const policy = session === undefined ? defaults : sessionSandboxPolicy(session);
         const additionalWritableRoots = writableRoots(policy);
+        // `parentMode` is what the Host's running program lends this call.
+        const inherited = parent === undefined ? undefined : executionModes.get(parent)
+          ?? (parent === invocationContext.getStore()?.exec?.parent?.token ? policy.parentMode : undefined);
         return {
-          mode: mode ?? policy.mode,
+          mode: mode ?? inherited ?? policy.mode,
           workspaceRoot: policy.workspaceRoot,
           ...(additionalWritableRoots === undefined ? {} : { additionalWritableRoots }),
           ...(session === undefined ? {} : { sessionId: policy.sessionId }),
@@ -22891,6 +22908,20 @@ try {
       if (!error.message.startsWith('sandboxPolicy/sessionSnapshot needs the blocking host channel')) throw error;
     }
   });
+  const program = Symbol('program');
+  await invocationContext.run({ sandboxPolicy: { ...standing, parentMode: 'danger-full-access' },
+    exec: { parent: { token: program } } }, async () => {
+    if (sandbox.resolve({ session }).mode !== 'workspace-write'
+        || sandbox.resolve({ session, parent: program }).mode !== 'danger-full-access'
+        || sandbox.resolve({ session, parent: Symbol('other') }).mode !== 'workspace-write'
+        || 'parentMode' in sandbox.resolve({ session, parent: program })) {
+      throw new Error('only the call that names its running program inherits from it');
+    }
+  });
+  const release = sandbox.registerExecutionMode(program, 'read-only');
+  if (sandbox.resolve({ parent: program }).mode !== 'read-only') throw new Error('a lent mode must apply');
+  release();
+  if (sandbox.resolve({ parent: program }).mode !== defaults.mode) throw new Error('a lent mode must end');
   mirrorSessionFacts('agent-fiber-test', { delegationDepth: 1 });
   if (session.header.cwd !== '/session/workspace') throw new Error('mirrored session cwd was lost');
   if (session.header.id !== 'agent-fiber-test') throw new Error('mirrored session header must carry the Session id');

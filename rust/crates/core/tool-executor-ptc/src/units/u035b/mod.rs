@@ -14,7 +14,9 @@ pub mod program_images;
 pub mod ts_types;
 
 pub use program_images::{ImageAttachmentRef, substitute_binding_images, substitute_program_images};
-pub use ts_types::{PtcProgramFormat, ToolSdkSchema, json_schema_to_ts, render_tools_sdk};
+pub use ts_types::{
+    PtcProgramFormat, ToolSdkSchema, json_schema_to_ts, omit_sandbox_parameters, render_tools_sdk,
+};
 
 /// Reserved model-facing PTC tool name.
 pub const RUN_CODE_TOOL_NAME: &str = "run_code";

@@ -16,7 +16,7 @@ use dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService;
 use dsh_prelude::tokio;
 use dsh_prelude::serde_json::{Value, json};
 use dsh_sandbox_sandbox_policy::units::u106c::service::{
-    ComposedSandboxPolicy, SandboxPolicyService, WritableRootRegistration,
+    ComposedSandboxPolicy, SandboxMode, SandboxPolicyService, WritableRootRegistration,
 };
 use std::sync::Arc;
 
@@ -245,6 +245,30 @@ pub(super) fn sandbox_policy_facts(
         "additionalWritableRoots": policy.additional_writable_roots,
         "sessionId": policy.session_id,
     })
+}
+
+/// The policy one JS tool call carries. The file tools of the shipped package
+/// don't say which call made them, so what their program lends is their mode.
+/// Every other tool gets it only when it names that call: a workflow, terminal
+/// or subagent it starts would keep it after the program.
+fn tool_policy_facts(
+    mut policy: ComposedSandboxPolicy,
+    inherited: Option<SandboxMode>,
+    tool: Option<&str>,
+) -> Value {
+    let writes_files = matches!(tool, Some("write" | "edit" | "apply_patch" | "str_replace_editor"));
+    match inherited {
+        Some(mode) if writes_files => {
+            policy.mode = mode;
+            sandbox_policy_facts(policy)
+        }
+        Some(mode) => {
+            let mut facts = sandbox_policy_facts(policy);
+            facts["parentMode"] = mode.as_str().into();
+            facts
+        }
+        None => sandbox_policy_facts(policy),
+    }
 }
 
 /// The policy a live Session has right now, outside any tool call.
@@ -665,8 +689,11 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler 
                 Some(id) => Some(self.exact_live_agent(id, param_str(&params, "scopeKey"))?),
                 None => None,
             };
-            return Ok(Some(sandbox_policy_facts(
+            let inherited = policy.inherited_mode(agent.as_ref(), params["parent"].as_u64());
+            return Ok(Some(tool_policy_facts(
                 policy.resolve(agent.as_ref(), None)?,
+                inherited,
+                param_str(&params, "name"),
             )));
         }
         if service == "approval/setPolicy" {
@@ -1787,6 +1814,35 @@ pub(super) mod tests {
         assert_eq!(source(&agent), "startup");
         agent.append_event("turn/start", json!({ "turn": 1 })).unwrap();
         assert_eq!(source(&agent), "resume");
+    }
+
+    #[test]
+    fn a_running_program_lends_its_mode_to_its_own_calls_only() {
+        use dsh_session_session_projection::integration::SessionProjectionRuntime;
+
+        let root = std::path::PathBuf::from("/tmp/policy-root");
+        let projections = SessionProjectionRuntime::new();
+        projections
+            .register(dsh_sandbox_sandbox_policy::units::u106c::service::sandbox_mode_projection_definition())
+            .unwrap();
+        let policy =
+            SandboxPolicyService::new(SandboxMode::WorkspaceWrite, root, Vec::new(), projections).unwrap();
+        let (agent, other) = (live_agent("with-program"), live_agent("other-chat"));
+        let program = policy.register_execution_mode(&agent.session(), 7, SandboxMode::DangerFullAccess);
+        let full = Some(SandboxMode::DangerFullAccess);
+        assert_eq!(policy.inherited_mode(Some(&agent), Some(7)), full);
+        assert_eq!(policy.inherited_mode(Some(&agent), Some(8)), None, "another program");
+        assert_eq!(policy.inherited_mode(Some(&agent), None), None, "a call of the model");
+        assert_eq!(policy.inherited_mode(Some(&other), Some(7)), None, "another chat or a subagent");
+
+        let facts = |tool: &str| tool_policy_facts(policy.resolve(Some(&agent), None).unwrap(), full, Some(tool));
+        assert_eq!(facts("write")["mode"], "danger-full-access");
+        assert!(facts("write").get("parentMode").is_none());
+        assert_eq!(facts("workflow")["mode"], "workspace-write");
+        assert_eq!(facts("workflow")["parentMode"], "danger-full-access");
+
+        drop(program);
+        assert_eq!(policy.inherited_mode(Some(&agent), Some(7)), None, "the program ended");
     }
 
     #[test]

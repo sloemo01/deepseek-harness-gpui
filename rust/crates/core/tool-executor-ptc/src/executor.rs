@@ -13,12 +13,13 @@ use dsh_core_tools::units::u022b::{
     ToolPromptSection, ToolPromptSectionText, ToolRunContext, ToolSchema, execute_tool_batch,
     project_tool_schema, tool_not_found_error,
 };
+use dsh_prelude::serde_json::{Map, Value};
 use dsh_ptc_runtime_ptc_runtime::units::u107b::PtcProgramFormat as RuntimeFormat;
 
 use crate::calls::{PtcCalls, code_reset_failed};
 use crate::dispatch_log::PtcDispatchLogHooks;
 use crate::run_code::{PtcHost, RunCodeConfig, RunCodeEnvironment, create_run_code_transport};
-use crate::units::u035b::{PtcProgramFormat, ToolSdkSchema, render_tools_sdk};
+use crate::units::u035b::{PtcProgramFormat, ToolSdkSchema, omit_sandbox_parameters, render_tools_sdk};
 
 /// Cordis plugin name.
 pub const PLUGIN_NAME: &str = "ptc-tool-executor";
@@ -89,6 +90,7 @@ impl PtcExecutor {
             Arc::new(PtcSource { base, transport: source_slot })
         }));
         let visible = registry.clone();
+        let visible_host = host.clone();
         let calls = PtcCalls::new();
         let dispatch_log = Arc::new(PtcDispatchLogHooks::new(registry.scope_graph()));
         let transport = Arc::new(create_run_code_transport(
@@ -96,7 +98,18 @@ impl PtcExecutor {
             RunCodeEnvironment {
                 host: host.clone(),
                 pipeline: pipeline.clone(),
-                visible_tools: Arc::new(move |exec: &ToolRunContext| visible_schemas(&visible, exec)),
+                visible_tools: Arc::new(move |exec: &ToolRunContext| {
+                    let mut schemas = visible_schemas(&visible, exec);
+                    if confines(visible_host.as_ref()) {
+                        for schema in &mut schemas {
+                            let mut parameters: Map<String, Value> = schema.parameters.clone().into();
+                            if omit_sandbox_parameters(&mut parameters) {
+                                schema.parameters = parameters.into();
+                            }
+                        }
+                    }
+                    schemas
+                }),
                 config,
                 calls: calls.clone(),
                 dispatch_log: dispatch_log.clone(),
@@ -201,7 +214,13 @@ fn visible_schemas(registry: &ToolRegistry, exec: &ToolRunContext) -> Vec<ToolSc
         .collect()
 }
 
+/// Whether programs run in the file sandbox, so only the program asks for wider access.
+fn confines(host: &dyn PtcHost) -> bool {
+    host.runtime().is_ok_and(|runtime| runtime.sandbox_mode().is_some())
+}
+
 fn render_sdk(host: &dyn PtcHost, tools: &[Arc<ToolDefinition>]) -> String {
+    let confined = confines(host);
     let format = match host.runtime().map(|runtime| runtime.program_format()) {
         Ok(RuntimeFormat::Repl | RuntimeFormat::ScopedRepl) => PtcProgramFormat::Repl,
         Ok(RuntimeFormat::Script) => PtcProgramFormat::Script,
@@ -212,10 +231,14 @@ fn render_sdk(host: &dyn PtcHost, tools: &[Arc<ToolDefinition>]) -> String {
         .filter(|definition| definition.name != RUN_CODE_NAME)
         .map(|definition| {
             let schema = project_tool_schema(definition, false);
+            let mut parameters: Map<String, Value> = schema.parameters.into();
+            if confined {
+                omit_sandbox_parameters(&mut parameters);
+            }
             ToolSdkSchema {
                 name: schema.name,
                 description: schema.description.into(),
-                parameters: serde_json_object(schema.parameters.into()),
+                parameters: serde_json_object(parameters),
                 output: definition.output.schema.clone(),
             }
         })

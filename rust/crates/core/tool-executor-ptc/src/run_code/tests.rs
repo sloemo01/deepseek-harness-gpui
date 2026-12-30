@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use dsh_core::events::SESSION_FORMAT_VERSION;
@@ -118,6 +118,16 @@ struct TestHost {
     runtime: Arc<dyn PtcRuntime>,
     policy: bool,
     image_path: Option<String>,
+    /// Modes lent to a program's calls and still held.
+    lent: Arc<Mutex<Vec<SandboxMode>>>,
+}
+
+struct Lent(Arc<Mutex<Vec<SandboxMode>>>);
+
+impl Drop for Lent {
+    fn drop(&mut self) {
+        self.0.lock().unwrap().pop();
+    }
 }
 
 #[async_trait]
@@ -134,8 +144,12 @@ impl PtcHost for TestHost {
     fn readable_image_path(&self, _: &dsh_llm_llm::units::u085b::ImageAttachmentRef) -> Option<String> {
         self.image_path.clone()
     }
-    async fn approve_escalation(&self, _: &ToolRunContext, _: &str, _: &str, effective: SandboxMode) -> Result<SandboxMode, HarnessError> {
-        Ok(effective)
+    async fn approve_escalation(&self, _: &ToolRunContext, requested: &str, _: &str, effective: SandboxMode) -> Result<SandboxMode, HarnessError> {
+        Ok(if requested == "danger-full-access" { SandboxMode::DangerFullAccess } else { effective })
+    }
+    fn lend_execution_mode(&self, _: &ToolRunContext, mode: SandboxMode) -> Box<dyn Send> {
+        self.lent.lock().unwrap().push(mode);
+        Box::new(Lent(self.lent.clone()))
     }
 }
 
@@ -230,7 +244,7 @@ fn fixture_with_images(runtime: ScriptRuntime, policy: bool, config: RunCodeConf
     ];
     registrations.push(registry.register(image_tool("shot", true)).unwrap());
     registrations.push(registry.register(image_tool("read_image", false)).unwrap());
-    let host = Arc::new(TestHost { runtime: Arc::new(runtime), policy, image_path: image_path.map(str::to_owned) });
+    let host = Arc::new(TestHost { runtime: Arc::new(runtime), policy, image_path: image_path.map(str::to_owned), lent: Default::default() });
     let executor = PtcExecutor::new(registry.clone(), host, config).expect("executor");
     Fixture { registry, executor, agent: agent(), _registrations: registrations }
 }
@@ -593,4 +607,42 @@ async fn a_non_retaining_runtime_registers_no_disposal_release() {
     fixture.agent.dispose();
     tokio::time::sleep(Duration::from_millis(20)).await;
     assert_eq!(released.load(std::sync::atomic::Ordering::SeqCst), 0);
+}
+
+/// An approved program lends its mode to its calls and takes it back when it
+/// ends, also when it failed. A program without approval lends nothing.
+#[tokio::test]
+async fn an_approved_mode_is_lent_only_while_the_program_runs() {
+    let registry = Arc::new(ToolRegistry::new());
+    let lent: Arc<Mutex<Vec<SandboxMode>>> = Default::default();
+    let seen: Arc<Mutex<Vec<Vec<SandboxMode>>>> = Default::default();
+    let (held, record) = (lent.clone(), seen.clone());
+    let mut probe = (*tool("probe", false)).clone();
+    probe.execute = Arc::new(move |args, _| {
+        record.lock().unwrap().push(held.lock().unwrap().clone());
+        Box::pin(async move { Ok(args) })
+    });
+    let _probe = registry.register(Arc::new(probe)).unwrap();
+    let host = Arc::new(TestHost { runtime: Arc::new(ScriptRuntime::default()), policy: true, image_path: None, lent: lent.clone() });
+    let executor = PtcExecutor::new(registry.clone(), host, RunCodeConfig::default()).expect("executor");
+    let fixture = Fixture { registry, executor, agent: agent(), _registrations: Vec::new() };
+
+    let mut approved = script(json!([{"tool": "probe", "args": {}}]));
+    approved["sandbox_permissions"] = json!("danger-full-access");
+    approved["justification"] = json!("write outside the folder");
+    let result = call(&fixture, "run_code", approved.clone()).await;
+    assert!(!result.is_error, "{result:?}");
+    assert!(lent.lock().unwrap().is_empty());
+    let result = call(&fixture, "run_code", script(json!([{"tool": "probe", "args": {}}]))).await;
+    assert!(!result.is_error, "{result:?}");
+    assert_eq!(*seen.lock().unwrap(), [vec![SandboxMode::DangerFullAccess], vec![]]);
+
+    let failure = PtcRunFailure { kind: PtcRunFailureKind::SandboxUnavailable, message: "no sandbox".into() };
+    let runtime = ScriptRuntime { confinement: Some(failure), ..Default::default() };
+    let host = Arc::new(TestHost { runtime: Arc::new(runtime), policy: true, image_path: None, lent: lent.clone() });
+    let executor = PtcExecutor::new(fixture.registry.clone(), host, RunCodeConfig::default()).expect("executor");
+    let failing = Fixture { registry: fixture.registry.clone(), executor, agent: agent(), _registrations: Vec::new() };
+    let failed = call(&failing, "run_code", approved).await;
+    assert!(failed.is_error);
+    assert!(lent.lock().unwrap().is_empty());
 }

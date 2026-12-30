@@ -1987,8 +1987,13 @@ async fn execute_composed_shell(
         Some(agent) => Some(session_directory(&services, agent).await?),
         None => None,
     };
+    // What an approved program lends its calls ends with it, so a command that
+    // can outlive the program does not get it.
+    let inherited = sandbox_policy
+        .inherited_mode(exec.agent.as_ref(), exec.parent)
+        .filter(|_| !run_in_background);
     let standing = sandbox_policy
-        .resolve(exec.agent.as_ref(), None)
+        .resolve(exec.agent.as_ref(), inherited)
         .map_err(|message| HarnessError::harness(message, "SANDBOX_INVALID_ROOT"))?;
     let requested_mode = args.get("sandbox_permissions").and_then(Value::as_str);
     let justification = args.get("justification").and_then(Value::as_str);
@@ -2136,7 +2141,7 @@ async fn execute_composed_shell(
                     "cwd":cwd.to_string_lossy(),
                 }));
             }
-            let promote = tool_config.promote_on_timeout && jobs.is_some();
+            let promote = tool_config.promote_on_timeout && jobs.is_some() && inherited.is_none();
             if promote {
                 let request = BashExecRequest {
                     command: command.clone(),

@@ -104,6 +104,22 @@ impl Drop for WritableRootRegistration {
     }
 }
 
+/// Approved modes of running programs, by the program call's execution token
+/// (unique in this process), each with the Session it was approved in.
+type ExecutionModes = Arc<Mutex<HashMap<u64, (String, SandboxMode)>>>;
+
+/// The calls a running program makes use its approved mode while this lives.
+pub struct ExecutionModeRegistration {
+    modes: ExecutionModes,
+    token: u64,
+}
+
+impl Drop for ExecutionModeRegistration {
+    fn drop(&mut self) {
+        self.modes.lock().expect("sandbox execution modes poisoned").remove(&self.token);
+    }
+}
+
 /// The `sandboxPolicy` service: deployment defaults plus per-session resolution.
 pub struct SandboxPolicyService {
     default_mode: SandboxMode,
@@ -111,6 +127,7 @@ pub struct SandboxPolicyService {
     additional_writable_roots: Vec<PathBuf>,
     projections: Arc<SessionProjectionRuntime>,
     writable_roots: Arc<WritableRootState>,
+    execution_modes: ExecutionModes,
 }
 
 impl SandboxPolicyService {
@@ -138,7 +155,34 @@ impl SandboxPolicyService {
             additional_writable_roots,
             projections,
             writable_roots: Arc::default(),
+            execution_modes: Arc::default(),
         })
+    }
+
+    /// Lend an approved mode to the calls made by the call `token` of `session`.
+    pub fn register_execution_mode(
+        &self,
+        session: &LiveSession,
+        token: u64,
+        mode: SandboxMode,
+    ) -> ExecutionModeRegistration {
+        self.execution_modes
+            .lock()
+            .expect("sandbox execution modes poisoned")
+            .insert(token, (session.id().to_string(), mode));
+        ExecutionModeRegistration { modes: self.execution_modes.clone(), token }
+    }
+
+    /// The mode a call of `agent` made by the call `parent` inherits from it.
+    pub fn inherited_mode(&self, agent: Option<&Arc<Agent>>, parent: Option<u64>) -> Option<SandboxMode> {
+        let (agent, parent) = (agent?, parent?);
+        let (session, mode) = self
+            .execution_modes
+            .lock()
+            .expect("sandbox execution modes poisoned")
+            .get(&parent)
+            .cloned()?;
+        (session == agent.session().id().to_string()).then_some(mode)
     }
 
     pub fn default_mode(&self) -> SandboxMode {

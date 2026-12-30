@@ -94,6 +94,12 @@ pub trait PtcHost: Send + Sync {
         None
     }
 
+    /// Lends `mode` to the calls the program `exec` makes, for as long as the result lives.
+    fn lend_execution_mode(&self, exec: &ToolRunContext, mode: SandboxMode) -> Box<dyn Send> {
+        let _ = (exec, mode);
+        Box::new(())
+    }
+
     /// Approve a wider mode for one complete program execution.
     async fn approve_escalation(
         &self,
@@ -181,7 +187,7 @@ fn image_refs(content: &[ContentBlock]) -> Vec<ImageAttachmentRef> {
 }
 
 const DESCRIPTION_PARAM: &str = "Clear, concise description of what this program does in active voice, 5-10 words (shown in the UI). Examples: \"Count TODO markers across packages\"; \"Read failing test and its fixture\"; \"Rename config key in every cordis.yml\".";
-const ESCALATION_GUIDANCE: &str = " A sandbox escalation approves this complete program for one execution only. Nested tools retain their own policies and approvals. Request wider access only after evidence of a denial. Earlier effects may already have completed: inspect them before explicitly retrying. Programs are never replayed automatically.";
+const ESCALATION_GUIDANCE: &str = " A sandbox escalation approves this complete program and its nested tool calls for one execution only. Request wider access only after evidence of a denial. Earlier effects may already have completed: inspect them before explicitly retrying. Programs are never replayed automatically.";
 
 fn escalation_guidance(runtime: Option<&Arc<dyn PtcRuntime>>) -> &'static str {
     match runtime {
@@ -965,6 +971,11 @@ async fn run_program(
             policy.mode = approved;
         }
     }
+    // Held until this returns, also on an error or when the call is dropped.
+    let _lent = policy
+        .as_ref()
+        .filter(|policy| Some(policy.mode) != standing_mode)
+        .map(|policy| environment.host.lend_execution_mode(&exec, policy.mode));
     let cwd = exec
         .agent
         .as_ref()
