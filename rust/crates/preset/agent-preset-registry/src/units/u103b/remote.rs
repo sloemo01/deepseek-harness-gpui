@@ -198,8 +198,42 @@ impl RemoteMethodHandler for SelectHandler {
     }
 }
 
+/// The name and description of the preset a chat records, or null when it
+/// records none or that preset is not declared.
+pub(super) fn display_source(registry: &Registry, recorded: Option<&str>) -> Value {
+    let Some(definition) = recorded.and_then(|id| registry.definition(id)) else { return Value::Null };
+    let mut source = json!({ "id": definition.id });
+    if let Some(name) = definition.name {
+        source["name"] = name.into();
+    }
+    if let Some(description) = definition.description {
+        source["description"] = description.into();
+    }
+    source
+}
+
+struct LabelHandler {
+    registry: Arc<Registry>,
+    agents: Arc<dyn AgentPresetAgentResolver>,
+}
+
+#[async_trait]
+impl RemoteMethodHandler for LabelHandler {
+    async fn invoke(
+        &self,
+        args: Vec<Value>,
+        _invocation: Arc<GatewayInvocation>,
+    ) -> Result<Value, RemoteFailure> {
+        let session_id = args.first().and_then(Value::as_str).ok_or_else(|| {
+            RemoteFailure::new("gateway/input-invalid", "agentPresets/label requires an agent lookup identity")
+        })?;
+        let agent = live_agent(self.agents.as_ref(), session_id).await?;
+        Ok(display_source(&self.registry, agent.selection_facts().1.as_deref()))
+    }
+}
+
 /// Exact unary endpoint registrations owned by `AgentPresetRegistry`:
-/// `list`, `read`, live `composed`, and `select`.
+/// `list`, `read`, live `composed` and `label`, and `select`.
 pub fn registered_remote_methods(
     registry: Arc<Registry>,
     agents: Arc<dyn AgentPresetAgentResolver>,
@@ -227,6 +261,11 @@ pub fn registered_remote_methods(
             descriptor: direct_descriptor("composed", vec![agent.clone()]),
             resources: Vec::new(),
             handler: Arc::new(ComposedHandler { registry: registry.clone(), agents: agents.clone() }),
+        },
+        RegisteredRemoteMethod {
+            descriptor: direct_descriptor("label", vec![agent.clone()]),
+            resources: Vec::new(),
+            handler: Arc::new(LabelHandler { registry: registry.clone(), agents: agents.clone() }),
         },
         RegisteredRemoteMethod {
             descriptor: direct_descriptor("select", vec![agent, json_parameter("agentPreset")]),

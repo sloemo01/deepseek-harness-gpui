@@ -31,6 +31,7 @@ pub struct LlmErrorOptions {
     pub status: Option<f64>,
     pub provider_retry_after_ms: Option<f64>,
     pub request_id: Option<crate::units::u085b::types::ProviderRequestId>,
+    pub trace_id: Option<crate::units::u085b::types::ProviderTraceId>,
     pub offload_images: Option<f64>,
     pub cause: Option<String>,
 }
@@ -72,6 +73,7 @@ impl LlmError {
         failure.status = options.status;
         failure.provider_retry_after_ms = options.provider_retry_after_ms;
         failure.request_id = options.request_id;
+        failure.trace_id = options.trace_id;
         failure.offload_images = options.offload_images;
         let mut error = Self::with_failure(failure);
         error.cause = options.cause;
@@ -133,6 +135,10 @@ impl LlmError {
     }
     pub fn request_id(mut self, id: impl Into<String>) -> Self {
         self.failure.request_id = Some(id.into());
+        self
+    }
+    pub fn trace_id(mut self, id: impl Into<String>) -> Self {
+        self.failure.trace_id = Some(id.into());
         self
     }
     pub fn offload_images(mut self, count: f64) -> Self {

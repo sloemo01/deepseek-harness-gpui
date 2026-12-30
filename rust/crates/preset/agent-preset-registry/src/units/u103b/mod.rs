@@ -1768,6 +1768,20 @@ mod tests {
     }
 
     #[dsh_prelude::tokio::test]
+    async fn a_chats_preset_label_is_read_from_its_declaration() {
+        let (registry, contexts, _runtime, _disposed) = registry().await;
+        let host = contexts.lock().unwrap()[0].clone();
+        let mut named = definition("named", None);
+        named.name = Some("Named".into());
+        registry.register(&host, named).await.unwrap();
+        let label = |recorded| super::remote::display_source(&registry, recorded);
+        assert_eq!(label(Some("named")), json!({ "id": "named", "name": "Named" }));
+        assert_eq!(label(Some("z")), json!({ "id": "z" }));
+        assert_eq!(label(Some("gone")), Value::Null);
+        assert_eq!(label(None), Value::Null);
+    }
+
+    #[dsh_prelude::tokio::test]
     async fn composition_rows_are_flat_and_inherit_their_groups_state() {
         let (registry, contexts, _runtime, _disposed) = registry().await;
         let host = contexts.lock().unwrap()[0].clone();

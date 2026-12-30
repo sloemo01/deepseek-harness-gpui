@@ -1,7 +1,7 @@
 //! Owner fold for the `tokenUsage` session projection.
 //!
 //! Native port of `tokenUsageProjectionDefinition` from
-//! `packages/llm/token-meter/src/usage-projection.ts` (state version 2). This
+//! `packages/llm/token-meter/src/usage-projection.ts` (state version 3). This
 //! module is the fold OWNER. It is deliberately independent of the
 //! session-projection crate so the integration layer can depend on this crate
 //! without a package cycle; `SessionProjectionRuntime` adapts the plain-JSON
@@ -45,7 +45,7 @@ use crate::units::u090b::event::TokenMeterEvent;
 pub const TOKEN_USAGE_PROJECTION_KEY: &str = "tokenUsage";
 
 /// Persisted-state invalidation version declared by the TypeScript unit.
-pub const TOKEN_USAGE_STATE_VERSION: u32 = 2;
+pub const TOKEN_USAGE_STATE_VERSION: u32 = 3;
 
 /// The four disjoint accumulated buckets of one usage sample or of the
 /// running totals. Reasoning tokens are already included in `output_tokens`

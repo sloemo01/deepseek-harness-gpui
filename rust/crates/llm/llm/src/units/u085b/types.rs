@@ -38,6 +38,8 @@ pub type MessageId = String;
 pub type ToolCallId = String;
 /// Provider-issued request identifier retained for diagnostics.
 pub type ProviderRequestId = String;
+/// Provider-issued trace identifier, which may exist before a request identifier does.
+pub type ProviderTraceId = String;
 /// Identity of one model streaming attempt.
 pub type LlmAttemptId = String;
 /// Adapter-owned identifier for one selectable reasoning effort.
@@ -61,6 +63,8 @@ pub struct LlmFailure {
     pub provider_retry_after_ms: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub request_id: Option<ProviderRequestId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trace_id: Option<ProviderTraceId>,
     #[serde(
         skip_serializing_if = "Option::is_none",
         serialize_with = "serialize_ts_number_opt"
@@ -76,6 +80,7 @@ impl LlmFailure {
             status: None,
             provider_retry_after_ms: None,
             request_id: None,
+            trace_id: None,
             offload_images: None,
         }
     }

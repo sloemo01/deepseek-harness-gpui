@@ -508,6 +508,19 @@ pub(super) const MESSAGES: &[(&str, [&str; 8])] = &[
         ],
     ),
     (
+        "unconfirmed",
+        [
+            "It is not known whether the change was saved. Close this card and check the list before you try again.",
+            "无法确定更改是否已保存。请关闭此卡片，查看列表后再重试。",
+            "変更が保存されたかどうかは分かりません。このカードを閉じ、一覧を確認してから、もう一度お試しください。",
+            "No se sabe si el cambio se guardó. Cierre esta tarjeta y compruebe la lista antes de volver a intentarlo.",
+            "Impossible de savoir si la modification a été enregistrée. Fermez cette carte et vérifiez la liste avant de réessayer.",
+            "Es ist nicht bekannt, ob die Änderung gespeichert wurde. Schließen Sie diese Karte und prüfen Sie die Liste, bevor Sie es erneut versuchen.",
+            "Неизвестно, сохранилось ли изменение. Закройте эту карточку и проверьте список, прежде чем повторить.",
+            "Não se sabe se a alteração foi salva. Feche este cartão e confira a lista antes de tentar novamente.",
+        ],
+    ),
+    (
         "retry",
         [
             "Retry",

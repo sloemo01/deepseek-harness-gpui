@@ -52,6 +52,16 @@ pub struct HostRpcFailure {
 pub type HostRpc =
     Rc<dyn Fn(&'static str, Value) -> LocalBoxFuture<'static, Result<Value, HostRpcFailure>>>;
 
+/// What a failed write of a new provider means: the Host answered, or nothing
+/// is known.
+fn failed_write(error: HostRpcFailure) -> ProviderWrite {
+    match error.code.as_str() {
+        "settings/conflict" => ProviderWrite::Conflict,
+        "transport/unavailable" | "gateway/http" => ProviderWrite::Unconfirmed,
+        _ => ProviderWrite::Refused(error.message),
+    }
+}
+
 /// `settings/mutate` arguments. An absent revision is left out of the object.
 fn settings_mutate_args(ns: &str, ops: Value, expected_revision: Option<u64>) -> Value {
     let mut args = json!({ "ns": ns, "ops": ops });
@@ -556,8 +566,7 @@ impl CustomProviderHost for NativeCustomProviderHost {
                 .await
             {
                 Ok(_) => ProviderWrite::Written,
-                Err(error) if error.code == "settings/conflict" => ProviderWrite::Conflict,
-                Err(error) => ProviderWrite::Refused(error.message),
+                Err(error) => failed_write(error),
             }
         })
     }
@@ -1519,6 +1528,15 @@ impl Render for NativeModelsSection {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_broken_connection_is_not_read_as_a_refusal() {
+        let failed = |code: &str| failed_write(HostRpcFailure { code: code.into(), message: "m".into() });
+        assert!(matches!(failed("transport/unavailable"), ProviderWrite::Unconfirmed));
+        assert!(matches!(failed("gateway/http"), ProviderWrite::Unconfirmed));
+        assert!(matches!(failed("settings/conflict"), ProviderWrite::Conflict));
+        assert!(matches!(failed("settings/rejected"), ProviderWrite::Refused(message) if message == "m"));
+    }
 
     #[test]
     fn a_login_is_offered_only_where_the_form_does_not_take_its_key() {

@@ -4368,6 +4368,15 @@ fn register_native_skill_tool(
         .map_err(|error| format!("native skill tool registration failed: {error}"))
 }
 
+/// Whether Plugins has an entry for this bundle, where a person reads about it
+/// and can switch it off again.
+fn listed_on_the_plugins_page(bundle: &Value) -> bool {
+    use dsh_client_ui_plugin_manager::units::u151a::page_model::HIDDEN_BUNDLES;
+    let on = |key: &str| bundle.get(key).and_then(Value::as_bool) == Some(true);
+    !bundle.get("name").and_then(Value::as_str).is_some_and(|name| HIDDEN_BUNDLES.contains(&name))
+        && (bundle.get("listedByDefault").and_then(Value::as_bool) != Some(false) || on("enabled") || on("installed"))
+}
+
 /// Oracle `bundleCatalogEntry` rows of the recommendation skills' dynamic
 /// catalog suffix. `eligible_only` selects the `official-plugins` filter
 /// (official, optional, usable bundles); the `personalized-pages` splice
@@ -4394,7 +4403,8 @@ fn recommendation_plugin_catalog_json(
         .filter(|bundle| {
             bundle.get("official").and_then(Value::as_bool) == Some(true)
                 && (!eligible_only
-                    || (bundle.get("optional").and_then(Value::as_bool) == Some(true)
+                    || (listed_on_the_plugins_page(bundle)
+                        && bundle.get("optional").and_then(Value::as_bool) == Some(true)
                         && bundle.get("availability").and_then(Value::as_str) != Some("missing")
                         && bundle.get("readOnlyReason").is_none()
                         && bundle.get("error").is_none()))
@@ -13757,6 +13767,16 @@ fn finish_dispatcher(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_models_plugin_catalog_holds_only_what_the_plugins_page_lists() {
+        let listed = |bundle: Value| listed_on_the_plugins_page(&bundle);
+        let hidden = dsh_client_ui_plugin_manager::units::u151a::page_model::HIDDEN_BUNDLES[0];
+        assert!(listed(json!({ "name": "@acme/plain", "enabled": false })));
+        assert!(!listed(json!({ "name": hidden, "enabled": true })));
+        assert!(!listed(json!({ "name": "@acme/quiet", "listedByDefault": false, "enabled": false })));
+        assert!(listed(json!({ "name": "@acme/quiet", "listedByDefault": false, "enabled": true })));
+    }
 
     #[tokio::test]
     async fn seed_settings_from_profile_patch_merges_patch_rows_into_defaults() {

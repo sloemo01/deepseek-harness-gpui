@@ -5,7 +5,7 @@ use regex::Regex;
 use serde_json::Value;
 
 use dsh_llm_llm::units::u085a::{
-    LlmError, is_context_window_exceeded_error, is_quota_exceeded_error,
+    LlmError, LlmFailure, is_context_window_exceeded_error, is_quota_exceeded_error,
 };
 
 /// Read only provider error fields used by bounded Files recovery.
@@ -104,18 +104,48 @@ pub fn provider_error(
     if let Some(status) = status {
         failure = failure.status(f64::from(status));
     }
-    let id = ["request-id", "x-request-id", "x-deepseek-request-id"]
-        .iter()
-        .find_map(|name| headers.and_then(|headers| headers.get(*name)))
-        .and_then(|value| value.to_str().ok())
-        .filter(|value| !value.is_empty());
-    if let Some(id) = id {
-        failure = failure.request_id(id);
-    }
+    ResponseIdentity::of(headers).stamp(&mut failure.failure);
     if let Some(delay) = retry_after_ms(headers) {
         failure = failure.provider_retry_after_ms(delay);
     }
     failure
+}
+
+/// The numbers one HTTP response was given. Only these are read from its
+/// headers: others can be secrets.
+#[derive(Clone, Debug, Default)]
+pub struct ResponseIdentity {
+    request_id: Option<String>,
+    trace_id: Option<String>,
+}
+
+impl ResponseIdentity {
+    pub fn of(headers: Option<&reqwest::header::HeaderMap>) -> Self {
+        let read = |name: &str| {
+            headers
+                .and_then(|headers| headers.get(name))
+                .and_then(|value| value.to_str().ok())
+                .filter(|value| !value.is_empty() && value.len() <= 256)
+                .map(str::to_owned)
+        };
+        Self {
+            // The official API sends the first name; a gateway may send another.
+            request_id: ["x-ds-request-id", "request-id", "x-request-id", "x-deepseek-request-id"]
+                .into_iter()
+                .find_map(read),
+            trace_id: read("x-ds-trace-id"),
+        }
+    }
+
+    /// Name the response on a failure that does not name one.
+    pub fn stamp(&self, failure: &mut LlmFailure) {
+        if failure.request_id.is_none() {
+            failure.request_id.clone_from(&self.request_id);
+        }
+        if failure.trace_id.is_none() {
+            failure.trace_id.clone_from(&self.trace_id);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -171,5 +201,22 @@ mod tests {
         let error = provider_error(&Value::Null, Some(429), Some(&headers));
         assert_eq!(error.failure.request_id.as_deref(), Some("r1"));
         assert_eq!(error.failure.provider_retry_after_ms, Some(2000.0));
+    }
+
+    #[test]
+    fn reads_the_official_request_and_trace_numbers_and_nothing_else() {
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert("x-ds-request-id", "official".parse().unwrap());
+        headers.insert("request-id", "gateway".parse().unwrap());
+        headers.insert("x-ds-trace-id", "t1".parse().unwrap());
+        headers.insert("set-cookie", "secret".parse().unwrap());
+        let error = provider_error(&Value::Null, Some(500), Some(&headers));
+        assert_eq!(error.failure.request_id.as_deref(), Some("official"));
+        assert_eq!(error.failure.trace_id.as_deref(), Some("t1"));
+        assert!(!serde_json::to_string(&error.failure).unwrap().contains("secret"));
+        // A failure stored before there were trace numbers still opens.
+        let old = json!({ "message": "m", "code": "SERVER", "requestId": "r" });
+        let failure: LlmFailure = serde_json::from_value(old.clone()).unwrap();
+        assert_eq!(serde_json::to_value(failure).unwrap(), old);
     }
 }

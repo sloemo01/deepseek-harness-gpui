@@ -116,6 +116,7 @@ fn failure_as_llm(failure: &Failure) -> LlmFailure {
             .request_id
             .clone()
             .map(dsh_llm_llm::units::u085a::ProviderRequestId::from),
+        trace_id: failure.provider.trace_id.clone(),
         offload_images: failure.provider.offload_images.map(|v| v as f64),
     }
 }

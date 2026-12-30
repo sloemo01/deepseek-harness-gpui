@@ -56,14 +56,14 @@ function llmFailureOf(error) {
     }
   };
   try {
-    const { message, code, status, providerRetryAfterMs, requestId, offloadImages } = (error instanceof Error && own('failure')) || {};
+    const { message, code, status, providerRetryAfterMs, requestId, traceId, offloadImages } = (error instanceof Error && own('failure')) || {};
     const named = (value) => typeof value === 'string' && value.length > 0;
     if (named(message) && named(code) && code === own('code')
       && (status === undefined || (Number.isInteger(status) && status >= 100 && status <= 599))
       && (providerRetryAfterMs === undefined || (Number.isFinite(providerRetryAfterMs) && providerRetryAfterMs > 0))
       && (requestId === undefined || named(requestId))
       && (offloadImages === undefined || (Number.isSafeInteger(offloadImages) && offloadImages > 0))) {
-      return JSON.parse(JSON.stringify({ message, code, status, providerRetryAfterMs, requestId, offloadImages }));
+      return JSON.parse(JSON.stringify({ message, code, status, providerRetryAfterMs, requestId, traceId, offloadImages }));
     }
   } catch { /* a getter of a foreign error */ }
   let message;

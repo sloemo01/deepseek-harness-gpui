@@ -1713,7 +1713,7 @@ mod tests {
 
         let checkpoint = runtime.registry().checkpoint(attached.facade().as_ref());
         assert_eq!(checkpoint["tokenMeasurement"].ver, 2);
-        assert_eq!(checkpoint["tokenUsage"].ver, 2);
+        assert_eq!(checkpoint["tokenUsage"].ver, 3);
         assert_eq!(checkpoint["contextPressure"].ver, 6);
         assert_eq!(checkpoint["contextBreakdown"].ver, 7);
         assert_eq!(checkpoint["sessionListMetadata"].ver, 1);

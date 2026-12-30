@@ -27,6 +27,8 @@ pub struct ProviderFailureDetails {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub request_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub trace_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub offload_images: Option<u64>,
     /// Thrown by a plugin around the model call: the worker's key of the error.
     /// Unlike a provider's failure it is never asked about or retried.

@@ -30,6 +30,7 @@ fn provider_failure(error: LlmError) -> Failure {
     failure.provider.status = error.status.map(|status| status as u16);
     failure.provider.provider_retry_after_ms = error.provider_retry_after_ms.map(|ms| ms as u64);
     failure.provider.request_id = error.request_id;
+    failure.provider.trace_id = error.trace_id;
     failure.provider.offload_images = error.offload_images.map(|count| count as u64);
     failure
 }

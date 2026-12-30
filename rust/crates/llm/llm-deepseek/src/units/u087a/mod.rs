@@ -1623,7 +1623,9 @@ impl LlmAdapter for DeepSeekAdapter {
             let text = tokio::select! {
                 text = response.text() => text.unwrap_or_default(),
                 _ = wait_cancellation(options.signal.clone()) => {
-                    return Err(caller_abort_error());
+                    let mut error = caller_abort_error();
+                    crate::units::u087b::transport::ResponseIdentity::of(Some(&headers)).stamp(&mut error.failure);
+                    return Err(error);
                 }
                 _ = wait_cancellation(revoked.clone()) => {
                     return Err(
@@ -1646,6 +1648,8 @@ impl LlmAdapter for DeepSeekAdapter {
             prepared.accept().await;
         }
         let cancellation = options.signal.clone();
+        // Kept for a failure that comes after the answer began.
+        let identity = crate::units::u087b::transport::ResponseIdentity::of(Some(response.headers()));
         let mut byte_stream = response.bytes_stream();
         // The durable replay envelope names the requested model, as the oracle's
         // `replayState(model, blocks)` does.
@@ -1745,11 +1749,16 @@ impl LlmAdapter for DeepSeekAdapter {
             while let Some(chunk) = inner_stream.next().await {
                 match chunk {
                     StreamChunk::Finish { reason: FinishReason::Error { failure }, replay_state } => {
-                        let mapped = match &mapping {
+                        let mut mapped = match &mapping {
                             Some(map) => (map)(LlmError::with_failure(failure)).await,
                             None => LlmError::with_failure(failure),
                         };
+                        identity.stamp(&mut mapped.failure);
                         yield StreamChunk::Finish { reason: FinishReason::Error { failure: mapped.failure }, replay_state };
+                    }
+                    StreamChunk::Finish { reason: FinishReason::Aborted { mut failure }, replay_state } => {
+                        identity.stamp(&mut failure);
+                        yield StreamChunk::Finish { reason: FinishReason::Aborted { failure }, replay_state };
                     }
                     other => yield other,
                 }
@@ -2455,6 +2464,44 @@ mod tests {
             .await
             .expect("provider socket closed after cancellation")
             .expect("close notification");
+    }
+
+    #[tokio::test]
+    async fn a_connection_that_breaks_mid_answer_keeps_the_numbers_of_its_response() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut received = Vec::new();
+            let mut buffer = [0_u8; 1024];
+            while !received.windows(4).any(|window| window == b"\r\n\r\n") {
+                let read = socket.read(&mut buffer).await.unwrap();
+                if read == 0 {
+                    return;
+                }
+                received.extend_from_slice(&buffer[..read]);
+            }
+            socket
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nx-ds-request-id: r1\r\nx-ds-trace-id: t1\r\nconnection: close\r\n\r\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n",
+                )
+                .await
+                .unwrap();
+        });
+
+        let mut adapter = DeepSeekAdapter::new(Arc::new(|| Some("test-key".into())));
+        adapter.base_url = format!("http://{address}");
+        let stream = <DeepSeekAdapter as LlmAdapter>::stream(&adapter, credential_test_options())
+            .await
+            .unwrap();
+        let chunks: Vec<_> = stream.collect().await;
+        let Some(StreamChunk::Finish { reason: FinishReason::Error { failure }, .. }) = chunks.last() else {
+            panic!("expected a failed finish, got {chunks:?}");
+        };
+        assert_eq!(failure.request_id.as_deref(), Some("r1"));
+        assert_eq!(failure.trace_id.as_deref(), Some("t1"));
     }
 
     #[tokio::test]

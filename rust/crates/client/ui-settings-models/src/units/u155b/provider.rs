@@ -45,6 +45,8 @@ pub enum ProviderWrite {
     Written,
     Conflict,
     Refused(String),
+    /// The call broke off, so the change may or may not be saved.
+    Unconfirmed,
 }
 
 /// Model interrogation of a not-yet-declared provider. The credential is optional and transient.
@@ -390,11 +392,12 @@ impl CustomProviderCard {
                             cx.notify();
                         });
                     }
-                    ProviderWrite::Conflict | ProviderWrite::Refused(_) => {
+                    ProviderWrite::Conflict | ProviderWrite::Refused(_) | ProviderWrite::Unconfirmed => {
                         let _ = view.update(cx, |view, cx| {
                             view.failure = Some(match reply {
                                 ProviderWrite::Conflict => ModelsCopy::current(cx).text("conflict"),
                                 ProviderWrite::Refused(message) => message,
+                                ProviderWrite::Unconfirmed => ModelsCopy::current(cx).text("unconfirmed"),
                                 ProviderWrite::Written => unreachable!(),
                             });
                             view.set_busy(true, false, cx);
