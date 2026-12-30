@@ -184,3 +184,120 @@ fn trajectory_ledger_and_timeline_small_history(cx: &mut TestAppContext) {
 fn trajectory_ledger_and_timeline_5000_events(cx: &mut TestAppContext) {
     run(cx, 5_000);
 }
+
+#[derive(Default)]
+struct ReleasePage(Option<gpui::AnyView>);
+
+impl gpui::Render for ReleasePage {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().flex().flex_col().child(
+            div().flex_1().min_h_0().children(self.0.iter().cloned()),
+        )
+    }
+}
+
+/// Mount and unmount the production view in a keyless window. The synthetic
+/// producer lives outside the measured allocations; no Host follow is opened.
+fn close_cycles<V: gpui::Render>(
+    cx: &mut TestAppContext,
+    label: &str,
+    selector: &'static str,
+    create: impl Fn(&mut Context<ReleasePage>) -> Entity<V>,
+) {
+    const ROUNDS: usize = 20;
+    let (root, cx) = cx.add_window_view(|_, _| ReleasePage::default());
+    cx.simulate_resize(size(px(1100.0), px(760.0)));
+    let picture = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, cx| window.draw(cx).clear());
+        cx.run_until_parked();
+    };
+    let cycle = |cx: &mut gpui::VisualTestContext| {
+        let released = root.update(cx, |root, cx| {
+            let child = create(cx);
+            let released = child.downgrade();
+            root.0 = Some(child.into());
+            cx.notify();
+            released
+        });
+        picture(cx);
+        assert!(cx.debug_bounds(selector).is_some(), "{label} was not mounted");
+        root.update(cx, |root, cx| {
+            root.0 = None;
+            cx.notify();
+        });
+        picture(cx);
+        assert!(released.upgrade().is_none(), "closed {label} still has a strong owner");
+    };
+    cycle(cx);
+    let mut closed = [0; ROUNDS];
+    let mem = measured(|| {
+        for bytes in &mut closed {
+            cycle(cx);
+            *bytes = current().retained;
+        }
+    });
+    eprintln!("{label}: retained after the last close {} B, peak {} B", closed[ROUNDS - 1], mem.peak);
+    assert!(closed[ROUNDS - 1] <= closed[0] + 1024, "{label} keeps more with each close: {closed:?}");
+}
+
+struct EmptyPage;
+
+impl gpui::Render for EmptyPage {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().debug_selector(|| "empty-page".to_owned()).size_full().child("Nothing here")
+    }
+}
+
+#[gpui::test]
+fn an_empty_page_leaves_nothing_behind(cx: &mut TestAppContext) {
+    dsh_setup(cx);
+    close_cycles(cx, "Empty page", "empty-page", |cx| cx.new(|_| EmptyPage));
+}
+
+fn dsh_setup(cx: &mut TestAppContext) {
+    cx.update(|cx| dsh_ui_prelude::init(cx, dsh_ui_prelude::Appearance::Dark, dsh_ui_prelude::Locale::En));
+}
+
+#[gpui::test]
+fn a_closed_trajectory_leaves_nothing_behind(cx: &mut TestAppContext) {
+    dsh_setup(cx);
+    let t = cx.update(|cx| Translator::new(locale_of(cx)));
+    let source = {
+        let mut feed = Feed::default();
+        assert!(feed.receive(&json!({"type":"snapshot","records":log(640)})));
+        input(&feed, &t)
+    };
+    close_cycles(cx, "Trajectory (640 events)", "trajectory-table-scroll", |cx| {
+        let toolbar = cx.new(|cx| TrajectoryToolbarView::new(TrajectoryView::idle_toolbar(t.clone()), cx));
+        let timeline = cx.new(|cx| TrajectoryTimelineView::new(t.clone(), cx));
+        let table = cx.new(|cx| TrajectoryTable::new(locale_of(cx), cx));
+        cx.new(|cx| {
+            let mut view = TrajectoryView::new(t.clone(), toolbar, timeline, table, cx);
+            view.update_input(source.clone(), cx);
+            view
+        })
+    });
+}
+
+#[gpui::test]
+fn a_closed_timeline_leaves_nothing_behind(cx: &mut TestAppContext) {
+    use dsh_experimental_timeline::units::u053b::records::TimelineView;
+    use dsh_experimental_timeline::units::u057b::{panel::TimelinePanelView, task_actions::PlaybackState};
+
+    dsh_setup(cx);
+    let tasks: Vec<_> = (0..203).map(|ix| json!({"id":format!("task-{ix}"),"parent":null,
+        "title":format!("Synthetic task {ix}"),"status":"pending","done":[0,1],"timeShare":1,
+        "remaining":null,"mode":"serial","note":"Review synthetic progress. ".repeat(20),
+        "createdAt":0,"updatedAt":0})).collect();
+    let data: TimelineView = serde_json::from_value(json!({"trees":[{"id":"plan","title":"Synthetic plan",
+        "description":"","tasks":tasks,"createdAt":0}],"annotations":[],"activeTreeId":"plan","reports":[],"error":null})).unwrap();
+    close_cycles(cx, "Timeline (203 tasks)", "timeline-row-task-0", |cx| {
+        cx.new(|cx| {
+            let playback = PlaybackState { annotations: Default::default(), trees: data.trees.clone().into(), now: 60_000.0 };
+            let mut panel = TimelinePanelView::new("timeline-fixture", playback, "en", cx);
+            panel.view = Some(Rc::new(data.clone()));
+            panel.sidebar_expanded_visible = true;
+            panel
+        })
+    });
+}

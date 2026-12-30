@@ -1284,6 +1284,8 @@ impl App {
             for (entity_id, mut entity) in dropped {
                 self.observers.remove(&entity_id);
                 self.event_listeners.remove(&entity_id);
+                // Ids are not used again, so an entry left here would stay.
+                self.window_invalidators_by_entity.remove(&entity_id);
                 for release_callback in self.release_listeners.remove(&entity_id) {
                     release_callback(entity.as_mut(), self);
                 }
@@ -2450,7 +2452,7 @@ impl<'a, T> Drop for GpuiBorrow<'a, T> {
 mod test {
     use std::{cell::RefCell, rc::Rc};
 
-    use crate::{AppContext, TestAppContext};
+    use crate::{AnyView, AppContext, Context, IntoElement, ParentElement, Render, TestAppContext, Window, div};
 
     #[test]
     fn test_gpui_borrow() {
@@ -2481,5 +2483,41 @@ mod test {
         });
 
         assert_eq!(*observation_count.borrow(), 2);
+    }
+
+    struct Page;
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+        }
+    }
+
+    #[derive(Default)]
+    struct Pages(Option<AnyView>);
+
+    impl Render for Pages {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().children(self.0.clone())
+        }
+    }
+
+    #[test]
+    fn a_closed_view_leaves_no_entry_behind() {
+        let mut cx = TestAppContext::single();
+        let (pages, cx) = cx.add_window_view(|_, _| Pages::default());
+        let mut known = Vec::new();
+        for _ in 0..3 {
+            for open in [true, false] {
+                pages.update(cx, |pages, cx| {
+                    pages.0 = open.then(|| cx.new(|_| Page).into());
+                    cx.notify();
+                });
+                cx.update(|window, cx| window.draw(cx).clear());
+                cx.run_until_parked();
+                known.push(cx.update(|_, cx| cx.window_invalidators_by_entity.len()));
+            }
+        }
+        assert_eq!(known, [2, 1, 2, 1, 2, 1]);
     }
 }

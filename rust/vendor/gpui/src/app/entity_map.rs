@@ -811,13 +811,16 @@ impl LeakDetector {
     }
 
     pub fn handle_released(&mut self, entity_id: EntityId, handle_id: HandleId) {
-        let handles = self.entity_handles.entry(entity_id).or_default();
-        handles.remove(&handle_id);
+        if let Some(handles) = self.entity_handles.get_mut(&entity_id) {
+            handles.remove(&handle_id);
+            if handles.is_empty() {
+                self.entity_handles.remove(&entity_id);
+            }
+        }
     }
 
     pub fn assert_released(&mut self, entity_id: EntityId) {
-        let handles = self.entity_handles.entry(entity_id).or_default();
-        if !handles.is_empty() {
+        if let Some(handles) = self.entity_handles.get_mut(&entity_id) {
             for backtrace in handles.values_mut() {
                 if let Some(mut backtrace) = backtrace.take() {
                     backtrace.resolve();
