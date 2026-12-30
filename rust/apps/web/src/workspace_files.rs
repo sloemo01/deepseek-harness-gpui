@@ -732,13 +732,15 @@ impl WorkspaceFilesHost {
         Ok(listing)
     }
 
-    /// Oracle `search`: workspace-relative file discovery through the packaged
-    /// ripgrep subprocess, projected by the shared bounded shallow-first
-    /// matcher. A missing packaged binary rejects as `search-failed`, exactly
+    /// Oracle `search`: file discovery through the packaged ripgrep
+    /// subprocess, projected by the shared bounded shallow-first matcher.
+    /// With `below` only that folder of the workspace is searched, and paths
+    /// are relative to it. A missing packaged binary rejects as `search-failed`, exactly
     /// the oracle's behavior when the subprocess provider cannot execute rg.
     pub async fn search(
         &self,
         workspace_root: PathBuf,
+        below: Option<String>,
         request: WorkspaceFileSearchRequest,
     ) -> Result<WorkspaceFileSearchResult, RemoteFailure> {
         let query = request.query.trim().to_owned();
@@ -760,6 +762,31 @@ impl WorkspaceFilesHost {
                 &workspace_root.display().to_string(),
             ));
         }
+        let searched = match below {
+            None => root_real,
+            Some(path) => {
+                let target = resolve_path(&workspace_root, &path)?;
+                let metadata = std::fs::metadata(&target).map_err(|_| {
+                    failure_at("workspace-file/not-found", format!("no entry at \"{path}\""), &path)
+                })?;
+                if !metadata.is_dir() {
+                    let kind = if metadata.is_file() { "file" } else { "other" };
+                    return Err(failure_at(
+                        "workspace-file/not-directory",
+                        format!("\"{path}\" is a {kind}"),
+                        &path,
+                    ));
+                }
+                if !contains(&root_real, &target) {
+                    return Err(failure_at(
+                        "workspace-file/outside-workspace",
+                        format!("\"{path}\" is outside the workspace"),
+                        &path,
+                    ));
+                }
+                target
+            }
+        };
         let exclusion = |excluded: &str| {
             let literal: String = excluded
                 .chars()
@@ -799,7 +826,7 @@ impl WorkspaceFilesHost {
             let handle = dsh_util_ripgrep::units::u075b::spawn_ripgrep(
                 dsh_util_ripgrep::units::u075b::RipgrepSpawnSpec {
                     argv,
-                    cwd: Some(root_real),
+                    cwd: Some(searched),
                 },
             )
             .await

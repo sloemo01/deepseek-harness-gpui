@@ -12058,7 +12058,7 @@ fn finish_dispatcher(
         &mut dispatcher,
         "workspaceFiles",
         "search",
-        vec!["workspaceFileScope", "request"],
+        vec!["workspaceFileScope", "location", "request"],
         {
             let backend = backend.clone();
             let host = workspace_files.clone();
@@ -12068,9 +12068,14 @@ fn finish_dispatcher(
                 Box::pin(async move {
                     let scope: WorkspaceFileScopeWire =
                         decode(&args, 0, "workspaceFiles/search scope")?;
-                    let request = decode(&args, 1, "workspaceFiles/search request")?;
+                    // The folder to search below; callers from before 0.4.0 send none.
+                    let below = match args.get(1) {
+                        None | Some(Value::Null) => None,
+                        Some(_) => Some(local_path(&args, 1, "workspaceFiles/search location")?),
+                    };
+                    let request = decode(&args, 2, "workspaceFiles/search request")?;
                     let root = backend.workspace_file_root(&scope).await?;
-                    encode(host.search(root, request).await?)
+                    encode(host.search(root, below, request).await?)
                 })
             })
         },
@@ -22806,6 +22811,62 @@ export function apply(ctx) {
         drop(discovery_handle);
         std::fs::remove_dir_all(root).unwrap();
     }
+    #[tokio::test]
+    async fn workspace_files_search_starts_below_a_given_folder() {
+        let root = test_root();
+        let workspace = root.join("workspace");
+        std::fs::create_dir_all(workspace.join("sub")).expect("fixture dirs");
+        std::fs::write(workspace.join("alpha.txt"), "a").expect("alpha");
+        std::fs::write(workspace.join("sub").join("alphabet.txt"), "b").expect("nested");
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let created = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: None,
+                cwd: Some(workspace.display().to_string()),
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .expect("create session");
+        let session_id = created["sessionId"].as_str().expect("session id").to_owned();
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let search = |location: Option<Value>| {
+            let mut args = json!({"workspaceFileScopeId": session_id, "request": {"query": "alpha"}});
+            if let Some(location) = location {
+                args["location"] = location;
+            }
+            dispatcher.invoke(remote_namespace_request("workspaceFiles", "search", args))
+        };
+        let paths = |result: Value| {
+            let matches = result["matches"].as_array().expect("matches");
+            matches.iter().map(|entry| entry["path"].as_str().unwrap().to_owned()).collect::<Vec<_>>()
+        };
+
+        let elsewhere = search(Some(json!({"path": "/srv", "hostId": "dev"}))).await.expect_err("other host");
+        assert_eq!(elsewhere.code, "workspace-file/host-not-authorized");
+        let outside = search(Some(json!({"path": root.display().to_string()}))).await.expect_err("outside");
+        assert_eq!(outside.code, "workspace-file/outside-workspace");
+        let file = workspace.join("alpha.txt").display().to_string();
+        let file = search(Some(json!({"path": file}))).await.expect_err("a file");
+        assert_eq!(file.code, "workspace-file/not-directory");
+
+        // The searches below need the packaged ripgrep.
+        let whole = match search(None).await {
+            Ok(result) => paths(result),
+            Err(error) => {
+                assert!(std::env::var_os("DSH_TEST_REQUIRE_RG").is_none(), "{error:?}");
+                assert_eq!(error.code, "workspace-file/search-failed");
+                return;
+            }
+        };
+        assert_eq!(whole, ["alpha.txt", "sub/alphabet.txt"]);
+        let from_root = json!({"path": workspace.display().to_string()});
+        assert_eq!(paths(search(Some(from_root)).await.expect("root")), whole);
+        let below = json!({"path": workspace.join("sub").display().to_string()});
+        assert_eq!(paths(search(Some(below)).await.expect("subfolder")), ["alphabet.txt"]);
+        std::fs::remove_dir_all(root).ok();
+    }
+
     /// End-to-end through the same Typert dispatcher the browser unary/stream
     /// carriers forward into: `workspaceFiles` endpoints must resolve, confine
     /// directory observations to the workspace, and stream change frames.
