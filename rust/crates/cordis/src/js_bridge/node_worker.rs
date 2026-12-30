@@ -5393,6 +5393,7 @@ const workerEvents = {
       };
       return Reflect.apply(callback, thisArg, [...args, next]);
     };
+    if (name === 'user-questions/request' && questionsStaySilent(request)) return whileAgentWaits(request, dispatch);
     if (invocation?.captureFileIntents && args[1] === invocation.exec
         && (name === 'fs/write-intent' || name === 'fs/edit-intent' || name === 'fs/delete-intent')) {
       return Promise.resolve(dispatch()).then(async intent => {
@@ -9825,6 +9826,7 @@ function makeCommandsProjection() {
 
 "#,
 include_str!("agent_loop.js"), "\n",
+include_str!("agent_waits.js"), "\n",
 include_str!("approval_answerers.js"), "\n",
 include_str!("compaction.js"), "\n",
 include_str!("deepseek_chat_import.js"), "\n",

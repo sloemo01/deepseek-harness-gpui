@@ -309,3 +309,36 @@ try {
         "newer-names-workspaces-passed",
     );
 }
+
+#[test]
+fn plugins_hear_when_a_question_waits_for_the_person() {
+    run_worker_module_driver(
+        "newer-names-question",
+        r#"
+try {
+  const assert = (await import('node:assert/strict')).default;
+  const agent = mirrorAgent('chat');
+  const heard = [];
+  for (const name of ['agent/paused', 'agent/resumed']) {
+    workerEvents.on(name, ({ agent: told, id, cancelled }) => { heard.push([name, told.id, id, cancelled ?? null]); });
+  }
+  const stopped = new AbortController();
+  const ask = (answer, signal) => workerEvents.waterfall({}, 'user-questions/request', { agent, signal, questions: [] }, answer);
+  assert.equal(await ask(async () => 'yes'), 'yes');
+  await assert.rejects(ask(async () => { stopped.abort(); throw new Error('stopped'); }, stopped.signal), /stopped/);
+  const ids = [heard[0][2], heard[2][2]];
+  assert.notEqual(ids[0], ids[1]);
+  assert.deepEqual(heard, [
+    ['agent/paused', 'chat', ids[0], null], ['agent/resumed', 'chat', ids[0], null],
+    ['agent/paused', 'chat', ids[1], null], ['agent/resumed', 'chat', ids[1], true],
+  ]);
+  // The questions service of 0.4.0 says both itself.
+  serviceRegistry.userQuestions = { withPause() {} };
+  await ask(async () => 'yes');
+  assert.equal(heard.length, 4);
+  console.error('newer-names-question-passed'); process.stderr.write('\n', () => process.exit(0));
+} catch (error) { console.error(error?.stack ?? error); process.stderr.write('\n', () => process.exit(1)); }
+"#,
+        "newer-names-question-passed",
+    );
+}
