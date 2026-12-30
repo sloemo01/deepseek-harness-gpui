@@ -67,7 +67,7 @@ impl Default for SelectionState {
 impl Hero {
     /// Re-read the transcript selection after a press, drag or keyboard
     /// extension, admitting the Quote action for a selection inside one row or
-    /// over the replies of one turn.
+    /// over the rows of one turn.
     pub(super) fn selection_changed(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         let selection = &self.turn.selection;
         if selection.is_empty() && self.selection_quotes.target.is_none() {
@@ -78,7 +78,9 @@ impl Hero {
         let rows = selection.selected_rows();
         let covered = rows.first().zip(rows.last()).and_then(|(first, last)| lines.get(first.row..=last.row));
         let one_turn = covered.is_some_and(|lines| {
-            !lines.iter().any(|line| matches!(line, ChatLine::User { .. } | ChatLine::Trigger { .. }))
+            !lines.iter().any(|line| {
+                matches!(line, ChatLine::User { .. } | ChatLine::Answers { .. } | ChatLine::Trigger { .. })
+            })
         });
         let end = selection.ends()[usize::from(!backward)];
         let bounds = end.or(rows.last().map(|row| row.bounds));
@@ -162,7 +164,7 @@ impl Hero {
             return;
         }
         let shares: Vec<_> = target.shares.iter().map(|(row, share)| self.quoted(*row, share)).collect();
-        if !self.insert_quote(&shares.join("\n\n"), window, cx) {
+        if !self.insert_quote(&shares.join(target.separator), window, cx) {
             return;
         }
         self.turn.selection.clear();

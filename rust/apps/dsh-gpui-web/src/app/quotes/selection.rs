@@ -44,6 +44,8 @@ pub(crate) struct Target {
     pub(super) row: usize,
     /// `readText()` — the clamped selection text, trimmed.
     pub(super) text: String,
+    /// What separates the shares, in `text` and in the quote made of them.
+    pub(super) separator: &'static str,
     /// The rows the text comes from, with their shares.
     pub(super) shares: Vec<(usize, Selected)>,
     /// Window bounds of the caret at the end the selection was dragged to.
@@ -56,39 +58,38 @@ pub(crate) struct Target {
 ///
 /// The oracle requires a noncollapsed selection and clamps one that ends after
 /// its source when only whitespace lies beyond it (`endInSource`). Native rows
-/// are the sources. A selection over several of them is admitted where it
-/// begins in a reply and stays in `one_turn`: it takes the replies and leaves
-/// out the steps between them.
+/// are the sources. A selection over several of them is admitted where it stays
+/// in `one_turn`: it takes the replies and leaves out the steps between them,
+/// or takes all of it where it covers no reply.
 pub(super) fn admit(
     rows: &[Row],
     one_turn: bool,
     session: &str,
     writability: SessionWritability,
 ) -> Option<Target> {
-    let first = rows.first()?;
-    if first.share.text.trim().is_empty() {
+    let written: Vec<&Row> = rows.iter().filter(|row| !row.share.text.trim().is_empty()).collect();
+    let first = written.first()?.row;
+    if written.len() > 1 && !one_turn {
         return None;
     }
-    let mut written = rows.iter().filter(|row| !row.share.text.trim().is_empty());
-    let crosses = written.clone().count() > 1;
-    if crosses && !(one_turn && first.reply) {
-        return None;
-    }
-    let shares: Vec<_> = if crosses {
-        written.filter(|row| row.reply).map(|row| (row.row, row.share.clone())).collect()
-    } else {
-        written.next().map(|row| (row.row, row.share.clone())).into_iter().collect()
-    };
-    let text = shares.iter().map(|(_, share)| share.text.trim()).collect::<Vec<_>>().join("\n\n");
+    let replies = written.iter().any(|row| row.reply);
+    let separator = if replies { "\n\n" } else { "\n" };
+    let shares: Vec<_> = written
+        .into_iter()
+        .filter(|row| row.reply || !replies)
+        .map(|row| (row.row, row.share.clone()))
+        .collect();
+    let text = shares.iter().map(|(_, share)| share.text.trim()).collect::<Vec<_>>().join(separator);
     if !admit_interaction(InteractionTrigger::Selection, true, true, writability) {
         return None;
     }
     Some(Target {
         session: session.to_owned(),
-        row: first.row,
+        row: first,
         shares,
+        separator,
         backward: false,
-        text: text.to_owned(),
+        text,
         bounds: Bounds::default(),
     })
 }
@@ -164,8 +165,16 @@ mod tests {
     }
 
     #[test]
-    fn admission_refuses_a_selection_across_messages() {
-        assert!(admit_rows(&rows(&[(2, "one"), (3, "two")]), "s", writable()).is_none());
+    fn admission_refuses_a_selection_across_turns() {
+        assert!(admit(&rows(&[(2, "one"), (3, "two")]), false, "s", writable()).is_none());
+    }
+
+    #[test]
+    fn a_selection_over_steps_alone_takes_their_text() {
+        let admitted = admit_rows(&rows(&[(2, "read the file\n"), (3, "  "), (4, "it has two lines")]), "s", writable())
+            .expect("admitted");
+        assert_eq!(admitted.text, "read the file\nit has two lines");
+        assert_eq!(admitted.shares.iter().map(|(row, _)| *row).collect::<Vec<_>>(), [2, 4]);
     }
 
     #[test]
@@ -177,7 +186,8 @@ mod tests {
         assert_eq!(admitted.text, "first reply\n\nsecond reply");
         assert_eq!(admitted.shares.iter().map(|(row, _)| *row).collect::<Vec<_>>(), [2, 4]);
         assert!(admit(&rows, false, "s", writable()).is_none(), "replies of two turns");
-        assert!(admit(&rows[1..], true, "s", writable()).is_none(), "begins in a step");
+        let admitted = admit(&rows[1..], true, "s", writable()).expect("begins in a step");
+        assert_eq!(admitted.text, "second reply");
     }
 
     #[test]
