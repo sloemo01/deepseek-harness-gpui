@@ -114,6 +114,7 @@ pub fn viewer_endpoint_class(endpoint: &str) -> ViewerEndpointClass {
         "session/searchStream" => ViewerEndpointClass::OwnerOnly,
         "session/selectModel" => ViewerEndpointClass::OwnerOnly,
         "session/updateQueue" => ViewerEndpointClass::OwnerOnly,
+        "session/resumeQueue" => ViewerEndpointClass::OwnerOnly,
         "session/workspacePathApplications" => ViewerEndpointClass::OwnerOnly,
         "sessionStatus/follow" => ViewerEndpointClass::OwnerOnly,
         "sessionStatus/mark" => ViewerEndpointClass::OwnerOnly,
@@ -399,6 +400,7 @@ pub const VIEWER_ENDPOINT_CLASS_TABLE: &[(&str, ViewerEndpointClass)] = &[
     ("session/searchStream", ViewerEndpointClass::OwnerOnly),
     ("session/selectModel", ViewerEndpointClass::OwnerOnly),
     ("session/updateQueue", ViewerEndpointClass::OwnerOnly),
+    ("session/resumeQueue", ViewerEndpointClass::OwnerOnly),
     (
         "session/workspacePathApplications",
         ViewerEndpointClass::OwnerOnly,
@@ -693,7 +695,7 @@ mod tests {
 
     #[test]
     fn table_preserves_complete_source_order_and_classes() {
-        assert_eq!(VIEWER_ENDPOINT_CLASS_TABLE.len(), 207);
+        assert_eq!(VIEWER_ENDPOINT_CLASS_TABLE.len(), 208);
         assert_eq!(
             viewer_endpoint_class("session/prompt"),
             ViewerEndpointClass::ReaderSessionInput

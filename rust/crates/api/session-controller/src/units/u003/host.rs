@@ -53,6 +53,10 @@ pub trait SessionCommandPort: Send + Sync {
         &self,
         request: SessionUpdateQueueRequest,
     ) -> RemoteResult<SessionUpdateQueueValue>;
+    async fn resume_queue(
+        &self,
+        request: SessionResumeQueueRequest,
+    ) -> RemoteResult<SessionResumeQueueValue>;
     fn cancel(&self, request: SessionCancelRequest) -> RemoteResult<SessionCancelValue>;
 }
 
@@ -579,6 +583,14 @@ impl SessionCommandServing {
         request: SessionUpdateQueueRequest,
     ) -> RemoteResult<SessionUpdateQueueValue> {
         self.commands.update_queue(request).await
+    }
+
+    /// Start the waiting messages, exactly as `session/resumeQueue`.
+    pub async fn resume_queue(
+        &self,
+        request: SessionResumeQueueRequest,
+    ) -> RemoteResult<SessionResumeQueueValue> {
+        self.commands.resume_queue(request).await
     }
 
     /// Admit one durable model selection, exactly as `session/selectModel`.

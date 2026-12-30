@@ -3596,6 +3596,7 @@ mod tests {
             "session/modelCatalog",
             "session/selectModel",
             "session/updateQueue",
+            "session/resumeQueue",
             "workspace/initializeDefault",
             "workspace/create",
             "workspace/rename",

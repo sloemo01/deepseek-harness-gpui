@@ -1206,6 +1206,33 @@ impl Agent {
         Ok(())
     }
 
+    /// Start what waits in the inbox, without adding to it: after a stopped or
+    /// failed turn it stays there until somebody asks. Nothing happens with an
+    /// empty inbox, and no second turn starts beside a running one.
+    pub fn wake(&self) {
+        if self.is_disposed() || !self.inbox_state().has_pending() {
+            return;
+        }
+        {
+            let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+            let state = &mut *guard;
+            match &mut state.phase {
+                Phase::Running {
+                    cancel,
+                    wake_requested,
+                    ..
+                } => {
+                    // A stopped turn that is still ending takes the wake then.
+                    *wake_requested |= cancel.is_cancelled();
+                    return;
+                }
+                Phase::Idle { .. } if state.scheduled_wakes != 0 => return,
+                _ => {}
+            }
+        }
+        self.emit_wake();
+    }
+
     fn emit_wake(&self) {
         if let Phase::Maintenance {
             cancel,

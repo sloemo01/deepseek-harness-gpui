@@ -576,11 +576,18 @@ pub struct AcceptedValue {
 }
 
 pub type SessionUpdateQueueValue = AcceptedValue;
+pub type SessionResumeQueueValue = AcceptedValue;
 pub type SessionCancelValue = AcceptedValue;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionCancelRequest {
+    pub session_id: SessionId,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionResumeQueueRequest {
     pub session_id: SessionId,
 }
 

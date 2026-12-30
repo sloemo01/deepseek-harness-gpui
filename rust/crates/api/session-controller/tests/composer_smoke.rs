@@ -2260,6 +2260,73 @@ mod cancellation_during_model_stream {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_wake_sends_what_a_stopped_turn_left_waiting_in_order_and_adds_nothing() {
+        use crate::fixture_tool_turn::{fixture_agent, wait_for_turn_end_count};
+
+        // Right after Stop, while the turn may still be ending, and once it is idle.
+        for wait_first in [false, true] {
+            let agent = fixture_agent(&format!("composer-resume-{wait_first}"));
+            let composer = AgentTurnComposer::install(
+                agent.clone(),
+                TurnCompositionServices::new(
+                    Arc::new(PendingStreamModel {
+                        dropped: Arc::new(AtomicBool::new(false)),
+                        requests: Arc::new(Mutex::new(Vec::new())),
+                    }),
+                    Arc::new(ToolRegistry::new()),
+                ),
+            );
+            let chunk_seen = Arc::new(Notify::new());
+            composer.frames().observe({
+                let chunk_seen = chunk_seen.clone();
+                move |frame| {
+                    if matches!(frame, AssistantFrame::Chunk { .. }) {
+                        chunk_seen.notify_one();
+                    }
+                }
+            });
+            // An empty inbox starts no turn.
+            agent.wake();
+            agent
+                .followup(UserMessage::new_text("stream then hang", "test"))
+                .unwrap();
+            tokio::time::timeout(Duration::from_secs(20), chunk_seen.notified())
+                .await
+                .expect("model stream published its first chunk");
+            for text in ["one", "two"] {
+                agent.followup(UserMessage::new_text(text, "test")).unwrap();
+            }
+            // Beside the running turn a wake starts nothing.
+            agent.wake();
+            agent.cancel(CancelCause::User, true).unwrap();
+            if wait_first {
+                wait_for_turn_end_count(&agent, 1).await;
+                tokio::time::timeout(Duration::from_secs(20), agent.when_idle())
+                    .await
+                    .expect("stopped turn reached quiescence");
+                assert_eq!(agent.inbox_state().next_turn.len(), 2, "nothing is sent by itself");
+            }
+            agent.wake();
+            agent.wake();
+            wait_for_turn_end_count(&agent, 3).await;
+            tokio::time::timeout(Duration::from_secs(20), agent.when_idle())
+                .await
+                .expect("the waiting messages ran");
+
+            let events = agent.events();
+            let sent = events
+                .iter()
+                .filter(|event| event.kind == "user/message")
+                .filter_map(|event| event.data["content"][0]["text"].as_str())
+                .collect::<Vec<_>>();
+            assert_eq!(sent, ["stream then hang", "one", "two"]);
+            assert_eq!(events.iter().filter(|event| event.kind == "turn/start").count(), 3);
+            assert!(!agent.inbox_state().has_pending());
+            assert_eq!(composer.last_error(), None);
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn cancellation_commits_the_streamed_prefix_and_releases_the_model_stream() {
         let header = SessionHeader {
             version: SESSION_FORMAT_VERSION,

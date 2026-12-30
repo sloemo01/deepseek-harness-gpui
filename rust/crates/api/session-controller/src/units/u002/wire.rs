@@ -392,6 +392,20 @@ pub struct SessionUpdateQueueValue {
     pub accepted: bool,
 }
 
+/// Request to start the messages that wait in the inbox.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(crate = "::dsh_prelude::serde", rename_all = "camelCase")]
+pub struct SessionResumeQueueRequest {
+    pub session_id: SessionId,
+}
+
+/// Receipt once the waiting messages were asked to start.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(crate = "::dsh_prelude::serde")]
+pub struct SessionResumeQueueValue {
+    pub accepted: bool,
+}
+
 /// Active-turn cancellation request.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(crate = "::dsh_prelude::serde", rename_all = "camelCase")]

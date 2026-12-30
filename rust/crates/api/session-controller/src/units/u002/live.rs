@@ -262,6 +262,16 @@ impl CommandAgentFacade for LiveAgentFacade {
             .cancel(CancelCause::User, true)
             .map_err(|error| error.to_string())
     }
+
+    fn wake(&self) -> Result<(), String> {
+        // With nothing waiting there is nothing to compose a turn for.
+        if !self.agent.inbox_state().has_pending() {
+            return Ok(());
+        }
+        self.require_composed()?;
+        self.agent.wake();
+        Ok(())
+    }
 }
 
 #[async_trait]

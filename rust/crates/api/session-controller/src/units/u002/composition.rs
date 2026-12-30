@@ -169,6 +169,13 @@ impl SessionCommandPort for CommandPortAdapter {
         convert_out(self.controller.update_queue(convert_in(&request)?).await)
     }
 
+    async fn resume_queue(
+        &self,
+        request: u3::SessionResumeQueueRequest,
+    ) -> Result<u3::SessionResumeQueueValue, HostFailure> {
+        convert_out(self.controller.resume_queue(convert_in(&request)?).await)
+    }
+
     fn cancel(
         &self,
         request: u3::SessionCancelRequest,

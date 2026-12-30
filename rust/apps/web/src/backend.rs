@@ -61,7 +61,7 @@ use dsh_api_session_controller::units::u003::wire::{
     SessionWireHeader, SubagentMode,
 };
 use dsh_api_session_controller::units::u003::wire::{
-    SessionAttachmentRequest, SessionForkRequest, SessionUpdateQueueRequest,
+    SessionAttachmentRequest, SessionForkRequest, SessionResumeQueueRequest, SessionUpdateQueueRequest,
 };
 use dsh_api_session_controller::units::u010b::history_records::{HistoryCut, OpeningTurnScan, history_entry_bytes, resume_suffix};
 use dsh_api_settings_controller::units::u006b::{
@@ -9457,6 +9457,22 @@ impl BrowserBackend {
         encode(value)
     }
 
+    /// `session/resumeQueue` through the serving adapter.
+    async fn session_resume_queue(
+        &self,
+        request: SessionResumeQueueRequest,
+    ) -> Result<Value, RemoteFailure> {
+        self.refuse_trashed(request.session_id.as_str()).await?;
+        let Some(serving) = self.command_serving() else {
+            return Err(failure(
+                "session/agent-unavailable",
+                "no production agent runtime is composed for browser queue mutation yet",
+            ));
+        };
+        let value = serving.resume_queue(request).await.map_err(serving_failure)?;
+        encode(value)
+    }
+
     async fn session_follow_stream(
         &self,
         request: SessionFollowRequest,
@@ -12658,6 +12674,16 @@ fn finish_dispatcher(
             })
         },
     );
+    register_unary(&mut dispatcher, "session", "resumeQueue", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/resumeQueue request")?;
+                backend.session_resume_queue(request).await
+            })
+        })
+    });
 
     register_unary(&mut dispatcher, "session", "cancel", vec!["request"], {
         let backend = backend.clone();
@@ -19411,6 +19437,16 @@ export function apply(ctx, config) {
             Err(unavailable("update_queue"))
         }
 
+        async fn resume_queue(
+            &self,
+            _request: dsh_api_session_controller::units::u003::wire::SessionResumeQueueRequest,
+        ) -> Result<
+            dsh_api_session_controller::units::u003::wire::SessionResumeQueueValue,
+            dsh_api_session_controller::units::u003::wire::RemoteFailure,
+        > {
+            Err(unavailable("resume_queue"))
+        }
+
         fn cancel(
             &self,
             request: dsh_api_session_controller::units::u003::wire::SessionCancelRequest,
@@ -19875,6 +19911,15 @@ export function apply(ctx, config) {
         .await
         .expect_err("no queue item is pending");
         assert_eq!(missing.code, "session/queue-item-not-found");
+        // With nothing waiting, resuming the queue is accepted and does nothing.
+        let resumed = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/resumeQueue",
+            json!({ "request": { "sessionId": session_id.as_str() } }),
+        )
+        .await
+        .expect("an empty queue is accepted");
+        assert_eq!(resumed["accepted"], json!(true));
         let _ = std::fs::remove_dir_all(root);
     }
 

@@ -17,7 +17,8 @@ use crate::units::u002::wire::{
     ModelSelection, PromptContentPart, PromptMode, QueueAction, SessionAttachmentRequest,
     SessionAttachmentValue, SessionCancelRequest, SessionCancelValue, SessionCreateRequest,
     SessionCreateValue, SessionForkRequest, SessionForkValue, SessionPromptRequest,
-    SessionPromptValue, SessionRenameRequest, SessionRenameValue, SessionSelectModelRequest,
+    SessionPromptValue, SessionRenameRequest, SessionRenameValue, SessionResumeQueueRequest,
+    SessionResumeQueueValue, SessionSelectModelRequest,
     SessionSelectModelValue, SessionUpdateQueueRequest, SessionUpdateQueueValue, SessionWireEvent,
     SessionWireHeader,
 };
@@ -73,6 +74,8 @@ pub trait CommandAgentFacade: Send + Sync {
     fn replace_inbox(&self, item_id: &str, content: Vec<Value>) -> Result<(), String>;
     fn remove_inbox(&self, item_id: &str) -> Result<(), String>;
     fn cancel_user_keep_inbox(&self) -> Result<(), String>;
+    /// Start the waiting messages; see `Agent::wake`.
+    fn wake(&self) -> Result<(), String>;
 }
 
 /// Agent lookup/resume seam. Production adapters delegate cold activation to
@@ -766,22 +769,7 @@ impl SessionCommandController {
                 Err(error) => return Err(error),
             },
         };
-        if has_api_session_subagent_owner(&agent.header()) {
-            let identity = self.projections.projection_value(&agent.id(), "subagent");
-            let continuable = identity
-                .as_ref()
-                .and_then(|value| value.get("mode"))
-                .and_then(Value::as_str)
-                == Some("continuable");
-            let seq = identity
-                .as_ref()
-                .and_then(|value| value.get("seq"))
-                .and_then(Value::as_i64)
-                .unwrap_or(-1);
-            if !continuable || seq < agent.inherited_event_count() as i64 {
-                return Err(api_session_subagent_ownership_error(&request.session_id));
-            }
-        }
+        self.assert_queue_mutable(agent.as_ref(), &request.session_id)?;
         let inbox = agent.inbox_snapshot();
         let next_turn = inbox
             .next_turn
@@ -864,6 +852,49 @@ impl SessionCommandController {
             }
         }
         Ok(SessionUpdateQueueValue { accepted: true })
+    }
+
+    /// Start the messages that wait after a stopped or failed turn, in their
+    /// order. Nothing is added to the inbox.
+    pub async fn resume_queue(
+        &self,
+        request: SessionResumeQueueRequest,
+    ) -> RemoteResult<SessionResumeQueueValue> {
+        let agent = match self.resolver.live_agent(&request.session_id) {
+            Some(agent) => agent,
+            None => self.resolver.resolve_agent(&request.session_id).await?,
+        };
+        self.assert_queue_mutable(agent.as_ref(), &request.session_id)?;
+        agent.wake().map_err(|reason| {
+            RemoteError::new(
+                "session/agent-busy",
+                "prompt rejected",
+                json!({ "reason": reason }),
+            )
+        })?;
+        Ok(SessionResumeQueueValue { accepted: true })
+    }
+
+    /// The queue of an ordinary chat, or of a subagent of its own that can be continued.
+    fn assert_queue_mutable(&self, agent: &dyn CommandAgentFacade, session_id: &str) -> RemoteResult<()> {
+        if !has_api_session_subagent_owner(&agent.header()) {
+            return Ok(());
+        }
+        let identity = self.projections.projection_value(&agent.id(), "subagent");
+        let continuable = identity
+            .as_ref()
+            .and_then(|value| value.get("mode"))
+            .and_then(Value::as_str)
+            == Some("continuable");
+        let seq = identity
+            .as_ref()
+            .and_then(|value| value.get("seq"))
+            .and_then(Value::as_i64)
+            .unwrap_or(-1);
+        if !continuable || seq < agent.inherited_event_count() as i64 {
+            return Err(api_session_subagent_ownership_error(session_id));
+        }
+        Ok(())
     }
 
     /// Cancel one live ordinary Agent while retaining pending inbox work.
