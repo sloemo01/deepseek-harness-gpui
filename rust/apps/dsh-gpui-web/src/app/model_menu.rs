@@ -895,7 +895,7 @@ pub(super) fn chip(
     hero: WeakEntity<Hero>,
     cx: &App,
 ) -> Option<AnyElement> {
-    if menu.projection_failed {
+    if menu.projection_failed && values.model().is_none() {
         menu.last_drawn.borrow_mut().take();
         return None;
     }

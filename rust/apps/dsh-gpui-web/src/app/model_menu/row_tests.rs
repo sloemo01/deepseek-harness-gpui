@@ -104,6 +104,12 @@ fn first_open_never_presents_the_catalog_default_as_the_stored_model(cx: &mut Te
         "the held first read must not paint a new catalog guess"
     );
     hero.update_in(cx, |hero, window, cx| {
+        hero.permission.projection_answer(0, false);
+        hero.sync_composer(window, cx);
+    });
+    assert!(paint(cx).is_none(), "no model is known after the cold read fails");
+
+    hero.update_in(cx, |hero, window, cx| {
         hero.turn.projections.borrow_mut().model_selection = Some(
             serde_json::from_value(json!({
                 "next": { "provider": "fixture", "model": "beta", "reasoningEffort": "high" }
@@ -121,9 +127,10 @@ fn first_open_never_presents_the_catalog_default_as_the_stored_model(cx: &mut Te
         hero.permission.projection_answer(0, false);
         hero.sync_composer(window, cx);
     });
-    assert!(
-        paint(cx).is_none(),
-        "a failed reply is not a catalog default"
+    assert_eq!(
+        paint(cx),
+        Some(("Stored Beta".into(), Some("High".into()), 1)),
+        "a failed refresh keeps the model already read for this chat"
     );
     hero.update_in(cx, |hero, window, cx| {
         hero.permission.projection_answer(0, true);
