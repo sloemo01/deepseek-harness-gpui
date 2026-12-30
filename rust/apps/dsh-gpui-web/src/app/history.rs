@@ -218,6 +218,18 @@ fn exact_result(page: ExactRecord, seq: i64, call_id: &str) -> Option<Arc<str>> 
     (id == call_id).then(|| Arc::from(event.to_string()))
 }
 
+fn finish_read(turn: &mut Turn, session: &str, call: &ToolCall, raw: Option<Arc<str>>) {
+    // A carrier reconnect may retain this exact call in the older prefix.
+    // The immutable result belongs to the session and retained call, not the carrier.
+    if turn.session.as_deref() == Some(session) {
+        turn.restore_history_result(call, raw);
+    }
+    if call.access() == ResultAccess::Loading {
+        // The call may still be parked, even when the current history discarded it.
+        call.finish_result_read(None);
+    }
+}
+
 fn read_result(
     call: ToolCall,
     retry: bool,
@@ -226,12 +238,11 @@ fn read_result(
     cx: &mut App,
 ) {
     let _ = hero.update(cx, |hero: &mut Hero, cx: &mut Context<Hero>| {
-        let (Some(session), Some(seq)) = (&hero.turn.session, call.result_seq()) else { return };
+        let (Some(session), Some(seq)) = (hero.turn.session.clone(), call.result_seq()) else { return };
         if !call.begin_result_read(retry) {
             return;
         }
-        let address = hero.subagents.wire_address(session);
-        let generation = hero.turn.follow_generation;
+        let address = hero.subagents.wire_address(&session);
         cx.spawn_in(window, async move |owner, cx| {
             let page = super::super::transport::unary_result_within::<ExactRecord>(
                 // Old Hosts ignore atSeq but still bound the reply to this cut.
@@ -240,14 +251,7 @@ fn read_result(
             ).await;
             let raw = page.ok().flatten().and_then(|page| exact_result(page, seq, call.call_id()));
             let _ = owner.update(cx, |hero, cx| {
-                // The immutable event belongs to this call, not the next chat.
-                if hero.turn.follow_generation != generation {
-                    if call.access() == ResultAccess::Loading {
-                        call.finish_result_read(None);
-                    }
-                    return;
-                }
-                hero.turn.restore_history_result(&call, raw);
+                finish_read(&mut hero.turn, &session, &call, raw);
                 cx.notify();
             });
         }).detach();
@@ -326,6 +330,7 @@ mod tests {
         cx.update(|cx| {
             dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
             let mut turn = Turn::new();
+            turn.session = Some("owner".into());
             turn.fold_record(&json!({"type":"turn/start","seq":0,"time":3,"data":{"turn":1}}));
             turn.fold_record(&json!({"type":"assistant/message","seq":1,"time":4,"data":{"turn":1,"message":{"content":[
                 {"type":"tool-call","id":"r1","name":"fixture","arguments":{"path":"fixture.txt"}}
@@ -346,12 +351,17 @@ mod tests {
             assert!((call.for_plugin("fixture").read)().is_none(), "never send a result stub to a plugin");
 
             let mismatched = serde_json::from_value(json!({"cursor":3,"records":[{"event":result}]})).unwrap();
-            turn.restore_history_result(&call, exact_result(mismatched, 2, "r1"));
+            finish_read(&mut turn, "owner", &call, exact_result(mismatched, 2, "r1"));
             assert!(call.access() == ResultAccess::Failed);
             assert!(!call.begin_result_read(false));
             assert!(call.begin_result_read(true));
             let page = serde_json::from_value(json!({"cursor":2,"records":[{"event":result}]})).unwrap();
-            turn.restore_history_result(&call, exact_result(page, 2, "r1"));
+            let raw = exact_result(page, 2, "r1");
+            finish_read(&mut turn, "other", &call, raw.clone());
+            assert!(call.access() == ResultAccess::Failed);
+            assert!(call.begin_result_read(true));
+            turn.follow_generation += 1;
+            finish_read(&mut turn, "owner", &call, raw);
             assert!(call.access() == ResultAccess::Present);
             assert_eq!((call.for_plugin("fixture").read)().as_deref(), Some(original.as_str()));
             assert!(call.view(cx).body.is_some(), "the native card can copy the restored output");
