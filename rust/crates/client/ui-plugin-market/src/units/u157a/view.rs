@@ -16,6 +16,7 @@
 use std::{cmp::Ordering, rc::Rc, time::Duration};
 
 use dsh_client_ui_primitives::units::u131b::artwork::{PluginArtworkKind, plugin_artwork_image};
+use dsh_client_ui_primitives::units::u131b::controls::ongoing_spinner;
 use dsh_client_ui_primitives::units::u146c::text_input::{
     TextInput, TextInputEvent, text_input_mouse_handlers,
 };
@@ -46,9 +47,8 @@ use super::{
         presented_version, sort_menu_id, source_facts, unfiltered, update_target, with_text,
     },
     store::{
-        DetailRequest, DetailState, DetailsState, DiscoverController, DiscoverState,
-        DiscoverStatus, ListingFailure, ListingState, ListingStatus, PluginMarketRemote,
-        RegistryProbe, SourceFailure,
+        DetailRequest, DetailState, DetailsState, DiscoverController, DiscoverState, DiscoverStatus,
+        ListingState, ListingStatus, PluginMarketRemote, RegistryProbe, SourceFailure,
     },
 };
 
@@ -245,6 +245,18 @@ pub fn small_button(
     on_click: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Stateful<Div> {
+    let label: SharedString = label.into();
+    small_button_content(id, variant, enabled, label, on_click, cx)
+}
+
+fn small_button_content(
+    id: impl Into<ElementId>,
+    variant: ButtonVariant,
+    enabled: bool,
+    label: impl IntoElement,
+    on_click: impl Fn(&mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Stateful<Div> {
     let p = cx.theme().palette;
     let mut button = div()
         .id(id)
@@ -258,7 +270,7 @@ pub fn small_button(
         .rounded(px(radius::SM))
         .text_size(px(12.0))
         .line_height(px(18.0))
-        .child(label.into());
+        .child(label);
     button = match variant {
         ButtonVariant::Ghost => button.text_color(p.alias_label_primary),
         // Oracle `.outline`: a 1px transparent border keeps the layout, and the
@@ -755,10 +767,21 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> Render for Dis
         let details = self.controller.details();
         let language = self.language();
         let body: AnyElement;
-        if state.status == DiscoverStatus::Idle || state.status == DiscoverStatus::Loading {
+        if matches!(state.status, DiscoverStatus::Error | DiscoverStatus::Retrying) {
+            let controller = self.controller.clone();
+            body = render_read_failure(
+                "discover-reload",
+                self.t("sourcesFailed"),
+                self.t("retry"),
+                state.status == DiscoverStatus::Retrying,
+                (self.seams.reduced_motion)(),
+                move |_, _| controller.reload(),
+                cx,
+            );
+        } else if matches!(state.status, DiscoverStatus::Idle | DiscoverStatus::Loading)
+            || (!state.indexes.is_empty() && state.listing.is_none())
+        {
             body = render_list_skeleton(&self.t("loading"), (self.seams.reduced_motion)(), cx);
-        } else if state.status == DiscoverStatus::Error {
-            body = render_sources_failed(self, cx);
         } else if state.listing.is_none() {
             body = render_empty(self, cx);
         } else {
@@ -814,12 +837,36 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> Render for Dis
     }
 }
 
-fn render_sources_failed<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static>(
-    view: &DiscoverView<R, P>,
-    cx: &mut Context<DiscoverView<R, P>>,
+fn render_read_failure(
+    id: &'static str,
+    message: SharedString,
+    retry: SharedString,
+    busy: bool,
+    reduced_motion: bool,
+    on_retry: impl Fn(&mut Window, &mut App) + 'static,
+    cx: &App,
 ) -> AnyElement {
     let p = cx.theme().palette;
-    let controller = view.controller.clone();
+    // Keep the localized label's width even when the spinner replaces it.
+    let label = div()
+        .relative()
+        .child(div().opacity(if busy { 0.0 } else { 1.0 }).child(retry));
+    let label = if busy {
+        label.child(
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .left_0()
+                .right_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(ongoing_spinner(13.0, p.alias_label_primary.into(), reduced_motion, id)),
+        )
+    } else {
+        label
+    };
     div()
         .flex()
         .items_center()
@@ -833,14 +880,14 @@ fn render_sources_failed<R: PluginMarketRemote + 'static, P: RegistryProbe + 'st
                 .line_height(px(20.0))
                 .text_color(p.alias_state_error_primary)
                 .child(state_dot(p.alias_state_error_primary.into()))
-                .child(view.t("sourcesFailed")),
+                .child(message),
         )
-        .child(small_button(
-            "discover-reload",
+        .child(small_button_content(
+            id,
             ButtonVariant::Outline,
-            true,
-            view.t("retry"),
-            move |_, _| controller.reload(),
+            !busy,
+            label,
+            on_retry,
             cx,
         ))
         .into_any_element()
@@ -1040,11 +1087,21 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
             column = column.child(self.render_categories(&listing, &declarations, cx));
         }
         if let Some(failure) = listing.failure {
-            column = column.child(render_listing_failure(self, failure, cx));
+            let controller = self.controller.clone();
+            let url = listing.url.clone();
+            column = column.child(render_read_failure(
+                "discover-listing-retry",
+                self.t(failure.key()),
+                self.t("retry"),
+                listing.retrying(),
+                (self.seams.reduced_motion)(),
+                move |_, _| controller.retry(&url),
+                cx,
+            ));
         }
         match &value {
             None => {
-                if listing.status == ListingStatus::Loading {
+                if listing.status == ListingStatus::Loading && listing.failure.is_none() {
                     column = column.child(render_list_skeleton(
                         &self.t("loading"),
                         (self.seams.reduced_motion)(),
@@ -1411,7 +1468,12 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
             .rounded(px(radius::SM))
             .focus_ring(cx)
             .tab_index(0);
-        toolbar = toolbar.child(if loading {
+        toolbar = toolbar.child(if listing.retrying() {
+            refresh
+                .opacity(0.4)
+                .cursor_not_allowed()
+                .child(icon("refresh-outline").size(14.0))
+        } else if loading {
             refresh
                 .opacity(0.4)
                 .cursor_not_allowed()
@@ -1750,39 +1812,6 @@ pub fn menu_overlay(
                 .selected_ids(selected)
                 .on_select(move |id, _, cx| on_select(id.to_owned(), cx)),
         )
-        .into_any_element()
-}
-
-fn render_listing_failure<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static>(
-    view: &DiscoverView<R, P>,
-    failure: ListingFailure,
-    cx: &mut Context<DiscoverView<R, P>>,
-) -> AnyElement {
-    let p = cx.theme().palette;
-    let controller = view.controller.clone();
-    div()
-        .flex()
-        .items_center()
-        .gap(px(10.0))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(6.0))
-                .text_size(px(13.0))
-                .line_height(px(20.0))
-                .text_color(p.alias_state_error_primary)
-                .child(state_dot(p.alias_state_error_primary.into()))
-                .child(view.t(failure.key())),
-        )
-        .child(small_button(
-            "discover-listing-retry",
-            ButtonVariant::Outline,
-            true,
-            view.t("retry"),
-            move |_, _| controller.retry(),
-            cx,
-        ))
         .into_any_element()
 }
 

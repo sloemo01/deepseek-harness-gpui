@@ -15,9 +15,17 @@ use std::{
     future::Future,
     pin::Pin,
     rc::Rc,
+    time::Duration,
 };
 
-use dsh_prelude::{async_trait, serde_json};
+use dsh_prelude::{
+    async_trait,
+    futures::{
+        FutureExt,
+        future::{LocalBoxFuture, Shared},
+    },
+    serde_json,
+};
 use dsh_ui_prelude::gpui::http_client::Url;
 
 use super::{
@@ -34,6 +42,8 @@ pub const PAGE_SIZE: u64 = 50;
 
 /// Largest page the Host returns, the `limit` bound of `pluginMarket.search`.
 const MAX_PAGE: u64 = 100;
+
+const MINIMUM_RETRY_BUSY: Duration = Duration::from_millis(400);
 
 /// The Host route of images beside detail documents, relative to the
 /// application base.
@@ -130,7 +140,15 @@ pub struct ListingState {
     /// The query `value` answers; it differs from `query` while a new query
     /// runs or after it failed.
     pub answered: Option<DiscoverQuery>,
+    /// The last failure remains visible while a manual retry runs.
     pub failure: Option<ListingFailure>,
+}
+
+impl ListingState {
+    /// A listing read is busy and still showing the failure it retries.
+    pub fn retrying(&self) -> bool {
+        self.failure.is_some() && matches!(self.status, ListingStatus::Loading | ListingStatus::More)
+    }
 }
 
 /// Overall state of the tab's source list.
@@ -145,6 +163,8 @@ pub enum DiscoverStatus {
     Ready,
     /// Reading the source list failed.
     Error,
+    /// A manual retry is pending; keep showing the source-list failure.
+    Retrying,
 }
 
 /// Shared Discover state.
@@ -296,6 +316,17 @@ pub trait RegistryProbe {
 /// The executor seat: detach a read on the owning UI executor.
 pub type Spawn = Rc<dyn Fn(Pin<Box<dyn Future<Output = ()>>>)>;
 
+type RetryDelay = Shared<LocalBoxFuture<'static, ()>>;
+
+/// Discover's manual retry timer and transient failure report.
+#[derive(Clone)]
+pub struct RetryFeedback {
+    /// Start a timer now and return a future that completes when it elapses.
+    pub wait: Rc<dyn Fn(Duration) -> LocalBoxFuture<'static, ()>>,
+    /// Report the locale key once when a manual retry fails again.
+    pub failed: Rc<dyn Fn(&'static str)>,
+}
+
 /// The read `retry` runs again.
 #[derive(Clone, Debug)]
 enum FailedRead {
@@ -354,6 +385,7 @@ pub struct DiscoverController<R, P> {
     probe: P,
     base: Rc<dyn Fn() -> String>,
     spawn: Spawn,
+    retry_feedback: RetryFeedback,
     notify: Rc<dyn Fn()>,
     state: RefCell<DiscoverState>,
     details: RefCell<DetailsState>,
@@ -364,6 +396,7 @@ pub struct DiscoverController<R, P> {
     /// started before a reset never matches one after it.
     detail_sequence: Cell<u64>,
     index_read: Cell<u64>,
+    source_retry: RefCell<Option<RetryDelay>>,
     listing_read: Cell<u64>,
     /// Select the last source once the list it was added to arrives.
     select_added: Cell<bool>,
@@ -377,6 +410,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
      * @param probe - the `pluginRegistryProbe` Remote namespace.
      * @param base - the application base URL that Host routes resolve against.
      * @param spawn - the UI executor's detach seat.
+     * @param retry_feedback - the manual retry timer and one-shot failure report.
      * @param notify - publication of state and detail changes to observers.
      */
     pub fn new(
@@ -384,6 +418,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
         probe: P,
         base: impl Fn() -> String + 'static,
         spawn: Spawn,
+        retry_feedback: RetryFeedback,
         notify: impl Fn() + 'static,
     ) -> Rc<Self> {
         Rc::new(Self {
@@ -391,6 +426,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
             probe,
             base: Rc::new(base),
             spawn,
+            retry_feedback,
             notify: Rc::new(notify),
             state: RefCell::new(DiscoverState::default()),
             details: RefCell::new(DetailsState::new()),
@@ -398,6 +434,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
             detail_reads: RefCell::new(HashMap::new()),
             detail_sequence: Cell::new(0),
             index_read: Cell::new(0),
+            source_retry: RefCell::new(None),
             listing_read: Cell::new(0),
             select_added: Cell::new(false),
             failed: RefCell::new(None),
@@ -446,19 +483,33 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
 
     /// Read the source list again after it failed.
     pub fn reload(self: &Rc<Self>) {
+        if self.disposed.get() || self.state.borrow().status != DiscoverStatus::Error {
+            return;
+        }
+        self.source_retry.replace(Some(self.retry_delay()));
+        self.patch(|state| state.status = DiscoverStatus::Retrying);
         let this = Rc::clone(self);
         self.detach(async move { this.load_indexes().await });
     }
 
     /// Select an index and load its first page.
     pub fn select(self: &Rc<Self>, url: &str) {
-        if self.state.borrow().selected.as_deref() == Some(url) {
-            return;
+        {
+            let state = self.state.borrow();
+            if state.selected.as_deref() == Some(url)
+                || !state.indexes.iter().any(|index| index.url == url)
+            {
+                return;
+            }
         }
-        self.patch(|state| state.selected = Some(url.to_owned()));
+        self.invalidate_listing();
+        self.patch(|state| {
+            state.selected = Some(url.to_owned());
+            state.listing = None;
+        });
         let this = Rc::clone(self);
         let url = url.to_owned();
-        self.detach(async move { this.load(url, initial_query(), PAGE_SIZE, false).await });
+        self.detach(async move { this.load(url, initial_query(), PAGE_SIZE, false, None).await });
     }
 
     /// Replace the selected index's query and load its first page.
@@ -471,46 +522,72 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
             .map(|listing| listing.url.clone());
         if let Some(url) = url {
             let this = Rc::clone(self);
-            self.detach(async move { this.load(url, query, PAGE_SIZE, false).await });
+            self.detach(async move { this.load(url, query, PAGE_SIZE, false, None).await });
         }
     }
 
     /// Load the next page of the current results.
     pub fn more(self: &Rc<Self>) {
         let this = Rc::clone(self);
-        self.detach(async move { this.load_more().await });
+        self.detach(async move { this.load_more(None).await });
     }
 
     /// Fetch the selected index again.
     pub fn refresh(self: &Rc<Self>) {
         let listing = self.state.borrow().listing.clone();
-        if let Some(listing) = listing {
+        if let Some(listing) = listing
+            && !listing.retrying()
+        {
             let this = Rc::clone(self);
-            self.detach(
-                async move { this.load(listing.url, listing.query, PAGE_SIZE, true).await },
-            );
+            self.detach(async move {
+                this.load(listing.url, listing.query, PAGE_SIZE, true, None).await;
+            });
         }
     }
 
-    /// Run the last failed listing read again.
-    pub fn retry(self: &Rc<Self>) {
-        let failed = self.failed.borrow().clone();
-        match failed {
-            Some(FailedRead::Load {
-                url,
-                query,
-                count,
-                refresh,
-            }) => {
-                let this = Rc::clone(self);
-                self.detach(async move { this.load(url, query, count, refresh).await });
+    /// Retry the visible failure, reserving it before the read is scheduled.
+    pub fn retry(self: &Rc<Self>, url: &str) {
+        {
+            let state = self.state.borrow();
+            if self.disposed.get()
+                || state.selected.as_deref() != Some(url)
+                || !state.listing.as_ref().is_some_and(|listing| {
+                    listing.url == url && listing.status == ListingStatus::Error
+                })
+            {
+                return;
             }
-            Some(FailedRead::LoadMore) => {
-                let this = Rc::clone(self);
-                self.detach(async move { this.load_more().await });
-            }
-            None => {}
         }
+        let Some(failed) = self.failed.borrow().clone() else {
+            return;
+        };
+        let read = self.listing_read.get();
+        let delay = Some(self.retry_delay());
+        self.patch(|state| {
+            if let Some(listing) = &mut state.listing {
+                listing.status = match &failed {
+                    FailedRead::Load { .. } => ListingStatus::Loading,
+                    FailedRead::LoadMore => ListingStatus::More,
+                };
+            }
+        });
+        let this = Rc::clone(self);
+        self.detach(async move {
+            if !this.listing_current(read) {
+                return;
+            }
+            match failed {
+                FailedRead::Load {
+                    url,
+                    query,
+                    count,
+                    refresh,
+                } => {
+                    this.load(url, query, count, refresh, delay).await;
+                }
+                FailedRead::LoadMore => this.load_more(delay).await,
+            }
+        });
     }
 
     /// Open or close the source editor, clearing its failure.
@@ -590,7 +667,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
             .chain([url])
             .collect();
         let this = Rc::clone(self);
-        self.detach(async move { this.save_sources(urls, Some(kind)).await });
+        self.detach(async move { this.save_sources(urls, Some(kind), None).await });
     }
 
     /// Remove a configured source.
@@ -604,7 +681,8 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
             .filter(|item| item != url)
             .collect();
         let this = Rc::clone(self);
-        self.detach(async move { this.save_sources(urls, None).await });
+        let removed = url.to_owned();
+        self.detach(async move { this.save_sources(urls, None, Some(removed)).await });
     }
 
     /// Read a plugin's detail document unless the read already ran or runs.
@@ -693,7 +771,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
                 .map(|value| (value.entries.len() as u64).max(PAGE_SIZE))
                 .unwrap_or(PAGE_SIZE);
             let this = Rc::clone(self);
-            self.detach(async move { this.load(listing.url, listing.query, count, false).await });
+            self.detach(async move { this.load(listing.url, listing.query, count, false, None).await });
         }
     }
 
@@ -743,6 +821,28 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
         }
     }
 
+    fn retry_delay(&self) -> RetryDelay {
+        (self.retry_feedback.wait)(MINIMUM_RETRY_BUSY).shared()
+    }
+
+    fn invalidate_listing(&self) -> u64 {
+        let read = self.listing_read.get() + 1;
+        self.listing_read.set(read);
+        self.failed.replace(None);
+        read
+    }
+
+    fn listing_current(&self, read: u64) -> bool {
+        !self.disposed.get() && read == self.listing_read.get()
+    }
+
+    async fn hold_listing_retry(&self, read: u64, retry: &Option<RetryDelay>) -> bool {
+        if let Some(delay) = retry.clone() {
+            delay.await;
+        }
+        self.listing_current(read)
+    }
+
     async fn load_indexes(self: &Rc<Self>) {
         let read = self.index_read.get() + 1;
         self.index_read.set(read);
@@ -753,10 +853,24 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
         if self.disposed.get() || read != self.index_read.get() {
             return;
         }
+        // Changes can start a newer source read during Retry; only the current
+        // read settles the notice and it honors the same minimum time.
+        let retry = self.source_retry.borrow().clone();
+        let retried = retry.is_some();
+        if let Some(delay) = retry {
+            delay.await;
+            if self.disposed.get() || read != self.index_read.get() {
+                return;
+            }
+            self.source_retry.replace(None);
+        }
         let indexes = match answer {
             Ok(indexes) => indexes,
             Err(_) => {
                 self.patch(|state| state.status = DiscoverStatus::Error);
+                if retried {
+                    (self.retry_feedback.failed)("sourcesFailed");
+                }
                 return;
             }
         };
@@ -769,36 +883,32 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
                 .iter()
                 .any(|index| Some(&index.url) == previous.as_ref())
         {
-            previous
+            previous.clone()
         } else {
             indexes.first().map(|index| index.url.clone())
         };
         self.select_added.set(false);
         let empty = indexes.is_empty();
+        let selection_changed = selected != previous;
+        if selection_changed {
+            self.invalidate_listing();
+        }
         self.patch(|state| {
             state.status = DiscoverStatus::Ready;
             state.indexes = indexes;
             state.selected = selected.clone();
+            if selection_changed {
+                state.listing = None;
+            }
             if empty {
                 state.editing = false;
             }
         });
-        if selected.is_none() {
-            self.patch(|state| state.listing = None);
-        } else if selected
-            != self
-                .state
-                .borrow()
-                .listing
-                .as_ref()
-                .map(|listing| listing.url.clone())
-        {
+        let needs_listing = self.state.borrow().listing.is_none();
+        if let Some(url) = selected.filter(|_| needs_listing) {
             let this = Rc::clone(self);
-            let url = selected.expect("selected checked above");
             // Run after the patches settle; the read is independent work.
-            (self.spawn)(Box::pin(async move {
-                this.load(url, initial_query(), PAGE_SIZE, false).await
-            }));
+            self.detach(async move { this.load(url, initial_query(), PAGE_SIZE, false, None).await });
         }
     }
 
@@ -809,13 +919,22 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
      * restarts once, and fails if the document is replaced again. The index's
      * undeclared ids leave the query.
      */
-    async fn load(self: &Rc<Self>, url: String, query: DiscoverQuery, count: u64, refresh: bool) {
-        let read = self.listing_read.get() + 1;
-        self.listing_read.set(read);
+    async fn load(
+        self: &Rc<Self>,
+        url: String,
+        query: DiscoverQuery,
+        count: u64,
+        refresh: bool,
+        retry: Option<RetryDelay>,
+    ) {
+        if self.disposed.get() || self.state.borrow().selected.as_deref() != Some(url.as_str()) {
+            return;
+        }
+        let read = self.invalidate_listing();
         let current_listing = self.state.borrow().listing.clone();
-        let (kept, answered) = match current_listing {
-            Some(listing) if listing.url == url => (listing.value, listing.answered),
-            _ => (None, None),
+        let (kept, answered, previous_failure) = match current_listing {
+            Some(listing) if listing.url == url => (listing.value, listing.answered, listing.failure),
+            _ => (None, None, None),
         };
         self.patch(|state| {
             state.listing = Some(ListingState {
@@ -824,7 +943,7 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
                 status: ListingStatus::Loading,
                 value: kept.clone(),
                 answered: answered.clone(),
-                failure: None,
+                failure: previous_failure.filter(|_| retry.is_some()),
             });
         });
         let fail = |controller: &Rc<Self>, failure: ListingFailure| -> ListingState {
@@ -862,14 +981,16 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
                     refresh && value.is_none() && !restarted,
                 )
                 .await;
-            if self.disposed.get() || read != self.listing_read.get() {
+            if !self.listing_current(read) {
                 return;
             }
             let page = match answer {
                 Ok(page) => page,
                 Err(failure) => {
-                    let listing = fail(self, listing_failure(&failure));
-                    self.settle(&url, listing, Err(&failure));
+                    if self.hold_listing_retry(read, &retry).await {
+                        let listing = fail(self, listing_failure(&failure));
+                        self.settle(&url, listing, Some(Err(&failure)), retry.is_some());
+                    }
                     return;
                 }
             };
@@ -882,8 +1003,10 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
                     },
                 });
             } else if restarted {
-                let listing = fail(self, ListingFailure::Changed);
-                self.patch(|state| state.listing = Some(listing));
+                if self.hold_listing_retry(read, &retry).await {
+                    let listing = fail(self, ListingFailure::Changed);
+                    self.settle(&url, listing, None, retry.is_some());
+                }
                 return;
             } else {
                 restarted = true;
@@ -892,11 +1015,10 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
         }
         let value = value.expect("the loop settles at least one page");
         if let Some(declared) = declared_query(&query, &value.metadata) {
-            let this = Rc::clone(self);
-            // The oracle fires the reduced read without awaiting it.
-            (self.spawn)(Box::pin(async move {
-                this.load(url, declared, count, false).await
-            }));
+            Box::pin(self.load(url, declared, count, false, retry)).await;
+            return;
+        }
+        if !self.hold_listing_retry(read, &retry).await {
             return;
         }
         self.settle(
@@ -909,18 +1031,22 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
                 answered: Some(query),
                 failure: None,
             },
-            Ok(&value),
+            Some(Ok(&value)),
+            false,
         );
     }
 
     /// Load the page after the shown results; a replaced document reloads
     /// them from the first page.
-    async fn load_more(self: &Rc<Self>) {
+    async fn load_more(self: &Rc<Self>, retry: Option<RetryDelay>) {
         let listing = self.state.borrow().listing.clone();
         let Some(listing) = listing else { return };
-        // A failed next page leaves status `error` with results that still
-        // answer the query.
-        if listing.status != ListingStatus::Ready && listing.status != ListingStatus::Error {
+        let expected = if retry.is_some() {
+            ListingStatus::More
+        } else {
+            ListingStatus::Ready
+        };
+        if self.disposed.get() || listing.status != expected {
             return;
         }
         if listing.answered.as_ref() != Some(&listing.query) {
@@ -934,12 +1060,11 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
         }
         let url = listing.url.clone();
         let query = listing.query.clone();
-        let read = self.listing_read.get() + 1;
-        self.listing_read.set(read);
+        let read = self.invalidate_listing();
         self.patch(|state| {
             state.listing = Some(ListingState {
                 status: ListingStatus::More,
-                failure: None,
+                failure: listing.failure.filter(|_| retry.is_some()),
                 ..listing.clone()
             });
         });
@@ -953,28 +1078,30 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
                 false,
             )
             .await;
-        if self.disposed.get() || read != self.listing_read.get() {
+        if !self.listing_current(read) {
             return;
         }
         let page = match answer {
             Ok(page) => page,
             Err(failure) => {
-                self.failed.replace(Some(FailedRead::LoadMore));
-                let next = ListingState {
-                    status: ListingStatus::Error,
-                    failure: Some(listing_failure(&failure)),
-                    ..listing.clone()
-                };
-                self.settle(&url, next, Err(&failure));
+                if self.hold_listing_retry(read, &retry).await {
+                    self.failed.replace(Some(FailedRead::LoadMore));
+                    let next = ListingState {
+                        status: ListingStatus::Error,
+                        failure: Some(listing_failure(&failure)),
+                        ..listing
+                    };
+                    self.settle(&url, next, Some(Err(&failure)), retry.is_some());
+                }
                 return;
             }
         };
         if page.fetched_at != value.fetched_at {
             let count = value.entries.len() as u64 + PAGE_SIZE;
-            let this = Rc::clone(self);
-            (self.spawn)(Box::pin(async move {
-                this.load(url, query, count, false).await
-            }));
+            self.load(url, query, count, false, retry).await;
+            return;
+        }
+        if !self.hold_listing_retry(read, &retry).await {
             return;
         }
         let next_value = MarketSearchResult {
@@ -989,7 +1116,8 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
                 failure: None,
                 ..listing
             },
-            Ok(&next_value),
+            Some(Ok(&next_value)),
+            false,
         );
     }
 
@@ -1029,8 +1157,10 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
         &self,
         url: &str,
         listing: ListingState,
-        answer: Result<&MarketSearchResult, &RemoteFailure>,
+        answer: Option<Result<&MarketSearchResult, &RemoteFailure>>,
+        retried: bool,
     ) {
+        let failure = listing.failure;
         self.patch(|state| {
             state.indexes = state
                 .indexes
@@ -1040,24 +1170,33 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
                         return index.clone();
                     }
                     match answer {
-                        Err(failure) => MarketIndexSummary {
+                        Some(Err(failure)) => MarketIndexSummary {
                             error: Some(failure.message.clone()),
                             ..index.clone()
                         },
-                        Ok(value) => MarketIndexSummary {
+                        Some(Ok(value)) => MarketIndexSummary {
                             url: index.url.clone(),
                             title: Some(value.title.clone()),
                             description: value.description.clone(),
                             error: None,
                         },
+                        None => index.clone(),
                     }
                 })
                 .collect();
             state.listing = Some(listing);
         });
+        if retried && let Some(failure) = failure {
+            (self.retry_feedback.failed)(failure.key());
+        }
     }
 
-    async fn save_sources(self: &Rc<Self>, urls: Vec<String>, adding: Option<SourceKind>) {
+    async fn save_sources(
+        self: &Rc<Self>,
+        urls: Vec<String>,
+        adding: Option<SourceKind>,
+        removed: Option<String>,
+    ) {
         if self.state.borrow().saving {
             return;
         }
@@ -1077,6 +1216,19 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverContro
                 state.source_failure = Some(failure);
             });
             return;
+        }
+        if let Some(url) = removed {
+            let selected = self.state.borrow().selected.as_deref() == Some(url.as_str());
+            if selected {
+                self.invalidate_listing();
+            }
+            self.patch(|state| {
+                state.indexes.retain(|index| index.url != url);
+                if selected {
+                    state.selected = None;
+                    state.listing = None;
+                }
+            });
         }
         self.load_indexes().await;
         if self.disposed.get() {

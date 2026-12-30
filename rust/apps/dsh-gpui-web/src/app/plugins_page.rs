@@ -50,7 +50,11 @@ use dsh_client_ui_plugin_manager::units::{
     u153c::{slots::Tab, versions::Disclosure},
 };
 use dsh_client_ui_plugin_market::units::{
-    u157a::{locales, store::DiscoverController, view::PageActions},
+    u157a::{
+        locales,
+        store::{DiscoverController, RetryFeedback},
+        view::PageActions,
+    },
     u157c::integration::{events as market_events, slots::DISCOVER_ID},
 };
 use dsh_client_ui_settings_agent_loop::units::u153c as agent_loop_card;
@@ -79,7 +83,7 @@ use dsh_client_ui_agent_preset::units::u154a::{
 use super::plugin_bridge::PluginsTarget;
 use super::plugin_document::PluginDocument;
 use super::shared_preferences;
-use super::plugin_market::{MarketProbe, MarketRemote, MarketView, locale_seams};
+use super::plugin_market::{MarketProbe, MarketRemote, MarketView, locale_seams, retry_feedback};
 use crate::transport;
 
 fn native_compatibility_key(name: &str, installed: bool, enabled: bool) -> Option<&'static str> {
@@ -631,6 +635,7 @@ pub struct PluginManagerSurface {
     ledger: ConfigLedger,
     tabs: Vec<Tab>,
     discover: Option<Entity<MarketView>>,
+    market_retry_feedback: RetryFeedback,
     connectors: Option<Entity<super::connectors::Controller>>,
     pub(super) accounts: Accounts,
     locale: Locale,
@@ -730,7 +735,7 @@ impl PluginManagerSurface {
     pub fn new(
         locale: Locale,
         viewport_width: f32,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         static REQUESTS: AtomicU64 = AtomicU64::new(1);
@@ -763,6 +768,7 @@ impl PluginManagerSurface {
             ledger: ConfigLedger::default(),
             tabs: Vec::new(),
             discover: None,
+            market_retry_feedback: retry_feedback(locale, window, cx),
             connectors: None,
             accounts: Accounts::default(),
             locale,
@@ -3000,6 +3006,7 @@ impl PluginManagerSurface {
             }),
         };
         let seams = locale_seams(self.locale);
+        let retry_feedback = self.market_retry_feedback.clone();
         self.discover = Some(cx.new(|cx| {
             let app = cx.to_async();
             let id = cx.entity_id();
@@ -3010,6 +3017,7 @@ impl PluginManagerSurface {
                 Rc::new(|future| {
                     crate::platform::spawn_local(future);
                 }),
+                retry_feedback,
                 // Deferred: a click handler that changes the store still
                 // holds the App borrow, so a synchronous update would panic.
                 move || {

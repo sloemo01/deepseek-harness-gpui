@@ -2,11 +2,13 @@ use std::rc::Rc;
 
 use async_trait::async_trait;
 use dsh_client_ui_plugin_market::units::u157a::{
+    locales,
     model::{MarketIndexSummary, MarketQuery, MarketSearchResult, PluginDetail, RemoteFailure},
-    store::{NpmFileSource, PluginMarketRemote, RegistryProbe},
+    store::{NpmFileSource, PluginMarketRemote, RegistryProbe, RetryFeedback},
     view::{DateStyle, DiscoverView, LocaleSeams},
 };
 use dsh_ui_prelude::Locale;
+use gpui::{App, Window};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -98,6 +100,23 @@ impl RegistryProbe for MarketProbe {
         Ok(call("pluginRegistryProbe/fastest", json!({}))
             .await?
             .unwrap_or_default())
+    }
+}
+
+pub(super) fn retry_feedback(locale: Locale, window: &Window, cx: &App) -> RetryFeedback {
+    let clock = cx.background_executor().clone();
+    let window = window.to_async(cx);
+    RetryFeedback {
+        wait: Rc::new(move |duration| Box::pin(clock.timer(duration))),
+        failed: Rc::new(move |key| {
+            let mut window = window.clone();
+            let _ = window.update(|window, cx| {
+                if let Some(hero) = window.root::<super::Hero>().flatten() {
+                    let text = locales::message(locale.code(), key, &[]).into();
+                    hero.update(cx, |hero, cx| hero.show_warning_toast(text, window, cx));
+                }
+            });
+        }),
     }
 }
 

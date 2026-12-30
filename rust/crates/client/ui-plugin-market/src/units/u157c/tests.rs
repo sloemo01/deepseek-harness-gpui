@@ -16,7 +16,7 @@ use super::integration::{
 use crate::units::u157a::{
     keys, locales,
     model::{MarketIndexSummary, MarketQuery, MarketSearchResult, PluginDetail, RemoteFailure},
-    store::{DiscoverController, DiscoverStatus, NpmFileSource, PluginMarketRemote, RegistryProbe},
+    store::{DiscoverController, DiscoverStatus, NpmFileSource, PluginMarketRemote, RegistryProbe, RetryFeedback},
 };
 
 // ---------------------------------------------------------------------------
@@ -199,6 +199,10 @@ fn assembly() -> (
         FakeProbe,
         || "https://app.example/".to_owned(),
         spawn.spawn_slot(),
+        RetryFeedback {
+            wait: Rc::new(|_| Box::pin(std::future::ready(()))),
+            failed: Rc::new(|_| {}),
+        },
         || {},
     );
     let locale = FakeLocale {

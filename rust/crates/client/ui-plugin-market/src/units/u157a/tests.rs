@@ -3,12 +3,14 @@
 //! against an in-memory Remote facade.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     cmp::Ordering,
     collections::BTreeMap,
+    future::poll_fn,
     rc::Rc,
     sync::Arc,
-    task::{Wake, Waker},
+    task::{Poll, Wake, Waker},
+    time::Duration,
 };
 
 use super::{
@@ -27,8 +29,8 @@ use super::{
         prerelease, presented_version, source_facts, unfiltered, update_target, with_text,
     },
     store::{
-        DetailRequest, DiscoverController, DiscoverStatus, ListingStatus, NpmFileSource,
-        PluginMarketRemote, RegistryProbe, SourceFailure, detail_key,
+        DetailRequest, DiscoverController, DiscoverStatus, ListingFailure, ListingStatus,
+        NpmFileSource, PluginMarketRemote, RegistryProbe, RetryFeedback, SourceFailure, detail_key,
     },
 };
 
@@ -438,21 +440,27 @@ fn detail_key_is_the_oracle_json_shape() {
 #[derive(Clone)]
 struct FakeRemote {
     indexes: Rc<RefCell<Vec<MarketIndexSummary>>>,
+    index_reads: Rc<Cell<usize>>,
+    list_failure: Rc<Cell<bool>>,
     set_indexes_answers: Rc<RefCell<Vec<Result<(), RemoteFailure>>>>,
     search_handler:
         Rc<RefCell<Box<dyn Fn(&MarketQuery) -> Result<MarketSearchResult, RemoteFailure>>>>,
     searches: Rc<RefCell<Vec<MarketQuery>>>,
+    search_waiting: Rc<Cell<bool>>,
 }
 
 impl FakeRemote {
     fn new(indexes: Vec<MarketIndexSummary>) -> Self {
         Self {
             indexes: Rc::new(RefCell::new(indexes)),
+            index_reads: Rc::default(),
+            list_failure: Rc::default(),
             set_indexes_answers: Rc::new(RefCell::new(Vec::new())),
             search_handler: Rc::new(RefCell::new(Box::new(|_| {
                 Err(RemoteFailure::new("test/unused", "unused"))
             }))),
             searches: Rc::new(RefCell::new(Vec::new())),
+            search_waiting: Rc::default(),
         }
     }
 }
@@ -460,7 +468,12 @@ impl FakeRemote {
 #[dsh_prelude::async_trait(?Send)]
 impl PluginMarketRemote for FakeRemote {
     async fn list_indexes(&self) -> Result<Vec<MarketIndexSummary>, RemoteFailure> {
-        Ok(self.indexes.borrow().clone())
+        self.index_reads.set(self.index_reads.get() + 1);
+        if self.list_failure.get() {
+            Err(RemoteFailure::new("test/indexes", "could not list sources"))
+        } else {
+            Ok(self.indexes.borrow().clone())
+        }
     }
 
     async fn search(
@@ -469,6 +482,11 @@ impl PluginMarketRemote for FakeRemote {
         query: MarketQuery,
     ) -> Result<MarketSearchResult, RemoteFailure> {
         self.searches.borrow_mut().push(query.clone());
+        poll_fn(|_| match self.search_waiting.get() {
+            true => Poll::Pending,
+            false => Poll::Ready(()),
+        })
+        .await;
         (self.search_handler.borrow())(&query)
     }
 
@@ -546,6 +564,21 @@ impl TestSpawn {
         }
         panic!("test reads did not settle within the poll bound");
     }
+
+    fn tick(&self) {
+        struct Noop;
+        impl Wake for Noop {
+            fn wake(self: Arc<Self>) {}
+        }
+        let waker = Waker::from(Arc::new(Noop));
+        let mut context = std::task::Context::from_waker(&waker);
+        let queued = self.queue.take();
+        for mut task in queued {
+            if task.as_mut().poll(&mut context).is_pending() {
+                self.queue.borrow_mut().push(task);
+            }
+        }
+    }
 }
 
 fn result(
@@ -603,9 +636,211 @@ fn controller_with(
         FakeProbe,
         || "https://app.example/".to_owned(),
         spawn.spawn_slot(),
+        RetryFeedback {
+            wait: Rc::new(|_| Box::pin(std::future::ready(()))),
+            failed: Rc::new(|_| {}),
+        },
         || {},
     );
     (controller, spawn, handle)
+}
+
+const RETRY_URL: &str = "https://example.com/retry.json";
+
+#[derive(Default)]
+struct RetryHarness {
+    delays: RefCell<Vec<(Duration, Rc<Cell<bool>>)>>,
+    notices: RefCell<Vec<&'static str>>,
+}
+
+impl RetryHarness {
+    fn release_delay(&self) {
+        let delays = self.delays.borrow();
+        let (duration, elapsed) = delays.last().expect("retry scheduled a delay");
+        assert_eq!(*duration, Duration::from_millis(400));
+        elapsed.set(true);
+    }
+}
+
+fn retry_harness() -> (
+    Rc<DiscoverController<FakeRemote, FakeProbe>>,
+    Rc<TestSpawn>,
+    FakeRemote,
+    Rc<RetryHarness>,
+) {
+    let fake = FakeRemote::new(vec![MarketIndexSummary {
+        url: RETRY_URL.into(),
+        title: None,
+        description: None,
+        error: None,
+    }]);
+    let spawn = TestSpawn::new();
+    let retry = Rc::new(RetryHarness::default());
+    let delays = retry.clone();
+    let notices = retry.clone();
+    let controller = DiscoverController::new(
+        fake.clone(),
+        FakeProbe,
+        || "https://app.example/".to_owned(),
+        spawn.spawn_slot(),
+        RetryFeedback {
+            wait: Rc::new(move |duration| {
+                let elapsed = Rc::new(Cell::new(false));
+                delays.delays.borrow_mut().push((duration, elapsed.clone()));
+                Box::pin(poll_fn(move |_| match elapsed.get() {
+                    true => Poll::Ready(()),
+                    false => Poll::Pending,
+                }))
+            }),
+            failed: Rc::new(move |key| notices.notices.borrow_mut().push(key)),
+        },
+        || {},
+    );
+    (controller, spawn, fake, retry)
+}
+
+#[test]
+fn retry_keeps_the_listing_failure_until_the_read_and_minimum_delay_end() {
+    let (controller, spawn, remote, retry) = retry_harness();
+    controller.ensure();
+    spawn.run();
+    let snapshot = || controller.state().listing.unwrap();
+    assert_eq!(snapshot().failure, Some(ListingFailure::Fetch));
+    assert!(retry.notices.borrow().is_empty());
+
+    remote.search_waiting.set(true);
+    controller.retry(RETRY_URL);
+    controller.retry(RETRY_URL);
+    assert_eq!(snapshot().status, ListingStatus::Loading);
+    assert_eq!(snapshot().failure, Some(ListingFailure::Fetch));
+    spawn.tick();
+    assert_eq!(remote.searches.borrow().len(), 2);
+    controller.retry(RETRY_URL);
+    controller.refresh();
+    retry.release_delay();
+    spawn.tick();
+    assert_eq!(remote.searches.borrow().len(), 2);
+    assert_eq!(snapshot().status, ListingStatus::Loading, "the slow read is still pending");
+    assert!(retry.notices.borrow().is_empty());
+
+    remote.search_waiting.set(false);
+    drop(remote.search_handler.replace(Box::new(|_| {
+        Err(RemoteFailure::new("plugin-market/invalid-index", "bad fixture"))
+    })));
+    spawn.run();
+    assert_eq!(snapshot().status, ListingStatus::Error);
+    assert_eq!(snapshot().failure, Some(ListingFailure::Invalid));
+    assert_eq!(&*retry.notices.borrow(), &["readInvalid"]);
+
+    drop(remote.search_handler.replace(Box::new(|_| Ok(result(RETRY_URL, 1, 1, 1, None)))));
+    controller.retry(RETRY_URL);
+    spawn.tick();
+    assert_eq!(snapshot().failure, Some(ListingFailure::Invalid), "hold even a fast success");
+    assert_eq!(snapshot().status, ListingStatus::Loading);
+    retry.release_delay();
+    spawn.run();
+    assert_eq!(snapshot().status, ListingStatus::Ready);
+    assert_eq!(snapshot().failure, None);
+    assert_eq!(snapshot().value.unwrap().total, 1);
+    assert_eq!(&*retry.notices.borrow(), &["readInvalid"]);
+}
+
+#[test]
+fn retry_keeps_the_sources_notice_and_only_manual_failure_reports_feedback() {
+    let (controller, spawn, remote, retry) = retry_harness();
+    remote.list_failure.set(true);
+    controller.ensure();
+    spawn.run();
+    assert_eq!(controller.state().status, DiscoverStatus::Error);
+    assert!(retry.notices.borrow().is_empty());
+
+    controller.reload();
+    controller.reload();
+    spawn.tick();
+    assert_eq!(controller.state().status, DiscoverStatus::Retrying);
+    assert_eq!(remote.index_reads.get(), 2);
+    assert!(retry.notices.borrow().is_empty());
+    controller.sources_changed();
+    spawn.tick();
+    assert_eq!(controller.state().status, DiscoverStatus::Retrying);
+    assert_eq!(remote.index_reads.get(), 3, "the current read follows the Host change");
+    retry.release_delay();
+    spawn.run();
+    assert_eq!(controller.state().status, DiscoverStatus::Error);
+    assert_eq!(&*retry.notices.borrow(), &["sourcesFailed"]);
+
+    remote.list_failure.set(false);
+    controller.reload();
+    spawn.tick();
+    assert_eq!(controller.state().status, DiscoverStatus::Retrying);
+    retry.release_delay();
+    spawn.run();
+    assert_eq!(controller.state().status, DiscoverStatus::Ready);
+    assert_eq!(controller.state().selected.as_deref(), Some(RETRY_URL));
+    assert_eq!(&*retry.notices.borrow(), &["sourcesFailed"]);
+}
+
+#[test]
+fn retrying_the_next_page_keeps_results_when_the_document_is_replaced() {
+    let (controller, spawn, remote, retry) = retry_harness();
+    const FIRST_PAGE: u64 = super::store::PAGE_SIZE;
+    const TOTAL: u64 = FIRST_PAGE + 1;
+    drop(remote.search_handler.replace(Box::new(|query| {
+        if query.offset == 0 {
+            Ok(result(RETRY_URL, 1, FIRST_PAGE as usize, TOTAL, Some(FIRST_PAGE)))
+        } else {
+            Err(RemoteFailure::new("test/page", "next page failed"))
+        }
+    })));
+    controller.ensure();
+    spawn.run();
+    controller.more();
+    spawn.run();
+    let listing = controller.state().listing.unwrap();
+    assert_eq!(listing.failure, Some(ListingFailure::Fetch));
+    assert_eq!(listing.value.unwrap().entries.len(), FIRST_PAGE as usize);
+
+    drop(remote.search_handler.replace(Box::new(|query| {
+        Ok(result(RETRY_URL, 2, if query.offset == 0 { TOTAL as usize } else { 1 }, TOTAL, None))
+    })));
+    controller.retry(RETRY_URL);
+    assert_eq!(controller.state().listing.unwrap().status, ListingStatus::More);
+    spawn.tick();
+    let listing = controller.state().listing.unwrap();
+    assert_eq!(listing.status, ListingStatus::Loading);
+    assert_eq!(listing.failure, Some(ListingFailure::Fetch));
+    assert_eq!(listing.value.unwrap().entries.len(), FIRST_PAGE as usize);
+    retry.release_delay();
+    spawn.run();
+    let listing = controller.state().listing.unwrap();
+    assert_eq!(listing.status, ListingStatus::Ready);
+    assert_eq!(listing.failure, None);
+    assert_eq!(listing.value.unwrap().entries.len(), TOTAL as usize);
+    let offsets: Vec<_> = remote.searches.borrow().iter().map(|query| query.offset).collect();
+    assert_eq!(offsets, [0, FIRST_PAGE, FIRST_PAGE, 0]);
+    assert!(retry.notices.borrow().is_empty());
+}
+
+#[test]
+fn removing_a_source_drops_its_retry_notice_and_late_result() {
+    let (controller, spawn, remote, retry) = retry_harness();
+    controller.ensure();
+    spawn.run();
+    controller.retry(RETRY_URL);
+    // The error reply arrives, but is held for the rest of the busy interval.
+    spawn.tick();
+    assert!(controller.state().listing.unwrap().failure.is_some());
+
+    controller.remove_source(RETRY_URL);
+    spawn.tick();
+    assert!(controller.state().listing.is_none());
+    assert!(controller.state().indexes.is_empty());
+    controller.retry(RETRY_URL);
+    retry.release_delay();
+    spawn.run();
+    assert!(controller.state().listing.is_none());
+    assert!(retry.notices.borrow().is_empty());
+    assert_eq!(remote.searches.borrow().len(), 2);
 }
 
 #[test]

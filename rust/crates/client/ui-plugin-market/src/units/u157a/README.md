@@ -27,6 +27,7 @@ an injected facade.
      relative detail-document images against `api/plugin-market/detail-file`;
    - a `Spawn` executor seat for detached reads (in GPUI assembly, spawn on
      the window's foreground executor);
+   - `RetryFeedback` for the UI timer and a one-shot failure toast;
    - a `notify` callback republishing state to observers (the oracle's
      snapshot-store subscription fan-out).
 3. Build one `DiscoverView` entity per tab with `LocaleSeams`:
@@ -58,6 +59,7 @@ an injected facade.
 - Listing reads pin `fetchedAt` of the first page across paging and restart
   once when the document changes mid-read; a second change fails the read
   with `plugin-market/changed`.
+- Manual retries keep the failure notice and disable its action until the read settles and at least 400 ms has elapsed. A failed retry shows one toast; switching or removing the selected source discards its pending listing result and notice.
 - Detail reads are keyed per language, dropped when superseded, and never
   reordered across a `details_reset`.
 - Git index sources reject credentials, fragments, unknown query keys,
