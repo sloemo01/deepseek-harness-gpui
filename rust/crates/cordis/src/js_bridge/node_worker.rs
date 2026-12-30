@@ -19,6 +19,7 @@ use crate::js_bridge::{
     JsWebRouteMirror, JsWebRouteRequest, JsWebRouteResponse, JsWebUpgradeCapture, JsWebUpgradeSocketSink,
 };
 use super::late_registrations::LateRegistrations;
+use super::plugin_processes::{self, OwnedWorker, PluginProcesses};
 use super::worker_idle::{
     IN_EXCLUSIVE_CALL, IN_WORKER_SERVICE_CALL, IdleState, JournalEntry, JsIdleEligibility, JsIdleRow, Ledger,
     ReplayWindow, ServiceRoute, WorkerPhase, in_worker_service_call, map_replayed_activation,
@@ -32,7 +33,7 @@ use dsh_prelude::{
     serde_json::{self, Value, json},
     tokio::{
         io::{AsyncBufReadExt, BufReader},
-        process::{Child, ChildStdin, Command},
+        process::{ChildStdin, Command},
         sync::{Mutex, MutexGuard, oneshot},
         task::JoinHandle,
         time::{self, Duration},
@@ -256,7 +257,7 @@ impl LateWebCapture {
 const MAX_PENDING_WEB_TOPOLOGY_EVENTS: usize = 512;
 
 struct WorkerProcess {
-    child: Child,
+    child: OwnedWorker,
     stdin: WorkerInput,
     pending: PendingMap,
     reader: JoinHandle<()>,
@@ -280,6 +281,7 @@ impl WorkerProcess {
     fn end(&mut self) {
         self.reader.abort();
         self.pending.lock().expect("pending worker calls poisoned").clear();
+        self.child.end_tree();
         let _ = self.child.start_kill();
     }
 
@@ -498,6 +500,7 @@ impl Drop for InvocationGuard<'_> {
 pub struct NodeJsBridge {
     config: NodeJsBridgeConfig,
     worker: Mutex<Option<WorkerProcess>>,
+    processes: Arc<PluginProcesses>,
     next_id: AtomicU64,
     invocation_hosts: Arc<InvocationHosts>,
     approval_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsApprovalHandler>>>>,
@@ -603,6 +606,7 @@ impl NodeJsBridge {
         Self {
             config,
             worker: Mutex::new(None),
+            processes: plugin_processes::shared(),
             next_id: AtomicU64::new(1),
             invocation_hosts: Arc::default(),
             approval_handler: Arc::new(std::sync::Mutex::new(None)),
@@ -902,8 +906,9 @@ impl NodeJsBridge {
         #[cfg(unix)]
         let (sync_host, sync_worker) = super::sync_channel::attach(&mut cmd).map_err(sync_error)?;
 
-        let mut child = cmd
-            .spawn()
+        let mut child = self
+            .processes
+            .spawn(&mut cmd)
             .map_err(|err| JsBridgeError::BridgeUnavailable {
                 operation: "spawn_node_worker",
                 reason: format!(
@@ -19476,6 +19481,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    mod plugin_processes;
     mod service_probes;
 
     #[test]

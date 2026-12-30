@@ -22,6 +22,7 @@ pub mod credentials_recovery {
 /// App activity signals that decide when the plugin worker may stop while
 /// idle and when to restart it ahead of use.
 pub use dsh_cordis::js_bridge::worker_idle_signals;
+pub use dsh_cordis::js_bridge::{end_plugin_processes, own_plugin_process_groups};
 
 use dsh_host::shutdown::Exit;
 use std::{io, process::ExitCode};

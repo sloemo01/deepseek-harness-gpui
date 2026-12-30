@@ -6,6 +6,7 @@
 
 mod late_registrations;
 mod node_worker;
+mod plugin_processes;
 #[cfg(test)]
 mod page_config;
 mod remote_endpoints;
@@ -18,6 +19,7 @@ mod yaml_dialect;
 
 pub use late_registrations::{LateRegistrations, is_worker_change, repeat_worker_change};
 pub use node_worker::{HostProgram, NodeJsBridge, NodeJsBridgeConfig, host_hears};
+pub use plugin_processes::{end_plugin_processes, own_plugin_process_groups};
 pub use remote_endpoints::{PageBytes, PageFailure, PageReply, PluginEndpoint};
 pub use worker_idle::{
     JsIdleEligibility, JsIdleRow, in_exclusive_call, signals as worker_idle_signals, within_worker_service_call,

@@ -207,6 +207,7 @@ impl EmbeddedHost {
             .map_err(|error| HostFailure::Protocol(format!("desktop control channel: {error}")))?;
         let child = tokio::net::UnixStream::from_std(child)
             .map_err(|error| HostFailure::Protocol(format!("desktop control channel: {error}")))?;
+        dsh::own_plugin_process_groups();
         let signals = dsh::Signals::disabled();
         let runtime_dir = layout.runtime_dir.clone();
         let project_dir = layout.project_dir.clone();
@@ -527,6 +528,9 @@ impl Launch {
                     Ok(Err(error)) => tracing_error(&format!("desktop backend close: {error}")),
                     Err(_) => tracing_error("desktop backend close timed out"),
                 }
+                // A plugin worker that hangs is still there, with what it
+                // started. The app exits now, so this is the last chance.
+                dsh::end_plugin_processes();
             }
         });
         async move {
