@@ -87,6 +87,8 @@ mod field_menu;
 mod files_panel;
 mod file_view;
 #[cfg(test)]
+mod cut_tests;
+#[cfg(test)]
 mod drawing_tests;
 #[cfg(test)]
 mod redraw_tests;
