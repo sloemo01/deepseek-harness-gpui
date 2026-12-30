@@ -274,6 +274,7 @@ pub(crate) struct Usage {
     /// This DSH runs no Claude chats, so it cannot ask.
     absent: bool,
     busy: bool,
+    fresh_in_flight: bool,
     /// Counts the requests; only the answer to the latest one counts.
     round: usize,
     /// Read it as soon as somebody is known to be signed in.
@@ -293,11 +294,23 @@ impl Usage {
 
     pub(super) fn round(&self) -> usize { self.round }
 
+    fn start(&mut self, fresh: bool) -> Option<usize> {
+        if self.busy && (!fresh || self.fresh_in_flight) {
+            return None;
+        }
+        self.round += 1;
+        self.busy = true;
+        self.fresh_in_flight = fresh;
+        self.wanted = false;
+        Some(self.round)
+    }
+
     fn answered(&mut self, round: usize, answer: Option<&Value>) {
         if round != self.round {
             return;
         }
         self.busy = false;
+        self.fresh_in_flight = false;
         let Some(usage) = answer.map(|answer| &answer["usage"]) else {
             self.failed = true;
             return;
@@ -368,7 +381,7 @@ impl Usage {
                 .children(self.updated(cx))
                 .children(self.windows.iter().filter(|window| window.live(now)).map(|window| tile(window, now, cx)))
                 .when(self.failed, |body| body.child(words(local_copy(UNREAD, cx), cx)));
-            ChipSource::Claude.card(local_copy(TITLE, cx), super::NAME, self.busy, body, owner, cx)
+            ChipSource::Claude.card(local_copy(TITLE, cx), super::NAME, self.fresh_in_flight, body, owner, cx)
         });
         ChipSource::Claude.chip(&rows, room, mode == DisplayMode::Bars, details, owner, cx)
     }
@@ -389,14 +402,7 @@ fn small(text: SharedString, cx: &App) -> Div {
 
 impl Hero {
     pub(crate) fn read_claude_usage(&mut self, fresh: bool, window: &GpuiWindow, cx: &mut Context<Self>) {
-        let usage = &mut self.settings.claude_code.usage;
-        if usage.busy {
-            return;
-        }
-        usage.round += 1;
-        usage.busy = true;
-        usage.wanted = false;
-        let round = usage.round;
+        let Some(round) = self.settings.claude_code.usage.start(fresh) else { return };
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
             let answer = ask(json!({ "do": "usage", "fresh": fresh, "cachedOnly": !fresh })).await;
@@ -454,7 +460,7 @@ impl Hero {
         let p = cx.theme().palette;
         let updated = usage.updated(cx);
         let refresh = cx.listener(|hero, _: &ClickEvent, window, cx| hero.read_claude_usage(true, window, cx));
-        let label = t(cx, if usage.busy { "refreshing" } else { "refresh" });
+        let label = t(cx, if usage.fresh_in_flight { "refreshing" } else { "refresh" });
         let top = div()
             .flex()
             .items_center()
@@ -473,7 +479,7 @@ impl Hero {
                 plain_button(
                     "claude-code-usage",
                     label,
-                    (!usage.busy).then_some(refresh),
+                    (!usage.fresh_in_flight).then_some(refresh),
                     cx,
                 )
                 .flex_none(),
@@ -605,6 +611,20 @@ mod tests {
         let mut state = Usage::default();
         state.answered(0, Some(&json!({ "usage": usage })));
         state
+    }
+
+    #[test]
+    fn a_manual_refresh_takes_priority_over_a_silent_cache_read() {
+        let mut usage = Usage::default();
+        let cached = usage.start(false).unwrap();
+        let fresh = usage.start(true).unwrap();
+        assert!(fresh > cached);
+        assert!(usage.start(false).is_none() && usage.start(true).is_none());
+        usage.answered(cached, Some(&json!({"usage": {"at": 1}})));
+        assert!(usage.fresh_in_flight && usage.at.is_none());
+        usage.answered(fresh, Some(&json!({"usage": {"at": 2}})));
+        assert!(!usage.fresh_in_flight && !usage.busy);
+        assert_eq!(usage.at, Some(2));
     }
 
     #[test]
