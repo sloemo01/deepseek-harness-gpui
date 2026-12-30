@@ -1150,3 +1150,60 @@ fn a_lowered_limit_travels_with_the_finish_reason() {
     assert_eq!(json!(reason), wire);
     assert_eq!(json!(FinishReason::MaxTokens { max_tokens: None }), json!({ "kind": "max-tokens" }));
 }
+
+/// Asks for the first finished request again, and remembers every reason.
+#[derive(Default)]
+struct ResendFirstHooks {
+    reasons: Mutex<Vec<FinishReason>>,
+    prepared: Arc<AtomicUsize>,
+}
+
+#[async_trait]
+impl TurnHooks for ResendFirstHooks {
+    async fn request_finish(
+        &self,
+        input: RequestFinishHookInput,
+    ) -> Result<Option<RequestFinishRetry>, Failure> {
+        let mut reasons = self.reasons.lock().unwrap();
+        reasons.push(input.reason);
+        let prepared = self.prepared.clone();
+        Ok((reasons.len() == 1).then(|| RequestFinishRetry {
+            before_resend: Some(Box::new(move |send| {
+                Box::pin(async move {
+                    if send {
+                        prepared.fetch_add(1, Ordering::SeqCst);
+                    }
+                    Ok(())
+                })
+            })),
+        }))
+    }
+}
+
+#[test]
+fn every_finished_request_is_told_and_can_be_sent_again() {
+    run(async {
+        for first in [
+            FinishReason::Stop,
+            FinishReason::Error {
+                failure: Failure::new("SERVER", "temporary"),
+            },
+        ] {
+            let fixture = Arc::new(Fixture::default());
+            fixture.queue([StreamChunk::Finish {
+                reason: first.clone(),
+                replay_state: None,
+            }]);
+            fixture.queue([StreamChunk::Finish {
+                reason: FinishReason::Stop,
+                replay_state: None,
+            }]);
+            let hooks = Arc::new(ResendFirstHooks::default());
+            let driver = fixture.driver_with_hooks(hooks.clone());
+            let result = driver.run_turn(input()).await.unwrap();
+            assert_eq!(result, TurnEndReason::Completed);
+            assert_eq!(*hooks.reasons.lock().unwrap(), [first, FinishReason::Stop]);
+            assert_eq!(hooks.prepared.load(Ordering::SeqCst), 1);
+        }
+    });
+}

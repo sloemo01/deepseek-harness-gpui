@@ -1,7 +1,7 @@
 use crate::{CancelCause, Cancellation, units::u029a::AssistantStreamRecord};
 use dsh_core::{SessionId, SessionSeq, ToolCallId, events::Message};
 use dsh_prelude::shared::{SharedJson, SharedText};
-use dsh_prelude::{async_trait, futures::stream::BoxStream, serde_json::Value};
+use dsh_prelude::{async_trait, futures::future::BoxFuture, futures::stream::BoxStream, serde_json::Value};
 use serde::{Deserialize, Serialize};
 
 /// Structured facts owned by the service that produced the failure.
@@ -579,6 +579,41 @@ pub struct RequestErrorHookInput {
     pub signal: Cancellation,
 }
 
+/// One finished model request, told before its reply is logged. A failed one
+/// is already logged as an attempt.
+#[derive(Clone)]
+pub struct RequestFinishHookInput {
+    pub position: StepPosition,
+    pub attempt_id: AttemptId,
+    /// The call config the request was sent with.
+    pub config: ModelRoute,
+    pub reason: FinishReason,
+    pub usage: Option<TokenUsage>,
+    /// Epoch milliseconds around the request and the reading of its stream.
+    pub start_time: i64,
+    pub end_time: i64,
+    pub retry_policy: Option<Value>,
+    pub signal: Cancellation,
+}
+
+/// Runs once the discarded attempt is logged, before the request goes out
+/// again. Told `false`, it only drops what it holds.
+pub type BeforeResend = Box<dyn FnOnce(bool) -> BoxFuture<'static, Result<(), Failure>> + Send>;
+
+/// A listener's wish to send the finished request again.
+pub struct RequestFinishRetry {
+    pub before_resend: Option<BeforeResend>,
+}
+
+impl RequestFinishRetry {
+    pub(crate) async fn prepare(self, send: bool) -> Result<(), Failure> {
+        match self.before_resend {
+            Some(before_resend) => before_resend(send).await,
+            None => Ok(()),
+        }
+    }
+}
+
 /// A reply cut at an output cap that the model call had lowered.
 #[derive(Clone)]
 pub struct CutReplyHookInput {
@@ -626,6 +661,16 @@ pub trait TurnHooks: Send + Sync {
         &self,
         input: RequestErrorHookInput,
     ) -> Result<Option<RequestErrorAction>, Failure> {
+        let _ = input;
+        Ok(None)
+    }
+
+    /// Told of every finished model request. An answer discards its reply and
+    /// sends the request again.
+    async fn request_finish(
+        &self,
+        input: RequestFinishHookInput,
+    ) -> Result<Option<RequestFinishRetry>, Failure> {
         let _ = input;
         Ok(None)
     }

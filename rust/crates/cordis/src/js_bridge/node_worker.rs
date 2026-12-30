@@ -5030,8 +5030,14 @@ function resolveEventDispatch(type, args) {
     workerEvents.emit('internal/dispatch', type, name, args, thisArg);
   }
   const filter = thisArg?.[CORDIS_FILTER_SYMBOL];
+  const hears = (hook) => hook.global || !filter || filter.call(thisArg, hook.ctx);
+  // A plugin that hears every finished request is not told of a failure again.
+  const toldAll = name === 'agent/request-error'
+    ? new Set((lifecycleListeners.get('agent/request-finish') ?? []).filter(hears).map((hook) => hook.activation))
+    : undefined;
   const callbacks = [...(lifecycleListeners.get(name) ?? [])]
-    .filter((hook) => !hostRuns(name, hook) && (hook.global || !filter || filter.call(thisArg, hook.ctx)))
+    .filter((hook) => !hostRuns(name, hook) && hears(hook)
+      && !(hook.activation !== undefined && toldAll?.has(hook.activation)))
     .map((hook) => {
       if (hook.activation === undefined) return hook.callback;
       // Oracle listener execution resumes the registering fiber. Registrations
@@ -5050,6 +5056,7 @@ function resolveEventDispatch(type, args) {
 // workspace changes itself never runs `dsh-workspace-changes` here.
 const HOST_RUN_LISTENERS = new Map([
   ['agent/request-error', 'dsh-llm-retry'],
+  ['agent/request-finish', 'dsh-llm-retry'],
   ['llm/stream', 'dsh-session-title'],
   ['session/event', 'dsh-session-title'],
   ['tools/execute', 'dsh-tool-call-timeout-policy'],
@@ -5090,6 +5097,7 @@ const HOST_EVENTS = new Set([
   'agent/inbox/discarded',
   'agent/request',
   'agent/request-error',
+  'agent/request-finish',
   'agent/status',
   'agent/turn-stopping',
   'session/event',
@@ -18761,7 +18769,32 @@ const workspaceHook = (name) => async (input) => {
   }
 };
 
+// The `beforeResend` of each agent's pending retry. It stays here until the
+// Host has logged the discarded attempt and asks for it.
+const beforeResends = new Map();
+
+async function finishRequest(input, _fallback, signal) {
+  const { agent, payload } = hookAgentPayload(input, signal);
+  beforeResends.delete(agent.id);
+  const action = await workerEvents.waterfall(agentEventReceiver(agent), 'agent/request-finish', payload,
+    () => Promise.resolve(undefined));
+  if (action?.kind !== 'retry') return null;
+  if (typeof action.beforeResend !== 'function') return { kind: 'retry' };
+  beforeResends.set(agent.id, action.beforeResend);
+  return { kind: 'retry', beforeResend: true };
+}
+
+async function runBeforeResend({ agentId, sessionEvents, run }) {
+  if (sessionEvents !== undefined) applySessionEventsToMirror(agentId, { sessionEvents });
+  const callback = beforeResends.get(agentId);
+  beforeResends.delete(agentId);
+  if (run) await callback?.();
+  return null;
+}
+
 const hostHooks = {
+  'agent/request-finish': finishRequest,
+  'agent/request-finish:before-resend': runBeforeResend,
   'webserver/entry-url': collectEntryUrls,
   'approval/request': answerApproval,
   'compaction/summary-error': recoverSummary,

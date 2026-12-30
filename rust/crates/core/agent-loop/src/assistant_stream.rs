@@ -1,5 +1,5 @@
 use crate::{
-    AssistantEventType, AssistantFrame, AssistantSettlement, ContentBlock, FinishReason,
+    AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId, ContentBlock, FinishReason,
     ModelRoute, ReplayState, StepPosition, StreamChunk, TokenUsage, TurnError, TurnEvent,
     TurnSession, driver::commit, lifecycle::Progress, units::u029a::AssistantStreamAttempt,
 };
@@ -47,6 +47,14 @@ impl Attempt {
 
     pub fn finish(&self) -> FinishReason {
         self.inner.finish()
+    }
+
+    pub fn attempt_id(&self) -> AttemptId {
+        self.inner.attempt_id.clone()
+    }
+
+    pub fn usage(&self) -> Option<TokenUsage> {
+        self.inner.usage().cloned()
     }
 
     pub fn content(&self, interrupted: bool) -> Option<AssistantContent> {

@@ -9,7 +9,7 @@ use dsh_core_agent::Agent;
 use dsh_core_agent_loop::{
     BatchToolOutcome, Cancellation, CutReplyHookInput, Failure, ModelAdapter, ModelRoute,
     PreStepDecision, PreStepHookInput, PreparedModel, ReasoningEffortSelector, RequestErrorAction,
-    RequestErrorHookInput, RequestHookInput, StepPosition, StepToolBatch, StepTools,
+    RequestErrorHookInput, RequestFinishHookInput, RequestFinishRetry, RequestHookInput, StepPosition, StepToolBatch, StepTools,
     ToolDefinition, ToolOutcome, ToolRequest, ToolResolver, ToolResult, TurnEvent, TurnHooks,
     TurnSession, TurnStoppingHookInput,
 };
@@ -244,6 +244,16 @@ impl TurnHooks for ProgramHooks {
             return Ok(None);
         }
         self.own.request_error(input).await
+    }
+
+    async fn request_finish(
+        &self,
+        input: RequestFinishHookInput,
+    ) -> Result<Option<RequestFinishRetry>, Failure> {
+        if input.config.provider == self.served.provider {
+            return Ok(None);
+        }
+        self.own.request_finish(input).await
     }
 
     async fn resend_cut_reply(&self, input: CutReplyHookInput) -> bool {

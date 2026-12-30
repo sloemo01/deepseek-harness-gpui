@@ -23,7 +23,7 @@ use dsh_core_agent_loop::units::u029a::{
 };
 use dsh_core_agent_loop::{
     AgentLoop, AssistantFrame, CutReplyHookInput, Failure, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
-    PreStepDecision, PreStepHookInput, PreparedModel, RequestErrorAction, RequestErrorHookInput,
+    PreStepDecision, PreStepHookInput, PreparedModel, RequestErrorAction, RequestErrorHookInput, RequestFinishHookInput, RequestFinishRetry,
     RequestHeader, RequestHookInput, StepPosition, StepTools, StreamChunk, ToolDefinition,
     ToolError, ToolOutcome, ToolRequest, ToolResolver, ToolResult, TurnEndReason, TurnError,
     TurnEvent, TurnHooks, TurnInput, TurnSession, TurnStoppingHookInput,
@@ -738,6 +738,12 @@ impl RequestErrorNext {
     }
 }
 
+/// Told of every finished model request; the first that asks to send it again decides.
+#[async_trait]
+pub trait RequestFinishListener: Send + Sync {
+    async fn call(&self, input: RequestFinishHookInput) -> Result<Option<RequestFinishRetry>, Failure>;
+}
+
 /// Decides about a reply cut at an output cap that the model call had lowered.
 #[async_trait]
 pub trait CutReplyListener: Send + Sync {
@@ -765,6 +771,7 @@ struct HookState {
     request: Vec<(u64, Option<ScopeKey>, Arc<dyn RequestListener>)>,
     request_error: Vec<(u64, Option<ScopeKey>, Arc<dyn RequestErrorListener>)>,
     cut_reply: Vec<(u64, Option<ScopeKey>, Arc<dyn CutReplyListener>)>,
+    request_finish: Vec<(u64, Option<ScopeKey>, Arc<dyn RequestFinishListener>)>,
     turn_stopping: Vec<(u64, Option<ScopeKey>, Arc<dyn TurnStoppingListener>)>,
 }
 
@@ -781,6 +788,7 @@ pub enum HookKind {
     Request,
     RequestError,
     CutReply,
+    RequestFinish,
     TurnStopping,
 }
 
@@ -800,6 +808,7 @@ impl HookRegistration {
                 HookKind::Request => state.request.retain(|(id, _, _)| *id != self.id),
                 HookKind::RequestError => state.request_error.retain(|(id, _, _)| *id != self.id),
                 HookKind::CutReply => state.cut_reply.retain(|(id, _, _)| *id != self.id),
+                HookKind::RequestFinish => state.request_finish.retain(|(id, _, _)| *id != self.id),
                 HookKind::TurnStopping => state.turn_stopping.retain(|(id, _, _)| *id != self.id),
             }
             true
@@ -896,6 +905,24 @@ impl AgentHookDispatcher {
         }
     }
 
+    pub fn register_request_finish(
+        &self,
+        scope: Option<ScopeKey>,
+        listener: Arc<dyn RequestFinishListener>,
+    ) -> HookRegistration {
+        let mut state = self.state.lock().expect("hook registry poisoned");
+        state.next_id += 1;
+        let id = state.next_id;
+        state.request_finish.push((id, scope, listener));
+        drop(state);
+        HookRegistration {
+            state: self.state.clone(),
+            kind: HookKind::RequestFinish,
+            id,
+            active: AtomicBool::new(true),
+        }
+    }
+
     pub fn register_turn_stopping(
         &self,
         scope: Option<ScopeKey>,
@@ -978,6 +1005,22 @@ impl TurnHooks for AgentHookDispatcher {
         }
         .run()
         .await
+    }
+
+    async fn request_finish(
+        &self,
+        input: RequestFinishHookInput,
+    ) -> Result<Option<RequestFinishRetry>, Failure> {
+        let listeners = {
+            let state = self.state.lock().expect("hook registry poisoned");
+            self.admitted(&state.request_finish)
+        };
+        for listener in listeners {
+            if let Some(retry) = listener.call(input.clone()).await? {
+                return Ok(Some(retry));
+            }
+        }
+        Ok(None)
     }
 
     async fn resend_cut_reply(&self, input: CutReplyHookInput) -> bool {

@@ -107,6 +107,7 @@ async fn only_work_the_host_does_is_kept_from_a_shipped_plugin() {
         let early = chat(&mut f).await;
         for (package, event, heard) in [
             ("dsh-llm-retry", "agent/request-error", false),
+            ("dsh-llm-retry", "agent/request-finish", false),
             ("dsh-workspace-changes", "agent/turn-stopping", true),
         ] {
             fs::create_dir_all(f.dir.path().join(package).join("lib")).unwrap();
@@ -116,6 +117,57 @@ async fn only_work_the_host_does_is_kept_from_a_shipped_plugin() {
             f.dispose(&plugin).await;
         }
         f.dispose(&early).await;
+        f.bridge.shutdown().await.unwrap();
+    }).await;
+}
+
+/// Each finished request is told with its reason. A retry's `beforeResend` runs
+/// when the Host asks for it, and a plugin that hears the finished request is
+/// not told of the failure a second time.
+#[tokio::test]
+async fn a_finished_request_is_told_once_and_a_retry_waits_for_the_host() {
+    isolated("host_hooks::a_finished_request_is_told_once_and_a_retry_waits_for_the_host", async {
+        let mut f = Fixture::new();
+        let early = chat(&mut f).await;
+        let newer = f.activate("newer.mjs", r#"
+export function apply(ctx) {
+  const log = globalThis.__finished = [];
+  ctx.on('agent/request-finish', async (request, next) => {
+    log.push(`finish ${request.reason.kind} ${request.reason.failure?.code ?? ''}`.trim());
+    if (request.reason.kind !== 'error') return next();
+    return { kind: 'retry', beforeResend: async () => { log.push('before resend'); } };
+  });
+  ctx.on('agent/request-error', async (_failed, next) => { log.push('told twice'); return next(); });
+}
+"#).await;
+        let older = f.activate("older.mjs", r#"
+export function apply(ctx) {
+  ctx.on('agent/request-error', async (failed) => {
+    globalThis.__finished.push(`error ${failed.failure.code}`);
+    return { kind: 'retry' };
+  });
+}
+"#).await;
+        let ask = async |name: &str, mut input: Value| {
+            input["agentId"] = "chat".into();
+            input["sessionEvents"] = json!([]);
+            f.bridge.invoke_waterfall(name, name, input, Value::Null, None).await.unwrap()
+        };
+        let finish = "agent/request-finish";
+        let failed = json!({ "kind": "error", "failure": { "code": "SERVER", "message": "busy" } });
+        assert!(f.bridge.listens_to(finish));
+        assert_eq!(ask(finish, json!({ "reason": { "kind": "stop" } })).await, Value::Null);
+        assert_eq!(ask(finish, json!({ "reason": failed })).await, json!({ "kind": "retry", "beforeResend": true }));
+        for run in [true, true] {
+            ask("agent/request-finish:before-resend", json!({ "run": run })).await;
+        }
+        let old = ask("agent/request-error", json!({ "failure": { "code": "SERVER", "message": "busy" } })).await;
+        assert_eq!(old, json!({ "kind": "retry" }));
+        let log = f.bridge.eval_expression("globalThis.__finished", &f.scope).await.unwrap().into_json();
+        assert_eq!(log, json!(["finish stop", "finish error SERVER", "before resend", "error SERVER"]));
+        for plugin in [newer, older, early] {
+            f.dispose(&plugin).await;
+        }
         f.bridge.shutdown().await.unwrap();
     }).await;
 }

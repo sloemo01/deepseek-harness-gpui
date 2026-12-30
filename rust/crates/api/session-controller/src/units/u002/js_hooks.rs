@@ -10,11 +10,12 @@ use dsh_compaction_compaction_basic::units::u032a::{CancellationToken as Compact
 use dsh_cordis::js_bridge::{JsBridge, JsBridgeError};
 use dsh_core_agent::{Agent, InboxNotification};
 use dsh_core_agent_loop::{
-    Cancellation, Failure, ModelRoute, RequestErrorAction, RequestErrorHookInput, RequestHookInput,
-    TurnError, TurnStoppingHookInput,
+    BeforeResend, Cancellation, Failure, ModelRoute, RequestErrorAction, RequestErrorHookInput,
+    RequestFinishHookInput, RequestFinishRetry, RequestHookInput, TurnError, TurnStoppingHookInput,
 };
 use dsh_prelude::{
     async_trait,
+    futures::future::BoxFuture,
     serde_json::{self, Value, json},
     tokio::{self, sync::mpsc},
     tracing, uuid,
@@ -23,11 +24,14 @@ use dsh_prelude::{
 use super::compaction::SignalSlot;
 use super::composer::{
     AgentHookDispatcher, AssistantFrameHub, HookRegistration, JsSessionCursor, RequestErrorListener,
-    RequestErrorNext, RequestListener, RequestNext, TurnStoppingListener, worker_restarted,
+    RequestErrorNext, RequestFinishListener, RequestListener, RequestNext, TurnStoppingListener, worker_restarted,
 };
 
 const REQUEST: &str = "agent/request";
 const REQUEST_ERROR: &str = "agent/request-error";
+const REQUEST_FINISH: &str = "agent/request-finish";
+/// Not a plugin event: the worker runs the `beforeResend` a listener handed it.
+const BEFORE_RESEND: &str = "agent/request-finish:before-resend";
 const TURN_STOPPING: &str = "agent/turn-stopping";
 const SESSION_EVENT: &str = "session/event";
 const SUMMARY_ERROR: &str = "compaction/summary-error";
@@ -146,6 +150,53 @@ impl RequestErrorListener for JsLoopHooks {
         }
         let action = self.run(REQUEST_ERROR, facts, Value::Null, &input.signal).await?;
         Ok((action["kind"] == "retry").then_some(RequestErrorAction::Retry))
+    }
+}
+
+#[async_trait]
+impl RequestFinishListener for JsLoopHooks {
+    async fn call(&self, input: RequestFinishHookInput) -> Result<Option<RequestFinishRetry>, Failure> {
+        if !self.bridge.listens_to(REQUEST_FINISH) {
+            return Ok(None);
+        }
+        let mut facts = json!({
+            "turn": input.position.turn,
+            "step": input.position.step,
+            "attemptId": input.attempt_id,
+            "config": input.config,
+            "reason": input.reason,
+        });
+        if let Some(usage) = input.usage {
+            facts["usage"] = json!(usage);
+        }
+        facts["startTime"] = input.start_time.into();
+        facts["endTime"] = input.end_time.into();
+        if let Some(policy) = input.retry_policy {
+            facts["retryPolicy"] = policy;
+        }
+        let action = self.run(REQUEST_FINISH, facts, Value::Null, &input.signal).await?;
+        if action["kind"] != "retry" {
+            return Ok(None);
+        }
+        let before_resend = (action["beforeResend"] == true).then(|| {
+            let (hooks, signal) = (self.clone(), input.signal.clone());
+            Box::new(move |send: bool| {
+                Box::pin(async move {
+                    if send {
+                        hooks.run(BEFORE_RESEND, json!({ "run": true }), Value::Null, &signal).await?;
+                    } else {
+                        let id = uuid::Uuid::new_v4().to_string();
+                        let input = json!({ "agentId": hooks.agent.id().as_str(), "run": false });
+                        let dropped = hooks.bridge.invoke_waterfall(&id, BEFORE_RESEND, input, Value::Null, None);
+                        if let Err(error) = dropped.await {
+                            tracing::debug!(%error, "a stopped retry was not dropped");
+                        }
+                    }
+                    Ok(())
+                }) as BoxFuture<'static, Result<(), Failure>>
+            }) as BeforeResend
+        });
+        Ok(Some(RequestFinishRetry { before_resend }))
     }
 }
 
@@ -312,6 +363,7 @@ pub(super) fn install(
     vec![
         hooks.register_request(scope.clone(), listener.clone()),
         hooks.register_request_error(scope.clone(), listener.clone()),
+        hooks.register_request_finish(scope.clone(), listener.clone()),
         hooks.register_turn_stopping(scope, listener),
     ]
 }

@@ -1,10 +1,11 @@
 use crate::{
     AdapterDefaults, BatchToolOutcome, Cancellation, ContentBlock, CutReplyHookInput, Failure, FinishReason, HeaderReason,
     ModelRequest, ModelRoute, PreStepDecision, PreStepHookInput, PreparedModel, RequestErrorAction,
-    RequestErrorHookInput, RequestHeader, RequestHookInput, StepPosition, StepTools, StreamChunk,
+    RequestErrorHookInput, RequestFinishHookInput, RequestHeader, RequestHookInput, StepPosition, StepTools, StreamChunk,
     TOOL_ABORTED_BEFORE_DISPATCH, ToolDefinition, ToolError, ToolOutcome, ToolRequest, ToolResult, TurnEndReason,
     TurnError, TurnEvent, TurnInput, TurnSession, TurnStoppingHookInput, WorkStage,
     assistant_stream::Attempt,
+    units::u029a::AssistantStreamAttempt,
     lifecycle::{Progress, Services},
 };
 use dsh_core::{SessionSeq, events::Message, events::MessageRole, ids::MAX_SAFE_INTEGER};
@@ -120,7 +121,7 @@ enum StepOutcome {
 
 enum ModelStepOutcome {
     Step(StepOutcome),
-    RetryableFailure(Failure),
+    RetryableFailure(Failure, Box<RequestFinishHookInput>),
     /// The cut reply is logged as an attempt; its request goes out again.
     Resend,
 }
@@ -470,11 +471,29 @@ impl Driver<'_> {
                     },
                     model,
                     tools,
+                    retry_policy.clone(),
                 )
                 .await?;
             match outcome {
                 ModelStepOutcome::Step(outcome) => return Ok(outcome),
-                ModelStepOutcome::RetryableFailure(failure) => {
+                ModelStepOutcome::RetryableFailure(failure, finished) => {
+                    let asked = self.services.hooks.request_finish(*finished).await;
+                    if self.signal.cause().is_some() {
+                        if let Ok(Some(retry)) = asked {
+                            // The turn is stopped: nothing more can fail it.
+                            let _ = retry.prepare(false).await;
+                        }
+                        return Ok(StepOutcome::Complete);
+                    }
+                    if let Some(retry) = asked.map_err(|failure| work(position, WorkStage::Model, failure))? {
+                        let prepared = retry.prepare(true).await;
+                        if self.signal.cause().is_some() {
+                            return Ok(StepOutcome::Complete);
+                        }
+                        prepared.map_err(|failure| work(position, WorkStage::Model, failure))?;
+                        first_attempt = false;
+                        continue;
+                    }
                     let action = self
                         .services
                         .hooks
@@ -511,10 +530,12 @@ impl Driver<'_> {
         request: ModelRequest,
         model: Box<dyn PreparedModel>,
         tools: &dyn StepTools,
+        retry_policy: Option<dsh_prelude::serde_json::Value>,
     ) -> Result<ModelStepOutcome, TurnError> {
         let session = self.services.session.as_ref();
         let position = request.position;
         let route = request.header.config.clone();
+        let start_time = AssistantStreamAttempt::now_millis();
         let mut stream = model
             .stream(request, self.signal.clone())
             .map_err(|failure| work(position, WorkStage::Model, failure))?;
@@ -549,6 +570,45 @@ impl Driver<'_> {
             }
         }
         drop(stream);
+        let failed = stream_failure.is_some()
+            || matches!(attempt.finish(), FinishReason::Aborted { .. } | FinishReason::Error { .. });
+        let finished = RequestFinishHookInput {
+            position,
+            attempt_id: attempt.attempt_id(),
+            config: route.clone(),
+            reason: stream_failure
+                .clone()
+                .map_or_else(|| attempt.finish(), |failure| FinishReason::Error { failure }),
+            usage: attempt.usage(),
+            start_time,
+            end_time: AssistantStreamAttempt::now_millis().max(start_time),
+            retry_policy,
+            signal: self.signal.clone(),
+        };
+        // A failed request is told once it is logged.
+        if !failed && self.signal.cause().is_none() {
+            let asked = self.services.hooks.request_finish(finished.clone()).await;
+            let stopped = self.signal.cause().is_some();
+            match asked {
+                Ok(Some(retry)) if stopped => {
+                    let _ = retry.prepare(false).await;
+                }
+                Ok(Some(retry)) => {
+                    attempt.settle(session, self.progress, route, None).await?;
+                    let send = self.signal.cause().is_none();
+                    let prepared = retry.prepare(send).await;
+                    if self.signal.cause().is_none() {
+                        prepared.map_err(|failure| work(position, WorkStage::Model, failure))?;
+                    }
+                    return Ok(ModelStepOutcome::Resend);
+                }
+                Err(failure) if !stopped => {
+                    attempt.settle(session, self.progress, route, None).await?;
+                    return Err(work(position, WorkStage::Model, failure));
+                }
+                Ok(None) | Err(_) => {}
+            }
+        }
         let lowered = matches!(attempt.finish(), FinishReason::MaxTokens { max_tokens: Some(_) });
         if lowered && stream_failure.is_none() && self.signal.cause().is_none() {
             let input = CutReplyHookInput { position, signal: self.signal.clone() };
@@ -623,7 +683,7 @@ impl Driver<'_> {
                 && failure.provider.thrown.is_none()
                 && self.signal.cause().is_none()
             {
-                return Ok(ModelStepOutcome::RetryableFailure(failure));
+                return Ok(ModelStepOutcome::RetryableFailure(failure, Box::new(finished)));
             }
             return Err(error);
         }
