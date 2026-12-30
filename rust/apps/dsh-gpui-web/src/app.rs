@@ -34,6 +34,7 @@ mod action_cards;
 mod activity;
 mod activity_bar;
 mod add_workspace;
+mod greeting;
 mod approval;
 mod attachments;
 mod image_tools;
@@ -368,6 +369,7 @@ pub(crate) struct Hero {
     directory: Entity<dsh_client_ui_directory_picker_browse::units::u145b::DirectoryDialog>,
     adding_workspace: bool,
     folder_error: Option<add_workspace::FolderError>,
+    greeting: greeting::Greeting,
     workspace_search: Entity<dsh_client_ui_primitives::units::u146c::TextInput>,
     /// Open Trajectory tab state; `None` shows the Chat tab.
     trajectory: Option<trajectory::Trajectory>,
@@ -904,6 +906,7 @@ impl Hero {
             directory,
             adding_workspace: false,
             folder_error: None,
+            greeting: Default::default(),
             workspace_search,
             trajectory: None,
             plugin_view: None,
@@ -1518,11 +1521,13 @@ impl Render for Hero {
         let body = if let Some(page) = self.panel_body(window, cx) {
             self.environment_visibility(false, false, cx);
             self.whale.leave_page();
+            self.greeting.leave_page();
             flight::page(None);
             page
         } else if self.conversing() {
             flight::page(Some(flight::Page::Chat));
             self.whale.leave_page();
+            self.greeting.leave_page();
             self.conversation(window, cx).into_any_element()
         } else {
             self.environment_visibility(false, false, cx);
@@ -1801,7 +1806,13 @@ impl Hero {
         self.whale.begin_page();
         let review = self.embedding.as_ref().and_then(|embedding| embedding.review.as_ref());
         let embedded = review.is_some();
-        let headline = review.map_or_else(|| cx.t(ns::CONVERSATION, "hero.headline"), |review| review.headline.clone());
+        let headline = match review {
+            Some(review) => review.headline.clone(),
+            None => self
+                .greeting
+                .headline(self.account.ui.read(cx).signed_in(), cx)
+                .unwrap_or_else(|| cx.t(ns::CONVERSATION, "hero.headline")),
+        };
         let arrived = if embedded { 1.0 } else { flight::arrived() };
         let page = window.viewport_size();
         let held_top = self.touch_keyboard.start_top(page, !self.turn.draft.is_empty());
@@ -1905,7 +1916,9 @@ impl Hero {
                                     .flex()
                                     .items_center()
                                     .gap(px(conv::HERO_TITLE_GAP))
-                                    .child(headline)
+                                    .min_w_0()
+                                    // A long greeting wraps in a narrow window.
+                                    .child(div().min_w_0().text_center().child(headline))
                                     .children((!embedded).then(||
                                         div()
                                             .map(|mut badge| {
