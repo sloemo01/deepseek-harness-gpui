@@ -76,6 +76,10 @@ pub(crate) struct ForgePanel {
     /// Bumped per opened stream, so a replaced stream's frames are dropped.
     stream: u64,
     restoring: bool,
+    /// Whether the checkout is being read again, and whether to read once more
+    /// after that: it may have changed after the read began.
+    revisiting: bool,
+    revisit_again: bool,
     /// Change request cards the user expanded or collapsed itself.
     pub(crate) expanded: std::collections::HashMap<String, bool>,
     /// Whether the section shows every bound change request.
@@ -166,6 +170,8 @@ impl ForgePanel {
             disconnected: false,
             stream: 0,
             restoring: false,
+            revisiting: false,
+            revisit_again: false,
             expanded: std::collections::HashMap::new(),
             unfolded: false,
             cards: Default::default(),
@@ -347,18 +353,35 @@ impl ForgePanel {
     }
 
     pub(super) fn revisit(&mut self, cx: &mut Context<Self>) {
+        self.read_checkout(true, cx);
+    }
+
+    /// Read the checkout again; `say` shows a failure to the person.
+    fn read_checkout(&mut self, say: bool, cx: &mut Context<Self>) {
+        if self.revisiting {
+            self.revisit_again = true;
+            return;
+        }
+        self.revisiting = true;
         let args = json!({"sessionId":self.session});
         cx.spawn(async move |this, cx| {
-            if let Err(failure) = call("forgePanel/revisit", args).await {
-                let _ = this.update(cx, |panel, cx| {
-                    panel.report(
+            let result = call("forgePanel/revisit", args).await;
+            let _ = this.update(cx, |panel, cx| {
+                panel.revisiting = false;
+                if std::mem::take(&mut panel.revisit_again) {
+                    panel.read_checkout(say, cx);
+                }
+                match result {
+                    Err(failure) if say => panel.report(
                         copy(cx).t_with("toast.refreshFailed", &[("message", &failure.message)]),
                         false,
                         None,
                         cx,
-                    )
-                });
-            }
+                    ),
+                    Err(failure) => log::warn!("forgePanel/revisit failed: {}", failure.message),
+                    Ok(_) => {}
+                }
+            });
         })
         .detach();
     }
@@ -508,7 +531,14 @@ impl super::Hero {
         if let Some(plugins) = self.pages.plugins() {
             plugins.update(cx, |page, cx| page.check_forge_hosts(false, cx));
         }
-        if self.forge_revisit.visible.is_some() {
+        // The start page names the current branch beside its worktree option,
+        // and the branch may have been switched in a terminal meanwhile. A
+        // failed read keeps the name and stays quiet: this runs at every focus.
+        if self.worktree_option_shown(cx)
+            && let Some(panel) = &self.session_forge
+        {
+            panel.update(cx, |panel, cx| panel.read_checkout(false, cx));
+        } else if self.forge_revisit.visible.is_some() {
             self.environment_visibility(true, true, cx);
         }
     }
@@ -538,6 +568,20 @@ mod revisit_tests {
             assert!(panel.restoring());
             panel.restore_worktree(cx);
             assert!(!panel.restoring, "did not dispatch a duplicate restore");
+        });
+    }
+
+    #[gpui::test]
+    fn one_read_of_the_checkout_runs_at_a_time_and_one_follows(cx: &mut gpui::TestAppContext) {
+        use gpui::AppContext as _;
+        cx.update(|cx| dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En));
+        let panel = cx.new(|cx| ForgePanel::watch(String::new(), cx));
+        panel.update(cx, |panel, cx| {
+            panel.revisit(cx);
+            assert!(panel.revisiting && !panel.revisit_again);
+            panel.revisit(cx);
+            panel.revisit(cx);
+            assert!(panel.revisit_again);
         });
     }
 

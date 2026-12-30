@@ -119,6 +119,13 @@ impl Hero {
         self.session_forge.as_ref()?.read(cx).wire.as_deref()
     }
 
+    /// Whether the start page shows the worktree option.
+    pub(super) fn worktree_option_shown(&self, cx: &App) -> bool {
+        !self.conversing()
+            && self.pages.active.is_none()
+            && option_of(self.forge_state(cx)).is_some()
+    }
+
     /// Forget the controls of the Session that was shown before.
     pub(super) fn reset_worktree(&mut self) {
         let prepared = self.worktree.prepared.take();
