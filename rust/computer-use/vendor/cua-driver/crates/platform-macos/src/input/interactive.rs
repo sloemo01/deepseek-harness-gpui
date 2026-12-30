@@ -313,6 +313,9 @@ struct NativeInputState {
     config: InteractiveInputConfig,
     source: CGEventSource,
     pressed_button: Option<PointerButton>,
+    /// The last pointer event's position, for a relative move while a button
+    /// is held.
+    pointer_at: (f64, f64),
     click_group_id: i64,
     /// The click count of the current press: 2 for the second press of a
     /// double click, and so on.
@@ -340,6 +343,7 @@ impl NativeInputState {
             config,
             source,
             pressed_button: None,
+            pointer_at: (0.5, 0.5),
             click_group_id: 1,
             click_state: 1,
             last_press: None,
@@ -407,6 +411,11 @@ impl NativeInputState {
                 modifiers,
                 *pressure,
             ),
+            InteractiveInputEvent::RelativeMove {
+                delta_x,
+                delta_y,
+                modifiers,
+            } => self.relative_move(*delta_x, *delta_y, modifiers),
             InteractiveInputEvent::Scroll {
                 x_normalized,
                 y_normalized,
@@ -538,6 +547,7 @@ impl NativeInputState {
             return Err(native("pen pressure needs foreground delivery"));
         }
         let (point, window_local) = self.resolve_point(x_normalized, y_normalized)?;
+        self.pointer_at = (x_normalized, y_normalized);
         match (pressure.is_some(), self.pen_near.is_some()) {
             (true, false) => self.pen_proximity(point, true)?,
             (false, true) => self.pen_proximity(point, false)?,
@@ -621,6 +631,32 @@ impl NativeInputState {
         if matches!(phase, PointerPhase::Up | PointerPhase::Cancel) {
             self.pressed_button = None;
         }
+        Ok(())
+    }
+
+    /// A mouse movement that carries only its distance. It is placed where a
+    /// held button is, else at the real pointer (foreground) or the middle of
+    /// the window (background), so the pointer does not move.
+    fn relative_move(&mut self, delta_x: i32, delta_y: i32, modifiers: &[Modifier]) -> Result<()> {
+        let (point, window_local) = match self.pressed_button {
+            Some(_) => self.resolve_point(self.pointer_at.0, self.pointer_at.1)?,
+            None if self.is_foreground() => {
+                let (x, y) = pointer_location().ok_or_else(|| native("the pointer cannot be read"))?;
+                (CGPoint::new(x, y), (x - self.bounds.x, y - self.bounds.y))
+            }
+            None => self.resolve_point(0.5, 0.5)?,
+        };
+        let (event_type, cg_button) = match self.pressed_button {
+            Some(button) => pointer_event_type(PointerPhase::Move, button),
+            None => (CGEventType::MouseMoved, CGMouseButton::Left),
+        };
+        let event = CGEvent::new_mouse_event(self.source.clone(), event_type, point, cg_button)
+            .map_err(|_| native("pointer event creation failed"))?;
+        event.set_flags(modifier_flags(modifiers));
+        event.set_integer_value_field(EventField::MOUSE_EVENT_DELTA_X, i64::from(delta_x));
+        event.set_integer_value_field(EventField::MOUSE_EVENT_DELTA_Y, i64::from(delta_y));
+        let button = self.pressed_button.unwrap_or(PointerButton::Left);
+        self.post_pointer(&event, window_local, button, false);
         Ok(())
     }
 
@@ -778,6 +814,13 @@ impl NativeInputState {
     fn is_foreground(&self) -> bool {
         self.config.delivery_mode == InteractiveDeliveryMode::PersistentForeground
     }
+}
+
+/// Where the real pointer is, in global display points.
+pub fn pointer_location() -> Option<(f64, f64)> {
+    let source = CGEventSource::new(CGEventSourceStateID::HIDSystemState).ok()?;
+    let location = CGEvent::new(source).ok()?.location();
+    Some((location.x, location.y))
 }
 
 fn modifier_flags(modifiers: &[Modifier]) -> CGEventFlags {

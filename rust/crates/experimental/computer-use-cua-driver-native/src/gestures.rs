@@ -26,6 +26,11 @@ const HELD_MOVE: f64 = 16.0;
 const SWIPE_STEPS: usize = 8;
 /// Pixels one swipe may move the content at most.
 const LONGEST_SWIPE: f64 = 2000.0;
+/// A relative move is sent in steps of at most this many pixels, this far
+/// apart, and one event moves at most `LONGEST_MOVE_BY` along each axis.
+const BY_STEP: i64 = 100;
+const BY_PACE: Duration = Duration::from_millis(8);
+const LONGEST_MOVE_BY: i64 = 100_000;
 /// The largest change in scale of one pinch, and the largest rotation.
 const LARGEST_PINCH: f64 = 4.0;
 const LARGEST_ROTATION: f64 = 360.0;
@@ -187,6 +192,26 @@ pub fn plan_in(
                 }
                 pen = if held { pressure } else { None };
                 batch.push(out);
+            }
+            "move_by" => {
+                if window.is_some() {
+                    return Err(fail("move_by takes no window_id: it is relative to where the pointer is"));
+                }
+                let whole = |key: &str| {
+                    event[key]
+                        .as_i64()
+                        .filter(|value| value.abs() <= LONGEST_MOVE_BY)
+                        .ok_or_else(|| fail("move_by needs x and y in whole pixels, at most 100000 each"))
+                };
+                let (x, y) = (whole("x")?, whole("y")?);
+                let steps = ((x.abs().max(y.abs()) + BY_STEP - 1) / BY_STEP).max(1);
+                for step in 1..=steps {
+                    // The steps add up to exactly x and y.
+                    let part = |total: i64| total * step / steps - total * (step - 1) / steps;
+                    batch.push(json!({ "t": "by", "dx": part(x), "dy": part(y), "m": modifiers }));
+                    pieces.push(Piece::Events(std::mem::take(&mut batch)));
+                    pieces.push(Piece::Wait(BY_PACE));
+                }
             }
             "pinch" | "rotate" => {
                 let (x, y) = position()?;
@@ -360,12 +385,14 @@ pub fn action_modifiers(tool: &str, arguments: &mut Map<String, Value>) -> Resul
 pub fn drags_from(events: &Value) -> Vec<(f64, f64)> {
     let (mut at, mut pressed, mut starts) = (None, None, Vec::new());
     for event in events.as_array().into_iter().flatten() {
-        if let (Some(x), Some(y)) = (event["x"].as_f64(), event["y"].as_f64()) {
+        // The x and y of `move_by` are a distance.
+        let position = (event["do"] != "move_by").then_some(event);
+        if let (Some(x), Some(y)) = (position.and_then(|e| e["x"].as_f64()), position.and_then(|e| e["y"].as_f64())) {
             at = event["window_id"].is_null().then_some((x, y));
         }
         match event["do"].as_str() {
             Some("down") if event["button"].as_str().is_none_or(|button| button == "left") => pressed = at,
-            Some("move") => starts.extend(pressed.take()),
+            Some("move" | "move_by") => starts.extend(pressed.take()),
             Some("up") => pressed = None,
             _ => {}
         }
@@ -449,6 +476,34 @@ mod tests {
         for invalid in [json!(["Hyper"]), json!(["fn"]), json!("alt"), json!([2])] {
             assert!(normalize("drag", &mut json!({ "modifier": invalid })).is_err());
         }
+    }
+
+    #[test]
+    fn a_relative_move_is_paced_in_small_steps_and_names_no_position() {
+        let events = json!([
+            { "do": "move_by", "x": 300, "y": -40 },
+            { "do": "move_by", "x": -1, "y": 0 },
+        ]);
+        let pieces = plan(&events, SIZE).unwrap();
+        let (sent, waited) = flat(&pieces);
+        let sum = |key: &str, events: &[Value]| events.iter().map(|event| event[key].as_i64().unwrap()).sum::<i64>();
+        assert_eq!(sent.len(), 4);
+        assert_eq!((sum("dx", &sent[..3]), sum("dy", &sent[..3])), (300, -40));
+        assert!(sent.iter().all(|event| event["t"] == "by" && event.get("x").is_none()));
+        assert!(sent.iter().all(|event| event["dx"].as_i64().unwrap().abs() <= 100));
+        assert_eq!(waited, BY_PACE * 4);
+        // A distance is no position: a later event still needs one.
+        let error = plan(&json!([{ "do": "move_by", "x": 5, "y": 5 }, { "do": "down" }]), SIZE).unwrap_err();
+        assert!(error.contains("needs x and y"), "{error}");
+        for refused in [
+            json!({ "do": "move_by", "x": 0.5, "y": 1 }),
+            json!({ "do": "move_by", "x": 5 }),
+            json!({ "do": "move_by", "x": 100_001, "y": 0 }),
+            json!({ "do": "move_by", "x": 1, "y": 1, "window_id": 7 }),
+        ] {
+            assert!(plan(&json!([refused]), SIZE).is_err(), "{refused}");
+        }
+        assert_eq!(drags_from(&json!([{ "do": "down", "x": 2, "y": 9 }, { "do": "move_by", "x": 5, "y": 5 }])), [(2.0, 9.0)]);
     }
 
     #[test]

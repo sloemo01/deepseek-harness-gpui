@@ -113,6 +113,14 @@ pub enum InteractiveInputEvent {
         /// need foreground delivery.
         pressure: Option<f64>,
     },
+    /// Mouse movement as distances only, for applications that read them,
+    /// such as games that capture the mouse. It names no position and the
+    /// pointer stays where it is.
+    RelativeMove {
+        delta_x: i32,
+        delta_y: i32,
+        modifiers: Vec<Modifier>,
+    },
     Scroll {
         x_normalized: f64,
         y_normalized: f64,

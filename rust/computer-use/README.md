@@ -49,6 +49,7 @@ Reapply these DSH changes when updating the vendor tree:
 - `platform-macos/src/tools/click.rs`: a press on any text field of a page says whether the field has the keyboard focus afterwards.
 - `platform-macos/src/ax/exact_target.rs`, with its uses in `tools/{type_text,press_key,hotkey}.rs`: keys for a window with an open dialog that lacks the keyboard are refused, and text for a browser's own save sheet goes to the sheet.
 
+- `cua-driver-core/src/interactive_input.rs` and `platform-macos/src/input/interactive.rs`: the event `RelativeMove` sets a mouse event's delta fields without moving the pointer, for games that capture the mouse.
 - `platform-macos/src/focus_arbiter.rs`: `key_and_mouse_ages` tells the host, apart from each other, how long ago the person last pressed a key and used the mouse.
 
 Build and package the native client and helper together. The Live View bridge is local to an embedded host, not the remote or separate-process backend. Tests can run without screen or input access with `cargo test --locked -p dsh-computer-use` from this directory.

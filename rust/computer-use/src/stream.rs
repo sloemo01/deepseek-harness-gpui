@@ -383,6 +383,12 @@ struct Touch {
     types: bool,
     /// A button goes down.
     presses: bool,
+    /// The mouse moves by a distance.
+    relative: bool,
+    /// It does so at the real pointer, before an event put the pointer anywhere.
+    from_pointer: bool,
+    /// A pointer event gave a position.
+    placed: bool,
 }
 
 impl Touch {
@@ -390,6 +396,7 @@ impl Touch {
     fn add(&mut self, event: &InteractiveInputEvent, down: &mut bool) {
         match event {
             InteractiveInputEvent::Pointer { phase, x_normalized, y_normalized, .. } => {
+                self.placed = true;
                 let held = std::mem::replace(
                     down,
                     match phase {
@@ -402,6 +409,11 @@ impl Touch {
                 if held || *phase != PointerPhase::Move {
                     self.points.push((*x_normalized, *y_normalized));
                 }
+            }
+            InteractiveInputEvent::RelativeMove { .. } => {
+                self.relative = true;
+                // While a button is held it goes where that button is.
+                self.from_pointer |= !*down && !self.placed;
             }
             InteractiveInputEvent::Scroll { x_normalized, y_normalized, .. }
             | InteractiveInputEvent::Magnify { x_normalized, y_normalized, .. }
@@ -460,7 +472,7 @@ fn deliver(
 fn prompt_in_way(lane: Lane, touch: &Touch) -> Result<(), String> {
     use platform_macos::security_prompt::{refuse_frontmost_keys, refuse_pid, refuse_points};
     const REFUSE: cua_driver_core::security_prompt::PromptInput = cua_driver_core::security_prompt::PromptInput::Refuse;
-    if touch.points.is_empty() && !touch.types {
+    if touch.points.is_empty() && !touch.types && !touch.relative {
         return Ok(());
     }
     if !lane.foreground {
@@ -473,7 +485,11 @@ fn prompt_in_way(lane: Lane, touch: &Touch) -> Result<(), String> {
         refuse_frontmost_keys(REFUSE)
             .map_err(|_| "a password or permission prompt is in front: the person answers it")?;
     }
-    if touch.points.is_empty() {
+    let at_pointer = match touch.from_pointer {
+        true => Some(pointer_over(lane)?),
+        false => None,
+    };
+    if touch.points.is_empty() && at_pointer.is_none() {
         return Ok(());
     }
     let [x, y, width, height] = match lane.region {
@@ -482,10 +498,27 @@ fn prompt_in_way(lane: Lane, touch: &Touch) -> Result<(), String> {
             .map(|b| [b.x, b.y, b.width, b.height])
             .ok_or("its window is gone")?,
     };
-    let points: Vec<_> = touch.points.iter().map(|(fx, fy)| (x + fx * width, y + fy * height)).collect();
+    let mut points: Vec<_> = touch.points.iter().map(|(fx, fy)| (x + fx * width, y + fy * height)).collect();
+    points.extend(at_pointer);
     refuse_points(REFUSE, &points).map_err(|prompt| {
         let owner = prompt.owner;
         format!("another window, a system security or consent prompt ({owner}), is in front there: the person answers it")
+    })
+}
+
+/// Where the real pointer is, refused unless the stream's window is on top
+/// there: a relative move would reach whatever else is under it.
+fn pointer_over(lane: Lane) -> Result<(f64, f64), String> {
+    let at = platform_macos::input::interactive::pointer_location().ok_or("the pointer cannot be read")?;
+    let over = match lane.region {
+        Some(region) => {
+            let [x, y, width, height] = region.map(|side| side as f64);
+            (x..x + width).contains(&at.0) && (y..y + height).contains(&at.1)
+        }
+        None => window_info(&json!({ "points": [[at.0, at.1]] }))["top"][0] == lane.window,
+    };
+    over.then_some(at).ok_or_else(|| {
+        "the pointer is not over this window (put a move event before move_by to place it)".into()
     })
 }
 
@@ -592,6 +625,16 @@ fn events(values: &[Value], buttons: bool) -> Result<Vec<InteractiveInputEvent>,
                             Value::Null => None,
                             p => Some(p.as_f64().filter(|p| (0.0..=1.0).contains(p)).ok_or_else(invalid)?),
                         },
+                    }
+                }
+                "by" => {
+                    let delta = |key: &str| {
+                        value[key].as_i64().and_then(|delta| i32::try_from(delta).ok()).ok_or_else(invalid)
+                    };
+                    InteractiveInputEvent::RelativeMove {
+                        delta_x: delta("dx")?,
+                        delta_y: delta("dy")?,
+                        modifiers: modifiers(&value["m"])?,
                     }
                 }
                 "scroll" => {
@@ -833,6 +876,21 @@ mod tests {
         assert!(touch(&[json!({ "t": "key", "key": "a", "down": true })]).types);
         assert!(touch(&[json!({ "t": "text", "text": "a" })]).types);
         assert!(touch(&[json!({ "t": "down", "x": 0.1, "y": 0.1 })]).presses);
+    }
+
+    #[test]
+    fn a_relative_move_is_read_and_says_whether_it_starts_at_the_pointer() {
+        let by = json!({ "t": "by", "dx": 30, "dy": -4 });
+        let parsed = events(std::slice::from_ref(&by), false).unwrap();
+        assert!(matches!(parsed[0], InteractiveInputEvent::RelativeMove { delta_x: 30, delta_y: -4, .. }));
+        assert!(events(&[json!({ "t": "by", "dx": 0.5, "dy": 0 })], true).is_err());
+        let touch = |values: &[Value]| Touch::of(&events(values, true).unwrap(), &mut false);
+        let alone = touch(std::slice::from_ref(&by));
+        assert!(alone.relative && alone.from_pointer && alone.points.is_empty());
+        let placed = touch(&[json!({ "t": "move", "x": 0.5, "y": 0.5 }), by.clone()]);
+        assert!(placed.relative && !placed.from_pointer);
+        let held = touch(&[json!({ "t": "down", "x": 0.5, "y": 0.5 }), by]);
+        assert!(!held.from_pointer && held.points == [(0.5, 0.5)]);
     }
 
     #[test]

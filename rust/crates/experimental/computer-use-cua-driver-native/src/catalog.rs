@@ -339,8 +339,8 @@ pub const TOOLS: &[Tool] = &[
                     "properties": {
                         "do": {
                             "type": "string",
-                            "enum": ["move", "down", "up", "scroll", "pinch", "rotate", "key_down", "key_up", "wait"],
-                            "description": "down and up press and release a mouse button; scroll is a two-finger swipe; pinch and rotate are two-finger trackpad gestures; key_down and key_up hold and release a key.",
+                            "enum": ["move", "move_by", "down", "up", "scroll", "pinch", "rotate", "key_down", "key_up", "wait"],
+                            "description": "down and up press and release a mouse button; scroll is a two-finger swipe; pinch and rotate are two-finger trackpad gestures; key_down and key_up hold and release a key. move_by moves the mouse by x (right) and y (down) whole pixels, for games and 3D views that capture it.",
                         },
                         "x": { "type": "number" },
                         "y": { "type": "number" },

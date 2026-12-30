@@ -234,7 +234,9 @@ impl GestureFolder {
                         }),
                     }
                 }
-                InteractiveInputEvent::Magnify { .. } | InteractiveInputEvent::Rotate { .. } => {}
+                InteractiveInputEvent::Magnify { .. }
+                | InteractiveInputEvent::Rotate { .. }
+                | InteractiveInputEvent::RelativeMove { .. } => {}
             }
         }
         gestures
