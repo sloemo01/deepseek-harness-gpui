@@ -447,9 +447,12 @@ impl Editor {
         let editor = self.clone();
         body.on_mouse_down(MouseButton::Left, move |_, window, cx| {
             editor.doc.borrow_mut().clear();
-            // The shared mouse-selection layer blurs on press.
+            // The shared mouse-selection layer blurs on press, and puts that off
+            // once if it has to paint everything first. So this waits twice.
             let focus = editor.focus.clone();
-            window.defer(cx, move |window, _| focus.focus(window));
+            window.defer(cx, move |window, cx| {
+                window.defer(cx, move |window, _| focus.focus(window));
+            });
             window.refresh();
         })
     }
@@ -892,11 +895,18 @@ mod tests {
     }
 
     impl Render for Fixture {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let body = self
                 .hero
                 .update(cx, |hero, cx| hero.file_content(&self.preview, true, cx));
-            div().flex().flex_col().size_full().child(body)
+            // Like the sidebar beside the file, which a still frame shows again.
+            let beside = (!window.keeps("beside", 1)).then(|| div().into_any_element());
+            div()
+                .flex()
+                .flex_col()
+                .size_full()
+                .child(div().h(px(1.0)).child(gpui::kept("beside", 1, beside)))
+                .child(body)
         }
     }
 
@@ -974,6 +984,35 @@ mod tests {
         cx.simulate_keystrokes("escape");
         assert!(editor.doc.borrow().field.is_none());
         cx.update(|window, _| assert!(editor.focus.is_focused(window)));
+    }
+
+    #[gpui::test]
+    fn a_press_in_the_text_leaves_its_keys_with_the_file(cx: &mut TestAppContext) {
+        let (fixture, cx) = window(cx);
+        let editor = fixture.update_in(cx, |fixture, _, _| {
+            fixture.preview.source.editor.borrow().clone().unwrap()
+        });
+        for still in [false, true] {
+            cx.update(|window, cx| {
+                window.blur();
+                window.refresh();
+                window.draw(cx).clear();
+                if still {
+                    window.only_moves(|_| fixture.update(cx, |_, cx| cx.notify()));
+                    window.draw(cx).clear();
+                }
+                assert_eq!(window.still(), still);
+                assert!(!editor.focus.is_focused(window));
+            });
+            cx.simulate_click(
+                gpui::point(px(160.0), px(70.0)),
+                gpui::Modifiers::none(),
+            );
+            cx.run_until_parked();
+            cx.update(|window, _| assert!(editor.focus.is_focused(window), "still: {still}"));
+        }
+        cx.simulate_keystrokes(if gpui::is_macos() { "cmd-f" } else { "ctrl-f" });
+        assert!(editor.doc.borrow().field.is_some());
     }
 
     #[gpui::test]
