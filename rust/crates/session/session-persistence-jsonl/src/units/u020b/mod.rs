@@ -3703,6 +3703,45 @@ mod tests {
         assert_eq!(service.list().await.unwrap().len(), 1);
     }
 
+    #[tokio::test]
+    async fn a_chat_that_names_its_environment_opens_and_keeps_the_event() {
+        let root = tempdir("environment-event");
+        let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let header = SessionHeader::new(SessionId::from("moved"), 100);
+        // The rows as the original writes them.
+        let named = r#"{"type":"environment/change","seq":1,"time":101,"data":{"id":"environment-1"}}"#;
+        let rows = [
+            r#"{"type":"turn/start","seq":0,"time":100,"data":{"turn":1}}"#,
+            named,
+            r#"{"type":"user/message","seq":2,"time":102,"data":{"content":"hi"},"surfaceOp":"append"}"#,
+            r#"{"type":"turn/end","seq":3,"time":103,"data":{"turn":1}}"#,
+        ];
+        let path = log_path(&root, None, &header.id, JsonlCompression::None).unwrap();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let stored = format!("{}\n{}\n", encode_header_line(&header, None).unwrap(), rows.join("\n"));
+        fs::write(&path, &stored).unwrap();
+
+        let writer = service.open(&header.id, SessionAccess::Write).await.unwrap();
+        let events = writer.read(0, None).await.unwrap().events;
+        assert_eq!(
+            events.iter().map(|event| event.kind.as_str()).collect::<Vec<_>>(),
+            ["turn/start", "environment/change", "user/message", "turn/end"]
+        );
+        let mut message = event(4);
+        message.kind = "user/message".into();
+        message.data = json!({"content": "again"}).into();
+        message.surface_op = Some(json!("append"));
+        writer.append(&[message]).await.unwrap();
+        writer.close().await.unwrap();
+
+        let after = fs::read_to_string(&path).unwrap();
+        assert!(after.starts_with(&stored), "earlier rows stay as they were: {after}");
+        assert!(after.lines().any(|line| line == named));
+        assert!(after.contains("again"));
+        let reader = service.open(&header.id, SessionAccess::Read).await.unwrap();
+        assert_eq!(reader.read(0, None).await.unwrap().events.len(), 5);
+    }
+
     /// Build a physical v3 generation through the released V3 encoder.
     fn write_v3_generation(root: &Path, id: &SessionId, compression: JsonlCompression) -> PathBuf {
         write_v3_generation_with_header(root, id, compression, |_| {})

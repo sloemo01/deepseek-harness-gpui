@@ -33,7 +33,7 @@ pub const ASSISTANT_MESSAGE_EVENT_TYPE: &str = "assistant/message";
 /// vocabulary the TypeScript build understands, mirrored verbatim from
 /// `packages/core/session/src/known-event-types.ts` (generated there). Events
 /// outside this set are opaque when ignorable.
-pub const KNOWN_SESSION_EVENT_TYPES: [&str; 65] = [
+pub const KNOWN_SESSION_EVENT_TYPES: [&str; 66] = [
     "action-cards/decision",
     "agent-preset/selected",
     "agent/inbox/spliced",
@@ -50,6 +50,7 @@ pub const KNOWN_SESSION_EVENT_TYPES: [&str; 65] = [
     "compaction/summary",
     "deliverables/presented",
     "developer/message",
+    "environment/change",
     "feedback/message-delete",
     "feedback/message-put",
     "feedback/record",

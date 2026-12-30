@@ -30,6 +30,7 @@ pub const KNOWN_SESSION_EVENT_TYPES: &[&str] = &[
     "compaction/summary",
     "deliverables/presented",
     "developer/message",
+    "environment/change",
     "feedback/message-delete",
     "feedback/message-put",
     "feedback/record",

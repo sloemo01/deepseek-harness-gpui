@@ -19,7 +19,7 @@ const SURFACE_EVENT_TYPES: [&str; 5] = [
 
 // Runtime counterpart of the generated `KNOWN_SESSION_EVENT_TYPES` set in the
 // Session core oracle. Unknown events may cross the wire only when ignorable.
-const KNOWN_SESSION_EVENT_TYPES: [&str; 65] = [
+const KNOWN_SESSION_EVENT_TYPES: [&str; 66] = [
     "action-cards/decision",
     "agent-preset/selected",
     "agent/inbox/spliced",
@@ -36,6 +36,7 @@ const KNOWN_SESSION_EVENT_TYPES: [&str; 65] = [
     "compaction/summary",
     "deliverables/presented",
     "developer/message",
+    "environment/change",
     "feedback/message-delete",
     "feedback/message-put",
     "feedback/record",
@@ -374,6 +375,14 @@ mod tests {
                 "data":{"role":"user","content":[]}
             }))
             .is_ok()
+        );
+    }
+
+    #[test]
+    fn accepts_the_event_that_names_a_chats_environment() {
+        assert_eq!(
+            assert_session_wire_event(&json!({"type":"environment/change","seq":1,"time":1,"data":{"id":"e"}})),
+            Ok(())
         );
     }
 

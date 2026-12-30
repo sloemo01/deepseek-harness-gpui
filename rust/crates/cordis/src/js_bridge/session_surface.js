@@ -25,7 +25,7 @@ const sessionSurfaceKnownTypes = new Set([
   'action-cards/decision', 'agent-preset/selected', 'agent/inbox/spliced', 'approval/asked',
   'approval/decided', 'approval/policy', 'assistant/attempt', 'command/done', 'command/run',
   'compaction/end', 'compaction/prune', 'compaction/start', 'compaction/summary',
-  'deliverables/presented', 'feedback/message-delete', 'feedback/message-put', 'feedback/record',
+  'deliverables/presented', 'environment/change', 'feedback/message-delete', 'feedback/message-put', 'feedback/record',
   'goal/change', 'hook/invoked', 'hook/result', 'image/offload', 'job/registered', 'job/settled',
   'llm/retry', 'llm/retry-started', 'model/selection', 'permission/preset', 'plan/mode',
   'request/context', 'request/header', 'sandbox/mode', 'schedule/change',
