@@ -758,9 +758,7 @@ impl Hero {
         let (title, confirm) = match &dialog.target {
             DialogTarget::RenameSession(_) => (copy("rename.session.title"), copy("rename")),
             DialogTarget::RenameWorkspace(_) => (copy("rename.workspace.title"), copy("rename")),
-            DialogTarget::DeleteWorkspace { .. } => {
-                (copy("delete.workspace"), copy("delete.workspace"))
-            }
+            DialogTarget::DeleteWorkspace { .. } => (copy("delete.workspace"), cx.t(ns::COMMON, "delete")),
             DialogTarget::DeleteSession { .. } => {
                 let label = local_copy(DELETE_SESSION, cx);
                 (label.clone(), label)
@@ -837,6 +835,8 @@ impl Hero {
                 .into_any_element(),
         };
         let danger_confirm = dialog.target.deletes();
+        // Stopping a running session deletes nothing.
+        let warns = danger_confirm && !matches!(dialog.target, DialogTarget::StopAndArchive { .. });
         let blocked = self.rename_blocked(cx);
         let busy = dialog.busy;
         let typed = dialog
@@ -960,7 +960,21 @@ impl Hero {
                             .line_height(px(24.0))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(p.alias_label_primary)
-                            .child(title),
+                            .flex()
+                            .flex_1()
+                            .min_w_0()
+                            .items_start()
+                            .gap(px(8.0))
+                            .when(warns, |row| {
+                                row.child(
+                                    div()
+                                        .debug_selector(|| "dialog-warning".into())
+                                        .flex_none()
+                                        .mt(px(3.0))
+                                        .child(icon("warning-outline").size(18.0).color(p.alias_state_warn_primary)),
+                                )
+                            })
+                            .child(div().min_w_0().child(title)),
                     )
                     .child(
                         div()
@@ -1407,5 +1421,29 @@ mod workspace_archive_tests {
         assert_eq!(remote(json!({"code": "workspace/sessions-active"})), WorkspaceArchiveOutcome::Failed);
         assert_eq!(remote(json!({"code": "denied"})), WorkspaceArchiveOutcome::Failed);
         assert_eq!(workspace_archive_outcome(Ok(None), None), WorkspaceArchiveOutcome::Failed);
+    }
+}
+
+#[cfg(test)]
+mod delete_dialog_tests {
+    use super::*;
+
+    #[gpui::test]
+    fn a_delete_question_has_a_warning_sign_and_a_rename_has_none(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (hero, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        cx.simulate_resize(gpui::size(px(1280.0), px(860.0)));
+        for (target, initial, warns) in [
+            (DialogTarget::RenameWorkspace("w".into()), Some("App".to_owned()), false),
+            (DialogTarget::DeleteWorkspace { id: "w".into(), name: "App".into() }, None, true),
+        ] {
+            cx.update(|window, cx| hero.update(cx, |hero, cx| hero.open_dialog(target, initial, window, cx)));
+            cx.run_until_parked();
+            assert_eq!(cx.debug_bounds("dialog-warning").is_some(), warns);
+        }
     }
 }
