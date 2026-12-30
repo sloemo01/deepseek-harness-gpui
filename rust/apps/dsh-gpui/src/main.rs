@@ -5169,6 +5169,7 @@ impl HarnessShell {
                 InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
                 // The native shell sets no prompt suggestion, so Tab never offers one.
                 InputBarEvent::AcceptSuggestion(_)
+                | InputBarEvent::ResumeQueue
                 | InputBarEvent::Voice
                 | InputBarEvent::PointerEntered
                 | InputBarEvent::CancelActivity => {}

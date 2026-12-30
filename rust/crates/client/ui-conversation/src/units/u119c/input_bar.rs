@@ -65,6 +65,12 @@ pub struct InputBarFacts {
     pub draft_rev: u64,
     pub attachment_count: usize,
     pub queue_len: usize,
+    /// The chat stands stopped with messages left and the owner can send them.
+    pub resume_available: bool,
+    /// The call that sends them is under way.
+    pub resuming_queue: bool,
+    /// What the button that sends them is called.
+    pub resume_label: SharedString,
     pub phase: InputPhase,
     pub claim: Option<CommandClaim>,
     pub inert: bool,
@@ -165,6 +171,7 @@ pub struct InputBarDecision {
     pub can_steer_queue: bool,
     pub primary_stops: bool,
     pub primary_retries: bool,
+    pub primary_resumes_queue: bool,
     pub primary_disabled: bool,
     pub interruptible: bool,
     pub primary_submit_mode: InputSubmitMode,
@@ -221,7 +228,11 @@ pub struct VoiceButton {
 impl VoiceButton {
     fn covers_send(&self, decision: &InputBarDecision) -> bool {
         self.state != VoiceButtonState::Idle
-            || decision.primary_disabled && decision.empty && !decision.disabled && !decision.machine_busy
+            || decision.primary_disabled
+                && decision.empty
+                && !decision.disabled
+                && !decision.machine_busy
+                && !decision.primary_resumes_queue
     }
 }
 
@@ -249,7 +260,15 @@ pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
         && steering_available
         && facts.queue_len > 0;
     let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+    let primary_resumes_queue = !facts.running
+        && steering_available
+        && empty
+        && !disabled
+        && !machine_busy
+        && facts.phase == InputPhase::Plain
+        && facts.resume_available;
     let primary_retries = !facts.running
+        && !primary_resumes_queue
         && !facts.subagent
         && empty
         && facts.retryable_failure
@@ -263,7 +282,11 @@ pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
     let primary_disabled = if primary_stops {
         facts.cancel_denied
     } else {
-        (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+        (!primary_retries && !primary_resumes_queue && empty)
+            || disabled
+            || machine_busy
+            || facts.uploads_pending
+            || primary_resumes_queue && facts.resuming_queue
     };
     let interruptible =
         facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
@@ -275,6 +298,8 @@ pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
         "input.stop"
     } else if sending {
         "input.sending"
+    } else if primary_resumes_queue {
+        "queue.resume"
     } else if primary_retries {
         "input.continue"
     } else if facts.running
@@ -305,6 +330,7 @@ pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
         can_steer_queue,
         primary_stops,
         primary_retries,
+        primary_resumes_queue,
         primary_disabled,
         interruptible,
         primary_submit_mode,
@@ -598,6 +624,8 @@ pub enum InputBarEvent {
     },
     /// Empty-draft accelerated Enter asks the owner to steer every pending queue row.
     SteerQueue,
+    /// The main button of a stopped chat asks the owner to send the waiting messages.
+    ResumeQueue,
     /// Enter is held by unfinished/failed uploads; payload is the exact localized explanation.
     UploadsHeld(SharedString),
     Stop,
@@ -866,6 +894,8 @@ impl InputBar {
         }
         if decision.primary_stops {
             cx.emit(InputBarEvent::Stop);
+        } else if decision.primary_resumes_queue {
+            cx.emit(InputBarEvent::ResumeQueue);
         } else if decision.primary_retries {
             cx.emit(InputBarEvent::RetryContinuation);
         } else {
@@ -1052,7 +1082,11 @@ impl Render for InputBar {
             f32::from(window.viewport_size().height),
         );
         let placeholder = input_placeholder(&language, facts, &decision);
-        let primary_label = l10n::t(&language, decision.primary_label_key, &[]);
+        let primary_label = if decision.primary_resumes_queue {
+            facts.resume_label.to_string()
+        } else {
+            l10n::t(&language, decision.primary_label_key, &[])
+        };
         let stop_label = l10n::t(&language, "input.stop", &[]);
         let command_label = l10n::t(&language, "input.commands", &[]);
 
@@ -1664,7 +1698,7 @@ impl Render for InputBar {
                         },
                     )
                     .into_any_element()
-            } else if decision.primary_retries {
+            } else if decision.primary_retries || decision.primary_resumes_queue {
                 svg()
                     .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
                     .size(px(16.0))
@@ -2062,6 +2096,38 @@ mod tests {
         assert!(!decision.empty);
         assert!(!decision.primary_stops);
         assert_eq!(decision.primary_label_key, "input.send.queue");
+    }
+
+    #[test]
+    fn a_stopped_chat_with_waiting_messages_offers_to_send_them_on() {
+        let mut f = facts();
+        f.draft.clear();
+        f.attachment_count = 0;
+        f.running = false;
+        assert!(derive_input_bar(&f).primary_disabled);
+
+        f.resume_available = true;
+        f.retryable_failure = true;
+        f.retry_available = true;
+        f.history_open = true;
+        let decision = derive_input_bar(&f);
+        assert!(decision.primary_resumes_queue && !decision.primary_disabled);
+        assert!(!decision.primary_retries);
+        assert_eq!(decision.primary_label_key, "queue.resume");
+
+        // While the call runs the button stays, off, and the voice button does not take its place.
+        f.resuming_queue = true;
+        let decision = derive_input_bar(&f);
+        assert!(decision.primary_resumes_queue && decision.primary_disabled);
+        let voice = VoiceButton { state: VoiceButtonState::Idle, label: "Voice".into(), note: None };
+        assert!(!voice.covers_send(&decision));
+
+        f.draft = "typed".into();
+        assert!(!derive_input_bar(&f).primary_resumes_queue);
+        f.draft.clear();
+        f.running = true;
+        let decision = derive_input_bar(&f);
+        assert!(!decision.primary_resumes_queue && decision.primary_stops);
     }
 
     #[test]

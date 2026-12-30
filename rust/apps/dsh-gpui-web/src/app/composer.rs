@@ -1236,6 +1236,7 @@ impl Hero {
         props.facts.uploads_pending = self.turn.uploads_pending();
         props.facts.uploads_held_text = self.uploads_held_text(cx);
         props.facts.queue_len = self.queued_rows().len();
+        self.queue_resume_facts(&mut props.facts, cx);
         props.facts.plan_active = self
             .turn
             .projections
@@ -2237,7 +2238,9 @@ impl Hero {
                 self.turn.sync_lines();
             }
         }
-        if ended || opened || dock_event || step_ended || directory_changed {
+        // Beside a run, the strip and the run itself tell what waits.
+        let waiting_changed = queue_changed && !self.turn.wait_for_end;
+        if ended || opened || dock_event || step_ended || directory_changed || waiting_changed {
             self.read_projections(step_ended && transcript_only && was_running, window, cx);
         }
         if ended || opened || dock_event {

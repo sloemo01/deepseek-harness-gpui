@@ -3851,6 +3851,8 @@ pub(super) struct Permissions {
 #[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ProjectionValues {
+    #[serde(default, deserialize_with = "super::queue_resume::read_waiting")]
+    pub(super) inbox: Option<super::queue_resume::Waiting>,
     #[serde(default)]
     pub(super) working_directory: Option<String>,
     #[serde(default)]

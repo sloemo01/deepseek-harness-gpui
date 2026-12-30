@@ -135,6 +135,7 @@ mod presets_section;
 mod press;
 mod qr;
 mod queue;
+mod queue_resume;
 mod selection;
 mod session_apps;
 mod session_menu;
@@ -639,6 +640,7 @@ impl Hero {
                     cx,
                 ),
                 InputBarEvent::SteerQueue => this.steer_queue(window, cx),
+                InputBarEvent::ResumeQueue => this.resume_queue(window, cx),
                 InputBarEvent::UploadsHeld(text) => {
                     this.show_composer_toast(text.clone(), window, cx)
                 }

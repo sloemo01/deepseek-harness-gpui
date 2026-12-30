@@ -186,6 +186,8 @@ pub(super) struct QueueDock {
     open: bool,
     edit: Option<Edit>,
     busy: Option<SharedString>,
+    /// The call that sends the waiting messages on is under way.
+    pub(super) resuming: bool,
 }
 
 #[derive(Clone)]
