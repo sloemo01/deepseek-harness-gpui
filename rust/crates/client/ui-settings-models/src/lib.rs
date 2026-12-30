@@ -5,4 +5,5 @@
 //! layout with idiomatic crate modules after the behavior is available.
 
 pub mod section;
+mod title_model;
 pub mod units;

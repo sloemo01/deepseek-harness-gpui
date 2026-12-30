@@ -43,6 +43,7 @@ use dsh_session_session_title_first_prompt_llm::units::u025c::{
 use dsh_experimental_session_title_all_prompts_llm::units::u081a as all_prompts;
 
 use crate::backend::BackendModelApiKeyResolver;
+use crate::title_model::TitleChoice;
 
 /// Shipped oracle config of the `session-title` plugin
 /// (`packages/bundle/base/cordis.patch.yml`).
@@ -338,7 +339,11 @@ struct FirstPromptTitleProvider {
     /// reasoning effort the way the oracle's `selectReasoningEffort` does.
     llm: Arc<std::sync::OnceLock<Arc<dsh_llm_llm::units::u085c::runtime::LlmRuntime>>>,
     stand_in: Arc<std::sync::OnceLock<StandIn>>,
+    choice: Arc<std::sync::OnceLock<Choice>>,
 }
+
+/// The model the person named for titles, asked for each title.
+type Choice = Box<dyn Fn() -> Option<TitleChoice> + Send + Sync>;
 
 /// The model that writes the titles for chats of a provider that answers chats only.
 type StandIn = Box<dyn Fn(&str) -> Option<(String, String)> + Send + Sync>;
@@ -388,6 +393,26 @@ fn title_attempts(efforts: &[String], max_tokens: u32, roomy: u32) -> Vec<TitleA
     ];
     attempts.dedup();
     attempts
+}
+
+/// The one call for an effort the person named. A level the model does not list
+/// stops the title; one that thinks gets `roomy` tokens. Without a list, which
+/// only a Host without a runtime has, the name is passed on.
+fn named_attempt(
+    route: &(String, String),
+    efforts: &[String],
+    effort: String,
+    max_tokens: u32,
+    roomy: u32,
+) -> Result<TitleAttempt, String> {
+    if !efforts.is_empty() && !efforts.contains(&effort) {
+        return Err(format!(
+            "session-title: {}/{} does not support reasoning effort \"{effort}\"",
+            route.0, route.1
+        ));
+    }
+    let max_tokens = if effort == "off" { max_tokens } else { roomy.max(max_tokens) };
+    Ok(TitleAttempt { effort: Some(effort), max_tokens })
 }
 
 /// Try each call until one gives a title or fails in a way that asking
@@ -576,8 +601,10 @@ impl FirstPromptTitleProvider {
                 self.config.max_input_bytes
             ));
         }
-        let route = match (&self.config.provider, &self.config.model) {
-            (Some(provider), Some(model)) => (provider.clone(), model.clone()),
+        let chosen = self.choice.get().and_then(|choice| choice());
+        let route = match (&chosen, &self.config.provider, &self.config.model) {
+            (Some(choice), ..) => (choice.provider.clone(), choice.model.clone()),
+            (None, Some(provider), Some(model)) => (provider.clone(), model.clone()),
             _ => {
                 let route = request.route.clone().ok_or_else(|| {
                     "session-title-llm: no logged request route is available; configure provider and model together".to_owned()
@@ -587,7 +614,10 @@ impl FirstPromptTitleProvider {
             }
         };
         let efforts = self.title_efforts(&route).await?;
-        let attempts = title_attempts(&efforts, max_tokens, self.config.max_output_tokens);
+        let attempts = match chosen.and_then(|choice| choice.effort) {
+            Some(effort) => vec![named_attempt(&route, &efforts, effort, max_tokens, self.config.max_output_tokens)?],
+            None => title_attempts(&efforts, max_tokens, self.config.max_output_tokens),
+        };
         let record = |attempt: &TitleAttempt| {
             self.record_request(
                 strategy.provider_id(),
@@ -927,6 +957,7 @@ pub struct TitlePlane {
     model: Arc<std::sync::OnceLock<Arc<dyn dsh_core_agent_loop::ModelAdapter>>>,
     llm: Arc<std::sync::OnceLock<Arc<dsh_llm_llm::units::u085c::runtime::LlmRuntime>>>,
     stand_in: Arc<std::sync::OnceLock<StandIn>>,
+    choice: Arc<std::sync::OnceLock<Choice>>,
     _registration: dsh_session_session_title::units::u037c::SessionTitleRegistrationDisposer,
 }
 
@@ -946,6 +977,11 @@ impl TitlePlane {
     /// first supported reasoning effort; only the first call takes effect.
     pub fn set_llm(&self, llm: Arc<dsh_llm_llm::units::u085c::runtime::LlmRuntime>) {
         let _ = self.llm.set(llm);
+    }
+
+    /// Lets `choice` name the title model; only the first call takes effect.
+    pub(crate) fn set_choice(&self, choice: impl Fn() -> Option<TitleChoice> + Send + Sync + 'static) {
+        let _ = self.choice.set(Box::new(choice));
     }
 
     /// Lets `find` name another model for the chats of a provider.
@@ -997,6 +1033,7 @@ pub fn install_title_plane(
     let model_slot = Arc::new(std::sync::OnceLock::new());
     let llm_slot = Arc::new(std::sync::OnceLock::new());
     let stand_in = Arc::new(std::sync::OnceLock::new());
+    let choice = Arc::new(std::sync::OnceLock::new());
     let registration = service
         .register(Arc::new(FirstPromptTitleProvider {
             registry: registry.clone(),
@@ -1006,6 +1043,7 @@ pub fn install_title_plane(
             model: model_slot.clone(),
             llm: llm_slot.clone(),
             stand_in: stand_in.clone(),
+            choice: choice.clone(),
         }))
         .map_err(|error| error.0)?;
 
@@ -1027,6 +1065,7 @@ pub fn install_title_plane(
         model: model_slot,
         llm: llm_slot,
         stand_in,
+        choice,
         _registration: registration,
     })
 }
@@ -1165,6 +1204,18 @@ mod tests {
             failed.await.unwrap_err(),
             "title output reached maxOutputTokens (off, 64 tokens); then title output reached maxOutputTokens (low, 4096 tokens)"
         );
+    }
+
+    #[test]
+    fn a_named_effort_is_the_only_call_and_an_unlisted_one_stops_the_title() {
+        let route = ("example".to_owned(), "small".to_owned());
+        let efforts = ["off".to_owned(), "high".to_owned()];
+        let high = named_attempt(&route, &efforts, "high".into(), 64, 4096).unwrap();
+        assert_eq!(high, TitleAttempt { effort: Some("high".into()), max_tokens: 4096 });
+        let off = named_attempt(&route, &efforts, "off".into(), 64, 4096).unwrap();
+        assert_eq!(off.max_tokens, 64);
+        let refused = named_attempt(&route, &efforts, "max".into(), 64, 4096).unwrap_err();
+        assert_eq!(refused, "session-title: example/small does not support reasoning effort \"max\"");
     }
 
     /// The default profile keeps the first-prompt provider: the first human

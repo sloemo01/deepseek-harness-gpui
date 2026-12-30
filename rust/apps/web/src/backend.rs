@@ -1898,6 +1898,7 @@ fn settings_defaults() -> Value {
         (SHORTCUTS_SETTINGS_NAMESPACE): null,
         "agent-preset-registry": {},
         "agent-team": {},
+        (crate::title_model::NAMESPACE): {},
         "app-cast": {},
         "connection": {},
         "product-analytics": {},
@@ -2680,6 +2681,7 @@ impl SettingsBackend {
                 crate::session_trash::SETTINGS_NAMESPACE => crate::session_trash::validate_settings(&next),
                 UI_PREFERENCES_NAMESPACE => validate_ui_preferences(&next),
                 SOURCE_PREVIEW_SETTINGS => validate_source_preview(&next),
+                crate::title_model::NAMESPACE => crate::title_model::validate(&next),
                 _ => forge_settings::validate(&namespace, &next),
             };
             valid.and_then(|()| original_settings::validate(&namespace, &before, &next)).map_err(|message| {
@@ -5329,6 +5331,12 @@ impl BrowserBackend {
                 turn_composition.with_agent_program(Arc::new(claude_chats::Program(chats.clone())));
         }
         title_plane.set_model(turn_composition.model.clone());
+        {
+            let saved = settings.state.clone();
+            title_plane.set_choice(move || {
+                crate::title_model::choice(&saved.lock().ok()?[crate::title_model::NAMESPACE]["value"])
+            });
+        }
         if let Some(runtime) = &profile_llm {
             title_plane.set_llm(runtime.clone());
         }

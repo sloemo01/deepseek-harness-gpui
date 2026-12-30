@@ -39,6 +39,7 @@ pub mod speech;
 mod skills;
 pub mod terminal;
 pub mod timeline_plane;
+mod title_model;
 pub mod title_plane;
 pub mod units;
 pub mod webhost;

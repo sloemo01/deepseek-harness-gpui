@@ -1437,6 +1437,7 @@ pub struct NativeModelsSection {
     store: Arc<ModelsSettingsStore>,
     section: Option<Entity<ModelsSection>>,
     sign_in: Rc<SignInSlots>,
+    titles: Option<Entity<crate::title_model::TitleModelCard>>,
     _published: crate::units::u155c::Subscription,
 }
 
@@ -1463,6 +1464,10 @@ impl NativeModelsSection {
                     if let Some(section) = &view.section {
                         section.update(cx, |section, cx| section.update_snapshot(snapshot, cx));
                     }
+                    // A provider added or removed here changes the title model menu.
+                    if let Some(titles) = &view.titles {
+                        titles.update(cx, |titles, cx| titles.refresh(cx));
+                    }
                 });
                 if forwarded.is_err() {
                     break;
@@ -1478,6 +1483,7 @@ impl NativeModelsSection {
             host,
             store,
             section: None,
+            titles: None,
             _published: subscription,
         }
     }
@@ -1487,6 +1493,9 @@ impl NativeModelsSection {
     pub fn refresh_if_loaded(&mut self, cx: &mut Context<Self>) {
         if let Some(load) = self.store.refresh_if_loaded() {
             cx.spawn(async move |_, _| load.refresh.await).detach();
+        }
+        if let Some(titles) = &self.titles {
+            titles.update(cx, |titles, cx| titles.refresh(cx));
         }
         for card in self.sign_in.cards.borrow().values() {
             card.update(cx, |card, cx| card.load_authorization(cx));
@@ -1521,7 +1530,12 @@ impl Render for NativeModelsSection {
         // The settings content column owns the padding and lays its body out as
         // a block child, so the page stays auto-sized instead of claiming a
         // width from inside that padding.
-        div().child(section)
+        let rpc = self.host.rpc.clone();
+        let titles = self
+            .titles
+            .get_or_insert_with(|| cx.new(|cx| crate::title_model::TitleModelCard::new(rpc, window, cx)))
+            .clone();
+        div().child(section).child(titles)
     }
 }
 
