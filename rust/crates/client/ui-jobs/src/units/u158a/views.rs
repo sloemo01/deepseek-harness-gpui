@@ -327,6 +327,18 @@ impl JobsSectionView {
         self.reduced_motion = preference;
     }
 
+    /// Reopen the roster after a connection reset. Its baseline decides
+    /// whether the expanded row still exists before observing it again.
+    pub fn reconnect(&mut self) {
+        if let Some(stop) = self.roster_stop.take() {
+            stop();
+        }
+        if let Some((_, stop)) = self.observation.take() {
+            stop();
+        }
+        self.roster_stop = self.actions.watch_rows.as_ref().map(|watch| watch(&self.session_id));
+    }
+
     /// Publish a new snapshot (the renderer's `useJobs` re-render in the oracle).
     pub fn update(&mut self, snapshot: &JobsSnapshot, cx: &mut Context<Self>) {
         self.rows = snapshot

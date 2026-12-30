@@ -26,17 +26,19 @@ use dsh_ui_prelude::{Locale, locale::Catalog};
 use gpui::{App, Context, Entity, Subscription, Window, prelude::*};
 #[cfg(test)]
 use gpui::div;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::Hero;
 use super::trajectory_feed::{Feed, request_numbers};
-use crate::transport::Mux;
+use crate::transport::{self, Mux};
 
 const FOLLOW: &str = "session/follow";
-/// Messages in the trajectory snapshot; older history is outside the window.
+/// Bounds of one Trajectory history page.
 const MAX_MESSAGES: u64 = 400;
+const MAX_PAGE_BYTES: usize = 4 << 20;
 /// Changes are laid out together at most this often.
 const LAYOUT_INTERVAL: Duration = Duration::from_millis(80);
+const FOLLOW_AGAIN: Duration = Duration::from_millis(500);
 
 #[cfg(test)]
 mod heavy_tests;
@@ -46,6 +48,10 @@ pub(super) struct Trajectory {
     view: Entity<TrajectoryView>,
     feed: Feed,
     loading: bool,
+    loading_older: bool,
+    following: bool,
+    followed: bool,
+    generation: Rc<()>,
     scheduled: bool,
     clearance: f32,
     _mux: Option<Mux>,
@@ -91,9 +97,9 @@ impl Hero {
         if self.embedded() {
             return;
         }
-        let Some(session) = self.turn.session.clone() else {
+        if self.turn.session.is_none() {
             return;
-        };
+        }
         if self.trajectory.is_some() {
             return;
         }
@@ -117,15 +123,13 @@ impl Hero {
         let timeline = cx.new(|cx| TrajectoryTimelineView::new(translator.clone(), cx));
         let table = cx.new(|cx| TrajectoryTable::new(locale, cx));
         let view = cx.new(|cx| TrajectoryView::new(translator, toolbar, timeline, table, cx));
-        let events = cx.subscribe(&view, |_, _, event: &TrajectoryViewEvent, _| match event {
+        let events = cx.subscribe_in(&view, window, |hero, _, event: &TrajectoryViewEvent, window, cx| match event {
             TrajectoryViewEvent::ActualDurationChanged(value) => store(DURATION_STORE_KEY, *value),
             TrajectoryViewEvent::StringWrappingChanged(value) => {
                 store(STRING_WRAPPING_STORE_KEY, *value);
             }
-            // The followed window is complete; nothing older is requested.
-            TrajectoryViewEvent::LoadOlder => {}
+            TrajectoryViewEvent::LoadOlder => hero.load_older_trajectory(window, cx),
         });
-        let mux = self.follow_trajectory(&session, window, cx);
         // The page does not say that it is loading unless that takes long.
         if !super::motion::reduced() {
             view.update(cx, |view, cx| view.set_quiet(true, cx));
@@ -141,18 +145,34 @@ impl Hero {
             view,
             feed: Feed::default(),
             loading: true,
+            loading_older: false,
+            following: false,
+            followed: false,
+            generation: Rc::new(()),
             scheduled: false,
             clearance: 0.0,
-            _mux: mux,
+            _mux: None,
             _events: events,
         });
+        self.follow_trajectory_again(window, cx);
         self.publish_trajectory(cx);
     }
 
-    fn follow_trajectory(&self, session: &str, window: &Window, cx: &mut Context<Self>) -> Option<Mux> {
+    /// Open or replace the stream while leaving the tab and its loaded rows mounted.
+    pub(super) fn follow_trajectory_again(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(session) = self.turn.session.as_deref() else { return };
+        let Some(trajectory) = self.trajectory.as_mut() else { return };
+        let generation = Rc::new(());
+        trajectory.generation = generation.clone();
+        trajectory.following = true;
+        trajectory.followed = false;
+        let cancelled_page = std::mem::take(&mut trajectory.loading_older);
         let owner = cx.weak_entity();
         let target = window.to_async(cx);
-        Mux::open(
+        let failed_owner = owner.clone();
+        let failed_window = target.clone();
+        let failed_generation = generation.clone();
+        let result = Mux::open(
             &[(
                 FOLLOW,
                 json!({
@@ -161,34 +181,66 @@ impl Hero {
                         "activate": false,
                         "assistantStream": true,
                         "maxMessages": MAX_MESSAGES,
+                        "maxBytes": MAX_PAGE_BYTES,
                     }
                 }),
             )],
             move |_, value| {
-                let _ = target.clone().update(|_, cx| {
-                    let _ = owner.update(cx, |hero, cx| hero.trajectory_received(&value, cx));
+                let _ = target.clone().update(|window, cx| {
+                    let _ = owner.update(cx, |hero, cx| {
+                        let Some(trajectory) = hero.trajectory.as_mut().filter(|trajectory| {
+                            trajectory.following && Rc::ptr_eq(&trajectory.generation, &generation)
+                        }) else { return };
+                        let snapshot = value["type"] == "snapshot";
+                        if !snapshot && !trajectory.followed {
+                            return;
+                        }
+                        if trajectory.feed.gap_before(&value) {
+                            hero.trajectory_follow_lost(&generation, "missing committed record", window, cx);
+                        } else if !hero.trajectory_received(&value, cx) && snapshot {
+                            hero.trajectory_follow_lost(&generation, "invalid history snapshot", window, cx);
+                        }
+                    });
                 });
             },
-            |error| log::warn!("trajectory follow: {error}"),
-        )
-        .map_err(|error| log::warn!("trajectory follow: {error}"))
-        .ok()
+            move |error| {
+                let _ = failed_window.clone().update(|window, cx| {
+                    let _ = failed_owner.update(cx, |hero, cx| {
+                        hero.trajectory_follow_lost(&failed_generation, &error, window, cx);
+                    });
+                });
+            },
+        );
+        trajectory._mux = match result {
+            Ok(mux) => Some(mux),
+            Err(error) => {
+                log::warn!("trajectory follow: {error}");
+                trajectory.loading = false;
+                trajectory.following = false;
+                None
+            }
+        };
+        if cancelled_page {
+            self.schedule_trajectory(cx);
+        }
     }
 
-    /// Take one value of the followed stream. The first rows are laid out at
-    /// once, so that the page can come in.
-    pub(super) fn trajectory_received(&mut self, value: &serde_json::Value, cx: &mut Context<Self>) {
+    /// Take one value of the followed stream, and say whether it was used. The
+    /// first rows are laid out at once, so that the page can come in.
+    pub(super) fn trajectory_received(&mut self, value: &Value, cx: &mut Context<Self>) -> bool {
         let Some(trajectory) = self.trajectory.as_mut() else {
-            return;
+            return false;
         };
         if !trajectory.feed.receive(value) {
-            return;
+            return false;
         }
+        trajectory.followed |= value["type"] == "snapshot";
         if std::mem::replace(&mut trajectory.loading, false) {
             self.publish_trajectory(cx);
         } else {
             self.schedule_trajectory(cx);
         }
+        true
     }
 
     /// Whether the open tab has its rows.
@@ -196,23 +248,71 @@ impl Hero {
         self.trajectory.as_ref().is_some_and(|trajectory| !trajectory.loading)
     }
 
+    /// Wait for rows as if the stream had been opened.
+    #[cfg(test)]
+    pub(super) fn trajectory_waits(&mut self) {
+        let trajectory = self.trajectory.as_mut().expect("the tab is open");
+        trajectory.loading = true;
+    }
+
     pub(super) fn trajectory_entity(&self) -> Option<&Entity<TrajectoryView>> {
         self.trajectory.as_ref().map(|trajectory| &trajectory.view)
     }
 
-    /// Follow the open tab's session again: the stream ends with the connection
-    /// it came over, and a new one starts with the whole window.
-    pub(super) fn follow_trajectory_again(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if self.trajectory.is_none() {
-            return;
+    fn trajectory_follow_lost(&mut self, generation: &Rc<()>, error: &str, window: &Window, cx: &mut Context<Self>) {
+        let Some(trajectory) = self.trajectory.as_mut().filter(|trajectory| {
+            trajectory.following && Rc::ptr_eq(&trajectory.generation, generation)
+        }) else { return };
+        log::warn!("trajectory follow: {error}");
+        trajectory.following = false;
+        let retry = trajectory.followed;
+        if std::mem::take(&mut trajectory.loading) {
+            self.schedule_trajectory(cx);
         }
-        let Some(session) = self.turn.session.clone() else {
-            return;
-        };
-        let mux = self.follow_trajectory(&session, window, cx);
-        if let Some(trajectory) = &mut self.trajectory {
-            trajectory._mux = mux;
+        if retry {
+            let generation = generation.clone();
+            cx.spawn_in(window, async move |hero, cx| {
+                cx.background_executor().timer(FOLLOW_AGAIN).await;
+                let _ = hero.update_in(cx, |hero, window, cx| {
+                    if hero.trajectory.as_ref().is_some_and(|trajectory| Rc::ptr_eq(&trajectory.generation, &generation)) {
+                        hero.follow_trajectory_again(window, cx);
+                    }
+                });
+            }).detach();
         }
+    }
+
+    fn load_older_trajectory(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(session) = self.turn.session.as_deref() else { return };
+        let Some(trajectory) = self.trajectory.as_mut().filter(|trajectory| !trajectory.loading_older) else { return };
+        let Some(before) = trajectory.feed.older_before() else { return };
+        trajectory.loading_older = true;
+        let generation = trajectory.generation.clone();
+        let request = json!({"request": {
+            "address": self.subagents.wire_address(session),
+            "beforeSeq": before,
+            "maxMessages": MAX_MESSAGES,
+            "maxBytes": MAX_PAGE_BYTES,
+        }});
+        self.schedule_trajectory(cx);
+        cx.spawn_in(window, async move |owner, cx| {
+            let result = transport::unary_result_within::<Value>(
+                "session/events", request, super::composer::HISTORY_PAGE_LIMIT,
+            ).await;
+            let _ = owner.update_in(cx, |hero, _, cx| {
+                let Some(trajectory) = hero.trajectory.as_mut().filter(|trajectory| {
+                    Rc::ptr_eq(&trajectory.generation, &generation)
+                }) else { return };
+                trajectory.loading_older = false;
+                match result {
+                    Ok(Some(page)) if trajectory.feed.prepend(before, &page) => {}
+                    Ok(_) => log::warn!("trajectory history: noncontiguous page before {before}"),
+                    Err(transport::UnaryFailure::Transport(error)) => log::warn!("trajectory history: {error}"),
+                    Err(transport::UnaryFailure::Remote(error)) => log::warn!("trajectory history: {error}"),
+                }
+                hero.schedule_trajectory(cx);
+            });
+        }).detach();
     }
 
     /// Open the tab at one tool call or request.
@@ -225,11 +325,8 @@ impl Hero {
         let target = target.into();
         // A side chat has no Trajectory tab, so its record opens in the window's own chat.
         if let Some(session) = self.turn.session.clone().filter(|_| self.embedded()) {
-            self.in_host(window, cx, move |hero, window, cx| {
-                hero.open_session(Some(&session), window, cx);
-                if hero.turn.session.as_deref() == Some(session.as_str()) {
-                    hero.inspect_record(target, window, cx);
-                }
+            self.open_in_host(session, window, cx, move |hero, window, cx| {
+                hero.inspect_record(target, window, cx);
             });
             return;
         }
@@ -257,12 +354,13 @@ impl Hero {
         if std::mem::replace(&mut trajectory.scheduled, true) {
             return;
         }
+        let view = trajectory.view.entity_id();
         cx.spawn(async move |hero, cx| {
             cx.background_executor().timer(LAYOUT_INTERVAL).await;
             let _ = hero.update(cx, |hero, cx| {
-                if let Some(trajectory) = hero.trajectory.as_mut() {
-                    trajectory.scheduled = false;
-                }
+                let Some(trajectory) = hero.trajectory.as_mut().filter(|trajectory| trajectory.view.entity_id() == view)
+                else { return };
+                trajectory.scheduled = false;
                 hero.publish_trajectory(cx);
             });
         })
@@ -302,8 +400,10 @@ impl Hero {
             string_wrapping: stored(STRING_WRAPPING_STORE_KEY),
             actual_duration: stored(DURATION_STORE_KEY),
             history_loading: trajectory.loading,
+            older_history_loading: trajectory.loading_older,
+            history_start_seq: trajectory.feed.first_seq(),
+            has_older_records: trajectory.feed.older_before().is_some(),
             bottom_clearance: trajectory.clearance,
-            ..TrajectoryViewInput::default()
         };
         let laid = !trajectory.loading;
         trajectory.view.update(cx, |view, cx| {

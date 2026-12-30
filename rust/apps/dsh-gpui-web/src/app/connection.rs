@@ -136,9 +136,10 @@ impl Hero {
         self.forward_page_event(&json!({ "event": "connection/reset" }), cx);
         // A Host that started again may have other plugins.
         super::plugin_bridge::look_again();
-        // The streams of the job list and of computer use's applications ended
-        // with the link; the next sync opens them.
-        self.jobs = None;
+        self.timeline.reconnected();
+        self.subagents.reset_live_status();
+        self.reconnect_jobs(window, cx);
+        // The next sync opens a fresh computer-use roster.
         self.computer_apps = None;
         if let Some(session) = self.turn.session.clone() {
             self.follow_session(session, window, cx);

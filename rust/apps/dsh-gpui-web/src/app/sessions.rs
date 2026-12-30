@@ -657,6 +657,9 @@ impl Hero {
             return;
         };
         let (first, second) = (&frame["args"][0], &frame["args"][1]);
+        if name == "status" && let Some((id, running)) = first.as_str().zip(second.as_bool()) {
+            self.note_child_running(id, running, window, cx);
+        }
         let items = &mut self.sessions.items;
         let mut started = false;
         if name == "added" {

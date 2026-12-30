@@ -367,7 +367,7 @@ impl Hero {
                             child_session_id: session.clone(),
                             mode: mode_of(&mode),
                         });
-                        Tab::Chat(Self::new_side_chat(session, address, window, cx))
+                        Tab::Chat(self.new_side_chat(session, address, window, cx))
                     }
                     // The Start page until the Host lists it.
                     SavedTab::Terminal { .. } => Tab::Start,

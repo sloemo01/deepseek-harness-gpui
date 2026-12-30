@@ -355,6 +355,77 @@ async fn an_optional_byte_budget_keeps_the_small_legacy_page() {
     assert_eq!(budgeted, prior);
 }
 
+#[tokio::test]
+async fn two_readers_see_the_same_clipped_claude_trace_and_timeline_after_reconnect() {
+    async fn frame(stream: &mut BoxStream<'static, Result<Option<Value>, RemoteFailure>>) -> Value {
+        tokio::time::timeout(Duration::from_secs(20), stream.next()).await.unwrap().unwrap().unwrap().unwrap()
+    }
+
+    let (backend, id, root) = super::tests::backend_with_session().await;
+    backend.projections.register(dsh_session_session_projection::integration::timeline_definition()).unwrap();
+    let core_id = CoreSessionId::from(id.as_str());
+    let session = backend.runtime.materialized_session(&core_id).unwrap();
+    let append = |kind: &str, data: Value, surface: bool| session.append(SessionEventInput {
+        kind: kind.into(), data, time: None, surface_op: surface.then(|| json!("append")),
+        source_event_seqs: None, ignorable: None,
+    }).unwrap();
+    let plan = |call: &str, title: &str| append("plugin:timeline/tree", json!({
+        "version": 1, "sessionId": id, "callId": call,
+        "tree": {"id": "plan", "title": title, "description": "", "tasks": [], "createdAt": 1},
+    }), false);
+    let seeded = plan("original", "Original plan");
+    append("turn/start", json!({"turn": 1}), false);
+    let prompt = append("user/message", json!({"id":"prompt", "role":"user", "source":{"kind":"user"},
+        "content":[{"type":"text", "text":"Read a synthetic fixture"}]}), true);
+    append("step/start", json!({"turn": 1, "step": 1}), false);
+    let address = json!({"kind": "session", "sessionId": id});
+    let follow = || serde_json::from_value(json!({
+        "address": address, "activate": false, "assistantStream": true, "maxMessages": 1,
+    })).unwrap();
+    let mut first = backend.session_follow_stream(follow()).await.unwrap();
+    let mut second = backend.session_follow_stream(follow()).await.unwrap();
+    let opening = frame(&mut first).await;
+    assert_eq!(frame(&mut second).await, opening);
+    assert_eq!(opening["hasMore"], true);
+    assert_eq!(opening["records"][0]["event"]["seq"], prompt.seq.get());
+    assert_eq!(opening["projections"]["values"]["timeline"]["trees"][0]["title"], "Original plan");
+
+    // Claude's program writes its retry to the same commit stream as ordinary turns.
+    let retry = append("llm/retry", json!({"retryId":"fixture-retry", "turn":1, "step":1,
+        "provider":"claude-code", "mode":"normal", "policyKey":"claude-code", "retry":1,
+        "maxRetries":3, "delayMs":1000, "failure":{"code":"claude-code/api", "message":"fixture busy"},
+    }), false);
+    let first_retry = frame(&mut first).await;
+    assert_eq!(first_retry["event"]["seq"], retry.seq.get());
+    assert_eq!(frame(&mut second).await, first_retry);
+    drop(second);
+
+    let updated = plan("revised", "Changed on the first reader");
+    let answer = append("assistant/message", json!({"turn":1, "step":1, "stream":[], "message":{
+        "id":"answer", "role":"assistant", "source":{"kind":"model", "provider":"claude-code", "model":"fixture"},
+        "content":[{"type":"text", "text":"Synthetic reply."}],
+    }}), true);
+    append("step/end", json!({"turn": 1, "step": 1}), false);
+    let ended = append("turn/end", json!({"turn":1, "reason":{"kind":"completed"}}), false);
+    assert_eq!(frame(&mut first).await["event"]["seq"], updated.seq.get());
+    let first_answer = frame(&mut first).await;
+    assert_eq!(first_answer["event"]["seq"], answer.seq.get());
+
+    let mut rejoined = backend.session_follow_stream(follow()).await.unwrap();
+    let recovered = frame(&mut rejoined).await;
+    assert_eq!(recovered["cursor"], ended.seq.get());
+    assert_eq!(recovered["records"][0]["event"], first_answer["event"]);
+    assert_eq!(recovered["projections"]["values"]["timeline"]["trees"][0]["title"], "Changed on the first reader");
+    let older = backend.session_events(request(json!({"address": address, "beforeSeq": answer.seq.get()}))).await.unwrap();
+    let records = older["records"].as_array().unwrap();
+    assert!(records.iter().any(|record| record["event"]["seq"] == seeded.seq.get()));
+    assert!(records.iter().any(|record| record["event"] == first_retry["event"]));
+    drop(rejoined);
+    drop(first);
+    drop(backend);
+    let _ = std::fs::remove_dir_all(root);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "opt-in timing on a synthetic log"]
 async fn measure_synthetic_history_open() {

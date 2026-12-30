@@ -48,7 +48,7 @@ impl Entry {
     fn parse(value: &Value) -> Option<Self> {
         Some(Self {
             event: SessionEvent::new(
-                value.get("seq")?.as_f64()?,
+                value.get("seq")?.as_u64()? as f64,
                 value.get("time").and_then(Value::as_f64).unwrap_or(0.0),
                 value.get("type")?.as_str()?,
                 value.get("data").cloned().unwrap_or(Value::Null),
@@ -59,6 +59,10 @@ impl Entry {
 
     fn live(&self) -> bool {
         self.event.event_type == LIVE_CHUNK
+    }
+
+    fn seq(&self) -> u64 {
+        self.event.seq as u64
     }
 
     /// The event as `ui-conversation` reads it.
@@ -88,23 +92,80 @@ pub(super) struct Feed {
     entries: Vec<Entry>,
     attempt: Option<Attempt>,
     live: u32,
+    has_older: bool,
+}
+
+fn history_records(value: &Value) -> Option<Vec<Entry>> {
+    let entries: Vec<_> = value.get("records")?.as_array()?.iter()
+        .map(|record| Entry::parse(record.get("event").unwrap_or(record)).filter(|entry| !entry.live()))
+        .collect::<Option<_>>()?;
+    entries.windows(2).all(|pair| pair[0].seq().checked_add(1) == Some(pair[1].seq()))
+        .then_some(entries)
+}
+
+fn has_older(value: &Value, first: Option<u64>) -> bool {
+    first.is_some_and(|first| first > 0 && value["hasMore"].as_bool().unwrap_or(true))
 }
 
 impl Feed {
+    pub(super) fn first_seq(&self) -> Option<u64> {
+        self.entries.first().filter(|entry| !entry.live()).map(Entry::seq)
+    }
+
+    pub(super) fn older_before(&self) -> Option<u64> {
+        self.first_seq().filter(|_| self.has_older)
+    }
+
+    fn last_seq(&self) -> Option<u64> {
+        self.entries.iter().rfind(|entry| !entry.live()).map(Entry::seq)
+    }
+
+    /// Older reads must abut the current prefix, even if live events arrived meanwhile.
+    pub(super) fn prepend(&mut self, before: u64, value: &Value) -> bool {
+        if self.older_before() != Some(before) {
+            return false;
+        }
+        let Some(mut entries) = history_records(value) else { return false };
+        if entries.last().and_then(|entry| entry.seq().checked_add(1)) != Some(before) {
+            return false;
+        }
+        self.has_older = has_older(value, entries.first().map(Entry::seq));
+        entries.append(&mut self.entries);
+        self.entries = entries;
+        true
+    }
+
+    pub(super) fn gap_before(&self, value: &Value) -> bool {
+        value["type"] == "event" && self.last_seq().zip(value["event"]["seq"].as_u64())
+            .is_some_and(|(last, next)| next > last.saturating_add(1))
+    }
+
     /// Apply one `session/follow` message. Returns whether the window changed.
     pub(super) fn receive(&mut self, value: &Value) -> bool {
         match value.get("type").and_then(Value::as_str) {
             Some("snapshot") => {
-                *self = Self {
-                    entries: value
-                        .get("records")
-                        .and_then(Value::as_array)
-                        .into_iter()
-                        .flatten()
-                        .filter_map(|record| Entry::parse(record.get("event").unwrap_or(record)))
-                        .collect(),
-                    ..Self::default()
-                };
+                let Some(entries) = history_records(value) else { return false };
+                let first = entries.first().map(Entry::seq);
+                let last = entries.last().map(Entry::seq);
+                if value["cursor"].as_i64().is_some_and(|cursor| {
+                    cursor != last.map_or(-1, |seq| seq as i64)
+                }) {
+                    return false;
+                }
+                // A fresh suffix supersedes overlaps. Keep a loaded prefix only if it joins.
+                self.entries.retain(|entry| !entry.live());
+                let prefix = first.zip(last).zip(self.last_seq())
+                    .filter(|&((first, last), held)| first <= held.saturating_add(1) && held <= last)
+                    .map_or(0, |((first, _), _)| {
+                        self.entries.partition_point(|entry| entry.seq() < first)
+                    });
+                if prefix == 0 {
+                    self.has_older = has_older(value, first);
+                }
+                self.entries.truncate(prefix);
+                self.entries.extend(entries);
+                self.attempt = None;
+                self.live = 0;
                 if let Some(opening) = value
                     .get("assistantStream")
                     .and_then(|baseline| baseline.get("activeAttempt"))
@@ -125,6 +186,9 @@ impl Feed {
                 let Some(entry) = value.get("event").and_then(Entry::parse) else {
                     return false;
                 };
+                if entry.live() || self.last_seq().is_some_and(|last| last.checked_add(1) != Some(entry.seq())) {
+                    return false;
+                }
                 if matches!(
                     entry.event.event_type.as_str(),
                     "assistant/message" | "assistant/attempt"
@@ -140,22 +204,22 @@ impl Feed {
         }
     }
 
-    fn start(&mut self, frame: &Value) {
+    fn start(&mut self, frame: &Value) -> bool {
+        let before = self.entries.len();
         self.entries.retain(|entry| !entry.live());
+        self.live = 0;
         let number = |key| frame.get(key).and_then(Value::as_u64).unwrap_or(0);
         self.attempt = Some(Attempt {
             id: text(frame, "attemptId"),
             turn: number("turn"),
             step: number("step"),
         });
+        self.entries.len() != before
     }
 
     fn frame(&mut self, frame: &Value) -> bool {
         match frame.get("type").and_then(Value::as_str) {
-            Some("start") => {
-                self.start(frame);
-                false
-            }
+            Some("start") => self.start(frame),
             Some("chunk")
                 if self
                     .attempt
@@ -166,7 +230,9 @@ impl Feed {
                 self.chunk(frame.get("chunk").cloned().unwrap_or(Value::Null), time);
                 true
             }
-            Some("end") => {
+            Some("end") if self.attempt.as_ref().is_some_and(|attempt| {
+                frame["attemptId"].as_str() == Some(attempt.id.as_str())
+            }) => {
                 self.attempt = None;
                 let abandoned = frame
                     .get("outcome")
@@ -990,4 +1056,120 @@ fn a_prompt_update_and_a_tool_change_in_one_step_share_a_record() {
     assert_eq!(message["changes"][0]["change"], "updated");
     assert_eq!(last.prompt.sections.unwrap()[0]["text"], "new");
     assert_eq!(last.prompt.tools.len(), 1);
+}
+
+#[cfg(test)]
+mod history_tests {
+    use super::*;
+    use dsh_client_ui_trajectory::units::u132a::TrajectoryLocale;
+    use dsh_client_ui_trajectory::units::u132b::{TrajectoryLayoutInput, derive_trajectory_layout};
+
+    fn log() -> Vec<Value> {
+        let mut records = Vec::new();
+        let mut record = |kind, data| {
+            let seq = records.len();
+            records.push(json!({"type": "event", "event": {
+                "seq": seq, "time": 500 + seq * 30, "type": kind, "data": data, "surfaceOp": "append",
+            }}));
+        };
+        for turn in 1..=3 {
+            record("turn/start", json!({"turn": turn}));
+            record("user/message", json!({"turn": turn, "message": {
+                "id": format!("user-{turn}"), "role": "user", "source": {"kind": "human"},
+                "content": [{"type": "text", "text": format!("Read fixture {turn}")}],
+            }}));
+            record("step/start", json!({"turn": turn, "step": 1}));
+            if turn == 3 {
+                break;
+            }
+            let call_id = format!("call-{turn}");
+            record("assistant/message", json!({"turn": turn, "step": 1, "message": {
+                "id": format!("assistant-{turn}"), "role": "assistant", "source": {"kind": "model"},
+                "content": [{"type": "tool-call", "id": call_id, "name": "read", "arguments": "{}"}],
+            }}));
+            record("tool/result", json!({"turn": turn, "step": 1, "message": {
+                "id": format!("result-{turn}"), "role": "tool", "source": {"kind": "tool", "callId": call_id},
+                "content": [{"type": "text", "text": "fixture data"}],
+            }}));
+            record("step/end", json!({"turn": turn, "step": 1}));
+            record("turn/end", json!({"turn": turn, "reason": {"kind": "completed"}}));
+        }
+        records
+    }
+
+    fn snapshot(records: &[Value], clipped: bool) -> Value {
+        json!({"type": "snapshot", "cursor": records.last().unwrap()["event"]["seq"],
+            "hasMore": clipped, "records": records,
+            "assistantStream": {"activeAttempt": {"attemptId": "active", "turn": 3, "step": 1,
+                "stream": [{"type": "text-chunks", "time": 1100, "index": 0, "texts": ["partial ", "text"]}]}},
+        })
+    }
+
+    #[test]
+    fn trajectory_older_pages_recover_the_whole_ledger_at_every_cut() {
+        let records = log();
+        let t = Translator::new(TrajectoryLocale::En);
+        let layout = |feed: &Feed| {
+            let view = feed.snapshot();
+            (derive_trajectory_layout(&TrajectoryLayoutInput::from_snapshot(&view), &t), view.partial)
+        };
+        let mut whole = Feed::default();
+        assert!(whole.receive(&snapshot(&records, false)));
+        let expected = layout(&whole);
+        assert!(!expected.0.is_empty() && expected.1.is_some());
+        for cut in 1..records.len() {
+            let mut feed = Feed::default();
+            assert!(feed.receive(&snapshot(&records[cut..], true)));
+            assert_eq!(feed.older_before(), Some(cut as u64));
+            for first in (0..cut).rev() {
+                assert!(feed.prepend(first as u64 + 1, &json!({
+                    "records": records[first..=first], "hasMore": first > 0,
+                })));
+            }
+            assert_eq!(feed.older_before(), None);
+            assert_eq!(layout(&feed), expected, "at cut {cut}");
+        }
+    }
+
+    #[test]
+    fn trajectory_refresh_keeps_contiguous_rows_but_replaces_the_live_baseline() {
+        let mut records = log();
+        let mut feed = Feed::default();
+        assert!(feed.receive(&snapshot(&records, false)));
+        let chunk = |kind, fields: Value| json!({"type": "assistant-stream", "frame": {
+            "type": kind, "attemptId": "active", "time": 1130, "chunk": fields,
+        }});
+        assert!(feed.receive(&chunk("chunk", json!({"type": "text-delta", "index": 0, "text": " discarded"}))));
+        records[1]["event"]["data"]["message"]["content"][0]["text"] = "fresh overlapping row".into();
+        assert!(feed.receive(&snapshot(&records[1..], true)));
+        assert_eq!(feed.first_seq(), Some(0));
+        assert_eq!(feed.older_before(), None);
+        assert_eq!(feed.entries[1].event.data["message"]["content"][0]["text"], "fresh overlapping row");
+        assert_eq!(feed.entries.last().unwrap().event.data["chunk"]["text"], "partial text");
+        assert!(!feed.receive(records.last().unwrap()), "the snapshot already contains this record");
+
+        let title = |seq| json!({"type": "event", "event": {
+            "type": "session/title", "seq": seq, "time": 1200, "data": {"title": "Renamed while streaming"},
+        }});
+        assert!(feed.receive(&title(records.len())));
+        assert!(feed.receive(&snapshot(&[title(records.len() + 1)], true)));
+        let seqs: Vec<_> = feed.entries.iter().filter(|entry| !entry.live()).map(Entry::seq).collect();
+        assert_eq!(seqs, (0..=records.len() as u64 + 1).collect::<Vec<_>>());
+        assert_eq!(feed.entries.iter().filter(|entry| entry.live()).count(), 1);
+    }
+
+    #[test]
+    fn trajectory_does_not_join_pages_across_a_gap_or_accept_a_stale_older_reply() {
+        let records = log();
+        let mut feed = Feed::default();
+        assert!(feed.receive(&snapshot(&records[..3], false)));
+        assert!(feed.gap_before(&records[7]));
+        assert!(!feed.receive(&records[7]));
+        assert!(feed.receive(&snapshot(&records[7..], true)));
+        assert_eq!(feed.older_before(), Some(7));
+        assert!(!feed.prepend(3, &json!({"records": records[..3]})));
+        assert!(!feed.prepend(7, &json!({"records": records[3..6]})));
+        assert!(feed.prepend(7, &json!({"records": records[3..7], "hasMore": true})));
+        assert_eq!(feed.older_before(), Some(3));
+    }
 }

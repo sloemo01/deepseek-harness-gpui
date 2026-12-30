@@ -54,7 +54,10 @@ fn act(
 
 fn to_trajectory(hero: &Entity<Hero>, cx: &mut VisualTestContext, at: Instant) {
     act(hero, cx, at, |hero, window, cx| {
-        hero.open_trajectory(window, cx)
+        if hero.trajectory_entity().is_none() {
+            hero.open_trajectory(window, cx);
+            hero.trajectory_waits();
+        }
     });
 }
 
@@ -76,7 +79,7 @@ fn snapshot(messages: usize) -> Value {
 
 fn rows(hero: &Entity<Hero>, cx: &mut VisualTestContext, at: Instant, messages: usize) {
     act(hero, cx, at, |hero, _, cx| {
-        hero.trajectory_received(&snapshot(messages), cx)
+        hero.trajectory_received(&snapshot(messages), cx);
     });
 }
 

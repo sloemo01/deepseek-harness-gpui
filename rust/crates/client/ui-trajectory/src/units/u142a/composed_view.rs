@@ -42,7 +42,7 @@ pub struct TrajectoryViewInput {
     pub turns: Vec<TrajectoryTurnModel>,
     /// The partial turn layout in search form (`partialSearchTurns`).
     pub partial_search_turns: Vec<TrajectoryTurnModel>,
-    /// Every provider request with its session-wide number (`requestNumbers`).
+    /// Loaded provider requests; numbers are session-wide only with a complete prefix.
     pub request_numbers: Vec<TrajectoryRequestNumber>,
     /// Default wrapping of expanded strings.
     pub string_wrapping: bool,
@@ -203,6 +203,16 @@ impl TrajectoryView {
     pub fn update_input(&mut self, input: TrajectoryViewInput, cx: &mut Context<Self>) {
         let layouts_changed = input.turns != self.input.turns
             || input.partial_search_turns != self.input.partial_search_turns;
+        if layouts_changed && self.input.history_start_seq != input.history_start_seq
+            && let Some(selected) = self.state.selected_index
+        {
+            let mut old = self.input.turns.iter().flat_map(|turn| &turn.groups).flat_map(|group| &group.cells);
+            let mut next = input.turns.iter().flat_map(|turn| &turn.groups).flat_map(|group| &group.cells);
+            self.state.selected_index = old.find(|cell| cell.index == selected)
+                .map(trajectory_record_id)
+                .and_then(|id| next.find(|cell| trajectory_record_id(cell) == id))
+                .map(|cell| cell.index);
+        }
         self.input = input;
         if layouts_changed && self.search_index.update(&self.search_layouts()) {
             self.search_revision += 1;

@@ -762,6 +762,26 @@ impl Hero {
         if self.activity.outputs.contains_key(id) {
             return;
         }
+        let output = Output {
+            observed: Rc::new(RefCell::new(ObservedJob { job_id: id.to_owned(), ..ObservedJob::default() })),
+            scroll: ScrollHandle::new(),
+            follow: Rc::default(),
+            _stop: None,
+        };
+        self.follow_job_output(id, output, window, cx);
+    }
+
+    pub(super) fn reconnect_activity_jobs(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.activity.session != self.turn.session {
+            return;
+        }
+        for (id, mut output) in std::mem::take(&mut self.activity.outputs) {
+            drop(output._stop.take());
+            self.follow_job_output(&id, output, window, cx);
+        }
+    }
+
+    fn follow_job_output(&mut self, id: &str, mut output: Output, window: &Window, cx: &mut Context<Self>) {
         let Some(session) = self
             .jobs
             .as_ref()
@@ -770,14 +790,11 @@ impl Hero {
         else {
             return;
         };
-        let observed = Rc::new(RefCell::new(ObservedJob {
-            job_id: id.to_owned(),
-            ..ObservedJob::default()
-        }));
+        let args = super::jobs::follow_request(Some(&session), id, output.observed.borrow().cursor);
         let owner = cx.weak_entity();
         let target = window.to_async(cx);
         let publish = {
-            let observed = observed.clone();
+            let observed = output.observed.clone();
             let owner = owner.clone();
             let target = target.clone();
             move |frame: Result<super::jobs::Follow, String>| {
@@ -799,8 +816,6 @@ impl Hero {
         let items = Rc::new(publish.clone());
         let failures = Rc::new(publish.clone());
         let settled = Rc::new(publish);
-        let job = id.to_owned();
-        let args = json!({"request": {"sessionId": session, "jobId": job}});
         let mux = Mux::open_finite(
             "job/follow",
             args,
@@ -811,15 +826,8 @@ impl Hero {
         if let Err(error) = &mux {
             log::warn!("{error}");
         }
-        self.activity.outputs.insert(
-            id.to_owned(),
-            Output {
-                observed,
-                scroll: ScrollHandle::new(),
-                follow: Rc::default(),
-                _stop: Some(Box::new(move || drop(mux)) as StreamStop),
-            },
-        );
+        output._stop = Some(Box::new(move || drop(mux)));
+        self.activity.outputs.insert(id.to_owned(), output);
     }
 
     /// The finished list's fold and the header list's local Clear.

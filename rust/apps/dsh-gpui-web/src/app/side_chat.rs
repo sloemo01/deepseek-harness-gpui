@@ -135,17 +135,32 @@ impl Hero {
         let Some(id) = id.map(str::to_owned) else {
             return true;
         };
-        let address = self.subagents.address_of(&id);
+        self.open_in_host(id, window, cx, |_, _, _| {})
+    }
+
+    /// Open the same durable address in the main column before acting on that chat.
+    pub(super) fn open_in_host(
+        &self,
+        id: String,
+        window: &Window,
+        cx: &mut Context<Self>,
+        after: impl FnOnce(&mut Hero, &mut Window, &mut Context<Hero>) + 'static,
+    ) -> bool {
+        let addresses = self.subagents.addresses_to(&id);
         self.in_host(window, cx, move |hero, window, cx| {
-            if let Some(address) = &address {
+            for address in &addresses {
                 hero.subagents.know(address);
             }
             hero.open_session(Some(&id), window, cx);
+            if hero.turn.session.as_deref() == Some(id.as_str()) {
+                after(hero, window, cx);
+            }
         })
     }
 
     /// A chat for `session`, a subagent when it has an `address`.
     pub(super) fn new_side_chat(
+        &self,
         session: String,
         address: Option<SubagentAddress>,
         window: &mut Window,
@@ -157,9 +172,13 @@ impl Hero {
             width: 0.0,
             review: None,
         };
+        let address = address.or_else(|| self.subagents.address_of(&session));
         let chat = cx.new(|cx| Hero::build(Some(embedding), None, window, cx));
         chat.update(cx, |chat, cx| {
             if let Some(address) = &address {
+                for ancestor in self.subagents.addresses_to(&address.parent_session_id) {
+                    chat.subagents.know(&ancestor);
+                }
                 chat.subagents.know(address);
                 chat.read_subagents(&address.parent_session_id, window, cx);
             }
@@ -279,7 +298,7 @@ impl Hero {
         if self.reveal_side_chat(&session, window, cx) {
             return;
         }
-        let chat = Self::new_side_chat(session, address, window, cx);
+        let chat = self.new_side_chat(session, address, window, cx);
         // A drop on an open pane adds a tab beside its Start page.
         self.open_chat_tab_in(Tab::Chat(chat), pane.is_none(), window, cx);
     }
@@ -504,5 +523,48 @@ impl Hero {
                     hero.open_aside(session.to_string(), None, pane, window, cx);
                 }
             }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dsh_client_ui_subagent::units::u156a::SubagentMode;
+    use gpui::TestAppContext;
+
+    #[gpui::test]
+    fn inspecting_a_side_chat_keeps_the_child_and_its_parent_addressable(cx: &mut TestAppContext) {
+        cx.update(|cx| dsh_ui_prelude::init(cx, dsh_ui_prelude::Appearance::Dark, dsh_ui_prelude::Locale::En));
+        let (main, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        let child = SubagentAddress {
+            parent_session_id: "parent".into(),
+            child_session_id: "child".into(),
+            mode: SubagentMode::OneShot,
+        };
+        let parent = SubagentAddress {
+            parent_session_id: "root".into(),
+            child_session_id: "parent".into(),
+            mode: SubagentMode::Continuable,
+        };
+        let side = main.update_in(cx, |hero, window, cx| {
+            hero.subagents.know(&parent);
+            let side = hero.new_side_chat("child".into(), Some(child.clone()), window, cx);
+            hero.subagents.enter(Some("unrelated"));
+            side
+        });
+        side.update_in(cx, |hero, window, cx| {
+            assert_eq!(hero.turn.session.as_deref(), Some("child"));
+            hero.inspect_record("fixture-call", window, cx);
+        });
+        cx.run_until_parked();
+        main.update_in(cx, |hero, window, cx| {
+            assert_eq!(hero.turn.session.as_deref(), Some("child"));
+            assert_eq!(hero.subagents.address_of("child"), Some(child));
+            assert_eq!(hero.subagents.ancestry("child"), ["root", "parent", "child"]);
+            assert!(hero.trajectory.is_some());
+            hero.open_session(Some("parent"), window, cx);
+            assert_eq!(hero.turn.session.as_deref(), Some("parent"));
+            assert_eq!(hero.subagents.address_of("parent"), Some(parent));
+        });
     }
 }

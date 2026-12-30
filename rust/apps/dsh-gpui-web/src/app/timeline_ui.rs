@@ -88,12 +88,29 @@ pub(super) struct TimelineUi {
     settings_requested: bool,
     /// Whether a settings read has settled; the first-tree auto-open waits for it.
     settings_loaded: bool,
+    settings_generation: u64,
 }
 
 impl TimelineUi {
     /// Whether the import or delete dialog covers the window.
     pub(super) fn dialog_open(&self) -> bool {
         self.transfer.is_some()
+    }
+
+    fn refresh_from_baseline(&mut self) {
+        self.had_tree = None;
+        self.settings_requested = false;
+        self.settings_loaded = false;
+        self.settings_generation += 1;
+    }
+
+    pub(super) fn reconnected(&mut self) {
+        self.refresh_from_baseline();
+        self.sent_language = None;
+    }
+
+    fn accepts_settings(&self, generation: u64) -> bool {
+        generation == self.settings_generation
     }
 }
 
@@ -228,10 +245,8 @@ impl Hero {
             self.timeline.removing = false;
             self.timeline.transfer = None;
             self.timeline.remove_failed = None;
-            self.timeline.settings_loaded = false;
             self.timeline.settings = TimelineSettings::default();
-            self.timeline.had_tree = None;
-            self.timeline.settings_requested = false;
+            self.timeline.refresh_from_baseline();
             // An open tab follows the window to the next Session.
             if let Some(panel) = &self.timeline.panel {
                 let session = session.clone().unwrap_or_default();
@@ -243,10 +258,11 @@ impl Hero {
         if view.is_some() && !self.timeline.settings_requested {
             self.timeline.settings_requested = true;
             let target = self.turn.session.clone();
+            let generation = self.timeline.settings_generation;
             cx.spawn_in(window, async move |hero, cx| {
                 let describe = transport::unary::<Value>("settings/describe", json!({})).await;
                 let _ = hero.update_in(cx, |hero, window, cx| {
-                    if hero.turn.session != target { return; }
+                    if hero.turn.session != target || !hero.timeline.accepts_settings(generation) { return; }
                     match describe {
                         Ok(describe) => {
                             hero.timeline.settings = read_settings(&describe);
@@ -754,5 +770,26 @@ mod tests {
         assert_eq!(settings.cadence.interval_ms, 600000.0);
         assert_eq!(settings.cadence.rollup_factors, [3, 2]);
         assert_eq!(read_settings(&json!({"namespaces": []})), TimelineSettings::default());
+    }
+
+    #[test]
+    fn timeline_reconnect_keeps_the_panel_choice_but_rechecks_the_hosts_baseline() {
+        let mut timeline = TimelineUi {
+            had_tree: Some(false),
+            settings_requested: true,
+            settings_loaded: true,
+            sent_language: Some("ja".into()),
+            ..Default::default()
+        };
+        timeline.state.tab = TimelineTab::Timeline;
+        timeline.state.tree = Some("checked-plan".into());
+        let old_read = timeline.settings_generation;
+        timeline.reconnected();
+        assert!(!timeline.accepts_settings(old_read));
+        assert!(!timeline.settings_requested && !timeline.settings_loaded);
+        assert_eq!(timeline.had_tree, None, "a tree in the first recovered snapshot is not new");
+        assert_eq!(timeline.sent_language, None, "a restarted Host has not received the language");
+        assert_eq!(timeline.state.tab, TimelineTab::Timeline);
+        assert_eq!(timeline.state.tree.as_deref(), Some("checked-plan"));
     }
 }

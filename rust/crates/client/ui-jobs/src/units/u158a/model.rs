@@ -126,6 +126,8 @@ pub struct JobOutputCoords {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ObservedJob {
     pub job_id: String,
+    /// Byte offset a replacement observation resumes from.
+    pub cursor: Option<u64>,
     /// Accumulated output tail, bounded to the render limit.
     pub text: String,
     /// Bytes before `text` were dropped (eviction, resume gap, or the render bound).

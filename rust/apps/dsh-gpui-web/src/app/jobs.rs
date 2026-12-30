@@ -8,7 +8,7 @@ use dsh_ui_prelude::locale::Catalog;
 use gpui::prelude::*;
 use gpui::{Context, Entity, Window};
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::Hero;
 use crate::transport::{Mux, call};
@@ -40,6 +40,7 @@ pub(super) enum Follow {
     },
     Output {
         chunks: Vec<Chunk>,
+        next: u64,
         #[serde(default)]
         lossy: bool,
     },
@@ -58,12 +59,19 @@ struct Chunk {
 pub(super) fn apply_follow(job: &mut ObservedJob, frame: Follow) {
     match frame {
         Follow::Opened { from } => {
-            job.text.clear();
-            job.gap_before = from > 0;
+            if job.cursor != Some(from) {
+                job.text.clear();
+                job.gap_before = from > 0;
+            }
+            job.cursor = Some(from);
             job.streaming = true;
             job.error = None;
         }
-        Follow::Output { chunks, lossy } => {
+        Follow::Output { chunks, next, lossy } => {
+            if job.cursor.is_none() {
+                return;
+            }
+            job.cursor = Some(next);
             job.gap_before |= lossy;
             for chunk in chunks {
                 job.gap_before |= chunk.gap_before;
@@ -82,7 +90,27 @@ pub(super) fn apply_follow(job: &mut ObservedJob, frame: Follow) {
     }
 }
 
+pub(super) fn follow_request(session: Option<&str>, job_id: &str, from: Option<u64>) -> Value {
+    let mut request = json!({"jobId": job_id});
+    if let Some(session) = session {
+        request["sessionId"] = json!(session);
+    }
+    if let Some(from) = from {
+        request["from"] = json!(from);
+    }
+    json!({"request": request})
+}
+
 impl Hero {
+    pub(super) fn reconnect_jobs(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(jobs) = self.jobs.as_ref().filter(|jobs| self.turn.session.as_deref() == Some(jobs.session())) else {
+            self.jobs = None;
+            return;
+        };
+        jobs.view.update(cx, |view, _| view.reconnect());
+        self.reconnect_activity_jobs(window, cx);
+    }
+
     pub(super) fn sync_jobs(&mut self, visible: bool, window: &Window, cx: &mut Context<Self>) {
         let Some(session) = self.turn.session.as_ref().filter(|_| visible) else {
             self.jobs = None;
@@ -136,10 +164,8 @@ impl Hero {
                 let owner = owner.clone();
                 let target = target.clone();
                 move |session: Option<&str>, id: &str| -> Box<dyn FnOnce()> {
-                    let mut args = json!({"request": {"jobId": id}});
-                    if let Some(session) = session {
-                        args["request"]["sessionId"] = json!(session);
-                    }
+                    let from = snapshot.borrow().observed.get(id).and_then(|job| job.cursor);
+                    let args = follow_request(session, id, from);
                     let publish = Rc::new({
                         let target = target.clone();
                         let owner = owner.clone();
@@ -285,4 +311,27 @@ impl Jobs {
 
 fn report_error(error: String) {
     log::warn!("{error}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn job_output_resumes_at_the_next_byte_without_erasing_the_open_panel() {
+        let mut job = ObservedJob::default();
+        let frame = |job: &mut ObservedJob, value: Value| apply_follow(job, serde_json::from_value(value).unwrap());
+        frame(&mut job, json!({"type": "opened", "from": 0}));
+        frame(&mut job, json!({"type": "output", "chunks": [{"text": "é\n"}], "next": 3}));
+        frame(&mut job, json!({"type": "status"}));
+        let request = follow_request(Some("chat"), "job", job.cursor);
+        assert_eq!(request["request"]["from"], 3);
+        frame(&mut job, json!({"type": "opened", "from": request["request"]["from"]}));
+        frame(&mut job, json!({"type": "output", "chunks": [{"text": "after\n"}], "next": 9}));
+        assert_eq!(job.text, "é\nafter\n");
+        assert!(!job.gap_before);
+        assert_eq!(job.cursor, Some(9));
+        frame(&mut job, json!({"type": "opened", "from": 20}));
+        assert!(job.text.is_empty() && job.gap_before, "a different anchor does not join unrelated bytes");
+    }
 }

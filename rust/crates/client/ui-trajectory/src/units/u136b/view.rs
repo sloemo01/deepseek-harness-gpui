@@ -365,6 +365,10 @@ impl TrajectoryTable {
         self.translator.t(key, params)
     }
 
+    fn request_label(&self, key: &str, number: u32) -> String {
+        request_label(self.translator, key, number, self.snapshot.has_older_records)
+    }
+
     fn all_records(&self) -> Vec<TableRecord> {
         flatten_records(&self.snapshot.turns)
     }
@@ -877,6 +881,19 @@ impl TrajectoryTable {
             cx.emit(TrajectoryTableEvent::LoadOlder);
         }
     }
+}
+
+fn request_label(t: Translator, key: &str, number: u32, earlier: bool) -> String {
+    let ordinal = if earlier { "…".to_owned() } else { number.to_string() };
+    t.t(key, &[("request", &ordinal)])
+}
+
+#[cfg(test)]
+#[test]
+fn request_labels_dont_invent_numbers_for_clipped_history() {
+    let t = Translator::new(TrajectoryLocale::En);
+    assert_eq!(request_label(t, "request.label", 3, true), "Request #…");
+    assert_eq!(request_label(t, "request.label", 3, false), "Request #3");
 }
 
 fn key_color(kind: TrajectoryCellKind, cx: &App) -> Hsla {
@@ -2803,12 +2820,9 @@ impl TrajectoryTable {
             let label = if request_info
                 .is_some_and(|info| info.purpose == super::model::RequestPurpose::Compaction)
             {
-                self.tp(
-                    "request.labelCompaction",
-                    &[("request", &number.to_string())],
-                )
+                self.request_label("request.labelCompaction", number)
             } else {
-                self.tp("request.label", &[("request", &number.to_string())])
+                self.request_label("request.label", number)
             };
             let identity = request_info.map(request_identity);
             let run_offset =
@@ -3279,7 +3293,7 @@ impl TrajectoryTable {
                             .bg(p.alias_label_secondary),
                     )
                     .child(div().flex_none().font_weight(FontWeight::MEDIUM).child(
-                        self.tp("request.label", &[("request", &request.number.to_string())]),
+                        self.request_label("request.label", request.number),
                     ))
                     .child(
                         div()
@@ -3449,7 +3463,7 @@ impl TrajectoryTable {
         if let Some((number, identity)) = request.cloned() {
             links = links.child(jump_link(
                 "trajectory-hierarchy-request",
-                self.tp("request.label", &[("request", &number.to_string())]),
+                self.request_label("request.label", number),
                 move |this, cx| {
                     this.select_request(identity.clone(), DetailTab::Overview, cx);
                 },
@@ -3681,12 +3695,9 @@ impl TrajectoryTable {
                             t,
                             cx,
                         ))
-                        .child(usage_group(
-                            t.text("usage.sessionCumulative"),
-                            cumulative.as_ref(),
-                            t,
-                            cx,
-                        ));
+                        .when(!self.snapshot.has_older_records, |out| {
+                            out.child(usage_group(t.text("usage.sessionCumulative"), cumulative.as_ref(), t, cx))
+                        });
                     return out.into_any_element();
                 }
                 DetailTab::Timing => {

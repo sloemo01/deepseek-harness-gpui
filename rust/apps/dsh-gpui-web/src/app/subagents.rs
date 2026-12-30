@@ -84,8 +84,10 @@ pub(super) struct Subagents {
     /// Sessions whose read waits or is in flight.
     reading: HashSet<String>,
     reads: Reads,
-    /// Sessions asked for again before their read was answered.
-    again: HashSet<String>,
+    /// Sessions to read again and whether to refresh their children too.
+    again: HashMap<String, bool>,
+    /// Turn transitions received after the last Host baseline for this tree.
+    live_status: HashMap<String, bool>,
     polling: bool,
     /// Whether answers wait to be shown.
     gathering: bool,
@@ -250,6 +252,11 @@ impl Subagents {
         chain
     }
 
+    /// Known parent hops needed to open a descendant from another pane.
+    pub(super) fn addresses_to(&self, id: &str) -> Vec<SubagentAddress> {
+        self.ancestry(id).into_iter().skip(1).filter_map(|child| self.address_of(&child)).collect()
+    }
+
     /// Forget the previous conversation's children unless `id` is one of its
     /// members.
     pub(super) fn enter(&mut self, id: Option<&str>) {
@@ -269,6 +276,20 @@ impl Subagents {
             .get(id)
             .and_then(|(values, _)| values.subagent_timing)
             .is_some_and(|timing| timing.active.is_some())
+    }
+
+    fn queue_read(&mut self, id: &str, children: bool) -> bool {
+        if self.reading.insert(id.to_owned()) {
+            self.reads.waiting.push_back((id.to_owned(), children));
+            true
+        } else {
+            *self.again.entry(id.to_owned()).or_default() |= children;
+            false
+        }
+    }
+
+    pub(super) fn reset_live_status(&mut self) {
+        self.live_status.clear();
     }
 
     fn adopt(&mut self, id: &str, values: WireValues) {
@@ -293,25 +314,24 @@ impl Subagents {
         if let Some(title) = values.title {
             self.titles.insert(id.to_owned(), title);
         }
-        let entries = values
-            .subagent_catalog
-            .unwrap_or_default()
-            .into_iter()
-            .map(|entry| CatalogEntry {
+        let entries = match values.subagent_catalog {
+            Some(entries) => Some(entries.into_iter().map(|entry| CatalogEntry {
                 id: entry.id,
                 created_at: entry.created_at,
                 mode: mode_of(&entry.mode),
                 label: entry.label,
                 name: entry.name,
-            })
-            .collect();
+            }).collect()),
+            // A missing catalog face is not an authoritative empty list.
+            None => self.projections.get_mut(id).and_then(|known| known.values.subagent_catalog.take()),
+        };
         self.projections.insert(
             id.to_owned(),
             ProjectionSnapshot {
                 state: ProjectionState::Ready,
                 error: None,
                 values: ProjectionValues {
-                    subagent_catalog: Some(entries),
+                    subagent_catalog: entries,
                 },
             },
         );
@@ -370,12 +390,9 @@ impl Hero {
     }
 
     fn read_level(&mut self, id: &str, children: bool, window: &Window, cx: &mut Context<Self>) {
-        if !self.subagents.reading.insert(id.to_owned()) {
-            self.subagents.again.insert(id.to_owned());
-            return;
+        if self.subagents.queue_read(id, children) {
+            self.start_reads(window, cx);
         }
-        self.subagents.reads.waiting.push_back((id.to_owned(), children));
-        self.start_reads(window, cx);
     }
 
     fn start_reads(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -426,8 +443,8 @@ impl Hero {
                 if children {
                     hero.read_children(&id, window, cx);
                 }
-                if hero.subagents.again.remove(&id) {
-                    hero.read_level(&id, false, window, cx);
+                if let Some(children) = hero.subagents.again.remove(&id) {
+                    hero.read_level(&id, children, window, cx);
                 }
                 hero.start_reads(window, cx);
             });
@@ -443,6 +460,15 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         self.read_level(parent, false, window, cx);
+    }
+
+    pub(super) fn note_child_running(&mut self, id: &str, running: bool, window: &Window, cx: &mut Context<Self>) {
+        if self.subagents.address_of(id).is_some()
+            && self.subagents.live_status.insert(id.to_owned(), running) != Some(running)
+        {
+            self.after_read(window, cx);
+            self.read_level(id, false, window, cx);
+        }
     }
 
     fn after_read(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -534,11 +560,12 @@ impl Hero {
                 // A child the session list does not carry (one stored in the
                 // Harness home) has no server answer; its open turn counts only
                 // if it began after this launch, since quitting stops every turn.
-                let running = self.subagents.is_open(&entry.id)
-                    && match row {
+                let running = self.subagents.live_status.get(&entry.id).copied().unwrap_or_else(|| {
+                    self.subagents.is_open(&entry.id) && match row {
                         Some(row) => row.running() || since > self.sessions.listed_at,
                         None => since >= launched_at(),
-                    };
+                    }
+                });
                 // A turn cut off by the previous quit has no closing event, so
                 // its last event understates how long it ran; it ran until the
                 // app quit.
@@ -847,5 +874,60 @@ mod activity_tests {
         assert_eq!(state.values["b"].1, Some(431));
         state.adopt("b", WireValues::default());
         assert_eq!(state.values["b"].1, None);
+    }
+
+    #[test]
+    fn a_missing_parent_catalog_does_not_erase_the_address_of_an_open_child() {
+        let mut state = Subagents::default();
+        let address = SubagentAddress {
+            parent_session_id: "parent".into(),
+            child_session_id: "child".into(),
+            mode: SubagentMode::OneShot,
+        };
+        state.know(&address);
+        state.adopt("parent", WireValues::default());
+        assert_eq!(state.address_of("child"), Some(address));
+        assert_eq!(state.ancestry("child"), ["parent", "child"]);
+        state.adopt("parent", WireValues { subagent_catalog: Some(Vec::new()), ..Default::default() });
+        assert_eq!(state.address_of("child"), None);
+    }
+
+    #[test]
+    fn reading_a_parent_for_the_breadcrumb_keeps_the_request_for_its_children() {
+        let mut state = Subagents::default();
+        assert!(state.queue_read("parent", false));
+        assert_eq!(state.reads.start_next(), Some(("parent".into(), false)));
+        assert!(!state.queue_read("parent", true));
+        assert!(!state.queue_read("parent", false));
+        assert_eq!(state.again.remove("parent"), Some(true));
+    }
+
+    #[gpui::test]
+    fn a_child_start_and_stop_reach_two_readers_with_older_catalogs(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| dsh_ui_prelude::init(cx, dsh_ui_prelude::Appearance::Dark, dsh_ui_prelude::Locale::En));
+        let (first, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        let readers = first.update_in(cx, |_, window, cx| {
+            let side = super::super::side_chat::Embedding::fixture(first.downgrade(), "parent".into());
+            [first.clone(), cx.new(|cx| Hero::build(Some(side), None, window, cx))]
+        });
+        let child = SubagentAddress {
+            parent_session_id: "parent".into(),
+            child_session_id: "child".into(),
+            mode: SubagentMode::Continuable,
+        };
+        for reader in readers {
+            reader.update_in(cx, |hero, window, cx| {
+                hero.subagents.know(&child);
+                hero.publish_subagents(cx);
+                assert!(hero.running_children().is_empty());
+                let status = |running| json!({"type": "emit", "event": "api-session/status", "args": ["child", running]});
+                hero.session_event(&status(true), window, cx);
+                hero.publish_subagents(cx);
+                assert_eq!(hero.running_children(), ["child"]);
+                hero.session_event(&status(false), window, cx);
+                hero.publish_subagents(cx);
+                assert!(hero.running_children().is_empty());
+            });
+        }
     }
 }
