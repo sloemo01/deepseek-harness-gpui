@@ -49,7 +49,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Nueva carpeta en \"{name}\"",
             "Nouveau dossier dans « {name} »",
             "Neuer Ordner in „{name}“",
-            "Новая папка в «{name}»",
+            "Расположение новой папки: «{name}»",
             "Nova pasta em \"{name}\"",
         ],
         "untitledFolder" => [
@@ -129,7 +129,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Mostrar archivos ocultos",
             "Afficher les fichiers cachés",
             "Versteckte Dateien anzeigen",
-            "Показать скрытые файлы",
+            "Показывать скрытые файлы",
             "Mostrar arquivos ocultos",
         ],
         _ => return "",

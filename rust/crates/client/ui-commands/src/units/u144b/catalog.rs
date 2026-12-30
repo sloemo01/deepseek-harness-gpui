@@ -398,20 +398,20 @@ pub fn command_text(locale: CommandLocale, key: &str) -> Option<&'static str> {
         (CommandLocale::Ru, "label.goal") => Some("Цель"),
         (CommandLocale::Ru, "label.plan") => Some("План"),
         (CommandLocale::Ru, "label.feedback") => Some("Обратная связь"),
-        (CommandLocale::Ru, "label.compact") => Some("Компактный"),
-        (CommandLocale::Ru, "label.permission") => Some("Разрешение"),
+        (CommandLocale::Ru, "label.compact") => Some("Сжать"),
+        (CommandLocale::Ru, "label.permission") => Some("Разрешения"),
         (CommandLocale::Ru, "label.export") => Some("Экспорт"),
         (CommandLocale::Ru, "description.goal") => {
-            Some("Установите или просмотрите цель для долгосрочной задачи")
+            Some("Установить или просмотреть цель для долгосрочной задачи")
         }
-        (CommandLocale::Ru, "description.plan") => Some("Войти в режим плана или выйти из него"),
-        (CommandLocale::Ru, "description.feedback") => Some("Запишите отзыв об этом сеансе"),
-        (CommandLocale::Ru, "description.compact") => Some("Сжать старую историю разговоров"),
+        (CommandLocale::Ru, "description.plan") => Some("Войти в режим планирования или выйти из него"),
+        (CommandLocale::Ru, "description.feedback") => Some("Записать отзыв об этой сессии"),
+        (CommandLocale::Ru, "description.compact") => Some("Сжать старую историю диалога"),
         (CommandLocale::Ru, "description.permission") => {
-            Some("Переключение настроек разрешений (режим песочницы + политика утверждения)")
+            Some("Переключить пресет разрешений (режим песочницы + политика одобрения)")
         }
         (CommandLocale::Ru, "description.export") => {
-            Some("Загрузите этот журнал сеанса в виде ZIP-архива.")
+            Some("Скачать журнал этой сессии в виде ZIP-архива")
         }
         (CommandLocale::Ru, "token.goal") => Some("цель"),
         (CommandLocale::Ru, "token.plan") => Some("план"),
@@ -419,15 +419,15 @@ pub fn command_text(locale: CommandLocale, key: &str) -> Option<&'static str> {
         (CommandLocale::Ru, "token.compact") => Some("компактный"),
         (CommandLocale::Ru, "token.permission") => Some("разрешение"),
         (CommandLocale::Ru, "token.export") => Some("экспорт"),
-        (CommandLocale::Ru, "search.placeholder") => Some("Искать…"),
-        (CommandLocale::Ru, "search.aria") => Some("Параметры фильтра"),
-        (CommandLocale::Ru, "status.loading") => Some("Загрузка параметров…"),
+        (CommandLocale::Ru, "search.placeholder") => Some("Поиск…"),
+        (CommandLocale::Ru, "search.aria") => Some("Фильтр вариантов"),
+        (CommandLocale::Ru, "status.loading") => Some("Загрузка вариантов…"),
         (CommandLocale::Ru, "status.applying") => Some("Применение…"),
         (CommandLocale::Ru, "status.empty") => Some("Нет вариантов"),
-        (CommandLocale::Ru, "overlay.aria") => Some("Опции /{command}"),
-        (CommandLocale::Ru, "listbox.aria") => Some("/{command} совпадений"),
+        (CommandLocale::Ru, "overlay.aria") => Some("Варианты /{command}"),
+        (CommandLocale::Ru, "listbox.aria") => Some("Совпадения для /{command}"),
         (CommandLocale::Ru, "notice.attachmentsUnsupported") => {
-            Some("/{command} не принимает вложения; сначала удали их")
+            Some("/{command} не принимает вложения; сначала удалите их")
         }
         (CommandLocale::Pt, "section.add") => Some("Adicionar"),
         (CommandLocale::Pt, "section.commands") => Some("Comandos"),

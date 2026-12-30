@@ -9,7 +9,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Editar acceso directo para {command}",
             "Modifier le raccourci pour {command}",
             "Verknüpfung für {command} bearbeiten",
-            "Изменить ярлык для {command}",
+            "Изменить сочетание клавиш для команды «{command}»",
             "Editar atalho para {command}",
         ],
         "record" => [
@@ -19,7 +19,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Presione un atajo",
             "Appuyez sur un raccourci",
             "Drücken Sie eine Verknüpfung",
-            "Нажмите ярлык",
+            "Нажмите сочетание клавиш",
             "Pressione um atalho",
         ],
         "record-help" => [
@@ -29,7 +29,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Suelta las teclas para guardar. La pestaña se mueve entre acciones; Esc se cancela.",
             "Relâchez les touches pour enregistrer. L'onglet se déplace entre les actions ; Esc annule.",
             "Lassen Sie die Tasten los, um zu speichern. Tab bewegt sich zwischen Aktionen; Esc bricht ab.",
-            "Отпустите клавиши для сохранения. Tab перемещается между действиями; Esc отменяет.",
+            "Отпустите клавиши для сохранения. Tab — переход между действиями; Esc — отмена.",
             "Solte as teclas para salvar. A guia se move entre as ações; Esc cancela.",
         ],
         "web-help" => [
@@ -39,7 +39,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Combinaciones de navegador: Mod+/, Mod+Shift+, Mod+Shift+... Mod es Comando en Mac y Ctrl en otros lugares.",
             "Combinaisons de navigateur : Mod+/, Mod+Shift+,, Mod+Shift+.. Mod est Command sur Mac et Ctrl ailleurs.",
             "Browserkombinationen: Mod+/, Mod+Umschalt+,, Mod+Umschalt+.. Mod ist Befehl auf dem Mac und Strg anderswo.",
-            "Комбинации браузера: Mod+/, Mod+Shift+, Mod+Shift+.. Mod — это команда на Mac, а в других местах — Ctrl.",
+            "Комбинации, доступные в браузере: Mod+/, Mod+Shift+,, Mod+Shift+.. Mod — это Command на Mac и Ctrl в других системах.",
             "Combinações de navegador: Mod+/, Mod+Shift+,, Mod+Shift+.. Mod é Command no Mac e Ctrl em outros lugares.",
         ],
         "unsupported-key" => [
@@ -49,7 +49,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Esta clave no es compatible.",
             "Cette clé n'est pas prise en charge.",
             "Dieser Schlüssel wird nicht unterstützt.",
-            "Этот ключ не поддерживается.",
+            "Эта клавиша не поддерживается.",
             "Esta chave não é suportada.",
         ],
         "reserved" => [
@@ -79,7 +79,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Mantenga presionadas como máximo dos teclas no modificadoras. Suelta las teclas para volver a intentarlo.",
             "Tenez au plus deux clés non modificatrices. Relâchez les touches pour réessayer.",
             "Halten Sie höchstens zwei nicht modifizierbare Tasten gedrückt. Lassen Sie die Tasten los, um es erneut zu versuchen.",
-            "Удерживайте не более двух немодифицирующих клавиш. Отпустите клавиши, чтобы повторить попытку.",
+            "Удерживайте не более двух клавиш, не считая модификаторов. Отпустите клавиши, чтобы повторить попытку.",
             "Segure no máximo duas teclas não modificadoras. Solte as teclas para tentar novamente.",
         ],
         "macos-web-help" => [
@@ -89,7 +89,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Utilice Comando+/, Comando+, Comando+barra invertida, Control+comillas invertidas, Comando+Opción+tecla o Comando+Mayús+tecla. También se admiten combinaciones con tres o cuatro modificadores distintos. Es posible que los accesos directos del navegador o del sistema no lleguen a la página.",
             "Utilisez Command+/, Command+,, Command+Backslash, Control+Backquote, Command+Option+key ou Command+Shift+key. Les combinaisons avec trois ou quatre modificateurs distincts sont également prises en charge. Les raccourcis du navigateur ou du système peuvent ne pas atteindre la page.",
             "Verwenden Sie Befehl+/, Befehl+,, Befehl+Backslash, Strg+Backquote, Befehl+Wahl+Taste oder Befehl+Umschalt+Taste. Kombinationen mit drei oder vier unterschiedlichen Modifikatoren werden ebenfalls unterstützt. Browser- oder Systemverknüpfungen erreichen die Seite möglicherweise nicht.",
-            "Используйте Command+/, Command+,, Command+обратная косая черта, Control+обратная кавычка, Command+Option+клавиша или Command+Shift+клавиша. Также поддерживаются комбинации с тремя или четырьмя различными модификаторами. Ярлыки браузера или системы могут не доходить до страницы.",
+            "Используйте Command+/, Command+,, Command+обратная косая черта, Control+обратная кавычка, Command+Option+клавиша или Command+Shift+клавиша. Также поддерживаются комбинации с тремя или четырьмя различными модификаторами. Сочетания клавиш браузера или системы могут не доходить до страницы.",
             "Use Command+/, Command+,, Command+Barra invertida, Control+Backquote, Command+Option+key ou Command+Shift+key. Combinações com três ou quatro modificadores distintos também são suportadas. Os atalhos do navegador ou do sistema podem não chegar à página.",
         ],
         "windows-web-help" => [
@@ -99,7 +99,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Utilice Ctrl+/, Ctrl+, Ctrl+Alt+tecla o Ctrl+Shift+tecla. También se admiten combinaciones con tres o cuatro modificadores distintos. Es posible que los accesos directos del navegador o del sistema no lleguen a la página.",
             "Utilisez Ctrl+/, Ctrl+,, Ctrl+Alt+touche ou Ctrl+Shift+touche. Les combinaisons avec trois ou quatre modificateurs distincts sont également prises en charge. Les raccourcis du navigateur ou du système peuvent ne pas atteindre la page.",
             "Verwenden Sie Strg+/, Strg+,, Strg+Alt+Taste oder Strg+Umschalt+Taste. Kombinationen mit drei oder vier unterschiedlichen Modifikatoren werden ebenfalls unterstützt. Browser- oder Systemverknüpfungen erreichen die Seite möglicherweise nicht.",
-            "Используйте Ctrl+/, Ctrl+, Ctrl+Alt+клавиша или Ctrl+Shift+клавиша. Также поддерживаются комбинации с тремя или четырьмя различными модификаторами. Ярлыки браузера или системы могут не доходить до страницы.",
+            "Используйте Ctrl+/, Ctrl+,, Ctrl+Alt+клавиша или Ctrl+Shift+клавиша. Также поддерживаются комбинации с тремя или четырьмя различными модификаторами. Сочетания клавиш браузера или системы могут не доходить до страницы.",
             "Use Ctrl+/, Ctrl+,, Ctrl+Alt+tecla ou Ctrl+Shift+tecla. Combinações com três ou quatro modificadores distintos também são suportadas. Os atalhos do navegador ou do sistema podem não chegar à página.",
         ],
         "unsupported-browser" => [
@@ -119,7 +119,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Ya utilizado por “{commands}”",
             "Déjà utilisé par « {commands} »",
             "Bereits verwendet von „{commands}“",
-            "Уже используется «{commands}»",
+            "Уже используется: «{commands}»",
             "Já usado por “{commands}”",
         ],
         "saved" => [
@@ -129,7 +129,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Modificado",
             "Modifié",
             "Geändert",
-            "Модифицированный",
+            "Изменено",
             "Modificado",
         ],
         "clear" => [
@@ -159,7 +159,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Restaurar valor predeterminado",
             "Restaurer les valeurs par défaut",
             "Standard wiederherstellen",
-            "Восстановить настройки по умолчанию",
+            "Восстановить по умолчанию",
             "Restaurar padrão",
         ],
         "reset-all" => [
@@ -179,7 +179,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "{count} personalizado",
             "{count} personnalisé",
             "{count} angepasst",
-            "{count} по индивидуальному заказу",
+            "Изменено: {count}",
             "{count} personalizado",
         ],
         "reset-title" => [
@@ -189,7 +189,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "¿Restaurar todos los atajos predeterminados?",
             "Restaurer tous les raccourcis par défaut ?",
             "Alle Standardverknüpfungen wiederherstellen?",
-            "Восстановить все ярлыки по умолчанию?",
+            "Восстановить все сочетания клавиш по умолчанию?",
             "Restaurar todos os atalhos padrão?",
         ],
         "reset-description" => [
@@ -199,7 +199,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Restaure los accesos directos predeterminados para esta plataforma. Se restaurarán todos los accesos directos modificados o eliminados. Otras plataformas no se ven afectadas.",
             "Restaurez les raccourcis par défaut pour cette plateforme. Tous les raccourcis modifiés ou supprimés seront restaurés. Les autres plateformes ne sont pas affectées.",
             "Stellen Sie die Standardverknüpfungen für diese Plattform wieder her. Alle geänderten oder entfernten Verknüpfungen werden wiederhergestellt. Andere Plattformen sind davon nicht betroffen.",
-            "Восстановите ярлыки по умолчанию для этой платформы. Все измененные или удаленные ярлыки будут восстановлены. Другие платформы не затронуты.",
+            "Будут восстановлены сочетания клавиш по умолчанию для этой платформы. Все измененные или удаленные сочетания клавиш вернутся в исходное состояние. Другие платформы не затрагиваются.",
             "Restaure os atalhos padrão desta plataforma. Todos os atalhos modificados ou removidos serão restaurados. Outras plataformas não são afetadas.",
         ],
         "cancel" => [
@@ -219,7 +219,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Accesos directos predeterminados restaurados",
             "Raccourcis par défaut restaurés",
             "Standardverknüpfungen wiederhergestellt",
-            "Ярлыки по умолчанию восстановлены.",
+            "Сочетания клавиш по умолчанию восстановлены",
             "Atalhos padrão restaurados",
         ],
         "close-confirmation" => [
@@ -239,7 +239,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "No se pudieron restaurar los valores predeterminados. Tus atajos no han cambiado. Vuelva a intentarlo.",
             "Impossible de restaurer les valeurs par défaut. Vos raccourcis restent inchangés. Veuillez réessayer.",
             "Die Standardeinstellungen konnten nicht wiederhergestellt werden. Ihre Verknüpfungen bleiben unverändert. Bitte versuchen Sie es erneut.",
-            "Не удалось восстановить настройки по умолчанию. Ваши ярлыки не изменились. Пожалуйста, повторите попытку.",
+            "Не удалось восстановить настройки по умолчанию. Ваши сочетания клавиш не изменились. Пожалуйста, повторите попытку.",
             "Não foi possível restaurar os padrões. Seus atalhos permanecem inalterados. Por favor, tente novamente.",
         ],
         "review" => [
@@ -249,7 +249,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "He revisado la última configuración.",
             "J'ai examiné la dernière configuration",
             "Ich habe die neueste Konfiguration überprüft",
-            "Я рассмотрел последнюю конфигурацию",
+            "Актуальная конфигурация проверена",
             "Eu revisei a configuração mais recente",
         ],
         "stale" => [
@@ -259,7 +259,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "La configuración de accesos directos o los comandos disponibles cambiaron. Revise los enlaces más recientes antes de guardar.",
             "La configuration des raccourcis ou les commandes disponibles ont été modifiées. Vérifiez les dernières liaisons avant de les enregistrer.",
             "Verknüpfungskonfiguration oder verfügbare Befehle geändert. Überprüfen Sie vor dem Speichern die neuesten Bindungen.",
-            "Конфигурация ярлыка или доступные команды изменены. Перед сохранением просмотрите последние привязки.",
+            "Конфигурация сочетаний клавиш или доступные команды изменились. Перед сохранением проверьте актуальные привязки.",
             "Configuração de atalhos ou comandos disponíveis alterados. Revise as ligações mais recentes antes de salvar.",
         ],
         "write-failed" => [
@@ -269,7 +269,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "No se pudo guardar. Se conservan sus atajos anteriores y el borrador actual. Vuelva a intentarlo.",
             "Impossible d'enregistrer. Vos raccourcis précédents et votre brouillon actuel sont conservés. Veuillez réessayer.",
             "Konnte nicht gespeichert werden. Ihre vorherigen Verknüpfungen und Ihr aktueller Entwurf bleiben erhalten. Bitte versuchen Sie es erneut.",
-            "Не удалось сохранить. Ваши предыдущие ярлыки и текущий черновик сохраняются. Пожалуйста, повторите попытку.",
+            "Не удалось сохранить. Ваши предыдущие сочетания клавиш и текущий черновик остались без изменений. Пожалуйста, повторите попытку.",
             "Não foi possível salvar. Seus atalhos anteriores e o rascunho atual serão preservados. Por favor, tente novamente.",
         ],
         "not-ready" => [
@@ -279,7 +279,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Los atajos no están listos. Por favor inténtalo de nuevo.",
             "Les raccourcis ne sont pas prêts. Veuillez réessayer.",
             "Verknüpfungen sind nicht bereit. Bitte versuchen Sie es erneut.",
-            "Ярлыки не готовы. Пожалуйста, попробуйте еще раз.",
+            "Сочетания клавиш не готовы. Пожалуйста, попробуйте еще раз.",
             "Os atalhos não estão prontos. Por favor, tente novamente.",
         ],
         "read" => [
@@ -299,7 +299,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "La configuración de acceso directo en {location} está dañada. Haga una copia de seguridad y repare esta configuración, luego {reload}.",
             "La configuration des raccourcis dans {location} est endommagée. Sauvegardez et réparez cette configuration, puis {reload}.",
             "Die Verknüpfungskonfiguration in {location} ist beschädigt. Sichern und reparieren Sie diese Konfiguration, dann {reload}.",
-            "Конфигурация ярлыка в {location} повреждена. Создайте резервную копию и исправьте эту конфигурацию, затем {reload}.",
+            "Конфигурация сочетаний клавиш ({location}) повреждена. Создайте резервную копию и исправьте эту конфигурацию, затем {reload}.",
             "A configuração do atalho em {location} está danificada. Faça backup e repare esta configuração e então {reload}.",
         ],
         "future" => [
@@ -309,7 +309,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "La configuración de acceso directo en {location} fue creada por una versión más reciente. Actualice el arnés e inténtelo de nuevo.",
             "La configuration des raccourcis dans {location} a été créée par une version plus récente. Mettez à niveau le harnais et réessayez.",
             "Die Verknüpfungskonfiguration in {location} wurde von einer neueren Version erstellt. Aktualisieren Sie Harness und versuchen Sie es erneut.",
-            "Конфигурация ярлыка в {location} была создана более новой версией. Обновите Harness и повторите попытку.",
+            "Конфигурация сочетаний клавиш ({location}) создана более новой версией. Обновите Harness и повторите попытку.",
             "A configuração do atalho em {location} foi criada por uma versão mais recente. Atualize o Harness e tente novamente.",
         ],
         "web-document" => [
@@ -319,7 +319,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "la entrada de almacenamiento local de este sitio dsh.keybindings.v1",
             "l'entrée localStorage de ce site dsh.keybindings.v1",
             "Der localStorage-Eintrag dieser Site dsh.keybindings.v1",
-            "запись localStorage этого сайта dsh.keybindings.v1",
+            "запись dsh.keybindings.v1 в localStorage этого сайта",
             "a entrada localStorage deste site dsh.keybindings.v1",
         ],
         "desktop-document" => [
@@ -339,7 +339,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "recargar la pagina",
             "recharger la page",
             "Laden Sie die Seite neu",
-            "перезагрузить страницу",
+            "перезагрузите страницу",
             "recarregar a página",
         ],
         "desktop-reload" => [
@@ -349,7 +349,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "reiniciar el arnés",
             "redémarrer le harnais",
             "Starten Sie Harness neu",
-            "перезапустить Harness",
+            "перезапустите Harness",
             "reinicie o chicote",
         ],
         "using-defaults" => [
@@ -379,7 +379,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "No se pudo proteger la grabación de claves del escritorio. Salga de la grabación y vuelva a intentarlo.",
             "Impossible de protéger l'enregistrement des clés du bureau. Quittez l'enregistrement et réessayez.",
             "Die Desktop-Schlüsselaufzeichnung konnte nicht geschützt werden. Beenden Sie die Aufnahme und versuchen Sie es erneut.",
-            "Не удалось защитить запись клавиш рабочего стола. Выйдите из записи и повторите попытку.",
+            "Не удалось включить защиту записи клавиш в настольном приложении. Выйдите из режима записи и повторите попытку.",
             "Não foi possível proteger a gravação de teclas da área de trabalho. Saia da gravação e tente novamente.",
         ],
         "global-hint" => [
@@ -389,7 +389,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Abierto desde cualquier lugar",
             "Ouvert de n'importe où",
             "Von überall aus öffnen",
-            "Открыто из любого места",
+            "Открыть из любого места",
             "Abra de qualquer lugar",
         ],
         "clear-search" => [
@@ -419,7 +419,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Abrir atajos de teclado",
             "Ouvrir les raccourcis clavier",
             "Öffnen Sie Tastaturkürzel",
-            "Открытие сочетаний клавиш",
+            "Открыть сочетания клавиш",
             "Abra atalhos de teclado",
         ],
         "settings" => [
@@ -439,7 +439,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Editar atajos",
             "Modifier les raccourcis",
             "Verknüpfungen bearbeiten",
-            "Редактировать ярлыки",
+            "Изменить сочетания клавиш",
             "Editar atalhos",
         ],
         "description" => [
@@ -449,7 +449,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Ver y editar atajos disponibles y acciones de entrada",
             "Afficher et modifier les raccourcis et les actions de saisie disponibles",
             "Verfügbare Verknüpfungen und Eingabeaktionen anzeigen und bearbeiten",
-            "Просмотр и редактирование доступных ярлыков и действий ввода",
+            "Просмотр и редактирование доступных сочетаний клавиш и действий ввода",
             "Visualize e edite atalhos e ações de entrada disponíveis",
         ],
         "search" => [
@@ -459,7 +459,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Buscar atajos",
             "Raccourcis de recherche",
             "Suchverknüpfungen",
-            "Поиск ярлыков",
+            "Поиск сочетаний клавиш",
             "Atalhos de pesquisa",
         ],
         "close" => [
@@ -499,7 +499,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Menús y cuadros de diálogo",
             "Menus et boîtes de dialogue",
             "Menüs und Dialoge",
-            "Меню и диалоги",
+            "Меню и диалоговые окна",
             "Menus e caixas de diálogo",
         ],
         "approval" => [
@@ -509,7 +509,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Área de aprobación",
             "Zone d'approbation",
             "Genehmigungsbereich",
-            "Область утверждения",
+            "Область одобрения",
             "Área de aprovação",
         ],
         "unbound" => [
@@ -519,7 +519,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Sin atajos",
             "Pas de raccourci",
             "Keine Abkürzung",
-            "Нет ярлыка",
+            "Нет сочетания клавиш",
             "Sem atalho",
         ],
         "empty" => [
@@ -529,7 +529,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "No hay atajos coincidentes",
             "Aucun raccourci correspondant",
             "Keine passenden Verknüpfungen",
-            "Нет подходящих ярлыков",
+            "Нет подходящих сочетаний клавиш",
             "Nenhum atalho correspondente",
         ],
         "move" => [
@@ -539,7 +539,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Mover selección de menú",
             "Déplacer la sélection du menu",
             "Menüauswahl verschieben",
-            "Переместить выбор меню",
+            "Переместить выделение в меню",
             "Mover seleção de menu",
         ],
         "select" => [
@@ -549,7 +549,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Seleccionar elemento del menú",
             "Sélectionner un élément de menu",
             "Menüpunkt auswählen",
-            "Выберите пункт меню",
+            "Выбрать пункт меню",
             "Selecione o item do menu",
         ],
         "dismiss" => [
@@ -559,7 +559,7 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "Cerrar menú o cuadro de diálogo superior",
             "Fermer le menu ou la boîte de dialogue supérieure",
             "Menü oder oberen Dialog schließen",
-            "Закрыть меню или верхний диалог",
+            "Закрыть меню или верхнее диалоговое окно",
             "Fechar menu ou caixa de diálogo superior",
         ],
         _ => return "",

@@ -106,7 +106,7 @@ pub const DE: ApprovalCopy = ApprovalCopy {
 
 pub const RU: ApprovalCopy = ApprovalCopy {
     waiting: "Ожидание одобрения",
-    detail_aria: "Детали утверждения",
+    detail_aria: "Подробности одобрения",
     escalation: "Инструмент {toolName} запрашивает привилегированное выполнение",
     reject: "Отклонить",
     allow: "Разрешить",

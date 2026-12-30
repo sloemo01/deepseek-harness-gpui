@@ -4,8 +4,8 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ("applyingChange", r#"Aplicar cambios a {name}"#),
     ("backToList", r#"Volver a complementos"#),
     ("backToPackage", r#"Volver a {name}"#),
-    ("basicTitle", r#"Configuración del complemento incorporado"#),
-    ("bundlesTitle", r#"Complementos instalados"#),
+    ("basicTitle", r#"Integrados"#),
+    ("bundlesTitle", r#"Instalados"#),
     ("cancel", r#"Cancelar"#),
     ("chooseAddMethod", r#"Elija cómo agregar un complemento"#),
     (
@@ -48,7 +48,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
         "error",
         r#"No se pudieron leer todos los complementos, posiblemente debido a un problema de red"#,
     ),
-    ("extensionsTitle", r#"Complementos experimentales"#),
+    ("extensionsTitle", r#"Experimentales"#),
     ("failedDisable", r#"No se pudo desactivar: {reason}"#),
     ("failedEnable", r#"No se pudo habilitar: {reason}"#),
     (
@@ -362,7 +362,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ),
     ("installVersion", r#"Versión {version}"#),
     ("installViewTask", r#"Ver instalación"#),
-    ("installedTab", r#"Instalado"#),
+    ("installedTab", r#"Mis complementos"#),
     ("installedTitle", r#"Instalado"#),
     ("installingTitle", r#"Instalando el complemento…"#),
     ("intro", r#"Instalar, habilitar y configurar complementos"#),
@@ -696,6 +696,6 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
         "versionsShowPrerelease",
         r#"Mostrar presentaciones preliminares"#,
     ),
-    ("versionsTitle", r#"Versiones"#),
+    ("versionsTitle", r#"Información de versión"#),
     ("versionsUpdateLabel", r#"Actualización a {version}"#),
 ];

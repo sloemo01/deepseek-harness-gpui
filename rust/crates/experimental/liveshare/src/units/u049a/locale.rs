@@ -411,7 +411,7 @@ pub const LIVESHARE_ZH: &[(&str, &str)] = &[
     ),
     (
         "viewer.reason.source-write-unavailable",
-        "此 Host 未能限制共享会话的执行，因此无法驱动它",
+        "此 Host 尚未完成共享会话的执行限制，因此暂时无法驱动它；请稍后重试，若持续失败请联系分享者",
     ),
     (
         "viewer.reason.prompt-identity-missing",
@@ -959,7 +959,7 @@ pub const LIVESHARE_EN: &[(&str, &str)] = &[
     ),
     (
         "viewer.reason.source-write-unavailable",
-        "This Host could not confine the shared Session, so it cannot drive it",
+        "This Host has not finished setting up the shared session’s execution limits, so it cannot drive it right now; try again later, and contact the owner if it keeps failing",
     ),
     (
         "viewer.reason.prompt-identity-missing",
@@ -1528,7 +1528,7 @@ pub const LIVESHARE_JA: &[(&str, &str)] = &[
     ),
     (
         "viewer.reason.source-write-unavailable",
-        "この Host は共有セッションの実行を制限できなかったため、操作できません",
+        "この Host は共有セッションの実行制限の準備がまだ整っていないため、現在操作できません。しばらくしてから再試行し、改善しない場合は共有者に連絡してください",
     ),
     (
         "viewer.reason.prompt-identity-missing",
@@ -2118,7 +2118,7 @@ pub const LIVESHARE_ES: &[(&str, &str)] = &[
     ),
     (
         "viewer.reason.source-write-unavailable",
-        "Este anfitrión no pudo confinar la sesión compartida, así que no puede dirigirla",
+        "Este anfitrión aún no ha terminado de preparar los límites de ejecución de la sesión compartida, así que no puede dirigirla por ahora; vuelve a intentarlo más tarde y contacta con el propietario si sigue fallando",
     ),
     (
         "viewer.reason.prompt-identity-missing",
@@ -2699,7 +2699,7 @@ pub const LIVESHARE_FR: &[(&str, &str)] = &[
     ),
     (
         "viewer.reason.source-write-unavailable",
-        "Cet hôte n’a pas pu confiner la session partagée ; il ne peut donc pas la piloter",
+        "Cet hôte n’a pas encore terminé de préparer les limites d’exécution de la session partagée ; il ne peut donc pas la piloter pour le moment. Réessayez plus tard et contactez le propriétaire si le problème persiste.",
     ),
     (
         "viewer.reason.prompt-identity-missing",
@@ -3277,7 +3277,7 @@ pub const LIVESHARE_DE: &[(&str, &str)] = &[
     ),
     (
         "viewer.reason.source-write-unavailable",
-        "Dieser Host konnte die geteilte Sitzung nicht einschränken und kann sie daher nicht steuern",
+        "Dieser Host hat die Ausführungsgrenzen der geteilten Sitzung noch nicht fertig eingerichtet und kann sie daher derzeit nicht steuern; versuche es später erneut und wende dich an den Eigentümer, wenn es weiter fehlschlägt",
     ),
     (
         "viewer.reason.prompt-identity-missing",
@@ -3297,41 +3297,41 @@ pub const LIVESHARE_DE: &[(&str, &str)] = &[
 pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ("dialog.identity.loginLink", "Ссылка для входа"),
     ("dialog.identity.loginManual", "Откройте ссылку выше в любом браузере; результат автоматически вернётся в DeepSeek Harness."),
-    ("manage.reconnect", "Подключить снова"),
-    ("manage.reconnecting", "Подключение…"),
-    ("manage.reconnectStopped", "Автоподключение остановлено"),
-    ("manage.reconnectFailed", "Не удалось подключиться. Попробуйте ещё раз."),
+    ("manage.reconnect", "Переподключить сейчас"),
+    ("manage.reconnecting", "Переподключение…"),
+    ("manage.reconnectStopped", "Автопереподключение остановлено"),
+    ("manage.reconnectFailed", "Не удалось переподключиться. Попробуйте ещё раз."),
     ("header.action", "Поделиться"),
     (
         "inputOrigin.sharedSession",
-        "Из общего сеанса [{subjectId}]",
+        "Из общей сессии [{subjectId}]",
     ),
-    ("dialog.title", "Поделиться сеансом"),
+    ("dialog.title", "Поделиться сессией"),
     ("dialog.done", "Готово"),
     ("dialog.shareLink", "Ссылка для общего доступа"),
-    ("dialog.sessionMode", "Разрешение сеанса"),
+    ("dialog.sessionMode", "Разрешения сессии"),
     ("dialog.sessionMode.view", "Только чтение"),
     ("dialog.sessionMode.write", "Запись в рабочем пространстве"),
     (
         "dialog.sessionMode.hint.view",
-        "Только чтение: зрители читают файлы и историю сеанса в общем доступе и могут отправлять сообщения в сеанс, но все инструменты работают в песочнице только для чтения и не могут записывать файлы.",
+        "Только чтение: зрители могут читать файлы и историю сессии в пределах общего доступа и отправлять сообщения в сессию, но все инструменты работают в песочнице только для чтения, и записывать файлы нельзя.",
     ),
     (
         "dialog.sessionMode.hint.write",
-        "Запись в рабочем пространстве: зритель работает в изолированной среде с ограниченной записью; он изменяет файлы в пределах общего доступа и под лимитом записи; чтение и запись за пределами этого доступа отклоняются, а ваши глобальные настройки, учётные данные и другие сеансы остаются закрытыми.",
+        "Запись в рабочем пространстве: зритель работает в песочнице с ограниченной записью — он может изменять файлы в пределах общего доступа, не выходя за установленные ограничения на запись; чтение и запись вне этих пределов отклоняются, а ваши глобальные настройки, учётные данные и другие сессии остаются закрытыми.",
     ),
     (
         "dialog.ptcSandboxWarning",
-        "Внимание: песочница PTC в LiveShare пока неполная — зритель может читать или записывать файлы за пределами общего рабочего пространства через run_code. Делитесь только с доверенными людьми.",
+        "Внимание: песочница PTC в LiveShare пока реализована не полностью — зритель может читать или записывать файлы за пределами общего рабочего пространства через run_code. Делитесь только с доверенными людьми.",
     ),
-    ("dialog.allowsFork", "Разрешить зрителям ответвлять сеанс"),
+    ("dialog.allowsFork", "Разрешить зрителям ответвлять сессию"),
     (
         "dialog.allowsForkHint",
         "Ответвлённые сессии сохраняют те же разрешения, что и исходная сессия.",
     ),
     (
         "dialog.sessionMode.notGranted",
-        "Этот Harness не вернул разрешение сеанса: более старая версия владельца должна быть обновлена, прежде чем общий доступ сможет его нести.",
+        "Этот Harness не вернул разрешения сессии: устаревшую версию на стороне владельца нужно обновить, прежде чем общий доступ сможет применять эти разрешения.",
     ),
     ("dialog.permissions", "Разрешения общего доступа"),
     ("dialog.permissions.save", "Сохранить изменения"),
@@ -3346,11 +3346,11 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ),
     (
         "dialog.permissions.partial",
-        "Разрешение сеанса обновлено, но конечные точки плагинов не сохранены. Повторите попытку.",
+        "Разрешения сессии обновлены, но конечные точки плагинов не сохранены. Повторите попытку.",
     ),
     (
         "dialog.permissions.modeUnsupported",
-        "Этот Harness не вернул разрешение сеанса, поэтому здесь его нельзя изменить.",
+        "Этот Harness не вернул разрешения сессии, поэтому здесь их нельзя изменить.",
     ),
     (
         "dialog.permissions.unsaved",
@@ -3367,7 +3367,7 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ("dialog.capabilities.global.custom", "Настроить"),
     ("dialog.capabilities.tier.none", "Недоступно"),
     ("dialog.capabilities.tier.all", "Все методы"),
-    ("dialog.capabilities.partial", "Часть"),
+    ("dialog.capabilities.partial", "Частично"),
     (
         "dialog.capabilities.empty",
         "Сейчас ни один плагин не объявляет конечные точки для общего доступа.",
@@ -3387,7 +3387,7 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ("dialog.diagnostics", "Диагностика подключения"),
     (
         "dialog.accessUnavailable",
-        "Сведения о доступе для этого общего доступа сейчас недоступны. Существующие разрешения не меняются.",
+        "Сведения о том, кому открыт этот общий доступ, сейчас недоступны. Существующие разрешения остаются без изменений.",
     ),
     (
         "dialog.selectedCount",
@@ -3395,20 +3395,20 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ),
     (
         "dialog.deploymentAccess",
-        "Идентичностей, разрешённых развертыванием: {count}. Выбор — не единственное правило доступа.",
+        "Пользователей, разрешённых развёртыванием: {count}. Выбор — не единственное правило доступа.",
     ),
     (
         "dialog.selectedRetired",
-        "Этот общий доступ сохраняет старую область «определённые коллеги»; новые общие доступы предлагают только два режима выше.",
+        "Этот общий доступ сохраняет прежнюю область доступа «Определённые коллеги»; для нового общего доступа можно выбрать только один из двух режимов выше.",
     ),
     (
         "dialog.description",
-        "Создать ссылку Liveshare только для чтения для {title}",
+        "Создайте ссылку Liveshare только для чтения: {title}",
     ),
     ("dialog.relay", "Адрес сервиса общего доступа"),
     (
         "dialog.relaySaved",
-        "Сохранено. Новые общие доступы используют этот адрес.",
+        "Сохранено. Для нового общего доступа будет использоваться этот адрес.",
     ),
     (
         "dialog.relayInvalid",
@@ -3418,8 +3418,8 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ("dialog.relayUnset", "Адрес не задан"),
     ("dialog.relaySource.unset", "Не задан"),
     ("dialog.relaySource.saved", "Сохранённый адрес"),
-    ("dialog.relayVerified", "Проверен на этом адресе"),
-    ("dialog.relayUnverified", "Не проверен на этом адресе"),
+    ("dialog.relayVerified", "Подтверждено на этом адресе"),
+    ("dialog.relayUnverified", "Не подтверждено на этом адресе"),
     (
         "dialog.relayReverify",
         "Адрес изменён; войдите снова по новому адресу.",
@@ -3430,7 +3430,7 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ),
     (
         "dialog.identity.expired",
-        "Срок входа истёк. Войдите снова, прежде чем создавать общий доступ.",
+        "Срок действия входа истёк. Войдите снова, прежде чем создавать общий доступ.",
     ),
     (
         "dialog.identity.unverified",
@@ -3449,9 +3449,9 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ("dialog.identity.reverify", "Войти снова"),
     (
         "dialog.identity.verifyBlocked",
-        "Сохраните адрес и подтвердите, что он отвечает, прежде чем войти.",
+        "Сохраните адрес и убедитесь, что он отвечает, прежде чем войти.",
     ),
-    ("dialog.identity.loginOpening", "Начинаем вход…"),
+    ("dialog.identity.loginOpening", "Запуск входа…"),
     (
         "dialog.identity.loginWaiting",
         "Завершите вход в открывшемся окне.",
@@ -3462,7 +3462,7 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ),
     (
         "dialog.identity.loginDone",
-        "Вход выполнен; читаем состояние аккаунта.",
+        "Вход выполнен; загружается состояние аккаунта.",
     ),
     (
         "dialog.identity.loginCancelled",
@@ -3470,15 +3470,15 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ),
     (
         "dialog.identity.loginExpired",
-        "Этот вход истёк; начните заново.",
+        "Время на вход истекло; начните заново.",
     ),
     (
         "dialog.identity.loginMismatch",
-        "Ответ на вход не относится к этому запросу и был проигнорирован.",
+        "Полученный при входе ответ не относится к этому запросу и был проигнорирован.",
     ),
     (
         "dialog.identity.loginReplayed",
-        "Этот вход уже использован; начните заново.",
+        "Эта попытка входа уже использована; начните заново.",
     ),
     (
         "dialog.identity.loginUnavailable",
@@ -3495,38 +3495,38 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ("dialog.identity.expires", "Действительно до {time}"),
     (
         "dialog.identity.renewed",
-        "Продлено автоматически в пределах предоставленного разрешения.",
+        "Продлено автоматически в пределах предоставленной авторизации.",
     ),
     (
         "dialog.identity.relayUnsupported",
-        "Relay по этому адресу ещё не проверяет личности. Обновите его, прежде чем создавать общий доступ; эта страница не создаст анонимный.",
+        "Relay по этому адресу пока не поддерживает проверку личности. Обновите его, прежде чем создавать общий доступ; анонимный общий доступ эта страница не создаст.",
     ),
     ("dialog.expiry", "Срок действия"),
-    ("dialog.expiry.never", "Никогда"),
-    ("dialog.expiry.hour", "Через 1 час"),
-    ("dialog.expiry.day", "Через 24 часа"),
-    ("dialog.expiry.week", "Через 7 дней"),
+    ("dialog.expiry.never", "Бессрочно"),
+    ("dialog.expiry.hour", "1 час"),
+    ("dialog.expiry.day", "24 часа"),
+    ("dialog.expiry.week", "7 дней"),
     ("dialog.expiry.until", "До {time}"),
     ("dialog.linkSharing", "Общий доступ по ссылке"),
     (
         "dialog.help",
-        "Доступ открывается только к этому сеансу; разрешение сеанса определяет, что может делать зритель, и вы можете остановить доступ в любой момент в разделе «Управление доступом».",
+        "Общий доступ открывается только к этой сессии; разрешения сессии определяют, что может делать зритель, и вы можете остановить доступ в любой момент в разделе «Управление общим доступом».",
     ),
     (
         "dialog.mode.open",
         "Любой в организации, у кого есть ссылка",
     ),
     ("dialog.mode.selected", "Определённые коллеги"),
-    ("dialog.expiry.clear", "Без срока"),
+    ("dialog.expiry.clear", "Сделать бессрочным"),
     ("dialog.create", "Создать общий доступ"),
     ("dialog.creating", "Создание…"),
     ("dialog.cancel", "Отмена"),
     ("dialog.copy", "Копировать ссылку"),
     ("dialog.copied", "Скопировано"),
-    ("dialog.manage", "Управление доступом"),
+    ("dialog.manage", "Управление общим доступом"),
     (
         "dialog.hostUnavailable",
-        "Не удаётся связаться с сервисом общего доступа DSH Liveshare.",
+        "Не удаётся подключиться к сервису общего доступа DSH Liveshare.",
     ),
     ("dialog.testing", "Подключение к сервису общего доступа…"),
     ("dialog.testOk", "Подключение к Relay в порядке"),
@@ -3548,11 +3548,11 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ),
     (
         "dialog.permissionChecking",
-        "Проверка, может ли этот хост публиковать общий доступ по этому адресу…",
+        "Проверка, может ли этот хост публиковать общие сессии по этому адресу…",
     ),
     (
         "dialog.permissionOk",
-        "Вход выполнен; этот хост может публиковать общий доступ.",
+        "Вход выполнен; этот хост может публиковать общие сессии.",
     ),
     (
         "dialog.permissionPending",
@@ -3562,12 +3562,12 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
         "dialog.permissionFailed",
         "Проверка разрешения не завершилась (хост не указал причину).",
     ),
-    ("dialog.outgoing", "Открыто мной"),
-    ("dialog.noOutgoing", "Общих сеансов пока нет"),
+    ("dialog.outgoing", "Мои общие сессии"),
+    ("dialog.noOutgoing", "Общих сессий пока нет"),
     ("dialog.share.online", "В сети"),
     ("dialog.share.offline", "Не в сети"),
     ("dialog.open", "Открыть"),
-    ("dialog.stop", "Остановить доступ"),
+    ("dialog.stop", "Остановить общий доступ"),
     (
         "dialog.stopFailed",
         "Не удалось остановить общий доступ. Повторите попытку позже.",
@@ -3576,12 +3576,12 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
         "dialog.ownerStateHeld",
         "Состояние общего доступа удерживает другой процесс DSH; управляйте общим доступом в нём или сначала завершите его.",
     ),
-    ("manage.title", "Управление доступом"),
+    ("manage.title", "Управление общим доступом"),
     ("manage.open", "Управлять"),
     ("manage.cancelShare", "Отменить общий доступ"),
     (
         "manage.description",
-        "Состояние в сети и область доступа каждого общего доступа.",
+        "Просматривайте сетевой статус и область доступа каждой общей сессии.",
     ),
     ("manage.stop.title", "Остановить общий доступ?"),
     (
@@ -3594,13 +3594,13 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ),
     (
         "manage.identityExpired",
-        "Учётные данные входа истекли; это блокирует только создание новых общих доступов. Опубликованные ниже не затронуты: их ссылки по-прежнему можно копировать и ими управлять.",
+        "Срок действия входа истёк; это влияет только на создание нового общего доступа. Опубликованные ниже общие сессии не затронуты: их ссылки по-прежнему можно копировать, а доступом к ним — управлять.",
     ),
-    ("manage.loading", "Загрузка общих доступов…"),
-    ("manage.empty", "Общих сеансов пока нет."),
+    ("manage.loading", "Загрузка общих сессий…"),
+    ("manage.empty", "Общих сессий пока нет."),
     (
         "manage.unavailable",
-        "Не удалось загрузить общие доступы. Показано последнее известное состояние.",
+        "Не удалось загрузить список общих сессий. Показано последнее известное состояние.",
     ),
     ("manage.refresh", "Обновить"),
     ("manage.history", "История"),
@@ -3611,10 +3611,10 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ),
     ("manage.expiresAt", "Истекает {time}"),
     ("manage.expiredAt", "Истёк {time}"),
-    ("manage.sessionMode", "Разрешение сеанса"),
+    ("manage.sessionMode", "Разрешения сессии"),
     (
         "manage.sessionModeSwitch",
-        "Разрешение сеанса для «{title}»",
+        "Разрешения сессии для «{title}»",
     ),
     (
         "manage.allowsForkSwitch",
@@ -3622,11 +3622,11 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ),
     (
         "manage.sessionModeUnsupported",
-        "Этот Harness не вернул разрешение сеанса, поэтому здесь его нельзя задать.",
+        "Этот Harness не вернул разрешения сессии, поэтому здесь их нельзя задать.",
     ),
     (
         "manage.sessionModeFailed",
-        "Разрешение сеанса не сохранено. Повторите попытку.",
+        "Разрешения сессии не сохранены. Повторите попытку.",
     ),
     ("manage.capabilities", "Конечные точки плагинов"),
     ("manage.audit.shareCreate", "Общий доступ создан"),
@@ -3636,16 +3636,16 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ("manage.audit.accessRevoke", "Доступ на чтение отозван"),
     ("manage.audit.shareStop", "Общий доступ остановлен"),
     ("manage.done", "Готово"),
-    ("viewer.title", "Сеанс Liveshare только для чтения"),
+    ("viewer.title", "Сессия Liveshare только для чтения"),
     (
         "viewer.pluginUnsupported",
-        "Плагин {plugin} не поддерживается в этом общем доступе; некоторые функции недоступны.",
+        "Плагин {plugin} не поддерживается в этой общей сессии; некоторые функции недоступны.",
     ),
     ("viewer.dismiss", "Закрыть"),
-    ("viewer.sharedBy", "Открыт {owner} · {title}"),
+    ("viewer.sharedBy", "Владелец: {owner} · {title}"),
     (
         "viewer.readonlyNote",
-        "Только чтение: вы можете управлять этим сеансом, но читаете только файлы в пределах общего доступа и ничего не меняете.",
+        "Только чтение: вы можете управлять этой сессией, но читать файлы можно только в пределах общего доступа, а изменять ничего нельзя.",
     ),
     (
         "viewer.writeUnavailableNote",
@@ -3653,29 +3653,29 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ),
     (
         "viewer.model.title",
-        "Модель, на которой работает этот сеанс, выбрана владельцем, открывшим доступ",
+        "Модель, на которой работает эта сессия, выбрана владельцем, который ею поделился",
     ),
     ("viewer.model.locked", "Зрители не могут сменить модель"),
     (
         "viewer.permission.title",
-        "Разрешение сеанса, которое несёт этот общий доступ, задано владельцем",
+        "Разрешения сессии, действующие для этого общего доступа, заданы владельцем",
     ),
     (
         "viewer.permission.locked",
-        "Зрители не могут изменить его сами",
+        "Зрители не могут изменить это сами",
     ),
-    ("viewer.permission.unconfirmed", "Не подтверждено"),
+    ("viewer.permission.unconfirmed", "Пока не подтверждено"),
     (
         "viewer.transcriptLabel",
-        "Содержимое сеанса (только чтение)",
+        "Содержимое сессии (только чтение)",
     ),
     ("viewer.role.user", "Пользователь"),
     ("viewer.role.assistant", "Ассистент"),
     ("viewer.role.tool", "Инструмент"),
-    ("viewer.loading", "Подключение к сеансу…"),
+    ("viewer.loading", "Подключение к сессии…"),
     (
         "viewer.empty",
-        "В этом сеансе пока нет содержимого для показа.",
+        "В этой сессии пока нет содержимого для показа.",
     ),
     (
         "viewer.reconnecting",
@@ -3683,12 +3683,12 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ),
     (
         "viewer.offline",
-        "Общий доступ временно не в сети. Он переподключится автоматически.",
+        "Общая сессия временно не в сети. Подключение восстановится автоматически.",
     ),
     ("viewer.retry", "Повторить сейчас"),
     (
         "viewer.expired",
-        "Этот общий доступ истёк и больше не даёт доступа. Попросите владельца открыть его снова.",
+        "Этот общий доступ истёк и больше не действует. Попросите владельца снова поделиться сессией.",
     ),
     (
         "viewer.revoked",
@@ -3696,13 +3696,13 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ),
     (
         "viewer.reauthenticate",
-        "Состояние входа истекло. Войдите снова.",
+        "Срок действия входа истёк. Войдите снова.",
     ),
     ("viewer.reauthenticateAction", "Войти снова"),
-    ("viewer.status.connecting", "Подключение к общему доступу…"),
+    ("viewer.status.connecting", "Подключение к общей сессии…"),
     (
         "viewer.status.invalid",
-        "Ссылка недействительна или этот общий доступ удалён.",
+        "Ссылка недействительна, или этот общий доступ удалён.",
     ),
     (
         "viewer.status.invalidHint",
@@ -3714,7 +3714,7 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ),
     (
         "viewer.status.offlineHint",
-        "Подождите немного или нажмите «Повторить»; если доступ долго не в сети, свяжитесь с владельцем.",
+        "Подождите немного или нажмите «Повторить»; если владелец долго остаётся не в сети, свяжитесь с ним.",
     ),
     (
         "viewer.status.stopped",
@@ -3727,49 +3727,49 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ("viewer.status.expired", "Этот общий доступ истёк."),
     (
         "viewer.status.expiredHint",
-        "Попросите владельца снова открыть сеанс.",
+        "Попросите владельца снова поделиться сессией.",
     ),
-    ("viewer.status.reauthenticate", "Срок входа истёк."),
+    ("viewer.status.reauthenticate", "Срок действия входа истёк."),
     (
         "viewer.status.unavailable",
         "Сервис общего доступа сейчас недоступен; повторная попытка.",
     ),
     (
         "viewer.status.unavailableHint",
-        "Повторите попытку позже; если сервис остаётся недоступным, вернитесь позже.",
+        "Повторите попытку через некоторое время; если сервис по-прежнему недоступен, вернитесь позже.",
     ),
     ("viewer.action.reload", "Обновить"),
     ("viewer.action.retry", "Повторить"),
     ("viewer.action.signIn", "Войти снова"),
-    ("viewer.action.directory", "Назад к общим доступам"),
+    ("viewer.action.directory", "Назад к общим сессиям"),
     ("viewer.expiresAt", "Доступ до {time}"),
     ("viewer.picker.ownerUnknown", "Неизвестный владелец"),
     ("viewer.picker.version", "DSH"),
-    ("viewer.picker.groupCount", "{count} общих доступов"),
+    ("viewer.picker.groupCount", "Общих сессий: {count}"),
     ("viewer.picker.online", "В сети"),
     ("viewer.picker.offline", "Не в сети"),
     ("viewer.picker.subjectLabel", "субъект …{label}"),
-    ("viewer.picker.historical", "Непроверенная история"),
+    ("viewer.picker.historical", "Старые, без проверки личности"),
     (
         "viewer.picker.historicalNote",
-        "Эти общие доступы созданы до появления проверенных личностей; их доступ не меняется.",
+        "Общий доступ к этим сессиям создан до появления проверки личности и остаётся прежним.",
     ),
     ("viewer.brand", "LiveShare"),
     ("viewer.home", "Вернуться на главную LiveShare"),
-    ("viewer.sharedByShort", "Открыт {owner}"),
+    ("viewer.sharedByShort", "Владелец: {owner}"),
     ("viewer.relayVersion", "Relay {release}"),
-    ("viewer.refused", "liveshare: {subject} отклонён с {status}"),
+    ("viewer.refused", "liveshare: {subject} — отказ ({status})"),
     ("viewer.relayAnswered", "liveshare: Relay ответил {status}"),
     (
         "viewer.relaySilent",
-        "liveshare: Relay ничего не ответил для {subject}",
+        "liveshare: Relay ничего не ответил на {subject}",
     ),
     (
         "viewer.unreachable",
-        "liveshare: {subject} не дошёл до Relay, повторная попытка",
+        "liveshare: не удалось доставить {subject} до Relay, повторная попытка",
     ),
     ("viewer.noAnswer", "нет ответа"),
-    ("viewer.row.fork", "Ответвить сеанс"),
+    ("viewer.row.fork", "Ответвлённая сессия"),
     ("viewer.row.forkSource", "Ответвление от «{title}»"),
     (
         "viewer.row.branchRefused",
@@ -3777,7 +3777,7 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ),
     (
         "viewer.reason.fork-not-permitted",
-        "Владелец не разрешает ответвлять этот сеанс",
+        "Владелец не разрешает ответвлять эту сессию",
     ),
     (
         "viewer.reason.fork-not-implemented",
@@ -3795,15 +3795,15 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ("viewer.reason.share-expired", "Общий доступ истёк"),
     (
         "viewer.reason.source-session-mismatch",
-        "Ответвление указывало сеанс, отличный от сеанса общего доступа",
+        "В запросе на ответвление указана не та сессия, к которой открыт общий доступ",
     ),
     (
         "viewer.reason.fork-operation-conflict",
-        "Этот запрос ответвления указывал другой префикс, чем предыдущий, поэтому новый сеанс не создан",
+        "В этом запросе на ответвление указан другой префикс, чем в предыдущем, поэтому новая сессия не создана",
     ),
     (
         "viewer.reason.fork-enforcement-failed",
-        "Сеанс ответвления создан, но его ограничения изолированной среды не удалось установить, поэтому им нельзя пользоваться",
+        "Ответвлённая сессия создана, но установить для неё ограничения песочницы не удалось, поэтому пользоваться ею нельзя",
     ),
     (
         "viewer.reason.mode-view",
@@ -3819,7 +3819,7 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ),
     (
         "viewer.reason.fork-unknown-child",
-        "Этот сеанс не является ответвлением общего доступа",
+        "Эта сессия не является ответвлением, созданным через общий доступ",
     ),
     (
         "viewer.reason.fork-viewer-mismatch",
@@ -3839,19 +3839,19 @@ pub const LIVESHARE_RU: &[(&str, &str)] = &[
     ),
     (
         "viewer.reason.share-not-writable",
-        "Владелец не разрешает запись в этот сеанс",
+        "Владелец не разрешает запись в эту сессию",
     ),
     (
         "viewer.reason.source-write-unavailable",
-        "Этот хост не смог ограничить общий сеанс, поэтому не может им управлять",
+        "Этот хост ещё не завершил настройку ограничений выполнения для общей сессии, поэтому управлять ею сейчас нельзя; повторите попытку позже и обратитесь к владельцу, если ошибка не исчезнет",
     ),
     (
         "viewer.reason.prompt-identity-missing",
-        "В этой отправке не было идентичности запроса для указания авторства, поэтому хост её не выполнил",
+        "В этой отправке не было идентификатора запроса для указания авторства, поэтому хост её не выполнил",
     ),
     (
         "viewer.reason.viewer-not-authorized",
-        "Ваша учётная запись больше не имеет доступа к этому общему доступу",
+        "У вашего аккаунта больше нет доступа к этой общей сессии",
     ),
     (
         "viewer.reason.liveshare/read-only",
@@ -4424,7 +4424,7 @@ pub const LIVESHARE_PT: &[(&str, &str)] = &[
     ),
     (
         "viewer.reason.source-write-unavailable",
-        "Este host não pôde confinar a sessão compartilhada, então não pode conduzi-la",
+        "Este anfitrião ainda não terminou de preparar os limites de execução da sessão compartilhada, por isso não pode conduzi-la agora; tente novamente mais tarde e fale com o proprietário se continuar falhando",
     ),
     (
         "viewer.reason.prompt-identity-missing",

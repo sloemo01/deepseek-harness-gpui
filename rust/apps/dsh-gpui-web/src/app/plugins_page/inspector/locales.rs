@@ -10,7 +10,7 @@ pub(super) fn text(locale: Locale, field: &str) -> &'static str {
             "Elija qué registra el inspector y cómo captura los bloqueos del Host.",
             "Choisissez ce que l'inspecteur enregistre et comment il capture les blocages du Host.",
             "Legen Sie fest, was der Inspektor protokolliert und wie er Blockierungen des Host aufzeichnet.",
-            "Выберите, что записывает инспектор и как он записывает зависания Host.",
+            "Выберите, что записывает инспектор и как он записывает зависания хоста.",
             "Escolha o que o inspetor registra e como ele captura os travamentos do Host.",
         ],
         "networkSection" => [
@@ -60,7 +60,7 @@ pub(super) fn text(locale: Locale, field: &str) -> &'static str {
             "Registrar las solicitudes fetch del Host",
             "Enregistrer les requêtes fetch du Host",
             "Fetch-Anfragen des Host protokollieren",
-            "Записывать fetch-запросы Host",
+            "Записывать fetch-запросы хоста",
             "Registrar requisições fetch do Host",
         ],
         "captureFetchHint" => [
@@ -70,7 +70,7 @@ pub(super) fn text(locale: Locale, field: &str) -> &'static str {
             "Registra cada llamada fetch del Host con los encabezados y cuerpos de su solicitud y su respuesta para el panel Network; al desactivarlo se conservan las solicitudes ya registradas.",
             "Enregistre chaque appel fetch du Host avec les en-têtes et les corps de sa requête et de sa réponse pour le panneau Network ; la désactivation conserve les requêtes déjà enregistrées.",
             "Protokolliert jeden Fetch-Aufruf des Host mit den Headern und Inhalten von Anfrage und Antwort für das Network-Panel; nach dem Ausschalten bleiben bereits protokollierte Anfragen erhalten.",
-            "Записывает каждый вызов fetch на Host с заголовками и телами запроса и ответа для панели Network; после отключения уже записанные запросы сохраняются.",
+            "Записывает каждый вызов fetch на хосте с заголовками и телами запроса и ответа для панели Network; после отключения уже записанные запросы сохраняются.",
             "Registra cada chamada fetch do Host com os cabeçalhos e corpos da requisição e da resposta para o painel Network; ao desativar, as requisições já registradas são mantidas.",
         ],
         "traceSkill" => [
@@ -90,7 +90,7 @@ pub(super) fn text(locale: Locale, field: &str) -> &'static str {
             "Añade la habilidad inspector-trace, que lee los bloqueos capturados, al catálogo de habilidades de cada Agent.",
             "Ajoute la compétence inspector-trace, qui lit les blocages capturés, au catalogue de compétences de chaque Agent.",
             "Fügt den Skill inspector-trace, der aufgezeichnete Blockierungen liest, dem Skill-Katalog jedes Agent hinzu.",
-            "Добавляет навык inspector-trace, который читает записанные зависания, в каталог навыков каждого Agent.",
+            "Добавляет навык inspector-trace, который читает записанные зависания, в каталог навыков каждого агента.",
             "Adiciona a habilidade inspector-trace, que lê os travamentos capturados, ao catálogo de habilidades de cada Agent.",
         ],
         "profileStalls" => [
@@ -100,7 +100,7 @@ pub(super) fn text(locale: Locale, field: &str) -> &'static str {
             "Capturar los bloqueos del Host",
             "Capturer les blocages du Host",
             "Blockierungen des Host aufzeichnen",
-            "Записывать зависания Host",
+            "Записывать зависания хоста",
             "Capturar travamentos do Host",
         ],
         "profileStallsHint" => [
@@ -110,7 +110,7 @@ pub(super) fn text(locale: Locale, field: &str) -> &'static str {
             "Perfila continuamente el hilo principal del Host y conserva como captura el perfil de CPU que cubre cada bloqueo. Los límites de abajo solo se aplican mientras está activado; al desactivarlo se eliminan las capturas ya conservadas.",
             "Profile en continu le thread principal du Host et conserve comme capture le profil CPU couvrant chaque blocage. Les limites ci-dessous ne s'appliquent que lorsque cette option est activée ; la désactiver supprime les captures déjà conservées.",
             "Profiliert den Host-Hauptthread fortlaufend und behält das CPU-Profil, das jede Blockierung abdeckt, als Aufzeichnung. Die Grenzwerte unten gelten nur, solange dies eingeschaltet ist; beim Ausschalten werden die bereits behaltenen Aufzeichnungen gelöscht.",
-            "Непрерывно профилирует главный поток Host и сохраняет как запись CPU-профиль, охватывающий каждое зависание. Указанные ниже пределы действуют, только пока этот параметр включён; при отключении уже сохранённые записи удаляются.",
+            "Непрерывно профилирует главный поток хоста и сохраняет как запись CPU-профиль, охватывающий каждое зависание. Указанные ниже пределы действуют, только пока этот параметр включён; при отключении уже сохранённые записи удаляются.",
             "Faz continuamente o perfil da thread principal do Host e mantém como captura o perfil de CPU que cobre cada travamento. Os limites abaixo só se aplicam enquanto esta opção está ativada; ao desativar, as capturas já mantidas são excluídas.",
         ],
         "stallThreshold" => [
@@ -130,7 +130,7 @@ pub(super) fn text(locale: Locale, field: &str) -> &'static str {
             "El hilo principal del Host se considera bloqueado cuando no responde durante más de este tiempo.",
             "Le thread principal du Host est considéré comme bloqué lorsqu'il ne répond pas pendant plus longtemps que cette durée.",
             "Der Host-Hauptthread gilt als blockiert, wenn er länger als diese Zeit nicht reagiert.",
-            "Главный поток Host считается зависшим, если не отвечает дольше этого времени.",
+            "Главный поток хоста считается зависшим, если не отвечает дольше этого времени.",
             "A thread principal do Host é considerada travada quando não responde por mais tempo que este.",
         ],
         "stallHeartbeat" => [
@@ -150,7 +150,7 @@ pub(super) fn text(locale: Locale, field: &str) -> &'static str {
             "Frecuencia con la que se comprueba si el hilo principal del Host está bloqueado. Debe ser menor que el umbral de bloqueo; un intervalo menor mide la duración del bloqueo con más precisión.",
             "Fréquence à laquelle le thread principal du Host est vérifié pour détecter un blocage. Elle doit être inférieure au seuil de blocage ; un intervalle plus court mesure plus précisément la durée du blocage.",
             "Wie oft der Host-Hauptthread auf eine Blockierung geprüft wird. Der Wert muss kleiner als die Blockierungsschwelle sein; ein kleineres Intervall misst die Dauer einer Blockierung genauer.",
-            "Как часто главный поток Host проверяется на зависание. Значение должно быть меньше порога зависания; чем меньше интервал, тем точнее измеряется длительность зависания.",
+            "Как часто главный поток хоста проверяется на зависание. Значение должно быть меньше порога зависания; чем меньше интервал, тем точнее измеряется длительность зависания.",
             "Frequência com que a thread principal do Host é verificada quanto a travamentos. Deve ser menor que o limite de travamento; um intervalo menor mede a duração do travamento com mais precisão.",
         ],
         "stallWindow" => [
@@ -170,7 +170,7 @@ pub(super) fn text(locale: Locale, field: &str) -> &'static str {
             "Mientras no hay bloqueos, el perfil se reinicia tras este tiempo, por lo que una captura incluye como máximo aproximadamente este tiempo anterior a su bloqueo.",
             "Tant qu'aucun blocage ne se produit, le profil redémarre après cette durée ; une capture inclut donc au plus environ cette durée avant son blocage.",
             "Solange keine Blockierung auftritt, wird das Profil nach dieser Zeit neu gestartet, sodass eine Aufzeichnung höchstens etwa so viel Zeit vor ihrer Blockierung enthält.",
-            "Пока зависаний нет, профиль перезапускается по истечении этого времени, поэтому запись содержит не более примерно такого промежутка перед своим зависанием.",
+            "Пока зависаний нет, профиль перезапускается по истечении этого времени, поэтому запись содержит не более примерно такого промежутка перед зависанием.",
             "Enquanto não ocorre travamento, o perfil é reiniciado após este tempo, de modo que uma captura inclui no máximo cerca deste tempo antes do travamento.",
         ],
         "stallMaxCapture" => [
@@ -190,7 +190,7 @@ pub(super) fn text(locale: Locale, field: &str) -> &'static str {
             "Normalmente un bloqueo se captura cuando termina. Uno que sigue en curso tras este tiempo se captura en ese momento, sin esperar a que termine.",
             "Un blocage est normalement capturé lorsqu'il se termine. S'il est toujours en cours après cette durée, il est capturé à ce moment-là, sans attendre sa fin.",
             "Eine Blockierung wird normalerweise aufgezeichnet, wenn sie endet. Dauert sie nach dieser Zeit noch an, wird sie zu diesem Zeitpunkt aufgezeichnet, ohne ihr Ende abzuwarten.",
-            "Обычно зависание записывается, когда оно заканчивается. Если по истечении этого времени оно всё ещё продолжается, запись делается в этот момент, не дожидаясь его окончания.",
+            "Обычно зависание записывается, когда оно заканчивается. Если по истечении этого времени оно всё ещё продолжается, инспектор записывает его в этот момент, не дожидаясь окончания.",
             "Normalmente um travamento é capturado quando termina. Um que ainda está em andamento após este tempo é capturado nesse momento, sem esperar que termine.",
         ],
         "maxStallProfiles" => [
@@ -250,7 +250,7 @@ pub(super) fn text(locale: Locale, field: &str) -> &'static str {
             "Restablecer los valores predeterminados",
             "Réinitialiser aux valeurs par défaut",
             "Auf Standard zurücksetzen",
-            "Сбросить настройки по умолчанию",
+            "Вернуть значение по умолчанию",
             "Redefinir para o padrão",
         ],
         "readOnly" => [
@@ -260,7 +260,7 @@ pub(super) fn text(locale: Locale, field: &str) -> &'static str {
             "Esta implementación almacena configuraciones de solo lectura.",
             "Ce déploiement stocke les paramètres en lecture seule.",
             "Diese Bereitstellung speichert Einstellungen schreibgeschützt.",
-            "В этом развертывании параметры сохраняются только для чтения.",
+            "В этом развёртывании настройки доступны только для чтения.",
             "Esta implantação armazena configurações somente leitura.",
         ],
         "unavailable" => [
@@ -300,7 +300,7 @@ pub(super) fn text(locale: Locale, field: &str) -> &'static str {
             "El despliegue no aceptó estos valores; quedaron para que usted los corrigiera.",
             "Le déploiement n'a pas accepté ces valeurs ; ils vous ont été laissés à corriger.",
             "Die Bereitstellung hat diese Werte nicht akzeptiert. Sie mussten sie korrigieren.",
-            "Развертывание не приняло эти значения; их оставили вам на исправление.",
+            "Развёртывание не приняло эти значения; они оставлены для исправления.",
             "A implantação não aceitou esses valores; eles foram deixados para você corrigir.",
         ],
         _ => return "",

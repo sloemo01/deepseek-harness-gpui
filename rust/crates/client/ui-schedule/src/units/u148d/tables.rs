@@ -2774,8 +2774,8 @@ pub static MANAGER_RU: &[(&str, &str)] = &[
         "Задача недоступна. Возможно, оно было удалено.",
     ),
     ("delivery.label", "Сохраненная запись о доставке"),
-    ("frequency.once", "Однажды"),
-    ("frequency.every", "Каждый {value} {unit}"),
+    ("frequency.once", "Один раз"),
+    ("frequency.every", "Раз в {value} {unit}"),
     (
         "frequency.hostMonthly",
         "Каждый месяц, дни {days}, в {time}, либо в конце месяца",

@@ -23,7 +23,7 @@ pub fn settings(locale: Locale, key: &str) -> &'static str {
             "Elija el modo de permiso predeterminado para nuevas sesiones",
             "Choisissez le mode d'autorisation par défaut pour les nouvelles sessions",
             "Wählen Sie den Standardberechtigungsmodus für neue Sitzungen",
-            "Выберите режим разрешений по умолчанию для новых сеансов",
+            "Выберите режим разрешений по умолчанию для новых сессий",
             "Escolha o modo de permissão padrão para novas sessões",
         ],
         "loading" => [
@@ -63,7 +63,7 @@ pub fn settings(locale: Locale, key: &str) -> &'static str {
             "Escritura en el espacio de trabajo",
             "Écriture dans l'espace de travail",
             "Arbeitsbereich schreiben",
-            "Запись в рабочей области",
+            "Запись в рабочем пространстве",
             "Gravação no espaço de trabalho",
         ],
         "preset.fullAccess" => [
@@ -93,7 +93,7 @@ pub fn settings(locale: Locale, key: &str) -> &'static str {
             "El acceso completo permite que las nuevas sesiones reduzcan los pasos de confirmación y realicen más acciones directamente, incluidas operaciones confidenciales, cambios de archivos o comandos externos. Úselo sólo cuando confíe en las tareas posteriores.",
             "L'accès complet permet aux nouvelles sessions de réduire les étapes de confirmation et d'effectuer directement davantage d'actions, notamment des opérations sensibles, des modifications de fichiers ou des commandes externes. Utilisez-le uniquement lorsque vous faites confiance aux tâches suivantes.",
             "Durch den vollständigen Zugriff können neue Sitzungen die Bestätigungsschritte reduzieren und mehr Aktionen direkt ausführen, einschließlich vertraulicher Vorgänge, Dateiänderungen oder externer Befehle. Verwenden Sie es nur, wenn Sie nachfolgenden Aufgaben vertrauen.",
-            "Полный доступ позволяет новым сеансам сократить количество шагов подтверждения и напрямую выполнять больше действий, включая конфиденциальные операции, изменение файлов или внешние команды. Используйте его только в том случае, если вы доверяете последующим задачам.",
+            "Полный доступ позволяет новым сессиям сократить количество шагов подтверждения и напрямую выполнять больше действий, включая чувствительные операции, изменение файлов или внешние команды. Используйте его только в том случае, если вы доверяете последующим задачам.",
             "O acesso total permite que novas sessões reduzam as etapas de confirmação e executem mais ações diretamente, incluindo operações confidenciais, alterações de arquivos ou comandos externos. Use-o apenas quando confiar nas tarefas subsequentes.",
         ],
         "confirm.acknowledge" => [
@@ -174,7 +174,7 @@ pub fn access(locale: Locale, key: &str) -> &'static str {
             "Escritura en el espacio de trabajo",
             "Écriture dans l'espace de travail",
             "Arbeitsbereich schreiben",
-            "Запись в рабочей области",
+            "Запись в рабочем пространстве",
             "Gravação no espaço de trabalho",
         ],
         "preset.fullAccess" => [

@@ -23,7 +23,7 @@ pub const fn quote_add_copy(locale: Locale) -> &'static str {
         Locale::Es => "Texto de cotización",
         Locale::Fr => "Texte de citation",
         Locale::De => "Zitattext",
-        Locale::Ru => "Текст цитаты",
+        Locale::Ru => "Цитировать текст",
         Locale::Pt => "Citação de texto",
     }
 }
@@ -36,7 +36,7 @@ pub const DICTIONARIES: &[(Locale, &str, &str)] = &[
     (Locale::Es, QUOTE_ADD_KEY, "Texto de cotización"),
     (Locale::Fr, QUOTE_ADD_KEY, "Texte de citation"),
     (Locale::De, QUOTE_ADD_KEY, "Zitattext"),
-    (Locale::Ru, QUOTE_ADD_KEY, "Текст цитаты"),
+    (Locale::Ru, QUOTE_ADD_KEY, "Цитировать текст"),
     (Locale::Pt, QUOTE_ADD_KEY, "Citação de texto"),
 ];
 
@@ -66,7 +66,7 @@ mod tests {
         assert_eq!(quote_add_copy(Locale::Es), "Texto de cotización");
         assert_eq!(quote_add_copy(Locale::Fr), "Texte de citation");
         assert_eq!(quote_add_copy(Locale::De), "Zitattext");
-        assert_eq!(quote_add_copy(Locale::Ru), "Текст цитаты");
+        assert_eq!(quote_add_copy(Locale::Ru), "Цитировать текст");
         assert_eq!(quote_add_copy(Locale::Pt), "Citação de texto");
     }
 

@@ -1363,35 +1363,35 @@ pub static MODEL_LOCALE_DE: &[(&str, &str)] = &[
 
 /// Oracle ru dictionary for the `model` namespace.
 pub static MODEL_LOCALE_RU: &[(&str, &str)] = &[
-    ("provider.account", "DeepSeek Аккаунт"),
+    ("provider.account", "Аккаунт DeepSeek"),
     ("command.label", "Модель"),
-    ("command.description", "Выберите модель для этого разговора"),
+    ("command.description", "Выбрать модель для этого диалога"),
     (
         "option.loadError",
-        "Не удалось загрузить каталог: {message}.",
+        "Не удалось загрузить каталог: {message}",
     ),
     ("trigger.fallback", "Выберите модель"),
     ("trigger.loading", "Загрузка моделей…"),
     ("trigger.selectAria", "Выберите модель"),
-    ("trigger.aria", "Выберите модель, текущую {model}"),
+    ("trigger.aria", "Выбрать модель, текущая: {model}"),
     (
         "trigger.ariaEffort",
-        "Выберите модель, текущую версию {model}, аргументацию {effort}",
+        "Выбрать модель, текущая: {model}, уровень рассуждений: {effort}",
     ),
-    ("menu.aria", "Модель и рассуждения"),
+    ("menu.aria", "Модель и уровень рассуждений"),
     ("menu.model", "Модель"),
-    ("menu.effort", "Усилие"),
+    ("menu.effort", "Рассуждения"),
     ("effort.providerDefault", "По умолчанию"),
     ("status.loading", "Обновление списка моделей…"),
     (
         "error.action",
-        "Не удалось выполнить операцию модели: {message}.",
+        "Не удалось выполнить операцию с моделью: {message}",
     ),
     (
         "error.sessionInUse",
-        "Этот сеанс уже используется, возможно, другим работающим экземпляром DSH (например, веб-сайтом dsh или настольным приложением). Закройте другие работающие экземпляры DSH и повторите попытку.",
+        "Эта сессия уже используется, возможно, другим работающим экземпляром DSH (например, dsh web или настольным приложением). Закройте другие работающие экземпляры DSH и повторите попытку.",
     ),
-    ("action.reload", "Перезагрузить"),
+    ("action.reload", "Обновить"),
     (
         "warning.groupLoad",
         "{name} не удалось загрузить: {message}",
@@ -1402,7 +1402,7 @@ pub static MODEL_LOCALE_RU: &[(&str, &str)] = &[
     ("empty.models", "Нет доступных моделей."),
     (
         "empty.efforts",
-        "Эта модель не обеспечивает обоснования уровней усилий.",
+        "У этой модели нет уровней рассуждений.",
     ),
 ];
 

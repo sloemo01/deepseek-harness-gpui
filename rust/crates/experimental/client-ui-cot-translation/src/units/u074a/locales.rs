@@ -201,7 +201,7 @@ pub const JA: [(&str, &str); 32] = [
 ];
 pub const ES: [(&str, &str); 32] = [
     ("provider", "Servicio de traducción"),
-    ("google", "google"),
+    ("google", "Google"),
     ("bing", "Bing"),
     ("deepseekAccount", "DeepSeek Flash — cuenta (pago)"),
     ("deepseekOfficial", "Flash DeepSeek: API oficial (de pago)"),
@@ -392,9 +392,9 @@ pub const DE: [(&str, &str); 32] = [
     ("footnotes", "Fußnoten"),
 ];
 pub const RU: [(&str, &str); 32] = [
-    ("provider", "Услуги перевода"),
-    ("google", "Гугл"),
-    ("bing", "Бинг"),
+    ("provider", "Сервис перевода"),
+    ("google", "Google"),
+    ("bing", "Bing"),
     ("deepseekAccount", "DeepSeek Flash — аккаунт (платный)"),
     (
         "deepseekOfficial",
@@ -411,37 +411,37 @@ pub const RU: [(&str, &str); 32] = [
     ),
     (
         "anonymousNotice",
-        "Bing и Google не требуют входа в систему для перевода или ключа API. Их анонимные конечные точки могут отклонять или ограничивать запросы.",
+        "Bing и Google не требуют для перевода ни входа в аккаунт, ни ключа API. Их анонимные конечные точки могут отклонять или ограничивать запросы.",
     ),
     ("targetLanguage", "Целевой язык"),
     (
         "targetLanguageHint",
-        "автоматически следует языку пользовательского интерфейса; коды языков, такие как zh, en и ja, также работают.",
+        "auto — язык интерфейса; также можно указать код языка, например zh, en или ja.",
     ),
     (
         "privacy",
-        "Развернутое обоснование отправляется в выбранную службу. Он может содержать личный код или детали разговора.",
+        "Развернутые рассуждения отправляются в выбранный сервис. Они могут содержать закрытый код или детали диалога.",
     ),
     ("translation", "Посмотреть перевод"),
     ("original", "Посмотреть оригинал"),
     ("retry", "Повторить"),
-    ("failed", "Перевод не удался. Показываю оригинал."),
+    ("failed", "Перевод не удался. Показан оригинал."),
     ("translating", "Перевод рассуждений"),
-    ("invalidProvider", "Выберите услугу перевода."),
+    ("invalidProvider", "Выберите сервис перевода."),
     (
         "invalidLanguage",
         "Введите auto или код языка, например zh, en или ja.",
     ),
     ("overridden", "Переопределено"),
-    ("reset", "Сбросить настройки по умолчанию"),
+    ("reset", "Вернуть значение по умолчанию"),
     ("unavailable", "Настройки перевода недоступны."),
     (
         "readOnly",
-        "В этом развертывании параметры сохраняются только для чтения.",
+        "В этом развертывании настройки доступны только для чтения.",
     ),
     (
         "saveFailed",
-        "Развертывание не приняло эти значения; их оставили вам на исправление.",
+        "Развертывание не приняло эти значения; они оставлены для исправления.",
     ),
     ("save", "Сохранить"),
     ("saving", "Сохранение…"),
@@ -449,13 +449,13 @@ pub const RU: [(&str, &str); 32] = [
     ("copied", "Скопировано"),
     ("codeTitle", "Блок кода"),
     ("wrap", "Переносить строки"),
-    ("unwrap", "Развернуть линии"),
+    ("unwrap", "Не переносить строки"),
     ("footnotes", "Сноски"),
 ];
 pub const PT: [(&str, &str); 32] = [
     ("provider", "Serviço de tradução"),
     ("google", "Google"),
-    ("bing", "Google"),
+    ("bing", "Bing"),
     ("deepseekAccount", "DeepSeek Flash — conta (paga)"),
     ("deepseekOfficial", "DeepSeek Flash — oficial API (pago)"),
     ("providerUnavailableOption", "{provider} — indisponível"),
@@ -608,7 +608,7 @@ mod tests {
     fn pinned_copy_and_interpolation_are_exact() {
         assert_eq!(lookup(Locale::En, "translation"), "View translation");
         assert_eq!(lookup(Locale::Zh, "retry"), "重试");
-        assert_eq!(lookup(Locale::Pt, "bing"), "Google");
+        assert_eq!(lookup(Locale::Pt, "bing"), "Bing");
         assert_eq!(
             interpolate(
                 lookup(Locale::En, "providerUnavailableOption"),

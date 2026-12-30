@@ -877,8 +877,8 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             }
             "title" => "Настройки",
             "close" => "Закрыть",
-            "openDocument" => "Открыть файл конфигурации",
-            "openDocument.error" => "Не удалось открыть файл конфигурации",
+            "openDocument" => "Открыть файл настроек",
+            "openDocument.error" => "Не удалось открыть файл настроек",
             "general.nav" => "Общие",
             "general.group.general" => "Предпочтения",
             "general.group.display" => "Работа с чатом",
@@ -886,25 +886,25 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "general.group.notifications" => "Уведомления",
             "general.group.data" => "Управление данными",
             "general.group.updates" => "Версия и обновления",
-            "general.currentVersion" => "Текущая версия: {version}.",
-            "developerTools.title" => "Показать представление кодирования",
+            "general.currentVersion" => "Текущая версия: {version}",
+            "developerTools.title" => "Показывать представление для работы с кодом",
             "developerTools.error" => "Не удалось сохранить. Пожалуйста, попробуйте еще раз.",
             "developerTools.description" => {
-                "Показывает траекторию, различия в коде и все настройки агента."
+                "Показывает траекторию, различия в коде и все пресеты агента"
             }
-            "connection.error" => "Отключено",
-            "connection.connecting" => "Повторное подключение",
+            "connection.error" => "Нет соединения",
+            "connection.connecting" => "Переподключение",
             "connection.connected" => "Подключено",
-            "connection.reconnect" => "Соединение отключено, подключитесь снова сейчас",
-            "connection.restart" => "Повторное подключение, повторное подключение сейчас",
-            "hostRelease.title" => "Версия сервиса изменена",
+            "connection.reconnect" => "Нет соединения — переподключиться сейчас",
+            "connection.restart" => "Переподключение — подключиться сейчас",
+            "hostRelease.title" => "Версия сервиса изменилась",
             "hostRelease.description" => {
-                "Версия сервиса изменилась. На этой странице приостановлены текущие обновления; перезагрузите, чтобы загрузить новую версию."
+                "Версия сервиса изменилась. На этой странице приостановлены обновления в реальном времени; перезагрузите ее, чтобы загрузить новую версию."
             }
             "hostRelease.service" => "Сервис",
             "hostRelease.page" => "Страница",
             "hostRelease.unknown" => "Неизвестно",
-            "hostRelease.reload" => "Перезагрузите, чтобы загрузить новую версию",
+            "hostRelease.reload" => "Перезагрузить, чтобы загрузить новую версию",
             "hostRelease.later" => "Не сейчас",
             _ => return None,
         },

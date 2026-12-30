@@ -1537,7 +1537,7 @@ mod tests {
                         Locale::En => "Continuing goal", Locale::De => "Weiterführendes Ziel",
                         Locale::Es => "Objetivo continuo", Locale::Fr => "Objectif continu",
                         Locale::Ja => "目標を継続中", Locale::Pt => "Objetivo contínuo",
-                        Locale::Ru => "Постоянная цель", Locale::Zh => "继续执行目标",
+                        Locale::Ru => "Продолжение работы над целью", Locale::Zh => "继续执行目标",
                     };
                     assert_eq!(rail.items[2].preview_title(cx).as_ref(), expected);
                 }

@@ -232,18 +232,18 @@ pub fn translate(locale: Locale, key: &str) -> &'static str {
             "Пожалуйста, выберите вариант или введите собственный ответ."
         }
         (Locale::Ru, "error.unavailable") => {
-            "Невозможно отправить прямо сейчас; попробуйте еще раз через минуту."
+            "Невозможно отправить прямо сейчас; повторите попытку чуть позже."
         }
         (Locale::Ru, "error.resubmit") => {
-            "Ответ не пришел до продолжения работы; отправьте его еще раз."
+            "Ответ не был доставлен до продолжения работы; отправьте его еще раз."
         }
-        (Locale::Ru, "status.sent") => "Ответ отправлен; панель не могла закрыться.",
-        (Locale::Ru, "wait.takeTime") => "Найдите время",
-        (Locale::Ru, "wait.countdown") => "Продолжение в {seconds}s",
-        (Locale::Ru, "wait.paused") => "Приостановлено · Осталось {seconds}",
-        (Locale::Ru, "wait.held") => "Жду, пока ты ответишь",
-        (Locale::Ru, "wait.continued") => "Работа продолжается — вы еще можете ответить",
-        (Locale::Ru, "review.status") => "Ответил",
+        (Locale::Ru, "status.sent") => "Ответ отправлен; не удалось закрыть панель.",
+        (Locale::Ru, "wait.takeTime") => "Не торопиться",
+        (Locale::Ru, "wait.countdown") => "Продолжение через {seconds} с",
+        (Locale::Ru, "wait.paused") => "Приостановлено · осталось {seconds} с",
+        (Locale::Ru, "wait.held") => "Ожидание вашего ответа",
+        (Locale::Ru, "wait.continued") => "Работа продолжена — вы еще можете ответить",
+        (Locale::Ru, "review.status") => "Отвечено",
         (Locale::Ru, "review.skipped") => "Этот вопрос был пропущен.",
         (Locale::Ru, "reply.label") => "Вопросы и ответы",
         (Locale::Ru, "reply.answerLabel") => "Ответ: ",
@@ -253,16 +253,16 @@ pub fn translate(locale: Locale, key: &str) -> &'static str {
         (Locale::Ru, "nav.minimize") => "Свернуть карточку с вопросом",
         (Locale::Ru, "nav.maximize") => "Развернуть карточку с вопросом",
         (Locale::Ru, "nav.cancel") => "Отклонить все вопросы",
-        (Locale::Ru, "nav.close") => "Закрыть панель — открыть ее снова из вызова инструмента",
+        (Locale::Ru, "nav.close") => "Закрыть панель — ее можно снова открыть из вызова инструмента",
         (Locale::Ru, "text.expand") => "Развернуть",
         (Locale::Ru, "text.collapse") => "Свернуть",
         (Locale::Ru, "option.recommended") => "Рекомендуется",
         (Locale::Ru, "custom.placeholder") => "Введите ответ",
         (Locale::Ru, "action.skip") => "Пропустить",
         (Locale::Ru, "action.next") => "Далее",
-        (Locale::Ru, "plan.header") => "Обзор плана",
-        (Locale::Ru, "plan.approve") => "Утвердить",
-        (Locale::Ru, "plan.decline") => "Отказаться",
+        (Locale::Ru, "plan.header") => "Проверка плана",
+        (Locale::Ru, "plan.approve") => "Одобрить",
+        (Locale::Ru, "plan.decline") => "Отклонить",
         (Locale::Ru, "plan.discuss") => "Запросить изменения",
         (Locale::Pt, "error.incomplete") => "Por favor, responda esta pergunta primeiro.",
         (Locale::Pt, "error.unanswered") => {

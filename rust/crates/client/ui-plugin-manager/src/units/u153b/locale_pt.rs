@@ -4,8 +4,8 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ("applyingChange", r#"Aplicando alterações em {name}"#),
     ("backToList", r#"Voltar aos plug-ins"#),
     ("backToPackage", r#"Voltar para {name}"#),
-    ("basicTitle", r#"Configurações de plug-in integradas"#),
-    ("bundlesTitle", r#"Plug-ins instalados"#),
+    ("basicTitle", r#"Integrados"#),
+    ("bundlesTitle", r#"Instalados"#),
     ("cancel", r#"Cancelar"#),
     ("chooseAddMethod", r#"Escolha como adicionar um plugin"#),
     (
@@ -45,7 +45,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
         "error",
         r#"Não foi possível ler todos os plugins, possivelmente devido a um problema de rede"#,
     ),
-    ("extensionsTitle", r#"Plug-ins experimentais"#),
+    ("extensionsTitle", r#"Experimentais"#),
     ("failedDisable", r#"Não foi possível desativar: {reason}"#),
     ("failedEnable", r#"Não foi possível ativar: {reason}"#),
     (
@@ -350,7 +350,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ),
     ("installVersion", r#"Versão {version}"#),
     ("installViewTask", r#"Ver instalação"#),
-    ("installedTab", r#"Instalado"#),
+    ("installedTab", r#"Meus plug-ins"#),
     ("installedTitle", r#"Instalado"#),
     ("installingTitle", r#"Instalando o plug-in…"#),
     ("intro", r#"Instalar, habilitar e configurar plug-ins"#),
@@ -672,6 +672,6 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ("versionsRecheck", r#"Verifique novamente"#),
     ("versionsRegistry", r#"Registro"#),
     ("versionsShowPrerelease", r#"Mostrar pré-lançamentos"#),
-    ("versionsTitle", r#"Versões"#),
+    ("versionsTitle", r#"Informações da versão"#),
     ("versionsUpdateLabel", r#"Atualizar para {version}"#),
 ];

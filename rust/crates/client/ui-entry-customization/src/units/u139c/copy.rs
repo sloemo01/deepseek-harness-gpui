@@ -26,7 +26,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Fijar {name} en la barra lateral",
             "Épingler {name} à la barre latérale",
             "{name} an der Seitenleiste anheften",
-            "Закрепить {name} на боковой панели",
+            "Закрепить на боковой панели: {name}",
             "Fixar {name} na barra lateral",
         ],
         "install" => [
@@ -36,7 +36,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Explorar otros complementos",
             "Parcourir d'autres plugins",
             "Durchsuchen Sie andere Plugins",
-            "Просмотрите другие плагины",
+            "Посмотреть другие плагины",
             "Procure outros plug-ins",
         ],
         "create" => [
@@ -46,7 +46,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Crea tu complemento",
             "Créez votre plugin",
             "Erstellen Sie Ihr Plugin",
-            "Создайте свой плагин",
+            "Создать свой плагин",
             "Crie seu plug-in",
         ],
         "createPrompt.sidebar" => [
@@ -56,7 +56,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Cree un complemento DSH con una entrada en la barra lateral izquierda.",
             "Créez un plugin DSH avec une entrée dans la barre latérale gauche.",
             "Erstellen Sie ein DSH-Plugin mit einem Eintrag in der linken Seitenleiste.",
-            "Создайте плагин DSH с записью на левой боковой панели.",
+            "Создай плагин DSH с пунктом на левой боковой панели.",
             "Crie um plug-in DSH com uma entrada na barra lateral esquerda.",
         ],
         "createPrompt.conversation" => [
@@ -66,7 +66,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Cree un complemento de vista de conversación DSH.",
             "Créez un plugin d'affichage de conversation DSH.",
             "Erstellen Sie ein DSH-Plugin für die Konversationsansicht.",
-            "Создайте плагин просмотра диалога DSH.",
+            "Создай плагин DSH с представлением диалога.",
             "Crie um plug-in de visualização de conversa DSH.",
         ],
         "createPrompt.rightbar" => [
@@ -76,7 +76,7 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
             "Cree un complemento DSH con una entrada en la barra lateral derecha.",
             "Créez un plugin DSH avec une entrée dans la barre latérale droite.",
             "Erstellen Sie ein DSH-Plugin mit einem Eintrag in der rechten Seitenleiste.",
-            "Создайте плагин DSH с записью на правой боковой панели.",
+            "Создай плагин DSH с пунктом на правой боковой панели.",
             "Crie um plug-in DSH com uma entrada na barra lateral direita.",
         ],
         _ => return "",

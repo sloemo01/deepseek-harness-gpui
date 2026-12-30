@@ -4042,7 +4042,7 @@ fn ru(key: &str) -> Option<&'static str> {
         "branch.confirm" => "Подтвердить обновление",
         "branch.linked" => "Рабочее дерево: {path}",
         "branch.method.merge" => "Обновить коммитом слияния",
-        "branch.method.rebase" => "Обновить через rebase",
+        "branch.method.rebase" => "Обновить перебазированием",
         "branch.missing" => "Рабочее дерево недоступно: {path}",
         "branch.note.merge" => "Добавляет в ветку коммит слияния",
         "branch.note.rebase" => "Переносит коммиты ветки на {base}, переписывая их",
@@ -4079,7 +4079,7 @@ fn ru(key: &str) -> Option<&'static str> {
         "change.checks.retry" => "Повторить загрузку проверок",
         "change.checks.running" => "Выполняется: {count}",
         "change.checks.truncated" => "Загружено проверок: {count}; доступны другие",
-        "change.ci.cancelled" => "Проверок отменено: {count}",
+        "change.ci.cancelled" => "Отменено проверок: {count}",
         "change.ci.failed" => "Не пройдено проверок: {count}",
         "change.ci.failedUnlisted" => "Проверки не пройдены",
         "change.ci.none" => "Нет проверок",
@@ -4088,51 +4088,51 @@ fn ru(key: &str) -> Option<&'static str> {
         "change.collapse" => "Свернуть {name}",
         "change.copy" => "Копировать ссылку на запрос",
         "change.expand" => "Развернуть {name}",
-        "change.failure.notFound" => "Запрос не существует или недоступен",
+        "change.failure.notFound" => "Запрос на изменение не существует или недоступен",
         "change.failure.rateLimited" => {
             "Хостинг кода ограничивает запросы; скоро будет повторная попытка"
         }
         "change.failure.unauthenticated" => "Войдите, чтобы увидеть состояние",
-        "change.failure.unavailable" => "Не удалось прочитать состояние запроса",
+        "change.failure.unavailable" => "Не удалось прочитать состояние запроса на изменение",
         "change.flag.changesRequested" => "Запрошены изменения",
         "change.flag.conflicting" => "Конфликты",
         "change.flag.draft" => "Черновик",
-        "change.markReady" => "Готов к ревью",
+        "change.markReady" => "Отметить как готовый к ревью",
         "change.merge" => "Объединить",
         "change.merge.conflicting" => "Конфликты с {base}",
         "change.merge.mergeable" => "Нет конфликтов",
         "change.merge.unknown" => "Проверка конфликтов",
         "change.mergeChanged" => {
-            "Появились новые коммиты. Проверьте их перед повторным открытием меню слияния"
+            "Появились новые коммиты. Проверьте их перед повторным открытием меню слияния."
         }
         "change.mergeConfirm" => "Подтвердить слияние",
         "change.mergeMethod.merge" => "Создать коммит слияния",
         "change.mergeMethod.rebase" => "Перебазировать и объединить",
         "change.mergeMethod.squash" => "Объединить со сжатием",
-        "change.mergeNote.merge" => "Сохранить все коммиты и добавить коммит слияния",
-        "change.mergeNote.rebase" => "Перенести каждый коммит на {base}",
-        "change.mergeNote.squash" => "Объединить все коммиты в один",
-        "change.mergeTitle" => "Объединить {name} с {base}",
-        "change.mergedTo" => "Объединён с {base}",
+        "change.mergeNote.merge" => "Сохраняет все коммиты и добавляет коммит слияния",
+        "change.mergeNote.rebase" => "Переносит каждый коммит на {base}",
+        "change.mergeNote.squash" => "Объединяет все коммиты в один",
+        "change.mergeTitle" => "Объединить {name} в {base}",
+        "change.mergedTo" => "Объединён в {base}",
         "change.number" => "#{number}",
-        "change.remove" => "Удалить из этого сеанса",
-        "change.review.approved" => "Одобрен",
+        "change.remove" => "Удалить из этой сессии",
+        "change.review.approved" => "Одобрено",
         "change.review.changesRequested" => "Запрошены изменения",
         "change.review.none" => "Ревью не запрошено",
         "change.review.required" => "Требуется ревью",
         "change.row.changes" => "Изменения",
         "change.row.checks" => "Проверки",
-        "change.row.merge" => "Объединить",
+        "change.row.merge" => "Слияние",
         "change.row.review" => "Ревью",
         "change.state.blocked" => "Требует внимания",
         "change.state.closed" => "Закрыт",
         "change.state.draft" => "Черновик",
         "change.state.merged" => "Объединён",
         "change.state.open" => "Открыт",
-        "change.state.unknown" => "Неизвестен",
-        "change.stateAria" => "Состояние запроса: {state}",
+        "change.state.unknown" => "Неизвестно",
+        "change.stateAria" => "Состояние запроса на изменение: {state}",
         "change.threads" => "Нерешённых обсуждений: {count}",
-        "change.unserved" => "Состояние запросов этого хостинга кода пока не поддерживается",
+        "change.unserved" => "Для этого хостинга кода состояние запросов на изменение пока не поддерживается",
         "change.view" => "Открыть в браузере",
         "change.viewChanges" => "Показать изменения",
         "change.viewChangesAria" => {
@@ -4140,7 +4140,7 @@ fn ru(key: &str) -> Option<&'static str> {
         }
         "changes.local.actions" => "Действия с локальными изменениями",
         "changes.local.create" => "Создать запрос на изменение",
-        "changes.local.prompt" => "Создай запрос на изменение для изменений этого сеанса",
+        "changes.local.prompt" => "Создай запрос на изменение для изменений этой сессии",
         "changes.local.summary" => "Локальные изменения · файлов: {count}",
         "changes.local.title" => "Локальные изменения",
         "changes.local.viewAria" => {
@@ -4157,11 +4157,11 @@ fn ru(key: &str) -> Option<&'static str> {
         "checkout.worktreeFrom" => "Рабочее дерево · на основе {base}",
         "checks.allPassed" => "Все проверки пройдены: {count}",
         "checks.group.cancelled" => "Отменены",
-        "checks.group.failed" => "С ошибкой",
+        "checks.group.failed" => "Не пройдены",
         "checks.group.other" => "Пропущены и прочие",
         "checks.group.passed" => "Пройдены",
         "checks.group.running" => "Выполняются",
-        "checks.rerunFailed" => "Перезапустить упавшие",
+        "checks.rerunFailed" => "Перезапустить непройденные",
         "checks.showQuiet" => "Показать ещё {count} (пройдены, пропущены)",
         "commits.all" => "Все коммиты",
         "commits.aria" => "Показанные коммиты: {commits}",
@@ -4173,9 +4173,9 @@ fn ru(key: &str) -> Option<&'static str> {
         "commits.range" => "{from}…{to}",
         "commits.shiftHint" => "Удерживайте Shift, чтобы выбрать несколько коммитов подряд",
         "commits.showAll" => "Показать все коммиты",
-        "commits.truncatedNewest" => "Показаны только последние {count} коммитов",
-        "commits.truncatedOldest" => "Показаны только первые {count} коммитов",
-        "connection.detail" => "Сведения Git и запросов на изменение могут быть устаревшими",
+        "commits.truncatedNewest" => "Показано только последних коммитов: {count}",
+        "commits.truncatedOldest" => "Показано только первых коммитов: {count}",
+        "connection.detail" => "Данные Git и запросов на изменение могут быть устаревшими",
         "connection.title" => "Обновление состояния остановлено",
         "creation.base" => "Основа",
         "creation.branch" => "Ветка",
@@ -4194,7 +4194,7 @@ fn ru(key: &str) -> Option<&'static str> {
         "creation.title" => "Создание рабочего дерева",
         "creation.useFetched" => "Использовать последнюю полученную версию",
         "creation.waiting" => "Сообщение будет отправлено после создания рабочего дерева",
-        "diff.allFiles" => "Все файлы: {count}",
+        "diff.allFiles" => "Все файлы ({count})",
         "diff.allFilesLoading" => "Все файлы",
         "diff.badgeUncommitted" => "Без коммита",
         "diff.base.aria" => "Базовая ветка: {base}",
@@ -4205,7 +4205,7 @@ fn ru(key: &str) -> Option<&'static str> {
         "diff.base.note" => {
             "Сравнение с базой слияния HEAD и выбранной ветки, включая изменения без коммита"
         }
-        "diff.base.remote" => "Удалённые ветки",
+        "diff.base.remote" => "Внешние ветки",
         "diff.base.search" => "Поиск веток",
         "diff.base.uncommitted" => "Включая изменения без коммита",
         "diff.base.worktree" => "Начало рабочего дерева",
@@ -4215,7 +4215,7 @@ fn ru(key: &str) -> Option<&'static str> {
         "diff.binaryLabel" => "Двоичный",
         "diff.collapseAll" => "Свернуть все файлы",
         "diff.copyPath" => "Копировать путь",
-        "diff.deletedFile" => "Удалено",
+        "diff.deletedFile" => "Удалён",
         "diff.empty" => "Нет изменений",
         "diff.error" => "Не удалось прочитать изменения",
         "diff.expandAll" => "Развернуть все файлы",
@@ -4239,9 +4239,9 @@ fn ru(key: &str) -> Option<&'static str> {
         }
         "diff.noMatchingFiles" => "Нет подходящих файлов",
         "diff.nowrap" => "Не переносить длинные строки",
-        "diff.omitted" => "Не показано ещё неотслеживаемых файлов: {count}",
+        "diff.omitted" => "Ещё неотслеживаемых файлов не показано: {count}",
         "diff.openFileInBrowser" => "Посмотреть файл в браузере",
-        "diff.openFileInSidebar" => "Открыть весь файл в боковой панели",
+        "diff.openFileInSidebar" => "Открыть весь файл на боковой панели",
         "diff.refresh" => "Обновить изменения",
         "diff.renamed" => "Переименован из {from}",
         "diff.renamedPath" => "{from} → {path}",
@@ -4257,7 +4257,7 @@ fn ru(key: &str) -> Option<&'static str> {
         "diff.split" => "Показать рядом",
         "diff.splitAria" => "Рядом",
         "diff.stale" => {
-            "В локальной ветке {count} неотправленных коммитов; показаны изменения из запроса"
+            "В локальной ветке есть неотправленные коммиты ({count}); показаны изменения из запроса"
         }
         "diff.tab" => "Изменения",
         "diff.tabNumbered" => "Изменения в #{number}",
@@ -4278,13 +4278,13 @@ fn ru(key: &str) -> Option<&'static str> {
         "filterLens.failed" => "Линза «{lens}» не завершилась: {message}",
         "filterLens.folded" => "Свёрнуто изменений, не связанных с «{lens}»: {count}",
         "filterLens.heading" => "Линзы-фильтры",
-        "filterLens.interrupted" => "Линза «{lens}» прервалась, не завершившись",
+        "filterLens.interrupted" => "Линза «{lens}» остановилась, не завершив работу",
         "filterLens.label" => "Линза",
         "filterLens.none" => "Без линзы",
         "filterLens.progress" => "{done}/{total}",
         "filterLens.removed" => "Линза «{lens}» удалена",
         "filterLens.stale" => {
-            "Изменения прочитаны заново; обновите, чтобы отфильтровать их по «{lens}»"
+            "Изменения прочитаны заново; обновите их, чтобы отфильтровать по «{lens}»"
         }
         "filterLens.unfold" => "Показать",
         "fold.less" => "Свернуть",
@@ -4296,11 +4296,11 @@ fn ru(key: &str) -> Option<&'static str> {
         "issues.more" => " и другие",
         "issues.separator" => ", ",
         "lens.all" => "Все",
-        "lens.aria" => "Слой проверки",
+        "lens.aria" => "Слой ревью",
         "lens.empty" => "Нет файлов для показа",
         "lens.implementation" => "Реализация",
         "lens.interface" => "Интерфейс",
-        "lens.menuAria" => "Слой проверки: {lens}",
+        "lens.menuAria" => "Слой ревью: {lens}",
         "lens.test" => "Тесты",
         "lens.testHidden" => "Тестовые файлы скрыты",
         "list.more" => "Ещё запросов на изменение: {count}",
@@ -4347,35 +4347,35 @@ fn ru(key: &str) -> Option<&'static str> {
         "review.approve" => "Одобрить",
         "review.browserDraft" => "Черновик в браузере",
         "review.browserDrafts" => {
-            "Черновики комментариев ({count}) сохранены только в этом браузере и не входят в вашу ожидающую проверку на {forge}. Сначала добавьте их в проверку или удалите."
+            "Черновики комментариев ({count}) сохранены только в этом браузере и не входят в ваше неотправленное ревью на {forge}. Сначала добавьте их в ревью или удалите."
         }
         "review.cancel" => "Отмена",
         "review.close" => "Закрыть",
         "review.comment" => "Оставьте комментарий…",
-        "review.commentOnly" => "Комментарий",
+        "review.commentOnly" => "Комментировать",
         "review.confirmRetry" => "Проверено; разрешить повторную отправку",
         "review.decisionsLimited" => {
             "{forge} позволяет только комментировать этот {noun}, но не одобрять его и не запрашивать изменения."
         }
-        "review.discard" => "Отменить проверку",
+        "review.discard" => "Удалить ревью",
         "review.discardConfirm" => {
-            "Отменить ожидающую проверку и её комментарии ({count})? Это действие необратимо."
+            "Удалить неотправленное ревью и его комментарии ({count})? Это действие нельзя отменить."
         }
-        "review.discarded" => "Проверка отменена",
-        "review.discarding" => "Отмена…",
+        "review.discarded" => "Ревью удалено",
+        "review.discarding" => "Удаление…",
         "review.done" => "Готово",
-        "review.drafts" => "Ожидающие комментарии ({count})",
+        "review.drafts" => "Неотправленные комментарии ({count})",
         "review.edit" => "Изменить",
         "review.failed" => "Ошибка отправки: {message}",
         "review.hostActions" => "Действия с комментарием {forge}",
-        "review.inputFailed" => "Не удалось добавить ссылку. Повторите попытку позже.",
-        "review.loadFailed" => "Не удалось прочитать черновики. Проверьте хранилище браузера.",
+        "review.inputFailed" => "Не удалось добавить цитату в поле ввода. Повторите попытку позже.",
+        "review.loadFailed" => "Не удалось прочитать черновики ревью. Проверьте хранилище браузера.",
         "review.outdated" => "Код обновлён",
         "review.pending" => "Ожидает отправки",
         "review.publish" => "Опубликовать отдельный комментарий",
         "review.published" => "Опубликовано на {forge}",
         "review.publishing" => "Публикация…",
-        "review.queue" => "Добавить в проверку",
+        "review.queue" => "Добавить в ревью",
         "review.quoted" => "Добавлено в поле ввода",
         "review.range" => "Комментарий к {range}",
         "review.recheck" => "Открыть на {forge}",
@@ -4384,35 +4384,35 @@ fn ru(key: &str) -> Option<&'static str> {
         "review.remove" => "Удалить",
         "review.removeRecord" => "Убрать",
         "review.requestChanges" => "Запросить изменения",
-        "review.saveFailed" => "Не удалось сохранить черновик. Проверьте хранилище браузера.",
+        "review.saveFailed" => "Не удалось сохранить черновик ревью. Проверьте хранилище браузера и повторите попытку.",
         "review.selectLine" => "Выбрать строку {line}",
-        "review.stale" => "В {noun} появились новые коммиты. Обновите и выберите строки заново.",
-        "review.startReview" => "Начать проверку",
-        "review.submit" => "Отправить проверку",
-        "review.submitted" => "Проверка отправлена",
+        "review.stale" => "В {noun} появились новые коммиты. Обновите изменения и выберите строки для комментария заново.",
+        "review.startReview" => "Начать ревью",
+        "review.submit" => "Отправить ревью",
+        "review.submitted" => "Ревью отправлено",
         "review.submitting" => "Отправка…",
-        "review.summary" => "Итог проверки…",
+        "review.summary" => "Итог ревью…",
         "review.summaryRequired" => "Чтобы запросить изменения, добавьте итоговый комментарий.",
         "review.unknown" => {
             "Результат отправки неизвестен. Проверьте {forge} перед повторной публикацией."
         }
-        "review.unsupported" => "Этот сервис не поддерживает отправку проверок.",
+        "review.unsupported" => "Этот хостинг кода не поддерживает отправку ревью.",
         "reviewPage.addToChat" => "Добавить в чат",
         "reviewPage.addToChatFailed" => "Не удалось добавить в чат",
         "reviewPage.addedToChat" => "Добавлено в чат",
         "reviewPage.back" => "Назад к списку",
         "reviewPage.chat.headline" => "Ревью {name}",
         "reviewPage.chat.mismatch" => {
-            "Рабочая область не является копией {repository}, поэтому Agent не может прочитать код этого запроса на изменение."
+            "Рабочее пространство не является рабочей копией {repository}, поэтому агент не может прочитать код этого запроса на изменение."
         }
-        "reviewPage.chat.new" => "Новый разговор",
+        "reviewPage.chat.new" => "Новый диалог",
         "reviewPage.chat.openMain" => "Открыть в основном окне",
-        "reviewPage.chat.prompt.checks" => "Объяснить неудачные проверки",
-        "reviewPage.chat.prompt.review" => "Провести ревью этого запроса",
-        "reviewPage.chat.prompt.test" => "Получить ветку и запустить связанные тесты",
+        "reviewPage.chat.prompt.checks" => "Объясни непройденные проверки",
+        "reviewPage.chat.prompt.review" => "Проведи ревью этого запроса на изменение",
+        "reviewPage.chat.prompt.test" => "Переключись на ветку и запусти связанные тесты",
         "reviewPage.chat.reference" => "Запрос на изменение {name}: {title}\\n{url}",
-        "reviewPage.chat.stageFailed" => "Не удалось связать запрос на изменение с разговором",
-        "reviewPage.chat.unavailable" => "Разговор недоступен",
+        "reviewPage.chat.stageFailed" => "Не удалось связать запрос на изменение с диалогом",
+        "reviewPage.chat.unavailable" => "Диалог недоступен",
         "reviewPage.chat.workspaceFailed" => {
             "Не удалось открыть это рабочее пространство: {message}"
         }
@@ -4477,15 +4477,15 @@ fn ru(key: &str) -> Option<&'static str> {
         }
         "reviewPage.showAll" => "Показать все {count}",
         "reviewPage.showList" => "Показать список",
-        "reviewPage.signIn" => "Войдите в {host}, чтобы увидеть свои запросы на изменение",
+        "reviewPage.signIn" => "Войдите на {host}, чтобы увидеть свои запросы на изменение",
         "reviewPage.status" => "Состояние",
-        "reviewPage.streamFailed" => "Соединение списка прервано",
+        "reviewPage.streamFailed" => "Соединение со списком прервано",
         "reviewPage.tab.changes" => "Изменения",
         "reviewPage.tab.chat" => "Чат",
         "reviewPage.tab.summary" => "Обзор",
         "reviewPage.tabs" => "Сведения о запросе на изменение",
         "reviewPage.title" => "Код-ревью",
-        "reviewPage.truncated" => "Ещё {count} не показаны",
+        "reviewPage.truncated" => "Ещё запросов не показано: {count}",
         "reviewPage.unrecognized" => "DSH не распознаёт хост этой ссылки",
         "reviewPage.unrecognizedHint" => {
             "Здесь открываются только хосты, которые обслуживает включённый компонент хостинга кода."
@@ -4495,21 +4495,21 @@ fn ru(key: &str) -> Option<&'static str> {
         "reviewers.bot" => "Бот",
         "reviewers.changesRequested" => "Нужны правки",
         "reviewers.codeOwner" => "Владелец кода",
-        "reviewers.commented" => "Прокомментировал",
-        "reviewers.dismissed" => "Отклонено",
+        "reviewers.commented" => "Прокомментировано",
+        "reviewers.dismissed" => "Отозвано",
         "reviewers.empty" => "Нет подходящих участников",
         "reviewers.loadFailed" => "Не удалось получить список участников",
         "reviewers.loading" => "Загрузка участников",
         "reviewers.none" => "Ревьюеров пока нет",
         "reviewers.older" => "До последнего коммита",
-        "reviewers.pending" => "Ожидает",
+        "reviewers.pending" => "Ожидается ревью",
         "reviewers.requestMore" => "Запросить ревью у другого участника…",
         "reviewers.rerequestAria" => "Снова запросить ревью у {login}",
         "reviewers.search" => "Поиск участников",
         "reviewers.suggested" => "Предложен",
         "reviewers.team" => "Команда",
         "reviewers.truncated" => "Показаны не все ревьюеры; откройте запрос, чтобы увидеть всех",
-        "settings.readOnly" => "В этом развёртывании настройки сохраняются только для чтения.",
+        "settings.readOnly" => "В этом развёртывании настройки доступны только для чтения.",
         "settings.retainOnArchive.description" => {
             "Если включено, при архивации сессии созданное ею рабочее дерево сохраняется; если выключено, чистое рабочее дерево без ссылок удаляется, а ветка и коммиты остаются."
         }
@@ -4543,7 +4543,7 @@ fn ru(key: &str) -> Option<&'static str> {
         "thread.deleteLast" => {
             "Удалить этот комментарий? Он единственный в обсуждении, поэтому обсуждение тоже будет удалено."
         }
-        "thread.deletedAuthor" => "Удалённая учётная запись",
+        "thread.deletedAuthor" => "Удалённый аккаунт",
         "thread.deleting" => "Удаление…",
         "thread.editAria" => "Изменить комментарий",
         "thread.elsewhereTag" => "Нет в выбранных коммитах",
@@ -4551,8 +4551,8 @@ fn ru(key: &str) -> Option<&'static str> {
         "thread.expand" => "Развернуть",
         "thread.fileLevel" => "Обсуждение файла",
         "thread.filter.all" => "Все",
-        "thread.filter.resolved" => "Решённые",
-        "thread.filter.unresolved" => "Нерешённые",
+        "thread.filter.resolved" => "Решено",
+        "thread.filter.unresolved" => "Не решено",
         "thread.filterAria" => "Фильтр обсуждений",
         "thread.footnotes" => "Сноски",
         "thread.hideOriginal" => "Скрыть файл в том коммите",
@@ -4588,29 +4588,29 @@ fn ru(key: &str) -> Option<&'static str> {
         "thread.unresolvedAria" => "В {name} нерешённых обсуждений: {count}. Перейти к следующему",
         "thread.unresolvedCount" => "Нерешённых: {count}",
         "thread.unwrap" => "Не переносить строки",
-        "thread.viewOriginal" => "Открыть файл в том коммите",
+        "thread.viewOriginal" => "Показать файл в том коммите",
         "thread.wrap" => "Переносить строки",
         "thread.writeFailed" => "{forge} не применил изменение: {message}",
         "thread.writeStale" => {
-            "В {noun} появились новые коммиты. Обсуждения будут прочитаны заново для нового head; проверьте их и повторите попытку."
+            "В {noun} появились новые коммиты. Обсуждения будут прочитаны заново для последнего коммита; проверьте их и повторите попытку."
         }
         "thread.writeUnknown" => {
             "Не удалось подтвердить, применил ли {forge} изменение. Обсуждения читаются заново; проверьте их перед повторной попыткой."
         }
-        "thread.writeUnsupported" => "Этот сервис не поддерживает изменение обсуждений отсюда.",
-        "time.days" => "{n} дн назад",
+        "thread.writeUnsupported" => "Этот хостинг кода не поддерживает изменение обсуждений отсюда.",
+        "time.days" => "{n} дн. назад",
         "time.finished" => "{state} · {time}",
         "time.hours" => "{n} ч назад",
         "time.minutes" => "{n} мин назад",
-        "time.months" => "{n} мес назад",
+        "time.months" => "{n} мес. назад",
         "time.now" => "только что",
-        "time.short.days" => "{n}d",
-        "time.short.hours" => "{n}h",
-        "time.short.minutes" => "{n}мин",
-        "time.short.months" => "{n}mo",
-        "time.short.now" => "сейчас",
-        "time.short.years" => "{n}y",
-        "time.years" => "{n} г назад",
+        "time.short.days" => "{n} дн.",
+        "time.short.hours" => "{n} ч",
+        "time.short.minutes" => "{n} мин",
+        "time.short.months" => "{n} мес.",
+        "time.short.now" => "только что",
+        "time.short.years" => "{n} г.",
+        "time.years" => "{n} г. назад",
         "toast.actionUnknown" => {
             "Не удалось подтвердить, применено ли действие для {name}. Проверьте это в браузере, прежде чем пробовать снова."
         }
@@ -4622,26 +4622,26 @@ fn ru(key: &str) -> Option<&'static str> {
         "toast.branchUpdateStale" => {
             "В {name} появились новые коммиты. Проверьте их перед обновлением."
         }
-        "toast.branchUpdated" => "Начато обновление ветки {name}",
+        "toast.branchUpdated" => "Начато обновление ветки запроса {name}",
         "toast.branchesFailed" => "Не удалось прочитать ветки",
         "toast.copied" => "Ссылка скопирована",
         "toast.copyFailed" => "Не удалось скопировать",
         "toast.expandFailed" => "Не удалось показать неизменённые строки: {message}",
         "toast.expandStale" => {
-            "Файл изменился после чтения изменений; обновите перед разворачиванием"
+            "Файл изменился после чтения изменений; обновите их перед разворачиванием"
         }
         "toast.leaveFailed" => "Не удалось перейти в каталог проекта; повторите попытку",
-        "toast.markReadyFailed" => "Не удалось отметить готовность: {message}",
-        "toast.markedReady" => "{name} готов к ревью",
+        "toast.markReadyFailed" => "Не удалось отметить запрос как готовый к ревью: {message}",
+        "toast.markedReady" => "Запрос {name} отмечен как готовый к ревью",
         "toast.mergeFailed" => "Не удалось объединить: {message}",
         "toast.mergeStale" => "В {name} есть новые коммиты; проверьте их перед слиянием",
-        "toast.merged" => "{name} объединён",
+        "toast.merged" => "Запрос {name} объединён",
         "toast.pathCopied" => "Путь скопирован",
         "toast.promptFailed" => "Не удалось отправить сообщение",
         "toast.prompted" => "Отправлено: {text}",
         "toast.refreshFailed" => "Не удалось обновить",
         "toast.removeFailed" => "Не удалось удалить",
-        "toast.removed" => "{name} удалён из этого сеанса",
+        "toast.removed" => "Запрос {name} удалён из этой сессии",
         "toast.rerunFailed" => "Не удалось перезапустить проверки: {message}",
         "toast.rerunRequested" => "Запрошен перезапуск проверок {name}",
         "toast.rerunStale" => {
@@ -4653,14 +4653,14 @@ fn ru(key: &str) -> Option<&'static str> {
         "toast.reviewRequested" => "Запрошено ревью {name} у {login}",
         "toast.undo" => "Отменить",
         "toast.undoFailed" => "Не удалось отменить",
-        "toast.worktreeFailed" => "Не удалось изменить настройку рабочего дерева",
+        "toast.worktreeFailed" => "Не удалось изменить параметр рабочего дерева",
         "toast.worktreeStarted" => "Сеанс уже начат, переключение на рабочее дерево недоступно",
-        "viewed.aria" => "Отметить {name} как просмотренный",
+        "viewed.aria" => "Отметить файл {name} как просмотренный",
         "viewed.changed" => "Изменён после просмотра",
         "viewed.count" => "{viewed}/{total}",
-        "viewed.directory" => "Все файлы в ней просмотрены",
-        "viewed.hint" => "V переключает текущий файл",
-        "viewed.hintHost" => "Сохраняется на {forge} · V переключает текущий файл",
+        "viewed.directory" => "Все файлы внутри просмотрены",
+        "viewed.hint" => "Нажмите V, чтобы отметить текущий файл или снять отметку",
+        "viewed.hintHost" => "Сохраняется на {forge} · Нажмите V, чтобы отметить текущий файл или снять отметку",
         "viewed.label" => "Просмотрено",
         "viewed.progress" => "Просмотрено {viewed} из {total}",
         "viewed.progressAria" => "Просмотренные файлы",
@@ -4671,10 +4671,10 @@ fn ru(key: &str) -> Option<&'static str> {
         "viewed.saving" => "Сохранение на {forge}…",
         "viewed.syncFailed" => "Не удалось сохранить отметку о просмотре на {forge}: {message}",
         "viewed.syncStale" => {
-            "В {noun} появились новые коммиты, поэтому отметка о просмотре не сохранена. Обновите и отметьте файл снова."
+            "В {noun} появились новые коммиты, поэтому отметка о просмотре не сохранена. Обновите изменения и отметьте файл снова."
         }
         "viewed.syncUnknown" => {
-            "Не удалось подтвердить, что отметка о просмотре сохранена: {message}. Обновите, чтобы увидеть фактическое состояние."
+            "Не удалось подтвердить, что отметка о просмотре сохранена: {message}. Обновите изменения, чтобы увидеть фактическое состояние."
         }
         "viewed.unavailable" => "Не удалось прочитать отметки о просмотре с {forge}",
         "worktree.base" => "На основе {branch}",

@@ -1485,6 +1485,34 @@ mod tests {
     }
 
     #[test]
+    fn list_agents_names_all_agents_in_every_locale() {
+        let expected = [
+            "List agents",
+            "查看智能体",
+            "エージェントを一覧表示",
+            "Listar agentes",
+            "Liste des agents",
+            "Agenten auflisten",
+            "Список агентов",
+            "Listar agentes",
+        ];
+        for (locale, expected) in Locale::ALL.into_iter().zip(expected) {
+            assert_eq!(
+                message_lookup(ns::CONVERSATION, locale.code(), "tool.title.listAgents"),
+                Some(expected),
+            );
+        }
+    }
+
+    #[test]
+    fn russian_preview_copy_keeps_font_and_page_details_distinct() {
+        let catalog = MessageCatalog::new(Locale::Ru);
+        assert_eq!(catalog.text("sidebarOffice", "closeDetails"), "Закрыть сведения о шрифтах");
+        assert_eq!(catalog.text("sidebarPdf", "closeDetails"), "Закрыть сведения о страницах");
+        assert_eq!(catalog.text("sidebarPdf", "zoomFitWidth"), "По ширине");
+    }
+
+    #[test]
     fn catalog_rows_are_one_fixed_generated_table() {
         let catalog = MessageCatalog::new(Locale::En);
         assert_eq!(generated::MESSAGES.len(), 26064);

@@ -4,8 +4,8 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ("applyingChange", r#"Applying changes to {name}"#),
     ("backToList", r#"Back to plugins"#),
     ("backToPackage", r#"Back to {name}"#),
-    ("basicTitle", r#"Built-in plugin settings"#),
-    ("bundlesTitle", r#"Installed plugins"#),
+    ("basicTitle", r#"Built-in"#),
+    ("bundlesTitle", r#"Installed"#),
     ("cancel", r#"Cancel"#),
     ("chooseAddMethod", r#"Choose how to add a plugin"#),
     (
@@ -45,7 +45,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
         "error",
         r#"Could not read all plugins, possibly due to a network problem"#,
     ),
-    ("extensionsTitle", r#"Experimental plugins"#),
+    ("extensionsTitle", r#"Experimental"#),
     ("failedDisable", r#"Could not disable: {reason}"#),
     ("failedEnable", r#"Could not enable: {reason}"#),
     (
@@ -326,7 +326,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ("installUseGithubMirror", r#"Use mainland China mirror"#),
     ("installVersion", r#"Version {version}"#),
     ("installViewTask", r#"View installation"#),
-    ("installedTab", r#"Installed"#),
+    ("installedTab", r#"My plugins"#),
     ("installedTitle", r#"Installed"#),
     ("installingTitle", r#"Installing the plugin…"#),
     ("intro", r#"Install, enable, and configure plugins"#),
@@ -636,6 +636,6 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ("versionsRecheck", r#"Check again"#),
     ("versionsRegistry", r#"Registry"#),
     ("versionsShowPrerelease", r#"Show prereleases"#),
-    ("versionsTitle", r#"Versions"#),
+    ("versionsTitle", r#"Version information"#),
     ("versionsUpdateLabel", r#"Update to {version}"#),
 ];

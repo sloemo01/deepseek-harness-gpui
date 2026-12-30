@@ -7,8 +7,8 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ),
     ("backToList", r#"Retour aux plugins"#),
     ("backToPackage", r#"Retour à {name}"#),
-    ("basicTitle", r#"Paramètres du plugin intégré"#),
-    ("bundlesTitle", r#"Plugins installés"#),
+    ("basicTitle", r#"Intégrés"#),
+    ("bundlesTitle", r#"Installés"#),
     ("cancel", r#"Annuler"#),
     ("chooseAddMethod", r#"Choisissez comment ajouter un plugin"#),
     (
@@ -51,7 +51,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
         "error",
         r#"Impossible de lire tous les plugins, probablement à cause d'un problème de réseau"#,
     ),
-    ("extensionsTitle", r#"Plugins expérimentaux"#),
+    ("extensionsTitle", r#"Expérimentaux"#),
     ("failedDisable", r#"Impossible de désactiver : {reason}"#),
     ("failedEnable", r#"Impossible d'activer : {reason}"#),
     (
@@ -371,7 +371,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ),
     ("installVersion", r#"Version {version}"#),
     ("installViewTask", r#"Voir l'installation"#),
-    ("installedTab", r#"Installé"#),
+    ("installedTab", r#"Mes plugins"#),
     ("installedTitle", r#"Installé"#),
     ("installingTitle", r#"Installation du plugin…"#),
     ("intro", r#"Installer, activer et configurer les plugins"#),
@@ -702,6 +702,6 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ("versionsRecheck", r#"Vérifiez à nouveau"#),
     ("versionsRegistry", r#"Registre"#),
     ("versionsShowPrerelease", r#"Afficher les avant-premières"#),
-    ("versionsTitle", r#"Versions"#),
+    ("versionsTitle", r#"Informations sur la version"#),
     ("versionsUpdateLabel", r#"Mise à jour vers {version}"#),
 ];

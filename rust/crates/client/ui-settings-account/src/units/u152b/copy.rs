@@ -824,9 +824,9 @@ pub(super) fn lookup(locale: &str, key: &str) -> Option<&'static str> {
         ("ru", "balance") => Some("Пополненный баланс"),
         ("ru", "balanceSignedOut") => Some("Войдите, чтобы просмотреть"),
         ("ru", "balanceUnavailable") => Some("Посмотреть на платформе"),
-        ("ru", "bonusBalance") => Some("Предоставленный баланс"),
+        ("ru", "bonusBalance") => Some("Бонусный баланс"),
         ("ru", "browserDescription") => {
-            Some(", затем откройте его в браузере, чтобы завершить вход.")
+            Some(", затем откройте ее в браузере, чтобы завершить вход.")
         }
         ("ru", "browserPrompt") => Some("Страница не открылась автоматически? "),
         ("ru", "browserTitle") => Some("Ожидание входа в систему"),
@@ -836,16 +836,16 @@ pub(super) fn lookup(locale: &str, key: &str) -> Option<&'static str> {
         ("ru", "contactUs") => Some("Обратная связь"),
         ("ru", "copiedLink") => Some("Ссылка скопирована"),
         ("ru", "copyFailed") => Some("Не удалось скопировать"),
-        ("ru", "copyLink") => Some("Скопировать ссылку для входа"),
+        ("ru", "copyLink") => Some("Скопируйте ссылку для входа"),
         ("ru", "expired") => Some("Срок действия входа истек. Попробуйте еще раз."),
         ("ru", "failed") => Some("Не удалось завершить операцию. Попробуйте еще раз."),
         ("ru", "failureTitle") => Some("Не удалось войти в систему"),
-        ("ru", "initializing") => Some("Начинаем вход…"),
+        ("ru", "initializing") => Some("Запуск входа…"),
         ("ru", "loading") => Some("Загрузка…"),
         ("ru", "loginDescription") => Some(
             "Войдите в свою учетную запись DeepSeek или добавьте ключ API, чтобы начать. Ваши проекты и файлы хранятся локально.",
         ),
-        ("ru", "loginTitle") => Some("Начать"),
+        ("ru", "loginTitle") => Some("Начало работы"),
         ("ru", "menu") => Some("Меню аккаунта"),
         ("ru", "modelSignInRequired") => {
             Some("Модель недоступна. Пожалуйста, войдите в систему и повторите попытку.")
@@ -923,24 +923,24 @@ pub(super) fn lookup(locale: &str, key: &str) -> Option<&'static str> {
         ("ru", "open") => Some("Открыть браузер"),
         ("ru", "platformFailed") => Some("Не удалось завершить операцию. Попробуйте еще раз."),
         ("ru", "platformRetry") => Some("Повторить"),
-        ("ru", "profileUnavailable") => Some("Детали аккаунта пока недоступны."),
+        ("ru", "profileUnavailable") => Some("Сведения об аккаунте пока недоступны."),
         ("ru", "quotaDescription") => Some(
             "DeepSeek Harness не может запустить новую задачу с этой учетной записью, если на ней нет баланса. Хотите пополнить счет? Вы также можете пополнить счет позже в «Настройки» → «Аккаунт».",
         ),
         ("ru", "quotaTitle") => Some("Нет доступного баланса"),
         ("ru", "quotaTopUp") => Some("Пополнить"),
-        ("ru", "retry") => Some("Войдите снова"),
+        ("ru", "retry") => Some("Войти снова"),
         ("ru", "sessionExpired") => {
-            Some("Вы вышли из своей учетной записи, пожалуйста, войдите снова.")
+            Some("Срок действия входа истек. Пожалуйста, войдите снова.")
         }
         ("ru", "settings") => Some("Настройки"),
         ("ru", "settingsSignedOutDescription") => {
-            Some("Войдите в DeepSeek Harness, чтобы получить специальный ключ API.")
+            Some("Войдите в DeepSeek Harness, чтобы получить персональный ключ API")
         }
-        ("ru", "settingsSignedOutTitle") => Some("Вы не вошли в DeepSeek Harness."),
+        ("ru", "settingsSignedOutTitle") => Some("Вы не вошли в DeepSeek Harness"),
         ("ru", "signIn") => Some("Войти"),
         ("ru", "signInDescription") => {
-            Some("Используйте свою учетную запись DeepSeek, чтобы начать.")
+            Some("Используйте свой аккаунт DeepSeek, чтобы начать работу.")
         }
         ("ru", "signOut") => Some("Выйти"),
         ("ru", "signOutDescription") => Some(
@@ -952,13 +952,13 @@ pub(super) fn lookup(locale: &str, key: &str) -> Option<&'static str> {
         ("ru", "signOutUnknownDescription") => Some(
             "Не удалось проверить запущенные задачи. Выход из системы может прервать выполнение задач с использованием этой учетной записи. Выйти сейчас?",
         ),
-        ("ru", "signedIn") => Some("Вошёл в DeepSeek"),
-        ("ru", "signedOut") => Some("Не авторизован"),
+        ("ru", "signedIn") => Some("Выполнен вход в DeepSeek"),
+        ("ru", "signedOut") => Some("Вход не выполнен"),
         ("ru", "timeoutDescription") => Some("Войдите еще раз, чтобы продолжить."),
         ("ru", "timeoutTitle") => Some("Время входа в систему истекло"),
         ("ru", "topUp") => Some("Пополнить"),
         ("ru", "usage") => Some("Посмотреть использование"),
-        ("ru", "waiting") => Some("Продолжить в браузере"),
+        ("ru", "waiting") => Some("Продолжите в браузере"),
         ("pt", "accountInfo") => Some("Mais informações da conta"),
         ("pt", "addApiKey") => Some("Adicionar chave API"),
         ("pt", "backToHarness") => Some("Voltar para DeepSeek Harness"),

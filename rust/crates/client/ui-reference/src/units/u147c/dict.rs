@@ -231,20 +231,20 @@ fn ru(key: Key) -> &'static str {
         Key::SectionFiles => "Файлы и папки",
         Key::SectionSubagents => "Субагенты",
         Key::SectionSessions => "Сессии",
-        Key::CandidateNoCwd => "(без КДВ)",
-        Key::CrumbRoot => "Рабочая область",
+        Key::CandidateNoCwd => "(без рабочего каталога)",
+        Key::CrumbRoot => "Рабочее пространство",
         Key::FileOpenTitle => "Не удалось открыть файл",
         Key::FileOpenFailed => {
             "Не удалось открыть «{path}». Попробуйте еще раз или закройте это сообщение."
         }
         Key::FileOpenClose => "Закрыть",
         Key::FileOpenRetry => "Повторить",
-        Key::TimeNow => "сейчас",
-        Key::TimeMinutes => "{n}мин",
-        Key::TimeHours => "{n}h",
-        Key::TimeDays => "{n}d",
-        Key::TimeMonths => "{n}mo",
-        Key::TimeYears => "{n}y",
+        Key::TimeNow => "только что",
+        Key::TimeMinutes => "{n} мин",
+        Key::TimeHours => "{n} ч",
+        Key::TimeDays => "{n} дн.",
+        Key::TimeMonths => "{n} мес.",
+        Key::TimeYears => "{n} г.",
     }
 }
 

@@ -4,8 +4,8 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ("applyingChange", r#"{name} の変更を適用中"#),
     ("backToList", r#"プラグイン一覧に戻る"#),
     ("backToPackage", r#"{name}に戻る"#),
-    ("basicTitle", r#"組み込みプラグイン設定"#),
-    ("bundlesTitle", r#"インストール済みプラグイン"#),
+    ("basicTitle", r#"組み込み"#),
+    ("bundlesTitle", r#"インストール済み"#),
     ("cancel", r#"キャンセル"#),
     ("chooseAddMethod", r#"プラグインの追加方法を選択"#),
     (
@@ -45,7 +45,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
         "error",
         r#"一部のプラグインを読み込めませんでした。ネットワークの問題が考えられます"#,
     ),
-    ("extensionsTitle", r#"実験的プラグイン"#),
+    ("extensionsTitle", r#"実験的"#),
     ("failedDisable", r#"無効化できませんでした: {reason}"#),
     ("failedEnable", r#"有効化できませんでした: {reason}"#),
     (
@@ -353,7 +353,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ("installUseGithubMirror", r#"中国本土ミラーを使用"#),
     ("installVersion", r#"バージョン {version}"#),
     ("installViewTask", r#"インストールを表示"#),
-    ("installedTab", r#"インストール済み"#),
+    ("installedTab", r#"マイプラグイン"#),
     ("installedTitle", r#"インストール済み"#),
     ("installingTitle", r#"プラグインをインストール中…"#),
     ("intro", r#"プラグインのインストール、有効化、設定"#),
@@ -669,6 +669,6 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ("versionsRecheck", r#"再確認"#),
     ("versionsRegistry", r#"レジストリ"#),
     ("versionsShowPrerelease", r#"プレリリースを表示"#),
-    ("versionsTitle", r#"バージョン"#),
+    ("versionsTitle", r#"バージョン情報"#),
     ("versionsUpdateLabel", r#"{version}へアップデート"#),
 ];
