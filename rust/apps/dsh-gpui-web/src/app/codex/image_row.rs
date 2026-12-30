@@ -109,7 +109,7 @@ pub(crate) fn row(
             .my(px(4.0))
             .text_size(px(size))
             .line_height(px(size + 7.0))
-            .child(
+            .child(gpui::unselectable(
                 div()
                     .flex()
                     .items_center()
@@ -130,7 +130,7 @@ pub(crate) fn row(
                             .text_color(p.alias_label_tertiary)
                             .child(t(cx, state)),
                     ),
-            )
+            ))
             .when_some(facts, |row, facts| {
                 row.child(
                     div()
@@ -153,7 +153,7 @@ pub(crate) fn row(
                                 .text_color(p.alias_label_primary)
                                 .hover(|style| style.bg(p.alias_interactive_bg_hover))
                                 .on_click(toggle)
-                                .child(t(cx, "imageDetails"))
+                                .child(gpui::unselectable(t(cx, "imageDetails")))
                                 .child(
                                     dsh_ui_prelude::icons::disclosure("image-details-chevron", expanded, 12.0)
                                         .color(Hsla::from(p.alias_label_tertiary)),

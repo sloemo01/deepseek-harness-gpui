@@ -1901,7 +1901,7 @@ pub(super) fn render_line(
                             node.outcome.is_none(), 14.0, tertiary.into(),
                         )),
                 )
-                .child(div().flex_none().child(title))
+                .child(gpui::unselectable(div().flex_none().child(title)))
                 .child(
                     div()
                         .flex_none()
@@ -2118,7 +2118,7 @@ pub(super) fn render_line(
                 .flex()
                 .flex_col()
                 .py(px(2.0))
-                .child(control)
+                .child(gpui::unselectable(control))
                 .children(detail);
             (if first { 16.0 } else { 2.0 }, body.into_any_element())
         }
@@ -2154,7 +2154,7 @@ pub(super) fn render_line(
                         .min_w_0()
                         .children(super::message_images::row(
                             key, attached, session, stack_max, flying, &hero, cx,
-                        ))
+                        ).map(gpui::unselectable))
                         .children((!text.is_empty()).then(|| {
                             let bubble = div()
                                 .max_w(px(stack_max))
@@ -2198,14 +2198,14 @@ pub(super) fn render_line(
                         // A finger's wider button leaves the mark in line with the bubble.
                         .mr(px(dsh_ui_prelude::touch::pick(0.0, (ACTION_MARK - action_width()) / 2.0)))
                         .when_some(clock(*time), |row, time| {
-                            row.child(
+                            row.child(gpui::unselectable(
                                 div()
                                     .pr(px(dsh_ui_prelude::touch::gap(12.0)))
                                     .text_size(px(dsh_ui_prelude::touch::pick(13.0, 12.0)))
                                     .line_height(px(24.0))
                                     .text_color(tertiary)
                                     .child(time),
-                            )
+                            ))
                         })
                         .child(copy_button(
                             format!("{key}-copy"),
@@ -2307,12 +2307,12 @@ pub(super) fn render_line(
                         .h(px(28.0))
                         .pr(px(4.0))
                         .children(clock(answers.time).map(|time| {
-                            div()
+                            gpui::unselectable(div()
                                 .pr(px(4.0))
                                 .text_size(px(13.0))
                                 .line_height(px(24.0))
                                 .text_color(tertiary)
-                                .child(time)
+                                .child(time))
                         }))
                         .child(copy_button(
                             format!("{key}-copy"),
@@ -2344,7 +2344,7 @@ pub(super) fn render_line(
                     .line_height(px(20.0))
                     .text_color(tertiary)
                     .child(mark(tertiary))
-                    .child(title)
+                    .child(gpui::unselectable(title))
                     .into_any_element()
             } else {
                 let toggle = key.clone();
@@ -2363,7 +2363,7 @@ pub(super) fn render_line(
                     .border_color(p.alias_border_l1)
                     .bg(p.alias_turn_trigger_bg)
                     .hover(move |style| style.bg(hover_fill))
-                    .child(
+                    .child(gpui::unselectable(
                         div()
                             .id(SharedString::from(key.clone()))
                             .flex()
@@ -2395,7 +2395,7 @@ pub(super) fn render_line(
                             .child(
                                 super::motion::turning_chevron(&key, *expanded, 180, 12.0, tone),
                             ),
-                    )
+                    ))
                     .when(*expanded, |card| {
                         card.child(
                             div()
@@ -2404,12 +2404,12 @@ pub(super) fn render_line(
                                 .pb(px(12.0))
                                 .text_size(px(12.0))
                                 .line_height(px(18.0))
-                                .child(
+                                .child(gpui::unselectable(
                                     div()
                                         .my(px(8.0))
                                         .text_color(p.alias_label_secondary)
                                         .child(cx.t("chat", "message.trigger.explanation")),
-                                )
+                                ))
                                 .child(super::tool_cards::capped(
                                     format!("{key}:text"),
                                     240.0,
@@ -5135,7 +5135,7 @@ fn inline_title_message(
     // An en space stands in for the oracle's 6px title margin.
     let text = format!("{title}\u{2002}{message}");
     let split = title.len();
-    gpui::StyledText::new(text).with_highlights([
+    gpui::StyledText::new(text).unselectable_prefix(split + '\u{2002}'.len_utf8()).with_highlights([
         (
             0..split,
             gpui::HighlightStyle {

@@ -901,7 +901,7 @@ pub(super) fn retry(
         .relative()
         .flex()
         .flex_col()
-        .child(
+        .child(gpui::unselectable(
             div()
                 .id(SharedString::from(key.to_owned()))
                 .flex()
@@ -938,7 +938,7 @@ pub(super) fn retry(
                             )),
                     )
                 }),
-        )
+        ))
         .when(disclosure != Disclosure::Closed, |column| {
             let label = cx.t("chat", "message.retry.inspect");
             let body = div().flex().flex_col()
@@ -1139,7 +1139,7 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
                 .when(view.as_ref().is_some_and(|view| view.strong_title), |row| {
                     row.font_weight(FontWeight::MEDIUM)
                 })
-                .child(maybe_shimmer(title, running, format!("{key}:title"), cx)),
+                .child(gpui::unselectable(maybe_shimmer(title, running, format!("{key}:title"), cx))),
         )
         .children(
             context
@@ -1156,6 +1156,7 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
                             detail.flex_initial()
                         }
                         .text_color(p.alias_label_tertiary)
+                        .map(gpui::unselectable)
                         .into_any_element(),
                     ]
                 }),
@@ -1179,7 +1180,7 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
             })
         })
         .when_some(view.as_ref(), |row, view| {
-            row.children(tool_trailing(view, open || hot, cx))
+            row.children(tool_trailing(view, open || hot, cx).into_iter().map(gpui::unselectable))
         });
     let group = SharedString::from(format!("{key}:call"));
     let disclosure = rows.as_ref().map_or(Disclosure::Closed, |rows| rows.disclosure(key, open));
@@ -1342,21 +1343,21 @@ fn program_row(
             color.into(),
             typ,
         ))
-        .child(title)
+        .child(gpui::unselectable(title))
         .when_some(head.count, |row, count| {
-            row.child(
+            row.child(gpui::unselectable(
                 div()
                     .flex_none()
                     .ml(px(5.0))
                     .text_color(p.alias_label_caption)
                     .child(shimmer(format!("×{count}").into(), "count")),
-            )
+            ))
         })
         .when_some(head.description.clone(), |row, description| {
             row.child(separator(cx))
                 .child(truncated(shimmer(description.into(), "summary")).flex_initial())
         })
-        .when_some(detail, |row, detail| row.child(separator(cx)).child(detail))
+        .when_some(detail, |row, detail| row.child(separator(cx)).child(gpui::unselectable(detail)))
         .into_any_element()
 }
 
@@ -1407,7 +1408,7 @@ fn omission_row(
             color.into(),
             typ,
         ))
-        .child(truncated(label))
+        .child(gpui::unselectable(truncated(label)))
         .into_any_element()
 }
 
@@ -1608,7 +1609,7 @@ pub(super) fn group(
         .relative()
         .flex()
         .flex_col()
-        .child(div().flex().child(header))
+        .child(gpui::unselectable(div().flex().child(header)))
         .children(body)
         .into_any_element()
 }

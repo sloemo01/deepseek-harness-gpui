@@ -13,6 +13,7 @@ use gpui::{
 };
 
 use super::Hero;
+use super::chat::ChatLine;
 
 /// Share of the pointer's distance past an edge that one frame scrolls.
 const EDGE_SPEED: f32 = 0.25;
@@ -294,6 +295,23 @@ pub(super) fn dragged(event: &gpui::ClickEvent) -> bool {
     f32::from(moved.x).hypot(f32::from(moved.y)) > f32::from(click_slop())
 }
 
+/// Rows that hold only labels and controls stay out of selections and copies.
+pub(super) fn without_labels(line: Option<&ChatLine>, row: AnyElement) -> AnyElement {
+    match line {
+        Some(
+            ChatLine::Live { .. }
+            | ChatLine::Disclosure { .. }
+            | ChatLine::Inherited { .. }
+            | ChatLine::Plans { .. }
+            | ChatLine::Presented { .. }
+            | ChatLine::Changes { .. }
+            | ChatLine::ActionCard { .. }
+            | ChatLine::Actions { .. },
+        ) => gpui::unselectable(row).into_any_element(),
+        _ => row,
+    }
+}
+
 /// How far `at` lies past an edge: negative above, positive below.
 fn past_edge(at: Pixels, top: Pixels, bottom: Pixels) -> f32 {
     f32::from((at - top).min(px(0.0)) + (at - bottom).max(px(0.0)))
@@ -488,5 +506,40 @@ mod tests {
         assert_eq!(folded.get(), 0, "a drag over the row");
         press_and_release(cx, from, from, 1);
         assert_eq!(folded.get(), 1, "a click folds it");
+    }
+
+    /// An error line with its title, above a row that is a label throughout.
+    struct Labels(TextSelection);
+
+    impl Render for Labels {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            self.0.begin_frame(gpui::rgb(0xaaccff).into());
+            let title = "Turn error\u{2002}";
+            let error = gpui::StyledText::new(format!("{title}it broke")).unselectable_prefix(title.len());
+            let line = ChatLine::Inherited { key: "inherited".into() };
+            let label = div().h(px(20.0)).child("Inherited history").into_any_element();
+            div()
+                .flex()
+                .flex_col()
+                .line_height(px(20.0))
+                .child(gpui::selectable_row(&self.0, 0, div().h(px(20.0)).child(error)))
+                .child(gpui::selectable_row(&self.0, 1, without_labels(Some(&line), label)))
+        }
+    }
+
+    #[gpui::test]
+    fn labels_are_not_selected(cx: &mut TestAppContext) {
+        let selection = TextSelection::default();
+        let (_, cx) = cx.add_window_view(|_, _| Labels(selection.clone()));
+        cx.update(|window, cx| window.draw(cx).clear());
+        selection.press(point(px(0.0), px(8.0)), 1, false);
+        selection.drag(point(px(500.0), px(30.0)));
+        selection.release();
+        // A frame collects the text of what is selected.
+        cx.update(|window, cx| window.draw(cx).clear());
+        assert_eq!(selection.text().as_deref(), Some("it broke"));
+        selection.press(point(px(10.0), px(30.0)), 2, false);
+        selection.release();
+        assert!(selection.is_empty(), "a double click on a label takes no word from the text above");
     }
 }

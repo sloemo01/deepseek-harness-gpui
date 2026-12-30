@@ -462,7 +462,7 @@ fn labeled_sections(
                     .w(px(gutter))
                     .pt(px(12.0))
                     .text_color(p.alias_label_caption)
-                    .child(label),
+                    .child(gpui::unselectable(label)),
             )
             .child(
                 capped(

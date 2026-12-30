@@ -3142,6 +3142,7 @@ impl Hero {
             if moving.take_moving() {
                 window.request_frame_here();
             }
+            let row = super::selection::without_labels(seats.borrow().get(ix), row);
             let row = gpui::selectable_row(&selection, ix, row).into_any_element();
             let lines = seats.borrow();
             let Some((line, key)) = lines.get(ix).filter(|line| !line.flying())

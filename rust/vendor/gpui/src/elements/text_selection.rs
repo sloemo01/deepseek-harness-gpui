@@ -117,6 +117,8 @@ struct Seen {
     bounds: Bounds<Pixels>,
     line_height: Pixels,
     table: bool,
+    /// Bytes of a label at the start of the text, which are never selected.
+    label: usize,
     /// The painted text, for the bounds of a selected part of it.
     layout: TextLayout,
 }
@@ -144,7 +146,13 @@ impl TextSelection {
             state.copy_waiting = false;
         } else {
             state.forget();
+            // Beside no text, as on a label, there is no word to take.
+            let level = state.drawn.iter().any(|fragment| {
+                fragment.key == (place.0, place.1)
+                    && (fragment.visible.top()..=fragment.visible.bottom()).contains(&position.y)
+            });
             state.unit = match clicks {
+                _ if !level => Unit::Character,
                 0 | 1 => Unit::Character,
                 2 => Unit::Word,
                 _ => Unit::Line,
@@ -349,7 +357,7 @@ impl TextSelection {
         let first = (range.start.0, range.start.1);
         let last = (range.end.0, range.end.1);
         for (key, seen) in state.seen.range(first..=last) {
-            let part = covered(&range, *key, seen.shown.len());
+            let part = seen.without_label(covered(&range, *key, seen.shown.len()));
             let Some(text) = (if part == (0..seen.shown.len()) {
                 Some(seen.source.as_str())
             } else {
@@ -400,7 +408,7 @@ impl TextSelection {
             .seen
             .range((range.start.0, range.start.1)..=(range.end.0, range.end.1))
         {
-            let covered = covered(&range, *key, seen.shown.len());
+            let covered = seen.without_label(covered(&range, *key, seen.shown.len()));
             if covered.is_empty() {
                 continue;
             }
@@ -564,8 +572,15 @@ impl Seen {
             bounds,
             line_height: layout.line_height(),
             table: scope.table,
+            label: scope.label,
             layout: layout.clone(),
         }
+    }
+
+    /// What `range` covers of the text after its label.
+    fn without_label(&self, range: Range<usize>) -> Range<usize> {
+        let label = self.label.min(self.shown.len());
+        range.start.max(label)..range.end.max(label)
     }
 }
 
@@ -634,6 +649,8 @@ pub(crate) struct TextScope {
     next: Rc<Cell<u64>>,
     table: bool,
     collect: bool,
+    /// See [`crate::StyledText::unselectable_prefix`]; set for one text at a time.
+    pub(crate) label: usize,
 }
 
 impl TextScope {
@@ -683,7 +700,8 @@ impl TextScope {
         state.anchor.as_ref()?;
         let source = SharedString::from(source.to_owned());
         state.seen.insert(key, Seen::new(layout, source, self));
-        let range = covered(&state.range()?, key, layout.len());
+        let mut range = covered(&state.range()?, key, layout.len());
+        range.start = range.start.max(self.label.min(range.end));
         (!range.is_empty()).then_some((range, state.color))
     }
 }
@@ -749,6 +767,7 @@ impl SelectableRow {
                 next: Rc::default(),
                 table: false,
                 collect: false,
+                label: 0,
             }),
             Cover::Member { index, scroll, .. } => window.text_scope.clone().map(|scope| {
                 scope.next.set(scope.next.get().max(MEMBER_END));

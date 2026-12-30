@@ -429,7 +429,7 @@ fn define(
             accent,
             typ,
         ))
-        .child(title(tr(language, "row.defineTitle"), accent))
+        .child(gpui::unselectable(title(tr(language, "row.defineTitle"), accent)))
         .child(separator(accent))
         .child(match &card.error_summary {
             Some(error) => truncated(error.clone())

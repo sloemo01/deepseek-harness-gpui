@@ -151,9 +151,16 @@ pub struct StyledText {
     delayed_highlights: Option<Vec<(Range<usize>, HighlightStyle)>>,
     layout: TextLayout,
     glyph_highlight: Option<(crate::Hsla, f32)>,
+    label: usize,
 }
 
 impl StyledText {
+    /// Leave the first `bytes` of the text, a label, out of selections and copies.
+    pub fn unselectable_prefix(mut self, bytes: usize) -> Self {
+        self.label = bytes;
+        self
+    }
+
     /// Construct a new styled text element from the given string.
     pub fn new(text: impl Into<SharedString>) -> Self {
         StyledText {
@@ -162,6 +169,7 @@ impl StyledText {
             delayed_highlights: None,
             layout: TextLayout::default(),
             glyph_highlight: None,
+            label: 0,
         }
     }
 
@@ -312,7 +320,15 @@ impl Element for StyledText {
             window.text_scope = scope;
             return;
         }
-        self.layout.paint(&self.text, window, cx)
+        if self.label == 0 {
+            return self.layout.paint(&self.text, window, cx);
+        }
+        let scope = window.text_scope.clone();
+        if let Some(scope) = &mut window.text_scope {
+            scope.label = self.label;
+        }
+        self.layout.paint(&self.text, window, cx);
+        window.text_scope = scope;
     }
 }
 
