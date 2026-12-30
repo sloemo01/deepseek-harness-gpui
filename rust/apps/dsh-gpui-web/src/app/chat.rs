@@ -747,6 +747,7 @@ pub(super) fn derive_lines(
                 lines.len(),
                 prompt,
                 response,
+                activity.trigger(u64::from(turn)).map(|trigger| trigger.title),
             ));
         }
         let steering_line =
@@ -2313,7 +2314,7 @@ pub(super) fn render_line(
             expanded,
             gap,
         } => {
-            let title = cx.t("chat", trigger.title);
+            let title = cx.t("chat", trigger.title.key());
             let moves = super::steps::on_arrival(key, &hero, cx);
             let mark = |color: gpui::Rgba| live_mark(key, trigger.glyph, moves, 14.0, color.into());
             let body = if trigger.compact {

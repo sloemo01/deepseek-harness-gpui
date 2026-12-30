@@ -84,7 +84,7 @@ fn follow_clipped_prompts(hero: &mut Hero, window: &mut gpui::Window, cx: &mut g
     let log = PromptLog::new(17, 10);
     log.follow(hero, window, cx);
     assert!(!hero.turn.has_more && hero.turn.transcript.dropped());
-    assert_eq!(hero.turn.rail.items.iter().map(|item| item.message_seq.unwrap()).collect::<Vec<_>>(), log.prompts);
+    assert_eq!(hero.turn.rail.items.iter().map(|item| item.message_seq().unwrap()).collect::<Vec<_>>(), log.prompts);
     log.prompts
 }
 
@@ -99,7 +99,7 @@ fn clipped_local_prompts_that_are_still_drawn_have_loaded_marks(cx: &mut gpui::T
         let line = lines.iter().position(|line| matches!(line, ChatLine::User { text, .. }
             if text.as_ref() == "Check prompt 16")).expect("the latest prompt is still drawn");
         let actual = hero.turn.rail.items.last().unwrap();
-        assert_eq!(actual.message_seq, prompts.last().copied());
+        assert_eq!(actual.message_seq(), prompts.last().copied());
         assert!(matches!(actual.anchor, Anchor::Loaded { line: anchor } if anchor == line),
             "the drawn prompt must not be treated as an unloaded target");
     });
@@ -113,7 +113,7 @@ fn clipped_local_prompts_are_reachable_from_each_mark(cx: &mut gpui::TestAppCont
     let prompts = view.update_in(cx, |hero, window, cx| {
         let prompts = follow_clipped_prompts(hero, window, cx);
         let mark = hero.turn.rail.items.first().unwrap();
-        assert_eq!(mark.message_seq, Some(prompts[0]));
+        assert_eq!(mark.message_seq(), Some(prompts[0]));
         assert!(matches!(mark.anchor, Anchor::Unloaded { .. }));
         hero.navigate_turn(mark.key, window, cx);
         prompts
@@ -126,7 +126,7 @@ fn clipped_local_prompts_are_reachable_from_each_mark(cx: &mut gpui::TestAppCont
     });
     for seq in prompts.into_iter().skip(1) {
         view.update_in(cx, |hero, window, cx| {
-            let mark = hero.turn.rail.items.iter().find(|item| item.message_seq == Some(seq)).unwrap().key;
+            let mark = hero.turn.rail.items.iter().find(|item| item.message_seq() == Some(seq)).unwrap().key;
             hero.navigate_turn(mark, window, cx);
             let line = hero.turn.rail.landed.expect("each delivered prompt has its own landing");
             assert!(matches!(&hero.turn.lines.borrow()[line], ChatLine::User { key, .. }
@@ -214,7 +214,7 @@ fn opening_at_the_end_can_page_to_every_prompt(cx: &mut gpui::TestAppContext) {
     });
     for &seq in log.prompts.iter().rev() {
         view.update_in(cx, |hero, window, cx| {
-            let mark = hero.turn.rail.items.iter().find(|item| item.message_seq == Some(seq)).unwrap().key;
+            let mark = hero.turn.rail.items.iter().find(|item| item.message_seq() == Some(seq)).unwrap().key;
             let (log, requests) = (log.clone(), requests.clone());
             hero.navigate_turn_with(mark, async move |_: &Value, before, _: Option<i64>| {
                 requests.set(requests.get() + 1);
@@ -323,7 +323,7 @@ fn a_landing_stays_at_its_inset_while_work_arrives(cx: &mut gpui::TestAppContext
     let seq = view.update_in(cx, |hero, window, cx| follow_clipped_prompts(hero, window, cx)[6]);
     draw(cx);
     let mark = view.update_in(cx, |hero, window, cx| {
-        let mark = hero.turn.rail.items.iter().find(|item| item.message_seq == Some(seq)).unwrap().key;
+        let mark = hero.turn.rail.items.iter().find(|item| item.message_seq() == Some(seq)).unwrap().key;
         hero.navigate_turn(mark, window, cx);
         mark
     });
@@ -342,7 +342,7 @@ fn a_landing_stays_at_its_inset_while_work_arrives(cx: &mut gpui::TestAppContext
 
     let later = view.update_in(cx, |hero, _, cx| {
         let other = hero.turn.rail.items.iter().find(|item| item.key > mark).unwrap();
-        let line = hero.turn.rail.landing_for(other.key, other.message_seq).unwrap();
+        let line = hero.turn.rail.landing_for(other.key, other.message_seq()).unwrap();
         hero.turn.list.scroll_to(gpui::ListOffset { item_ix: line, offset_in_item: px(0.0) });
         cx.notify();
         other.key

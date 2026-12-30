@@ -631,10 +631,75 @@ pub(super) struct PresentedFile {
     pub(super) description: Option<SharedString>,
 }
 
+/// Locale-owned labels shared by visible triggers and old navigation previews.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum TriggerCaption {
+    Retry, Request, Goal, Agent, Team, Job, Subagent, SubagentCompleted,
+    SubagentAborted, SubagentError, SubagentMaxTokens, SubagentRefusal,
+    SubagentUnknown, Github, Webhook, Schedule, Plugin,
+}
+
+impl TriggerCaption {
+    pub(super) fn key(self) -> &'static str {
+        match self {
+            Self::Retry => "message.continuation.requested",
+            Self::Request => "message.trigger.request",
+            Self::Goal => "message.trigger.goal",
+            Self::Agent => "message.trigger.agent",
+            Self::Team => "message.trigger.team",
+            Self::Job => "message.trigger.job",
+            Self::Subagent => "message.trigger.subagent",
+            Self::SubagentCompleted => "message.trigger.subagent.completed",
+            Self::SubagentAborted => "message.trigger.subagent.aborted",
+            Self::SubagentError => "message.trigger.subagent.error",
+            Self::SubagentMaxTokens => "message.trigger.subagent.maxTokens",
+            Self::SubagentRefusal => "message.trigger.subagent.refusal",
+            Self::SubagentUnknown => "message.trigger.subagent.unknown",
+            Self::Github => "message.trigger.github",
+            Self::Webhook => "message.trigger.webhook",
+            Self::Schedule => "message.trigger.schedule",
+            Self::Plugin => "message.trigger.plugin",
+        }
+    }
+
+    fn style(kind: &str, detail: Option<&str>) -> (Self, &'static str, bool) {
+        match kind {
+            "retry" if detail == Some("empty") => (Self::Retry, "play-outline", true),
+            "goal" => (Self::Goal, "goal-outline", false),
+            "agent-message" => (Self::Agent, "paper-plane-outline", false),
+            "team-message" => (Self::Team, "agent-preset-outline", false),
+            "claude-code-continues" if detail == Some("job") => (Self::Job, "queue-outline", false),
+            "subagent-settled" | "claude-code-continues" => (
+                match detail {
+                    None | Some("") => Self::Subagent,
+                    Some("completed") => Self::SubagentCompleted,
+                    Some("aborted") => Self::SubagentAborted,
+                    Some("error") => Self::SubagentError,
+                    Some("max-tokens") => Self::SubagentMaxTokens,
+                    Some("refusal") => Self::SubagentRefusal,
+                    Some(_) => Self::SubagentUnknown,
+                },
+                "users-outline", false,
+            ),
+            "webhook" if detail == Some("github") => (Self::Github, "branch-outline", false),
+            "webhook" => (Self::Webhook, "globe-outline", false),
+            "schedule" => (Self::Schedule, "clock-outline", false),
+            "tool-jobs" => (Self::Job, "queue-outline", false),
+            "cordis-host-runner" => (Self::Plugin, "cordis-plugin-outline", false),
+            _ => (Self::Request, "context-injection-outline", false),
+        }
+    }
+
+    pub(super) fn outline(source: &Value) -> Option<Self> {
+        let kind = source["kind"].as_str().filter(|kind| !kind.is_empty())?;
+        Some(Self::style(kind, source["detail"].as_str()).0)
+    }
+}
+
 /// Source family glyph and title of a turn trigger (`turn-trigger.ts`).
 #[derive(Clone, PartialEq, Debug)]
 pub(super) struct Trigger {
-    pub(super) title: &'static str,
+    pub(super) title: TriggerCaption,
     pub(super) glyph: &'static str,
     /// Retry continuation receipt: one compact line, no body.
     pub(super) compact: bool,
@@ -648,7 +713,7 @@ impl Trigger {
     /// Trigger for a waking message source, or `None` for user input and
     /// sources the oracle shows as plain context.
     fn from_message(kind: &str, data: &Value, time: Option<i64>) -> Option<Self> {
-        if super::context_row::is_progress_source(Some(kind)) {
+        if super::context_row::is_progress_source(Some(kind)) || matches!(kind, "user" | "user-question-reply") {
             return None;
         }
         let text = match data.get("content") {
@@ -659,53 +724,15 @@ impl Trigger {
                 .collect(),
             _ => String::new(),
         };
-        let source = data.get("source");
-        let (title, glyph, compact) = match kind {
-            "retry" if text.is_empty() => ("message.continuation.requested", "play-outline", true),
-            "retry" => ("message.trigger.request", "context-injection-outline", false),
-            "goal" => ("message.trigger.goal", "goal-outline", false),
-            "agent-message" => ("message.trigger.agent", "paper-plane-outline", false),
-            "team-message" => ("message.trigger.team", "agent-preset-outline", false),
-            // Claude Code goes on by itself once work it started has ended.
-            "claude-code-continues"
-                if source
-                    .and_then(|source| source.get("work"))
-                    .and_then(Value::as_str)
-                    .is_some_and(|work| matches!(work, "command" | "workflow")) =>
-            {
-                ("message.trigger.job", "queue-outline", false)
-            }
-            "subagent-settled" | "claude-code-continues" => (
-                match source
-                    .and_then(|source| source.get("stopReason"))
-                    .and_then(Value::as_str)
-                {
-                    None | Some("") => "message.trigger.subagent",
-                    Some("completed") => "message.trigger.subagent.completed",
-                    Some("aborted") => "message.trigger.subagent.aborted",
-                    Some("error") => "message.trigger.subagent.error",
-                    Some("max-tokens") => "message.trigger.subagent.maxTokens",
-                    Some("refusal") => "message.trigger.subagent.refusal",
-                    Some(_) => "message.trigger.subagent.unknown",
-                },
-                "users-outline",
-                false,
-            ),
-            "webhook"
-                if source
-                    .and_then(|source| source.get("provider"))
-                    .and_then(Value::as_str)
-                    == Some("github") =>
-            {
-                ("message.trigger.github", "branch-outline", false)
-            }
-            "webhook" => ("message.trigger.webhook", "globe-outline", false),
-            "schedule" => ("message.trigger.schedule", "clock-outline", false),
-            "tool-jobs" => ("message.trigger.job", "queue-outline", false),
-            "cordis-host-runner" => ("message.trigger.plugin", "cordis-plugin-outline", false),
-            "user" | "user-question-reply" => return None,
-            _ => ("message.trigger.request", "context-injection-outline", false),
+        let source = &data["source"];
+        let detail = match kind {
+            "retry" => text.is_empty().then_some("empty"),
+            "claude-code-continues" if matches!(source["work"].as_str(), Some("command" | "workflow")) => Some("job"),
+            "subagent-settled" | "claude-code-continues" => source["stopReason"].as_str(),
+            "webhook" => source["provider"].as_str(),
+            _ => None,
         };
+        let (title, glyph, compact) = TriggerCaption::style(kind, detail);
         Some(Self {
             title,
             glyph,
@@ -729,7 +756,7 @@ mod trigger_tests {
             });
             let message = serde_json::json!({ "content": "It ended.", "source": source });
             let trigger = Trigger::from_message("claude-code-continues", &message, None);
-            trigger.unwrap().title
+            trigger.unwrap().title.key()
         };
         assert_eq!(title("command"), "message.trigger.job");
         assert_eq!(title("workflow"), "message.trigger.job");

@@ -140,6 +140,7 @@ const SMOOTH_SCROLL_MS: f64 = 300.0;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct LoadedTurn {
     pub(super) turn: u32,
+    caption: Option<super::activity::TriggerCaption>,
     pub(super) line: usize,
     pub(super) prompt: String,
     pub(super) response: String,
@@ -147,9 +148,10 @@ pub(super) struct LoadedTurn {
 
 impl LoadedTurn {
     /// Bound one loaded Turn's prompt and reply texts as the rail previews them.
-    pub(super) fn new(turn: u32, line: usize, prompt: Option<&str>, response: Option<&str>) -> Self {
+    pub(super) fn new(turn: u32, line: usize, prompt: Option<&str>, response: Option<&str>, caption: Option<super::activity::TriggerCaption>) -> Self {
         Self {
             turn,
+            caption,
             line,
             prompt: prompt.map_or_else(String::new, |text| {
                 preview_text([text], PROMPT_PREVIEW_LIMIT)
@@ -275,11 +277,39 @@ pub(super) enum Anchor {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct RailItem {
     key: MarkKey,
-    /// The delivered row even when this is the first mark of its turn.
-    message_seq: Option<u64>,
+    input: MarkInput,
     pub(super) prompt: String,
     pub(super) response: String,
     pub(super) anchor: Anchor,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MarkInput {
+    /// The delivered row even when this is the first mark of its turn.
+    Message(u64),
+    Command,
+    LegacyPrompt,
+    Automatic(Option<super::activity::TriggerCaption>),
+}
+
+impl RailItem {
+    fn message_seq(&self) -> Option<u64> {
+        match self.input { MarkInput::Message(seq) => Some(seq), _ => None }
+    }
+
+    fn is_prompt(&self) -> bool { !matches!(self.input, MarkInput::Automatic(_)) }
+
+    fn length_factor(&self, mixed: bool, active: bool) -> f32 {
+        if mixed && !active && !self.is_prompt() { 0.5 } else { 1.0 }
+    }
+
+    fn preview_title(&self, cx: &App) -> SharedString {
+        match self.input {
+            MarkInput::Automatic(Some(caption)) => cx.t("chat", caption.key()),
+            _ if self.prompt.is_empty() => cx.t_with("chat", "chat.turnNavigation.turn", &[("turn", &self.key.turn.to_string())]),
+            _ => self.prompt.clone().into(),
+        }
+    }
 }
 
 fn safe_index(value: &Value) -> Option<u64> {
@@ -327,7 +357,8 @@ fn merge(
     let mut by_key = BTreeMap::<MarkKey, RailItem>::new();
     for (turn, seq, prompt, response) in outline.and_then(Value::as_array).into_iter().flatten().filter_map(parse) {
         let key = MarkKey::turn(turn);
-        by_key.insert(key, RailItem { key, message_seq: None, prompt, response, anchor: Anchor::Unloaded { seq } });
+        let input = if prompt.is_empty() { MarkInput::Automatic(None) } else { MarkInput::LegacyPrompt };
+        by_key.insert(key, RailItem { key, input, prompt, response, anchor: Anchor::Unloaded { seq } });
     }
     for item in loaded {
         let key = MarkKey::turn(item.turn);
@@ -345,10 +376,12 @@ fn merge(
                 own.to_owned()
             }
         };
+        let prompt = fill(&item.prompt, outline.map(|entry| &entry.prompt));
+        let input = if prompt.is_empty() { MarkInput::Automatic(item.caption) } else { MarkInput::LegacyPrompt };
         let merged = RailItem {
             key,
-            message_seq: None,
-            prompt: fill(&item.prompt, outline.map(|entry| &entry.prompt)),
+            input,
+            prompt,
             response: fill(&item.response, outline.map(|entry| &entry.response)),
             anchor: hidden_start.map_or(Anchor::Loaded { line: item.line }, |seq| Anchor::Unloaded { seq }),
         };
@@ -360,7 +393,28 @@ fn merge(
         delivered.insert((item.turn, item.seq),
             (item.first, item.prompt.clone(), item.response.clone(), Anchor::Loaded { line: item.line }));
     }
-    for (turn, seq, prompt, response) in message_outline.and_then(Value::as_array).into_iter().flatten().filter_map(parse) {
+    for raw in message_outline.and_then(Value::as_array).into_iter().flatten() {
+        let Some((turn, seq, prompt, response)) = parse(raw) else { continue; };
+        if raw["trigger"].is_object() || raw["command"] == true {
+            let key = MarkKey::turn(turn);
+            let existing = by_key.remove(&key);
+            let input = if raw["command"] == true {
+                MarkInput::Command
+            } else {
+                let caption = super::activity::TriggerCaption::outline(&raw["trigger"])
+                    .or_else(|| existing.as_ref().and_then(|item| match item.input {
+                        MarkInput::Automatic(caption) => caption,
+                        _ => None,
+                    }));
+                MarkInput::Automatic(caption)
+            };
+            let (anchor, response) = match existing {
+                Some(old) => (old.anchor, if response.is_empty() { old.response } else { response }),
+                None => (Anchor::Unloaded { seq }, response),
+            };
+            by_key.insert(key, RailItem { key, input, prompt, response, anchor });
+            continue;
+        }
         let at = (turn, seq);
         let loaded = delivered.get(&at);
         let anchor = loaded.map_or(Anchor::Unloaded { seq }, |item| item.3);
@@ -373,12 +427,13 @@ fn merge(
     for ((turn, seq), (can_replace_turn, prompt, response, anchor)) in delivered {
         let base = MarkKey::turn(turn);
         let first = preceding_turn.replace(turn) != Some(turn);
-        let key = if first && (can_replace_turn || !by_key.contains_key(&base)) {
+        let prior = by_key.get(&base);
+        let key = if first && (prior.is_none() || can_replace_turn && prior.is_some_and(|item| item.input != MarkInput::Command)) {
             base
         } else {
             MarkKey { turn, extra: Some(seq) }
         };
-        by_key.insert(key, RailItem { key, message_seq: Some(seq), prompt, response, anchor });
+        by_key.insert(key, RailItem { key, input: MarkInput::Message(seq), prompt, response, anchor });
     }
     by_key.into_values().collect()
 }
@@ -462,6 +517,7 @@ pub(super) struct TurnRail {
     message_outline: Option<Value>,
     outline_seq: Option<i64>,
     head: Option<ClippedHead>,
+    has_prompts: bool,
     scroll_top: f32,
     height: f32,
     placed: bool,
@@ -515,6 +571,7 @@ impl TurnRail {
 
     pub(super) fn sync_loaded(&mut self, turns: &[LoadedTurn], messages: &[LoadedMessage]) {
         self.items = merge(turns, messages, self.turn_outline.as_ref(), self.message_outline.as_ref(), self.head);
+        self.has_prompts = self.items.iter().any(RailItem::is_prompt);
     }
 
     pub(super) fn set_clipped_head(&mut self, turn: Option<u64>, projection: &TranscriptProjection, activity: &super::activity::Activity) {
@@ -622,7 +679,7 @@ impl TurnRail {
 
     fn landing_for(&self, key: MarkKey, seq: Option<u64>) -> Option<usize> {
         self.items.iter().filter(|item| match seq {
-            Some(seq) => item.key.turn == key.turn && item.message_seq == Some(seq),
+            Some(seq) => item.key.turn == key.turn && item.message_seq() == Some(seq),
             None => item.key == key,
         }).find_map(|item| match item.anchor {
             Anchor::Loaded { line } => Some(line),
@@ -1072,7 +1129,7 @@ impl Hero {
                 self.cancel_jump();
                 self.land_on_line(line);
             }
-            Anchor::Unloaded { seq } => self.jump_to_unloaded(key, seq, item.message_seq, fetch, window, cx),
+            Anchor::Unloaded { seq } => self.jump_to_unloaded(key, seq, item.message_seq(), fetch, window, cx),
         }
         cx.notify();
     }
@@ -1165,11 +1222,12 @@ impl Hero {
             let item = &self.turn.rail.items[index];
             let key = item.key;
             let is_active = active == Some(key);
-            let look = resting(
+            let mut look = resting(
                 matches!(item.anchor, Anchor::Unloaded { .. }),
                 !is_active && preview_turn == Some(key),
                 is_active,
             );
+            look.scale *= item.length_factor(self.turn.rail.has_prompts, is_active);
             let (look, transitioning) = self.turn.rail.look_at(key, look, now);
             moving |= transitioning;
             let busy = busy_turn == Some(key) && !reduced;
@@ -1257,10 +1315,10 @@ impl Hero {
                 "active": active.map(|mark| mark.turn),
                 "preview": preview_turn.map(|mark| mark.turn),
                 "busy": busy_turn.map(|mark| mark.turn),
-                "activeMessageSeq": active.and_then(|mark| self.turn.rail.item(mark)).and_then(|item| item.message_seq),
+                "activeMessageSeq": active.and_then(|mark| self.turn.rail.item(mark)).and_then(RailItem::message_seq),
                 "marks": self.turn.rail.items.iter().enumerate().map(|(index, item)| serde_json::json!({
                     "turn": item.key.turn,
-                    "messageSeq": item.message_seq,
+                    "messageSeq": item.message_seq(),
                     "loaded": matches!(item.anchor, Anchor::Loaded { .. }),
                     "line": match item.anchor { Anchor::Loaded { line } => Some(line), Anchor::Unloaded { .. } => None },
                     "y": origin_y + frame_top + mark_center(index) - scroll_top,
@@ -1369,11 +1427,7 @@ fn mark(
 fn preview_card(item: &RailItem, top: f32, size: gpui::Size<gpui::Pixels>, entered: f32, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let p = theme.palette;
-    let prompt: SharedString = if item.prompt.is_empty() {
-        cx.t_with("chat", "chat.turnNavigation.turn", &[("turn", &item.key.turn.to_string())])
-    } else {
-        item.prompt.clone().into()
-    };
+    let prompt = item.preview_title(cx);
     div()
         .absolute()
         .top(px(top))
@@ -1427,6 +1481,105 @@ mod reader_tests;
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[gpui::test]
+    fn mixed_goal_rounds_keep_short_labels_and_last_replies_across_reopen(cx: &mut gpui::TestAppContext) {
+        use dsh_ui_prelude::{Appearance, Catalog, Locale, Theme};
+        use super::run_memory::record;
+
+        let mut log = Vec::new();
+        let mut outline = Vec::new();
+        for turn in 1..=12 {
+            let start = log.len();
+            let human = turn <= 2;
+            log.push(record(start, "turn/start", json!({"turn":turn})));
+            log.push(record(start + 1, "user/message", json!({"role":"user","id":format!("user-{turn}"),
+                "source":{"kind":if human { "user" } else { "goal" }},
+                "content":[{"type":"text","text":if human { "Check the fixture" } else { "Continue the fixture" }}]})));
+            for (step, text) in [(1, "Intermediate"), (2, "The last answer")] {
+                log.push(record(log.len(), "assistant/message", json!({"turn":turn,"step":step,"stream":[],
+                    "message":{"id":format!("reply-{turn}-{step}"),"role":"assistant","source":{"kind":"model"},
+                    "content":[{"type":"text","text":text}]}})));
+            }
+            log.push(record(log.len(), "turn/end", json!({"turn":turn,"reason":{"kind":"completed"}})));
+            let bar = if human {
+                json!({"turn":turn,"seq":start + 1,"prompt":"Check the fixture","response":"The last answer"})
+            } else {
+                json!({"turn":turn,"seq":start,"prompt":"","trigger":{"kind":"goal"},"response":"The last answer"})
+            };
+            outline.push(bar);
+        }
+        let cursor = log.len() - 1;
+        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Dark, Locale::En));
+        let (view, cx) = cx.add_window_view(Hero::new);
+        cx.simulate_resize(gpui::size(px(1600.0), px(900.0)));
+        for cold in [false, true] {
+            view.update_in(cx, |hero, window, cx| {
+                Theme::init(cx, if cold { Appearance::Light } else { Appearance::Dark });
+                hero.turn = super::super::composer::Turn::new();
+                let cut = if cold { log.len() - 5 } else { 0 };
+                hero.receive_session(json!({"type":"snapshot","cursor":cursor,"hasMore":cold,"records":log[cut..],
+                    "projections":{"asOfSeq":cursor,"values":{"messageOutline":outline}}}), window, cx);
+                let rail = &hero.turn.rail;
+                assert_eq!(rail.items.len(), 12);
+                assert!(rail.has_prompts);
+                assert_eq!(rail.items.iter().filter(|item| item.is_prompt()).count(), 2);
+                assert_eq!(matches!(rail.items[2].anchor, Anchor::Unloaded { .. }), cold);
+                for item in &rail.items[2..] {
+                    assert_eq!(item.length_factor(true, false), 0.5);
+                    assert_eq!(item.length_factor(true, true), 1.0);
+                    assert_eq!(item.length_factor(false, false), 1.0);
+                    assert_eq!(item.response, "The last answer");
+                }
+                for locale in Locale::ALL {
+                    Catalog::init(cx, locale);
+                    let expected = match locale {
+                        Locale::En => "Continuing goal", Locale::De => "Weiterführendes Ziel",
+                        Locale::Es => "Objetivo continuo", Locale::Fr => "Objectif continu",
+                        Locale::Ja => "目標を継続中", Locale::Pt => "Objetivo contínuo",
+                        Locale::Ru => "Постоянная цель", Locale::Zh => "继续执行目标",
+                    };
+                    assert_eq!(rail.items[2].preview_title(cx).as_ref(), expected);
+                }
+                Catalog::init(cx, Locale::En);
+            });
+            for _ in 0..3 { cx.update(|window, cx| window.draw(cx).clear()); }
+            view.read_with(cx, |hero, _| {
+                let rail = &hero.turn.rail;
+                // The last round is active, so it keeps its full 20px length.
+                assert_eq!(rail.marks[&MarkKey::turn(12)].to.scale, 1.0);
+                let rest = if cold { 0.4 } else { 0.6 };
+                assert_eq!(rail.marks[&MarkKey::turn(3)].to.scale, rest / 2.0);
+                assert_eq!(rail.marks[&MarkKey::turn(2)].to.scale, rest);
+            });
+        }
+        view.update_in(cx, |hero, window, cx| {
+            hero.turn = super::super::composer::Turn::new();
+            hero.receive_session(json!({"type":"snapshot","cursor":cursor,"hasMore":false,"records":log[10..],
+                "projections":{"asOfSeq":cursor,"values":{"messageOutline":outline[2..]}}}), window, cx);
+            assert!(!hero.turn.rail.has_prompts);
+        });
+        for _ in 0..3 { cx.update(|window, cx| window.draw(cx).clear()); }
+        view.read_with(cx, |hero, _| assert_eq!(hero.turn.rail.marks[&MarkKey::turn(3)].to.scale, 0.6));
+    }
+
+    #[test]
+    fn a_command_only_prompt_is_full_length_and_uses_its_turn_anchor() {
+        assert!(size_of::<MarkInput>() <= size_of::<Option<u64>>());
+        assert!(size_of::<LoadedTurn>() <= 2 * size_of::<usize>() + 2 * size_of::<String>());
+        let turn = LoadedTurn::new(2, 7, None, Some("Answered"), Some(super::super::activity::TriggerCaption::Goal));
+        let wire = json!([
+            {"turn":1,"seq":2,"prompt":"make it faster","response":"Planned"},
+            {"turn":2,"seq":6,"prompt":"fix the tests","response":"Answered","command":true},
+        ]);
+        let lines = merge(&[turn], &[], None, Some(&wire), None);
+        assert_eq!(lines.len(), 2);
+        assert!(lines.iter().all(RailItem::is_prompt));
+        assert_eq!(lines[0].prompt, "make it faster");
+        assert_eq!(lines[1].prompt, "fix the tests");
+        assert_eq!(lines[1].anchor, Anchor::Loaded { line: 7 });
+        assert_eq!(merge(&[], &[], None, Some(&wire), None)[1].anchor, Anchor::Unloaded { seq: 6 });
+    }
 
     #[test]
     fn a_short_opening_pages_without_a_scroll() {
@@ -1956,7 +2109,7 @@ mod tests {
                 };
                 let check = |chat: &Hero| {
                     let content = chat.turn.rail.items.iter().map(|item|
-                        (item.message_seq, item.prompt.as_str(), item.response.as_str())).collect::<Vec<_>>();
+                        (item.message_seq(), item.prompt.as_str(), item.response.as_str())).collect::<Vec<_>>();
                     assert_eq!(content, [(Some(1), "Start Claude", ""),
                         (Some(4), "", "I can see the picture"), (Some(10), "Check the output", answer)]);
                 };
@@ -1980,7 +2133,7 @@ mod tests {
                             "hasMore":cut>0,"openingTurn":opening})).unwrap();
                         chat.turn.rail.busy = Some(mark.key);
                         assert!(chat.prepend_jump(vec![page.into()], cut > 0));
-                        chat.finish_jump(mark.key, mark.message_seq);
+                        chat.finish_jump(mark.key, mark.message_seq());
                         assert_eq!(chat.turn.rail.busy, None);
                         assert!(chat.turn.rail.inset_pending);
                         let line = chat.turn.rail.landed.expect("exact message row after prepend");
@@ -2006,7 +2159,7 @@ mod tests {
             {"turn":3,"seq":7,"prompt":"","response":"Second scheduled run"},
         ]);
         let items = merge(&[], &[], Some(&turns), Some(&json!([])), None);
-        assert_eq!(items.iter().map(|item| (item.key, item.message_seq)).collect::<Vec<_>>(),
+        assert_eq!(items.iter().map(|item| (item.key, item.message_seq())).collect::<Vec<_>>(),
             [(MarkKey::turn(2), None), (MarkKey::turn(3), None)]);
         assert_eq!(items[1].response, "Second scheduled run");
     }
@@ -2109,6 +2262,7 @@ mod tests {
     fn loaded_anchor_wins_and_borrows_empty_previews() {
         let loaded = [LoadedTurn {
             turn: 2,
+            caption: None,
             line: 7,
             prompt: String::new(),
             response: "loaded".into(),

@@ -560,6 +560,53 @@ fn view_checkpoint_serves_validated_views_without_log_reads() {
 }
 
 #[test]
+fn old_message_outline_replays_without_rewriting_the_turn_outline() {
+    use crate::integration::{message_outline_definition, turn_outline_definition};
+
+    let registry = registry();
+    let message = message_outline_definition();
+    let turn = turn_outline_definition();
+    let _message = registry.register(Arc::new(ClosureProjection {
+        version: message.state_version.try_into().unwrap(), definition: message,
+    })).unwrap();
+    let _turn = registry.register(Arc::new(ClosureProjection {
+        version: turn.state_version.try_into().unwrap(), definition: turn,
+    })).unwrap();
+    let session = MemorySession::new("old-outline");
+    registry.notify_session_created(&session);
+    for (kind, data) in [
+        ("turn/start", json!({"turn":1})),
+        ("user/message", json!({"source":{"kind":"user"},"content":[{"type":"text","text":"Ask"}]})),
+        ("turn/end", json!({"turn":1})),
+        ("turn/start", json!({"turn":2})),
+        ("user/message", json!({"source":{"kind":"schedule"},"content":[{"type":"text","text":"Wake"}]})),
+        ("assistant/message", json!({"turn":2,"message":{"content":[{"type":"text","text":"Finished the job"}]}})),
+        ("turn/end", json!({"turn":2})),
+    ] {
+        registry.drive(&session, &session.push(kind, data)).unwrap();
+    }
+    let mut checkpoint = registry.checkpoint(&session).unwrap();
+    let turn_row = checkpoint["turnOutline"].clone();
+    let before = registry.view_checkpoint(&checkpoint, None).unwrap();
+    let row = checkpoint.get_mut("messageOutline").unwrap();
+    row.ver = 1;
+    row.val = json!({"openTurn":null,"draft":"","entries":[{"turn":1,"seq":1,"prompt":"Ask","response":""}]});
+    let saved = registry.view_checkpoint(&checkpoint, None).unwrap();
+    assert!(saved.get("messageOutline").is_none());
+    let floor = registry.restore_floor(&checkpoint).unwrap();
+    assert_eq!(floor, 0);
+    let (restored, upgraded) = registry.restore(&checkpoint, &session.events_from(floor), floor, &session.header(), 0).unwrap();
+    assert_eq!(upgraded["messageOutline"].ver, 2);
+    assert_eq!(upgraded["turnOutline"].ver, turn_row.ver);
+    assert_eq!(upgraded["turnOutline"].seq, turn_row.seq);
+    assert_eq!(serde_json::to_vec(&upgraded["turnOutline"].val).unwrap(), serde_json::to_vec(&turn_row.val).unwrap());
+    assert_eq!(serde_json::to_vec(&restored.values["turnOutline"]).unwrap(), serde_json::to_vec(&saved["turnOutline"]).unwrap());
+    assert_eq!(restored.values["messageOutline"], before["messageOutline"]);
+    assert_eq!(restored.values["messageOutline"][1]["trigger"]["kind"], "schedule");
+    assert_eq!(restored.values["messageOutline"][1]["response"], "Finished the job");
+}
+
+#[test]
 fn restore_seeds_from_a_usable_row_and_refreshes_the_checkpoint() {
     let registry = registry();
     let _marks = registry.register(Arc::new(MarksUnit)).unwrap();
