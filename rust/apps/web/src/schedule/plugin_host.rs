@@ -149,11 +149,18 @@ async fn next_due(file: PathBuf, now: i64) -> Option<i64> {
         .pointer("/tables/tasks")?
         .as_object()?
         .values()
-        .filter_map(|task| {
-            next_delivery_at(&decode_schedule_task(task).ok()?, NEW_SESSION_INTERVAL_MS)
-        })
+        .filter_map(due_at)
         .filter(|due| *due > now)
         .min()
+}
+
+fn due_at(task: &Value) -> Option<i64> {
+    let mut task = task.clone();
+    // Version 3 says in `destination` where a new chat starts. The time does not depend on it.
+    if let Some(create) = task.pointer_mut("/target/create").and_then(Value::as_object_mut) {
+        create.remove("destination");
+    }
+    next_delivery_at(&decode_schedule_task(&task).ok()?, NEW_SESSION_INTERVAL_MS)
 }
 
 fn now_ms() -> i64 {

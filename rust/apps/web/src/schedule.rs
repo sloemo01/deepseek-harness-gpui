@@ -26,7 +26,7 @@ use dsh_core_agent::{Agent, UserMessage};
 use dsh_schedule_schedule::units::u024b::{
     DomainScheduleStore, MemoryScheduleStore, ScheduleAgent, ScheduleCancellation,
     ScheduleHostFacade, ScheduleMessage, ScheduleRuntimeError, ScheduleService, ScheduleServiceError, ScheduleStore,
-    schedule_domain_spec,
+    ScheduleTask, schedule_domain_spec,
 };
 use dsh_schedule_schedule::units::u024c::types::{
     ScheduleConfig, ScheduleCreateRequest as ScheduleCreateInput, ScheduleDeliveryHistoryRequest,
@@ -425,6 +425,41 @@ pub(crate) fn tasks_file(state_root: &Path) -> std::path::PathBuf {
     state_root.join("storages/schedule.json")
 }
 
+const NEWER_TASKS: &str =
+    "schedules are off: the stored tasks have a newer form, which only the schedule plugin can change";
+
+/// Stands in for tasks stored as version 3. Writing them in the older form would lose where their
+/// chats start, so none are listed, delivered or changed, and the file stays as it is.
+struct NewerTasks;
+
+#[async_trait]
+impl ScheduleStore for NewerTasks {
+    async fn list(&self) -> Result<Vec<ScheduleTask>, String> {
+        Ok(Vec::new())
+    }
+
+    async fn get(&self, _id: &str) -> Result<Option<ScheduleTask>, String> {
+        Ok(None)
+    }
+
+    async fn put(&self, _task: &ScheduleTask) -> Result<(), String> {
+        Err(NEWER_TASKS.to_owned())
+    }
+
+    async fn delete(&self, _id: &str) -> Result<bool, String> {
+        Err(NEWER_TASKS.to_owned())
+    }
+
+    async fn delete_many(&self, _ids: &[String]) -> Result<usize, String> {
+        Err(NEWER_TASKS.to_owned())
+    }
+}
+
+async fn stored_version(file: &Path) -> Option<u64> {
+    let stored = tokio::fs::read(file).await.ok()?;
+    serde_json::from_slice::<Value>(&stored).ok()?.pointer("/unit/version")?.as_u64()
+}
+
 /// Open the oracle-compatible whole-unit JSON schedule domain under the web
 /// backend state root and compose the management service over it. The tasks of
 /// another scheduler are not read: the service then stays empty.
@@ -450,11 +485,15 @@ pub(crate) async fn open_schedule_service(
         },
     );
     let store: Arc<dyn ScheduleStore> = if host.owns_tasks() {
-        let domain = facility
-            .open(schedule_domain_spec())
-            .await
-            .map_err(|error| error.to_string())?;
-        Arc::new(DomainScheduleStore::open(domain).map_err(|error| error.to_string())?)
+        let opened = facility.open(schedule_domain_spec()).await.map_err(|error| error.to_string());
+        match opened {
+            Ok(domain) => Arc::new(DomainScheduleStore::open(domain).map_err(|error| error.to_string())?),
+            Err(_) if stored_version(&tasks_file(state_root)).await == Some(3) => {
+                tracing::warn!("{NEWER_TASKS}");
+                Arc::new(NewerTasks)
+            }
+            Err(error) => return Err(error),
+        }
     } else {
         Arc::new(MemoryScheduleStore::default())
     };
@@ -655,6 +694,34 @@ mod tests {
             },
             target: Some(ScheduleTargetRequest::NewOnce { create: None }),
         }
+    }
+
+    #[tokio::test]
+    async fn tasks_stored_as_version_3_do_not_stop_the_start_and_stay_as_they_are() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = tasks_file(folder.path());
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let stored = json!({
+            "unit": { "name": "schedule", "version": 3 },
+            "global": null,
+            "tables": { "tasks": { "schedule-a": {
+                "record": {
+                    "id": "schedule-a", "kind": "at", "title": "Title", "prompt": "Prompt",
+                    "scheduledAt": "2099-01-01T00:00:00.000Z"
+                },
+                "target": { "kind": "new", "create": { "destination": { "kind": "workspace", "workspaceId": "w" } } }
+            } } }
+        })
+        .to_string();
+        std::fs::write(&file, &stored).unwrap();
+
+        let (service, _backend) = open_schedule_service(folder.path(), Arc::new(StubScheduleHost))
+            .await
+            .expect("a newer file must not stop the start");
+        let endpoints = ScheduleEndpoints::new(service);
+        assert_eq!(endpoints.catalog().unwrap(), json!([]));
+        assert!(endpoints.create(create_request(), uncancelled()).await.is_err());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), stored);
     }
 
     #[tokio::test]

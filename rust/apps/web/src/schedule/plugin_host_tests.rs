@@ -59,6 +59,30 @@ async fn the_next_due_task_is_the_first_active_one_after_now() {
     assert_eq!(next_due("/nowhere/schedule.json".into(), now).await, None);
 }
 
+#[tokio::test]
+async fn a_task_of_every_stored_version_has_its_time_read() {
+    let now = 1_800_000_000_000;
+    let destinations = [
+        json!({ "destination": { "kind": "workspace", "workspaceId": "w" }, "agentPreset": "coder" }),
+        json!({ "destination": { "kind": "directory", "cwd": "/project" } }),
+        json!({ "destination": { "kind": "default" } }),
+        // As versions 1 and 2 wrote it.
+        json!({ "cwd": "/project" }),
+    ];
+    for create in destinations {
+        for kind in ["new", "new_once"] {
+            let mut task = row("active", now + 40);
+            task["target"] = json!({ "kind": kind, "create": create });
+            let (_folder, file) = store(&[task]);
+            assert_eq!(next_due(file, now).await, Some(now + 40), "{kind} {create}");
+        }
+    }
+    // Version 1 bound a task to its chat beside the record.
+    let first = json!({ "record": row("active", now + 40)["record"], "sessionId": "session-a" });
+    let (_folder, file) = store(&[first]);
+    assert_eq!(next_due(file, now).await, Some(now + 40));
+}
+
 /// Without this a task due while the app is idle waits until the app is used
 /// again: the worker stops with the row's timer.
 #[tokio::test]
