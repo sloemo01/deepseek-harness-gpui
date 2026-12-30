@@ -422,7 +422,7 @@ fn more_button(
                 .text_size(px(12.0))
                 .line_height(px(20.0))
                 .text_color(p.alias_label_tertiary)
-                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                .hover(move |style| style.text_color(p.alias_label_secondary))
                 .child(label)
                 .on_click(move |_, window, cx| on(MineGesture::ToggleGroup(id), window, cx))
                 .on_key_down(move |event, window, cx| {
@@ -826,6 +826,35 @@ fn column_skeleton(animate: bool, cx: &App) -> AnyElement {
         return body().into_any_element();
     }
     gpui::live("plugin-loading-pulse", Duration::from_secs(2), move |time| {
+        let delta = if time <= 0.4 { time / 0.4 } else { (0.8 - time) / 0.4 };
+        let eased = motion::cubic_bezier((0.36, 0.0, 0.64, 1.0), delta);
+        body().opacity(1.0 - 0.4 * eased)
+    })
+    .filling()
+    .into_any_element()
+}
+
+/// What the right column shows while the chosen page is on its way.
+pub(super) fn detail_skeleton(animate: bool, cx: &App) -> AnyElement {
+    let fill = cx.theme().palette.alias_bg_skeleton;
+    let bar = move |width: f32, height: f32| div().w(px(width)).h(px(height)).rounded(px(radius::XS)).bg(fill);
+    let body = move || {
+        div()
+            .debug_selector(|| "plugin-detail-loading".into())
+            .flex()
+            .flex_col()
+            .w_full()
+            .pt(px(style::detail::TOP_INSET))
+            .gap(px(14.0))
+            .child(bar(48.0, 48.0))
+            .child(bar(144.0, 22.0))
+            .child(bar(280.0, 12.0))
+            .child(bar(96.0, 36.0))
+    };
+    if !animate {
+        return body().into_any_element();
+    }
+    gpui::live("plugin-detail-loading-pulse", Duration::from_secs(2), move |time| {
         let delta = if time <= 0.4 { time / 0.4 } else { (0.8 - time) / 0.4 };
         let eased = motion::cubic_bezier((0.36, 0.0, 0.64, 1.0), delta);
         body().opacity(1.0 - 0.4 * eased)

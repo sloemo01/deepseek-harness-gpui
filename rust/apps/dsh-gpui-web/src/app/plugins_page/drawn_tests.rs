@@ -142,6 +142,45 @@ fn the_permissions_follow_the_picture(cx: &mut gpui::TestAppContext) {
     }
 }
 
+#[gpui::test]
+fn the_computer_use_page_ends_with_its_last_block(cx: &mut gpui::TestAppContext) {
+    let (hero, page, cx) = opened(vec![computer_use()], cx);
+    // Before the page is drawn, so that it does not ask the Host.
+    hero.update(cx, |hero, cx| hero.observe_cua_for_test(cx));
+    page.update(cx, |page, cx| {
+        page.show_item(crate::app::cua_authorize::ITEM, cx)
+    });
+    for width in [900., 1280., 1664., 1800.] {
+        cx.simulate_resize(gpui::size(px(width), px(700.)));
+        hero.update(cx, |hero, cx| hero.observe_cua_for_test(cx));
+        cx.run_until_parked();
+        // The page is laid out by the width that the frame before measured.
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        let scroll = page.read_with(cx, |page, _| page.scroll.clone());
+        let end = scroll.bounds().bottom() + scroll.max_offset().height;
+        // The last line of the page, and the panel around it.
+        let panel = at("computer-use-permissions", cx).bottom();
+        let last = at("cua-permission-hint", cx).bottom();
+        assert_eq!(panel, last, "{width}");
+        let last = last - scroll.offset().y;
+        assert!(
+            end - last >= px(0.) && end - last <= px(96.),
+            "{width}: the page ends at {end:?}, its last block at {last:?}"
+        );
+        at("cua-app-badge-accessibility", cx);
+        the_list_follows_the_bar(cx, width);
+    }
+}
+
+/// Between the bar and the list's rows is only the search field.
+#[track_caller]
+fn the_list_follows_the_bar(cx: &mut VisualTestContext, width: f32) {
+    let (bar, list) = (at("plugin-page-bar", cx), at("plugin-mine-scroll", cx));
+    let gap = list.top() - bar.bottom();
+    assert!(gap >= px(0.) && gap <= px(70.), "{width}: {gap:?} from the bar to the list");
+}
+
 /// Short pages leave the layout engine free to try the page at its content's size.
 #[gpui::test]
 fn the_bar_keeps_the_whole_width_on_every_page(cx: &mut gpui::TestAppContext) {
@@ -173,6 +212,7 @@ fn the_bar_keeps_the_whole_width_on_every_page(cx: &mut gpui::TestAppContext) {
             assert!(bar.left() <= list.left(), "{item:?} {width}: {bar:?} {list:?}");
             assert_eq!(bar.right(), px(width), "{item:?} {width}: {bar:?}");
             assert!(bar.size.height <= px(53.), "{item:?} {width}: {bar:?}");
+            the_list_follows_the_bar(cx, width);
         }
     }
 }
@@ -194,6 +234,37 @@ fn the_built_in_titles_have_an_entry_and_a_page_with_their_model(cx: &mut gpui::
     page.update(cx, |page, cx| page.show_item(auxiliary::TITLES_ITEM, cx));
     cx.run_until_parked();
     at("builtin-titles-page", cx);
+}
+
+#[gpui::test]
+fn the_timeline_settings_stand_in_columns_and_its_levels_in_pairs(cx: &mut gpui::TestAppContext) {
+    const TIMELINE: &str = "@deepseek-ai/dsh-timeline";
+    let (_, page, cx) = opened(vec![bundle(TIMELINE, "timeline-experimental", TIMELINE)], cx);
+    cx.simulate_resize(gpui::size(px(1664.), px(1003.)));
+    page.update(cx, |page, cx| page.show_named_bundle(TIMELINE, cx));
+    cx.run_until_parked();
+    // The page's own read finds no Host, so the settings are handed to it after.
+    page.update(cx, |page, cx| {
+        let served = json!({ "ns": "timeline-experimental", "revision": 0, "value": {} });
+        page.apply_settings_directory(&[served], true, cx);
+    });
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let (language, decimals) = (at("timeline-language", cx), at("timeline-decimals", cx));
+    assert_eq!(language.top(), decimals.top());
+    assert!(language.right() < decimals.left());
+    // A column is as wide as its name, so that a long one doesn't run into the next.
+    let (todo, sidebar) = (at("timeline-todo", cx), at("timeline-sidebar", cx));
+    assert!(todo.size.width > sidebar.size.width, "{todo:?} {sidebar:?}");
+    if sidebar.top() == todo.top() {
+        assert_eq!(sidebar.left() - todo.right(), px(40.), "{todo:?} {sidebar:?}");
+    }
+    let (first, second) = (at("timeline-level-card-0", cx), at("timeline-level-card-1", cx));
+    if let Some(third) = cx.debug_bounds("timeline-level-card-2") {
+        assert_eq!(third.size.width, first.size.width, "beside the button that adds one");
+    }
+    assert_eq!(first.top(), second.top());
 }
 
 #[gpui::test]
@@ -236,15 +307,37 @@ fn connectors_stand_in_the_list_and_have_no_tab(cx: &mut gpui::TestAppContext) {
         cx.run_until_parked();
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
-        let (column, actions) = (at("connector-page", cx), at("connector-page-actions", cx));
-        let picture = at("connector-page-preview", cx);
-        assert_eq!(picture.top() - actions.bottom(), px(24.), "{width}");
-        assert_eq!(
-            (picture.right(), picture.bottom()),
-            (column.right(), column.bottom()),
-            "{width}"
-        );
+        // As a plugin's page: the picture beside the text where there is room.
+        let (column, text) = (at("connector-page", cx), at("plugin-detail-identity", cx));
+        let picture = at("plugin-detail-preview", cx);
+        if column.size.width >= px(741.) {
+            assert_eq!(picture.left() - text.right(), px(64.), "{width}");
+            assert_eq!(picture.top(), text.top(), "{width}");
+        } else {
+            assert_eq!(picture.top() - text.bottom(), px(24.), "{width}");
+        }
+        assert_eq!(picture.right(), column.right(), "{width}");
     }
+}
+
+#[gpui::test]
+fn the_first_press_on_a_connector_opens_its_page(cx: &mut gpui::TestAppContext) {
+    let (_, _, cx) = opened(vec![market(), connectors()], cx);
+    let row = at("plugin-mine-row-connector:notion", cx);
+    cx.simulate_click(row.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    at("connector-page", cx);
+}
+
+#[gpui::test]
+fn a_chosen_page_that_is_not_there_yet_shows_as_loading(cx: &mut gpui::TestAppContext) {
+    let (_, page, cx) = opened(vec![computer_use()], cx);
+    page.update(cx, |page, cx| {
+        page.navigation.set_view(View::Package { name: "not-listed-yet".into(), origin: Default::default() });
+        cx.notify();
+    });
+    cx.run_until_parked();
+    at("plugin-detail-loading", cx);
 }
 
 #[gpui::test]
@@ -326,4 +419,48 @@ fn the_version_information_is_a_tab_beside_the_settings(cx: &mut gpui::TestAppCo
     cx.simulate_click(settings.center(), gpui::Modifiers::default());
     draw(cx);
     assert!(cx.debug_bounds("plugin-detail-information").is_none());
+}
+
+#[gpui::test]
+fn an_entry_without_a_picture_keeps_the_narrow_text_column(cx: &mut gpui::TestAppContext) {
+    let (_, page, cx) = opened(vec![computer_use()], cx);
+    page.update(cx, |page, cx| {
+        let served = [json!({
+            "ns": agent_loop_card::NAMESPACE, "revision": 1, "value": {}, "base": {}, "user": {}
+        })];
+        page.apply_settings_directory(&served, true, cx);
+        page.show_item(agent_loop_card::NAMESPACE, cx);
+    });
+    cx.simulate_resize(gpui::size(px(1800.), px(821.)));
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let text = at("plugin-detail-identity", cx);
+    assert!(text.size.width < px(400.), "{text:?}");
+}
+
+#[gpui::test]
+fn a_plugin_page_stacks_each_fact_and_parts_the_components(cx: &mut gpui::TestAppContext) {
+    use dsh_client_ui_plugin_manager::units::u153b::navigation::{Origin, View};
+    let mut voice = bundle("@deepseek-ai/voice", "voice", "voice");
+    voice.0.optional = true;
+    let (_, page, cx) = opened(vec![voice], cx);
+    page.update(cx, |page, cx| {
+        page.navigation.set_view(View::Package {
+            name: "@deepseek-ai/voice".into(),
+            origin: Origin::default(),
+        });
+        cx.notify();
+    });
+    cx.simulate_resize(gpui::size(px(1800.), px(1400.)));
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let (name, value) = (at("plugin-fact-name", cx), at("plugin-fact-value", cx));
+    assert!(value.top() >= name.bottom(), "{name:?} {value:?}");
+    assert_eq!(value.left(), name.left());
+    let tab = at("plugin-detail-tab-settings", cx);
+    let parts = at("plugin-detail-components", cx);
+    let gap = parts.top() - tab.bottom();
+    assert!(gap >= px(64.) && gap <= px(66.), "{tab:?} {parts:?}");
 }

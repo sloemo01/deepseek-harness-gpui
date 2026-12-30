@@ -62,7 +62,7 @@ use super::{
 
 mod detail_view;
 mod mine_view;
-pub use detail_view::DetailInput;
+pub use detail_view::{DetailInput, Head as DetailHead, head as detail_head};
 pub use mine_view::{MineGesture, MineInput};
 
 /// Gesture emitted by the page. `Manager` payloads are exactly the reducer's actions;
@@ -1248,20 +1248,21 @@ fn rows_section(
         .child(
             div()
                 .flex()
-                .items_center()
-                .gap(px(8.0))
+                .items_end()
+                .gap(px(10.0))
                 .child(text(
                     tr0(locale, "partsLabel"),
                     style::detail::SECTION_TITLE_FONT,
                     style::detail::SECTION_TITLE_LINE,
                     p.alias_label_primary,
-                ))
+                )
+                .font_weight(FontWeight::MEDIUM))
                 .when(!rows.is_empty(), |el| {
                     el.child(text(
                         parts_summary(rows, &t),
                         style::detail::SECTION_COUNT_FONT,
                         style::detail::SECTION_COUNT_LINE,
-                        p.alias_label_tertiary,
+                        p.alias_label_secondary,
                     ))
                 }),
         )
@@ -1326,7 +1327,13 @@ fn rows_section(
 }
 
 /// `titled`: no version list stands above, which would carry the heading.
-fn source_section(pkg: &PackageView, titled: bool, locale: Locale, cx: &App) -> Option<AnyElement> {
+fn source_section(
+    pkg: &PackageView,
+    titled: bool,
+    width: f32,
+    locale: Locale,
+    cx: &App,
+) -> Option<AnyElement> {
     if pkg.source.is_none()
         && !pkg.installed
         && pkg.availability == Availability::Installation
@@ -1369,48 +1376,45 @@ fn source_section(pkg: &PackageView, titled: bool, locale: Locale, cx: &App) -> 
         div()
             .flex()
             .flex_col()
-            .gap(px(style::detail::SECTION_GAP))
+            .flex_none()
+            .w(px(width))
+            .gap(px(20.0))
             .children(titled.then(|| {
                 text(
                     tr0(locale, "versionsTitle"),
-                    style::detail::SECTION_TITLE_FONT,
+                    15.0,
                     style::detail::SECTION_TITLE_LINE,
                     p.alias_label_primary,
                 )
+                .font_weight(FontWeight::MEDIUM)
             }))
-            .child(div().flex().flex_col().children(facts.into_iter().map(
-                |(name, value, code)| {
-                    // Oracle `.facts div`: label left, value right, one hairline apart.
-                    let value = if code {
+            .children(facts.into_iter().map(|(name, value, code)| {
+                // Each name stands above its value.
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.0))
+                    .text_size(px(12.0))
+                    .line_height(px(20.0))
+                    .child(
                         div()
-                            .px(px(6.0))
-                            .py(px(2.0))
-                            .rounded(px(4.0))
-                            .bg(p.alias_bg_module_platform)
-                            .font_family(cx.theme().typography.code_family.clone())
-                            .text_size(px(12.0))
-                            .child(value)
-                    } else {
-                        div().child(value)
-                    };
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(16.0))
-                        // CSS min-height 44 is content-box: plus 8px padding twice and the 1px rule.
-                        .min_h(px(61.0))
-                        .py(px(8.0))
-                        .px(px(2.0))
-                        .border_b(dsh_ui_prelude::components::hairline())
-                        .border_color(p.alias_border_l2)
-                        .text_size(px(13.0))
-                        .line_height(px(20.0))
-                        .child(div().flex_none().text_color(p.alias_label_secondary).child(name))
-                        .child(value.min_w_0().text_color(p.alias_label_primary))
-                        .into_any_element()
-                },
-            )))
+                            .debug_selector(|| "plugin-fact-name".into())
+                            .text_color(p.alias_label_secondary)
+                            .child(name),
+                    )
+                    .child(
+                        div()
+                            .debug_selector(|| "plugin-fact-value".into())
+                            .min_w_0()
+                            .whitespace_normal()
+                            .text_color(p.alias_label_primary)
+                            .when(code, |value| {
+                                value.font_family(cx.theme().typography.code_family.clone())
+                            })
+                            .child(value),
+                    )
+                    .into_any_element()
+            }))
             .into_any_element(),
     )
 }
@@ -1732,6 +1736,8 @@ fn add_plugin_menu(
     group.into_any_element()
 }
 
+const BAR_MIN_HEIGHT: f32 = 52.0;
+
 /// The one bar over the plugins area: the tabs, or the title where there are none, and the actions.
 /// It moves the window like a title bar.
 fn page_bar(
@@ -1838,6 +1844,7 @@ fn page_bar(
     }
     let (tabs, moves) = tab_strip(input, motion, dispatch, cx);
     let tabbed = tabs.is_some();
+    let height = input.detail.state.bar_height.clone();
     let heading = tabs.unwrap_or_else(|| {
         text(tr0(input.locale, "title"), 16.0, 24.0, p.alias_label_primary)
             .font_weight(FontWeight::MEDIUM)
@@ -1854,7 +1861,7 @@ fn page_bar(
         .gap_x(px(12.0))
         .gap_y(px(8.0))
         .w_full()
-        .min_h(px(52.0))
+        .min_h(px(BAR_MIN_HEIGHT))
         .py(px(8.0))
         .pl(px(if tabbed { 20.0 } else { 16.0 }))
         .pr(px(16.0))
@@ -1871,6 +1878,19 @@ fn page_bar(
                         window.start_window_move();
                     }
                 }),
+        )
+        .child(
+            canvas(
+                move |bounds, window, _| {
+                    let measured = f32::from(bounds.size.height);
+                    if (height.replace(measured).max(BAR_MIN_HEIGHT) - measured).abs() > 0.5 {
+                        window.request_animation_frame();
+                    }
+                },
+                |_, (), _, _| {},
+            )
+            .absolute()
+            .inset_0(),
         )
         .child(div().flex().when(tabbed, |heading| heading.occlude()).child(heading))
         .children((input.navigation.tab == INSTALLED_TAB).then(|| {
@@ -2354,7 +2374,12 @@ pub fn render_plugin_manager_page(
         }
     }
     if mine && !one_column && loaded && !has_detail {
-        body = body.child(mine_view::nothing_open(&input, &lists, cx));
+        // A selection whose page isn't there yet is loading, not missing.
+        body = body.child(if matches!(input.navigation.view, View::List | View::More) {
+            mine_view::nothing_open(&input, &lists, cx)
+        } else {
+            mine_view::detail_skeleton(input.animate_loading, cx)
+        });
     }
 
     if mine {
@@ -2468,7 +2493,11 @@ pub fn render_plugin_manager_page(
         .text_color(p.alias_label_primary)
         // The bar wraps its parts. As a direct child, or centred, it could keep the
         // size of a layout trial without width, one part per line, on short pages.
-        .children(top.map(|bar| div().flex_none().child(bar)))
+        // Its place has the height that the bar really got, which the trial can't change.
+        .children(top.map(|bar| {
+            let height = input.detail.state.bar_height.get().max(BAR_MIN_HEIGHT);
+            div().flex_none().h(px(height)).child(bar)
+        }))
         .child(content);
 
     let add_menu_open = snapshot.add_menu_open;

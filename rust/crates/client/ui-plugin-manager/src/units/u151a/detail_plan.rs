@@ -6,7 +6,8 @@ use std::{cell::Cell, collections::HashMap, rc::Rc};
 /// it is a tab.
 pub const RAIL_FROM: f32 = 741.0;
 pub const RAIL_WIDTH: f32 = 260.0;
-/// A page at least this wide has the preview beside the plugin's name.
+/// A page at least this wide has two columns at its top: the plugin's name in
+/// the first, the preview in the second.
 pub const PREVIEW_BESIDE_FROM: f32 = 741.0;
 pub const COLUMN_GAP: f32 = 64.0;
 
@@ -38,7 +39,8 @@ pub struct TabPlan {
     pub rail: bool,
 }
 
-/// A plugin with a form opens on "Settings", one without on "Overview".
+/// A page opens on "Settings". Only a plugin that isn't here yet has nothing to
+/// set and opens on "Overview".
 pub fn tab_plan(inputs: TabInputs) -> TabPlan {
     let rail = inputs.has_information && inputs.width >= RAIL_FROM;
     let mut tabs = Vec::new();
@@ -51,12 +53,10 @@ pub fn tab_plan(inputs: TabInputs) -> TabPlan {
     if inputs.has_information && !rail {
         tabs.push(DetailTab::Information);
     }
-    let preferred = if inputs.has_overview && !inputs.has_forms {
-        Some(DetailTab::Overview)
-    } else {
-        tabs.first().copied()
-    };
-    let selected = inputs.chosen.filter(|tab| tabs.contains(tab)).or(preferred);
+    let selected = inputs
+        .chosen
+        .filter(|tab| tabs.contains(tab))
+        .or_else(|| tabs.first().copied());
     TabPlan { tabs, selected, rail }
 }
 
@@ -83,6 +83,8 @@ pub enum DetailGesture {
 pub struct DetailState {
     /// The width of the page's column as last laid out.
     pub width: Rc<Cell<f32>>,
+    /// The height of the page's top bar as last laid out, 0 before the first time.
+    pub bar_height: Rc<Cell<f32>>,
     /// The chosen tab of each plugin.
     pub tabs: HashMap<String, DetailTab>,
     pub menu: Option<String>,
@@ -131,18 +133,18 @@ mod tests {
     }
 
     #[test]
-    fn a_plugin_with_a_form_opens_on_settings_and_one_without_on_overview() {
+    fn a_page_opens_on_settings_unless_the_plugin_is_not_here() {
         assert_eq!(tab_plan(inputs(700.0)).selected, Some(DetailTab::Settings));
         let plain = TabInputs {
             has_forms: false,
             ..inputs(700.0)
         };
-        assert_eq!(tab_plan(plain).selected, Some(DetailTab::Overview));
-        let bare = TabInputs {
-            has_overview: false,
+        assert_eq!(tab_plan(plain).selected, Some(DetailTab::Settings));
+        let missing = TabInputs {
+            has_files: false,
             ..plain
         };
-        assert_eq!(tab_plan(bare).selected, Some(DetailTab::Settings));
+        assert_eq!(tab_plan(missing).selected, Some(DetailTab::Overview));
     }
 
     #[test]

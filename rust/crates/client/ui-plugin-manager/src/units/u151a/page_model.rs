@@ -124,28 +124,9 @@ pub fn row_dot_state(row: &PackageRow) -> DotState {
     row.phase.map_or(DotState::Idle, phase_dot)
 }
 
-/// Counts line over a pack's components: total, then only states that occur.
+/// What stands beside the "Components" heading.
 pub fn parts_summary(rows: &[PackageRow], t: &Translate<'_>) -> String {
-    let failed = rows
-        .iter()
-        .filter(|row| row.phase == Some(FiberPhase::Failed))
-        .count();
-    let off = rows.iter().filter(|row| !row.enabled).count();
-    let running = rows
-        .iter()
-        .filter(|row| row.enabled && row.phase == Some(FiberPhase::Active))
-        .count();
-    let mut parts = vec![t("partsCountTotal", &[("count", &rows.len().to_string())])];
-    if running > 0 {
-        parts.push(t("partsCountRunning", &[("count", &running.to_string())]));
-    }
-    if off > 0 {
-        parts.push(t("partsCountOff", &[("count", &off.to_string())]));
-    }
-    if failed > 0 {
-        parts.push(t("partsCountFailed", &[("count", &failed.to_string())]));
-    }
-    parts.join(" · ")
+    t("partsCountTotal", &[("count", &rows.len().to_string())])
 }
 
 /// Display status of one package.

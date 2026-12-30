@@ -73,17 +73,44 @@ pub struct DisplayText {
     pub description: Option<String>,
 }
 
+const CONNECTORS: &str = "@deepseek-ai/dsh-client-ui-connectors";
+
+/// What the Connectors plugin does here. The text in its package names a tab
+/// that the page no longer has.
+const CONNECTORS_TEXT: [(&str, &str); 8] = [
+    ("en", "Install and open official connectors from the Connectors group in Plugins, or add custom MCP servers."),
+    ("zh", "在“插件”页的“连接器”分组中安装和打开官方连接器，也可添加自定义 MCP 服务器。"),
+    ("ja", "「プラグイン」の「コネクタ」グループから公式コネクタをインストールして開けます。カスタム MCP サーバーも追加できます。"),
+    ("es", "Instala y abre los conectores oficiales desde el grupo Conectores de Complementos, o añade servidores MCP personalizados."),
+    ("fr", "Installez et ouvrez les connecteurs officiels depuis le groupe Connecteurs des Plugins, ou ajoutez des serveurs MCP personnalisés."),
+    ("de", "Offizielle Konnektoren in der Gruppe „Konnektoren“ unter Plugins installieren und öffnen oder eigene MCP-Server hinzufügen."),
+    ("ru", "Устанавливайте и открывайте официальные коннекторы в группе «Коннекторы» на странице «Плагины» или добавляйте пользовательские MCP-серверы."),
+    ("pt", "Instale e abra os conectores oficiais no grupo Conectores dos Plug-ins ou adicione servidores MCP personalizados."),
+];
+
+fn connectors_text() -> LocalizedText {
+    LocalizedText::Translations {
+        english: CONNECTORS_TEXT[0].1.into(),
+        values: CONNECTORS_TEXT
+            .iter()
+            .map(|(language, text)| ((*language).to_owned(), (*text).to_owned()))
+            .collect(),
+    }
+}
+
 fn display_text(
-    fallback: &str,
+    name: &str,
     metadata: Option<&Metadata>,
     resolve: impl Fn(&LocalizedText) -> String,
 ) -> DisplayText {
+    let own = (name == CONNECTORS).then(connectors_text);
     DisplayText {
         title: metadata
             .and_then(|meta| meta.title.as_ref())
-            .map_or_else(|| fallback.into(), &resolve),
-        description: metadata
-            .and_then(|meta| meta.description.as_ref())
+            .map_or_else(|| name.into(), &resolve),
+        description: own
+            .as_ref()
+            .or_else(|| metadata.and_then(|meta| meta.description.as_ref()))
             .map(resolve)
             .filter(|value| !value.is_empty()),
     }
@@ -271,6 +298,24 @@ pub fn notice_text(notice: &Notice, t: &Translate<'_>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_connectors_plugin_names_its_group_and_not_the_tab_of_before() {
+        let packaged = Metadata {
+            description: Some(LocalizedText::Literal("Adds a Connectors tab to Plugins.".into())),
+            ..Default::default()
+        };
+        let english = |text: &LocalizedText| match text {
+            LocalizedText::Literal(text) => text.clone(),
+            LocalizedText::Translations { english, values } => {
+                assert_eq!(values.len(), 8);
+                english.clone()
+            }
+        };
+        let shown = |name: &str| display_text(name, Some(&packaged), english).description.unwrap();
+        assert!(shown(CONNECTORS).contains("Connectors group"));
+        assert_eq!(shown("@deepseek-ai/other"), "Adds a Connectors tab to Plugins.");
+    }
 
     #[test]
     fn registry_labels_report_the_registry_pnpm_actually_names() {

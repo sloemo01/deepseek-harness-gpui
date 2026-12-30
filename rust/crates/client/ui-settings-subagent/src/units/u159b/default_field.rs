@@ -63,14 +63,14 @@ pub(super) fn render(
             }
         },
     );
-    // The height, corners and border of the number fields above it.
+    // The corners and border of the number fields above it.
     let trigger = div()
         .flex()
         .items_center()
         .justify_between()
         .gap(px(8.))
         .w_full()
-        .h(px(36.))
+        .h(px(34.))
         .px(px(12.))
         .border_1()
         .border_color(p.alias_border_l4)
@@ -83,7 +83,7 @@ pub(super) fn render(
         .child(icon("chevron-down-outline").size(12.));
     // Without room for both, the field takes a line of its own: the text keeps
     // the free space beside it, and the field has all of it below.
-    let row = div().flex().flex_wrap().items_center().gap_x(px(24.)).gap_y(px(10.)).py(px(14.)).child({
+    let row = div().flex().flex_wrap().items_center().gap_x(px(24.)).gap_y(px(10.)).py(px(12.)).child({
         let mut text = setting_text(copy(locale, "subagentDefaultModel"), copy(locale, "subagentDefaultModelHint"), cx);
         text.style().flex_grow = Some(10_000.);
         text.flex_basis(px(300.)).debug_selector(|| "subagent-default-text".into())

@@ -18,12 +18,11 @@ pub(super) use controller::{Controller, Navigate};
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 
+use dsh_client_ui_plugin_manager::units::u151a::{DetailHead, detail_head};
+use dsh_ui_prelude::metrics::radius;
 use dsh_client_ui_plugin_manager::units::u153b::effects::Action;
 use dsh_client_ui_plugin_manager::units::u153b::state::{ConfirmedSpec, Snapshot, Status};
 use dsh_client_ui_primitives::units::u146c::atoms::{ButtonSize, ButtonVariant, TagTone, button, tag};
-use dsh_ui_prelude::ActiveTheme;
-use dsh_ui_prelude::metrics::radius;
-use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Image, ImageFormat, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, Styled as _, Window, div, img, px,
@@ -228,14 +227,13 @@ fn connector_page(
     dispatch: Dispatch,
     cx: &App,
 ) -> AnyElement {
-    let p = cx.theme().palette;
     let connector = &CONNECTORS[index];
     let title = t(language, &format!("{}.title", connector.id));
-    let mut actions = div().debug_selector(|| "connector-page-actions".into()).flex().flex_wrap().items_center().gap(px(10.0)).mt(px(16.0));
+    let mut actions: Vec<AnyElement> = Vec::new();
     if state == Some(State::Missing)
         && let Some(version) = version
     {
-        actions = actions.child(install_button(
+        actions.push(install_button(
             "connector-page-install".into(),
             connector,
             title.clone(),
@@ -249,8 +247,8 @@ fn connector_page(
         let package = connector.package;
         let toggle = dispatch.clone();
         let open = dispatch.clone();
-        actions = actions
-            .child(toggle::enable_button(
+        actions.push(
+            toggle::enable_button(
                 "connector-page-enable",
                 state == Some(State::Enabled),
                 busy,
@@ -259,8 +257,11 @@ fn connector_page(
                     toggle(Intent::Act(Action::SetEnabled { package: package.into(), enabled }), window, cx)
                 },
                 cx,
-            ))
-            .child(button(
+            )
+            .into_any_element(),
+        );
+        actions.push(
+            button(
                 "connector-page-open",
                 t(language, "installed"),
                 ButtonVariant::Ghost,
@@ -271,69 +272,34 @@ fn connector_page(
                     open(Intent::OpenPackage(package.into()), window, cx)
                 })),
                 cx,
-            ));
+            )
+            .into_any_element(),
+        );
     }
     let (english, chinese) = &PREVIEWS[index];
+    let picture = img(if language == "zh" { chinese.clone() } else { english.clone() })
+        .size_full()
+        .rounded(px(radius::XL));
+    let tags = (state == Some(State::Missing))
+        .then(|| tag(TagTone::Outline, t(language, "notInstalled"), cx).into_any_element());
     div()
         .debug_selector(|| "connector-page".into())
-        .flex()
-        .flex_col()
-        .child(
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .size(px(48.0))
-                .mb(px(14.0))
-                .rounded(px(radius::MD))
-                .bg(p.alias_bg_layer_2)
-                .border(dsh_ui_prelude::components::hairline())
-                .border_color(p.alias_border_l2)
-                .child(img(ICONS[index].clone()).size(px(36.0))),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap(px(8.0))
-                .min_w_0()
-                .child(
-                    div()
-                        .text_size(px(22.0))
-                        .line_height(px(30.0))
-                        .font_weight(gpui::FontWeight::MEDIUM)
-                        .child(title),
-                )
-                .when(state == Some(State::Missing), |el| {
-                    el.child(tag(TagTone::Outline, t(language, "notInstalled"), cx))
-                }),
-        )
-        .child(
-            div()
-                .mt(px(8.0))
-                .text_size(px(14.0))
-                .line_height(px(24.0))
-                .text_color(p.alias_label_secondary)
-                .child(t(language, &format!("{}.description", connector.id))),
-        )
-        .child(actions)
-        .child(
-            // Sized here, since a picture sized by the layout engine keeps the
-            // height it would have at its largest width.
-            div()
-                .debug_selector(|| "connector-page-preview".into())
-                .flex_none()
-                .mt(px(24.0))
-                .w(px(width.min(960.0)))
-                .h(px(width.min(960.0) * 9.0 / 16.0))
-                .child(
-                    img(if language == "zh" { chinese.clone() } else { english.clone() })
-                        .size_full()
-                        .rounded(px(radius::XL)),
-                ),
-        )
+        .child(detail_head(
+            DetailHead {
+                icon: img(ICONS[index].clone()).size(px(36.0)).into_any_element(),
+                title,
+                tags: tags.into_iter().collect(),
+                narrow: false,
+                description: vec![
+                    div().child(t(language, &format!("{}.description", connector.id))).into_any_element(),
+                ],
+                notice: None,
+                actions,
+                preview: Some((picture.into_any_element(), 16.0 / 9.0)),
+            },
+            width,
+            cx,
+        ))
         .into_any_element()
 }
 

@@ -363,7 +363,7 @@ impl VoiceSettingsCard {
             .gap(px(6.0))
             .w_full()
             .min_w_0()
-            .h(px(32.0))
+            .h(px(30.0))
             .px(px(10.0))
             .rounded(px(6.0))
             .border(px(0.5))
@@ -484,7 +484,7 @@ impl VoiceSettingsCard {
         let row = div()
             .flex()
             .text_size(px(13.0))
-            .line_height(px(16.0))
+            .line_height(px(15.0))
             .gap(px(12.0))
             .child(label)
             .child(field);
@@ -533,6 +533,7 @@ impl Render for VoiceSettingsCard {
         let label_style = |text: String| {
             div()
                 .text_size(px(12.0))
+                .line_height(px(15.0))
                 .text_color(palette.alias_label_secondary)
                 .child(text)
         };
@@ -678,7 +679,7 @@ impl Render for VoiceSettingsCard {
                     card = card.child(label_style(translate(locale, "failed", &[("message", error)])));
                 }
             }
-            for provider in catalog.preparation_providers() {
+            for (place, provider) in catalog.preparation_providers().into_iter().enumerate() {
                 let interaction = self.prep.interaction(provider.id.0.as_str());
                 let view = preparation_card_presentation(
                     provider,
@@ -696,6 +697,8 @@ impl Render for VoiceSettingsCard {
                     .flex()
                     .flex_col()
                     .gap(px(10.0))
+                    // 18px from the settings above to the first card.
+                    .when(place == 0, |card| card.mt(px(6.0)))
                     .p(px(14.0))
                     .rounded(px(10.0))
                     .border(px(0.5))

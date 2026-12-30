@@ -103,7 +103,23 @@ pub(super) fn element(halves: &[Arc<Image>; 2]) -> AnyElement {
         .into_any_element()
 }
 
+fn picture(svg: &str) -> Option<Picture> {
+    let (halves, ratio) = halves(&super::super::connectors::sixteen_by_nine(svg))?;
+    Some(Picture {
+        halves: halves.map(|svg| Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()))),
+        ratio,
+    })
+}
+
 async fn load(name: &str, chinese: bool) -> Option<Picture> {
+    if name == super::super::connectors::BUNDLE {
+        // The picture in the package shows a tab that the page no longer has.
+        return picture(if chinese {
+            include_str!("../../../assets/connectors/previews/connectors.zh.svg")
+        } else {
+            include_str!("../../../assets/connectors/previews/connectors.svg")
+        });
+    }
     let base = crate::platform::page_base_url()?;
     let files: &[&str] = if chinese {
         &["preview.zh.svg", "preview.svg"]
@@ -116,12 +132,9 @@ async fn load(name: &str, chinese: bool) -> Option<Picture> {
             .await
             .inspect_err(|error| log::warn!("{error}"));
         if let Ok((200, _, bytes)) = read
-            && let Some((halves, ratio)) = std::str::from_utf8(&bytes).ok().and_then(|svg| halves(&super::super::connectors::sixteen_by_nine(svg)))
+            && let Some(picture) = std::str::from_utf8(&bytes).ok().and_then(picture)
         {
-            return Some(Picture {
-                halves: halves.map(|svg| Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()))),
-                ratio,
-            });
+            return Some(picture);
         }
     }
     None

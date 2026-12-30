@@ -53,6 +53,6 @@ pub mod locales {
 
 pub use page_model::*;
 pub use page_view::{
-    DetailInput, Dispatch, MineGesture, MineInput, PageGesture, PageInput, SlotContent, enable_toggle_button, item_enable_button,
+    DetailHead, DetailInput, detail_head, Dispatch, MineGesture, MineInput, PageGesture, PageInput, SlotContent, enable_toggle_button, item_enable_button,
     render_plugin_manager_page,
 };

@@ -96,26 +96,31 @@ fn send(
 }
 
 /// What stands at the top of a plugin's page.
-struct Head {
-    icon: AnyElement,
-    title: String,
-    tags: Vec<AnyElement>,
-    name: Option<String>,
-    description: Vec<AnyElement>,
-    notice: Option<AnyElement>,
-    actions: Vec<AnyElement>,
+pub struct Head {
+    pub icon: AnyElement,
+    pub title: String,
+    pub tags: Vec<AnyElement>,
+    /// Keeps the name in the first column even without a picture beside it, as
+    /// the pages of the app's own entries do.
+    pub narrow: bool,
+    pub description: Vec<AnyElement>,
+    pub notice: Option<AnyElement>,
+    pub actions: Vec<AnyElement>,
     /// The picture and its width over its height.
-    preview: Option<(AnyElement, f32)>,
+    pub preview: Option<(AnyElement, f32)>,
 }
 
-fn head(head: Head, width: f32, cx: &App) -> AnyElement {
+pub fn head(head: Head, width: f32, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
-    let beside = head.preview.is_some() && width >= PREVIEW_BESIDE_FROM;
-    let identity_width = if beside {
+    let columns = width >= PREVIEW_BESIDE_FROM;
+    let beside = head.preview.is_some() && columns;
+    let identity_width = if columns && (head.narrow || head.preview.is_some()) {
         ((width - COLUMN_GAP) * 0.36).max(260.0)
     } else {
         width
     };
+    // Without a description the buttons stand further from the name.
+    let actions_gap = if head.description.is_empty() { 24.0 } else { 16.0 };
     let identity = div()
         .debug_selector(|| "plugin-detail-identity".into())
         .flex()
@@ -146,19 +151,14 @@ fn head(head: Head, width: f32, cx: &App) -> AnyElement {
                 .flex_wrap()
                 .items_center()
                 .gap(px(8.0))
-                .child(text(head.title, 22.0, 30.0, p.alias_label_primary).font_weight(FontWeight::MEDIUM))
+                .child(
+                    text(head.title, 22.0, 30.0, p.alias_label_primary)
+                        .font_weight(FontWeight::MEDIUM)
+                        .whitespace_normal()
+                        .max_w(px(identity_width)),
+                )
                 .children(head.tags),
         )
-        .children(head.name.map(|name| {
-            text(
-                name,
-                style::detail::NAME_FONT,
-                style::detail::NAME_LINE,
-                p.alias_label_tertiary,
-            )
-            .mt(px(4.0))
-            .font_family(cx.theme().typography.code_family.clone())
-        }))
         .when(!head.description.is_empty(), |column| {
             column.child(
                 div()
@@ -180,7 +180,7 @@ fn head(head: Head, width: f32, cx: &App) -> AnyElement {
                     .flex_wrap()
                     .items_center()
                     .gap(px(10.0))
-                    .mt(px(16.0))
+                    .mt(px(actions_gap))
                     .children(head.actions),
             )
         });
@@ -571,6 +571,7 @@ fn tab_bar(name: &str, plan: &TabPlan, input: &PageInput<'_>, cx: &App) -> Optio
                         .flex()
                         .items_center()
                         .h(px(38.0))
+                        .pb(px(10.0))
                         .text_size(px(14.0))
                         .line_height(px(20.0))
                         .border_b(px(2.0))
@@ -623,7 +624,17 @@ pub(super) fn package_page(
             div()
                 .flex_none()
                 .font(font)
-                .child(tag(tr(locale, "versionTag", &[("version", version)]), None, cx))
+                .flex()
+                .items_center()
+                .h(px(19.0))
+                .px(px(8.0))
+                .rounded_full()
+                .bg(cx.theme().palette.alias_bg_module_platform)
+                .text_size(px(11.0))
+                .line_height(px(17.0))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(cx.theme().palette.alias_label_secondary)
+                .child(tr(locale, "versionTag", &[("version", version)]))
                 .into_any_element(),
         );
     }
@@ -659,7 +670,7 @@ pub(super) fn package_page(
             ),
             title,
             tags,
-            name: Some(pkg.name.clone()),
+            narrow: false,
             description: description
                 .into_iter()
                 .map(|description| div().child(description).into_any_element())
@@ -726,7 +737,16 @@ pub(super) fn package_page(
     if settings {
         if has_rows {
             let key = pkg.name.clone();
-            main = main.child(rows_section(
+            // A line parts the list from what stands above it. The forms
+            // bring their own distance.
+            let part = div()
+                .debug_selector(|| "plugin-detail-components".into())
+                .w_full()
+                .pt(px(style::detail::SECTIONS_GAP))
+                .border_t(dsh_ui_prelude::components::hairline())
+                .border_color(p.alias_border_l3)
+                .when(!has_forms, |part| part.mt(px(style::detail::SECTIONS_GAP)));
+            main = main.child(part.child(rows_section(
                 pkg,
                 &pkg.rows,
                 input.row_filters.get(&key).map(String::as_str),
@@ -749,7 +769,7 @@ pub(super) fn package_page(
                 },
                 dispatch.clone(),
                 cx,
-            ));
+            )));
         } else if !has_forms {
             main = main.child(
                 text(detail_text(locale, "noSettings"), 13.0, 22.0, p.alias_label_secondary).whitespace_normal(),
@@ -761,7 +781,10 @@ pub(super) fn package_page(
     }
 
     let mut information = (plan.rail || plan.selected == Some(DetailTab::Information)).then(|| {
-        let mut facts = column();
+        let mut facts = column().gap(px(20.0));
+        // In pixels: a share of the page is tried at no width too, where a long
+        // package name takes a line per character.
+        let facts_width = if plan.rail { RAIL_WIDTH } else { width };
         for &kind in &kinds {
             match kind {
                 DetailSectionKind::Versions => {
@@ -790,7 +813,7 @@ pub(super) fn package_page(
                 }
                 DetailSectionKind::Source => {
                     let titled = !kinds.contains(&DetailSectionKind::Versions);
-                    facts = facts.children(source_section(pkg, titled, locale, cx));
+                    facts = facts.children(source_section(pkg, titled, facts_width, locale, cx));
                 }
                 _ => {}
             }
@@ -860,7 +883,7 @@ pub(super) fn item_page(item: &OfficialItem, input: &mut PageInput<'_>, dispatch
             icon: head_artwork(item.icon.as_deref(), item_artwork_kind(&item.id)),
             title: item.label.clone(),
             tags,
-            name: None,
+            narrow: true,
             description,
             notice: None,
             actions,
@@ -976,5 +999,23 @@ mod tests {
         ] {
             assert_eq!(place(kind), expected, "{kind:?}");
         }
+    }
+
+    #[test]
+    fn the_components_count_only_how_many_there_are() {
+        let row = PackageRow {
+            declared: crate::units::u153b::protocol::BundleRow {
+                entry_id: None,
+                row_id: "row".into(),
+                module_name: "module".into(),
+                meta: None,
+            },
+            enabled: false,
+            phase: None,
+            diagnostic: None,
+            read_only_reason: None,
+        };
+        let t = |key: &str, args: &[(&str, &str)]| format!("{key} {}", args[0].1);
+        assert_eq!(parts_summary(&[row], &t), "partsCountTotal 1");
     }
 }

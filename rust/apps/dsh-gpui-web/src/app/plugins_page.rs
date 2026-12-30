@@ -1985,7 +1985,14 @@ impl PluginManagerSurface {
                     // the permission panel while it is on.
                     let mut page = Vec::new();
                     if enabled && let Some(card) = &self.cua_card {
-                        page.push(card.clone().into_any_element());
+                        // In pixels: a share of the page is tried at no width too, and the
+                        // page then keeps the height that the texts have there.
+                        let width = self.detail.width.get();
+                        let seat = gpui::div().map(|seat| match width > 0.0 {
+                            true => seat.w(gpui::px(width)),
+                            false => seat.w_full(),
+                        });
+                        page.push(seat.child(card.clone()).into_any_element());
                     }
                     slots.item_pages.insert(item.id.clone(), page);
                 }
@@ -3651,6 +3658,10 @@ mod host_payload_tests {
             for part in [switch, at("subagent-model-selection-models")] {
                 assert_eq!((part.left(), part.right()), (column.left(), column.right()), "{locale:?} {width}");
             }
+            // The switch stands beside the name, the legend on the box's border.
+            assert_eq!(at("subagent-model-switch").top(), switch.top() + px(12.), "{locale:?} {width}");
+            let list = at("subagent-model-selection-models");
+            assert_eq!(at("subagent-model-legend").center().y, list.top(), "{locale:?} {width}");
             let hint = at("subagent-default-text");
             assert!(hint.bottom() <= switch.top(), "{locale:?} {width}: {hint:?} runs into {switch:?}");
             for (button, help) in [

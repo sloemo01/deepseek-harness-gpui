@@ -3,7 +3,7 @@
 use std::cell::Cell;
 use std::collections::BTreeMap;
 
-use dsh_ui_prelude::components::{hairline, switch_visual};
+use dsh_ui_prelude::components::switch_visual;
 use dsh_ui_prelude::gpui::{AnyElement, App, Div, FontWeight, Window, prelude::*};
 use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, icon, px};
@@ -597,27 +597,45 @@ fn render_models_section(
     let permission = div()
         .debug_selector(|| "subagent-model-permission".into())
         .flex()
-        .items_center()
-        .gap(px(24.0))
-        .py(px(14.0))
-        .border_t(hairline())
-        .border_color(p.alias_border_l2)
+        .flex_col()
+        .gap(px(6.0))
+        .py(px(12.0))
         .child(
-            setting_text(
-                copy(locale, "subagentModelSelectionToggle"),
-                copy(
+            div()
+                .flex()
+                .items_start()
+                .justify_between()
+                .gap(px(16.0))
+                .child(
+                    div()
+                        .min_w_0()
+                        .text_size(px(13.0))
+                        .line_height(px(19.5))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(p.alias_label_primary)
+                        .child(copy(locale, "subagentModelSelectionToggle")),
+                )
+                .child(
+                    div()
+                        .debug_selector(|| "subagent-model-switch".into())
+                        .flex_none()
+                        .child(switch_el),
+                ),
+        )
+        .child(
+            div()
+                .text_size(px(12.0))
+                .line_height(px(18.0))
+                .text_color(p.alias_label_tertiary)
+                .child(copy(
                     locale,
                     if models.enabled {
                         "subagentModelSelectionChoose"
                     } else {
                         "subagentModelSelectionOff"
                     },
-                ),
-                cx,
-            )
-            .flex_1(),
-        )
-        .child(switch_el);
+                )),
+        );
 
     let feedback = {
         let mut selection = div().flex().flex_col().gap(px(10.0));
@@ -687,18 +705,12 @@ fn render_models_section(
                 .min_w_0()
                 .max_h(px(280.0))
                 .p(px(10.0))
+                // Room under the legend, which covers the top border.
+                .pt(px(16.0))
                 .overflow_y_scroll()
                 .border(px(0.5))
                 .border_color(p.alias_border_l4)
-                .rounded(px(radius::LG))
-                .child(
-                    div()
-                        .px(px(4.0))
-                        .text_size(px(12.0))
-                        .line_height(px(18.0))
-                        .text_color(p.alias_label_secondary)
-                        .child(copy(locale, "subagentModelSelectionAllowed")),
-                );
+                .rounded(px(radius::LG));
             let (available, unavailable) = candidate_groups(&models.candidates);
             let mut row_index = 0;
             let mut first = true;
@@ -732,7 +744,19 @@ fn render_models_section(
                 row_index += count;
                 let _ = row_index;
             }
-            selection = selection.child(list);
+            // The name of the box stands on its top border and doesn't scroll.
+            let legend = div()
+                .absolute()
+                .top_0()
+                .left(px(10.0))
+                .debug_selector(|| "subagent-model-legend".into())
+                .px(px(4.0))
+                .bg(p.alias_bg_layer_1)
+                .text_size(px(12.0))
+                .line_height(px(18.0))
+                .text_color(p.alias_label_secondary)
+                .child(copy(locale, "subagentModelSelectionAllowed"));
+            selection = selection.child(div().relative().pt(px(9.0)).child(list).child(legend));
         } else if models.catalog_status == CatalogStatus::Ready {
             selection = selection.child(
                 div()
