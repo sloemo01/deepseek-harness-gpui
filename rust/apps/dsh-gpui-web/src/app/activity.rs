@@ -1359,6 +1359,8 @@ pub(super) struct Activity {
     /// Non-human message that began each turn.
     triggers: HashMap<u64, Trigger>,
     outcomes: HashMap<u64, TurnOutcome>,
+    /// Turns the app's end cut off; the log holds no real end for them.
+    cut_off: std::collections::HashSet<u64>,
     /// Requests whose message is logged or waits as steering.
     requests: std::collections::HashSet<String>,
     /// Turns that carry a human message.
@@ -1721,6 +1723,9 @@ impl Activity {
                     };
                     if let Some(outcome) = outcome {
                         self.outcomes.insert(turn, outcome);
+                    }
+                    if reason == Some("interrupted") {
+                        self.cut_off.insert(turn);
                     }
                     // Unanswered calls and a retry still counting down were
                     // abandoned with the turn.
@@ -2427,6 +2432,10 @@ impl Activity {
             Some(TurnOutcome::Error { code, .. })
                 if CONTINUABLE.contains(&code.as_deref().unwrap_or(""))
         )
+    }
+
+    pub(super) fn cut_off(&self, turn: u64) -> bool {
+        self.cut_off.contains(&turn)
     }
 
     pub(super) fn outcome(&self, turn: u64) -> Option<&TurnOutcome> {

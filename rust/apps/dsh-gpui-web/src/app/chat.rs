@@ -368,6 +368,8 @@ struct Group<'a> {
     errors: Vec<(&'a str, SharedString)>,
     end: Option<&'a TranscriptRow>,
     finished: Option<&'a TranscriptRow>,
+    /// The error that ended the turn; such a turn has no `finished` row.
+    failed: Option<&'a TranscriptRow>,
     commands: Vec<(&'a TranscriptRow, CommandNode)>,
     compactions: Vec<(&'a CommandCompaction, Option<&'a str>)>,
 }
@@ -607,7 +609,10 @@ pub(super) fn derive_lines(
                     .live_steps
                     .push(row);
             }
-            (TranscriptRowKind::Error, TranscriptRowContent::AgentError { message, .. }) => {
+            (TranscriptRowKind::Error, TranscriptRowContent::AgentError { message, ends_turn }) => {
+                if *ends_turn {
+                    groups.last_mut().expect("one group exists").failed = Some(row);
+                }
                 if let Some(message) = message {
                     let group = groups.last_mut().expect("one group exists");
                     group.errors.push((&row.key, message.clone().into()));
@@ -1334,7 +1339,7 @@ pub(super) fn derive_lines(
                 plans: activity.settled_plans(turn).to_vec(),
             });
         }
-        if let Some(finished) = group.finished.or(group
+        if let Some(finished) = group.finished.or(group.failed).or(group
             .end
             .filter(|_| stats.is_some_and(|stats| stats.duration_ms.is_some())))
             && let Some((closing, text)) = group.replies.iter().rev().find_map(|reply| {
@@ -1345,13 +1350,7 @@ pub(super) fn derive_lines(
                 (!reply.streaming && reply.seq.is_some()).then_some((*reply, text))
             })
         {
-            let closing_seq = closing.seq.unwrap_or_default();
-            let branch_unavailable = group.replies.iter().any(|reply| reply.seq > closing.seq)
-                || steps.iter().any(|step| {
-                    (step.seq, step.rank) > (closing_seq, 1)
-                        && (step.notice.is_none()
-                            || matches!(step.notice, Some(activity::Notice::Retry { .. })))
-                });
+            let branch_unavailable = group.turn.is_some_and(|turn| activity.cut_off(turn));
             let usage = group
                 .turn
                 .and_then(|turn| activity.usage(turn))
@@ -1383,6 +1382,7 @@ pub(super) fn derive_lines(
                 time: finished.time,
                 seq: group
                     .finished
+                    .or(group.failed)
                     .and_then(|end| end.seq)
                     .filter(|_| !branch_unavailable),
                 feedback: feedback.get(&closing.key).copied(),
@@ -5074,6 +5074,10 @@ fn whale_tail(color: gpui::Rgba, font_size: f32, key: &str) -> AnyElement {
     ));
     gpui::img(image).flex_none().size(size).into_any_element()
 }
+
+#[cfg(test)]
+#[path = "chat/fork_tests.rs"]
+mod fork_tests;
 
 #[cfg(test)]
 #[path = "chat/long_run_tests.rs"]
