@@ -497,14 +497,14 @@ fn guarded_create_error(display: &Path, key: &Path, error: io::Error) -> FsError
 }
 
 /// Oracle `writeFileAtomic`: stage the full content in an owner-only private
-/// sibling directory (dir `0o700`, file `0o600` — both chmodded explicitly
-/// because creation modes are umask-masked), fsync, apply the destination
+/// sibling directory (dir `0o700`, file `0o600` while it is written — both
+/// chmodded explicitly), fsync, apply the destination
 /// mode masked to `0o777` (setuid/setgid/sticky bits never survive an oracle
 /// write), then atomically publish by rename, or by no-clobber hard link for
 /// a guarded create. The original target is never partially written: a
 /// failure before publication leaves it byte-identical and removes the
 /// staging tree through `tempfile` RAII. `mode` is `None` for a new file,
-/// which keeps the owner-only `0o600` default.
+/// which gets `0o644` less the process's umask, like a file of any program.
 pub(crate) fn write_file_atomic(
     key: &Path,
     display: &Path,
@@ -522,8 +522,26 @@ pub(crate) fn write_file_atomic(
     })?;
     fs::create_dir_all(parent).map_err(|error| write_io_error(display, error))?;
     let staging_dir = create_staging_dir(parent).map_err(|error| write_io_error(display, error))?;
-    let mut staging = tempfile::NamedTempFile::new_in(staging_dir.path())
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut builder = tempfile::Builder::new();
+    #[cfg(unix)]
+    if mode.is_none() {
+        use std::os::unix::fs::PermissionsExt;
+        builder.permissions(fs::Permissions::from_mode(0o644));
+    }
+    let mut staging = builder
+        .tempfile_in(staging_dir.path())
         .map_err(|error| write_io_error(display, error))?;
+    // The system has applied the umask to a new file; reading it back avoids changing the process's mask.
+    #[cfg(unix)]
+    let mode = match mode {
+        Some(mode) => mode,
+        None => {
+            use std::os::unix::fs::PermissionsExt;
+            let created = staging.as_file().metadata().map_err(|error| write_io_error(display, error))?;
+            created.permissions().mode() & 0o644
+        }
+    };
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -542,12 +560,10 @@ pub(crate) fn write_file_atomic(
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        if let Some(mode) = mode {
-            staging
-                .as_file()
-                .set_permissions(fs::Permissions::from_mode(mode & 0o777))
-                .map_err(|error| write_io_error(display, error))?;
-        }
+        staging
+            .as_file()
+            .set_permissions(fs::Permissions::from_mode(mode & 0o777))
+            .map_err(|error| write_io_error(display, error))?;
     }
     if create_if_absent {
         staging
@@ -744,20 +760,28 @@ mod tests {
         assert_eq!(fs::read_to_string(&target.key).unwrap(), "original");
     }
 
-    /// Oracle permissions preservation: a new file is owner-only (0o600); an
+    /// A new text file has the mode any program's file gets, at most 0o644; an
     /// overwrite preserves the existing mode masked to 0o777 — setuid/sticky
     /// bits do not survive oracle writes.
     #[cfg(unix)]
     #[test]
     fn write_modes_match_oracle_masking() {
-        use std::os::unix::fs::PermissionsExt;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
         let root = tempfile::tempdir().unwrap();
         let local = LocalFileSystem::new(root.path(), 64).unwrap();
         let target = local.resolve(Path::new("file")).unwrap();
         local
             .write_text(&target, "one", Some(WriteIntent::CreateIfAbsent))
             .unwrap();
-        assert_eq!(mode_of(&target.key), 0o600, "new files are owner-only");
+        // A file made the plain way in the same folder shows what the umask allows.
+        let control = root.path().join("control");
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o644)
+            .open(&control)
+            .unwrap();
+        assert_eq!(mode_of(&target.key), mode_of(&control), "a new file follows the umask");
         fs::set_permissions(&target.key, fs::Permissions::from_mode(0o640)).unwrap();
         local.write_text(&target, "two", None).unwrap();
         assert_eq!(mode_of(&target.key), 0o640, "overwrite preserves the mode");
