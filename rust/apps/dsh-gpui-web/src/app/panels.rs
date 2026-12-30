@@ -46,6 +46,8 @@ use serde_json::{Value, json};
 mod placement;
 pub(super) mod store;
 mod strip;
+#[cfg(test)]
+mod drag_tests;
 
 use super::Hero;
 use super::browser::BrowserPane;
@@ -3248,7 +3250,9 @@ impl Hero {
                             window.on_mouse_event(move |event: &gpui::MouseMoveEvent, _, _, cx| {
                                 let x = f32::from(event.position.x);
                                 let _ = moved.update(cx, |hero, cx| {
-                                    if let Some((pane, from, width)) = hero.panels.navigator_drag {
+                                    if event.pressed_button != Some(MouseButton::Left) {
+                                        if hero.panels.navigator_drag.take().is_some() { cx.notify(); }
+                                    } else if let Some((pane, from, width)) = hero.panels.navigator_drag {
                                         hero.panels.panes[pane].navigator.width =
                                             Some(Navigator::fit(row, width + from - x));
                                         cx.notify();
@@ -3527,7 +3531,10 @@ impl Hero {
                 .on_mouse_move(move |event, _, cx| {
                     let position = event.position;
                     let _ = move_hero.update(cx, |hero, cx| {
-                        if let Some(grab) = hero.panels.float_drag {
+                        // The release went elsewhere.
+                        if event.pressed_button != Some(gpui::MouseButton::Left) {
+                            if hero.panels.float_drag.take().is_some() { cx.notify(); }
+                        } else if let Some(grab) = hero.panels.float_drag {
                             hero.panels.float_pos = Some(position - grab);
                             cx.notify();
                         }
@@ -3731,11 +3738,13 @@ impl Hero {
                                     crate::diagnostics::dock_divider_bounds(bounds);
                                     let moving = divider_owner.clone();
                                     window.on_mouse_event(move |event: &gpui::MouseMoveEvent, phase, window, cx| {
-                                        if !phase.capture() || event.pressed_button != Some(gpui::MouseButton::Left) {
+                                        if !phase.capture() {
                                             return;
                                         }
                                         let _ = moving.update(cx, |hero, cx| {
-                                            if let Some((start, fraction)) = hero.panels.split_drag {
+                                            if event.pressed_button != Some(gpui::MouseButton::Left) {
+                                                if hero.panels.split_drag.take().is_some() { cx.notify(); }
+                                            } else if let Some((start, fraction)) = hero.panels.split_drag {
                                                 let next = (fraction + (f32::from(event.position.x) - start) / inner_width)
                                                     .clamp(0.2, 0.8);
                                                 if hero.panels.split_fraction.unwrap_or(0.5) != next {
