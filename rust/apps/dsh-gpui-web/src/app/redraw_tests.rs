@@ -19,6 +19,7 @@ const ARRIVALS: usize = 20;
 struct Builds {
     finished: usize,
     live: usize,
+    groups: usize,
     sidebar: usize,
     dock: usize,
     spinner: usize,
@@ -53,6 +54,7 @@ pub(super) fn note_line(line: &ChatLine) {
     count(|builds| match line {
         ChatLine::Assistant { text, .. } if text.starts_with(FINISHED) => builds.finished += 1,
         ChatLine::Live { .. } => builds.live += 1,
+        ChatLine::Summary { key, .. } if key == "nested-wheel-fixture" => builds.groups += 1,
         _ => {}
     });
 }
@@ -141,6 +143,103 @@ fn log(old_turns: usize, old_tool: bool) -> (Value, Vec<Value>) {
 
 fn draw(cx: &mut VisualTestContext) {
     cx.update(|window, cx| window.draw(cx).clear());
+}
+
+fn nested_wheel(cx: &mut TestAppContext, large: bool) {
+    use super::{activity::{Step, StepKind}, steps::{self, Member, Seat}};
+    use gpui::{Modifiers, ScrollDelta, ScrollWheelEvent, TouchPhase, point};
+
+    const KEY: &str = "nested-wheel-fixture";
+    let (height, turns, members) = if large { (7600.0, 65, 2_000) } else { (1200.0, 18, 30) };
+    cx.update(|cx| dsh_ui_prelude::init(cx, dsh_ui_prelude::Appearance::Dark, dsh_ui_prelude::Locale::En));
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let mut hero = Hero::new(window, cx);
+        hero.draft_restored = true;
+        hero.model_catalog_pending = true;
+        hero
+    });
+    cx.simulate_resize(size(px(1806.0), px(height)));
+    let at = gpui::Instant::now();
+    SPINNER_ZERO.set(Some(at));
+    let mut checkpoints = [0; 3];
+    let mut totals = Builds::default();
+    let usage = measured(|| {
+        view.update_in(cx, |hero, window, cx| {
+            hero.workspace_baseline_ready = true;
+            hero.sessions.baseline_ready = true;
+            hero.sessions.view.group_by = super::sidebar_view::GroupBy::Flat;
+            hero.sessions.items = vec![serde_json::from_value(json!({"sessionId":"sidebar-0"})).unwrap()];
+            hero.receive_session(log(turns, false).0, window, cx);
+            let sample = ChatLine::Summary {
+                key: KEY.into(), history_span: None, top: 0.0, kinds: vec![StepKind::Read],
+                live: None, expanded: true, members: (0..members).map(|ix| Member {
+                    key: format!("{KEY}:{ix}"), step: Step::new(StepKind::Read), expanded: false,
+                    depth: 0, seat: Seat::Row, guides: Vec::new(),
+                }).collect(),
+            };
+            hero.turn.lines.borrow_mut().insert(2, sample);
+            hero.turn.list.splice(2..2, 1);
+            hero.sessions.open = true;
+            hero.sessions.list.update(cx, |list, cx| {
+                let rows = (0..12).map(|index| NavigationRow::Session {
+                    id: format!("sidebar-{index}").into(), title: format!("Sidebar chat {index}").into(), depth: 0,
+                    row: SessionRow {
+                        activity: if index == 0 { SessionActivity::Running } else { SessionActivity::Idle },
+                        decoration: Some(Rc::new(SidebarCounter)), ..SessionRow::default()
+                    },
+                }).collect();
+                list.replace_rows(rows, window, cx);
+                list.set_spinner_clock(spinner_time);
+            });
+            hero.panels.show_redraw_fixture();
+            hero.turn.follow.release();
+            hero.turn.list.scroll_to(ListOffset { item_ix: 0, offset_in_item: px(0.0) });
+            cx.notify();
+        });
+        gpui::at_test_frame(at, || draw(cx));
+        let settled = at + std::time::Duration::from_millis(360);
+        gpui::at_test_frame(settled, || draw(cx));
+        let handle = steps::fixture_scroll_handle(KEY).expect("the open group is drawn");
+        let position = handle.bounds().center();
+        assert!(handle.max_offset().height > px(150.0));
+        cx.simulate_mouse_move(position, None, Modifiers::default());
+        gpui::at_test_frame(settled, || draw(cx));
+        checkpoints[0] = current().retained;
+        let before = handle.offset().y;
+        BUILDS.set(Some(Builds::default()));
+        for frame in 0..20 {
+            gpui::at_test_frame(settled + std::time::Duration::from_millis(8 * (frame + 1)), || {
+                cx.simulate_event(ScrollWheelEvent {
+                    position, delta: ScrollDelta::Pixels(point(px(0.0), px(-6.0))),
+                    modifiers: Modifiers::default(),
+                    touch_phase: if frame == 0 { TouchPhase::Started } else { TouchPhase::Moved },
+                    wheel: true,
+                    ..Default::default()
+                });
+                draw(cx);
+            });
+        }
+        totals = BUILDS.replace(None).unwrap();
+        checkpoints[1] = current().retained;
+        assert_eq!(before - handle.offset().y, px(120.0), "20 events reached the inner box");
+        view.update_in(cx, |hero, window, cx| hero.open_session(None, window, cx));
+        gpui::at_test_frame(settled + std::time::Duration::from_millis(480), || draw(cx));
+        checkpoints[2] = current().retained;
+    });
+    eprintln!("nested wheel ({turns} turns, {members} members): {totals:?}, retained={checkpoints:?}, peak={}", usage.peak);
+    assert!(totals.groups >= 20);
+    assert!(totals.finished <= 2 && totals.sidebar <= 2 && totals.dock <= 2,
+        "the nested wheel rebuilt unrelated surfaces: {totals:?}");
+}
+
+#[gpui::test]
+fn wheel_inside_a_short_work_group_does_not_rebuild_the_shell(cx: &mut TestAppContext) {
+    nested_wheel(cx, false);
+}
+
+#[gpui::test]
+fn wheel_inside_a_long_work_group_does_not_rebuild_the_shell(cx: &mut TestAppContext) {
+    nested_wheel(cx, true);
 }
 
 fn rolling_scroll(

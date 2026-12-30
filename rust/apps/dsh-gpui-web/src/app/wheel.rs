@@ -46,6 +46,8 @@ thread_local! {
 }
 
 /// Scroll `handle` vertically while the gesture belongs to the box `key`.
+/// Use the same handle on the element's `track_scroll` and wheel listener;
+/// changing the offset invalidates that element's owning part.
 pub(super) fn scroll(
     key: &str,
     handle: &ScrollHandle,
@@ -66,7 +68,6 @@ pub(super) fn scroll(
     }
     if moves {
         handle.set_offset(point(offset.x, next));
-        window.refresh();
     }
     cx.stop_propagation();
 }

@@ -2184,9 +2184,20 @@ impl Interactivity {
 
         for listener in self.scroll_wheel_listeners.drain(..) {
             let hitbox = hitbox.clone();
-            window.on_mouse_event(move |event: &ScrollWheelEvent, phase, window, cx| {
-                listener(event, phase, &hitbox, window, cx);
-            })
+            if let Some(handle) = self.tracked_scroll_handle.clone() {
+                let (view, part) = (window.current_view(), window.painted_part());
+                window.on_mouse_event(move |event: &ScrollWheelEvent, phase, window, cx| {
+                    let before = handle.offset();
+                    listener(event, phase, &hitbox, window, cx);
+                    if handle.offset() != before {
+                        window.changed_in(part.as_ref(), view);
+                    }
+                });
+            } else {
+                window.on_mouse_event(move |event: &ScrollWheelEvent, phase, window, cx| {
+                    listener(event, phase, &hitbox, window, cx);
+                });
+            }
         }
 
         if self.hover_style.is_some()

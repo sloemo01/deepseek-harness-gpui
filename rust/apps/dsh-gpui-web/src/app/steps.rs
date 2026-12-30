@@ -277,7 +277,7 @@ impl Scroller {
 }
 
 thread_local! {
-    static SCROLLERS: RefCell<HashMap<String, Scroller>> = RefCell::default();
+    static SCROLLERS: RefCell<HashMap<Rc<str>, Scroller>> = RefCell::default();
     static HOVERED: RefCell<Option<String>> = const { RefCell::new(None) };
     /// When the pointer last entered or left a row, for its glyph fade.
     static TURNED: RefCell<HashMap<String, f64>> = RefCell::default();
@@ -290,6 +290,11 @@ pub(super) fn reset() {
     work_gutter::reset();
 }
 
+#[cfg(test)]
+pub(super) fn fixture_scroll_handle(key: &str) -> Option<ScrollHandle> {
+    SCROLLERS.with_borrow(|all| all.get(key).map(|scroller| scroller.handle.clone()))
+}
+
 /// Preserve the inner reader when a transcript derivation appends, inserts or
 /// removes members. This runs on a changed transcript, not each drawing frame.
 pub(super) fn regroup(before: &[super::chat::ChatLine], after: &[super::chat::ChatLine]) {
@@ -298,7 +303,7 @@ pub(super) fn regroup(before: &[super::chat::ChatLine], after: &[super::chat::Ch
         if all.is_empty() { return; }
         for (ix, line) in after.iter().enumerate() {
             let ChatLine::Summary { key, expanded: true, members: next, .. } = line else { continue };
-            let Some(scroller) = all.get_mut(key) else { continue };
+            let Some(scroller) = all.get_mut(key.as_str()) else { continue };
             let same = |line: &&ChatLine| line.key() == Some(key.as_str());
             if let Some(ChatLine::Summary { members: prev, .. }) = before.get(ix).filter(same).or_else(|| before.iter().find(same)) {
                 scroller.rebase_members(prev, next);
@@ -361,7 +366,7 @@ pub(super) fn opened(key: &str, running: bool) {
     if running {
         scroller.handle.scroll_to_bottom();
     }
-    SCROLLERS.with_borrow_mut(|all| all.insert(key.to_owned(), scroller));
+    SCROLLERS.with_borrow_mut(|all| all.insert(Rc::from(key), scroller));
 }
 
 fn glyph_seat(typ: Type) -> gpui::Div {
@@ -1954,7 +1959,7 @@ mod heading_tests {
                 passes[0] = paint(cx);
                 assert_eq!(EDGES.get(), Some([false, true]));
                 bytes[0] = current().retained;
-                let handle = SCROLLERS.with_borrow(|all| all[&key].handle.clone());
+                let handle = SCROLLERS.with_borrow(|all| all[key.as_str()].handle.clone());
                 handle.set_offset(point(px(0.0), -handle.max_offset().height / 2.0));
                 passes[1] = paint(cx);
                 assert_eq!(EDGES.get(), Some([true, true]));
@@ -1969,7 +1974,7 @@ mod heading_tests {
                     view.line = line("baseline", None, vec![StepKind::Read]);
                     cx.notify();
                 });
-                SCROLLERS.with_borrow_mut(|all| all.remove(&key));
+                SCROLLERS.with_borrow_mut(|all| all.remove(key.as_str()));
                 paint(cx);
                 paint(cx);
                 bytes[3] = current().retained;
@@ -2299,8 +2304,8 @@ fn scroll_box(
     cx: &App,
 ) -> AnyElement {
     let theme = cx.theme();
-    let key = group.key.to_owned();
-    let (handle, bar, cap, previous, range, head, tail) = SCROLLERS.with_borrow_mut(|all| {
+    let (key, handle, bar, cap, previous, range, head, tail) = SCROLLERS.with_borrow_mut(|all| {
+        let key = all.get_key_value(group.key).map_or_else(|| Rc::from(group.key), |(key, _)| key.clone());
         let scroller = all.entry(key.clone()).or_default();
         let pictured = *scroller.pictured.get_or_insert_with(|| group.members.iter().any(|member| {
             member.expanded && member.step.call.as_ref().is_some_and(|call| call.head(cx).pictured)
@@ -2308,7 +2313,7 @@ fn scroll_box(
         let cap = body_cap(viewport_height, pictured);
         let previous = scroller.mounted.clone();
         let (range, head, tail) = scroller.mount(group.members.len(), cap, column, typ);
-        (scroller.handle.clone(), scroller.bar.clone(), cap, previous, range, head, tail)
+        (key, scroller.handle.clone(), scroller.bar.clone(), cap, previous, range, head, tail)
     });
     let spacer = |height: Pixels| div().flex_none().h(height);
     let rows = super::stream::of(hero, cx).unwrap_or_default();
