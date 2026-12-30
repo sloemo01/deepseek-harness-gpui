@@ -228,7 +228,7 @@ const EN: &[(&str, &str)] = &[
     ("modelReasoningHelp", "About reasoning levels"),
     (
         "modelReasoningHelpText",
-        "The API value is sent in the request's reasoning-effort field, such as OpenAI's reasoning_effort. It defaults to the level name; where the model provider's API documentation specifies a different value, follow it. Off turns reasoning off and needs no value; a value already written in the configuration is kept and sent.",
+        "The API value is sent in the request's reasoning-effort field, such as OpenAI's reasoning_effort. It defaults to the level name; where the model provider's API documentation specifies a different value, follow it. Add Off only for a model that can turn reasoning off. Its API value is optional: when empty, the API protocol's own off instruction is sent, if the protocol has one; when set, protocols that accept a value send it as written.",
     ),
     ("modelReasoningLevel", "Level"),
     (
@@ -239,7 +239,7 @@ const EN: &[(&str, &str)] = &[
         "modelReasoningNeedsLevel",
         "Add at least one level besides Off, or turn reasoning levels off.",
     ),
-    ("modelReasoningOffValuePlaceholder", "Turns reasoning off"),
+    ("modelReasoningOffValuePlaceholder", "Optional"),
     ("modelReasoningRemove", "Delete level"),
     ("modelReasoningValue", "API value"),
     (
@@ -506,7 +506,7 @@ const ZH: &[(&str, &str)] = &[
     ("modelReasoningHelp", "推理等级说明"),
     (
         "modelReasoningHelpText",
-        "API 参数值会写入请求的推理强度字段（如 OpenAI 的 reasoning_effort），默认与档位名相同；如有不同，以模型提供商的 API 文档为准。Off 表示关闭思考，不需要填写参数值；配置中已写入的值会保留并发送。",
+        "API 参数值会写入请求的推理强度字段（如 OpenAI 的 reasoning_effort），默认与档位名相同；如有不同，以模型提供商的 API 文档为准。只有模型支持关闭思考时才添加 Off。它的参数值可以留空：留空时发送 API 协议自带的关闭指令，协议没有则不发送；填写后，接受参数值的协议会原样发送。",
     ),
     ("modelReasoningLevel", "档位"),
     (
@@ -517,7 +517,7 @@ const ZH: &[(&str, &str)] = &[
         "modelReasoningNeedsLevel",
         "至少添加一个 Off 以外的档位；不需要思考请关闭推理等级。",
     ),
-    ("modelReasoningOffValuePlaceholder", "关闭思考"),
+    ("modelReasoningOffValuePlaceholder", "可选"),
     ("modelReasoningRemove", "删除档位"),
     ("modelReasoningValue", "API 参数值"),
     (
@@ -829,7 +829,7 @@ const JA: &[(&str, &str)] = &[
     ("modelReasoningHelp", "推論レベルについて"),
     (
         "modelReasoningHelpText",
-        "API値はリクエストの推論強度フィールド（OpenAIのreasoning_effortなど）で送信されます。デフォルトはレベル名です。モデルプロバイダーのAPIドキュメントで別の値が指定されている場合はそれに従ってください。オフは推論を無効にするため値は不要です。設定に既に記述されている値は保持され、送信されます。",
+        "API値はリクエストの推論強度フィールド（OpenAIのreasoning_effortなど）で送信されます。デフォルトはレベル名です。モデルプロバイダーのAPIドキュメントで別の値が指定されている場合はそれに従ってください。オフは、モデルが推論を無効にできる場合にのみ追加してください。オフのAPI値は省略できます。空の場合は、APIプロトコルに無効化の指示があればそれが送信されます。入力した場合は、値を受け付けるプロトコルがそのまま送信します。",
     ),
     ("modelReasoningLevel", "レベル"),
     (
@@ -840,7 +840,7 @@ const JA: &[(&str, &str)] = &[
         "modelReasoningNeedsLevel",
         "オフ以外のレベルを少なくとも1つ追加するか、推論レベルを無効にしてください。",
     ),
-    ("modelReasoningOffValuePlaceholder", "推論を無効にします"),
+    ("modelReasoningOffValuePlaceholder", "省略可"),
     ("modelReasoningRemove", "レベルを削除"),
     ("modelReasoningValue", "API値"),
     (
@@ -1182,7 +1182,7 @@ const ES: &[(&str, &str)] = &[
     ),
     (
         "modelReasoningHelpText",
-        "El valor de la API se envía en el campo de esfuerzo de razonamiento de la solicitud, como reasoning_effort de OpenAI. De forma predeterminada se usa el nombre del nivel; si la documentación de la API del proveedor del modelo especifica otro valor, úselo. Desactivado deshabilita el razonamiento y no necesita un valor; cualquier valor ya guardado en la configuración se conserva y se envía.",
+        "El valor de la API se envía en el campo de esfuerzo de razonamiento de la solicitud, como reasoning_effort de OpenAI. De forma predeterminada se usa el nombre del nivel; si la documentación de la API del proveedor del modelo especifica otro valor, úselo. Agregue Desactivado solo si el modelo puede deshabilitar el razonamiento. Su valor de API es opcional: si queda vacío, se envía la instrucción de desactivación propia del protocolo de API, si la tiene; si se indica, los protocolos que aceptan un valor lo envían tal como está escrito.",
     ),
     ("modelReasoningLevel", "Nivel"),
     (
@@ -1193,10 +1193,7 @@ const ES: &[(&str, &str)] = &[
         "modelReasoningNeedsLevel",
         "Agregue al menos un nivel además de Desactivado o desactive los niveles de razonamiento.",
     ),
-    (
-        "modelReasoningOffValuePlaceholder",
-        "Desactiva el razonamiento",
-    ),
+    ("modelReasoningOffValuePlaceholder", "Opcional"),
     ("modelReasoningRemove", "Eliminar nivel"),
     ("modelReasoningValue", "Valor API"),
     (
@@ -1553,7 +1550,7 @@ const FR: &[(&str, &str)] = &[
     ("modelReasoningHelp", "À propos des niveaux de raisonnement"),
     (
         "modelReasoningHelpText",
-        "La valeur API est envoyée dans le champ d’effort de raisonnement de la requête, comme reasoning_effort chez OpenAI. Par défaut, elle correspond au nom du niveau ; si la documentation API du fournisseur du modèle indique une autre valeur, utilisez-la. Désactivé coupe le raisonnement et ne nécessite aucune valeur ; toute valeur déjà enregistrée dans la configuration est conservée et envoyée.",
+        "La valeur API est envoyée dans le champ d’effort de raisonnement de la requête, comme reasoning_effort chez OpenAI. Par défaut, elle correspond au nom du niveau ; si la documentation API du fournisseur du modèle indique une autre valeur, utilisez-la. N’ajoutez Désactivé que si le modèle peut couper le raisonnement. Sa valeur API est facultative : si elle est vide, l’instruction de désactivation propre au protocole d’API est envoyée, s’il en a une ; si elle est renseignée, les protocoles qui acceptent une valeur l’envoient telle quelle.",
     ),
     ("modelReasoningLevel", "Niveau"),
     (
@@ -1564,10 +1561,7 @@ const FR: &[(&str, &str)] = &[
         "modelReasoningNeedsLevel",
         "Ajoutez au moins un niveau en plus de Désactivé ou désactivez les niveaux de raisonnement.",
     ),
-    (
-        "modelReasoningOffValuePlaceholder",
-        "Désactive le raisonnement",
-    ),
+    ("modelReasoningOffValuePlaceholder", "Facultatif"),
     ("modelReasoningRemove", "Supprimer le niveau"),
     ("modelReasoningValue", "Valeur API"),
     (
@@ -1915,7 +1909,7 @@ const DE: &[(&str, &str)] = &[
     ("modelReasoningHelp", "Über Argumentationsebenen"),
     (
         "modelReasoningHelpText",
-        "Der API-Wert wird im Feld für den Denkaufwand der Anfrage gesendet, etwa reasoning_effort bei OpenAI. Standardmäßig wird der Stufenname verwendet; gibt die API-Dokumentation des Modellanbieters einen anderen Wert vor, verwenden Sie diesen. Aus deaktiviert das Denken und benötigt keinen Wert; ein bereits konfigurierter Wert bleibt erhalten und wird gesendet.",
+        "Der API-Wert wird im Feld für den Denkaufwand der Anfrage gesendet, etwa reasoning_effort bei OpenAI. Standardmäßig wird der Stufenname verwendet; gibt die API-Dokumentation des Modellanbieters einen anderen Wert vor, verwenden Sie diesen. Fügen Sie Aus nur hinzu, wenn das Modell das Denken deaktivieren kann. Der API-Wert für Aus ist optional: Bleibt er leer, wird die eigene Abschaltanweisung des API-Protokolls gesendet, sofern es eine hat; ist er gesetzt, senden ihn Protokolle, die einen Wert annehmen, unverändert.",
     ),
     ("modelReasoningLevel", "Ebene"),
     (
@@ -1926,10 +1920,7 @@ const DE: &[(&str, &str)] = &[
         "modelReasoningNeedsLevel",
         "Fügen Sie neben „Aus“ mindestens eine Ebene hinzu oder deaktivieren Sie die Argumentationsebenen.",
     ),
-    (
-        "modelReasoningOffValuePlaceholder",
-        "Schaltet das Denken aus",
-    ),
+    ("modelReasoningOffValuePlaceholder", "Optional"),
     ("modelReasoningRemove", "Ebene löschen"),
     ("modelReasoningValue", "API-Wert"),
     (
@@ -2271,7 +2262,7 @@ const RU: &[(&str, &str)] = &[
     ("modelReasoningHelp", "Об уровнях рассуждения"),
     (
         "modelReasoningHelpText",
-        "Значение API передаётся в поле уровня рассуждений запроса, например reasoning_effort у OpenAI. По умолчанию используется название уровня; если документация API поставщика модели указывает другое значение, используйте его. Выкл. отключает рассуждения и не требует значения; уже записанное в конфигурации значение сохраняется и отправляется.",
+        "Значение API передается в поле уровня рассуждений запроса, например reasoning_effort у OpenAI. По умолчанию используется название уровня; если документация API провайдера модели указывает другое значение, используйте его. Добавляйте Off, только если модель умеет отключать рассуждения. Значение API для Off необязательно: если оно пустое, отправляется предусмотренная протоколом API команда отключения, если такая есть; если оно задано, протоколы, принимающие значение, отправляют его без изменений.",
     ),
     ("modelReasoningLevel", "Уровень"),
     (
@@ -2282,7 +2273,7 @@ const RU: &[(&str, &str)] = &[
         "modelReasoningNeedsLevel",
         "Добавьте хотя бы один уровень помимо «Выкл.» или отключите уровни рассуждения.",
     ),
-    ("modelReasoningOffValuePlaceholder", "Отключает рассуждения"),
+    ("modelReasoningOffValuePlaceholder", "Необязательно"),
     ("modelReasoningRemove", "Удалить уровень"),
     ("modelReasoningValue", "Значение API"),
     (
@@ -2615,7 +2606,7 @@ const PT: &[(&str, &str)] = &[
     ("modelReasoningHelp", "Sobre níveis de raciocínio"),
     (
         "modelReasoningHelpText",
-        "O valor da API é enviado no campo de esforço de raciocínio da solicitação, como reasoning_effort da OpenAI. Por padrão, usa-se o nome do nível; se a documentação da API do provedor do modelo especificar outro valor, use-o. Desativado desliga o raciocínio e não exige valor; qualquer valor já salvo na configuração é mantido e enviado.",
+        "O valor da API é enviado no campo de esforço de raciocínio da solicitação, como reasoning_effort da OpenAI. Por padrão, usa-se o nome do nível; se a documentação da API do provedor do modelo especificar outro valor, use-o. Adicione Desativado apenas se o modelo puder desligar o raciocínio. O valor da API dele é opcional: se ficar vazio, é enviada a instrução de desligamento própria do protocolo de API, se houver; se for preenchido, os protocolos que aceitam um valor o enviam como está escrito.",
     ),
     ("modelReasoningLevel", "Nível"),
     (
@@ -2626,7 +2617,7 @@ const PT: &[(&str, &str)] = &[
         "modelReasoningNeedsLevel",
         "Adicione pelo menos um nível além de Desativado ou desative os níveis de raciocínio.",
     ),
-    ("modelReasoningOffValuePlaceholder", "Desativa o raciocínio"),
+    ("modelReasoningOffValuePlaceholder", "Opcional"),
     ("modelReasoningRemove", "Excluir nível"),
     ("modelReasoningValue", "valor API"),
     (

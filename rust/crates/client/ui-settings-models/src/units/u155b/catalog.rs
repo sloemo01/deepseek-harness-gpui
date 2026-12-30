@@ -45,6 +45,15 @@ impl ModelDraft {
         model
     }
 
+    /// The row "Add model" makes. A new DeepSeek model takes pictures; other lists declare nothing.
+    pub(crate) fn added(field: InputField) -> Self {
+        let mut model = Self::blank();
+        if field == InputField::DeepSeek {
+            model.set(field.key(), Some(json!(["text", "image"])));
+        }
+        model
+    }
+
     /// Set or unset a curated field without rewriting the rest of the model.
     pub fn set(&mut self, field: &str, value: Option<Value>) {
         if let Some(value) = value {
@@ -389,8 +398,30 @@ pub fn with_deepseek_thinking_format(provider: &Value) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_capacity, reorder_key_delta, with_deepseek_thinking_format};
-    use dsh_ui_prelude::serde_json::json;
+    use super::{InputField, ModelDraft, accepts_effort, default_effort, format_capacity};
+    use super::{reorder_key_delta, with_deepseek_thinking_format};
+    use crate::units::u155b::ModelsCopy;
+    use dsh_ui_prelude::Locale;
+    use dsh_ui_prelude::serde_json::{self, json};
+
+    #[test]
+    fn a_new_deepseek_model_takes_pictures_and_others_declare_nothing() {
+        assert_eq!(
+            serde_json::to_value(ModelDraft::added(InputField::DeepSeek)).unwrap(),
+            json!({"id": "", "inputModalities": ["text", "image"]})
+        );
+        assert_eq!(
+            serde_json::to_value(ModelDraft::added(InputField::PiAi)).unwrap(),
+            json!({"id": ""})
+        );
+    }
+
+    #[test]
+    fn off_keeps_a_written_value_and_is_complete_without_one() {
+        assert!(accepts_effort("off", &json!("none")));
+        assert!(accepts_effort("off", &default_effort("off")));
+        assert_eq!(ModelsCopy(Locale::En).text("modelReasoningOffValuePlaceholder"), "Optional");
+    }
 
     #[test]
     fn a_deepseek_model_on_an_openai_route_gains_the_deepseek_thinking_protocol() {

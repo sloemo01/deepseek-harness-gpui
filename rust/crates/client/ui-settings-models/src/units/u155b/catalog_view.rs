@@ -425,9 +425,6 @@ impl DeepSeekModelsEditor {
         let Some((level, wire)) = entries.get_mut(index) else {
             return;
         };
-        if level == "off" {
-            return;
-        }
         if event == FieldChange::Changed {
             let trimmed = js_trim(&value);
             *wire = if trimmed.is_empty() {
@@ -884,7 +881,7 @@ impl DeepSeekModelsEditor {
                     } else {
                         level.clone()
                     },
-                    disabled || fixed || level == "off",
+                    disabled || fixed,
                     !accepts_effort(level, wire),
                     true,
                     cx,
@@ -1100,7 +1097,7 @@ impl Render for DeepSeekModelsEditor {
                         if view.options.disabled {
                             return;
                         }
-                        view.push(ModelDraft::blank(), window, cx);
+                        view.push(ModelDraft::added(view.options.input_field), window, cx);
                         view.changed(cx);
                     });
                 },
