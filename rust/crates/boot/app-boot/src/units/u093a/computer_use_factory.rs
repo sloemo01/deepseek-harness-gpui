@@ -272,12 +272,16 @@ impl Composition {
     ) -> Result<Value, Unanswered> {
         let events = self.events.as_ref().ok_or(Unanswered::NoAnswerer)?;
         let Value::Object(fields) = question else { return Err(Unanswered::NoAnswerer) };
-        match timeout_ms {
-            Some(ms) => ask_with_timeout(
-                &self.services, events, &self.agents, agent, exec.signal(), fields, f64::from(ms),
-            ).await,
-            None => ask(events, &self.agents, agent, exec.signal(), fields).await,
-        }
+        let signal = exec.signal();
+        super::agent_waits::while_waiting(&self.services, agent, || signal.aborted(), async {
+            match timeout_ms {
+                Some(ms) => ask_with_timeout(
+                    &self.services, events, &self.agents, agent, exec.signal(), fields, f64::from(ms),
+                ).await,
+                None => ask(events, &self.agents, agent, exec.signal(), fields).await,
+            }
+        })
+        .await
     }
 }
 

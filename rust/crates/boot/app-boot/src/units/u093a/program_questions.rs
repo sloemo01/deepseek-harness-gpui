@@ -26,7 +26,14 @@ async fn put(
         return Err(Unanswered::NoAnswerer);
     };
     let signal = ToolSignal::linked_with(signal.clone());
-    ask(&events, &agents, agent, signal, fields).await
+    let cancelled = signal.clone();
+    super::agent_waits::while_waiting(
+        services,
+        agent,
+        || cancelled.aborted(),
+        ask(&events, &agents, agent, signal, fields),
+    )
+    .await
 }
 
 fn why(unanswered: Unanswered) -> String {

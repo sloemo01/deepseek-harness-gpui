@@ -994,6 +994,9 @@ pub fn install_agent_plane_bridge(
     approval: Option<Arc<ApprovalService>>,
 ) {
     subagents.bind_provider_callbacks(node_bridge);
+    if let Some(approval) = &approval {
+        super::agent_waits::tell_plugins(node_bridge, approval);
+    }
     node_bridge.set_host_service_handler(Some(Arc::new(JsAgentPlaneServiceHandler {
         agents: agents.clone(),
         subagents: subagents.clone(),
@@ -2327,5 +2330,71 @@ export function apply(ctx) {{
         assert!(!logged("claimed twice"));
         bridge.shutdown().await.unwrap();
         std::fs::remove_dir_all(&directory).unwrap();
+    }
+
+    /// The plugins hear both events of a wait, in order and with one id.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn plugins_hear_when_a_chat_waits_for_the_user() {
+        use std::time::Duration;
+
+        let _turn = ONE_WORKER.lock().await;
+        let directory = tempfile::tempdir().unwrap();
+        let (plugin, log) = (directory.path().join("index.mjs"), directory.path().join("log"));
+        std::fs::write(
+            &plugin,
+            format!(
+                r#"
+import {{ writeFileSync }} from 'node:fs';
+const heard = [];
+export function apply(ctx) {{
+  for (const name of ['agent/paused', 'agent/resumed']) {{
+    ctx.on(name, ({{ agent, id, cancelled }}) => {{
+      heard.push([name, agent.id, id, cancelled ?? null]);
+      writeFileSync({log}, JSON.stringify(heard));
+    }});
+  }}
+}}
+"#,
+                log = json!(log.to_string_lossy()),
+            ),
+        )
+        .unwrap();
+        let (subagents, agents, _parent) =
+            super::super::subagent_service::tests::service_with_registry(&directory.path().join("sessions")).await;
+        let bridge = Arc::new(NodeJsBridge::default());
+        let approval = Arc::new(ApprovalService::default());
+        install_agent_plane_bridge(&bridge, agents, subagents, None, None, None, Some(approval.clone()));
+        let row = JsPluginSpec::new("row", plugin.to_string_lossy());
+        bridge.activate_plugin(&row, &EvalScope::default()).await.unwrap();
+        for _ in 0..1000 {
+            if bridge.listens_to("agent/resumed") {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        approval.waiting(Some("first".into())).unwrap().over(false);
+        drop(approval.waiting(Some("second".into())));
+        let mut seen = Vec::new();
+        for _ in 0..1000 {
+            seen = std::fs::read(&log)
+                .ok()
+                .and_then(|text| dsh_prelude::serde_json::from_slice::<Vec<Value>>(&text).ok())
+                .unwrap_or_default();
+            if seen.len() == 4 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        bridge.shutdown().await;
+        assert_eq!(seen.len(), 4, "{seen:?}");
+        for (at, name, chat, cancelled) in [
+            (0, "agent/paused", "first", Value::Null),
+            (1, "agent/resumed", "first", Value::Null),
+            (2, "agent/paused", "second", Value::Null),
+            (3, "agent/resumed", "second", json!(true)),
+        ] {
+            assert_eq!(seen[at], json!([name, chat, seen[at / 2 * 2][2], cancelled]));
+        }
+        assert_ne!(seen[0][2], seen[2][2]);
     }
 }

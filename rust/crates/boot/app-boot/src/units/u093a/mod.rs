@@ -8,6 +8,7 @@
 //! native Rust implementations of `packages/boot/app-boot`.
 
 pub mod agent_plane_bridge;
+mod agent_waits;
 pub mod compatibility;
 mod compaction_factories;
 pub mod npm_semver;

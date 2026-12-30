@@ -4,7 +4,7 @@
 //! Rust migration of `packages/interaction/user-approval/src/index.ts`.
 
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use anyhow::anyhow;
 use dsh_api_gateway::units::u001::types::CancelToken;
@@ -183,6 +183,31 @@ pub struct ApprovalSystemPromptContext {
 pub struct ApprovalService {
     config: ApprovalConfig,
     answerers: Arc<ApprovalAnswererRegistry>,
+    waits: Mutex<Option<WaitListener>>,
+}
+
+/// Told the id of a chat that starts to wait for the user. What it returns is
+/// called once when the wait ends, with whether it was broken off.
+pub type WaitListener = Arc<dyn Fn(&str) -> WaitEnd + Send + Sync>;
+pub type WaitEnd = Box<dyn FnOnce(bool) + Send>;
+
+/// One wait for the user. Dropping it says that the wait was broken off.
+pub struct Waiting(Option<WaitEnd>);
+
+impl Waiting {
+    pub fn over(mut self, cancelled: bool) {
+        if let Some(end) = self.0.take() {
+            end(cancelled);
+        }
+    }
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        if let Some(end) = self.0.take() {
+            end(true);
+        }
+    }
 }
 
 impl ApprovalService {
@@ -190,6 +215,7 @@ impl ApprovalService {
         Self {
             config,
             answerers: Arc::new(ApprovalAnswererRegistry::new()),
+            waits: Mutex::new(None),
         }
     }
 
@@ -197,7 +223,18 @@ impl ApprovalService {
         config: ApprovalConfig,
         answerers: Arc<ApprovalAnswererRegistry>,
     ) -> Self {
-        Self { config, answerers }
+        Self { config, answerers, waits: Mutex::new(None) }
+    }
+
+    pub fn set_wait_listener(&self, listener: WaitListener) {
+        *self.waits.lock().unwrap_or_else(PoisonError::into_inner) = Some(listener);
+    }
+
+    /// Say that `chat` now waits for the user. Also for questions that DSH
+    /// asks without this service.
+    pub fn waiting(&self, chat: Option<String>) -> Option<Waiting> {
+        let listener = self.waits.lock().unwrap_or_else(PoisonError::into_inner).clone()?;
+        Some(Waiting(Some(listener(&chat?))))
     }
 
     pub fn config(&self) -> ApprovalConfig {
@@ -335,6 +372,15 @@ impl ApprovalService {
             return (ApprovalOutcome::Rejected, None);
         }
 
+        let waiting = self.waiting(request.agent().identity());
+        let decided = self.answer(request).await;
+        if let Some(waiting) = waiting {
+            waiting.over(request.signal().is_some_and(|signal| signal.aborted()));
+        }
+        decided
+    }
+
+    async fn answer(&self, request: &ApprovalRequest) -> (ApprovalOutcome, Option<String>) {
         // Spawn the contained chain so a late answerer can finish after an
         // abort wins the race, as JavaScript promise continuations do. Dropping
         // the JoinHandle does not cancel the spawned task.
@@ -568,6 +614,64 @@ mod tests {
         fn inject_policy_notice(&self, _message: UserApprovalMessage) -> Result<(), anyhow::Error> {
             Ok(())
         }
+    }
+
+    struct NamedAgent(Arc<TestAgent>);
+
+    impl ApprovalAgent for NamedAgent {
+        fn session(&self) -> Arc<dyn ApprovalSession> {
+            self.0.session()
+        }
+
+        fn inject_policy_notice(&self, message: UserApprovalMessage) -> Result<(), anyhow::Error> {
+            self.0.inject_policy_notice(message)
+        }
+
+        fn identity(&self) -> Option<String> {
+            Some("chat".into())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_wait_for_the_user_is_told_with_how_it_ended() {
+        let service = ApprovalService::default();
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let heard = told.clone();
+        service.set_wait_listener(Arc::new(move |chat: &str| -> WaitEnd {
+            heard.lock().unwrap().push(format!("paused {chat}"));
+            let (heard, chat) = (heard.clone(), chat.to_owned());
+            Box::new(move |cancelled| heard.lock().unwrap().push(format!("resumed {chat} {cancelled}")))
+        }));
+        let agent = TestAgent::new(true);
+        let named: Arc<dyn ApprovalAgent> = Arc::new(NamedAgent(agent.clone()));
+        let token = CancellationToken::new();
+        let stop = token.clone();
+        let _answerer = service.answerers().register(
+            None,
+            false,
+            answerer_fn(move |request, _| {
+                let stop = stop.clone();
+                let abort = request.tool_name() == "stopped";
+                async move {
+                    if abort {
+                        stop.cancel();
+                        std::future::pending::<()>().await;
+                    }
+                    Ok(AnswererResponse::Outcome(ApprovalOutcome::AllowedOnce))
+                }
+            }),
+        );
+
+        service.request(ApprovalRequest::new(named.clone(), "echo")).await.unwrap();
+        let stopped = ApprovalRequest::new(named.clone(), "stopped").with_signal(token);
+        assert_eq!(service.request(stopped).await.unwrap(), ApprovalOutcome::Cancelled);
+        set_approval_policy(agent.session.as_ref(), ApprovalPolicy::Never).unwrap();
+        service.request(ApprovalRequest::new(named, "echo")).await.unwrap();
+
+        assert_eq!(
+            *told.lock().unwrap(),
+            ["paused chat", "resumed chat false", "paused chat", "resumed chat true"]
+        );
     }
 
     fn asked_events(session: &MemoryApprovalSession) -> Vec<Value> {

@@ -5095,6 +5095,8 @@ const HOST_EVENTS = new Set([
   'agent/error',
   'agent/inbox/claimed',
   'agent/inbox/discarded',
+  'agent/paused',
+  'agent/resumed',
   'agent/request',
   'agent/request-error',
   'agent/request-finish',

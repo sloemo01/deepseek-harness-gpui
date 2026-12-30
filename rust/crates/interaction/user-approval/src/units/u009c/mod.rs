@@ -39,7 +39,7 @@ pub use service::{
     APPROVAL_SYSTEM_PROMPT_CONTEXT_NAME, APPROVAL_SYSTEM_PROMPT_ORDER, ApprovalConfig,
     ApprovalPlugin, ApprovalRequestError, ApprovalService, ApprovalSystemPromptContext,
     InvalidApprovalPolicy, approval_policy_options, parse_approval_policy, set_approval_policy,
-    set_approval_policy_untrusted, set_approval_policy_with_source,
+    set_approval_policy_untrusted, set_approval_policy_with_source, WaitEnd, WaitListener, Waiting,
 };
 pub use types::{
     APPROVAL_POLICIES, ASK_SENTENCE, ApprovalAskedPayload, ApprovalContentBlock,
