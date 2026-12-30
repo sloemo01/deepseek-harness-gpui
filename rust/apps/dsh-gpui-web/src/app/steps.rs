@@ -14,6 +14,7 @@ use std::time::Duration;
 use dsh_client_ui_tool::units::u127a::{FILE_TARGET_MOVE, FILE_TARGET_SEPARATOR, ToolRowFileTarget, ToolRowState};
 use dsh_client_ui_trajectory::units::u136b::InspectTarget;
 use dsh_ui_prelude::components::truncated;
+use dsh_ui_prelude::metrics::motion::{EASE, EASE_IN, EASE_OUT, GLIDE as COMES, cubic_bezier};
 use dsh_ui_prelude::morph::morph;
 use dsh_ui_prelude::scrollbar::Scrollbar;
 use dsh_ui_prelude::{ActiveTheme, Elevation, Localize, icon};
@@ -486,31 +487,21 @@ fn taking_over(
     id: String,
     cx: &App,
 ) -> AnyElement {
-    const RISE: f32 = 5.0;
     let super::stream::Previewed { text, before, share } = preview;
-    let share = share * share * (3.0 - 2.0 * share);
-    // The old line is gone before the new one is half there.
-    let out = (1.0 - share * 1.6).max(0.0);
+    let (out, into) = crossfade(share);
     div()
         .relative()
-        .child(
-            div()
-                .relative()
-                .top(px((1.0 - share) * RISE))
-                .opacity(share)
-                .child(maybe_shimmer(text, running, id, cx)),
-        )
+        .child(div().opacity(into).child(maybe_shimmer(text, running, id, cx)))
         .when(!before.is_empty() && out > 0.0, |line| {
-            line.child(
-                div()
-                    .absolute()
-                    .left_0()
-                    .top(px(-share * RISE))
-                    .opacity(out)
-                    .child(before),
-            )
+            line.child(div().absolute().left_0().top_0().opacity(out).child(before))
         })
         .into_any_element()
+}
+
+/// Opacity of the line that goes and of the one that comes in its place, a
+/// little later and more slowly.
+fn crossfade(share: f32) -> (f32, f32) {
+    (1.0 - cubic_bezier(EASE, share / 0.54), cubic_bezier(EASE, (share - 0.125) / 0.875))
 }
 
 /// A one-line preview that fades out only where it reaches the right edge.
@@ -1498,17 +1489,19 @@ pub(super) fn group(
             } else {
                 cx.t("chat", &live.kind.live_label_key(live.preparing))
             };
-            HeadingText { label, glyph: live.kind.glyph(), detail: live.detail.clone() }
+            let pausing = live.preparing
+                || matches!(live.kind, StepKind::Thinking | StepKind::Context | StepKind::Notice | StepKind::SystemPrompt);
+            HeadingText { label, glyph: live.kind.glyph(), detail: live.detail.clone(), pausing }
         }
         None => {
             let label = done_title(group.kinds, cx);
             let glyph = group.kinds.first().map_or("sparkle", |kind| kind.glyph());
-            HeadingText { label: label.into(), glyph, detail: SharedString::default() }
+            HeadingText { label: label.into(), glyph, detail: SharedString::default(), pausing: false }
         }
     };
     let running = group.live.is_some();
     let rows = super::stream::of(hero, cx).unwrap_or_default();
-    let Heading { id, text: HeadingText { label, glyph, detail }, due, swap } =
+    let Heading { id, text: HeadingText { label, glyph, detail, .. }, due, swap, before, .. } =
         rows.heading(group.key, next, running);
     let disclosure = rows.disclosure(group.key, group.expanded);
     let preview = running.then(|| rows.preview(group.key, detail, true))
@@ -1519,11 +1512,13 @@ pub(super) fn group(
     } else {
         p.alias_label_tertiary
     };
-    let mark = if let Some((before, share)) = swap.filter(|_| !group.expanded && !hot) {
+    let mark = if let Some((before, spent)) = swap.filter(|_| !group.expanded && !hot) {
         let size = 14.0 + typ.delta();
+        let out = cubic_bezier(EASE_OUT, spent / 0.24);
+        let into = cubic_bezier(COMES, (spent - 0.08) / 0.42);
         glyph_seat(typ)
-            .child(glyph_layer(icon(before).size(size).color(color).into_any_element()).opacity(1.0 - share))
-            .child(glyph_layer(work_mark(&id, glyph, running.into(), size * (0.8 + 0.2 * share), color.into())).opacity(share))
+            .child(glyph_layer(icon(before).size(size * (1.0 - 0.3 * out)).color(color).into_any_element()).opacity(1.0 - out))
+            .child(glyph_layer(work_mark(&id, glyph, running.into(), size * (0.7 + 0.3 * into), color.into())).opacity(into))
             .child(canvas(|_, _, _| {}, |_, _, window, _| window.request_frame_here()).absolute().inset_0())
             .into_any_element()
     } else {
@@ -1533,8 +1528,63 @@ pub(super) fn group(
     let title = if super::motion::reduced() {
         title.into_any_element()
     } else {
-        morph(format!("{id}:label"), label).at_rest(title).into_any_element()
+        // The titles of a running group change by words, and the finished one
+        // takes the letters of the last over.
+        let title = morph(format!("{id}:label"), label).at_rest(title);
+        if running {
+            title.by_words(super::chat::shimmer_light(p.alias_label_shimmer.into())).into_any_element()
+        } else {
+            title.into_any_element()
+        }
     };
+    let separator = cx.t("chat", "message.turnProcess.separator");
+    let separated = |text: SharedString| if text.is_empty() {
+        text
+    } else {
+        format!("{separator}{text}").into()
+    };
+    // A longer title that leaves needs the room of the whole row.
+    let full = preview.is_some() || before.is_some();
+    // The detail goes where it stood and comes where the new title ends.
+    let (out, into) = before.as_ref().map_or((0.0, 1.0), |(_, spent)| {
+        (1.0 - cubic_bezier(EASE_IN, spent / 0.24), cubic_bezier(EASE_OUT, (spent - 0.11) / 0.42))
+    });
+    let line = div()
+        .relative()
+        .flex()
+        .items_center()
+        .min_w_0()
+        .when(full, |line| line.flex_1())
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .min_w_0()
+                .when(full, |line| line.flex_1())
+                // Words that go may stand to the right of a shorter new title.
+                .child(div().min_w_0().when(!running, |title| title.overflow_hidden()).child(title))
+                .when_some(preview, |row, preview| {
+                    let Previewed { text, before, share } = preview;
+                    let preview = Previewed { text: separated(text), before: separated(before), share };
+                    let detail = faded_preview(taking_over(preview, true, format!("{id}:detail"), cx), cx).opacity(into);
+                    #[cfg(test)]
+                    let detail = detail.debug_selector(|| "work-group-detail".into());
+                    row.child(detail)
+                }),
+        )
+        .when_some(before, |line, (before, _)| {
+            line.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .overflow_hidden()
+                    .child(div().flex_none().opacity(0.0).child(before.label))
+                    .child(faded_preview(div().child(separated(before.detail)).into_any_element(), cx).opacity(out)),
+            )
+            .child(canvas(|_, _, _| {}, |_, _, window, _| window.request_frame_here()).absolute().inset_0())
+        });
     let header = div()
         .id(ElementId::from(id.clone()))
         .on_hover(track_hover(&id))
@@ -1542,7 +1592,7 @@ pub(super) fn group(
         .flex()
         .items_center()
         .max_w_full()
-        .when(preview.is_some(), |row| row.w_full())
+        .when(full, |row| row.w_full())
         .text_size(px(typ.body))
         .line_height(px(typ.body + 10.0))
         .text_color(color)
@@ -1561,18 +1611,7 @@ pub(super) fn group(
             }
         })
         .child(mark)
-        .child(div().min_w_0().overflow_hidden().child(title))
-        .when_some(preview, |row, preview| {
-            let Previewed { text, before, share } = preview;
-            let separator = cx.t("chat", "message.turnProcess.separator");
-            let separated = |text: SharedString| if text.is_empty() {
-                text
-            } else {
-                format!("{separator}{text}").into()
-            };
-            let preview = Previewed { text: separated(text), before: separated(before), share };
-            row.child(faded_preview(taking_over(preview, true, format!("{id}:detail"), cx), cx))
-        })
+        .child(line)
         .when_some(due, |row, due| {
             // Rebuild the heading when the hold ends, even without a stream
             // update or an animated glyph asking for another frame.
@@ -1714,6 +1753,43 @@ mod heading_tests {
         dsh_ui_prelude::surface::set_reduced_motion(super::super::motion::reduced);
         assert!(settled > before + px(16.0), "different titles: {before:?}, {settled:?}");
         assert!(first < settled - px(8.0), "the new width must not jump: {before:?}, {first:?}, {settled:?}");
+    }
+
+    #[gpui::test]
+    fn a_new_title_of_a_working_group_puts_its_detail_in_place_at_once(cx: &mut TestAppContext) {
+        init(cx);
+        dsh_ui_prelude::surface::set_reduced_motion(|| false);
+        let live = |kind, detail: &'static str| line("turn:7:step:0:group", Some(LiveTitle {
+            kind, preparing: false, detail: detail.into(), done: Vec::new(),
+        }), Vec::new());
+        let (view, cx) = cx.add_window_view(|window, cx| Work {
+            hero: cx.new(|cx| Hero::new(window, cx)),
+            line: line("turn:7:step:9:group", None, vec![StepKind::Read]),
+        });
+        // The window has drawn at a time of its own, so the group comes now.
+        let start = gpui::Instant::now();
+        view.update(cx, |view, _| view.line = live(StepKind::Read, "/work/a.txt"));
+        let left = |ms: u64, cx: &mut gpui::VisualTestContext| {
+            gpui::at_test_frame(start + std::time::Duration::from_millis(ms), || {
+                cx.update(|window, cx| {
+                    window.refresh();
+                    window.draw(cx).clear();
+                });
+            });
+            cx.debug_bounds("work-group-detail").expect("the detail").origin.x
+        };
+        let reading = left(0, cx);
+        // Frames follow each other, or the group counts as scrolled out.
+        view.update(cx, |view, cx| {
+            view.line = live(StepKind::Commands, "cargo test");
+            cx.notify();
+        });
+        let places: Vec<_> = (1..=100).map(|frame| left(frame * 16, cx)).collect();
+        dsh_ui_prelude::surface::set_reduced_motion(super::super::motion::reduced);
+        let running = *places.last().unwrap();
+        assert!((running - reading).abs() > px(4.0), "the titles differ in width");
+        assert!(places.iter().all(|place| *place == reading || *place == running), "no place between: {places:?}");
+        assert_eq!(places.iter().filter(|place| **place == reading).count(), 62, "the first title stays a second");
     }
 
     fn open_line(key: &str, count: usize) -> ChatLine {

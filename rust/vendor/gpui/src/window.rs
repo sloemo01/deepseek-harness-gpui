@@ -4037,7 +4037,9 @@ impl Window {
         Ok(())
     }
 
-    pub(crate) fn with_glyph_highlight(
+    /// Overlay a diagonal sweep on the glyphs painted inside this callback. The
+    /// offset is in widths of `bounds`.
+    pub fn with_glyph_highlight(
         &mut self,
         bounds: Bounds<Pixels>,
         color: Hsla,

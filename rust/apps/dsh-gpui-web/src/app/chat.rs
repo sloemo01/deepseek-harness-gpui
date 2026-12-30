@@ -5177,6 +5177,28 @@ fn inline_title_message(
     ])
 }
 
+const SWEEP_CYCLE: Duration = Duration::from_millis(1500);
+const SWEEP_DELAY: Duration = Duration::from_millis(300);
+/// The part of the cycle in which the light passes over the text.
+const SWEEP_END: f32 = 0.666_667;
+
+/// Where the light is at this part of the cycle, in widths of the text.
+fn sweep(at: f32) -> Option<f32> {
+    let passed = at / SWEEP_END;
+    (passed > 0.0 && passed < 1.0).then_some(-1.0 + 2.0 * passed)
+}
+
+/// The light of [`shimmer_text`] for a title that changes by words.
+pub(super) fn shimmer_light(tint: gpui::Hsla) -> dsh_ui_prelude::morph::Light {
+    dsh_ui_prelude::morph::Light {
+        tint,
+        place: |shown| {
+            let passed = shown.checked_sub(SWEEP_DELAY)?.as_nanos() % SWEEP_CYCLE.as_nanos();
+            sweep(passed as f32 / SWEEP_CYCLE.as_nanos() as f32)
+        },
+    }
+}
+
 pub(super) fn shimmer_text(
     text: SharedString,
     tint: gpui::Hsla,
@@ -5186,22 +5208,19 @@ pub(super) fn shimmer_text(
     if super::motion::reduced() {
         return div().child(text).into_any_element();
     }
-    /// The part of the cycle in which the light passes over the text.
-    const SWEEP_END: f32 = 0.666_667;
     /// The steps [`crate::diagnostics`] tells apart.
     const STEPS: f32 = 48.0;
-    gpui::live(id, Duration::from_millis(1500), move |at| {
-        let passed = (at / SWEEP_END).min(1.0);
+    gpui::live(id, SWEEP_CYCLE, move |at| {
         if report_phase {
-            crate::diagnostics::set_running_shimmer_step((passed * STEPS) as u8);
+            crate::diagnostics::set_running_shimmer_step(((at / SWEEP_END).min(1.0) * STEPS) as u8);
         }
         let text = gpui::StyledText::new(text.clone());
-        if passed > 0.0 && passed < 1.0 {
-            return text.with_glyph_highlight(tint, -1.0 + 2.0 * passed);
+        match sweep(at) {
+            Some(offset) => text.with_glyph_highlight(tint, offset),
+            None => text,
         }
-        text
     })
-    .with_delay(Duration::from_millis(300))
+    .with_delay(SWEEP_DELAY)
     // It passes in every step and rests until the next cycle.
     .changing_at(|at| if at < SWEEP_END { at } else { 1.0 })
     .into_any_element()

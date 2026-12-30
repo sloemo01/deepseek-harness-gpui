@@ -46,14 +46,19 @@ const WORD: usize = 32;
 const HOLD: f32 = 0.15;
 
 /// Least seconds a preview stays: some, and more for each character it has.
-const LINE_HOLD: f32 = 0.45;
+const LINE_HOLD: f32 = 0.8;
 const LINE_READ: f32 = 0.012;
-const LINE_HOLD_MAX: f32 = 1.4;
+const LINE_HOLD_MAX: f32 = 1.8;
 /// Seconds in which the next preview takes over.
-const LINE_SWAP: f32 = 0.28;
-/// Leave the new label visible after the shared text morph's entrance.
-const TITLE_HOLD: Duration = Duration::from_millis(300);
-const GLYPH_SWAP: Duration = Duration::from_millis(160);
+const LINE_SWAP: f32 = 0.48;
+/// Least time a group's title stays while the group works.
+const TITLE_HOLD: Duration = Duration::from_millis(1_000);
+/// How long thinking or preparing lasts before the title names it. A shorter
+/// pause between two calls keeps the title and the detail of the last call.
+const TITLE_PAUSE: Duration = Duration::from_millis(2_000);
+/// Time in which the glyph and the detail of the next title take over. Its
+/// words keep their own time.
+const TITLE_SWAP: Duration = Duration::from_millis(530);
 
 /// Spring seconds of a row's height.
 const GROW: f32 = 0.26;
@@ -351,13 +356,20 @@ pub(super) struct HeadingText {
     pub(super) label: SharedString,
     pub(super) glyph: &'static str,
     pub(super) detail: SharedString,
+    /// No call runs: the model thinks or prepares the next one.
+    pub(super) pausing: bool,
 }
 
 pub(super) struct Heading {
     pub(super) id: SharedString,
     pub(super) text: HeadingText,
     pub(super) due: Option<Instant>,
+    /// Glyph that gives way, and for how many seconds it has.
     pub(super) swap: Option<(&'static str, f32)>,
+    /// The same for the title and the detail of a group that still works.
+    pub(super) before: Option<(HeadingText, f32)>,
+    /// Grows with each title that took over from a whole line.
+    pub(super) turn: u32,
 }
 
 struct GroupHeading {
@@ -365,37 +377,59 @@ struct GroupHeading {
     id: SharedString,
     shown: HeadingText,
     since: Instant,
-    outgoing: Option<(&'static str, Instant)>,
+    /// Since when the group pauses without the title saying so.
+    pause: Option<Instant>,
+    outgoing: Option<Outgoing>,
+    turn: u32,
     frame: u64,
 }
 
+struct Outgoing {
+    text: HeadingText,
+    since: Instant,
+    /// The line goes as a whole. The letters of a finished title change in place.
+    whole: bool,
+}
+
 impl GroupHeading {
+    fn new(id: SharedString, shown: HeadingText, since: Instant, frame: u64) -> Self {
+        Self { id, shown, since, pause: None, outgoing: None, turn: 0, frame }
+    }
+
     fn sample(&mut self, next: HeadingText, running: bool, still: bool, now: Instant) -> Heading {
         let changed = self.shown.label != next.label || self.shown.glyph != next.glyph;
+        let pause = (running && changed && next.pausing).then(|| self.pause.unwrap_or(now));
+        self.pause = pause;
+        let ready = pause.map_or(now, |since| since + TITLE_PAUSE).max(self.since + TITLE_HOLD);
         let mut due = None;
         if still {
             self.shown = next;
             self.since = now;
+            self.pause = None;
             self.outgoing = None;
         } else if !changed {
-            self.shown.detail = next.detail;
-        } else if running && now < self.since + TITLE_HOLD {
-            due = Some(self.since + TITLE_HOLD);
-        } else {
-            if self.shown.glyph != next.glyph {
-                self.outgoing = Some((self.shown.glyph, now));
-            }
             self.shown = next;
+        } else if running && now < ready {
+            due = Some(ready);
+        } else {
+            self.outgoing = Some(Outgoing {
+                text: std::mem::replace(&mut self.shown, next), since: now, whole: running,
+            });
             self.since = now;
+            self.pause = None;
+            self.turn += u32::from(running);
         }
-        let swap = self.outgoing.and_then(|(glyph, since)| {
-            let share = seconds(since, now) / GLYPH_SWAP.as_secs_f32();
-            (share < 1.0).then_some((glyph, share))
-        });
-        if swap.is_none() {
-            self.outgoing = None;
+        let (mut swap, mut before) = (None, None);
+        if let Some(Outgoing { text, since, whole }) = &self.outgoing {
+            let spent = seconds(*since, now);
+            if spent < TITLE_SWAP.as_secs_f32() {
+                swap = (text.glyph != self.shown.glyph).then_some((text.glyph, spent));
+                before = whole.then(|| (text.clone(), spent));
+            } else {
+                self.outgoing = None;
+            }
         }
-        Heading { id: self.id.clone(), text: self.shown.clone(), due, swap }
+        Heading { id: self.id.clone(), text: self.shown.clone(), due, swap, before, turn: self.turn }
     }
 }
 
@@ -843,23 +877,35 @@ impl Rows {
         self.preview_at(key, next, live, gpui::frame_now())
     }
 
-    /// Label and glyph of a visible work group. Its changing detail is not part
-    /// of the title hold; the preview has its own reading pace.
+    /// Title of a visible work group. While the title stays, its detail changes
+    /// at the preview's own reading pace; a new title brings its detail along.
     pub(super) fn heading(&self, key: &str, next: HeadingText, running: bool) -> Heading {
         let mut state = self.0.borrow_mut();
         let now = gpui::frame_now();
         let frame = state.frame;
         let reduced = super::motion::reduced();
         let row = state.rows.entry(key.to_owned()).or_default();
-        let title = row.heading.get_or_insert_with(|| Box::new(GroupHeading {
-            id: key.to_owned().into(), shown: next.clone(), since: now, outgoing: None, frame,
-        }));
+        let title = row.heading.get_or_insert_with(|| {
+            Box::new(GroupHeading::new(key.to_owned().into(), next.clone(), now, frame))
+        });
         let unseen = title.frame + 1 < frame;
         title.frame = frame;
         if unseen || reduced {
             row.preview = None;
         }
-        title.sample(next, running, reduced || unseen, now)
+        let turn = title.turn;
+        let mut heading = title.sample(next, running, reduced || unseen, now);
+        if heading.turn != turn {
+            let since = now.checked_sub(Duration::from_secs_f32(LINE_SWAP)).unwrap_or(now);
+            let shown = heading.text.detail.clone();
+            let read = row.preview.replace(Box::new(Preview { shown, before: SharedString::default(), since }));
+            // The old line leaves with the detail that was on screen.
+            if let (Some(Outgoing { text, .. }), Some(read)) = (&mut title.outgoing, read) {
+                text.detail = read.shown;
+                heading.before = Some((text.clone(), 0.0));
+            }
+        }
+        heading
     }
 
     /// Keep a body only when its open row was visible. Its seat drops it at rest.
@@ -1331,42 +1377,72 @@ mod tests {
         start + Duration::from_secs_f32(seconds)
     }
 
+    fn heading_text(label: &'static str, glyph: &'static str, pausing: bool) -> HeadingText {
+        HeadingText { label: label.into(), glyph, detail: "".into(), pausing }
+    }
+
     #[test]
     fn work_heading_holds_three_titles_then_shows_only_the_latest() {
         let start = Instant::now();
-        let text = |label: &'static str, glyph| HeadingText { label: label.into(), glyph, detail: "".into() };
-        let first = text("Reading files", "browse-outline");
-        let last = text("Calling tools", "sparkle");
-        let mut heading = GroupHeading {
-            id: "group".into(), shown: first.clone(), since: start, outgoing: None, frame: 0,
-        };
-        let deadline = start + Duration::from_millis(300);
-        let held = heading.sample(text("Searching code", "search-outline"), true, false, after(start, 0.1));
+        let first = heading_text("Reading files", "browse-outline", false);
+        let last = heading_text("Calling tools", "sparkle", false);
+        let mut heading = GroupHeading::new("group".into(), first.clone(), start, 0);
+        let held = heading.sample(heading_text("Searching code", "search-outline", false), true, false, after(start, 0.1));
         assert_eq!(held.text.label, first.label);
-        assert_eq!(held.due, Some(deadline));
+        assert_eq!(held.due, Some(start + TITLE_HOLD));
         assert_eq!(heading.sample(last.clone(), true, false, after(start, 0.2)).text.label, first.label);
+        let deadline = start + TITLE_HOLD;
         let next = heading.sample(last.clone(), true, false, deadline);
-        assert_eq!(next.text.label, last.label);
+        assert_eq!((next.text.label, next.turn), (last.label.clone(), 1));
         assert_eq!(next.swap, Some((first.glyph, 0.0)));
-        let halfway = heading.sample(last.clone(), true, false, deadline + Duration::from_millis(80));
-        assert_eq!(halfway.swap, Some((first.glyph, 0.5)));
-        assert!(heading.sample(last.clone(), true, false, deadline + GLYPH_SWAP).swap.is_none());
+        let halfway = heading.sample(last.clone(), true, false, deadline + TITLE_SWAP / 2);
+        assert_eq!(halfway.swap, Some((first.glyph, 0.265)));
+        let (leaving, spent) = halfway.before.expect("the old line goes");
+        assert_eq!((leaving.label, spent), (first.label.clone(), 0.265));
+        let done = heading.sample(last.clone(), true, false, deadline + TITLE_SWAP);
+        assert!(done.swap.is_none() && done.before.is_none());
 
-        let finished = text("Read files", "browse-outline");
-        assert_eq!(heading.sample(finished.clone(), false, false, after(start, 0.5)).text.label, finished.label);
-        let reduced = heading.sample(last.clone(), true, true, after(start, 0.51));
+        let finished = heading_text("Read files", "browse-outline", false);
+        let end = heading.sample(finished.clone(), false, false, deadline + Duration::from_millis(300));
+        assert_eq!((end.text.label, end.turn), (finished.label, 1), "the finished title waits for nothing");
+        assert!(end.swap.is_some() && end.before.is_none(), "its letters change in place");
+        let reduced = heading.sample(last.clone(), true, true, after(start, 1.31));
         assert_eq!(reduced.text.label, last.label);
-        assert!(reduced.swap.is_none() && reduced.due.is_none());
+        assert!(reduced.swap.is_none() && reduced.before.is_none() && reduced.due.is_none());
+    }
+
+    #[test]
+    fn a_short_pause_between_two_calls_keeps_the_title() {
+        let start = Instant::now();
+        let running = heading_text("Running commands", "api-outline", false);
+        let thinking = heading_text("Ran commands, thinking about the next step", "think-outline", true);
+        let preparing = heading_text("Preparing to run commands", "api-outline", true);
+        let mut heading = GroupHeading::new("group".into(), running.clone(), start, 0);
+        // Ten calls of 0.3 s with pauses of 1.7 s between them.
+        for call in 0..10 {
+            let begin = call as f32 * 2.0;
+            for (at, next) in [(0.0, &running), (0.29, &running), (0.3, &thinking), (1.2, &thinking), (1.9, &preparing)] {
+                let shown = heading.sample(next.clone(), true, false, after(start, begin + at));
+                assert_eq!((shown.text.label, shown.turn), (running.label.clone(), 0), "call {call} at {at}");
+            }
+        }
+        // A long pause is named, and the next call takes over from it at once.
+        let long = after(start, 20.0);
+        assert_eq!(heading.sample(running.clone(), true, false, long).turn, 0);
+        let waiting = heading.sample(thinking.clone(), true, false, long);
+        assert_eq!((waiting.turn, waiting.due), (0, Some(long + TITLE_PAUSE)));
+        let named = heading.sample(thinking.clone(), true, false, long + TITLE_PAUSE);
+        assert_eq!((named.text.label, named.turn), (thinking.label, 1));
+        let next = heading.sample(running.clone(), true, false, long + TITLE_PAUSE + TITLE_HOLD);
+        assert_eq!((next.text.label, next.turn), (running.label, 2));
     }
 
     #[test]
     fn work_heading_detail_remains_readable_during_fast_updates() {
         let start = Instant::now();
         let rows = Rows::default();
-        let first = HeadingText { label: "Thinking".into(), glyph: "think-outline", detail: "One".into() };
-        let mut title = GroupHeading {
-            id: "group".into(), shown: first.clone(), since: start, outgoing: None, frame: 0,
-        };
+        let first = HeadingText { detail: "One".into(), ..heading_text("Thinking", "think-outline", true) };
+        let mut title = GroupHeading::new("group".into(), first.clone(), start, 0);
         let mut readable = Vec::new();
         for tick in 0..30 {
             let now = start + Duration::from_millis(100 * tick);
@@ -1379,7 +1455,7 @@ mod tests {
                 readable.push(preview.text);
             }
         }
-        assert!(readable.len() >= 4, "{readable:?}");
+        assert!(readable.len() >= 3, "{readable:?}");
     }
 
     /// Bytes shown in each frame of a text of `rate` bytes a second, which

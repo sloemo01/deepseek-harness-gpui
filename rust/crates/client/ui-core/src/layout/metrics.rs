@@ -20,6 +20,12 @@ pub mod motion {
     pub const SLOW: Duration = Duration::from_millis(300);
     /// `cubic-bezier(0.4, 0, 0.2, 1)`.
     pub const EASE_IN_OUT: (f32, f32, f32, f32) = (0.4, 0.0, 0.2, 1.0);
+    /// CSS's `ease`, `ease-in` and `ease-out`.
+    pub const EASE: (f32, f32, f32, f32) = (0.25, 0.1, 0.25, 1.0);
+    pub const EASE_IN: (f32, f32, f32, f32) = (0.42, 0.0, 1.0, 1.0);
+    pub const EASE_OUT: (f32, f32, f32, f32) = (0.0, 0.0, 0.58, 1.0);
+    /// Sets off quickly and comes to rest slowly.
+    pub const GLIDE: (f32, f32, f32, f32) = (0.22, 1.0, 0.36, 1.0);
 
     /// Evaluate [`EASE_IN_OUT`] at linear progress `t` (Newton iteration on x).
     pub fn ease_in_out(t: f32) -> f32 {

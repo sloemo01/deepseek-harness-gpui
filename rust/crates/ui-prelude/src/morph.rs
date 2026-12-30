@@ -5,6 +5,9 @@
 //! digits roll, and the width follows, after Torph (<https://torph.dev>).
 //! Motion is painted over the finished layout, so it looks the same on Metal,
 //! WebGPU and WebGL2. At rest the element is the plain text.
+//!
+//! [`Morph::by_words`] is the calmer change of a title that runs: whole words
+//! slide or fade, and what is next to the text does not move along.
 
 use std::cell::RefCell;
 use std::ops::Range;
@@ -13,12 +16,13 @@ use std::time::Duration;
 
 use dsh_client_ui_core::spring::Instant;
 use gpui::{
-    AnyElement, App, Bounds, ContentMask, Element, ElementId, GlobalElementId, InspectorElementId,
+    AnyElement, App, Bounds, ContentMask, Element, ElementId, GlobalElementId, Hsla, InspectorElementId,
     IntoElement, LayoutId, PaintMotion, Pixels, ShapedLine, SharedString, Style, StyledText,
-    TextRun, Window, point, px, size,
+    TextRun, Window, point, px, relative, size,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::metrics::motion::{EASE_IN, EASE_OUT, GLIDE, cubic_bezier};
 use crate::surface::reduced_motion;
 
 /// Torph's duration.
@@ -32,11 +36,19 @@ const SCALE: f32 = 0.92;
 /// Way of a rolling digit, in line heights.
 const ROLL: f32 = 0.7;
 
+/// Seconds of a change by words: a kept word slides, a new one comes, each a
+/// little after the one before it, and an old one goes.
+const SLIDE: f32 = 0.62;
+const COME: f32 = 0.42;
+const COME_AFTER: f32 = 0.02;
+const COME_STEP: f32 = 0.026;
+const GO: f32 = 0.26;
+
 /// Draw `text`, morphing from what the element with this `key` drew before.
 /// The key is unique among its siblings' descendants, as every element id is.
 pub fn morph(key: impl Into<SharedString>, text: impl Into<SharedString>) -> Morph {
     let text = text.into();
-    Morph { key: key.into(), rest: StyledText::new(text.clone()).into_any_element(), text }
+    Morph { key: key.into(), rest: StyledText::new(text.clone()).into_any_element(), text, light: None }
 }
 
 /// Element of [`morph`].
@@ -44,9 +56,27 @@ pub struct Morph {
     key: SharedString,
     text: SharedString,
     rest: AnyElement,
+    light: Option<Light>,
+}
+
+/// The light that passes over a title while it runs.
+#[derive(Clone, Copy)]
+pub struct Light {
+    pub tint: Hsla,
+    /// Where it is this long after the title came, as an offset of
+    /// [`StyledText::with_glyph_highlight`].
+    pub place: fn(Duration) -> Option<f32>,
 }
 
 impl Morph {
+    /// Change by whole words: those in both texts slide to their new place, the
+    /// others fade where they stand, and the text has its new width at once.
+    /// `light` passes on over the words that move.
+    pub fn by_words(mut self, light: Light) -> Self {
+        self.light = Some(light);
+        self
+    }
+
     /// Draw `element`, which shows the same text, while nothing moves.
     pub fn at_rest(mut self, element: impl IntoElement) -> Self {
         self.rest = element.into_any_element();
@@ -80,7 +110,16 @@ struct Leaving {
     drift: f32,
     opacity: f32,
     roll: bool,
+    words: bool,
     since: Instant,
+}
+
+impl Leaving {
+    /// How far it has gone, from 0 to 1.
+    fn gone(&self) -> f32 {
+        let share = if self.words { elapsed(self.since) / GO } else { progress(self.since) / LEAVE };
+        share.min(1.0)
+    }
 }
 
 /// A part on its way in, or sliding.
@@ -91,6 +130,8 @@ struct Part {
     source: Source,
     /// Opacity it had when the text changed.
     opacity: f32,
+    /// Seconds until it starts to come, in a change by words.
+    delay: f32,
 }
 
 #[derive(Default)]
@@ -105,6 +146,13 @@ struct State {
     up: bool,
     /// The text took more than one line when it last was at rest.
     wrapped: bool,
+    /// The change under way goes by words, and takes this many seconds.
+    words: bool,
+    whole: f32,
+    /// Width the text was given when it was last painted, and before the change.
+    room: f32,
+    from_room: f32,
+    light: Option<(Light, Instant)>,
 }
 
 impl IntoElement for Morph {
@@ -119,8 +167,12 @@ fn ease(t: f32) -> f32 {
     if t >= 1.0 { 1.0 } else { 1.0 - 2.0_f32.powf(-10.0 * t) }
 }
 
+fn elapsed(since: Instant) -> f32 {
+    gpui::frame_now().saturating_duration_since(since).as_secs_f32()
+}
+
 fn progress(since: Instant) -> f32 {
-    (gpui::frame_now().saturating_duration_since(since).as_secs_f32() / DURATION.as_secs_f32()).min(1.0)
+    (elapsed(since) / DURATION.as_secs_f32()).min(1.0)
 }
 
 fn entered(t: f32) -> f32 {
@@ -129,12 +181,12 @@ fn entered(t: f32) -> f32 {
 
 impl State {
     fn moving(&self) -> bool {
-        self.since.is_some_and(|since| progress(since) < 1.0)
+        self.since.is_some_and(|since| elapsed(since) < self.whole)
     }
 
     /// The motion under way moves what is next to the text.
     fn resizing(&self) -> bool {
-        self.moving() && (self.shown_width() - self.width).abs() > 0.05
+        !self.words && self.moving() && (self.shown_width() - self.width).abs() > 0.05
     }
 
     /// Progress of the motion under way; 1 at rest.
@@ -143,6 +195,11 @@ impl State {
     }
 
     fn shown_width(&self) -> f32 {
+        if self.words {
+            // As wide as the plain text is laid out, or what is next to it
+            // would move once more when the change ends.
+            return self.width.ceil();
+        }
         self.from_width + (self.width - self.from_width) * ease(self.now())
     }
 
@@ -150,6 +207,9 @@ impl State {
     fn shown(&self, at: usize) -> (f32, f32) {
         let t = self.now();
         self.parts.iter().find(|part| part.range.contains(&at)).map_or((0.0, 1.0), |part| {
+            if self.words {
+                return self.word(part);
+            }
             let offset = (part.from - part.x) * (1.0 - ease(t));
             let opacity = match part.source {
                 Source::Same(_) => part.opacity + (1.0 - part.opacity) * t,
@@ -159,11 +219,31 @@ impl State {
         })
     }
 
+    /// The same for a part of a change by words.
+    fn word(&self, part: &Part) -> (f32, f32) {
+        let spent = self.since.map_or(f32::MAX, elapsed);
+        let offset = (part.from - part.x) * (1.0 - cubic_bezier(GLIDE, spent / SLIDE));
+        let opacity = match part.source {
+            Source::Same(_) => part.opacity + (1.0 - part.opacity) * (spent / COME).min(1.0),
+            _ => cubic_bezier(EASE_OUT, (spent - part.delay) / COME),
+        };
+        (offset, opacity)
+    }
+
+    /// Width the light passes over.
+    fn lit_width(&self) -> f32 {
+        if !self.words {
+            return self.shown_width();
+        }
+        let spent = self.since.map_or(f32::MAX, elapsed);
+        self.from_width + (self.width - self.from_width) * cubic_bezier(GLIDE, spent / SLIDE)
+    }
+
     /// Start towards `text`. `shape` lays out a piece of text in one line.
-    fn change(&mut self, text: &SharedString, shape: impl Fn(SharedString) -> ShapedLine) {
+    fn change(&mut self, text: &SharedString, words: bool, shape: impl Fn(SharedString) -> ShapedLine) {
         let old = shape(self.text.clone());
         let new = shape(text.clone());
-        let change = diff(&self.text, text);
+        let change = if words { by_words(&self.text, text) } else { diff(&self.text, text) };
         let x = |line: &ShapedLine, at: usize| f32::from(line.x_for_index(at));
         let mut parts: Vec<Part> = Vec::with_capacity(change.parts.len());
         for (range, source) in change.parts {
@@ -175,34 +255,43 @@ impl State {
                 }
                 _ => (place, 0.0),
             };
-            parts.push(Part { range, x: place, from, source, opacity });
+            parts.push(Part { range, x: place, from, source, opacity, delay: 0.0 });
         }
-        // New text keeps the distance to the kept text before it.
+        // New text keeps the distance to the kept text before it. A new word
+        // stands still and only waits for its turn.
         let mut lead = None;
+        let mut delay = COME_AFTER;
         for part in &mut parts {
             match part.source {
                 Source::Same(_) => lead = Some(part.from - part.x),
+                _ if words => {
+                    part.delay = delay;
+                    delay += COME_STEP;
+                }
                 _ => part.from = part.x + lead.unwrap_or(0.0) * 0.5,
             }
         }
         let now = gpui::frame_now();
         let mut leaving = std::mem::take(&mut self.leaving);
-        leaving.retain(|part| progress(part.since) < LEAVE);
+        leaving.retain(|part| part.gone() < 1.0);
         for (range, roll) in change.gone {
             let (offset, opacity) = self.shown(range.start);
             let place = x(&old, range.start) + offset;
             let drift = parts
                 .iter()
-                .filter(|part| matches!(&part.source, Source::Same(was) if was.end <= range.start))
+                .filter(|part| !words && matches!(&part.source, Source::Same(was) if was.end <= range.start))
                 .next_back()
                 .map_or(0.0, |part| part.x - part.from);
             if opacity > 0.01 {
                 let line = shape(SharedString::from(self.text[range].to_owned()));
-                leaving.push(Leaving { line, x: place, drift, opacity, roll, since: now });
+                leaving.push(Leaving { line, x: place, drift, opacity, roll, words, since: now });
             }
         }
         self.up = grows(&self.text, text);
-        self.from_width = self.shown_width();
+        self.from_width = if words { self.lit_width() } else { self.shown_width() };
+        self.from_room = if self.moving() { self.from_room.max(self.room) } else { self.room };
+        self.words = words;
+        self.whole = if words { SLIDE.max(delay - COME_STEP + COME) } else { DURATION.as_secs_f32() };
         self.width = f32::from(new.width);
         self.text = text.clone();
         self.parts = parts;
@@ -255,18 +344,20 @@ impl Element for Morph {
         cx: &mut App,
     ) -> (LayoutId, bool) {
         let text = self.text.clone();
+        let light = self.light;
         let width = id.and_then(|id| {
             window.with_element_state(id, |shared: Option<Rc<RefCell<State>>>, window| {
                 let known = shared.is_some();
                 let shared = shared.unwrap_or_default();
                 let mut state = shared.borrow_mut();
+                state.light = light.map(|light| (light, state.light.map_or_else(gpui::frame_now, |(_, since)| since)));
                 let single = !text.contains('\n') && !state.text.contains('\n') && !state.wrapped;
                 if !known || !single || reduced_motion() {
                     if !known || state.text != text {
                         state.rest(&text, if single { f32::from(shape(text.clone(), window).width) } else { 0.0 });
                     }
                 } else if state.text != text {
-                    state.change(&text, |text| shape(text, window));
+                    state.change(&text, light.is_some(), |text| shape(text, window));
                 }
                 let width = state.moving().then(|| state.shown_width());
                 drop(state);
@@ -277,6 +368,9 @@ impl Element for Morph {
         let mut style = Style::default();
         if let Some(width) = width {
             style.size = size(px(width).into(), window.line_height().into());
+            if light.is_some() {
+                style.max_size.width = relative(1.0).into();
+            }
         }
         (window.request_layout(style, [rest], cx), width.is_some())
     }
@@ -309,6 +403,7 @@ impl Element for Morph {
         let Some(id) = id else { return };
         window.with_element_state(id, |state: Option<Rc<RefCell<State>>>, window| {
             let state = state.unwrap_or_default();
+            state.borrow_mut().room = f32::from(bounds.size.width);
             if !*moving {
                 state.borrow_mut().wrapped = bounds.size.height > window.line_height() * 1.5;
             } else if state.borrow().resizing() {
@@ -337,10 +432,12 @@ impl State {
         let height = bounds.size.height;
         // A digit rolls inside its line, and text in a narrow place is cut off.
         let room = px(2.0);
+        // Words of the old text go where they stood, beside a shorter new one.
+        let right = if self.words { bounds.right().max(bounds.left() + px(self.from_room)) } else { bounds.right() };
         let mask = ContentMask {
             bounds: Bounds::from_corners(
                 point(bounds.left() - room, bounds.top()),
-                point(bounds.right() + room, bounds.bottom()),
+                point(right + room, bounds.bottom()),
             ),
         };
         let part = |line: &ShapedLine, x: f32, y: f32, scale: f32, opacity: f32, window: &mut Window, cx: &mut App| {
@@ -359,9 +456,13 @@ impl State {
             });
         };
         let way = if self.up { 1.0 } else { -1.0 };
-        window.with_content_mask(Some(mask), |window| {
+        let mut draw = |window: &mut Window| {
             for old in &self.leaving {
-                let gone = (progress(old.since) / LEAVE).min(1.0);
+                let gone = old.gone();
+                if old.words {
+                    part(&old.line, old.x, 0.0, 1.0, old.opacity * (1.0 - cubic_bezier(EASE_IN, gone)), window, cx);
+                    continue;
+                }
                 let x = old.x + old.drift * ease(progress(old.since));
                 let (y, scale) = if old.roll {
                     (-way * ROLL * ease(progress(old.since)), 1.0)
@@ -372,6 +473,11 @@ impl State {
             }
             for new in &self.parts {
                 let line = shape(SharedString::from(self.text[new.range.clone()].to_owned()), window);
+                if self.words {
+                    let (offset, opacity) = self.word(new);
+                    part(&line, new.x + offset, 0.0, 1.0, opacity, window, cx);
+                    continue;
+                }
                 let x = new.x + (new.from - new.x) * (1.0 - ease(t));
                 let (y, scale, opacity) = match new.source {
                     Source::Same(_) => (0.0, 1.0, new.opacity + (1.0 - new.opacity) * t),
@@ -380,6 +486,16 @@ impl State {
                 };
                 part(&line, x, y, scale, opacity, window, cx);
             }
+        };
+        let light = self.light.and_then(|(light, since)| {
+            Some((light.tint, (light.place)(gpui::frame_now().saturating_duration_since(since))?))
+        });
+        window.with_content_mask(Some(mask), |window| match light {
+            Some((tint, offset)) => {
+                let lit = Bounds::new(bounds.origin, size(px(self.lit_width()), height));
+                window.with_glyph_highlight(lit, tint, offset, draw);
+            }
+            None => draw(window),
         });
     }
 }
@@ -418,6 +534,30 @@ fn words(text: &str) -> Vec<Range<usize>> {
         }
     }
     out.into_iter().map(|(range, _)| range).collect()
+}
+
+/// The words of `text` without the spaces between them.
+fn spaced(text: &str) -> impl Iterator<Item = Range<usize>> {
+    text.split_inclusive(' ').scan(0, |at, word| {
+        let start = *at;
+        *at += word.len();
+        Some(start..start + word.trim_end_matches(' ').len())
+    }).filter(|word| !word.is_empty())
+}
+
+/// How `old` becomes `new` when whole words slide, come and go.
+fn by_words(old: &str, new: &str) -> Change {
+    let mut left: Vec<Range<usize>> = spaced(old).collect();
+    let mut change = Change::default();
+    for word in spaced(new) {
+        let source = match left.iter().position(|was| old[was.clone()] == new[word.clone()]) {
+            Some(at) => Source::Same(left.remove(at)),
+            None => Source::New,
+        };
+        change.parts.push((word, source));
+    }
+    change.gone.extend(left.into_iter().map(|word| (word, false)));
+    change
 }
 
 fn diff(old: &str, new: &str) -> Change {
@@ -588,6 +728,25 @@ mod tests {
         assert!(!grows("45%", "44%"));
     }
 
+    #[test]
+    fn whole_words_slide_come_and_go() {
+        let told = |old: &str, new: &str| {
+            let change = by_words(old, new);
+            let parts: Vec<_> = change.parts.iter().map(|(range, source)| {
+                let mark = if matches!(source, Source::Same(_)) { "=" } else { "+" };
+                format!("{mark}{}", &new[range.clone()])
+            }).collect();
+            let gone: Vec<_> = change.gone.iter().map(|(range, _)| &old[range.clone()]).collect();
+            (parts.join(" "), gone.join(" "))
+        };
+        let same = |text: &str, gone: &str| (text.to_owned(), gone.to_owned());
+        assert_eq!(told("Running commands", "Preparing to run commands"), same("+Preparing +to +run =commands", "Running"));
+        assert_eq!(told("Read files, ran commands", "Ran commands"), same("+Ran =commands", "Read files, ran"));
+        // A word that is there twice is taken over once.
+        assert_eq!(told("a b", "b  a a"), same("=b =a +a", ""));
+        assert_eq!(told("运行命令", "读取文件"), same("+读取文件", "运行命令"));
+    }
+
     struct Page(SharedString);
     impl Render for Page {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -595,6 +754,65 @@ mod tests {
                 div().debug_selector(|| "label".into()).flex_none().child(morph("label", self.0.clone())),
             )
         }
+    }
+
+    #[gpui::test]
+    fn a_change_by_words_starts_and_ends_without_a_jump(cx: &mut TestAppContext) {
+        let (_, cx) = cx.add_window_view(|_, _| Page("".into()));
+        cx.update(|window, _| {
+            let start = Instant::now();
+            let at = |ms: u64| start + Duration::from_millis(ms);
+            let (old, new) = ("Running commands", "Preparing to run commands");
+            let mut state = State::default();
+            let place = |text: &'static str, word: &str| {
+                f32::from(shape(text.into(), window).x_for_index(text.find(word).unwrap()))
+            };
+            let width = |text: &'static str| f32::from(shape(text.into(), window).width);
+            state.rest(&old.into(), width(old));
+            state.room = width(old);
+            gpui::at_test_frame(at(0), || state.change(&new.into(), true, |text| shape(text, window)));
+            // Place and opacity of each word on screen, the old ones first.
+            let shown = |state: &State, ms: u64| gpui::at_test_frame(at(ms), || {
+                let old = state.leaving.iter().map(|old| (old.x, old.opacity * (1.0 - cubic_bezier(EASE_IN, old.gone()))));
+                let new = state.parts.iter().map(|part| {
+                    let (offset, opacity) = state.word(part);
+                    (part.x + offset, opacity)
+                });
+                old.chain(new).collect::<Vec<_>>()
+            });
+            assert_eq!(shown(&state, 0), [
+                (0.0, 1.0),
+                (0.0, 0.0),
+                (place(new, "to"), 0.0),
+                (place(new, "run"), 0.0),
+                (place(old, "commands"), 1.0),
+            ]);
+            let mut before = shown(&state, 0);
+            for ms in (8..=616).step_by(8) {
+                let now = shown(&state, ms);
+                for (at, (was, is)) in before.iter().zip(&now).enumerate() {
+                    if at < 4 {
+                        assert_eq!(was.0, is.0, "only the kept word moves");
+                    } else {
+                        assert!(is.0 >= was.0 && is.0 - was.0 < 8.0, "{ms} ms: {was:?} {is:?}");
+                    }
+                    assert!((is.1 - was.1).abs() < 0.09, "{ms} ms: {was:?} {is:?}");
+                }
+                before = now;
+            }
+            gpui::at_test_frame(at(100), || {
+                assert_eq!(state.shown_width(), width(new).ceil(), "what is next to it has its place at once");
+                assert!(state.moving() && !state.resizing());
+            });
+            assert_eq!(shown(&state, 620), [
+                (0.0, 0.0),
+                (0.0, 1.0),
+                (place(new, "to"), 1.0),
+                (place(new, "run"), 1.0),
+                (place(new, "commands"), 1.0),
+            ]);
+            gpui::at_test_frame(at(620), || assert!(!state.moving()));
+        });
     }
 
     #[gpui::test]
