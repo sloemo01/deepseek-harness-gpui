@@ -777,9 +777,13 @@ impl Hero {
         cx.notify();
     }
 
-    /// The permission of the open session, once its projections are here.
+    /// The permission of the open session, once its projections are here. A
+    /// change the Host confirmed counts before they are read again; compared
+    /// with the older value, going back at once would not be sent.
     fn session_permission(&self) -> Option<String> {
-        self.turn.projections.borrow().permissions.as_ref()?.current_value.clone()
+        self.permission.confirmed.clone().or_else(|| {
+            self.turn.projections.borrow().permissions.as_ref()?.current_value.clone()
+        })
     }
 
     /// The permission of new sessions, as far as it is known.
@@ -1068,6 +1072,29 @@ mod tests {
             chat.settings.general.permission = Some("read-only".to_owned());
             chat.pin_default_permission();
             chat.dispatch_permission(window, cx);
+            assert_eq!(chat.permission.saving.as_deref(), Some("read-only"));
+        });
+    }
+
+    #[gpui::test]
+    fn going_back_right_after_a_confirmed_change_is_sent(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (chat, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        cx.run_until_parked();
+        chat.update_in(cx, |chat, window, cx| {
+            chat.turn.session = Some("open".to_owned());
+            chat.turn.snapshot_ready = true;
+            chat.turn.projections.borrow_mut().permissions =
+                Some(super::super::chat::Permissions { current_value: Some("read-only".to_owned()) });
+            // The Host took the change, and the projections still show the value before it.
+            chat.permission.confirm_write(FULL.to_owned());
+            chat.choose_permission(FULL.to_owned(), window, cx);
+            assert!(chat.permission.saving.is_none(), "the chat has it already");
+            chat.choose_permission("read-only".to_owned(), window, cx);
             assert_eq!(chat.permission.saving.as_deref(), Some("read-only"));
         });
     }
