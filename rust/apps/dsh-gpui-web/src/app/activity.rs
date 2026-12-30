@@ -1974,7 +1974,9 @@ impl Activity {
                 }
             }
             "system/message" => {
-                let missing_prior = self.first_record_seq.is_some_and(|seq| seq > 0)
+                // Only the start of the first turn may be missing in front of the first prompt.
+                let missing_prior = self.first_record_seq
+                    .is_some_and(|seq| seq > 0 && !(seq == 1 && self.turn_by_start_seq.contains_key(&0)))
                     && self.system.as_ref().is_none_or(|state| state.uncertain);
                 self.system = Some(inspect_system_prompt(self.system.as_ref(), event));
                 let update = self.system.as_ref()

@@ -529,18 +529,34 @@ fn opening(log: &[Value], first: usize) -> Option<Value> {
     None
 }
 
-fn snapshot(log: &[Value], first: usize, end: usize) -> Value {
-    let cursor = end as i64 - 1;
-    let mut snapshot = json!({"type": "snapshot", "cursor": cursor, "hasMore": first > 0,
-        "header": {"version": 4, "id": SESSION, "createdAt": 10_000, "cwd": "/fixture", "isSeeded": true},
-        "projections": {"asOfSeq": cursor, "values": host_values(log, end)},
-        "records": log[first..end].iter().map(frame).collect::<Vec<_>>()});
-    if first < end
-        && let Some(opening) = opening(log, first)
-    {
-        snapshot["openingTurn"] = opening;
+/// The same wire records and Host projections feed every replay of this log.
+struct Replay {
+    frames: Vec<Value>,
+    projections: Vec<Value>,
+    openings: Vec<Option<Value>>,
+}
+
+impl Replay {
+    fn new(log: &[Value]) -> Self {
+        Self {
+            frames: log.iter().map(frame).collect(),
+            projections: (0..=log.len()).map(|end| host_values(log, end)).collect(),
+            openings: (0..log.len()).map(|first| opening(log, first)).collect(),
+        }
     }
-    snapshot
+
+    fn snapshot(&self, first: usize, end: usize) -> Value {
+        let cursor = end as i64 - 1;
+        let mut snapshot = json!({"type": "snapshot", "cursor": cursor, "hasMore": first > 0,
+            "header": {"version": 4, "id": SESSION, "createdAt": 10_000, "cwd": "/fixture", "isSeeded": true},
+            "projections": {"asOfSeq": cursor, "values": null}, "records": null});
+        snapshot["projections"]["values"] = self.projections[end].clone();
+        snapshot["records"] = Value::Array(self.frames[first..end].to_vec());
+        if first < end && let Some(opening) = &self.openings[first] {
+            snapshot["openingTurn"] = opening.clone();
+        }
+        snapshot
+    }
 }
 
 fn notice(notice: &activity::Notice) -> String {
@@ -1338,6 +1354,18 @@ fn a_retained_system_message_has_a_row_even_if_the_earlier_prompt_was_not_loaded
     );
 }
 
+#[test]
+fn omitting_only_the_first_turn_start_does_not_turn_its_initial_prompt_into_an_update() {
+    let fixture = fixture();
+    assert_eq!(fixture.events[0]["type"], "turn/start");
+    assert_eq!(fixture.events[1]["type"], "system/message");
+    let seed = activity::OpeningTurn::deserialize(&opening(&fixture.events, 1).unwrap()).unwrap();
+    let mut activity = activity::Activity::default();
+    activity.seed_history(Some(&seed));
+    activity.apply(&fixture.events[1]);
+    assert!(activity.steps(1).is_empty());
+}
+
 /// Everything must be as if the chat had watched from the start.
 fn compare_all(
     found: &mut Findings,
@@ -1424,16 +1452,17 @@ fn fresh(chat: &mut Hero) {
 fn observe(
     chat: &mut Hero,
     log: &[Value],
+    replay: &Replay,
     end: usize,
     window: &mut Window,
     cx: &mut Context<Hero>,
 ) -> Seen {
     use dsh_client_ui_core::interaction::RemoteEventInvocation;
 
-    let values = host_values(log, end);
-    *chat.turn.projections.borrow_mut() = chat::ProjectionValues::deserialize(&values).unwrap();
+    let values = &replay.projections[end];
+    *chat.turn.projections.borrow_mut() = chat::ProjectionValues::deserialize(values).unwrap();
     if !values["subagentCatalog"].is_null() && chat.subagents.catalog(SESSION).is_none() {
-        chat.adopt_subagents(SESSION, values, window, cx);
+        chat.adopt_subagents(SESSION, values.clone(), window, cx);
     }
     for (turn, seq) in chat.turn.activity.missing_changes() {
         if log[seq as usize]["type"] == "workspace/changes" {
@@ -1532,13 +1561,13 @@ fn observe(
 
 fn live(
     chat: &mut Hero,
-    log: &[Value],
+    replay: &Replay,
     range: std::ops::Range<usize>,
     window: &mut Window,
     cx: &mut Context<Hero>,
 ) {
-    for event in &log[range] {
-        chat.receive_session(frame(event), window, cx);
+    for event in &replay.frames[range] {
+        chat.receive_session(event.clone(), window, cx);
     }
 }
 
@@ -1647,6 +1676,7 @@ fn a_chat_loaded_from_any_position_shows_what_a_watched_one_shows(cx: &mut gpui:
     let (view, cx) = cx.add_window_view(Hero::new);
     let fixture = fixture();
     let (log, points) = (fixture.events.as_slice(), fixture.points.as_slice());
+    let replay = Replay::new(log);
     let total = log.len();
     let mut found = Findings::default();
     for (seq, event) in log.iter().enumerate() {
@@ -1667,19 +1697,19 @@ fn a_chat_loaded_from_any_position_shows_what_a_watched_one_shows(cx: &mut gpui:
     view.update_in(cx, |chat, window, cx| {
         // `whole[n]` is what a chat shows that watched the first `n` events.
         fresh(chat);
-        chat.receive_session(snapshot(log, 0, 0), window, cx);
-        let mut whole = vec![observe(chat, log, 0, window, cx)];
+        chat.receive_session(replay.snapshot(0, 0), window, cx);
+        let mut whole = vec![observe(chat, log, &replay, 0, window, cx)];
         for end in 1..=total {
-            live(chat, log, end - 1..end, window, cx);
-            whole.push(observe(chat, log, end, window, cx));
+            live(chat, &replay, end - 1..end, window, cx);
+            whole.push(observe(chat, log, &replay, end, window, cx));
         }
         check_fixture(&mut found, log, points, &whole);
 
         // Every nonempty page, including the full snapshot. A Host never cuts after its last record.
         for cut in 0..total {
             fresh(chat);
-            chat.receive_session(snapshot(log, cut, total), window, cx);
-            let got = observe(chat, log, total, window, cx);
+            chat.receive_session(replay.snapshot(cut, total), window, cx);
+            let got = observe(chat, log, &replay, total, window, cx);
             if cut == 0 {
                 compare_all(
                     &mut found,
@@ -1712,8 +1742,8 @@ fn a_chat_loaded_from_any_position_shows_what_a_watched_one_shows(cx: &mut gpui:
             };
             for cut in cuts {
                 fresh(chat);
-                chat.receive_session(snapshot(log, cut, end), window, cx);
-                let got = observe(chat, log, end, window, cx);
+                chat.receive_session(replay.snapshot(cut, end), window, cx);
+                let got = observe(chat, log, &replay, end, window, cx);
                 compare_cut(
                     &mut found,
                     "cut at a checkpoint: ",
@@ -1730,7 +1760,7 @@ fn a_chat_loaded_from_any_position_shows_what_a_watched_one_shows(cx: &mut gpui:
         // Prepend the prefix at every cut. Also split it in two near Turn and inbox changes.
         for cut in 1..total {
             fresh(chat);
-            chat.receive_session(snapshot(log, cut, total), window, cx);
+            chat.receive_session(replay.snapshot(cut, total), window, cx);
             let split = cut % 16 == 0
                 || matches!(
                     log[cut]["type"].as_str(),
@@ -1741,11 +1771,11 @@ fn a_chat_loaded_from_any_position_shows_what_a_watched_one_shows(cx: &mut gpui:
                 if first == last {
                     continue;
                 }
-                let start = opening(log, first)
-                    .map(|value| activity::OpeningTurn::deserialize(&value).unwrap());
+                let start = replay.openings[first].as_ref()
+                    .map(|value| activity::OpeningTurn::deserialize(value).unwrap());
                 chat.prepend_history(log[first..last].to_vec(), first > 0, start);
             }
-            let got = observe(chat, log, total, window, cx);
+            let got = observe(chat, log, &replay, total, window, cx);
             compare_all(
                 &mut found,
                 "older pages: ",
@@ -1762,13 +1792,13 @@ fn a_chat_loaded_from_any_position_shows_what_a_watched_one_shows(cx: &mut gpui:
         for at in 0..=total {
             fresh(chat);
             let watched = at.saturating_sub(1);
-            chat.receive_session(snapshot(log, 0, watched), window, cx);
-            live(chat, log, watched..at, window, cx);
-            chat.receive_session(snapshot(log, at / 2, at), window, cx);
-            let got = observe(chat, log, at, window, cx);
+            chat.receive_session(replay.snapshot(0, watched), window, cx);
+            live(chat, &replay, watched..at, window, cx);
+            chat.receive_session(replay.snapshot(at / 2, at), window, cx);
+            let got = observe(chat, log, &replay, at, window, cx);
             compare_all(&mut found, "reload: ", log, at, at, &whole[at], &got);
-            live(chat, log, at..total, window, cx);
-            let got = observe(chat, log, total, window, cx);
+            live(chat, &replay, at..total, window, cx);
+            let got = observe(chat, log, &replay, total, window, cx);
             compare_all(
                 &mut found,
                 "reload, then live: ",
@@ -1786,7 +1816,7 @@ fn a_chat_loaded_from_any_position_shows_what_a_watched_one_shows(cx: &mut gpui:
         other.turn_start(1);
         other.user("outside", "user", "Message in a different chat.");
         other.turn_end(1, "completed");
-        let mut other_page = snapshot(&other.events, 0, other.events.len());
+        let mut other_page = Replay::new(&other.events).snapshot(0, other.events.len());
         other_page["header"]["id"] = json!(OTHER);
         let mut returns: BTreeSet<_> = points.iter().map(|&(_, end)| end).collect();
         for (seq, event) in log.iter().enumerate() {
@@ -1808,7 +1838,7 @@ fn a_chat_loaded_from_any_position_shows_what_a_watched_one_shows(cx: &mut gpui:
             let first = at.saturating_sub(12);
             fresh(chat);
             chat.turn.session = Some(SESSION.into());
-            chat.receive_session(snapshot(log, 0, at), window, cx);
+            chat.receive_session(replay.snapshot(0, at), window, cx);
             chat.open_session(Some(OTHER), window, cx);
             chat.receive_session(other_page.clone(), window, cx);
             if chat.turn.session.as_deref() != Some(OTHER) {
@@ -1822,7 +1852,7 @@ fn a_chat_loaded_from_any_position_shows_what_a_watched_one_shows(cx: &mut gpui:
                 );
             }
             chat.open_session(Some(SESSION), window, cx);
-            chat.receive_session(snapshot(log, first, at), window, cx);
+            chat.receive_session(replay.snapshot(first, at), window, cx);
             if chat.turn.session.as_deref() != Some(SESSION) {
                 found.add(
                     "switch: original session".into(),
@@ -1833,10 +1863,10 @@ fn a_chat_loaded_from_any_position_shows_what_a_watched_one_shows(cx: &mut gpui:
                     chat.turn.session.as_deref().unwrap_or("none"),
                 );
             }
-            let got = observe(chat, log, at, window, cx);
+            let got = observe(chat, log, &replay, at, window, cx);
             compare_cut(&mut found, "return: ", log, first, at, &whole[at], &got);
-            live(chat, log, at..total, window, cx);
-            let got = observe(chat, log, total, window, cx);
+            live(chat, &replay, at..total, window, cx);
+            let got = observe(chat, log, &replay, total, window, cx);
             compare_cut(
                 &mut found,
                 "return, then live: ",
