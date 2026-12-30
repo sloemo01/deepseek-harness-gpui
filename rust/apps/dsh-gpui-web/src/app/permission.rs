@@ -7,7 +7,7 @@
 //! report; the constants below name the ones the code needs more than once.
 
 use dsh_ui_prelude::morph::morph;
-use dsh_ui_prelude::menu_style::{self, MenuStyle};
+use dsh_ui_prelude::menu_style::MenuStyle;
 use std::{cell::{Cell, RefCell}, rc::Rc};
 
 use dsh_client_ui_primitives::units::u131a::render::{RiskConfirmationProps, risk_confirmation};
@@ -489,6 +489,8 @@ fn menu(
                 cx,
             )
         }));
+    #[cfg(test)]
+    let body = body.debug_selector(|| "permission-menu-card".to_owned());
     Some(
         div()
             .absolute()
@@ -499,7 +501,8 @@ fn menu(
                     gpui::anchored()
                         .anchor(gpui::Corner::BottomLeft)
                         .snap_to_window_with_margin(px(WINDOW_MARGIN))
-                        .child(div().mb(px(menu_style::ANCHOR)).child(super::motion::menu(
+                         // The anchor uses layout bounds; a margin would not lift the card.
+                         .child(div().pb(px(super::menu::COMPOSER_GAP)).child(super::motion::menu(
                             "permission-menu",
                             div().child(body),
                         ))),
@@ -944,6 +947,101 @@ mod tests {
             )),
             ..Picker::default()
         }
+    }
+
+    #[gpui::test]
+    fn access_popup_leaves_eight_pixels_at_the_composer_trigger(cx: &mut gpui::TestAppContext) {
+        use gpui::{Modifiers, point, size};
+        use dsh_ui_prelude::{Appearance, Locale, Theme};
+
+        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Dark, Locale::En));
+        let (view, cx) = cx.add_window_view(Hero::new);
+        let paint = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|window, cx| {
+                window.refresh();
+                window.draw(cx).clear();
+            });
+        };
+        for (width, appearance) in [(1250.0, Appearance::Dark), (450.0, Appearance::Light)] {
+            for in_chat in [false, true] {
+                cx.simulate_resize(size(px(width), px(820.0)));
+                view.update_in(cx, |hero, window, cx| {
+                    Theme::init(cx, appearance);
+                    hero.settings.general.permission = Some(FULL.to_owned());
+                    hero.selected_workspace = Some("access-menu-fixture".into());
+                    hero.permission = picker(&[(FULL,"Full access"), ("read-only","Read only"), ("workspace-write","Workspace write")]);
+                    hero.permission.loading = true; // The fixture supplies the catalog without Host reads.
+                    hero.turn = super::super::composer::Turn::new();
+                    if in_chat {
+                        hero.turn.session = Some("access-popup-fixture".to_owned());
+                        hero.receive_session(json!({"type":"snapshot","cursor":1,"hasMore":false,"records":[
+                            {"type":"event","event":{"type":"turn/start","seq":0,"time":3000,"data":{"turn":1}}},
+                            {"type":"event","event":{"type":"user/message","seq":1,"time":3001,"surfaceOp":"append",
+                                "data":{"id":"input","role":"user","source":{"kind":"user"},"content":[{"type":"text","text":"Test the menu"}]}}}
+                        ],"projections":{}}), window, cx);
+                        hero.turn.projections.borrow_mut().permissions = Some(super::super::chat::Permissions {
+                            current_value: Some(FULL.into()),
+                        });
+                    }
+                    hero.sync_composer(window, cx);
+                });
+                paint(cx);
+                let button = view.read_with(cx, |hero, _| hero.permission.anchor.get());
+                assert!(button.size.width > px(0.0));
+                cx.simulate_click(button.center(), Modifiers::default());
+                assert!(view.read_with(cx, |hero, _| hero.permission.open), "clicked the access trigger");
+                let now = gpui::Instant::now();
+                gpui::at_test_frame(now, || paint(cx));
+                gpui::at_test_frame(now + std::time::Duration::from_millis(600), || paint(cx));
+                let card = cx.debug_bounds("permission-menu-card").expect("clicked access menu");
+                // The composer can finish its home-to-chat flight while the
+                // card settles. Compare geometry from the same painted frame.
+                let button = view.read_with(cx, |hero, _| hero.permission.anchor.get());
+                assert!((card.left() - button.left()).abs() < px(0.01), "width {width}, in chat {in_chat}");
+                let gap = button.top() - card.bottom();
+                assert!((gap - px(8.0)).abs() < px(0.01), "gap {gap:?}, width {width}, in chat {in_chat}");
+
+                let gap = point(button.left() + px(8.0), button.top() - px(4.0));
+                cx.simulate_click(gap, Modifiers::default());
+                view.read_with(cx, |hero, _| {
+                    assert!(!hero.permission.open, "the gap is outside the card");
+                    assert!(hero.permission.confirmation.is_none() && hero.permission.saving.is_none());
+                });
+            }
+        }
+    }
+
+    #[gpui::test]
+    fn a_tall_access_popup_keeps_the_low_window_margin(cx: &mut gpui::TestAppContext) {
+        use gpui::{Modifiers, size};
+        use dsh_ui_prelude::{Appearance, Locale};
+
+        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Dark, Locale::En));
+        let (view, cx) = cx.add_window_view(Hero::new);
+        cx.simulate_resize(size(px(900.0), px(420.0)));
+        view.update_in(cx, |hero, window, cx| {
+            hero.settings.general.permission = Some(FULL.into());
+            hero.selected_workspace = Some("low-window-fixture".into());
+            hero.permission.loading = true;
+            hero.permission.options = Some(Rc::new((0..14).map(|ix| Preset {
+                value: format!("preset-{ix}"), name: format!("Preset {ix}"), description: None,
+            }).collect()));
+            hero.sync_composer(window, cx);
+        });
+        let paint = |cx: &mut gpui::VisualTestContext| cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear();
+        });
+        paint(cx);
+        let button = view.read_with(cx, |hero, _| hero.permission.anchor.get());
+        cx.simulate_click(button.center(), Modifiers::default());
+        assert!(view.read_with(cx, |hero, _| hero.permission.open));
+        let now = gpui::Instant::now();
+        gpui::at_test_frame(now, || paint(cx));
+        gpui::at_test_frame(now + std::time::Duration::from_millis(600), || paint(cx));
+        let card = cx.debug_bounds("permission-menu-card").expect("tall access menu in a low window");
+        assert_eq!(card.top(), px(12.0), "card={card:?}, trigger={button:?}");
+        assert!(card.bottom() <= px(408.0), "{card:?}");
     }
 
     /// A chat taken over for a new one gets the default permission only where

@@ -8,6 +8,9 @@ use dsh_ui_prelude::{
 };
 use gpui::{App, ElementId, SharedString, Stateful, div, prelude::*, px};
 
+/// Clearance between a composer menu card and its trigger.
+pub(super) const COMPOSER_GAP: f32 = 8.0;
+
 /// The empty card. It keeps the pointer from what it covers.
 pub(super) fn card(cx: &App) -> gpui::Div {
     let p = cx.theme().palette;

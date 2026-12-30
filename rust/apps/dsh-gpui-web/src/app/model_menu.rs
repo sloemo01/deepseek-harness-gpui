@@ -57,7 +57,7 @@ const SHADE: f32 = 10.0;
 const CARD_WIDTH: f32 = 360.0;
 const CONTROLS_PAD: f32 = 14.0;
 /// `ModelSelect.module.css:236` — the card's bottom edge sits 8px above the trigger.
-const MENU_GAP: f32 = 8.0;
+const MENU_GAP: f32 = super::menu::COMPOSER_GAP;
 /// `ModelSelect.module.css:192-195` — the card keeps this margin from the window.
 const WINDOW_MARGIN: f32 = 12.0;
 
