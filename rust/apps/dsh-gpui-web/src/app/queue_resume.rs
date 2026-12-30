@@ -11,8 +11,8 @@ use super::Hero;
 use super::activity::TurnOutcome;
 use crate::transport;
 
-/// The `inbox` projection. The strip is built from the loaded events only,
-/// so it can lack messages which the Host knows to be waiting.
+/// The `inbox` projection, as last read. It also counts what the strip lacks,
+/// like a steered message which was not read.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 pub(super) struct Waiting {
     #[serde(default, rename = "next-turn")]

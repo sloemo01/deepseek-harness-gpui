@@ -18,6 +18,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 #[cfg(test)]
+mod waiting_tests;
+
+#[cfg(test)]
 mod derive_tests;
 
 use super::activity::Activity;
@@ -1987,6 +1990,7 @@ impl Hero {
         }
         self.turn.events.truncate(kept_prefix);
         self.turn.history_bytes = 0;
+        self.turn.activity.set_inbox(&Value::Null);
         self.turn.activity.clear();
         self.turn.transcript.replace_events(std::iter::empty());
         let cwd = self
@@ -2099,6 +2103,7 @@ impl Hero {
                 }).unwrap_or(0);
                 self.replace_records(&mut value, prefix);
             }
+            self.turn.activity.set_inbox(&value["projections"]);
             self.turn.transcript.replace_assistant_baseline(value.get("assistantStream"));
         } else if value["type"] == "event" && let Some(event) = value.get("event") {
             if let Some(last) = self.turn.events.last().and_then(|entry| entry.seq)

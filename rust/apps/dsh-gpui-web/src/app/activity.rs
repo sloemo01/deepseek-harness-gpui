@@ -1254,8 +1254,9 @@ pub(super) struct Waiting {
 
 #[derive(Default)]
 struct SteeringInbox {
-    /// Waiting messages in delivery order.
-    pending: Vec<(String, Option<Waiting>)>,
+    /// Waiting messages in delivery order. `None` holds the place of one that
+    /// was queued before the loaded events.
+    pending: Vec<Option<(String, Option<Waiting>)>>,
     /// A person's messages that the turn took and has not logged yet. A step
     /// starts in between.
     taken: Vec<(String, Waiting)>,
@@ -1269,15 +1270,18 @@ impl SteeringInbox {
             return;
         };
         let removed = data["removedCount"].as_u64().unwrap_or_default();
-        let end = start.saturating_add(usize::try_from(removed).unwrap_or(usize::MAX));
-        if end > self.pending.len() {
-            return;
+        let start = start.min(10_000);
+        if start > self.pending.len() {
+            self.pending.resize_with(start, || None);
         }
+        let end = start
+            .saturating_add(usize::try_from(removed).unwrap_or(usize::MAX))
+            .min(self.pending.len());
         let inserted = data["inserted"]
             .as_array()
             .into_iter()
             .flatten()
-            .filter_map(|message| {
+            .map(|message| {
                 let id = message["id"].as_str()?.to_owned();
                 let human = message.pointer("/source/kind").and_then(Value::as_str) == Some("user");
                 let waiting = human.then(|| Waiting {
@@ -1294,6 +1298,7 @@ impl SteeringInbox {
             let claimed = self
                 .pending
                 .splice(start..end, inserted)
+                .flatten()
                 .collect::<Vec<_>>();
             self.first_human = claimed
                 .iter()
@@ -1302,7 +1307,7 @@ impl SteeringInbox {
             self.claimed = claimed.iter().map(|(id, _)| id.clone()).collect();
             self.taken.extend(claimed.into_iter().filter_map(|(id, waiting)| Some((id, waiting?))));
         } else {
-            for (id, _) in &inserted {
+            for (id, _) in inserted.iter().flatten() {
                 self.claimed.remove(id);
             }
             self.pending.splice(start..end, inserted).for_each(drop);
@@ -1382,6 +1387,10 @@ pub(super) struct Activity {
     leading_prompt: Option<i64>,
     steering_inbox: SteeringInbox,
     queue: super::queue::Queue,
+    /// What waited when the Host sent the chat.
+    inbox_base: Option<Rc<inbox_base::InboxBase>>,
+    /// The two fields above continue from `inbox_base`.
+    inbox_adopted: bool,
     /// Messages of a person that the current turn took from the queue and has
     /// not logged yet.
     opening: Vec<super::queue::Queued>,
@@ -1401,6 +1410,8 @@ pub(super) struct Activity {
     asked: HashMap<String, Value>,
     answers: HashMap<u64, Vec<Answers>>,
 }
+
+mod inbox_base;
 
 fn first_line(text: &str) -> &str {
     text.lines()
@@ -1466,13 +1477,14 @@ impl Step {
 impl Activity {
     /// Messages waiting for the running turn to end.
     pub(super) fn queue(&self) -> &super::queue::Queue {
-        &self.queue
+        self.unadopted_inbox().map_or(&self.queue, |base| &base.queue)
     }
 
     /// A person's messages the running turn has not read or logged yet, oldest first.
     pub(super) fn waiting_steering(&self) -> impl Iterator<Item = (&str, &Waiting)> {
         let inbox = &self.steering_inbox;
-        let pending = inbox.pending.iter().filter_map(|(id, waiting)| Some((id.as_str(), waiting.as_ref()?)));
+        let pending = self.unadopted_inbox().map_or(&inbox.pending, |base| &base.steering.pending);
+        let pending = pending.iter().flatten().filter_map(|(id, waiting)| Some((id.as_str(), waiting.as_ref()?)));
         let taken = inbox.taken.iter().map(|(id, waiting)| (id.as_str(), waiting));
         taken
             .chain(pending)
@@ -1489,10 +1501,12 @@ impl Activity {
 
     pub(super) fn clear(&mut self) {
         let cwd = self.cwd.take();
+        let inbox = self.inbox_base.take();
         *self = Self {
             cwd,
             ..Self::default()
         };
+        self.hold_inbox(inbox);
     }
 
     pub(super) fn seed_history(&mut self, opening: Option<&OpeningTurn>) {
@@ -1554,6 +1568,7 @@ impl Activity {
             .and_then(Value::as_str)
             .unwrap_or_default();
         let data = event.get("data").unwrap_or(&Value::Null);
+        self.adopt_inbox(event);
         // Old Hosts do not send the opening turn. Infer it from a turn-local
         // record, but never reopen an ended turn because a late event cites it.
         if !self.saw_turn_boundary && self.current.is_none()

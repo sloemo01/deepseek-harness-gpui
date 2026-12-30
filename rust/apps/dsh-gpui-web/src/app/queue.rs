@@ -126,14 +126,18 @@ impl Queued {
     }
 }
 
-/// The `next-turn` inbox lane, in delivery order.
-#[derive(Default)]
-pub(super) struct Queue(Vec<Queued>);
+/// Longest lane a splice can reach into.
+const LANE_LIMIT: usize = 10_000;
+
+/// The `next-turn` inbox lane, in delivery order. `None` holds the place of a
+/// message that waits but was queued before the loaded events.
+#[derive(Clone, Default)]
+pub(super) struct Queue(Vec<Option<Queued>>);
 
 impl Queue {
     /// Replay one `agent/inbox/spliced` event of this lane. A loaded window
-    /// that starts after a message was queued can name rows it never saw.
-    /// Returns the rows that left the lane.
+    /// that starts after a message was queued can name rows it never saw, so
+    /// positions count those too. Returns the rows that left the lane.
     pub(super) fn splice(&mut self, data: &Value) -> Vec<Queued> {
         let index = |value: &Value| {
             value
@@ -141,7 +145,10 @@ impl Queue {
                 .and_then(|value| usize::try_from(value).ok())
                 .unwrap_or_default()
         };
-        let start = index(&data["start"]).min(self.0.len());
+        let start = index(&data["start"]).min(LANE_LIMIT);
+        if start > self.0.len() {
+            self.0.resize(start, None);
+        }
         let end = start
             .saturating_add(index(&data["removedCount"]))
             .min(self.0.len());
@@ -149,10 +156,10 @@ impl Queue {
             .as_array()
             .into_iter()
             .flatten()
-            .filter_map(Queued::from_wire)
+            .map(Queued::from_wire)
             .collect::<Vec<_>>();
-        let ids: Vec<_> = inserted.iter().map(|row| row.id.clone()).collect();
-        let mut left: Vec<_> = self.0.splice(start..end, inserted).collect();
+        let ids: Vec<_> = inserted.iter().flatten().map(|row| row.id.clone()).collect();
+        let mut left: Vec<_> = self.0.splice(start..end, inserted).flatten().collect();
         // An edited row leaves and comes back.
         left.retain(|row| !ids.contains(&row.id));
         left
@@ -160,13 +167,14 @@ impl Queue {
 
     /// A message in the transcript is no longer waiting.
     pub(super) fn delivered(&mut self, id: &str) {
-        self.0.retain(|row| row.id != id);
+        self.0.retain(|row| row.as_ref().is_none_or(|row| row.id != id));
     }
 
     /// The waiting rows, without the message that opens a turn itself.
     pub(super) fn rows(&self, opening: Option<&str>) -> Vec<Queued> {
         self.0
             .iter()
+            .flatten()
             .filter(|row| !row.progress_note && (opening.is_none() || row.request.as_deref() != opening))
             .cloned()
             .collect()

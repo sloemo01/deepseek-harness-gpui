@@ -17803,6 +17803,7 @@ export function apply(ctx, config) {
             "turnOutline",
             "sessionStats",
             "modelSelection",
+            "inbox",
         ] {
             assert!(values.contains_key(key), "missing baseline key {key}");
         }
