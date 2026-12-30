@@ -467,7 +467,7 @@ fn axum(rows: &mut Rows, rust: &Path, router: &str) {
                 }
                 continue;
             }
-            _ if let Some((module @ ("open_in_app_api" | "plugin_index_api"), name)) = arg.split_once("::") => {
+            _ if let Some((module @ ("open_in_app_api" | "plugin_index_api" | "office_live_api"), name)) = arg.split_once("::") => {
                 constant(&webhost(rust, module), name).to_owned()
             }
             _ => literal(arg, '"').to_owned(),
@@ -549,7 +549,7 @@ fn axum(rows: &mut Rows, rust: &Path, router: &str) {
                 resource(rows, &path);
             }
             // No specific reference method or path inferred from `any`.
-            "pdf_api::handle" => (),
+            "pdf_api::handle" | "office_live_api::handle" => (),
             _ => panic!("unreviewed Axum handler {handler}"),
         }
     }
