@@ -454,3 +454,38 @@ fn fast_teamwork_and_ultracode_already_use_growing_marks(cx: &mut TestAppContext
         );
     }
 }
+
+#[gpui::test]
+fn teamwork_stands_between_the_model_and_its_effort(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        dsh_ui_prelude::init(
+            cx,
+            dsh_ui_prelude::Appearance::Light,
+            dsh_ui_prelude::Locale::En,
+        )
+    });
+    dsh_client_ui_core::spring::follow_clock(gpui::frame_now);
+    let (view, cx) = cx.add_window_view(seat);
+    cx.simulate_resize(size(px(1180.0), px(820.0)));
+    let hero = view.read_with(cx, |view, _| view.0.clone());
+    let start = gpui::Instant::now();
+    gpui::at_test_frame(start, || {
+        hero.update_in(cx, |hero, window, cx| {
+            hero.turn.session = Some("team".into());
+            *hero.turn.projections.borrow_mut() = serde_json::from_value(json!({
+                "modelSelection": { "next": { "provider": "fixture", "model": "alpha", "reasoningEffort": "low" } },
+                "agentTeam": { "enabled": true }
+            }))
+            .unwrap();
+            hero.turn.opening = true;
+            hero.sync_composer(window, cx);
+        });
+        paint(cx).expect("fixture model");
+    });
+    for frame in 1..=8 {
+        gpui::at_test_frame(start + std::time::Duration::from_millis(frame * 80), || paint(cx));
+    }
+    let mark = cx.debug_bounds("composer-team-glyph").expect("team mark");
+    let effort = cx.debug_bounds("composer-effort").expect("effort");
+    assert!(mark.right() <= effort.left(), "{mark:?} {effort:?}");
+}

@@ -661,6 +661,14 @@ impl<'a> View<'a> {
     }
 }
 
+/// The mark of agent teamwork on the model button.
+fn teamwork_mark() -> gpui::Svg {
+    let mark = svg().flex_none().path("picker/teamwork.svg");
+    #[cfg(test)]
+    let mark = mark.debug_selector(|| "composer-team-glyph".into());
+    mark
+}
+
 /// The teamwork row exists only while the Session carries the `agentTeam`
 /// projection, and never on a delegated child (`TeamModeToggle.tsx:38-44`).
 /// A draft composer always shows it: the original opens a blank Session, which
@@ -927,6 +935,9 @@ pub(super) fn chip(
     let fast = fast && shortcut.is_none();
     let team = view.team == Some(true);
     let ultracode = view.ultracode == Some(true);
+    // Teamwork and ultracode colour the effort and the chevron, once the model list is there.
+    let lit = (team || ultracode) && catalog.is_some();
+    let blue = p.alias_brand_primary_new_colorprimary_new_color;
     let space = space
         - if fast { 17.0 } else { 0.0 }
         - if team || ultracode { 18.0 } else { 0.0 }
@@ -1004,19 +1015,40 @@ pub(super) fn chip(
             })
         })
         .map(|chip| {
-            if compact {
-                chip.child(icon("data-outline").size(16.0))
-            } else {
+            if !compact {
                 chip.child(truncated(morph("composer-model-name", name.clone())).id(("composer-model-label", scope)))
+            } else if lit {
+                // In a narrow place the mode's own mark stands for the button.
+                let mark = if team { teamwork_mark() } else { super::ultracode::mark() };
+                chip.child(mark.size(px(16.0)).text_color(blue))
+            } else {
+                chip.child(icon("data-outline").size(16.0))
             }
         })
+        // What is switched on inside the picker, at a glance.
+        .child(motion::row_mark(
+            "composer-team-mark",
+            team && !(compact && lit),
+            14.0,
+            4.0,
+            teamwork_mark().text_color(blue),
+        ))
+        .child(motion::row_mark(
+            "composer-ultracode-mark",
+            ultracode && !(compact && lit),
+            14.0,
+            4.0,
+            super::ultracode::mark().text_color(blue),
+        ))
         .when_some(effort.filter(|_| show_effort), |chip, label| {
             let mut effort = truncated(morph("composer-effort-name", label));
             // The effort gives way before the model name does.
             effort.style().flex_shrink = Some(1000.0);
-            chip.child(effort.text_color(p.alias_label_caption).id(("composer-effort-label", scope)))
+            let effort = effort.text_color(if lit { blue } else { p.alias_label_caption });
+            #[cfg(test)]
+            let effort = effort.debug_selector(|| "composer-effort".into());
+            chip.child(effort.id(("composer-effort-label", scope)))
         })
-        // What is switched on inside the picker, at a glance.
         .child(motion::row_mark(
             "composer-fast-mark",
             fast,
@@ -1024,30 +1056,13 @@ pub(super) fn chip(
             4.0,
             super::codex::picker::bolt(true, 13.0, cx),
         ))
-        .child(motion::row_mark(
-            "composer-team-mark",
-            team,
-            14.0,
-            4.0,
-            svg()
-                .flex_none()
-                .path("picker/teamwork.svg")
-                .text_color(p.alias_brand_primary_new_colorprimary_new_color),
-        ))
-        .child(motion::row_mark(
-            "composer-ultracode-mark",
-            ultracode,
-            14.0,
-            4.0,
-            super::ultracode::mark().text_color(p.alias_brand_primary_new_colorprimary_new_color),
-        ))
         .child(motion::turning_chevron(
             "composer-model",
             open,
             120,
             // `ModelSelect.module.css:6-8`: 12px caption chevron.
             12.0,
-            p.alias_label_caption,
+            if lit { blue } else { p.alias_label_caption },
         ));
     if open {
         // Measure the room at the chip; the card sizes itself from the
