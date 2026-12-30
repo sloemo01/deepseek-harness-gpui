@@ -269,11 +269,36 @@ fn revert_self_activation(target: i32, front: i32, watch: &UndoWatch) -> bool {
 /// can raise a window a moment after the call that caused it returns (a
 /// banner, a sheet, or a menu that a renderer process opens later).
 const ORDER_WATCH: Duration = Duration::from_millis(2500);
+/// How long a batch stays watched after its last step: a page load or a new
+/// tab can activate its browser seconds later.
+const BATCH_WATCH: Duration = Duration::from_secs(5);
 /// WindowServer Z-order raises (`orderFront` without activation) emit neither
 /// NSWorkspace nor AXObserver notifications; wake on desktop events and keep
 /// a bounded fallback cadence well below the 100 ms background z-order contract.
 const ORDER_POLL: Duration = Duration::from_millis(20);
-const MAX_RESTORES_PER_WATCH: u32 = 3;
+/// At most this many restores of one kind within [`RESTORE_SPAN`].
+const MAX_RESTORES: usize = 3;
+const RESTORE_SPAN: Duration = Duration::from_secs(2);
+
+/// Limits how fast restores repeat. Some apps re-raise right after each
+/// restore (a Chromium popup that stays open), and the user's app must not be
+/// re-activated in a loop. It refills, so one action never uses up the
+/// restores of the next.
+#[derive(Default)]
+struct Budget([Option<Instant>; MAX_RESTORES]);
+
+impl Budget {
+    fn allows(&self, now: Instant) -> bool {
+        self.0.iter().any(|used| used.is_none_or(|at| now >= at + RESTORE_SPAN))
+    }
+
+    fn spend(&mut self, now: Instant) {
+        // `None` sorts first, then the oldest.
+        if let Some(slot) = self.0.iter_mut().min_by_key(|used| **used) {
+            *slot = Some(now);
+        }
+    }
+}
 
 /// One target's watch after a guarded action.
 #[derive(Clone)]
@@ -285,81 +310,168 @@ struct Watch {
     order: bool,
     /// The action's right to undo the target's changes.
     undo: UndoWatch,
+    /// Batches still running; the watch does not end before they do.
+    held: usize,
+    id: u64,
+}
+
+impl Watch {
+    fn new(front: i32, order: bool, undo: UndoWatch, held: usize) -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        Self {
+            until: Instant::now() + ORDER_WATCH,
+            front,
+            order,
+            undo,
+            held,
+            id: NEXT.fetch_add(1, Ordering::Relaxed),
+        }
+    }
+}
+
+/// The watch a target has after `incoming` joins `existing`. While a batch is
+/// involved, a watch that may still undo keeps the front app and window order
+/// it started with: a later step samples them after the target may already
+/// have taken them.
+fn merged(existing: Option<&Watch>, incoming: Watch, existing_armed: bool) -> Watch {
+    match existing {
+        Some(old) if existing_armed && (old.held > 0 || incoming.held > 0) => Watch {
+            held: old.held + incoming.held,
+            until: old.until.max(incoming.until),
+            ..old.clone()
+        },
+        _ => incoming,
+    }
+}
+
+/// The app to give the front back to. Another app in front than the target is
+/// the user's newer choice.
+fn users_front(front_process: Option<i32>, target: i32, front: i32, own: i32) -> i32 {
+    match front_process {
+        Some(pid) if pid != target && pid != own => pid,
+        _ => front,
+    }
+}
+
+fn watching() -> std::sync::MutexGuard<'static, HashMap<i32, Watch>> {
+    static WATCHING: OnceLock<Mutex<HashMap<i32, Watch>>> = OnceLock::new();
+    WATCHING
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// Keep restoring the user's window above `target`, and undoing the target's
 /// self-activation, for a short while after the action. One watcher per
 /// target; a later action extends it.
 fn watch_order_after_action(target: i32, front: i32, order: bool, undo: UndoWatch) {
-    static WATCHING: OnceLock<Mutex<HashMap<i32, Watch>>> = OnceLock::new();
-    let watching = WATCHING.get_or_init(|| Mutex::new(HashMap::new()));
-    let watch = Watch {
-        until: Instant::now() + ORDER_WATCH,
-        front,
-        order,
-        undo,
-    };
-    {
-        let mut map = watching
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let running = map.contains_key(&target);
-        map.insert(target, watch);
-        if running {
-            return;
+    start_watch(target, Watch::new(front, order, undo, 0));
+}
+
+/// Add `incoming` to `target`'s watch and return the id of the result.
+fn start_watch(target: i32, incoming: Watch) -> u64 {
+    let id = {
+        let mut map = watching();
+        let existing = map.get(&target);
+        let armed = existing.is_some_and(|w| w.undo.is_armed());
+        let watch = merged(existing, incoming, armed);
+        let id = watch.id;
+        if map.insert(target, watch).is_some() {
+            return id;
         }
-    }
+        id
+    };
     let spawned = std::thread::Builder::new()
         .name("cua-order-watch".into())
         .spawn(move || {
-            // Some apps re-raise right after each restore (a Chromium popup
-            // that stays open); cap the restores so the user's app is not
-            // re-activated in a loop.
-            let mut restores = 0;
-            let mut reverts = 0;
+            let own = std::process::id() as i32;
+            let mut reverts = Budget::default();
+            let mut restores = Budget::default();
             loop {
                 // Record the cursor before reading window order. A raise
                 // racing the read must wake us even if it already finished.
                 let epoch = desktop().snapshot().epoch;
-                let current = watching
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .get(&target)
-                    .cloned();
+                let front_process = skylight::front_process_pid();
+                let current = watching().get_mut(&target).map(|watch| {
+                    watch.front = users_front(front_process, target, watch.front, own);
+                    watch.clone()
+                });
                 let Some(current) = current else { return };
-                if reverts < MAX_RESTORES_PER_WATCH
+                let now = Instant::now();
+                if reverts.allows(now)
                     && revert_self_activation(target, current.front, &current.undo)
                 {
-                    reverts += 1;
+                    reverts.spend(now);
                 }
                 if current.order
-                    && restores < MAX_RESTORES_PER_WATCH
+                    && restores.allows(now)
                     && current.undo.epoch().is_current()
                     && restore_front_if_raised(target, current.front)
                 {
-                    restores += 1;
+                    restores.spend(now);
                 }
-                let mut map = watching
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                let Some(until) = map.get(&target).map(|w| w.until) else {
+                let mut map = watching();
+                let Some((held, until)) = map.get(&target).map(|w| (w.held, w.until)) else {
                     return;
                 };
-                if Instant::now() >= until {
+                let now = Instant::now();
+                if held == 0 && now >= until {
                     map.remove(&target);
                     return;
                 }
                 drop(map);
-                let next = until.min(Instant::now() + ORDER_POLL);
+                let poll = now + ORDER_POLL;
+                let next = if held > 0 { poll } else { until.min(poll) };
                 desktop().until(next, |s| (s.epoch != epoch).then_some(()));
             }
         });
     if spawned.is_err() {
-        watching
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(&target);
+        watching().remove(&target);
     }
+    id
+}
+
+/// While alive, the user's app and window order are watched across all steps
+/// of a batch. Dropping it starts [`BATCH_WATCH`].
+pub struct BatchHold {
+    target: i32,
+    id: u64,
+}
+
+impl Drop for BatchHold {
+    fn drop(&mut self) {
+        // Gone when a foreground step or the user ended this watch and a
+        // later step started another.
+        if let Some(watch) = watching().get_mut(&self.target).filter(|w| w.id == self.id) {
+            watch.held = watch.held.saturating_sub(1);
+            if watch.held == 0 {
+                watch.until = Instant::now() + BATCH_WATCH;
+            }
+        }
+    }
+}
+
+/// Watch `target` for a whole batch, from the front app the user has now.
+/// `None` when the user is in the target themself. A foreground step in the
+/// batch ends the watch, as any driver activation does.
+pub fn hold(target: i32) -> Option<BatchHold> {
+    if std::env::var_os("CUA_DRIVER_DISABLE_KEY_FOCUS_GUARD").is_some()
+        || crate::input::skylight::keeps_front()
+    {
+        return None;
+    }
+    let front = skylight::front_process_pid().or_else(crate::apps::frontmost_pid)?;
+    if front == std::process::id() as i32 {
+        return None;
+    }
+    // The target in front within the tail of an earlier call took the front
+    // itself; that call's watch still knows the user's app.
+    if front == target && !watching().get(&target).is_some_and(|w| w.undo.is_armed()) {
+        return None;
+    }
+    let order = !target_above_front(target, front);
+    let id = start_watch(target, Watch::new(front, order, UndoWatch::arm(), 1));
+    Some(BatchHold { target, id })
 }
 
 /// Wait until `pid` shows a menu-level window, or `budget` runs out.
@@ -867,6 +979,48 @@ fn schedule_idle_teardown() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restores_are_limited_in_a_burst_and_return_afterwards() {
+        let start = Instant::now();
+        let mut budget = Budget::default();
+        for _ in 0..MAX_RESTORES {
+            assert!(budget.allows(start));
+            budget.spend(start);
+        }
+        assert!(!budget.allows(start));
+        assert!(budget.allows(start + RESTORE_SPAN));
+    }
+
+    #[test]
+    fn a_step_does_not_replace_the_front_app_a_batch_started_with() {
+        let batch = Watch::new(7, true, UndoWatch::arm(), 1);
+        let step = Watch::new(9, false, UndoWatch::arm(), 0);
+        let kept = merged(Some(&batch), step.clone(), true);
+        assert_eq!((kept.front, kept.order, kept.held, kept.id), (7, true, 1, batch.id));
+        // A watch the user or a foreground step ended is replaced.
+        let replaced = merged(Some(&batch), step, false);
+        assert_eq!((replaced.front, replaced.held), (9, 0));
+    }
+
+    #[test]
+    fn a_batch_joins_the_watch_an_earlier_call_left() {
+        let earlier = Watch::new(7, true, UndoWatch::arm(), 0);
+        let batch = Watch::new(42, false, UndoWatch::arm(), 1);
+        let joined = merged(Some(&earlier), batch, true);
+        assert_eq!((joined.front, joined.held), (7, 1));
+        // Two single actions keep the newer one, as before.
+        let later = Watch::new(9, false, UndoWatch::arm(), 0);
+        assert_eq!(merged(Some(&earlier), later, true).front, 9);
+    }
+
+    #[test]
+    fn another_app_in_front_becomes_the_one_to_return_to() {
+        assert_eq!(users_front(Some(9), 42, 7, 1), 9);
+        assert_eq!(users_front(Some(42), 42, 7, 1), 7, "the target took the front");
+        assert_eq!(users_front(Some(1), 42, 7, 1), 7, "the driver itself");
+        assert_eq!(users_front(None, 42, 7, 1), 7);
+    }
 
     const OWN: i32 = 100;
 

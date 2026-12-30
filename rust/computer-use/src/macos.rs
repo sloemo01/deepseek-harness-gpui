@@ -240,6 +240,8 @@ fn answer(ready: &SyncSender<()>) -> i32 {
                 if stop.asked_now() {
                     return finish(id, Err(NOT_SENT.into()));
                 }
+                // A switch made on purpose: no earlier action undoes it.
+                platform_macos::focus_arbiter::note_intentional();
                 let pressed = match request["method"].as_str() {
                     Some("system_gesture") => system::perform(name),
                     _ if !keys.is_empty() => system::combination(&keys),
@@ -429,6 +431,14 @@ async fn handle(driver: &Arc<CuaDriver>, request: Value) -> Result<Value, String
             }
             let key = args["session"].as_str().unwrap_or_default().to_owned();
             let moved_from = platform_macos::cursor::overlay::last_target(&key);
+            // The user's app is watched across the whole batch, not step by step.
+            let _front = match batch_target(tool, args).filter(|_| method == "call") {
+                Some(pid) => tokio::task::spawn_blocking(move || platform_macos::key_focus_guard::hold(pid))
+                    .await
+                    .ok()
+                    .flatten(),
+                None => None,
+            };
             let (result, stages) =
                 stage_times::scope(driver.call_tool(tool.to_owned(), request["arguments"].to_string())).await;
             let result = result.map_err(|error| error.to_string())?;
@@ -452,6 +462,19 @@ async fn handle(driver: &Arc<CuaDriver>, request: Value) -> Result<Value, String
     }
 }
 
+/// The application a `run_steps` batch works in.
+fn batch_target(tool: &str, arguments: &Value) -> Option<i32> {
+    if tool != "run_steps" {
+        return None;
+    }
+    let steps = arguments["steps"].as_array().into_iter().flatten().map(|step| &step["args"]["pid"]);
+    std::iter::once(&arguments["pid"])
+        .chain(steps)
+        .find_map(Value::as_i64)
+        .and_then(|pid| i32::try_from(pid).ok())
+        .filter(|pid| *pid > 0)
+}
+
 #[cfg(test)]
 #[path = "pointer_tests.rs"]
 mod pointer_tests;
@@ -472,6 +495,16 @@ mod tests {
         assert!(super::RUNNING.lock().unwrap().contains_key(&9001));
         super::finish(9001, Err("done".into()));
         assert!(!super::RUNNING.lock().unwrap().contains_key(&9001));
+    }
+
+    #[test]
+    fn only_a_batch_names_an_application_to_watch() {
+        use serde_json::json;
+        let target = super::batch_target;
+        assert_eq!(target("run_steps", &json!({ "pid": 7, "steps": [] })), Some(7));
+        assert_eq!(target("run_steps", &json!({ "steps": [{ "wait_for": {} }, { "args": { "pid": 9 } }] })), Some(9));
+        assert_eq!(target("run_steps", &json!({ "steps": [] })), None);
+        assert_eq!(target("click", &json!({ "pid": 7 })), None);
     }
 
     #[test]
