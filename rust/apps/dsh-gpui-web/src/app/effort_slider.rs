@@ -2,13 +2,13 @@
 //! a field of square dots that flow from the thumb toward the left edge and
 //! flicker, coloured by the chosen level (Figma "Effort Slider" 6:1001).
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 use gpui::Instant;
 
 use gpui::{
     canvas, div, fill, prelude::FluentBuilder, point, px, size, App, Bounds, BoxShadow, Corners, Hsla, InteractiveElement,
-    IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
+    HitboxBehavior, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
     Styled, Window,
 };
 
@@ -575,15 +575,11 @@ pub(super) fn effort_slider(
             .child(level.label.clone())
     }));
 
-    let bounds_cell: Rc<Cell<Option<Bounds<Pixels>>>> = Rc::new(Cell::new(None));
     let pick_paint = pick.clone();
     let track = canvas(
-        {
-            let bounds_cell = bounds_cell.clone();
-            move |bounds, _, _| bounds_cell.set(Some(bounds))
-        },
-        move |bounds, _, window, _cx| {
-            let now = Instant::now();
+        |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+        move |bounds, hitbox, window, _cx| {
+            let now = gpui::frame_now();
             let (position, color, intensity, flow, blink, whale_weight, swim, drawn) = MOTION.with(|m| {
                 let mut m = m.borrow_mut();
                 if m.pending == Some(selected) {
@@ -599,7 +595,7 @@ pub(super) fn effort_slider(
                     m.intensity = target_tone.intensity();
                     m.initialised = true;
                 }
-                let dt = now.duration_since(m.last).as_secs_f32().min(0.05);
+                let dt = now.saturating_duration_since(m.last).as_secs_f32().min(0.05);
                 m.last = now;
                 let k = 1.0 - (-dt * SETTLE_RATE).exp();
                 // The thumb sits under the pointer while dragging; it only eases
@@ -784,16 +780,29 @@ pub(super) fn effort_slider(
             );
             let travel_px = (w - 2.0 * INSET - THUMB_WIDTH).max(1.0);
             let left = f32::from(origin.x) + INSET + THUMB_WIDTH / 2.0;
-            let to_fraction = move |x: Pixels| (f32::from(x) - left) / travel_px;
+            let to_fraction = move |x: Pixels| ((f32::from(x) - left) / travel_px).clamp(0.0, 1.0);
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                if phase == gpui::DispatchPhase::Bubble
+                    && event.button == MouseButton::Left
+                    && hitbox.is_hovered(window)
+                {
+                    cx.stop_propagation();
+                    MOTION.with_borrow_mut(|motion| motion.drag = Some(to_fraction(event.position.x)));
+                    window.only_drags(|window| window.refresh());
+                }
+            });
+            let scope = window.motion_scope();
             window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, _cx| {
                 if phase != gpui::DispatchPhase::Bubble {
                     return;
                 }
-                let dragging = MOTION.with(|m| m.borrow().drag.is_some());
-                if dragging {
-                    let f = to_fraction(event.position.x).clamp(0.0, 1.0);
-                    MOTION.with(|m| m.borrow_mut().drag = Some(f));
-                    window.refresh();
+                let moved = MOTION.with_borrow_mut(|motion| {
+                    let Some(drag) = &mut motion.drag else { return false };
+                    let next = to_fraction(event.position.x);
+                    std::mem::replace(drag, next) != next
+                });
+                if moved {
+                    window.only_drags(|window| scope.invalidate(window));
                 }
             });
             let pick = pick_paint.clone();
@@ -804,7 +813,7 @@ pub(super) fn effort_slider(
                 let Some(_) = MOTION.with(|m| m.borrow_mut().drag.take()) else {
                     return;
                 };
-                let at = nearest(to_fraction(event.position.x).clamp(0.0, 1.0), count);
+                let at = nearest(to_fraction(event.position.x), count);
                 MOTION.with(|m| m.borrow_mut().pending = Some(at));
                 if at != selected {
                     pick(at, window, cx);
@@ -817,16 +826,6 @@ pub(super) fn effort_slider(
     .w(px(width))
     .h(px(TRACK_HEIGHT));
 
-    let to_fraction = {
-        let bounds_cell = bounds_cell.clone();
-        move |x: Pixels| -> Option<f32> {
-            let bounds = bounds_cell.get()?;
-            let w = f32::from(bounds.size.width);
-            let local = f32::from(x - bounds.origin.x) - INSET - THUMB_WIDTH / 2.0;
-            Some(local / (w - 2.0 * INSET - THUMB_WIDTH).max(1.0))
-        }
-    };
-    let down = to_fraction;
     div()
         .id("effort-slider")
         .flex()
@@ -837,21 +836,99 @@ pub(super) fn effort_slider(
         .child(
             div()
                 .id("effort-slider-track")
+                .debug_selector(|| "effort-slider-track".into())
                 .when(dsh_ui_prelude::touch::is(), |track| track.cursor_grab())
                 .child(track)
-                .on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, window, cx| {
-                    cx.stop_propagation();
-                    if let Some(f) = down(event.position.x) {
-                        MOTION.with(|m| m.borrow_mut().drag = Some(f.clamp(0.0, 1.0)));
-                        window.refresh();
-                    }
-                })
         )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
+
+    struct SliderFixture {
+        builds: Rc<Cell<usize>>,
+        picks: Rc<RefCell<Vec<usize>>>,
+    }
+
+    impl gpui::Render for SliderFixture {
+        fn render(&mut self, window: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            let sibling = (!window.keeps("effort-stationary-pane", 0)).then(|| {
+                self.builds.set(self.builds.get() + 1);
+                div().children((0..48).map(|ix| div().child(format!("Stationary row {ix}")))).into_any_element()
+            });
+            let levels = [("Off", 16.0), ("Low", 20.0), ("Medium", 43.0), ("High", 28.0)]
+                .into_iter().map(|(label, width)| Level { label: label.into(), width }).collect();
+            let color = gpui::rgb(0x666666).into();
+            let picks = self.picks.clone();
+            div().size_full()
+                .child(div().w(px(332.0)).child(effort_slider(levels, vec![Tone::Off, Tone::Low, Tone::Medium, Tone::High],
+                    1, 332.0, color, color, color, color, color, color,
+                    Rc::new(move |at, _, _| picks.borrow_mut().push(at)))))
+                .child(div().w_full().h(px(520.0)).child(gpui::kept("effort-stationary-pane", 0, sibling)))
+        }
+    }
+
+    #[gpui::test]
+    fn dragging_effort_repaints_the_thumb_without_rebuilding_the_stationary_pane(cx: &mut gpui::TestAppContext) {
+        use crate::stack_segment::measurement::{current, measured};
+        let builds = Rc::new(Cell::new(0));
+        let picks = Rc::new(RefCell::new(Vec::new()));
+        let now = gpui::Instant::now();
+        MOTION.with_borrow_mut(|motion| {
+            motion.last = now;
+            motion.initialised = false;
+            motion.drag = None;
+            motion.pending = None;
+            motion.tone = None;
+            motion.flow = 0.0;
+            motion.blink = 0.0;
+            motion.surge = 0.0;
+        });
+        let mut unrelated = 0;
+        let mut retained = [0; 3];
+        let sample = measured(|| {
+            let (_, cx) = cx.add_window_view(|_, _| SliderFixture { builds: builds.clone(), picks: picks.clone() });
+            gpui::at_test_frame(now, || cx.update(|window, cx| window.draw(cx).clear()));
+            let track = cx.debug_bounds("effort-slider-track").expect("the real Effort slider is drawn");
+            let pos = |fraction: f32| {
+                let travel = f32::from(track.size.width) - 2.0 * INSET - THUMB_WIDTH;
+                point(track.left() + px(INSET + THUMB_WIDTH / 2.0 + fraction * travel), track.center().y)
+            };
+            gpui::at_test_frame(now, || {
+                cx.simulate_mouse_move(pos(1.0 / 3.0), None, Default::default());
+                cx.simulate_mouse_down(pos(1.0 / 3.0), MouseButton::Left, Default::default());
+            });
+            assert!(MOTION.with_borrow(|motion| motion.drag.is_some()), "the thumb accepts the press at {track:?}");
+            retained[0] = current().retained;
+            builds.set(0);
+            for frame in 1..=12 {
+                gpui::at_test_frame(now + std::time::Duration::from_millis(8 * frame), || {
+                    let fraction = 1.0 / 3.0 + (frame as f32) * 0.05;
+                    cx.simulate_mouse_move(pos(fraction), MouseButton::Left, Default::default());
+                    cx.simulate_frame();
+                    let drawn = MOTION.with_borrow(|motion| motion.position);
+                    assert!((drawn - fraction).abs() < 0.005,
+                        "the painted thumb follows each held move: {drawn} of {fraction}");
+                    assert!(picks.borrow().is_empty(), "do not pick before release");
+                });
+            }
+            unrelated = builds.get();
+            retained[1] = current().retained;
+            gpui::at_test_frame(now + std::time::Duration::from_millis(104), || {
+                cx.simulate_mouse_up(pos(0.93), MouseButton::Left, Default::default());
+                cx.simulate_frame();
+            });
+            retained[2] = current().retained;
+            assert_eq!(&*picks.borrow(), &[3]);
+            assert_eq!(pending(), Some(3));
+            assert!(MOTION.with_borrow(|motion| motion.drag.is_none()));
+            clear_pending();
+        });
+        eprintln!("effort slider held moves: sibling={unrelated}, retained={retained:?}, peak={}", sample.peak);
+        assert_eq!(unrelated, 0, "the held slider should leave the neighboring pane still");
+    }
 
     #[test]
     fn every_level_name_has_its_own_place() {
