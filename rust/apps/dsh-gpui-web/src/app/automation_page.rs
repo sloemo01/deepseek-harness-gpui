@@ -99,6 +99,20 @@ struct Unsaved {
     failure: Option<&'static str>,
 }
 
+/// Narrower than this the shell has no sidebar column and pads the page itself.
+const SHELL_PADS_BELOW: f32 = 768.0;
+/// The list scrollbar's gutter, which the oracle's column always leaves free.
+const LIST_GUTTER: f32 = 9.0;
+
+/// Room the oracle leaves above the page heading for the macOS window buttons.
+fn heading_clearance(window: &Window) -> f32 {
+    if crate::platform::darwin_frame() && window.viewport_size().width >= px(SHELL_PADS_BELOW) {
+        super::shell::FRAME_TOP_CLEARANCE
+    } else {
+        0.0
+    }
+}
+
 const CREATE_MENU: &str = "automation-create";
 const CLEAR_MENU: &str = "automation-clear";
 const DETAIL_MENU: &str = "automation-detail";
@@ -1640,7 +1654,7 @@ impl AutomationPage {
         .detach();
     }
 
-    fn render_manual(&mut self, narrow: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn render_manual(&mut self, narrow: bool, top: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (draft, busy, failure) = self.manual.clone()?;
         let t = copy(cx);
         let projects = self.projects(cx);
@@ -1686,6 +1700,7 @@ impl AutomationPage {
                 cx,
             )
             .when(narrow, |panel| panel.flex_basis(relative(1.0)))
+            .pt(px(top))
             .into_any_element(),
         )
     }
@@ -1929,6 +1944,9 @@ impl Render for AutomationPage {
         let locale = t.t_key("time.locale", None);
         let zone = self.list_zone();
         let inset = page_inline_inset(f32::from(window.viewport_size().width));
+        let top = heading_clearance(window);
+        let now = self.now();
+        let zone_label = |name: &str| editor::list_zone_label(name, &t, now);
         let list = render_task_manager_list_with_search(
             &self.records,
             self.filter,
@@ -1936,9 +1954,10 @@ impl Render for AutomationPage {
             self.state == CatalogState::Ready,
             selected.as_deref(),
             self.clearing,
-            self.now(),
+            now,
             &locale,
             &zone,
+            &zone_label,
             Some((
                 self.search_input.clone().into_any_element(),
                 self.search_input
@@ -1962,6 +1981,8 @@ impl Render for AutomationPage {
             .h_full()
             .overflow_y_scroll()
             .track_scroll(&self.list_scroll)
+            .pr(px(LIST_GUTTER))
+            .child(div().flex_none().h(px(top)))
             .child(list)
             .when(failed, |pane| {
                 pane.child(
@@ -1998,6 +2019,11 @@ impl Render for AutomationPage {
             .h_full()
             .child(list_pane)
             .child(list_scrollbar);
+        // As the last frame laid the pane out; a menu opens over a drawn page.
+        let pane = self.list_scroll.bounds().size.width;
+        let beside = ((f32::from(pane) - LIST_GUTTER - 960.0 - 2.0 * inset) / 2.0).max(0.0);
+        let menu_right = LIST_GUTTER + beside + inset;
+        let scrolled = self.list_scroll.offset().y;
         let create_menu = self.create_menu.then(|| {
             let entity = cx.entity();
             let menu_dispatch: dsh_client_ui_schedule::units::u149a::CreateMethodDispatch =
@@ -2017,8 +2043,8 @@ impl Render for AutomationPage {
                 });
             div()
                 .absolute()
-                .top(px(64.0))
-                .right(px(inset))
+                .top(px(64.0 + top) + scrolled)
+                .right(px(menu_right))
                 .child(
                     gpui::deferred(
                         gpui::anchored()
@@ -2052,7 +2078,7 @@ impl Render for AutomationPage {
                 cx,
             );
             let menu = self.menu_card(CLEAR_MENU, cx).child(row);
-            div().absolute().top(px(170.0)).right(px(inset)).child(
+            div().absolute().top(px(170.0 + top) + scrolled).right(px(menu_right)).child(
                 gpui::deferred(
                     gpui::anchored()
                         .anchor(gpui::Corner::TopRight)
@@ -2067,7 +2093,7 @@ impl Render for AutomationPage {
         // Where two columns do not fit, as on a phone, the task takes the page.
         let narrow = window.viewport_size().width < px(600.0);
         let detail = if self.manual.is_some() {
-            self.render_manual(narrow, cx)
+            self.render_manual(narrow, top, cx)
         } else {
             self.render_detail(narrow, cx)
         };
@@ -2082,10 +2108,10 @@ impl Render for AutomationPage {
             .bg(p.alias_bg_base)
             .text_color(p.alias_label_primary)
             .text_size(px(14.0))
-            .children((!narrow || detail.is_none()).then_some(list_pane))
+            .children((!narrow || detail.is_none()).then(|| {
+                list_pane.children(create_menu).children(clear_menu)
+            }))
             .children(detail)
-            .children(create_menu)
-            .children(clear_menu)
             .children(confirm)
             .children(popover)
     }

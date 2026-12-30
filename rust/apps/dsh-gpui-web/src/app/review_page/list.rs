@@ -23,6 +23,7 @@ use gpui::{
 use super::model::{self, Filter, HintTone, HostFailure, Item, Order, STATES, Scope, Section};
 use super::{Menu, ReviewPage, Submenu, bar, below, now, tool_missing};
 use crate::app::forge_panel::{self, ForgeCopy};
+use crate::app::live_mark::{self, Moves, live_mark};
 use crate::app::menu;
 
 /// Title, wrapped title and meta widths of the rows that stand in for a list,
@@ -161,13 +162,16 @@ impl ReviewPage {
     fn refresh_button(&self, copy: ForgeCopy, cx: &mut Context<Self>) -> AnyElement {
         let busy = self.refreshing || self.frame.as_ref().is_some_and(|frame| frame.reading);
         icon_button("review-refresh", cx)
-            .child(refresh_mark("review-refresh-turn", busy, cx))
+            .child(refresh_mark(&format!("review-refresh:{}", cx.entity_id()), busy, cx))
             .child(hint(
                 "review-refresh-tip",
                 copy.t("reviewPage.refresh"),
                 Side::Bottom,
             ))
-            .on_click(cx.listener(|page, _, _, cx| page.refresh_lists(cx)))
+            .on_click(cx.listener(|page, _, _, cx| {
+                live_mark::press(&format!("review-refresh:{}", cx.entity_id()));
+                page.refresh_lists(cx);
+            }))
             .into_any_element()
     }
 
@@ -1089,17 +1093,23 @@ pub(super) fn icon_button(id: &'static str, cx: &App) -> gpui::Stateful<gpui::Di
         .hover(move |style| style.bg(p.alias_interactive_bg_hover))
 }
 
-/// The refresh glyph, or a spinner in its place while something is read.
-pub(in crate::app) fn refresh_mark(id: &'static str, busy: bool, cx: &App) -> AnyElement {
+/// The refresh glyph, which turns while something is read, once for a press
+/// that reads nothing, and stops after a whole turn. `key` keeps one button's
+/// turn apart from another's. Where motion is reduced a spinner glyph stands in
+/// for it while something is read.
+pub(in crate::app) fn refresh_mark(key: &str, busy: bool, cx: &App) -> AnyElement {
     let color = cx.theme().palette.alias_label_secondary;
-    if busy {
-        ongoing_spinner(14.0, color.into(), crate::platform::reduced_motion(), id)
-    } else {
-        icon("refresh-outline")
-            .size(16.0)
-            .color(color)
-            .into_any_element()
+    if busy && crate::app::motion::reduced() {
+        return ongoing_spinner(14.0, color.into(), true, "refresh-busy");
     }
+    let moves = if busy {
+        // The read's turns take over from the press's.
+        live_mark::forget_press(key);
+        Moves::Running
+    } else {
+        Moves::on_press(key)
+    };
+    live_mark(key, "refresh-outline", moves, 16.0, color.into()).into_any_element()
 }
 
 /// A chevron that points down while its group is open and right while closed.

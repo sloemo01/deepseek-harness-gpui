@@ -776,14 +776,17 @@ impl ChangesView {
         let refresh = (refreshes && folded < 3).then(|| {
             let busy = self.running.is_some() && self.attempted != self.attempt;
             glyph_seat("changes-refresh".into(), false, cx)
-                .child(refresh_mark("changes-refresh-turn", busy, cx))
+                .child(refresh_mark(&format!("changes-refresh:{}", cx.entity_id()), busy, cx))
                 .child(
                     hint("changes-refresh-tip", copy.t("diff.refresh"), Side::Bottom)
                         .delay(500)
                         .align_end()
                         .live(),
                 )
-                .on_click(cx.listener(|view, _, _, cx| view.refresh(cx)))
+                .on_click(cx.listener(|view, _, _, cx| {
+                    crate::app::live_mark::press(&format!("changes-refresh:{}", cx.entity_id()));
+                    view.refresh(cx);
+                }))
         });
         let scopes = if scope_shown {
             scope.map(|scope| self.scope_menu(scope, copy, cx))

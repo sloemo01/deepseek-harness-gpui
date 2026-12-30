@@ -210,6 +210,11 @@ fn intl_zone_name(zone: &str, locale: &str, at: i64) -> Option<String> {
     crate::platform::time_zone_name(zone, locale, at)
 }
 
+/// The zone's offset and name, as the task list shows it.
+pub(super) fn list_zone_label(zone: &str, t: &TaskManagerCopy, at: i64) -> String {
+    zone_label_with(zone, t, at, &BrowserZones)
+}
+
 /// The zone's offset and name, marked when it is this computer's own.
 fn zone_text(zone: &str, system: &str, t: &TaskManagerCopy) -> String {
     let name = zone_label_with(zone, t, crate::platform::date_now() as i64, &BrowserZones);

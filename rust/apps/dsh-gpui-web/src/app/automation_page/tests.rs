@@ -255,3 +255,22 @@ fn failures_have_their_own_text(cx: &mut TestAppContext) {
         }
     });
 }
+
+/// The heading stands below the strip of the macOS window buttons.
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn the_new_button_stands_below_the_window_buttons(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx);
+    page.update(cx, |page, cx| page.gesture(TaskManagerGesture::CloseDetails, cx));
+    cx.run_until_parked();
+    let asked = std::rc::Rc::new(std::cell::Cell::new(false));
+    let seen = asked.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(&page, move |_, event: &AutomationEvent, _| {
+            seen.set(seen.get() || matches!(event, AutomationEvent::StartSession(_)));
+        })
+        .detach();
+    });
+    cx.simulate_click(point(px(900.0), px(92.0)), gpui::Modifiers::default());
+    assert!(asked.get());
+}

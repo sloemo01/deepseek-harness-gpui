@@ -1300,7 +1300,7 @@ impl ReviewPage {
             )
             .child(
                 icon_button("review-detail-refresh", cx)
-                    .child(refresh_mark("review-detail-refresh-turn", reading, cx))
+                    .child(refresh_mark(&format!("review-detail-refresh:{}", cx.entity_id()), reading, cx))
                     .child(
                         hint(
                             "review-detail-refresh-tip",
@@ -1309,7 +1309,10 @@ impl ReviewPage {
                         )
                         .align_end(),
                     )
-                    .on_click(cx.listener(|page, _, _, cx| page.refresh_detail(cx))),
+                    .on_click(cx.listener(|page, _, _, cx| {
+                        crate::app::live_mark::press(&format!("review-detail-refresh:{}", cx.entity_id()));
+                        page.refresh_detail(cx);
+                    })),
             )
             .into_any_element()
     }

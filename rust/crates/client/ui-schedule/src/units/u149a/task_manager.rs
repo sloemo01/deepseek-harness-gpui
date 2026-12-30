@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing,
-    gpui::{App, ClickEvent, Div, ElementId, Window, prelude::*},
+    gpui::{App, ClickEvent, Div, ElementId, SharedString, Window, prelude::*},
     icon,
     metrics::radius,
     px,
@@ -325,6 +325,7 @@ pub fn render_task_manager_list(
         now_ms,
         locale,
         system_zone,
+        &|zone| zone.to_owned(),
         None,
         page_inline_inset(f32::INFINITY),
         dispatch,
@@ -345,7 +346,8 @@ pub fn page_inline_inset(viewport: f32) -> f32 {
 /// [`render_task_manager_list`] with an integration-owned text control in the
 /// search field and whether it has the focus, where `None` draws the static
 /// placeholder or query text, and
-/// the side inset from [`page_inline_inset`].
+/// the side inset from [`page_inline_inset`]. `zone_label` names the zone of a
+/// rule that is not in `system_zone`.
 #[allow(clippy::too_many_arguments)]
 pub fn render_task_manager_list_with_search(
     records: &[ScheduleCatalogEntry],
@@ -357,6 +359,7 @@ pub fn render_task_manager_list_with_search(
     now_ms: i64,
     locale: &str,
     system_zone: &str,
+    zone_label: &dyn Fn(&str) -> String,
     search_input: Option<(dsh_ui_prelude::gpui::AnyElement, bool)>,
     inset: f32,
     dispatch: &TaskManagerDispatch,
@@ -487,7 +490,8 @@ pub fn render_task_manager_list_with_search(
             .flex()
             .flex_wrap()
             .items_center()
-            .gap(px(12.))
+            .gap_x(px(12.))
+            .gap_y(px(8.))
             .mb(px(14.))
             .children(StatusFilter::ALL.into_iter().map(|filter| {
                 let key = if filter == StatusFilter::All {
@@ -573,6 +577,7 @@ pub fn render_task_manager_list_with_search(
                             .rounded(px(4.))
                             .mr(px(-6.))
                             .cursor_pointer()
+                            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                             .child(icon("close-outline").size(14.))
                             .on_click(move |_: &ClickEvent, window, cx| {
                                 click(TaskManagerGesture::ClearSearch, window, cx)
@@ -597,6 +602,7 @@ pub fn render_task_manager_list_with_search(
         } else {
             more = more
                 .cursor_pointer()
+                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                 .on_click(move |_: &ClickEvent, window, cx| {
                     click(TaskManagerGesture::ClearMenu, window, cx)
                 });
@@ -673,8 +679,11 @@ pub fn render_task_manager_list_with_search(
         let selected = selected_id == Some(record.id());
         let click = dispatch.clone();
         let id = record.id().to_owned();
+        let group = SharedString::from(format!("task-row-{id}"));
+        let dim = record.status != CatalogStatus::Active && !selected;
         let mut row = dsh_ui_prelude::div()
-            .id(ElementId::Name(format!("task-row-{id}").into()))
+            .id(ElementId::Name(group.clone()))
+            .group(group.clone())
             .flex()
             .w_full()
             .items_start()
@@ -689,10 +698,9 @@ pub fn render_task_manager_list_with_search(
         if selected {
             row = row.bg(p.alias_interactive_bg_hover);
         }
-        let zone_label = |zone: &str| zone.to_owned();
         let frequency_zone = FrequencyZone {
             system: system_zone,
-            label: &zone_label,
+            label: zone_label,
         };
         let mut metadata = Vec::new();
         if record.status != CatalogStatus::Active {
@@ -719,10 +727,13 @@ pub fn render_task_manager_list_with_search(
             .mt(px(2.))
             .text_size(px(13.))
             .line_height(px(21.))
-            .text_color(if record.status == CatalogStatus::Active {
-                p.alias_label_tertiary
-            } else {
+            .text_color(if dim {
                 p.alias_label_caption
+            } else {
+                p.alias_label_tertiary
+            })
+            .when(dim, |line| {
+                line.group_hover(group.clone(), move |style| style.text_color(p.alias_label_tertiary))
             })
             .child(metadata.join(" · "));
         row = row
@@ -749,10 +760,15 @@ pub fn render_task_manager_list_with_search(
                             .text_size(px(14.))
                             .line_height(px(23.))
                             .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
-                            .text_color(if record.status == CatalogStatus::Active || selected {
-                                p.alias_label_primary
-                            } else {
+                            .text_color(if dim {
                                 p.alias_label_tertiary
+                            } else {
+                                p.alias_label_primary
+                            })
+                            .when(dim, |title| {
+                                title.group_hover(group.clone(), move |style| {
+                                    style.text_color(p.alias_label_primary)
+                                })
                             })
                             .child(task_name(record)),
                     )
