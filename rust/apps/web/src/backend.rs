@@ -3275,7 +3275,7 @@ struct BackendProjectionSession {
     token: u64,
     header_json: Value,
     inherited: u64,
-    events: Arc<Vec<EventEnvelope>>,
+    events: slim_read::ProjectionHistory,
 }
 
 /// What a stored Session's projections were last folded from: its directory,
@@ -3333,12 +3333,7 @@ impl ProjectionSession for BackendProjectionSession {
     }
 
     fn events_in(&self, start: u64, end: u64) -> Vec<ProjectionEvent> {
-        self.events
-            .iter()
-            .skip(start as usize)
-            .take(end.saturating_sub(start) as usize)
-            .map(projection_event)
-            .collect()
+        self.events.events_in(start as usize, end as usize)
     }
 }
 
@@ -4685,6 +4680,8 @@ pub struct BrowserBackend {
     chat_residency: Arc<crate::chat_residency::ChatResidency>,
     reading: SessionStatusService,
     feedback_mutations: AsyncMutex<()>,
+    #[cfg(test)]
+    whole_session_reads: std::sync::atomic::AtomicUsize,
     pub(crate) account: AccountBackend,
     settings: SettingsBackend,
     profile_settings: Option<(Vec<String>, Arc<dyn settings_controller::SettingsFormsPort>)>,
@@ -5662,6 +5659,8 @@ impl BrowserBackend {
             chat_residency: Arc::default(),
             reading: SessionStatusService::new(),
             feedback_mutations: AsyncMutex::new(()),
+            #[cfg(test)]
+            whole_session_reads: Default::default(),
             account,
             settings,
             profile_settings,
@@ -5774,11 +5773,7 @@ impl BrowserBackend {
                             backend.emit_plugin_projections(agent.session());
                             if let Some(changes) = &backend.workspace_changes {
                                 let session = agent.session();
-                                let current_cwd = backend.projected_working_directory(
-                                    agent.id().as_str(),
-                                    &session.header(),
-                                    session.events(),
-                                );
+                                let current_cwd = backend.open_working_directory(session.clone(), &session.header());
                                 let observer = crate::workspace_changes::observe_session(
                                     changes.clone(),
                                     agent,
@@ -6248,7 +6243,7 @@ impl BrowserBackend {
             token: self.projection_token(session_id),
             header_json: serde_json::to_value(header).unwrap_or(Value::Null),
             inherited: find_inherited_event_count(&events).get(),
-            events,
+            events: slim_read::ProjectionHistory::Stored(events),
         }
     }
 
@@ -6476,28 +6471,27 @@ impl BrowserBackend {
         seq: i64,
         index: usize,
     ) -> Result<PathBuf, RemoteFailure> {
-        let (header, events) = self.read_session(session_id).await?;
         let not_found = |message: &str| session_not_found(session_id, message);
-        let event = events
-            .iter()
-            .find(|event| event.seq.get() as i64 == seq)
-            .ok_or_else(|| not_found("event not found"))?;
-        if event.kind != "deliverables/presented" {
-            return Err(not_found("event is not a presented-file declaration"));
-        }
-        let declared = event
-            .data
-            .get("files")
-            .and_then(Value::as_array)
-            .and_then(|files| files.get(index))
-            .and_then(|file| file.get("path"))
-            .and_then(Value::as_str)
-            .filter(|path| !path.trim().is_empty())
-            .ok_or_else(|| not_found("presented file not found"))?
-            .to_owned();
-        let root = header
-            .cwd
-            .ok_or_else(|| not_found("session has no workspace"))?;
+        let (declared, cwd) = self.with_session(session_id, |header, events| {
+            let event = u64::try_from(seq).ok().and_then(|seq| slim_read::event_at_seq(events, seq))
+                .ok_or_else(|| not_found("event not found"))?;
+            if event.kind != "deliverables/presented" {
+                return Err(not_found("event is not a presented-file declaration"));
+            }
+            let declared = event
+                .data
+                .get("files")
+                .and_then(Value::as_array)
+                .and_then(|files| files.get(index))
+                .and_then(|file| file.get("path"))
+                .and_then(Value::as_str)
+                .filter(|path| !path.trim().is_empty())
+                .ok_or_else(|| not_found("presented file not found"))?
+                .to_owned();
+            Ok((declared, header.cwd.clone()))
+        })
+        .await??;
+        let root = cwd.ok_or_else(|| not_found("session has no workspace"))?;
         let (path, _) = crate::workspace_files::WorkspaceFilesHost::locate_file(
             std::path::Path::new(&root),
             &declared,
@@ -6566,8 +6560,7 @@ impl BrowserBackend {
                 .await
                 .map_err(|error| failure("message-feedback/unavailable", error.to_string()))?,
         };
-        let events = session.events();
-        let feedback = events
+        let feedback = session.read_events(|events| events
             .iter()
             .filter_map(|event| {
                 let session_id = event.data.get("sessionId")?.as_str()?.to_owned();
@@ -6583,7 +6576,7 @@ impl BrowserBackend {
                     _ => None,
                 }
             })
-            .collect::<Vec<_>>();
+            .collect::<Vec<_>>());
         Ok((session, current_items(session_id, &feedback)))
     }
 
@@ -6603,7 +6596,6 @@ impl BrowserBackend {
         };
         let _guard = self.feedback_mutations.lock().await;
         let (session, current) = self.message_feedback_items(session_id).await?;
-        let events = session.events();
         let existing = current
             .iter()
             .find(|item| item.message_id == message_id.as_str());
@@ -6613,11 +6605,11 @@ impl BrowserBackend {
                     Ok(note) => note,
                     Err(error) => return Ok(json!({"ok": false, "error": error})),
                 };
-                let target_exists = events.iter().any(|event| {
+                let target_exists = session.read_events(|events| events.iter().any(|event| {
                     event.kind == "assistant/message"
                         && event.data.pointer("/message/id").and_then(Value::as_str)
                             == Some(message_id.as_str())
-                });
+                }));
                 match plan_put(
                     session_id,
                     target_exists,
@@ -6689,19 +6681,37 @@ impl BrowserBackend {
         &self,
         session_id: &str,
     ) -> Result<(CoreSessionHeader, Vec<EventEnvelope>), RemoteFailure> {
+        #[cfg(test)]
+        self.whole_session_reads.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let id = CoreSessionId::from(session_id);
         if let Some(session) = self.runtime.materialized_session(&id) {
             return Ok((session.header(), session.events()));
         }
-        Self::read_stored(&self.runtime, self.harness_sessions.as_ref(), session_id).await
+        Self::read_stored(&self.runtime, self.harness_sessions.as_ref(), session_id, slim_read::StoredRead::Complete)
+            .await
     }
 
-    /// The header and events of a Session that is not open.
+    /// The header and, if requested, events of a Session that is not open.
     async fn read_stored(
         runtime: &SessionPersistenceRuntime,
         harness_sessions: Option<&JsonlSessionPersistence>,
         session_id: &str,
+        read: slim_read::StoredRead,
     ) -> Result<(CoreSessionHeader, Vec<EventEnvelope>), RemoteFailure> {
+        async fn inspect(
+            runtime: &SessionPersistenceRuntime,
+            id: &CoreSessionId,
+            read: slim_read::StoredRead,
+        ) -> Result<(CoreSessionHeader, Vec<EventEnvelope>), SessionPersistenceRuntimeError> {
+            match read {
+                slim_read::StoredRead::Complete => {
+                    let inspection = runtime.inspect_session(id).await?;
+                    Ok((inspection.meta, inspection.events))
+                }
+                slim_read::StoredRead::HeaderOnly => Ok((runtime.inspect_session_header(id).await?, Vec::new())),
+            }
+        }
+
         let id = CoreSessionId::from(session_id);
         let read_failure = |error: SessionPersistenceRuntimeError| match error {
             SessionPersistenceRuntimeError::NotFound(_)
@@ -6710,30 +6720,39 @@ impl BrowserBackend {
             }
             _ => failure_with_details("session/read-failed", error.to_string(), json!({ "sessionId": session_id })),
         };
-        let inspection = match runtime.inspect_session(&id).await {
-            Ok(inspection) => inspection,
+        match inspect(runtime, &id, read).await {
+            Ok(inspection) => Ok(inspection),
             Err(error) => {
                 let error = read_failure(error);
                 let Some(store) = harness_sessions.filter(|_| error.code == "session/not-found") else {
                     return Err(error);
                 };
-                SessionPersistenceRuntime::new(Arc::new(store.clone()))
-                    .inspect_session(&id)
-                    .await
-                    .map_err(|cause| {
-                        let other = read_failure(cause);
-                        if other.code == "session/not-found" { error } else { other }
-                    })?
+                let harness_runtime = SessionPersistenceRuntime::new(Arc::new(store.clone()));
+                inspect(&harness_runtime, &id, read).await.map_err(|cause| {
+                    let other = read_failure(cause);
+                    if other.code == "session/not-found" { error } else { other }
+                })
             }
-        };
-        Ok((inspection.meta, inspection.events))
+        }
     }
 
     /// Stored header and events for the client-side Session-log export
     /// (`session.v2.jsonl` ZIP and Markdown copy).
     async fn session_export_log(&self, session_id: &str) -> Result<Value, RemoteFailure> {
-        let (header, events) = self.read_session(session_id).await?;
-        Ok(json!({ "header": header, "events": events }))
+        let value = |event| serde_json::to_value(event).expect("session event serializes");
+        let (header, events) = if let Some(open) = self.runtime.materialized_session(&CoreSessionId::from(session_id)) {
+            let header = open.header();
+            let end = open.len();
+            let events = off_worker(|| slim_read::session_pieces(open, 0, end).flatten().map(value).collect());
+            (header, events)
+        } else {
+            let (header, events) = self.read_session(session_id).await?;
+            (header, off_worker(|| events.into_iter().map(value).collect()))
+        };
+        Ok(Value::Object([
+            ("header".into(), serde_json::to_value(header).expect("session header serializes")),
+            ("events".into(), Value::Array(events)),
+        ].into_iter().collect()))
     }
 
     /// Resolve the oracle `workspaceFileScope` lookup for one Session identity.
@@ -6839,28 +6858,22 @@ impl BrowserBackend {
             .flush_session(&session)
             .await
             .map_err(|error| failure("session/write-failed", error.to_string()))?;
-        // Drive the projection registry synchronously at the commit point so
-        // per-event control frames reflect every committed event. The facade
-        // re-reads the durable log because a cold cell must fold the full
-        // prefix before the new event; a warm cell advances incrementally and
-        // the prefix read serves only its watermark catch-up. Appends are
-        // rare host operations (rename today), so the re-read is bounded by
-        // the session's own size.
-        if let Ok((header, full)) = self.read_session(session_id).await {
-            // A retained live attachment already observes `append_many` and
-            // drives its own facade synchronously. This manual drive is only
-            // for the un-attached stable facade; driving the live facade here
-            // would duplicate the observer's work.
-            if self
-                .projections
-                .facade_of(&CoreSessionId::from(session_id))
-                .is_none()
-            {
-                let facade = self.projection_facade(session_id, &header, Arc::new(full));
+        // A retained live attachment already observes `append_many` and
+        // drives its own facade synchronously. This manual drive is only
+        // for the un-attached stable facade; driving the live facade here
+        // would duplicate the observer's work.
+        if self.projections.facade_of(&id).is_none() {
+            let facade = if let Some(open) = self.runtime.materialized_session(&id) {
+                let header = open.header();
+                Some(self.open_projection_facade(open, &header))
+            } else {
+                self.read_session(session_id).await.ok().map(|(header, full)| {
+                    self.projection_facade(session_id, &header, Arc::new(full))
+                })
+            };
+            if let Some(facade) = facade && self.projections.facade_of(&id).is_none() {
                 for item in &committed {
-                    self.projections
-                        .registry()
-                        .drive(&facade, &projection_event(item));
+                    self.projections.registry().drive(&facade, &projection_event(item));
                 }
             }
         }
@@ -6908,12 +6921,13 @@ impl BrowserBackend {
             return Err(session_page_not_found(&request.address));
         }
         let inherited_event_count = find_inherited_event_count(&events).get() as usize;
+        let events = Arc::new(events);
         let projections = if matches!(request.address, SessionAddress::Subagent { .. }) {
             Some(
                 self.projection_baseline_for_session(
                     &session_id,
                     &header,
-                    Arc::new(events.clone()),
+                    Arc::clone(&events),
                 )
                 .values,
             )
@@ -6966,7 +6980,8 @@ impl BrowserBackend {
         }
         let (runtime, harness, id) = (self.runtime.clone(), self.harness_sessions.clone(), session_id.to_owned());
         let log = move || async move {
-            let (header, events) = Self::read_stored(&runtime, harness.as_ref(), &id).await.ok()?;
+            let (header, events) = Self::read_stored(&runtime, harness.as_ref(), &id, slim_read::StoredRead::Complete)
+                .await.ok()?;
             Some(crate::plugin_projections::StoredLog {
                 header: serde_json::to_value(&header).unwrap_or(Value::Null),
                 inherited: find_inherited_event_count(&events).get(),
@@ -7011,6 +7026,11 @@ impl BrowserBackend {
     ) -> Result<SessionProjectionBaseline, RemoteFailure> {
         use crate::session_list_index::directory_stamp;
         let id = CoreSessionId::from(session_id);
+        if let Some(session) = self.runtime.materialized_session(&id) {
+            let baseline = self.open_baseline(&session);
+            self.folded_logs.lock().expect("folded logs poisoned").remove(session_id);
+            return Ok(baseline);
+        }
         let dir = if self.attached(&id) {
             None
         } else {
@@ -7043,11 +7063,7 @@ impl BrowserBackend {
         let mut blocks: BTreeMap<_, SessionProjectionBaseline> = BTreeMap::new();
         for session in self.runtime.sessions().list() {
             let session_id = session.id().as_str().to_owned();
-            let baseline = self.projection_baseline_for_session(
-                &session_id,
-                &session.header(),
-                Arc::new(session.events()),
-            );
+            let baseline = self.open_baseline(&session);
             blocks.insert(session_id.into(), baseline);
         }
         if let Some(plugins) = &self.plugin_projections {
@@ -7119,6 +7135,10 @@ impl BrowserBackend {
         if let Some(path) = self.workspace_scope_path(session) {
             return path.map(PathBuf::from);
         }
+        if let Some(open) = self.runtime.materialized_session(&CoreSessionId::from(session)) {
+            let header = open.header();
+            return Ok(PathBuf::from(self.open_working_directory(open, &header)));
+        }
         let (header, events) = self.read_session(session).await.map_err(|_| {
             failure(
                 "workspace-file/not-found",
@@ -7144,6 +7164,19 @@ impl BrowserBackend {
                 registry.state_of("workingDirectory", &self.projection_facade(session, header, Arc::new(events)))
             }
         };
+        self.directory_with_header_fallback(directory, header)
+    }
+
+    fn open_working_directory(&self, session: LiveSession, header: &CoreSessionHeader) -> String {
+        let registry = self.projections.registry();
+        let directory = match self.projections.facade_of(&session.id()) {
+            Some(facade) => registry.state_of("workingDirectory", facade.as_ref()),
+            None => registry.state_of("workingDirectory", &self.open_projection_facade(session, header)),
+        };
+        self.directory_with_header_fallback(directory, header)
+    }
+
+    fn directory_with_header_fallback(&self, directory: Option<Value>, header: &CoreSessionHeader) -> String {
         directory
             .as_ref()
             .and_then(Value::as_str)
@@ -7154,11 +7187,9 @@ impl BrowserBackend {
 
     /// Whose model answers the next message of a chat with these events.
     #[cfg(unix)]
-    fn provider_of(&self, session: &str, events: &[EventEnvelope]) -> String {
-        let mut model = dsh_core_agent::units::u031b::ModelSelectionProjectionState::default();
-        events.iter().for_each(|event| model.apply(event));
-        if let Some(recorded) = model.recorded() {
-            return recorded.provider.clone();
+    fn provider_of(&self, session: &str, recorded: Option<String>) -> String {
+        if let Some(recorded) = recorded {
+            return recorded;
         }
         let agent = self.agent_host.live_registry().get(&CoreSessionId::from(session));
         match agent.and_then(|agent| agent.model_current()) {
@@ -7182,13 +7213,27 @@ impl BrowserBackend {
     }
 
     async fn list_skills(&self, session: &str) -> Result<Value, RemoteFailure> {
-        let (header, events) = self.read_session(session).await?;
         #[cfg(unix)]
-        let claude = self
-            .claude_chats
-            .as_ref()
-            .filter(|_| self.provider_of(session, &events) == claude_chats::PROVIDER);
-        let cwd = self.projected_working_directory(session, &header, events);
+        let recorded = |events: &[EventEnvelope]| self.claude_chats.as_ref()
+            .and_then(|_| slim_read::recorded_provider(events));
+        #[cfg(not(unix))]
+        let recorded = |_: &[EventEnvelope]| None::<String>;
+        #[cfg(unix)]
+        let use_claude = |provider| self.claude_chats.as_ref()
+            .filter(|_| self.provider_of(session, provider) == claude_chats::PROVIDER);
+        #[cfg(not(unix))]
+        let use_claude = |_: Option<String>| ();
+        let (claude, cwd) = if let Some(open) = self.runtime.materialized_session(&CoreSessionId::from(session)) {
+            let header = open.header();
+            let claude = use_claude(open.read_events(recorded));
+            (claude, self.open_working_directory(open, &header))
+        } else {
+            let (header, events) = self.read_session(session).await?;
+            let claude = use_claude(recorded(&events));
+            (claude, self.projected_working_directory(session, &header, events))
+        };
+        #[cfg(not(unix))]
+        let _ = claude;
         // Claude Code runs its own commands and skills and knows none of DSH's.
         #[cfg(unix)]
         if let Some(chats) = claude {
@@ -7223,12 +7268,14 @@ impl BrowserBackend {
                 .insert(session.to_owned(), path?);
             return Ok(());
         }
-        let (header, events) = self.read_session(session).await?;
-        let facade = self.projection_facade(session, &header, Arc::new(events));
-        let cwd = self
-            .projections
-            .registry()
-            .state_of("workingDirectory", &facade)
+        let facade = if let Some(open) = self.runtime.materialized_session(&CoreSessionId::from(session)) {
+            let header = open.header();
+            self.open_projection_facade(open, &header)
+        } else {
+            let (header, events) = self.read_session(session).await?;
+            self.projection_facade(session, &header, Arc::new(events))
+        };
+        let cwd = self.projections.registry().state_of("workingDirectory", &facade)
             .as_ref()
             .and_then(Value::as_str)
             .map(str::to_owned)
@@ -8112,11 +8159,7 @@ impl BrowserBackend {
         if !materialized {
             match self.runtime.resume_session(&id).await {
                 Ok(session) => {
-                    if session
-                        .events()
-                        .iter()
-                        .any(|event| event.kind == "turn/start")
-                    {
+                    if session.read_events(|events| events.iter().any(|event| event.kind == "turn/start")) {
                         return Ok(SessionCreateResolution::Create(minted_session_id()));
                     }
                 }
@@ -8124,11 +8167,7 @@ impl BrowserBackend {
                     let Some(session) = self.runtime.materialized_session(&id) else {
                         return Ok(SessionCreateResolution::Create(minted_session_id()));
                     };
-                    if session
-                        .events()
-                        .iter()
-                        .any(|event| event.kind == "turn/start")
-                    {
+                    if session.read_events(|events| events.iter().any(|event| event.kind == "turn/start")) {
                         return Ok(SessionCreateResolution::Create(minted_session_id()));
                     }
                 }
@@ -8237,10 +8276,10 @@ impl BrowserBackend {
             if let Some(target) = target_preset.as_deref()
                 && current_agent_preset.as_deref() != Some(target)
             {
-                let (_, events) = self.read_session(id.as_str()).await?;
+                let count = self.with_session(id.as_str(), |_, events| events.len()).await?;
                 let item = event(
                     "agent-preset/selected",
-                    events.len() as u64,
+                    count as u64,
                     json!({"agentPreset": target}),
                 )?;
                 self.append_events(id.as_str(), vec![item]).await?;
@@ -8846,6 +8885,9 @@ impl BrowserBackend {
         {
             return Ok(());
         }
+        if let Some(mut pieces) = self.open_pieces(id.as_str()) {
+            return off_worker(|| pieces.try_for_each(|piece| event_references(piece, referenced)));
+        }
         let (_header, events) = self.read_session(id.as_str()).await.map_err(|error| error.message)?;
         off_worker(|| event_references(events, referenced))
     }
@@ -9223,7 +9265,7 @@ impl BrowserBackend {
                 "only text prompt content is supported by the Rust browser backend composition so far",
             ));
         }
-        self.read_session(request.session_id.as_str()).await?;
+        self.require_session(request.session_id.as_str()).await?;
         let agent = self
             .agent_host
             .resolve_agent(request.session_id.as_str())
@@ -9301,7 +9343,7 @@ impl BrowserBackend {
                 .map_err(serving_failure)?;
             return encode(value);
         }
-        self.read_session(&session_id).await?;
+        self.require_session(&session_id).await?;
         let Some(agent) = CommandAgentResolver::live_agent(&self.agent_host, &session_id) else {
             return Err(session_not_found(
                 &session_id,
@@ -9363,8 +9405,8 @@ impl BrowserBackend {
         };
         let mut root = child_id.to_owned();
         loop {
-            let (header, _) = self
-                .read_session(&root)
+            let header = self
+                .session_header(&root)
                 .await
                 .map_err(|error| child_failure("subagent/unauthorized", error.message))?;
             match header.parent_session.filter(|_| header.origin == Some(CoreOrigin::Subagent)) {
@@ -11115,6 +11157,7 @@ mod quit_inspection;
 mod replaced_chats;
 mod tool_results;
 mod rest_remotes;
+mod slim_read;
 mod sketch_board;
 pub mod file_uploads;
 pub mod resume_projection;
@@ -11514,11 +11557,15 @@ fn read_aloud_now(
     })
 }
 
-/// The stored events of a reply's Session; a Session that does not exist holds no reply.
-async fn read_aloud_events(backend: &BrowserBackend, session_id: &str) -> Result<Vec<EventEnvelope>, RemoteFailure> {
-    match backend.read_session(session_id).await {
-        Ok((_, events)) => Ok(events),
-        Err(error) if error.code == "session/not-found" => Ok(Vec::new()),
+/// Copy only the selected event, so text processing runs outside the live log lock.
+async fn read_aloud_event(
+    backend: &BrowserBackend,
+    session_id: &str,
+    read: impl FnOnce(&[EventEnvelope]) -> Option<EventEnvelope> + Send,
+) -> Result<Option<EventEnvelope>, RemoteFailure> {
+    match backend.with_session(session_id, |_, events| read(events)).await {
+        Ok(value) => Ok(value),
+        Err(error) if error.code == "session/not-found" => Ok(None),
         Err(error) => Err(error),
     }
 }
@@ -11573,8 +11620,10 @@ fn register_read_aloud(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<B
             Box::pin(async move {
                 let read_aloud = read_aloud_now(&backend, "readAloud/plan")?;
                 let target: crate::read_aloud::host::ReadingTarget = decode(&args, 0, "readAloud/plan target")?;
-                let events = read_aloud_events(&backend, &target.session_id).await?;
-                encode(read_aloud.plan(&events, &target).map_err(read_aloud_failure)?)
+                let event = read_aloud_event(&backend, &target.session_id, |events| {
+                    crate::read_aloud::host::latest_reply_event(events, &target.message_id).cloned()
+                }).await?;
+                encode(read_aloud.plan(event.as_slice(), &target).map_err(read_aloud_failure)?)
             })
         })
     };
@@ -11591,8 +11640,10 @@ fn register_read_aloud(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<B
                 let read_aloud = read_aloud_now(&backend, "readAloud/synthesize")?;
                 let request: crate::read_aloud::host::SegmentRequest =
                     decode(&args, 0, "readAloud/synthesize request")?;
-                let events = read_aloud_events(&backend, &request.session_id).await?;
-                let frames = read_aloud.synthesize(&events, &request).map_err(read_aloud_failure)?;
+                let event = read_aloud_event(&backend, &request.session_id, |events| {
+                    slim_read::event_at_seq(events, request.seq).cloned()
+                }).await?;
+                let frames = read_aloud.synthesize(event.as_slice(), &request).map_err(read_aloud_failure)?;
                 let signal = invocation.signal.clone();
                 Ok(frames
                     .map(|frame| frame.map(Some).map_err(read_aloud_failure))
@@ -12935,12 +12986,12 @@ fn finish_dispatcher(
                     let asset = input["assetId"].as_str().filter(|id| id.len() == 36).ok_or_else(denied)?;
                     let offset = input["offset"].as_u64().and_then(|n| usize::try_from(n).ok()).ok_or_else(denied)?;
                     backend.refuse_trashed(&session).await?;
-                    let (_, events) = backend.read_session(&session).await?;
-                    let logged = events.iter().rev().filter(|e| matches!(e.kind.as_str(), "tool/result" | "tool/ptc-dispatch"))
-                        .filter_map(|e| e.data.get("meta"))
-                        .find(|m| m["kind"] == "codex-subscription-image" && m["schemaVersion"] == 1 && m["original"]["assetId"] == asset)
-                        .map(|m| m["original"].clone()).ok_or_else(denied)?;
-                    drop(events);
+                    let logged = backend.with_session(&session, |_, events| {
+                        events.iter().rev().filter(|e| matches!(e.kind.as_str(), "tool/result" | "tool/ptc-dispatch"))
+                            .filter_map(|e| e.data.get("meta"))
+                            .find(|m| m["kind"] == "codex-subscription-image" && m["schemaVersion"] == 1 && m["original"]["assetId"] == asset)
+                            .map(|m| m["original"].clone())
+                    }).await?.ok_or_else(denied)?;
                     let root = backend.state_root.clone();
                     let chunk = tokio::task::spawn_blocking(move || {
                         dsh_experimental_codex_subscription::original::chunk(&root, &session, &logged, offset)

@@ -11,9 +11,8 @@ use dsh_api_session_controller::units::u002::live::core_event_to_wire;
 use dsh_api_session_controller::units::u002::state::{
     IdleOrStateChange, QueueMessage, SessionStateRuntime, pending_input_kind, queue_items,
 };
-use dsh_api_session_controller::units::u002::wire::{
-    SessionState, SessionWaitOutput,
-};
+use dsh_api_session_controller::units::u002::wire::{SessionEventEntry, SessionState, SessionWaitOutput};
+use dsh_core::events::EventEnvelope;
 use dsh_core::ids::SessionId as CoreSessionId;
 use dsh_core_agent::AgentLifecycleEdge;
 use dsh_core_agent::units::u031b::AgentRuntimeStatus;
@@ -22,6 +21,32 @@ use dsh_prelude::serde_json::Value;
 use dsh_prelude::tokio::sync::broadcast;
 
 use crate::backend::BrowserBackend;
+
+/// Inspect only the requested suffix, converting only messages that will be returned.
+pub(crate) fn bounded_assistant_output(
+    events: &[EventEnvelope],
+    after_seq: i64,
+    through_seq: i64,
+    max_messages: usize,
+) -> Result<SessionWaitOutput, RemoteError> {
+    let last = events.last().map(|event| event.seq.get() as i64).unwrap_or(-1);
+    if through_seq > last {
+        return Err(RemoteError::internal("Session history no longer covers the wait cursor"));
+    }
+    let mut records = Vec::new();
+    let mut index = through_seq.min(events.len() as i64 - 1);
+    while index > after_seq && index >= 0 {
+        let event = &events[index as usize];
+        if event.kind == "assistant/message" && event.surface_op.as_ref().and_then(Value::as_str) == Some("append") {
+            if records.len() == max_messages {
+                return Ok(SessionWaitOutput { records, truncated: true });
+            }
+            records.push(SessionEventEntry::event(core_event_to_wire(event)));
+        }
+        index -= 1;
+    }
+    Ok(SessionWaitOutput { records, truncated: false })
+}
 
 /// One invalidation hub per backend. Core observers cannot be removed, so the
 /// hub subscribes exactly once at composition and republishes every
@@ -113,8 +138,7 @@ impl<'a> BackendStateRuntime<'a> {
             .get(&CoreSessionId::from(session_id))?;
         let header = agent.header();
         header.cwd.as_ref()?;
-        let events = agent.events();
-        let cursor = events.len() as i64 - 1;
+        let cursor = agent.event_count() as i64 - 1;
         let inbox = agent.inbox_state();
         let to_queue_message = |message: &dsh_core_agent::UserMessage| {
             let value = message.as_value();
@@ -175,23 +199,22 @@ impl<'a> SessionStateRuntime for BackendStateRuntime<'a> {
         if let Some(state) = self.live_state(session_id) {
             return Ok(state);
         }
-        let cold = self.backend.read_session(session_id).await;
+        let cold = self
+            .backend
+            .with_session(session_id, |header, events| {
+                let cursor = events.last().map(|event| event.seq.get() as i64).unwrap_or(-1);
+                (header.cwd.is_some(), cursor)
+            })
+            .await;
         cancel.check()?;
         // Live-over-cold redirect: an attach during the cold read wins.
         if let Some(state) = self.live_state(session_id) {
             return Ok(state);
         }
-        let (header, events) = match cold {
-            Ok(pair) => pair,
-            Err(_) => return Err(RemoteError::session_not_found(session_id)),
+        let cursor = match cold {
+            Ok((true, cursor)) => cursor,
+            _ => return Err(RemoteError::session_not_found(session_id)),
         };
-        if header.cwd.is_none() {
-            return Err(RemoteError::session_not_found(session_id));
-        }
-        let cursor = events
-            .last()
-            .map(|event| event.seq.get() as i64)
-            .unwrap_or(-1);
         Ok(SessionState {
             cursor,
             active: false,
@@ -256,21 +279,11 @@ impl<'a> SessionStateRuntime for BackendStateRuntime<'a> {
         cancel: &CancellationToken,
     ) -> Result<SessionWaitOutput, RemoteError> {
         cancel.check()?;
-        let (_, events) = self
-            .backend
-            .read_session(session_id)
+        self.backend
+            .with_session(session_id, |_, events| {
+                bounded_assistant_output(events, after_seq, through_seq, max_messages)
+            })
             .await
-            .map_err(|_| RemoteError::session_not_found(session_id))?;
-        let wire: Vec<_> = events.iter().map(core_event_to_wire).collect();
-        let last = wire.last().map(|event| event.seq).unwrap_or(-1);
-        if through_seq > last {
-            return Err(RemoteError::internal(
-                "Session history no longer covers the wait cursor",
-            ));
-        }
-        let (records, truncated) = dsh_api_session_controller::units::u002::history::assistant_output(
-            &wire, after_seq, through_seq, max_messages,
-        );
-        Ok(SessionWaitOutput { records, truncated })
+            .map_err(|_| RemoteError::session_not_found(session_id))?
     }
 }

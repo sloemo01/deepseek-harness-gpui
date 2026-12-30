@@ -160,10 +160,13 @@ fn loaded_text(live: &SyncMutex<HashMap<String, LiveText>>, chat: &str, session:
     if known.chat != session.token() || known.events > session.len() {
         *known = LiveText { chat: session.token(), events: 0, text: Arc::default() };
     }
-    let new = session.events_from(known.events, session.len().saturating_sub(known.events));
-    if !new.is_empty() {
-        known.events += new.len();
-        add_events(Arc::make_mut(&mut known.text), &new);
+    let end = session.len();
+    if known.events < end {
+        let text = Arc::make_mut(&mut known.text);
+        for piece in slim_read::session_pieces(session.clone(), known.events, end) {
+            add_events(text, &piece);
+        }
+        known.events = end;
     }
     known.text.clone()
 }
@@ -317,20 +320,18 @@ impl BrowserBackend {
                 if more {
                     break;
                 }
-                let Ok((_, events)) = backend.read_session(&chat).await else {
+                let Ok(text) = backend.fold_session(&chat, ChatText::default(), add_events).await else {
                     complete = false;
                     continue;
                 };
                 let hits = dsh_session_session_persistence::off_worker(|| {
-                    let mut text = ChatText::default();
-                    add_events(&mut text, &events);
-                    drop(events);
                     if let Err(error) = backend.chat_texts.cache.write(&chat, &revision, &text) {
                         tracing::debug!("keeping the searchable text of \"{chat}\" failed: {error}");
                     }
                     ranking.look(&chat, &text);
                     ranking.take()
                 });
+                drop(text);
                 let (hits, over) = page(hits);
                 more = over;
                 if !hits.is_empty() {

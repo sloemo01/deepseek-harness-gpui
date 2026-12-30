@@ -587,10 +587,23 @@ impl SessionPersistenceRuntime {
     /// in-memory Session object. The returned event vector is the observation
     /// result itself rather than an additional cache copy.
     pub async fn inspect_session(&self, id: &SessionId) -> IoResult<crate::SessionInspection> {
+        self.inspect_session_with_limit(id, None).await
+    }
+
+    /// Read stored metadata without returning a copy of its events. Still uses the ordinary storage read and close.
+    pub async fn inspect_session_header(&self, id: &SessionId) -> IoResult<SessionHeader> {
+        Ok(self.inspect_session_with_limit(id, Some(0)).await?.meta)
+    }
+
+    async fn inspect_session_with_limit(
+        &self,
+        id: &SessionId,
+        limit: Option<usize>,
+    ) -> IoResult<crate::SessionInspection> {
         let handle = self.inner.backend.open(id, SessionAccess::Read).await?;
         let meta = handle.header().clone();
         let inherited_event_count = handle.inherited_event_count();
-        let read = handle.read(0, None).await;
+        let read = handle.read(0, limit).await;
         let close = handle.close().await;
         let events = match (read, close) {
             (Ok(result), Ok(())) => result.events,
@@ -694,11 +707,7 @@ impl SessionPersistenceRuntime {
     }
 
     fn append_resume_end_seed_if_needed(session: &LiveSession) -> Result<(), SessionRuntimeError> {
-        if session
-            .events()
-            .last()
-            .is_some_and(|event| event.kind == "session/end-seed")
-        {
+        if session.read_events(|events| events.last().is_some_and(|event| event.kind == "session/end-seed")) {
             return Ok(());
         }
         Self::append_end_seed(session, serde_json::json!({}))

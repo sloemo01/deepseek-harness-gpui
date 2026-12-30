@@ -120,16 +120,14 @@ struct Progress {
     model: Option<String>,
     /// Permission cards and questions without an answer, by id.
     open: BTreeMap<String, String>,
-    answer: String,
+    answer: Option<dsh_core::events::EventData>,
     started: bool,
     end: Option<Value>,
 }
 
 impl Progress {
-    fn read(events: &[EventEnvelope]) -> Self {
-        let mut progress = Self::default();
-        events.iter().for_each(|event| progress.apply(event));
-        progress
+    fn add(&mut self, events: &[EventEnvelope]) {
+        events.iter().for_each(|event| self.apply(event));
     }
 
     fn apply(&mut self, event: &EventEnvelope) {
@@ -181,14 +179,8 @@ impl Progress {
                 }
             }
             "assistant/message" => {
-                let blocks = data["message"]["content"].as_array().into_iter().flatten();
-                let said: Vec<_> = blocks
-                    .filter(|block| block["type"] == "text")
-                    .filter_map(|block| block["text"].as_str())
-                    .filter(|text| !text.trim().is_empty())
-                    .collect();
-                if !said.is_empty() {
-                    self.answer = said.join("\n\n");
+                if answer_blocks(data).next().is_some() {
+                    self.answer = Some(data.clone());
                 }
             }
             _ => {}
@@ -263,11 +255,19 @@ fn options(route: &AgentModel) -> Value {
     options
 }
 
-fn shortened(text: &str, most: usize) -> (String, bool) {
-    match text.char_indices().nth(most) {
-        Some((end, _)) => (text[..end].to_owned(), true),
-        None => (text.to_owned(), false),
-    }
+fn answer_blocks(data: &Value) -> impl Iterator<Item = &str> {
+    data["message"]["content"].as_array().into_iter().flatten()
+        .filter(|block| block["type"] == "text")
+        .filter_map(|block| block["text"].as_str())
+        .filter(|text| !text.trim().is_empty())
+}
+
+fn shortened_answer(data: Option<&dsh_core::events::EventData>, most: usize) -> (String, bool) {
+    let mut chars = data.into_iter().flat_map(|data| answer_blocks(data))
+        .enumerate()
+        .flat_map(|(index, text)| (if index == 0 { "" } else { "\n\n" }).chars().chain(text.chars()));
+    let answer = chars.by_ref().take(most).collect();
+    (answer, chars.next().is_some())
 }
 
 /// How far a subagent got before its own log tells.
@@ -1123,10 +1123,9 @@ impl SubagentDesk {
         most: usize,
     ) -> Result<Value, RemoteFailure> {
         let backend = self.backend()?;
-        let (_, events) = backend.read_session(child).await?;
-        let progress = Progress::read(&events);
+        let progress = backend.fold_session(child, Progress::default(), Progress::add).await?;
         let (state, note) = progress.state(working);
-        let (answer, cut) = shortened(&progress.answer, most);
+        let (answer, cut) = shortened_answer(progress.answer.as_ref(), most);
         let mut report = json!({ "state": state });
         if let Some(model) = &progress.model {
             report["model"] = json!(model);
@@ -1150,7 +1149,7 @@ impl SubagentDesk {
         if backend.trash.contains(chat) {
             return Ok(false);
         }
-        match backend.read_session(chat).await {
+        match backend.require_session(chat).await {
             Ok(_) => Ok(true),
             Err(error) if error.code == "session/not-found" => Ok(false),
             Err(error) => Err(error),

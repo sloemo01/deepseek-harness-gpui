@@ -1,7 +1,7 @@
 //! The log-derived fields of Session list rows: from Sessions in memory, from
 //! stored logs, and kept in the list index when a Session closes.
 
-use super::{BackendProjectionSession, DecodedListRow, is_blank, list_updated_at};
+use super::{BackendProjectionSession, DecodedListRow, is_blank, list_updated_at, slim_read::ProjectionHistory};
 use crate::session_list_index::SessionListIndex;
 use dsh_api_session_controller::units::u003::wire::{
     SessionProjectionHints, SessionProjectionHintsKind,
@@ -82,15 +82,17 @@ pub(super) fn stored(
     header: SessionHeader,
     events: Vec<EventEnvelope>,
 ) -> DecodedListRow {
+    let updated_at = list_updated_at(header.created_at as i64, &events);
+    let blank = is_blank(&events);
     let session = BackendProjectionSession {
         token: projections.allocate_facade_token(),
         header_json: serde_json::to_value(&header).unwrap_or(Value::Null),
         inherited: find_inherited_event_count(&events).get(),
-        events: Arc::new(events),
+        events: ProjectionHistory::Stored(Arc::new(events)),
     };
     let row = DecodedListRow {
-        updated_at: list_updated_at(header.created_at as i64, &session.events),
-        blank: is_blank(&session.events),
+        updated_at,
+        blank,
         projections: off_worker(|| hints(projections, &session)),
     };
     projections.registry().drop_session(&session);

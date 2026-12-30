@@ -76,14 +76,14 @@ fn unreadable(error: AttachmentError) -> Result<Value, RemoteFailure> {
 
 impl BrowserBackend {
     pub(super) async fn export_attachment(&self, request: Request) -> Result<Value, RemoteFailure> {
-        let (header, events) = self.read_session(&request.session_id).await?;
-        if header.id.as_str() != request.session_id
-            || !request.attachment.is_object()
-            || !events.iter().any(|event| request.present_in(event))
-        {
+        let declared = self.with_session(&request.session_id, |header, events| {
+            header.id.as_str() == request.session_id
+                && request.attachment.is_object()
+                && events.iter().any(|event| request.present_in(event))
+        }).await?;
+        if !declared {
             return Ok(Value::Null);
         }
-        drop(events);
         let data = match request.kind.as_str() {
             "image" => {
                 let Ok(reference) =

@@ -149,9 +149,9 @@ fn the_log_tells_where_a_task_stands() {
         json!({ "reason": { "kind": "error", "error": { "message": "no key" } } }),
     );
     assert_eq!(progress.state(false), ("failed", Some("no key".into())));
-    assert_eq!(progress.answer, "It works.");
+    assert_eq!(shortened_answer(progress.answer.as_ref(), 20), ("It works.".into(), false));
     add(&mut progress, "turn/start", json!({ "turn": 2 }));
-    assert_eq!(progress.answer, "");
+    assert_eq!(shortened_answer(progress.answer.as_ref(), 20), ("".into(), false));
 }
 
 #[test]
@@ -182,8 +182,14 @@ fn a_subagent_gets_a_name_of_its_own() {
 
 #[test]
 fn a_long_answer_is_cut_between_characters() {
-    assert_eq!(shortened("éé", 1), ("é".into(), true));
-    assert_eq!(shortened("short", 5), ("short".into(), false));
+    let one_block = |text: &str| json!({"message": {"content": [{"type": "text", "text": text}]}}).into();
+    assert_eq!(shortened_answer(Some(&one_block("éé")), 1), ("é".into(), true));
+    assert_eq!(shortened_answer(Some(&one_block("short")), 5), ("short".into(), false));
+    let two_blocks = json!({"message": {"content": [
+        {"type": "text", "text": "é"}, {"type": "text", "text": "  "}, {"type": "text", "text": "🌱"}
+    ]}}).into();
+    assert_eq!(shortened_answer(Some(&two_blocks), 2), ("é\n".into(), true));
+    assert_eq!(shortened_answer(Some(&two_blocks), 4), ("é\n\n🌱".into(), false));
 }
 
 /// The chat that holds the subagents of a program outside DSH stays silent:

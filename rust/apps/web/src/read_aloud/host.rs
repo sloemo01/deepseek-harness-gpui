@@ -293,8 +293,12 @@ struct StoredReply {
     markdown: String,
 }
 
+fn matches_reply(event: &EventEnvelope, message_id: &str) -> bool {
+    event.kind == "assistant/message" && event.data["message"]["id"] == message_id
+}
+
 fn reply_of(event: &EventEnvelope, message_id: &str) -> Option<StoredReply> {
-    if event.kind != "assistant/message" || event.data["message"]["id"] != message_id {
+    if !matches_reply(event, message_id) {
         return None;
     }
     let markdown = event.data["message"]["content"]
@@ -308,8 +312,8 @@ fn reply_of(event: &EventEnvelope, message_id: &str) -> Option<StoredReply> {
 }
 
 /// The newest assistant message with this identity; the reply being read is usually near the end.
-fn find_reply(events: &[EventEnvelope], message_id: &str) -> Option<StoredReply> {
-    events.iter().rev().find_map(|event| reply_of(event, message_id))
+pub(crate) fn latest_reply_event<'a>(events: &'a [EventEnvelope], message_id: &str) -> Option<&'a EventEnvelope> {
+    events.iter().rev().find(|event| matches_reply(event, message_id))
 }
 
 /// The assistant message stored at one sequence number.
@@ -460,7 +464,9 @@ impl ReadAloud {
     /// Locate one finalized assistant message and cut its readable text into segments; no text leaves the Host.
     pub(crate) fn plan(&self, events: &[EventEnvelope], target: &ReadingTarget) -> Result<ReadingPlan, ReadAloudError> {
         let provider = self.provider_view()?;
-        let reply = find_reply(events, &target.message_id).ok_or_else(ReadAloudError::not_found)?;
+        let reply = latest_reply_event(events, &target.message_id)
+            .and_then(|event| reply_of(event, &target.message_id))
+            .ok_or_else(ReadAloudError::not_found)?;
         Ok(ReadingPlan {
             seq: reply.seq,
             segments: segment_speech(&speech_text(&reply.markdown), self.rule()),

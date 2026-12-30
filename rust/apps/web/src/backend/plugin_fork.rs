@@ -204,7 +204,9 @@ impl BrowserBackend {
     /// What a planner reads of the source. The events stay here.
     async fn fork_source(&self, session_id: &str) -> Result<Value, RemoteFailure> {
         self.refuse_trashed(session_id).await?;
-        let (header, events) = self.read_session(session_id).await?;
+        let (header, inherited, count, preset) = self.with_session(session_id, |header, events| {
+            (header.clone(), find_inherited_event_count(events), events.len(), preset_of(header, events))
+        }).await?;
         let live = self
             .runtime
             .materialized_session(&CoreSessionId::from(session_id))
@@ -216,9 +218,9 @@ impl BrowserBackend {
         Ok(json!({
             "source": if live { "live" } else { "prepared" },
             "header": header,
-            "inheritedEventCount": find_inherited_event_count(&events),
-            "eventCount": events.len(),
-            "agentPreset": preset_of(&header, &events),
+            "inheritedEventCount": inherited,
+            "eventCount": count,
+            "agentPreset": preset,
             "projections": { "asOfSeq": projections["asOfSeq"], "values": projections["values"] },
         }))
     }
@@ -323,8 +325,8 @@ impl BrowserBackend {
             if found.is_some() || !seen.insert(owner.clone()) {
                 break found;
             }
-            match self.read_session(&owner).await {
-                Ok((header, _)) if header.origin == Some(CoreOrigin::Subagent) => {
+            match self.session_header(&owner).await {
+                Ok(header) if header.origin == Some(CoreOrigin::Subagent) => {
                     match header.parent_session {
                         Some(parent) => owner = parent.as_str().to_owned(),
                         None => break None,
