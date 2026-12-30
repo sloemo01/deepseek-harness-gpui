@@ -516,9 +516,7 @@ impl Hero {
         let theme = cx.theme();
         let p = theme.palette;
         let viewer = self.file_viewer(&preview.path);
-        let editor = preview
-            .source
-            .mount(viewer, self.new_file_preview(cx), &preview.text, cx);
+        let editor = preview.source.mount(viewer, &preview.text, cx);
         let mut highlight_failed = false;
         let wrapped = !self.panels.unwrapped.contains(&preview.path);
         let size = theme.typography.code_font_size;
@@ -565,7 +563,12 @@ impl Hero {
                 let spans = lang
                     .filter(|_| numbered && diff.is_none())
                     .and_then(|lang| highlight::spans(&preview.text, lang));
-                highlight_failed = diff.is_none() && lang.is_some() && spans.is_none();
+                // A file without a grammar, or a large one, is plain text, not a failure.
+                highlight_failed = numbered
+                    && diff.is_none()
+                    && spans.is_none()
+                    && preview.text.len() <= highlight::MAX_HIGHLIGHT_BYTES
+                    && lang.is_some_and(highlight::supports);
                 let digits = (preview.first as usize + lines.len())
                     .to_string()
                     .len()
@@ -608,20 +611,24 @@ impl Hero {
                         (range, HighlightStyle { color: Some(color.into()), ..Default::default() })
                     }));
                     let mut text = StyledText::new(SharedString::from(line.to_owned()));
-                    let reveal = if let Some(editor) = &editor {
-                        let (merged, reveal) = editor.decorate(
+                    let marks = if let Some(editor) = &editor {
+                        let (merged, marks) = editor.decorate(
                             &range, highlights, text.layout(), &preview.scroll, cx,
                         );
                         text = text.with_highlights(merged);
-                        reveal
+                        marks
                     } else {
                         text = text.with_highlights(highlights);
-                        None
+                        Vec::new()
+                    };
+                    let row = match &editor {
+                        Some(editor) => editor.row_press(div(), &range, text.layout()),
+                        None => div(),
                     };
                     rows.push(gpui::selectable_row(
                         &preview.selection,
                         ix,
-                        div()
+                        row
                             .relative()
                             .flex()
                             .min_h(px(LINE))
@@ -649,7 +656,7 @@ impl Hero {
                             .child(
                                 div().min_w_0().when(wrapped, |text| text.flex_1()).child(text),
                             )
-                            .children(reveal)
+                            .children(marks)
                             .children(
                                 preview
                                     .mark
@@ -744,22 +751,8 @@ impl Hero {
             .flex_1()
             .min_h_0()
             .when_some(editor.as_ref(), |column, editor| {
-                editor.bind(column, preview.selection.clone(), cx)
+                editor.bind(column, preview.selection.clone(), preview.scroll.clone(), cx)
                     .child(editor.toolbar(lang, preview.eof, highlight_failed, cx))
-            })
-            .when(viewer == Viewer::Code && editor.is_none(), |column| {
-                column.child(md::code_bar(
-                    md::CodeBar {
-                        key: &format!("file:{}", preview.path),
-                        lang,
-                        title: None,
-                        status: None,
-                        copy: Some(preview.text.to_string()),
-                        wrapped,
-                        rewraps: false,
-                    },
-                    cx,
-                ))
             })
             .child(
                 div()
@@ -787,8 +780,7 @@ impl Hero {
                     }))
                     .child(bar)
                     .children(super::selection::knobs(&preview.selection, cx))
-                    .children(super::selection::copy_action(&preview.selection, *preview.text_bounds.borrow(), cx))
-                    .children(editor.as_ref().and_then(|editor| editor.panel(cx))),
+                    .children(super::selection::copy_action(&preview.selection, *preview.text_bounds.borrow(), cx)),
             )
             .into_any_element()
     }

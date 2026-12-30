@@ -115,6 +115,29 @@ impl Search {
         self.current()
     }
 
+    /// Select the first hit at or after `at`, or going `backwards` the last one
+    /// before it; past an end it goes round.
+    pub(super) fn next_from(&mut self, at: usize, backwards: bool) -> Option<Range<usize>> {
+        let n = self.hits.len();
+        if n == 0 {
+            return None;
+        }
+        let i = if backwards {
+            self.hits.partition_point(|hit| hit.start < at).checked_sub(1).unwrap_or(n - 1)
+        } else {
+            self.hits.partition_point(|hit| hit.start < at) % n
+        };
+        self.limited = false;
+        self.selection = i..i + 1;
+        self.current()
+    }
+
+    /// Which match `range` is, counted from one, within the first `limit`.
+    pub(super) fn number(&self, range: &Range<usize>, limit: usize) -> Option<usize> {
+        let i = self.hits.binary_search_by_key(&range.start, |hit| hit.start).ok()?;
+        (i < limit && self.hits[i] == *range).then_some(i + 1)
+    }
+
     pub(super) fn current(&self) -> Option<Range<usize>> {
         self.selected().first().cloned()
     }

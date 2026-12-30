@@ -24,7 +24,7 @@ use syntect::parsing::{ParseState, ScopeStack, SyntaxReference, SyntaxSet};
 use syntect::util::LinesWithEndings;
 
 /// Fences larger than this render as plain monospace text.
-const MAX_HIGHLIGHT_BYTES: usize = 64 * 1024;
+pub(super) const MAX_HIGHLIGHT_BYTES: usize = 64 * 1024;
 const TOKENIZE_MAX_LINE_LENGTH: usize = 1000;
 /// Highlighted fences kept for repaint; streaming replies re-tokenize.
 const CACHE_ENTRIES: usize = 48;
