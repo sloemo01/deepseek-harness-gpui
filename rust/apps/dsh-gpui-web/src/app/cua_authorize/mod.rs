@@ -8,7 +8,7 @@
 //! it as current.
 //!
 //! The oracle's two rows about its program runtime have no counterpart: DSH
-//! runs computer use natively, and the first row names the engine instead.
+//! runs computer use natively, and a card at the end names the engine instead.
 //!
 //! The application chip is the macOS provider's reported 'launchApplication':
 //! the app name plus the bundle path the drag hands to System Settings.
@@ -29,8 +29,9 @@ use dsh_ui_prelude::locale::Catalog;
 use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::{ActiveTheme, Locale};
 use gpui::{
-    AnyElement, App, Context, FontWeight, IntoElement, MouseButton, MouseDownEvent,
-    MouseMoveEvent, ParentElement, SharedString, Styled, Window, div, img, prelude::*, px,
+    AnyElement, App, Context, FontWeight, HighlightStyle, IntoElement, MouseButton,
+    MouseDownEvent, MouseMoveEvent, ParentElement, SharedString, Styled, StyledText, Window, div,
+    img, prelude::*, px,
 };
 use serde_json::{Value, json};
 
@@ -41,6 +42,23 @@ use self::model::{
 use super::cards::{ButtonVariant, button_frame};
 use super::Hero;
 use crate::transport;
+
+/// `ui-cua.blockPreview`: no preview is opened, so none is captured.
+struct PreviewsBlocked(bool);
+
+impl gpui::Global for PreviewsBlocked {}
+
+pub(in crate::app) fn previews_blocked(cx: &App) -> bool {
+    cx.try_global::<PreviewsBlocked>().is_some_and(|blocked| blocked.0)
+}
+
+/// An open view closes at the next draw.
+pub(in crate::app) fn block_previews(blocked: bool, cx: &mut App) {
+    if previews_blocked(cx) != blocked {
+        cx.set_global(PreviewsBlocked(blocked));
+        cx.refresh_windows();
+    }
+}
 
 /// 'cuaAccess' Remote routes (packages/experimental/cua/src/access.ts).
 const SYSTEM_STATUS: &str = "cuaAccess/systemStatus";
@@ -82,6 +100,13 @@ impl Permission {
         match self {
             Self::Accessibility => locales::keys::ACCESSIBILITY,
             Self::ScreenRecording => locales::keys::SCREEN_RECORDING,
+        }
+    }
+
+    fn sentence_key(self) -> &'static str {
+        match self {
+            Self::Accessibility => locales::keys::ACCESSIBILITY_PERMISSION,
+            Self::ScreenRecording => locales::keys::SCREEN_RECORDING_PERMISSION,
         }
     }
 
@@ -218,26 +243,27 @@ fn separator(cx: &App) -> AnyElement {
     div()
         .h(px(0.5))
         .flex_none()
-        .bg(cx.theme().palette.alias_border_l3)
+        .bg(cx.theme().palette.alias_border_l4)
         .into_any_element()
 }
 
-/// A card: hairline border, rows separated by hairlines.
+/// The settings card: filled, hairline border, rows separated by hairlines.
 fn card(cx: &App) -> gpui::Div {
     div()
         .flex()
         .flex_col()
         .min_w_0()
-        .rounded(px(radius::MD))
+        .rounded(px(radius::LG))
         .border(dsh_ui_prelude::components::hairline())
-        .border_color(cx.theme().palette.alias_border_l3)
+        .border_color(cx.theme().palette.alias_border_l4)
+        .bg(cx.theme().palette.alias_bg_layer_2)
 }
 
 /// Section heading, at the oracle's 14px medium.
 fn heading(text: SharedString, cx: &App) -> AnyElement {
     div()
         .text_size(px(14.0))
-        .line_height(px(22.0))
+        .line_height(px(20.0))
         .font_weight(FontWeight::MEDIUM)
         .text_color(cx.theme().palette.alias_label_primary)
         .child(text)
@@ -251,6 +277,48 @@ fn body(text: SharedString, cx: &App) -> AnyElement {
         .line_height(px(20.8))
         .text_color(cx.theme().palette.alias_label_secondary)
         .child(text)
+        .into_any_element()
+}
+
+/// The page's first paragraph, its warning in bold.
+fn intro(locale: Locale, cx: &App) -> AnyElement {
+    let p = cx.theme().palette;
+    let lead = locales::get(locale, locales::keys::INTRO);
+    let caution = locales::get(locale, locales::keys::INTRO_CAUTION);
+    let space = if matches!(locale, Locale::Zh | Locale::Ja) { "" } else { " " };
+    let text = format!("{lead}{space}{caution}");
+    let strong = text.len() - caution.len()..text.len();
+    let style = HighlightStyle {
+        font_weight: Some(FontWeight::MEDIUM),
+        color: Some(p.alias_label_primary.into()),
+        ..Default::default()
+    };
+    div()
+        .text_size(px(13.0))
+        .line_height(px(20.8))
+        .text_color(p.alias_label_secondary)
+        .child(StyledText::new(text).with_highlights(vec![(strong, style)]))
+        .into_any_element()
+}
+
+/// The helper's icon and name inside a permission's sentence.
+fn application_badge(permission: Permission, application: &LaunchApplication, cx: &App) -> AnyElement {
+    let p = cx.theme().palette;
+    let icon = application.icon.as_deref().and_then(decode_icon);
+    div()
+        .debug_selector(move || format!("cua-app-badge-{}", permission.wire()))
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(6.0))
+        .px(px(6.0))
+        .py(px(2.0))
+        .rounded(px(radius::SM))
+        .border(dsh_ui_prelude::components::hairline())
+        .border_color(p.alias_border_l1)
+        .text_color(p.alias_label_primary)
+        .children(icon.map(|icon| img(icon).size(px(20.0)).flex_none()))
+        .child(SharedString::from(application.name.clone()))
         .into_any_element()
 }
 
@@ -382,7 +450,30 @@ fn permission_description(
     locale: Locale,
     cx: &mut Context<Hero>,
 ) -> AnyElement {
-    let missing = application.filter(|_| granted == Some(false));
+    // While the permission is missing the helper stands below, ready to be dragged.
+    if let Some(application) = application.filter(|_| granted != Some(false)) {
+        let (before, after) = locales::get(locale, permission.sentence_key())
+            .split_once("{application}")
+            .unwrap_or_default();
+        return div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .text_color(cx.theme().palette.alias_label_secondary)
+            .children((!before.trim().is_empty()).then(|| {
+                div().flex_none().mr(px(6.0)).child(before.trim())
+            }))
+            .child(application_badge(permission, application, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(160.0))
+                    .when(!after.starts_with([',', '.', '，', '、', '。']), |end| end.pl(px(6.0)))
+                    .child(after.trim()),
+            )
+            .into_any_element();
+    }
+    let missing = application;
     let (before, after) = locales::get(locale, locales::keys::DRAG)
         .split_once("{application}")
         .unwrap_or_default();
@@ -442,6 +533,7 @@ fn permission_action_button(
             cx.notify();
         }));
     }
+    button = button.w(px(168.0));
     if kind != PermissionActionKind::Request {
         button = button
             .gap(px(4.0))
@@ -664,17 +756,13 @@ impl Hero {
         let application = model::launch_application(&system).cloned();
 
         // Guidance and the oracle's Windows helper instructions.
-        let mut guidance: Vec<AnyElement> = vec![body(copy(locale, locales::keys::PREVIEW_NOTICE), cx)];
+        let mut guidance: Vec<AnyElement> = vec![intro(locale, cx)];
         if windows {
             guidance.push(body(copy(locale, locales::keys::WINDOWS_HELPER_BUILD), cx));
             guidance.push(body(copy(locale, locales::keys::WINDOWS_HELPER_PATH), cx));
         }
 
         let mut rows: Vec<AnyElement> = Vec::new();
-        if !windows {
-            rows.push(engine_row(model::engine(&system), locale, cx));
-        }
-
         // Query failures keep the last observation and offer a retry.
         let mut notices: Vec<AnyElement> = Vec::new();
         if let Some(error) = system.error.as_deref() {
@@ -704,7 +792,9 @@ impl Hero {
                                 .child(copy(locale, permission.title_key())),
                         )
                         .child(permission_description(permission, None, None, locale, cx));
-                    rows.push(separator(cx));
+                    if !rows.is_empty() {
+                        rows.push(separator(cx));
+                    }
                     rows.push(permission_row(
                         left,
                         status_text(copy(locale, locales::keys::UNKNOWN), cx),
@@ -714,16 +804,15 @@ impl Hero {
             }
             Some(SystemPermissionState::Windows { .. }) => {
                 let system_value = observed.clone().expect("windows observation");
-                for row in windows_rows(&system_value, system.error.is_some(), locale, cx) {
-                    rows.push(separator(cx));
-                    rows.push(row);
-                }
+                rows.extend(windows_rows(&system_value, system.error.is_some(), locale, cx));
             }
             Some(SystemPermissionState::Darwin { .. }) => {
                 for permission in Permission::ALL {
                     let granted =
                         model::mac_permission_granted(&system, permission == Permission::Accessibility);
-                    rows.push(separator(cx));
+                    if !rows.is_empty() {
+                        rows.push(separator(cx));
+                    }
                     rows.push(permission_row(
                         div()
                             .flex()
@@ -753,12 +842,10 @@ impl Hero {
             }
         }
 
-        rows.extend((!windows).then(|| system_input::row(window, cx)));
-
-        if windows {
-            // Without the engine row the first separator has nothing above it.
-            rows.remove(0);
-        }
+        let preferences = (!windows).then(|| system_input::row(window, cx));
+        let engine = (!windows).then(|| card(cx).child(engine_row(model::engine(&system), locale, cx)));
+        let permissions_intro = (observed.is_some() || system.error.is_none())
+            .then(|| body(copy(locale, locales::keys::PERMISSIONS_INTRO), cx));
 
         let hint = match observed {
             Some(SystemPermissionState::Windows { elevated, .. }) => {
@@ -780,23 +867,26 @@ impl Hero {
         // Applications.
         let apps = applications.value.clone();
         let mut app_body: Vec<AnyElement> = Vec::new();
-        if let Some(error) = applications.error.as_deref() {
-            app_body.push(notice(
-                copy_with(locale, locales::keys::APPLICATIONS_FAILED, &[("message", error)]),
-                cx,
-            ));
+        for (error, key) in [
+            (applications.error.as_deref(), locales::keys::APPLICATIONS_FAILED),
+            (icons.error.as_deref(), locales::keys::ICONS_FAILED),
+        ] {
+            if let Some(error) = error {
+                let text = copy_with(locale, key, &[("message", error)]);
+                app_body.push(div().p(px(16.0)).child(notice(text, cx)).into_any_element());
+            }
         }
-        if let Some(error) = icons.error.as_deref() {
-            app_body.push(notice(
-                copy_with(locale, locales::keys::ICONS_FAILED, &[("message", error)]),
-                cx,
-            ));
-        }
+        let empty = |cx: &App| {
+            div()
+                .p(px(16.0))
+                .child(body(copy(locale, locales::keys::NO_APPS), cx))
+                .into_any_element()
+        };
         match &apps {
-            None => app_body.push(body(copy(locale, locales::keys::NO_APPS), cx)),
+            None => app_body.push(empty(cx)),
             Some(apps) => {
                 if apps.allowed_apps.is_empty() && apps.blocked_apps.is_empty() {
-                    app_body.push(body(copy(locale, locales::keys::NO_APPS), cx));
+                    app_body.push(empty(cx));
                 }
                 let icons = icons.value.as_ref();
                 for (title, list) in [
@@ -821,6 +911,14 @@ impl Hero {
             }
         }
 
+        let mut app_card = card(cx);
+        for (index, block) in app_body.into_iter().enumerate() {
+            if index > 0 {
+                app_card = app_card.child(separator(cx));
+            }
+            app_card = app_card.child(block);
+        }
+
         let p = cx.theme().palette;
         div()
             .debug_selector(|| "computer-use-permissions".into())
@@ -828,13 +926,15 @@ impl Hero {
             .flex_col()
             .gap(px(32.0))
             .text_size(px(13.0))
-            .child(
+            .child(div().flex().flex_col().gap(px(12.0)).children(guidance))
+            // The preferences bring their own distance.
+            .child(div().flex().flex_col().child(
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(12.0))
-                    .child(div().flex().flex_col().gap(px(8.0)).children(guidance))
-                    .child(heading(copy(locale, locales::keys::TITLE), cx))
+                    .child(heading(copy(locale, locales::keys::SYSTEM_PERMISSIONS), cx))
+                    .children(permissions_intro)
                     .child(
                         card(cx)
                             .children(rows)
@@ -861,22 +961,32 @@ impl Hero {
                                         ),
                                 )
                             }),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(13.0))
-                            .line_height(px(20.8))
-                            .text_color(p.alias_label_secondary)
-                            .child(hint),
                     ),
             )
+            .children(preferences))
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(12.0))
                     .child(heading(copy(locale, locales::keys::APPLICATIONS_TITLE), cx))
-                    .child(card(cx).child(div().flex().flex_col().p(px(16.0)).children(app_body))),
+                    .child(app_card),
+            )
+            // What only DSH shows stands last.
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(12.0))
+                    .children(engine)
+                    .child(
+                        div()
+                            .debug_selector(|| "cua-permission-hint".into())
+                            .text_size(px(13.0))
+                            .line_height(px(20.8))
+                            .text_color(p.alias_label_secondary)
+                            .child(hint),
+                    ),
             )
             .into_any_element()
     }
@@ -1104,6 +1214,9 @@ fn group(title: SharedString, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
         .flex()
         .flex_col()
         .gap(px(4.0))
+        // The rows bring 12px of their own below.
+        .p(px(16.0))
+        .pb(px(4.0))
         .child(
             div()
                 .text_size(px(13.0))
@@ -1189,6 +1302,28 @@ impl gpui::Render for CuaAuthorizeCard {
         self.hero
             .update(cx, |hero, cx| hero.cua_authorize_view(window, cx))
             .unwrap_or_else(|_| gpui::div().into_any_element())
+    }
+}
+
+#[cfg(test)]
+impl Hero {
+    /// Show the page as after a read of a Mac with these saved applications.
+    pub(in crate::app) fn observe_cua_for_test(&mut self, cx: &mut Context<Self>) {
+        let state = &mut self.settings.cua_authorize;
+        state.mounted = true;
+        state.busy = false;
+        state.system.settle(model::parse_system_permission(&json!({
+            "platform": "darwin",
+            "accessibility": true,
+            "screenRecording": false,
+            "launchApplication": { "name": "DSH Computer Use.app", "path": "/tmp/helper.app" },
+        })));
+        state.applications.settle(model::parse_applications(&json!({
+            "allowedApps": [{ "id": "a", "name": "Finder" }, { "id": "b", "name": "DeepSeek Harness" }],
+            "blockedApps": [],
+            "persistentAvailable": true,
+        })));
+        cx.notify();
     }
 }
 

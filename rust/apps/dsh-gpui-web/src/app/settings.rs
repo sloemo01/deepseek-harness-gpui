@@ -772,6 +772,9 @@ impl Hero {
         self.settings.revisions.insert(ns.to_owned(), revision);
         self.settings.served.insert(ns.to_owned());
         fold_namespace(&mut self.settings.general, ns, value);
+        if ns == "ui-cua" {
+            super::cua_authorize::block_previews(value["blockPreview"].as_bool() == Some(true), cx);
+        }
         if ns == "locale" {
             if set_language(&self.settings.general.language, cx) {
                 let copy = super::composer_preset::copy(cx);

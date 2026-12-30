@@ -1,20 +1,28 @@
-//! The switch "Allow requests to use the system mouse and keyboard" in the
-//! permission card. It reads and saves by itself.
+//! The "Preferences" card: the switches "Show live previews" and "Allow
+//! requests to use the system mouse and keyboard". It reads and saves by itself.
 
 use dsh_client_ui_primitives::units::u129a::switch;
 use dsh_ui_prelude::Locale;
 use dsh_ui_prelude::locale::Catalog;
 use gpui::{
     AnyElement, App, Context, FontWeight, IntoElement, ParentElement, Render, Styled, Window, div,
-    prelude::*,
+    prelude::*, px,
 };
 use serde_json::{Value, json};
 
-use super::{body, notice, permission_row, separator};
+use super::locales::keys;
+use super::{
+    block_previews, body, card, copy, heading, notice, permission_row, previews_blocked, separator,
+};
 use crate::transport;
 
 const CONFIGURATION: &str = "cuaAccess/systemInputConfiguration";
 const SET_BLOCKED: &str = "cuaAccess/setSystemInputBlocked";
+
+/// The write of `ui-cua.blockPreview` for a switch turned `on`.
+fn preview_write(on: bool) -> Value {
+    json!({ "ns": "ui-cua", "ops": [{ "op": "set", "path": ["blockPreview"], "value": !on }] })
+}
 
 /// Title, what it does, and the failure to save.
 fn words(locale: Locale) -> [&'static str; 3] {
@@ -73,9 +81,48 @@ struct SystemInputRow {
     state: Option<(bool, bool)>,
     saving: bool,
     failed: bool,
+    preview_saving: bool,
+    preview_failed: bool,
 }
 
 impl SystemInputRow {
+    fn show_previews(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.preview_saving = true;
+        cx.spawn(async move |row, cx| {
+            let saved = transport::unary::<Value>("settings/mutate", preview_write(on)).await;
+            let _ = row.update(cx, |row, cx| {
+                row.preview_saving = false;
+                row.preview_failed = saved.is_err();
+                if saved.is_ok() {
+                    block_previews(!on, cx);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The row "Show live previews". The Host's value arrives with the settings.
+    fn preview_row(&self, not_saved: &'static str, cx: &mut Context<Self>) -> AnyElement {
+        let locale = cx.global::<Catalog>().locale();
+        let owner = cx.weak_entity();
+        let save = (!self.preview_saving).then_some(move |on: bool, _: &mut Window, cx: &mut App| {
+            let _ = owner.update(cx, |row, cx| {
+                row.show_previews(on, cx);
+                cx.notify();
+            });
+        });
+        let control = switch("cua-live-previews", !previews_blocked(cx), save, cx)
+            .debug_selector(|| "cua-live-previews".into());
+        let left = div()
+            .flex()
+            .flex_col()
+            .child(div().font_weight(FontWeight::MEDIUM).child(copy(locale, keys::SHOW_PREVIEW_TITLE)))
+            .child(body(copy(locale, keys::SHOW_PREVIEW_BODY), cx))
+            .children(self.preview_failed.then(|| notice(not_saved.into(), cx)));
+        permission_row(left, control, cx)
+    }
+
     /// Save `blocked`, when given, then read what holds.
     fn sync(&mut self, blocked: Option<bool>, cx: &mut Context<Self>) {
         self.saving = blocked.is_some();
@@ -98,31 +145,36 @@ impl SystemInputRow {
 
 impl Render for SystemInputRow {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some((blocked, writable)) = self.state else {
-            return div();
-        };
-        let [title, about, not_saved] = words(cx.global::<Catalog>().locale());
-        let owner = cx.weak_entity();
-        let save =
-            (writable && !self.saving).then_some(move |on: bool, _: &mut Window, cx: &mut App| {
-                let _ = owner.update(cx, |row, cx| {
-                    row.sync(Some(!on), cx);
-                    cx.notify();
+        let locale = cx.global::<Catalog>().locale();
+        let [title, about, not_saved] = words(locale);
+        let mut preferences = card(cx).child(self.preview_row(not_saved, cx));
+        // The system input row waits for the Host.
+        if let Some((blocked, writable)) = self.state {
+            let owner = cx.weak_entity();
+            let save =
+                (writable && !self.saving).then_some(move |on: bool, _: &mut Window, cx: &mut App| {
+                    let _ = owner.update(cx, |row, cx| {
+                        row.sync(Some(!on), cx);
+                        cx.notify();
+                    });
                 });
-            });
-        let control = switch("cua-system-input", !blocked, save, cx)
-            .debug_selector(|| "cua-system-input".into());
-        let left = div()
-            .flex()
-            .flex_col()
-            .child(div().font_weight(FontWeight::MEDIUM).child(title))
-            .child(body(about.into(), cx))
-            .children(self.failed.then(|| notice(not_saved.into(), cx)));
+            let control = switch("cua-system-input", !blocked, save, cx)
+                .debug_selector(|| "cua-system-input".into());
+            let left = div()
+                .flex()
+                .flex_col()
+                .child(div().font_weight(FontWeight::MEDIUM).child(title))
+                .child(body(about.into(), cx))
+                .children(self.failed.then(|| notice(not_saved.into(), cx)));
+            preferences = preferences.child(separator(cx)).child(permission_row(left, control, cx));
+        }
         div()
             .flex()
             .flex_col()
-            .child(separator(cx))
-            .child(permission_row(left, control, cx))
+            .gap(px(12.0))
+            .pt(px(32.0))
+            .child(heading(copy(locale, keys::PREFERENCES_TITLE), cx))
+            .child(preferences)
     }
 }
 
@@ -140,6 +192,16 @@ pub(super) fn row(window: &mut Window, cx: &mut App) -> AnyElement {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_preview_switch_saves_whether_previews_are_blocked() {
+        for (on, blocked) in [(false, true), (true, false)] {
+            let write = preview_write(on);
+            assert_eq!(write["ns"], "ui-cua");
+            assert_eq!(write["ops"][0]["path"], json!(["blockPreview"]));
+            assert_eq!(write["ops"][0]["value"], blocked);
+        }
+    }
 
     #[test]
     fn the_switch_has_its_words_in_every_language() {

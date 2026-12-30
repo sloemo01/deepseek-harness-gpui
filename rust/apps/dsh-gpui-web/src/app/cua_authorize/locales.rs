@@ -7,7 +7,7 @@
 //! `ui-core` holds only the namespaces the native client renders, and the oracle
 //! extraction is the authority for this one. Values are transcriptions, except
 //! where DSH differs: the engine row, the toast after a permission request, and
-//! the notice, which does not recommend the oracle's program mode. `get` falls
+//! the Revoke button, and no paragraph recommending the oracle's program mode. `get` falls
 //! back to English exactly as the Client locale chain does.
 
 use dsh_ui_prelude::Locale;
@@ -30,7 +30,15 @@ pub mod keys {
     pub const APPS_FINISHED: &str = "apps.finished";
 
     pub const TITLE: &str = "title";
-    pub const PREVIEW_NOTICE: &str = "previewNotice";
+    pub const INTRO: &str = "intro";
+    pub const INTRO_CAUTION: &str = "introCaution";
+    pub const SYSTEM_PERMISSIONS: &str = "systemPermissions";
+    pub const PERMISSIONS_INTRO: &str = "permissionsIntro";
+    pub const PREFERENCES_TITLE: &str = "preferencesTitle";
+    pub const SHOW_PREVIEW_TITLE: &str = "showPreviewTitle";
+    pub const SHOW_PREVIEW_BODY: &str = "showPreviewBody";
+    pub const ACCESSIBILITY_PERMISSION: &str = "accessibilityPermission";
+    pub const SCREEN_RECORDING_PERMISSION: &str = "screenRecordingPermission";
     pub const APPLICATIONS_TITLE: &str = "applicationsTitle";
     pub const ENGINE_TITLE: &str = "engineTitle";
     pub const ENGINE_BODY: &str = "engineBody";
@@ -188,8 +196,16 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("pt", "apps.idle", r#"Inativo"#),
     ("pt", "apps.finished", r#"Concluído"#),
     ("en", "title", r#"Authorize computer use"#),
-    ("en", "previewNotice", r#"Computer use is an experimental preview. The agent may click the wrong button or type in the wrong window. Use caution in production environments."#),
-    ("en", "applicationsTitle", r#"Manage applications computer use can access"#),
+    ("en", "intro", r#"Automate actions in apps you choose, often in the background without bringing them to the foreground."#),
+    ("en", "introCaution", r#"Make sure the app allows automation, and use caution."#),
+    ("en", "systemPermissions", r#"System permissions"#),
+    ("en", "permissionsIntro", r#"Computer use requires the following system permissions to run:"#),
+    ("en", "preferencesTitle", r#"Preferences"#),
+    ("en", "showPreviewTitle", r#"Show live previews"#),
+    ("en", "showPreviewBody", r#"Show live previews of automated app windows inside DeepSeek Harness."#),
+    ("en", "accessibilityPermission", r#"Allow {application} to read interface content, click, and type."#),
+    ("en", "screenRecordingPermission", r#"Allow {application} to capture the selected application window."#),
+    ("en", "applicationsTitle", r#"Saved application permissions"#),
     ("en", "engineTitle", r#"Engine"#),
     ("en", "engineBody", r#"Reads and operates applications on this Mac. It runs only while a task uses it."#),
     ("en", "accessibility", r#"Accessibility"#),
@@ -204,8 +220,8 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("en", "request", r#"Request permission"#),
     ("en", "settings", r#"Open System Settings"#),
     ("en", "retry", r#"Retry"#),
-    ("en", "allowedApps", r#"Always-allowed applications"#),
-    ("en", "blockedApps", r#"Applications not allowed"#),
+    ("en", "allowedApps", r#"Always allow"#),
+    ("en", "blockedApps", r#"Always deny"#),
     ("en", "noApps", r#"No always-allowed or blocked applications."#),
     ("en", "revoke", r#"Revoke"#),
     ("en", "revoked", r#"Saved permission removed; future requests will ask again"#),
@@ -229,8 +245,16 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("en", "windowsInstructions", r#"Keep the Windows desktop unlocked. Some input needs the target application in front. Applications running with higher privileges can refuse access."#),
 
     ("zh", "title", r#"给 Computer Use 授权"#),
-    ("zh", "previewNotice", r#"Computer Use 是实验性预览功能。agent 可能点错按钮，或把内容输入错误的窗口，请谨慎在生产环境中使用。"#),
-    ("zh", "applicationsTitle", r#"管理 Computer Use 可访问的应用"#),
+    ("zh", "intro", r#"自动化操作你选定的应用程序，且大多数情况下无需将应用切到前台。"#),
+    ("zh", "introCaution", r#"请确保目标应用允许自动化操作，并注意操作风险。"#),
+    ("zh", "systemPermissions", r#"系统权限"#),
+    ("zh", "permissionsIntro", r#"自动电脑操作需要以下两项系统权限才能运行："#),
+    ("zh", "preferencesTitle", r#"偏好设置"#),
+    ("zh", "showPreviewTitle", r#"显示实时预览"#),
+    ("zh", "showPreviewBody", r#"智能体自动化操作应用时，在 DeepSeek Harness 中显示窗口实时预览。"#),
+    ("zh", "accessibilityPermission", r#"允许 {application} 读取界面内容，并执行点击和键盘输入。"#),
+    ("zh", "screenRecordingPermission", r#"允许 {application} 截取所选应用窗口的画面。"#),
+    ("zh", "applicationsTitle", r#"已保存的应用权限"#),
     ("zh", "engineTitle", r#"引擎"#),
     ("zh", "engineBody", r#"读取并操作这台 Mac 上的应用，仅在任务使用时运行。"#),
     ("zh", "accessibility", r#"辅助功能"#),
@@ -245,8 +269,8 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("zh", "request", r#"申请权限"#),
     ("zh", "settings", r#"打开系统设置"#),
     ("zh", "retry", r#"重试"#),
-    ("zh", "allowedApps", r#"始终允许的应用"#),
-    ("zh", "blockedApps", r#"不允许访问的应用"#),
+    ("zh", "allowedApps", r#"始终允许"#),
+    ("zh", "blockedApps", r#"始终拒绝"#),
     ("zh", "noApps", r#"暂无始终允许或不允许访问的应用。"#),
     ("zh", "revoke", r#"撤销"#),
     ("zh", "revoked", r#"已移除已保存的权限，后续请求将再次询问"#),
@@ -270,8 +294,16 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("zh", "windowsInstructions", r#"请保持 Windows 桌面解锁。部分输入需要将目标应用切到前台，运行权限更高的应用可能拒绝访问。"#),
 
     ("ja", "title", r#"コンピュータ操作を承認"#),
-    ("ja", "previewNotice", r#"Computer Use は実験的なプレビュー機能です。エージェントが誤ったボタンをクリックしたり、別のウィンドウに入力したりする可能性があります。本番環境では慎重に使用してください。"#),
-    ("ja", "applicationsTitle", r#"Computer Useがアクセスできるアプリを管理"#),
+    ("ja", "intro", r#"あなたが選択したアプリを自動操作します。多くの場合、アプリを最前面に表示せずバックグラウンドで実行できます。"#),
+    ("ja", "introCaution", r#"対象アプリが自動操作を許可していることを確認のうえ、慎重に使用してください。"#),
+    ("ja", "systemPermissions", r#"システム権限"#),
+    ("ja", "permissionsIntro", r#"Computer Use を実行するには、次の 2 つのシステム権限が必要です。"#),
+    ("ja", "preferencesTitle", r#"環境設定"#),
+    ("ja", "showPreviewTitle", r#"ライブプレビューを表示"#),
+    ("ja", "showPreviewBody", r#"自動操作中のアプリウィンドウのライブプレビューを DeepSeek Harness 内に表示します。"#),
+    ("ja", "accessibilityPermission", r#"{application} に画面内容の読み取り、クリック、キーボード入力を許可します。"#),
+    ("ja", "screenRecordingPermission", r#"{application} に選択したアプリウィンドウの画面キャプチャを許可します。"#),
+    ("ja", "applicationsTitle", r#"保存済みのアプリ権限"#),
     ("ja", "engineTitle", r#"エンジン"#),
     ("ja", "engineBody", r#"この Mac のアプリを読み取り、操作します。タスクが使用している間だけ動作します。"#),
     ("ja", "accessibility", r#"アクセシビリティ"#),
@@ -286,8 +318,8 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("ja", "request", r#"権限をリクエスト"#),
     ("ja", "settings", r#"システム設定を開く"#),
     ("ja", "retry", r#"再試行"#),
-    ("ja", "allowedApps", r#"常に許可するアプリケーション"#),
-    ("ja", "blockedApps", r#"許可されていないアプリケーション"#),
+    ("ja", "allowedApps", r#"常に許可"#),
+    ("ja", "blockedApps", r#"常に拒否"#),
     ("ja", "noApps", r#"常に許可またはブロックされたアプリケーションはありません。"#),
     ("ja", "revoke", r#"取り消し"#),
     ("ja", "revoked", r#"保存済みの権限を削除しました。次回からは再度確認します"#),
@@ -311,8 +343,16 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("ja", "windowsInstructions", r#"Windows デスクトップのロックを解除しておいてください。一部の入力では対象アプリを最前面にする必要があります。高い権限で実行中のアプリはアクセスを拒否する場合があります。"#),
 
     ("es", "title", r#"Autorizar el uso de la computadora"#),
-    ("es", "previewNotice", r#"Computer Use es una función experimental en fase de prueba. El agente puede pulsar el botón equivocado o escribir en otra ventana. Úsala con precaución en entornos de producción."#),
-    ("es", "applicationsTitle", r#"Administrar aplicaciones a las que puede acceder el uso de la computadora"#),
+    ("es", "intro", r#"Automatiza acciones en las aplicaciones que elijas, a menudo en segundo plano sin traerlas al primer plano."#),
+    ("es", "introCaution", r#"Asegúrate de que la aplicación permita la automatización y actúa con precaución."#),
+    ("es", "systemPermissions", r#"Permisos del sistema"#),
+    ("es", "permissionsIntro", r#"Computer Use necesita los siguientes permisos del sistema para funcionar:"#),
+    ("es", "preferencesTitle", r#"Preferencias"#),
+    ("es", "showPreviewTitle", r#"Mostrar vistas previas en vivo"#),
+    ("es", "showPreviewBody", r#"Muestra vistas previas en vivo de las ventanas automatizadas dentro de DeepSeek Harness."#),
+    ("es", "accessibilityPermission", r#"Permite que {application} lea el contenido de la interfaz, haga clic y escriba."#),
+    ("es", "screenRecordingPermission", r#"Permite que {application} capture la ventana de la aplicación seleccionada."#),
+    ("es", "applicationsTitle", r#"Permisos de aplicaciones guardados"#),
     ("es", "engineTitle", r#"Motor"#),
     ("es", "engineBody", r#"Lee y controla aplicaciones en este Mac. Solo se ejecuta mientras una tarea lo usa."#),
     ("es", "accessibility", r#"Accesibilidad"#),
@@ -327,8 +367,8 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("es", "request", r#"Solicitar permiso"#),
     ("es", "settings", r#"Abrir configuración del sistema"#),
     ("es", "retry", r#"Reintentar"#),
-    ("es", "allowedApps", r#"Aplicaciones siempre permitidas"#),
-    ("es", "blockedApps", r#"Aplicaciones no permitidas"#),
+    ("es", "allowedApps", r#"Permitir siempre"#),
+    ("es", "blockedApps", r#"Denegar siempre"#),
     ("es", "noApps", r#"No hay aplicaciones siempre permitidas o bloqueadas."#),
     ("es", "revoke", r#"Revocar"#),
     ("es", "revoked", r#"Permiso guardado eliminado; las próximas solicitudes volverán a preguntar"#),
@@ -352,8 +392,16 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("es", "windowsInstructions", r#"Mantén desbloqueado el escritorio de Windows. Algunas entradas requieren que la aplicación esté en primer plano. Las aplicaciones con más privilegios pueden denegar el acceso."#),
 
     ("fr", "title", r#"Autoriser l'utilisation de l'ordinateur"#),
-    ("fr", "previewNotice", r#"Computer Use est proposé en aperçu expérimental. L’agent peut cliquer sur le mauvais bouton ou saisir du texte dans la mauvaise fenêtre. Soyez prudent en production."#),
-    ("fr", "applicationsTitle", r#"Gérer les applications auxquelles l'ordinateur peut accéder"#),
+    ("fr", "intro", r#"Automatisez des actions dans les applications que vous choisissez, souvent en arrière-plan sans les mettre au premier plan."#),
+    ("fr", "introCaution", r#"Assurez-vous que l’application autorise l’automatisation et restez prudent."#),
+    ("fr", "systemPermissions", r#"Autorisations système"#),
+    ("fr", "permissionsIntro", r#"Computer Use a besoin des autorisations système suivantes pour fonctionner :"#),
+    ("fr", "preferencesTitle", r#"Préférences"#),
+    ("fr", "showPreviewTitle", r#"Afficher les aperçus en direct"#),
+    ("fr", "showPreviewBody", r#"Affiche un aperçu en direct des fenêtres d’applications automatisées dans DeepSeek Harness."#),
+    ("fr", "accessibilityPermission", r#"Autorisez {application} à lire le contenu de l’interface, cliquer et saisir au clavier."#),
+    ("fr", "screenRecordingPermission", r#"Autorisez {application} à capturer la fenêtre de l’application sélectionnée."#),
+    ("fr", "applicationsTitle", r#"Autorisations d’application enregistrées"#),
     ("fr", "engineTitle", r#"Moteur"#),
     ("fr", "engineBody", r#"Lit et contrôle les applications sur ce Mac. Il ne s’exécute que lorsqu’une tâche l’utilise."#),
     ("fr", "accessibility", r#"Accessibilité"#),
@@ -368,8 +416,8 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("fr", "request", r#"Demander l'autorisation"#),
     ("fr", "settings", r#"Ouvrir les paramètres système"#),
     ("fr", "retry", r#"Réessayer"#),
-    ("fr", "allowedApps", r#"Applications toujours autorisées"#),
-    ("fr", "blockedApps", r#"Applications non autorisées"#),
+    ("fr", "allowedApps", r#"Toujours autoriser"#),
+    ("fr", "blockedApps", r#"Toujours refuser"#),
     ("fr", "noApps", r#"Aucune application toujours autorisée ou bloquée."#),
     ("fr", "revoke", r#"Révoquer"#),
     ("fr", "revoked", r#"Autorisation enregistrée supprimée ; les prochaines demandes redemanderont confirmation"#),
@@ -393,8 +441,16 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("fr", "windowsInstructions", r#"Gardez le bureau Windows déverrouillé. Certaines saisies nécessitent que l’application soit au premier plan. Les applications disposant de privilèges supérieurs peuvent refuser l’accès."#),
 
     ("de", "title", r#"Autorisieren Sie die Computernutzung"#),
-    ("de", "previewNotice", r#"Computer Use ist eine experimentelle Vorschau. Der Agent kann auf die falsche Schaltfläche klicken oder Text im falschen Fenster eingeben. Seien Sie in Produktionsumgebungen vorsichtig."#),
-    ("de", "applicationsTitle", r#"Verwalten Sie Anwendungen, auf die der Computer zugreifen kann"#),
+    ("de", "intro", r#"Automatisieren Sie Aktionen in von Ihnen gewählten Apps, oft im Hintergrund, ohne sie in den Vordergrund zu holen."#),
+    ("de", "introCaution", r#"Stellen Sie sicher, dass die App Automatisierung erlaubt, und gehen Sie vorsichtig vor."#),
+    ("de", "systemPermissions", r#"Systemberechtigungen"#),
+    ("de", "permissionsIntro", r#"Computer Use benötigt die folgenden Systemberechtigungen:"#),
+    ("de", "preferencesTitle", r#"Einstellungen"#),
+    ("de", "showPreviewTitle", r#"Live-Vorschauen anzeigen"#),
+    ("de", "showPreviewBody", r#"Zeigt Live-Vorschauen automatisierter Anwendungsfenster in DeepSeek Harness an."#),
+    ("de", "accessibilityPermission", r#"Erlauben Sie {application}, Oberflächeninhalte zu lesen, zu klicken und zu tippen."#),
+    ("de", "screenRecordingPermission", r#"Erlauben Sie {application}, das Fenster der ausgewählten Anwendung aufzunehmen."#),
+    ("de", "applicationsTitle", r#"Gespeicherte App-Berechtigungen"#),
     ("de", "engineTitle", r#"Engine"#),
     ("de", "engineBody", r#"Liest und bedient Apps auf diesem Mac. Sie läuft nur, während eine Aufgabe sie verwendet."#),
     ("de", "accessibility", r#"Barrierefreiheit"#),
@@ -409,8 +465,8 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("de", "request", r#"Bitte um Erlaubnis"#),
     ("de", "settings", r#"Öffnen Sie die Systemeinstellungen"#),
     ("de", "retry", r#"Erneut versuchen"#),
-    ("de", "allowedApps", r#"Immer zulässige Anwendungen"#),
-    ("de", "blockedApps", r#"Nicht erlaubte Anwendungen"#),
+    ("de", "allowedApps", r#"Immer zulassen"#),
+    ("de", "blockedApps", r#"Immer ablehnen"#),
     ("de", "noApps", r#"Keine immer erlaubten oder blockierten Anwendungen."#),
     ("de", "revoke", r#"Widerrufen"#),
     ("de", "revoked", r#"Gespeicherte Berechtigung entfernt; künftige Anfragen fragen erneut nach"#),
@@ -434,8 +490,16 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("de", "windowsInstructions", r#"Lassen Sie den Windows-Desktop entsperrt. Manche Eingaben erfordern die Zielanwendung im Vordergrund. Anwendungen mit höheren Berechtigungen können den Zugriff verweigern."#),
 
     ("ru", "title", r#"Разрешить использование компьютера"#),
-    ("ru", "previewNotice", r#"Управление компьютером доступно в режиме экспериментального предпросмотра. Агент может нажать не ту кнопку или ввести текст не в то окно. Используйте эту функцию в рабочей среде с осторожностью."#),
-    ("ru", "applicationsTitle", r#"Управление приложениями, к которым может иметь доступ компьютер"#),
+    ("ru", "intro", r#"Автоматизирует действия в выбранных вами приложениях, часто в фоновом режиме, не выводя их на передний план."#),
+    ("ru", "introCaution", r#"Убедитесь, что приложение разрешает автоматизацию, и соблюдайте осторожность."#),
+    ("ru", "systemPermissions", r#"Системные разрешения"#),
+    ("ru", "permissionsIntro", r#"Для работы Computer Use требуются следующие системные разрешения:"#),
+    ("ru", "preferencesTitle", r#"Настройки"#),
+    ("ru", "showPreviewTitle", r#"Показывать предпросмотр в реальном времени"#),
+    ("ru", "showPreviewBody", r#"Показывает в DeepSeek Harness предпросмотр окон автоматизируемых приложений в реальном времени."#),
+    ("ru", "accessibilityPermission", r#"Разрешите приложению {application} читать элементы интерфейса, нажимать и вводить текст."#),
+    ("ru", "screenRecordingPermission", r#"Разрешите приложению {application} захватывать окно выбранного приложения."#),
+    ("ru", "applicationsTitle", r#"Сохранённые разрешения приложений"#),
     ("ru", "engineTitle", r#"Движок"#),
     ("ru", "engineBody", r#"Читает содержимое приложений на этом Mac и управляет ими. Работает, только пока им пользуется задача."#),
     ("ru", "accessibility", r#"Универсальный доступ"#),
@@ -450,8 +514,8 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("ru", "request", r#"Запросить разрешение"#),
     ("ru", "settings", r#"Открыть Системные настройки"#),
     ("ru", "retry", r#"Повторить"#),
-    ("ru", "allowedApps", r#"Всегда разрешенные приложения"#),
-    ("ru", "blockedApps", r#"Приложения не разрешены"#),
+    ("ru", "allowedApps", r#"Всегда разрешать"#),
+    ("ru", "blockedApps", r#"Всегда отклонять"#),
     ("ru", "noApps", r#"Никаких всегда разрешенных или заблокированных приложений."#),
     ("ru", "revoke", r#"Отозвать"#),
     ("ru", "revoked", r#"Сохранённое разрешение удалено; при следующих запросах вас спросят снова"#),
@@ -475,8 +539,16 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("ru", "windowsInstructions", r#"Не блокируйте рабочий стол Windows. Для некоторых действий требуется вывести целевое приложение на передний план. Приложения с повышенными привилегиями могут отказать в доступе."#),
 
     ("pt", "title", r#"Autorizar o uso do computador"#),
-    ("pt", "previewNotice", r#"Computer Use é um recurso experimental em prévia. O agente pode clicar no botão errado ou digitar na janela errada. Use com cautela em ambientes de produção."#),
-    ("pt", "applicationsTitle", r#"Gerenciar aplicativos que o computador pode acessar"#),
+    ("pt", "intro", r#"Automatize ações nos aplicativos que você escolher, muitas vezes em segundo plano sem trazê-los para o primeiro plano."#),
+    ("pt", "introCaution", r#"Certifique-se de que o aplicativo permite automação e proceda com cautela."#),
+    ("pt", "systemPermissions", r#"Permissões do sistema"#),
+    ("pt", "permissionsIntro", r#"O Computer Use precisa das seguintes permissões do sistema para funcionar:"#),
+    ("pt", "preferencesTitle", r#"Preferências"#),
+    ("pt", "showPreviewTitle", r#"Mostrar pré-visualizações ao vivo"#),
+    ("pt", "showPreviewBody", r#"Mostra pré-visualizações ao vivo das janelas de aplicativos automatizados no DeepSeek Harness."#),
+    ("pt", "accessibilityPermission", r#"Permita que {application} leia o conteúdo da interface, clique e digite."#),
+    ("pt", "screenRecordingPermission", r#"Permita que {application} capture a janela do aplicativo selecionado."#),
+    ("pt", "applicationsTitle", r#"Permissões de aplicativos salvas"#),
     ("pt", "engineTitle", r#"Mecanismo"#),
     ("pt", "engineBody", r#"Lê e controla aplicativos neste Mac. Só é executado enquanto uma tarefa o usa."#),
     ("pt", "accessibility", r#"Acessibilidade"#),
@@ -491,8 +563,8 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("pt", "request", r#"Solicitar permissão"#),
     ("pt", "settings", r#"Abra as configurações do sistema"#),
     ("pt", "retry", r#"Tentar novamente"#),
-    ("pt", "allowedApps", r#"Aplicativos sempre permitidos"#),
-    ("pt", "blockedApps", r#"Aplicativos não permitidos"#),
+    ("pt", "allowedApps", r#"Sempre permitir"#),
+    ("pt", "blockedApps", r#"Sempre negar"#),
     ("pt", "noApps", r#"Nenhum aplicativo sempre permitido ou bloqueado."#),
     ("pt", "revoke", r#"Revogar"#),
     ("pt", "revoked", r#"Permissão salva removida; as próximas solicitações perguntarão novamente"#),
@@ -790,7 +862,15 @@ mod tests {
         keys::APPS_IDLE,
         keys::APPS_FINISHED,
         keys::TITLE,
-        keys::PREVIEW_NOTICE,
+        keys::INTRO,
+        keys::INTRO_CAUTION,
+        keys::SYSTEM_PERMISSIONS,
+        keys::PERMISSIONS_INTRO,
+        keys::PREFERENCES_TITLE,
+        keys::SHOW_PREVIEW_TITLE,
+        keys::SHOW_PREVIEW_BODY,
+        keys::ACCESSIBILITY_PERMISSION,
+        keys::SCREEN_RECORDING_PERMISSION,
         keys::APPLICATIONS_TITLE,
         keys::ENGINE_TITLE,
         keys::ENGINE_BODY,
@@ -891,13 +971,14 @@ mod tests {
         );
         assert_eq!(
             get(en, keys::APPLICATIONS_TITLE),
-            "Manage applications computer use can access"
+            "Saved application permissions"
         );
         assert_eq!(get(en, keys::NO_APPS), "No always-allowed or blocked applications.");
         assert_eq!(get(en, keys::REQUEST), "Request permission");
         assert_eq!(get(en, keys::GRANTED), "Allowed");
         assert_eq!(get(en, keys::SETTINGS), "Open System Settings");
-        assert_eq!(get(en, keys::PREVIEW_NOTICE).starts_with("Computer use is an experimental preview."), true);
+        assert_eq!(get(en, keys::SYSTEM_PERMISSIONS), "System permissions");
+        assert!(get(en, keys::INTRO).starts_with("Automate actions in apps you choose"));
     }
 
     #[test]

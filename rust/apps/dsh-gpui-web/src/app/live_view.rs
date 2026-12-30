@@ -18,6 +18,7 @@ mod screen;
 mod zoom;
 
 use super::Hero;
+use super::cua_authorize::previews_blocked;
 use crate::platform::live::{self, Target, rollout};
 use crate::platform::live_capture::Capture;
 use copy::Label;
@@ -229,6 +230,13 @@ impl Hero {
     /// A view opens only after the draw: opening a pop-out draws its window at
     /// once, and that clears the element memory the running draw still uses.
     pub(super) fn check_live_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if previews_blocked(cx) {
+            self.live_resume = None;
+            if self.live_view.is_some() {
+                cx.defer_in(window, |hero, window, cx| hero.close_live_view(window, cx));
+            }
+            return;
+        }
         let Some(view) = &self.live_view else {
             if let Some(resume) = &self.live_resume {
                 if matches!(resume.recovery, Recovery::Waiting { .. }) {
@@ -513,7 +521,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.live_view.is_some() || self.overlay_open() {
+        if previews_blocked(cx) || self.live_view.is_some() || self.overlay_open() {
             return;
         }
         match self.start_live_view(session.clone(), target.clone(), window, cx) {
@@ -1066,6 +1074,25 @@ mod tests {
         assert!(!resumes(&resume, "chat", &window(1, 80, "Blender")));
         assert!(!resumes(&resume, "chat", &window(2, 70, "Blender")));
         assert!(resume.failed_for("chat", &resume.target).is_none());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[gpui::test]
+    fn no_view_starts_while_previews_are_blocked(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (hero, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        cx.update(|window, cx| {
+            crate::app::cua_authorize::block_previews(true, cx);
+            hero.update(cx, |hero, cx| {
+                hero.open_live_view("chat".into(), self::window(1, 70, "Notes"), window, cx);
+                // A start that was tried leaves its failure to retry.
+                assert!(hero.live_view.is_none() && hero.live_resume.is_none());
+            });
+        });
     }
 
     #[test]
