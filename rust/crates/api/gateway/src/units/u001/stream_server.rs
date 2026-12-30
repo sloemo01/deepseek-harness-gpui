@@ -19,15 +19,18 @@ use futures::{SinkExt, StreamExt};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::ToSocketAddrs;
-use tokio::sync::{Notify, mpsc};
+use tokio::sync::{Notify, mpsc, oneshot};
+use tokio::time::{Instant, sleep};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
 const MAX_MISSED_HEARTBEATS: u32 = 2;
+const MIN_WRITER_STALL: Duration = Duration::from_secs(30);
 
 /// Carrier options for the mux.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,7 +93,7 @@ struct ActiveStream {
 struct Outgoing {
     message: Message,
     bytes: usize,
-    ack: tokio::sync::oneshot::Sender<Result<(), String>>,
+    ack: oneshot::Sender<Result<(), String>>,
 }
 
 /// Connection-wide ordered outbox. Frames enter the writer queue in the order
@@ -103,24 +106,11 @@ struct Outbox {
     limit: usize,
 }
 
-/// Peer-activity projection used by the heartbeat timer.
+/// Socket progress used by the heartbeat timer.
 #[derive(Debug, Default)]
 struct Activity {
-    missed: AtomicUsize,
-}
-
-impl Activity {
-    fn reset(&self) {
-        self.missed.store(0, Ordering::SeqCst);
-    }
-
-    fn missed(&self) -> usize {
-        self.missed.load(Ordering::SeqCst)
-    }
-
-    fn increment(&self) {
-        self.missed.fetch_add(1, Ordering::SeqCst);
-    }
+    received: AtomicUsize,
+    written: AtomicUsize,
 }
 
 impl Outbox {
@@ -169,10 +159,15 @@ impl Outbox {
     }
 
     async fn backlog_drained(&self, cancellation: CancelToken) {
-        while self.queued() > self.limit && !cancellation.is_cancelled() {
+        loop {
+            let drained = self.drained.notified();
+            if self.queued() <= self.limit || cancellation.is_cancelled() {
+                return;
+            }
             tokio::select! {
-                _ = self.drained.notified() => {}
-                _ = cancellation.wait() => {}
+                _ = drained => {}
+                _ = cancellation.wait() => return,
+                _ = self.sender.closed() => return,
             }
         }
     }
@@ -197,6 +192,60 @@ impl Outbox {
             bytes: 0,
             ack,
         });
+    }
+}
+
+async fn heartbeat_failure(
+    writer: &mpsc::UnboundedSender<Outgoing>,
+    activity: &Activity,
+    interval: Duration,
+) -> &'static str {
+    let stall_limit = MIN_WRITER_STALL.max(interval.saturating_mul(MAX_MISSED_HEARTBEATS + 1));
+    let check_progress = Duration::from_secs(1);
+    let mut missed = 0;
+    sleep(interval).await;
+    let mut observed = activity.received.load(Ordering::SeqCst);
+    loop {
+        let (ack, mut receipt) = oneshot::channel();
+        if writer.send(Outgoing { message: Message::Ping(Vec::new().into()), bytes: 0, ack }).is_err() {
+            return "Remote stream heartbeat writer closed";
+        }
+        // A ping behind data is not a missed heartbeat. Don't enqueue another
+        // while it waits, but still terminate a writer that stops making progress.
+        let mut written = activity.written.load(Ordering::SeqCst);
+        let mut last_progress = Instant::now();
+        loop {
+            tokio::select! {
+                biased;
+                result = &mut receipt => {
+                    if !matches!(result, Ok(Ok(()))) {
+                        return "Remote stream heartbeat writer closed";
+                    }
+                    break;
+                }
+                _ = sleep(check_progress) => {
+                    let now_written = activity.written.load(Ordering::SeqCst);
+                    if now_written != written {
+                        written = now_written;
+                        last_progress = Instant::now();
+                    } else if last_progress.elapsed() >= stall_limit {
+                        return "Remote stream heartbeat writer stalled";
+                    }
+                }
+            }
+        }
+        sleep(interval).await;
+        // A pong can reach the reader before the writer's acknowledgement.
+        let received = activity.received.load(Ordering::SeqCst);
+        if received != observed {
+            observed = received;
+            missed = 0;
+        } else {
+            missed += 1;
+            if missed == MAX_MISSED_HEARTBEATS {
+                return "Remote stream peer heartbeat expired";
+            }
+        }
     }
 }
 
@@ -253,12 +302,16 @@ pub async fn serve_remote_stream_mux_framed<S, E>(
     });
     let activity = Arc::new(Activity::default());
     let writer_outbox = Arc::clone(&outbox);
+    let writer_activity = Arc::clone(&activity);
     let mut writer_task = tokio::spawn(async move {
         while let Some(outgoing) = outgoing_rx.recv().await {
             let result = writer.send(outgoing.message).await;
             writer_outbox.settle(outgoing.bytes);
             let wire = match result {
-                Ok(()) => Ok(()),
+                Ok(()) => {
+                    writer_activity.written.fetch_add(1, Ordering::SeqCst);
+                    Ok(())
+                }
                 Err(error) => Err(error.to_string()),
             };
             let failed = wire.is_err();
@@ -277,34 +330,12 @@ pub async fn serve_remote_stream_mux_framed<S, E>(
     let heartbeat_token = heartbeat_cancel.clone();
     let heartbeat_activity = Arc::clone(&activity);
     let heartbeat_terminate = terminate.clone();
-    let heartbeat_interval = std::time::Duration::from_millis(options.heartbeat_interval_ms);
+    let heartbeat_interval = Duration::from_millis(options.heartbeat_interval_ms);
     let heartbeat = tokio::spawn(async move {
-        loop {
-            let elapsed = tokio::time::sleep(heartbeat_interval);
-            tokio::pin!(elapsed);
-            let fired = tokio::select! {
-                _ = heartbeat_token.wait() => false,
-                _ = &mut elapsed => true,
-            };
-            if !fired {
-                break;
-            }
-            if heartbeat_activity.missed() >= MAX_MISSED_HEARTBEATS as usize {
-                heartbeat_terminate.cancel("Remote stream peer heartbeat expired");
-                break;
-            }
-            heartbeat_activity.increment();
-            let (ack, _) = tokio::sync::oneshot::channel();
-            if heartbeat_writer
-                .send(Outgoing {
-                    message: Message::Ping(Vec::new().into()),
-                    bytes: 0,
-                    ack,
-                })
-                .is_err()
-            {
-                heartbeat_terminate.cancel("Remote stream heartbeat writer closed");
-                break;
+        tokio::select! {
+            _ = heartbeat_token.wait() => {}
+            reason = heartbeat_failure(&heartbeat_writer, &heartbeat_activity, heartbeat_interval) => {
+                heartbeat_terminate.cancel(reason);
             }
         }
     });
@@ -333,7 +364,7 @@ pub async fn serve_remote_stream_mux_framed<S, E>(
         };
         match message {
             Ok(message) => {
-                activity.reset();
+                activity.received.fetch_add(1, Ordering::SeqCst);
                 match message {
                     Message::Text(text) => {
                         let text_string = text.to_string();
@@ -654,7 +685,7 @@ mod tests {
     use futures::{Sink, Stream, stream};
     use std::pin::Pin;
     use std::task::{Context, Poll};
-    use tokio::time::{Duration, timeout};
+    use tokio::time::timeout;
 
     struct MockSocket {
         incoming: futures_mpsc::UnboundedReceiver<Result<Message, String>>,
@@ -837,6 +868,64 @@ mod tests {
             stream_outbox_bytes: 4096,
             compression: false,
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_queued_ping_neither_marks_the_peer_dead_nor_queues_more_pings() {
+        let (writer, mut queued) = mpsc::unbounded_channel();
+        let activity = Arc::new(Activity::default());
+        let interval = Duration::from_secs(2);
+        let heartbeat = tokio::spawn({
+            let activity = Arc::clone(&activity);
+            async move { heartbeat_failure(&writer, &activity, interval).await }
+        });
+        let stalled = timeout(interval * 2, queued.recv()).await.unwrap().unwrap();
+        assert!(matches!(stalled.message, Message::Ping(_)));
+        for _ in 0..10 {
+            sleep(interval).await;
+            assert!(!stalled.ack.is_closed());
+            assert_eq!(queued.len(), 0, "one ping still waits for the writer");
+        }
+        stalled.ack.send(Ok(())).unwrap();
+        let second = timeout(interval * 2, queued.recv()).await.unwrap().unwrap();
+        activity.received.fetch_add(1, Ordering::SeqCst);
+        second.ack.send(Ok(())).unwrap();
+        let third = timeout(interval * 2, queued.recv()).await.expect("the early pong cleared the miss").unwrap();
+        drop(third);
+        drop(queued);
+        assert_eq!(heartbeat.await.unwrap(), "Remote stream heartbeat writer closed");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_unflushed_ping_waits_for_progress_but_not_forever() {
+        let (writer, mut queued) = mpsc::unbounded_channel();
+        let activity = Arc::new(Activity::default());
+        let interval = Duration::from_secs(2);
+        let heartbeat = tokio::spawn({
+            let activity = Arc::clone(&activity);
+            async move { heartbeat_failure(&writer, &activity, interval).await }
+        });
+        let stalled = timeout(interval * 2, queued.recv()).await.unwrap().unwrap();
+        sleep(MIN_WRITER_STALL - interval).await;
+        activity.written.fetch_add(1, Ordering::SeqCst);
+        sleep(interval * 2).await;
+        assert!(!stalled.ack.is_closed(), "a completed data write renewed the budget");
+        assert_eq!(queued.len(), 0);
+        let reason = timeout(MIN_WRITER_STALL, heartbeat).await.unwrap().unwrap();
+        assert_eq!(reason, "Remote stream heartbeat writer stalled");
+    }
+
+    #[tokio::test]
+    async fn backlog_wait_stops_when_the_writer_has_gone() {
+        let (sender, receiver) = mpsc::unbounded_channel();
+        let outbox = Outbox {
+            sender,
+            queued_bytes: Arc::new(Mutex::new(4097)),
+            drained: Arc::new(Notify::new()),
+            limit: 4096,
+        };
+        drop(receiver);
+        timeout(Duration::from_secs(5), outbox.backlog_drained(CancelToken::new())).await.unwrap();
     }
 
     #[tokio::test]

@@ -70,6 +70,45 @@ pub(super) fn answer(thinking: &str, text: &str) -> (&'static str, Value) {
     ("assistant/message", json!({ "turn": 1, "step": 1, "message": { "role": "assistant", "content": content } }))
 }
 
+#[tokio::test]
+async fn a_paused_search_keeps_its_pending_cache_misses_in_order() {
+    let root = tempfile::tempdir().unwrap();
+    let texts = ChatTexts::new(root.path());
+
+    let start = || {
+        let chats = (0..100)
+            .map(|n| (format!("chat-{n}"), Text::Stored { revision: n.to_string() }))
+            .collect();
+        let ranking = Ranking::new(Query::new("walrus").unwrap(), &Field::DEFAULT, false);
+        texts.scan_prepared(chats, ranking)
+    };
+    let pause = async |passes: &tokio::sync::mpsc::Receiver<Pass>| {
+        while passes.len() < QUEUED_PASSES {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(passes.len(), QUEUED_PASSES);
+    };
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let (mut passes, worker) = start();
+        pause(&passes).await;
+        assert!(!worker.is_finished(), "the scan waits while there is no room");
+        for n in 0..100 {
+            let Some(Pass::Missing(chat, revision)) = passes.recv().await else {
+                panic!("missing cache pass {n}");
+            };
+            assert_eq!((chat, revision), (format!("chat-{n}"), n.to_string()));
+        }
+        assert!(matches!(passes.recv().await, Some(Pass::Found(hits)) if hits.is_empty()));
+        assert!(passes.recv().await.is_none());
+        worker.await.unwrap();
+
+        let (passes, worker) = start();
+        pause(&passes).await;
+        drop(passes);
+        worker.await.unwrap();
+    }).await.unwrap();
+}
+
 fn call(command: &str) -> (&'static str, Value) {
     ("tool/call", json!({ "turn": 1, "step": 1, "callId": "c", "name": "shell", "arguments": json!({ "command": command }).to_string() }))
 }

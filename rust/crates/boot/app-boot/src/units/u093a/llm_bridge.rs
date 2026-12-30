@@ -85,17 +85,14 @@ impl LlmBridgeHandler {
         }
         let bridge = self.bridge.clone();
         let followed = runtime.clone();
-        let (updated, mut updates) = tokio::sync::mpsc::unbounded_channel();
+        let (subscription, mut updates) = topology_changes(runtime);
         tokio::spawn(async move {
             while updates.recv().await.is_some() {
-                while updates.try_recv().is_ok() {}
                 let Some(bridge) = bridge.upgrade() else { return };
                 bridge.push_event("llm/routes", routes(&followed)).await;
             }
         });
-        *topology = Some(runtime.on_adapters_updated(Arc::new(move || {
-            let _ = updated.send(());
-        })));
+        *topology = Some(subscription);
     }
 
     fn stream(&self, params: &Value) -> Result<Arc<OpenStream>, String> {
@@ -223,6 +220,15 @@ impl JsHostServiceHandler for LlmBridgeHandler {
     }
 }
 
+fn topology_changes(runtime: &LlmRuntime) -> (RuntimeSubscription, tokio::sync::mpsc::Receiver<()>) {
+    let (updated, updates) = tokio::sync::mpsc::channel(1);
+    // An unread notification already requests the current route list.
+    let subscription = runtime.on_adapters_updated(Arc::new(move || {
+        let _ = updated.try_send(());
+    }));
+    (subscription, updates)
+}
+
 /// Every registered route in registration order, and the provider directory.
 /// What the worker keeps of the registered adapters, for its synchronous readers.
 pub(super) fn routes(runtime: &LlmRuntime) -> Value {
@@ -298,6 +304,28 @@ mod tests {
                 }))
                 .boxed()
         }
+    }
+
+    #[test]
+    fn a_stalled_route_follower_only_needs_one_pending_refresh() {
+        let llm = LlmRuntime::new();
+        let (subscription, mut changes) = topology_changes(&llm);
+        let native = llm.register_adapter(&["native".to_owned()], Arc::new(Echo)).unwrap();
+        for n in 0..1000 {
+            drop(llm.register_adapter(&[format!("temporary-{n}")], Arc::new(Echo)).unwrap());
+        }
+        let _latest = llm.register_adapter(&["latest".to_owned()], Arc::new(Echo)).unwrap();
+        drop(native);
+        assert_eq!(changes.len(), 1);
+        changes.try_recv().unwrap();
+        assert_eq!(routes(&llm)["providers"][0]["id"], "latest");
+
+        // A change during delivery still schedules the next refresh.
+        let _next = llm.register_adapter(&["next".to_owned()], Arc::new(Echo)).unwrap();
+        changes.try_recv().unwrap();
+        assert_eq!(routes(&llm)["providers"][1]["id"], "next");
+        drop(subscription);
+        assert!(matches!(changes.try_recv(), Err(tokio::sync::mpsc::error::TryRecvError::Disconnected)));
     }
 
     struct Mount(LlmRuntime, Arc<NodeJsBridge>);

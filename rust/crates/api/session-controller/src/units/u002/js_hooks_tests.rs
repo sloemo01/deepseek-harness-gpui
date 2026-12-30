@@ -21,6 +21,32 @@ export function apply(ctx) {
 export const inject = ['agents'];
 "#;
 
+#[test]
+fn stalled_session_wakes_share_a_read_and_leave_plain_events_in_order() {
+    let (queue, mut events) = AgentEventQueue::channel();
+    for _ in 0..10_000 {
+        queue.send(SESSION_EVENT, Value::Null);
+    }
+    queue.send("agent/inbox/claimed", json!({ "message": "one" }));
+    queue.send("agent/inbox/claimed", json!({ "message": "two" }));
+    for _ in 0..10_000 {
+        queue.send(SESSION_EVENT, Value::Null);
+    }
+    assert_eq!(events.len(), 4);
+    assert_eq!(events.try_recv().unwrap().name, SESSION_EVENT);
+    for message in ["one", "two"] {
+        let event = events.try_recv().unwrap();
+        assert_eq!(event.name, "agent/inbox/claimed");
+        assert_eq!(event.payload, json!({ "message": message }));
+    }
+    let pending_read = events.try_recv().unwrap();
+    queue.send(SESSION_EVENT, Value::Null);
+    assert_eq!(events.len(), 0, "the next read already covers this commit");
+    drop(pending_read);
+    queue.send(SESSION_EVENT, Value::Null);
+    assert_eq!(events.try_recv().unwrap().name, SESSION_EVENT);
+}
+
 /// The Host's own recovery, which runs before any plugin.
 struct Own(Arc<AtomicBool>);
 

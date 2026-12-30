@@ -4,7 +4,7 @@
 //! the Session events the worker has not seen, so a listener reads a current
 //! log; plain events keep their order through one queue per agent.
 
-use std::sync::{Arc, Weak};
+use std::sync::{Arc, Mutex, Weak};
 
 use dsh_compaction_compaction_basic::units::u032a::{CancellationToken as CompactToken, HarnessError, Session, SummaryRecovery};
 use dsh_cordis::js_bridge::{JsBridge, JsBridgeError};
@@ -263,19 +263,50 @@ impl SummaryRecovery for SummaryErrorHook {
 struct QueuedEvent {
     name: &'static str,
     payload: Value,
+    _session_wake: Option<Arc<()>>,
+}
+
+#[derive(Clone)]
+struct AgentEventQueue {
+    sender: mpsc::UnboundedSender<QueuedEvent>,
+    session_tail: Arc<Mutex<Weak<()>>>,
+}
+
+impl AgentEventQueue {
+    fn channel() -> (Self, mpsc::UnboundedReceiver<QueuedEvent>) {
+        let (sender, events) = mpsc::unbounded_channel();
+        (Self { sender, session_tail: Arc::default() }, events)
+    }
+
+    fn send(&self, name: &'static str, payload: Value) {
+        let mut tail = self.session_tail.lock().expect("agent event queue poisoned");
+        let wake = if name == SESSION_EVENT {
+            if tail.upgrade().is_some() {
+                return;
+            }
+            let wake = Arc::new(());
+            *tail = Arc::downgrade(&wake);
+            Some(wake)
+        } else {
+            // Other events remain FIFO boundaries, with all their data intact.
+            *tail = Weak::new();
+            None
+        };
+        let _ = self.sender.send(QueuedEvent { name, payload, _session_wake: wake });
+    }
 }
 
 /// Ordered delivery of one agent's plain events to plugins.
 #[derive(Clone)]
 struct JsAgentEvents {
     bridge: Arc<dyn JsBridge>,
-    queue: mpsc::UnboundedSender<QueuedEvent>,
+    queue: AgentEventQueue,
 }
 
 impl JsAgentEvents {
     fn start(hooks: &JsLoopHooks) -> Option<Self> {
         let runtime = tokio::runtime::Handle::try_current().ok()?;
-        let (queue, events) = mpsc::unbounded_channel();
+        let (queue, events) = AgentEventQueue::channel();
         runtime.spawn(deliver(
             hooks.bridge.clone(),
             Arc::downgrade(&hooks.agent),
@@ -287,7 +318,7 @@ impl JsAgentEvents {
 
     fn send(&self, name: &'static str, payload: impl FnOnce() -> Value) {
         if self.bridge.listens_to(name) {
-            let _ = self.queue.send(QueuedEvent { name, payload: payload() });
+            self.queue.send(name, payload());
         }
     }
 }
@@ -304,16 +335,19 @@ async fn deliver(
         let mut pending = batch.drain(..).peekable();
         while let Some(event) = pending.next() {
             let name = event.name;
+            if name == SESSION_EVENT {
+                // A commit after this point needs its own wake if it misses this read.
+                drop(event);
+                while pending.next_if(|event| event.name == SESSION_EVENT).is_some() {}
+                push_session(bridge.as_ref(), &agent, &mirror).await;
+                continue;
+            }
             let mut items = vec![event.payload];
             while let Some(event) = pending.next_if(|event| event.name == name) {
                 items.push(event.payload);
             }
-            if name == SESSION_EVENT {
-                push_session(bridge.as_ref(), &agent, &mirror).await;
-            } else {
-                let args = json!({ "name": name, "agentId": agent.id().as_str(), "items": items });
-                bridge.push_event("host/event", args).await;
-            }
+            let args = json!({ "name": name, "agentId": agent.id().as_str(), "items": items });
+            bridge.push_event("host/event", args).await;
         }
     }
 }

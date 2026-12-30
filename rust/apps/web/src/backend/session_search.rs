@@ -16,6 +16,8 @@ pub(super) mod plugins;
 const EXPANDED_LIMIT: usize = 100;
 /// What was found so far is sent on when a pass takes longer than this.
 const BATCH_EVERY: Duration = Duration::from_millis(250);
+/// The blocking search pauses here while the caller is not pulling its results.
+const QUEUED_PASSES: usize = 64;
 const QUERY_UNITS: usize = 500;
 
 /// The searchable text of the chats.
@@ -106,6 +108,46 @@ impl ChatTexts {
     pub(super) fn forget(&self, chat: &str) {
         self.live.lock().expect("live texts poisoned").remove(chat);
         self.cache.forget(chat);
+    }
+
+    fn scan_prepared(
+        &self,
+        chats: Vec<(String, Text)>,
+        mut ranking: Ranking,
+    ) -> (mpsc::Receiver<Pass>, tokio::task::JoinHandle<Ranking>) {
+        let (sender, passes) = mpsc::channel(QUEUED_PASSES);
+        let (cache, live) = (self.cache.clone(), self.live.clone());
+        let looking = tokio::task::spawn_blocking(move || {
+            let mut sent = std::time::Instant::now();
+            for (chat, text) in chats {
+                // A newer search has taken this one's place.
+                if sender.is_closed() {
+                    return ranking;
+                }
+                let text = match text {
+                    Text::Loaded(session) => loaded_text(&live, &chat, &session),
+                    Text::Stored { revision } => match cache.read(&chat, &revision) {
+                        Some(text) => Arc::new(text),
+                        None => {
+                            if sender.blocking_send(Pass::Missing(chat, revision)).is_err() {
+                                return ranking;
+                            }
+                            continue;
+                        }
+                    },
+                };
+                ranking.look(&chat, &text);
+                if sent.elapsed() > BATCH_EVERY {
+                    if sender.blocking_send(Pass::Found(ranking.take())).is_err() {
+                        return ranking;
+                    }
+                    sent = std::time::Instant::now();
+                }
+            }
+            let _ = sender.blocking_send(Pass::Found(ranking.take()));
+            ranking
+        });
+        (passes, looking)
     }
 }
 
@@ -248,37 +290,7 @@ impl BrowserBackend {
             if let Some(Only { seq, time, .. }) = search.only {
                 ranking = ranking.within(seq, time);
             }
-            let (sender, mut passes) = mpsc::unbounded_channel();
-            let (cache, live) = (backend.chat_texts.cache.clone(), backend.chat_texts.live.clone());
-            let looking = tokio::task::spawn_blocking(move || {
-                let mut sent = std::time::Instant::now();
-                for (chat, text) in chats {
-                    // A newer search has taken this one's place.
-                    if sender.is_closed() {
-                        break;
-                    }
-                    let text = match text {
-                        Text::Loaded(session) => loaded_text(&live, &chat, &session),
-                        Text::Stored { revision } => match cache.read(&chat, &revision) {
-                            Some(text) => Arc::new(text),
-                            None => {
-                                let _ = sender.send(Pass::Missing(chat, revision));
-                                continue;
-                            }
-                        },
-                    };
-                    ranking.look(&chat, &text);
-                    if sent.elapsed() > BATCH_EVERY {
-                        // Nobody waits for the answer any more.
-                        if sender.send(Pass::Found(ranking.take())).is_err() {
-                            break;
-                        }
-                        sent = std::time::Instant::now();
-                    }
-                }
-                let _ = sender.send(Pass::Found(ranking.take()));
-                ranking
-            });
+            let (mut passes, looking) = backend.chat_texts.scan_prepared(chats, ranking);
             let mut missing = Vec::new();
             while let Some(pass) = passes.recv().await {
                 match pass {

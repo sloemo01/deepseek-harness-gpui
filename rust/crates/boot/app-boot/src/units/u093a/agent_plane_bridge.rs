@@ -18,7 +18,7 @@ use dsh_prelude::serde_json::{Value, json};
 use dsh_sandbox_sandbox_policy::units::u106c::service::{
     ComposedSandboxPolicy, SandboxMode, SandboxPolicyService, WritableRootRegistration,
 };
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 static AGENT_PRESETS: std::sync::Mutex<
     Option<std::sync::Weak<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
@@ -174,7 +174,7 @@ fn inbox_change(agent: &dsh_core_agent::Agent, inserted: Option<&dsh_core_agent:
 fn observe_agent_inbox(
     node_bridge: &Arc<NodeJsBridge>,
     agent: &Arc<dsh_core_agent::Agent>,
-    changes: tokio::sync::mpsc::UnboundedSender<MirrorChange>,
+    changes: MirrorChanges,
 ) {
     let bridge = node_bridge.clone();
     let weak = Arc::downgrade(agent);
@@ -195,7 +195,7 @@ fn observe_agent_inbox(
         // Held from reading the inbox to queueing it, so that of two changes at
         // once the later reading is sent last.
         let queue = queue.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let _ = queue.send(MirrorChange::Inbox(inbox_change(&agent, inserted.as_ref())));
+        queue.send(MirrorChange::Inbox(inbox_change(&agent, inserted.as_ref())));
     });
 }
 
@@ -1026,10 +1026,10 @@ pub fn install_agent_plane_bridge(
         if created {
             observe_agent_inbox(&bridge, agent, agent_changes.clone());
         }
-        let _ = agent_changes.send(MirrorChange::Agents(created.then(|| agent.id())));
+        agent_changes.send(MirrorChange::Agents(created.then(|| agent.id())));
     });
     subagents.observe_mutations(move || {
-        let _ = changes.send(MirrorChange::Subagents);
+        changes.send(MirrorChange::Subagents);
     });
 }
 
@@ -1054,6 +1054,10 @@ struct PendingMirrors {
 }
 
 impl PendingMirrors {
+    fn is_empty(&self) -> bool {
+        !self.agents && !self.subagents && self.inbox.is_empty() && self.inbox_of_created.is_empty()
+    }
+
     fn add(&mut self, change: MirrorChange) {
         match change {
             MirrorChange::Agents(created) => {
@@ -1073,6 +1077,55 @@ impl PendingMirrors {
     }
 }
 
+#[derive(Clone)]
+struct MirrorChanges {
+    pending: Arc<Mutex<PendingMirrors>>,
+    wake: tokio::sync::mpsc::Sender<()>,
+}
+
+struct MirrorBatches {
+    pending: Arc<Mutex<PendingMirrors>>,
+    wake: tokio::sync::mpsc::Receiver<()>,
+}
+
+impl MirrorChanges {
+    fn channel() -> (Self, MirrorBatches) {
+        let pending = Arc::default();
+        let (wake, receiver) = tokio::sync::mpsc::channel(1);
+        (Self { pending: Arc::clone(&pending), wake }, MirrorBatches { pending, wake: receiver })
+    }
+
+    fn send(&self, change: MirrorChange) {
+        let mut pending = self.pending.lock().expect("pending mirrors poisoned");
+        if self.wake.is_closed() {
+            return;
+        }
+        let was_empty = pending.is_empty();
+        pending.add(change);
+        // Mutations share the next roster reads; inbox events still keep their order.
+        if was_empty {
+            let _ = self.wake.try_send(());
+        }
+    }
+}
+
+impl MirrorBatches {
+    async fn recv(&mut self) -> Option<PendingMirrors> {
+        self.wake.recv().await?;
+        Some(std::mem::take(&mut *self.pending.lock().expect("pending mirrors poisoned")))
+    }
+}
+
+impl Drop for MirrorBatches {
+    fn drop(&mut self) {
+        self.wake.close();
+        let pending = std::mem::take(
+            &mut *self.pending.lock().unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+        drop(pending);
+    }
+}
+
 /// Send the worker the live agents and subagents now, and again after
 /// changes. One task reads and sends them, so an older list never arrives
 /// after a newer one. Changes that arrive while it sends share the next lists.
@@ -1080,8 +1133,8 @@ fn follow_mirrors(
     bridge: Arc<NodeJsBridge>,
     agents: LiveAgentRegistry,
     subagents: Arc<NativeSubagentService>,
-) -> tokio::sync::mpsc::UnboundedSender<MirrorChange> {
-    let (sender, mut changes) = tokio::sync::mpsc::unbounded_channel();
+) -> MirrorChanges {
+    let (sender, mut changes) = MirrorChanges::channel();
     // The registries hold senders, so this task must not keep them alive.
     let subagents = Arc::downgrade(&subagents);
     let initial = (
@@ -1098,12 +1151,7 @@ fn follow_mirrors(
         if let Some(snapshot) = initial.1 {
             bridge.push_event("subagents/snapshot", snapshot).await;
         }
-        while let Some(change) = changes.recv().await {
-            let mut pending = PendingMirrors::default();
-            pending.add(change);
-            while let Ok(change) = changes.try_recv() {
-                pending.add(change);
-            }
+        while let Some(pending) = changes.recv().await {
             for facts in pending.inbox {
                 bridge.push_event("agents/inbox", facts).await;
             }
@@ -1612,9 +1660,9 @@ pub(super) mod tests {
     use dsh_core_agent::units::u031b::AgentOptions;
     use dsh_core_session::units::u023a::LiveSession;
 
-    #[test]
-    fn changes_that_pile_up_share_one_list_and_keep_every_message() {
-        let mut pending = PendingMirrors::default();
+    #[tokio::test]
+    async fn changes_that_pile_up_share_one_list_and_keep_every_message() {
+        let (changes, mut batches) = MirrorChanges::channel();
         let inbox = |agent: &str, message: &str| MirrorChange::Inbox(json!({"agentId": agent, "inserted": message}));
         for change in [
             inbox("chat", "first"),
@@ -1625,13 +1673,36 @@ pub(super) mod tests {
             inbox("chat", "second"),
             MirrorChange::Agents(Some(SessionId::from("other"))),
         ] {
-            pending.add(change);
+            changes.send(change);
         }
+        // Updates from a busy roster need no history while the worker isn't reading.
+        for _ in 0..10_000 {
+            changes.send(MirrorChange::Subagents);
+            changes.send(MirrorChange::Agents(None));
+        }
+        assert_eq!(batches.wake.len(), 1);
+        let pending = batches.recv().await.unwrap();
         assert!(pending.agents && pending.subagents);
         assert_eq!(pending.created, std::collections::HashSet::from(["child", "other"].map(str::to_owned)));
         let messages = |facts: &[Value]| facts.iter().map(|facts| facts["inserted"].clone()).collect::<Vec<_>>();
         assert_eq!(messages(&pending.inbox), ["first", "second"]);
         assert_eq!(messages(&pending.inbox_of_created), ["its task"], "the worker first hears of the child");
+
+        changes.send(inbox("child", "after its creation was sent"));
+        drop(changes);
+        let pending = batches.recv().await.unwrap();
+        assert_eq!(messages(&pending.inbox), ["after its creation was sent"]);
+        assert!(batches.recv().await.is_none());
+    }
+
+    #[test]
+    fn losing_the_mirror_reader_releases_its_pending_messages() {
+        let (changes, batches) = MirrorChanges::channel();
+        changes.send(MirrorChange::Inbox(json!({"agentId": "chat", "inserted": "first"})));
+        assert!(!changes.pending.lock().unwrap().is_empty());
+        drop(batches);
+        changes.send(MirrorChange::Inbox(json!({"agentId": "chat", "inserted": "another"})));
+        assert!(changes.pending.lock().unwrap().is_empty());
     }
 
     fn live_agent(id: &str) -> Arc<Agent> {
