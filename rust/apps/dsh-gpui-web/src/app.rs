@@ -196,6 +196,7 @@ mod voice_settings;
 mod wheel;
 mod worktree;
 mod workspace_dialog;
+mod workspace_environment;
 
 use self::{composer::Turn, panels::Panels, sessions::Sessions, settings::Settings};
 use dsh_client_ui_conversation::units::u119c::InputBarEvent;
@@ -400,6 +401,7 @@ pub(crate) struct Hero {
     header_menu_ready_at: f64,
     session_panel_pinned: bool,
     session_panel_motion: Option<(f64, f32)>,
+    workspace_environment: workspace_environment::FolderPanel,
     switch: Option<switching::Switch>,
     tab_change: tab_change::TabChange,
     session_panel_overlay_motion: Option<(f64, f32)>,
@@ -939,6 +941,7 @@ impl Hero {
             header_menu_ready_at: 0.0,
             session_panel_pinned: true,
             session_panel_motion: None,
+            workspace_environment: Default::default(),
             switch: None,
             tab_change: Default::default(),
             session_panel_overlay_motion: None,

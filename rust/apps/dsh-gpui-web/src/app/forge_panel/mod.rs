@@ -511,6 +511,9 @@ impl super::Hero {
         focus: bool,
         cx: &mut Context<Self>,
     ) {
+        if !focus {
+            self.refresh_workspace_environment(visible, false, cx);
+        }
         // The first streamed state notifies the shell, completing a deferred show.
         let session = self.session_forge.as_ref().and_then(|entity| {
             let panel = entity.read(cx);
@@ -529,6 +532,9 @@ impl super::Hero {
     }
     pub(super) fn environment_focus(&mut self, cx: &mut Context<Self>) {
         self.check_edited_workspace_folders(cx);
+        if self.workspace_environment.visible() {
+            self.refresh_workspace_environment(true, true, cx);
+        }
         if let Some(plugins) = self.pages.plugins() {
             plugins.update(cx, |page, cx| page.check_forge_hosts(false, cx));
         }

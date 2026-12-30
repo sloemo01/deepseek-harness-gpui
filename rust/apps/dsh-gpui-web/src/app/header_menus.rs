@@ -332,9 +332,12 @@ impl Hero {
         Some((count, panel.clone().into_any_element()))
     }
 
-    /// The working folder of the open chat and its branch, or `None` without
-    /// either.
-    pub(super) fn environment_section(&self, cx: &App) -> Option<AnyElement> {
+    /// Folders of the open chat and its branch, or `None` without either.
+    pub(super) fn environment_section(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if let Some(folders) = self.workspace_environment_rows(cx) {
+            return Some(div().flex().flex_col().child(folders)
+                .children(self.forge_environment_rows(cx)).into_any_element());
+        }
         let p = cx.theme().palette;
         let folder = self.turn.session.as_deref().and_then(|id| {
             let projections = self.turn.projections.borrow();

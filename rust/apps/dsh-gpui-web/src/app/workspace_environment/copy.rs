@@ -1,0 +1,98 @@
+use dsh_ui_prelude::{Locale, locale::Catalog};
+use gpui::App;
+
+pub(super) struct PanelCopy {
+    pub environment: &'static str,
+    pub main_actions: &'static str,
+    pub main_unavailable: &'static str,
+    pub folder: &'static str,
+    pub folder_actions: &'static str,
+    pub unavailable: &'static str,
+    pub more: &'static str,
+    pub more_unavailable: &'static str,
+}
+
+pub(super) fn copy(cx: &App) -> PanelCopy {
+    match cx.global::<Catalog>().locale() {
+        Locale::Zh => PanelCopy {
+            environment: "工作区环境",
+            main_actions: "主目录操作",
+            main_unavailable: "主目录不可用",
+            folder: "目录",
+            folder_actions: "{name} 操作",
+            unavailable: "目录不可用",
+            more: "主目录 {name}，另有 {count} 个目录",
+            more_unavailable: "主目录 {name}，另有 {count} 个目录，其中 {unavailable} 个不可用",
+        },
+        Locale::Ja => PanelCopy {
+            environment: "ワークスペースの環境",
+            main_actions: "メインフォルダーの操作",
+            main_unavailable: "メインフォルダーを利用できません",
+            folder: "フォルダー",
+            folder_actions: "{name} の操作",
+            unavailable: "フォルダーを利用できません",
+            more: "メインフォルダー {name}、ほか {count} 件",
+            more_unavailable: "メインフォルダー {name}、ほか {count} 件（うち {unavailable} 件は利用不可）",
+        },
+        Locale::Es => PanelCopy {
+            environment: "Entorno del espacio de trabajo",
+            main_actions: "Acciones de la carpeta principal",
+            main_unavailable: "Carpeta principal no disponible",
+            folder: "Carpeta",
+            folder_actions: "Acciones de {name}",
+            unavailable: "Carpeta no disponible",
+            more: "Carpeta principal {name} y {count} más",
+            more_unavailable: "Carpeta principal {name} y {count} más; no disponibles: {unavailable}",
+        },
+        Locale::Fr => PanelCopy {
+            environment: "Environnement de l’espace de travail",
+            main_actions: "Actions sur le dossier principal",
+            main_unavailable: "Dossier principal indisponible",
+            folder: "Dossier",
+            folder_actions: "Actions sur {name}",
+            unavailable: "Dossier indisponible",
+            more: "Dossier principal {name} et {count} de plus",
+            more_unavailable: "Dossier principal {name} et {count} de plus ; indisponibles : {unavailable}",
+        },
+        Locale::De => PanelCopy {
+            environment: "Umgebung des Arbeitsbereichs",
+            main_actions: "Aktionen für den Hauptordner",
+            main_unavailable: "Hauptordner nicht verfügbar",
+            folder: "Ordner",
+            folder_actions: "Aktionen für {name}",
+            unavailable: "Ordner nicht verfügbar",
+            more: "Hauptordner {name} und {count} weitere",
+            more_unavailable: "Hauptordner {name} und {count} weitere, davon {unavailable} nicht verfügbar",
+        },
+        Locale::Ru => PanelCopy {
+            environment: "Среда рабочего пространства",
+            main_actions: "Действия с основной папкой",
+            main_unavailable: "Основная папка недоступна",
+            folder: "Папка",
+            folder_actions: "Действия с папкой {name}",
+            unavailable: "Папка недоступна",
+            more: "Основная папка {name} и ещё {count}",
+            more_unavailable: "Основная папка {name} и ещё {count}, из них недоступно: {unavailable}",
+        },
+        Locale::Pt => PanelCopy {
+            environment: "Ambiente do espaço de trabalho",
+            main_actions: "Ações da pasta principal",
+            main_unavailable: "Pasta principal indisponível",
+            folder: "Pasta",
+            folder_actions: "Ações de {name}",
+            unavailable: "Pasta indisponível",
+            more: "Pasta principal {name} e mais {count}",
+            more_unavailable: "Pasta principal {name} e mais {count}; indisponíveis: {unavailable}",
+        },
+        _ => PanelCopy {
+            environment: "Workspace environment",
+            main_actions: "Main folder actions",
+            main_unavailable: "Main folder unavailable",
+            folder: "Folder",
+            folder_actions: "Actions for {name}",
+            unavailable: "Folder unavailable",
+            more: "Main folder {name}, and {count} more",
+            more_unavailable: "Main folder {name}, and {count} more, {unavailable} unavailable",
+        },
+    }
+}
