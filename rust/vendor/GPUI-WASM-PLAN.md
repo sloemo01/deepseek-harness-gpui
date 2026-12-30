@@ -76,6 +76,7 @@ Re-apply or retire these when re-vendoring.
 | gpui | List item replay retains layout-state reads separately from its prepaint range | replaying a list row does not add state-use entries to that row's prepaint range each frame |
 | gpui | `ScrollHandle::anchor_item` applies a child's inset before prepainting its hitboxes; `selectable_member` orders a virtual member below the enclosing selection row | the transcript's nested work scrollers preserve the reading position and copied text as children enter and leave the viewport |
 | gpui | A custom wheel handler on a div with `track_scroll` invalidates the div's kept owner if the tracked offset changes | nested scrolling can redraw the moving part and replay the unchanged transcript and panes |
+| gpui | `Window::motion_scope` captures the current kept owner for its paint-installed callbacks | a held scrollbar thumb can move its own viewport and thumb without invalidating unrelated panes |
 | gpui_util | `util.rs` gates the native-only helpers on `cfg(not(wasm32))` and excludes wasm32 from the `not(windows)` branch | the same process and PATH concerns as the other `gpui_util` gates |
 
 ## Dependency-pruning map

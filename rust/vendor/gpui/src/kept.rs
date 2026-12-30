@@ -112,7 +112,27 @@ impl KeptPart {
     }
 }
 
+/// The kept owner of an element when it painted, for its input callbacks.
+pub struct MotionScope {
+    view: EntityId,
+    part: Option<Rc<Stale>>,
+}
+
+impl MotionScope {
+    /// Redraw the captured owner without invalidating unrelated kept parts.
+    pub fn invalidate(&self, window: &Window) {
+        window.changed_in(self.part.as_ref(), self.view);
+    }
+}
+
 impl Window {
+    /// Capture the current element's owner during paint for a later scroll or
+    /// drag callback. Do not retain this beyond the life of the painted drawing.
+    pub fn motion_scope(&self) -> MotionScope {
+        self.invalidator.debug_assert_paint_or_prepaint();
+        MotionScope { view: self.current_view(), part: self.painted_part() }
+    }
+
     /// Whether nothing changed since the last frame but the place of things.
     /// What [`kept`] and a list with [`crate::List::keep_items`] hold is then
     /// shown again as it was.

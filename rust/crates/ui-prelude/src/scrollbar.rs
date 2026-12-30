@@ -131,7 +131,7 @@ impl Scrollbar {
                     Scroller::scroll_to(handle, at * max);
                 };
                 window.on_mouse_event({
-                    let (bar, handle, hitbox) = (bar.clone(), handle.clone(), hitbox.clone());
+                    let (drag, handle, hitbox) = (bar.drag.clone(), handle.clone(), hitbox.clone());
                     move |event: &MouseDownEvent, phase, window, cx| {
                         if phase != DispatchPhase::Bubble
                             || event.button != MouseButton::Left
@@ -144,30 +144,37 @@ impl Scrollbar {
                         } else {
                             px(length / 2.0)
                         };
-                        bar.drag.set(Some(grip));
+                        drag.set(Some(grip));
                         scroll_to(&handle, event.position.y, grip);
-                        window.refresh();
+                        window.only_drags(|window| window.refresh());
                         cx.stop_propagation();
                     }
                 });
                 window.on_mouse_event({
-                    let (bar, handle) = (bar.clone(), handle.clone());
+                    let (drag, hovered) = (bar.drag.clone(), bar.hovered.clone());
+                    let scope = window.motion_scope();
                     move |event: &MouseMoveEvent, phase, window, _| {
                         if phase != DispatchPhase::Capture {
                             return;
                         }
-                        if let Some(grip) = bar.drag.get() {
-                            scroll_to(&handle, event.position.y, grip);
-                            window.refresh();
-                        } else if bar.hovered.get()
+                        if let Some(grip) = drag.get() {
+                            window.only_drags(|window| {
+                                let before = handle.at();
+                                scroll_to(&handle, event.position.y, grip);
+                                if handle.at() != before {
+                                    scope.invalidate(window);
+                                }
+                            });
+                        } else if hovered.get()
                             != (hitbox.is_hovered(window) && thumb.contains(&event.position))
                         {
                             window.refresh();
                         }
                     }
                 });
+                let drag = bar.drag;
                 window.on_mouse_event(move |_: &MouseUpEvent, _, window, _| {
-                    if bar.drag.take().is_some() {
+                    if drag.take().is_some() {
                         window.refresh();
                     }
                 });

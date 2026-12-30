@@ -145,9 +145,9 @@ fn draw(cx: &mut VisualTestContext) {
     cx.update(|window, cx| window.draw(cx).clear());
 }
 
-fn nested_wheel(cx: &mut TestAppContext, large: bool) {
+fn nested_scroll(cx: &mut TestAppContext, large: bool, drag: bool) {
     use super::{activity::{Step, StepKind}, steps::{self, Member, Seat}};
-    use gpui::{Modifiers, ScrollDelta, ScrollWheelEvent, TouchPhase, point};
+    use gpui::{Modifiers, MouseButton, ScrollDelta, ScrollWheelEvent, TouchPhase, point};
 
     const KEY: &str = "nested-wheel-fixture";
     let (height, turns, members) = if large { (7600.0, 65, 2_000) } else { (1200.0, 18, 30) };
@@ -200,46 +200,73 @@ fn nested_wheel(cx: &mut TestAppContext, large: bool) {
         let settled = at + std::time::Duration::from_millis(360);
         gpui::at_test_frame(settled, || draw(cx));
         let handle = steps::fixture_scroll_handle(KEY).expect("the open group is drawn");
-        let position = handle.bounds().center();
+        let box_bounds = handle.bounds();
+        let position = if drag {
+            point(box_bounds.right() - px(dsh_ui_prelude::metrics::scrollbar::WIDTH / 2.0), box_bounds.top() + px(8.0))
+        } else { box_bounds.center() };
         assert!(handle.max_offset().height > px(150.0));
         cx.simulate_mouse_move(position, None, Modifiers::default());
         gpui::at_test_frame(settled, || draw(cx));
+        if drag {
+            cx.simulate_mouse_down(position, MouseButton::Left, Modifiers::default());
+            gpui::at_test_frame(settled, || draw(cx));
+        }
         checkpoints[0] = current().retained;
         let before = handle.offset().y;
         BUILDS.set(Some(Builds::default()));
         for frame in 0..20 {
             gpui::at_test_frame(settled + std::time::Duration::from_millis(8 * (frame + 1)), || {
-                cx.simulate_event(ScrollWheelEvent {
-                    position, delta: ScrollDelta::Pixels(point(px(0.0), px(-6.0))),
-                    modifiers: Modifiers::default(),
-                    touch_phase: if frame == 0 { TouchPhase::Started } else { TouchPhase::Moved },
-                    wheel: true,
-                    ..Default::default()
-                });
+                if drag {
+                    cx.simulate_mouse_move(position + point(px(0.0), px((frame + 1) as f32)), MouseButton::Left, Modifiers::default());
+                } else {
+                    cx.simulate_event(ScrollWheelEvent {
+                        position, delta: ScrollDelta::Pixels(point(px(0.0), px(-6.0))),
+                        modifiers: Modifiers::default(),
+                        touch_phase: if frame == 0 { TouchPhase::Started } else { TouchPhase::Moved },
+                        wheel: true,
+                        ..Default::default()
+                    });
+                }
                 draw(cx);
             });
         }
         totals = BUILDS.replace(None).unwrap();
         checkpoints[1] = current().retained;
-        assert_eq!(before - handle.offset().y, px(120.0), "20 events reached the inner box");
+        if drag {
+            assert!(before - handle.offset().y > px(20.0), "the held scrollbar moved the inner box");
+            cx.simulate_mouse_up(position + point(px(0.0), px(20.0)), MouseButton::Left, Modifiers::default());
+        } else {
+            assert_eq!(before - handle.offset().y, px(120.0), "20 events reached the inner box");
+        }
         view.update_in(cx, |hero, window, cx| hero.open_session(None, window, cx));
         gpui::at_test_frame(settled + std::time::Duration::from_millis(480), || draw(cx));
         checkpoints[2] = current().retained;
     });
-    eprintln!("nested wheel ({turns} turns, {members} members): {totals:?}, retained={checkpoints:?}, peak={}", usage.peak);
+    let input = if drag { "drag" } else { "wheel" };
+    eprintln!("nested {input} ({turns} turns, {members} members): {totals:?}, retained={checkpoints:?}, peak={}", usage.peak);
     assert!(totals.groups >= 20);
     assert!(totals.finished <= 2 && totals.sidebar <= 2 && totals.dock <= 2,
-        "the nested wheel rebuilt unrelated surfaces: {totals:?}");
+        "the nested {input} rebuilt unrelated surfaces: {totals:?}");
 }
 
 #[gpui::test]
 fn wheel_inside_a_short_work_group_does_not_rebuild_the_shell(cx: &mut TestAppContext) {
-    nested_wheel(cx, false);
+    nested_scroll(cx, false, false);
 }
 
 #[gpui::test]
 fn wheel_inside_a_long_work_group_does_not_rebuild_the_shell(cx: &mut TestAppContext) {
-    nested_wheel(cx, true);
+    nested_scroll(cx, true, false);
+}
+
+#[gpui::test]
+fn dragging_a_short_work_group_scrollbar_reuses_unmoved_panes(cx: &mut TestAppContext) {
+    nested_scroll(cx, false, true);
+}
+
+#[gpui::test]
+fn dragging_a_long_work_group_scrollbar_reuses_unmoved_panes(cx: &mut TestAppContext) {
+    nested_scroll(cx, true, true);
 }
 
 fn rolling_scroll(
