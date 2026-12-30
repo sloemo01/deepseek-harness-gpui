@@ -192,6 +192,9 @@ mod tests {
             cx.notify();
         });
         cx.run_until_parked();
+        // The chat goes before the view comes.
+        let later = gpui::Instant::now() + std::time::Duration::from_millis(200);
+        gpui::at_test_frame(later, || cx.update(|window, cx| window.draw(cx).clear()));
         let view = cx.debug_bounds("plugin-view").expect("the view is drawn");
         assert_eq!(view.size.width, px(390.0));
         assert!(view.size.height > px(300.0), "{view:?}");

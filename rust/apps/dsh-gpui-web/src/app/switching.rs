@@ -20,7 +20,7 @@ pub(super) const RISE: f32 = 6.0;
 /// How far the message box is down when the transcript starts to show above it.
 const CLEAR: f32 = 0.7;
 /// Seconds before a conversation that is still loading says so.
-const PATIENCE: f32 = 0.45;
+pub(super) const PATIENCE: f32 = 0.45;
 /// How long the figures of the conversation being left stand in for figures
 /// that have not been read.
 const STAND_IN: Duration = Duration::from_millis(900);

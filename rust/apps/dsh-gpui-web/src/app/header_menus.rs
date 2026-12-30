@@ -185,7 +185,7 @@ impl Hero {
 
     pub(super) fn session_panel_layout(&self, window: &Window, pinned: bool) -> Option<(f32, f32)> {
         if !super::chat::SESSION_PANEL_TOGGLE
-            || self.turn.session.is_none() || self.trajectory.is_some() || self.embedded() {
+            || self.turn.session.is_none() || self.tab_change.trajectory_shows() || self.embedded() {
             return None;
         }
         let column = self.column_width(window);

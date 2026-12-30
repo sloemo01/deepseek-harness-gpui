@@ -23,7 +23,9 @@ use dsh_client_ui_trajectory::units::u142a::{
     TrajectoryTimelineView, TrajectoryView, TrajectoryViewEvent, TrajectoryViewInput,
 };
 use dsh_ui_prelude::{Locale, locale::Catalog};
-use gpui::{AnyElement, App, Context, Entity, Subscription, Window, div, prelude::*};
+use gpui::{App, Context, Entity, Subscription, Window, prelude::*};
+#[cfg(test)]
+use gpui::div;
 use serde_json::json;
 
 use super::Hero;
@@ -124,6 +126,17 @@ impl Hero {
             TrajectoryViewEvent::LoadOlder => {}
         });
         let mux = self.follow_trajectory(&session, window, cx);
+        // The page does not say that it is loading unless that takes long.
+        if !super::motion::reduced() {
+            view.update(cx, |view, cx| view.set_quiet(true, cx));
+            let quiet = view.downgrade();
+            cx.spawn(async move |_, cx| {
+                let patience = Duration::from_secs_f32(super::switching::PATIENCE);
+                cx.background_executor().timer(patience).await;
+                let _ = quiet.update(cx, |view, cx| view.set_quiet(false, cx));
+            })
+            .detach();
+        }
         self.trajectory = Some(Trajectory {
             view,
             feed: Feed::default(),
@@ -153,20 +166,38 @@ impl Hero {
             )],
             move |_, value| {
                 let _ = target.clone().update(|_, cx| {
-                    let _ = owner.update(cx, |hero, cx| {
-                        if let Some(trajectory) = hero.trajectory.as_mut()
-                            && trajectory.feed.receive(&value)
-                        {
-                            trajectory.loading = false;
-                            hero.schedule_trajectory(cx);
-                        }
-                    });
+                    let _ = owner.update(cx, |hero, cx| hero.trajectory_received(&value, cx));
                 });
             },
             |error| log::warn!("trajectory follow: {error}"),
         )
         .map_err(|error| log::warn!("trajectory follow: {error}"))
         .ok()
+    }
+
+    /// Take one value of the followed stream. The first rows are laid out at
+    /// once, so that the page can come in.
+    pub(super) fn trajectory_received(&mut self, value: &serde_json::Value, cx: &mut Context<Self>) {
+        let Some(trajectory) = self.trajectory.as_mut() else {
+            return;
+        };
+        if !trajectory.feed.receive(value) {
+            return;
+        }
+        if std::mem::replace(&mut trajectory.loading, false) {
+            self.publish_trajectory(cx);
+        } else {
+            self.schedule_trajectory(cx);
+        }
+    }
+
+    /// Whether the open tab has its rows.
+    pub(super) fn trajectory_laid(&self) -> bool {
+        self.trajectory.as_ref().is_some_and(|trajectory| !trajectory.loading)
+    }
+
+    pub(super) fn trajectory_entity(&self) -> Option<&Entity<TrajectoryView>> {
+        self.trajectory.as_ref().map(|trajectory| &trajectory.view)
     }
 
     /// Follow the open tab's session again: the stream ends with the connection
@@ -210,9 +241,12 @@ impl Hero {
         }
     }
 
-    /// Leaving the tab releases the stream and every retained event.
+    /// Leaving the tab releases the stream and every retained event. What the
+    /// page draws stays until it has faded out.
     pub(super) fn close_trajectory(&mut self) {
-        self.trajectory = None;
+        if let Some(trajectory) = self.trajectory.take() {
+            self.tab_change.hold(trajectory.view, !trajectory.loading);
+        }
         crate::diagnostics::set_trajectory_records(0);
     }
 
@@ -271,9 +305,13 @@ impl Hero {
             bottom_clearance: trajectory.clearance,
             ..TrajectoryViewInput::default()
         };
-        trajectory
-            .view
-            .update(cx, |view, cx| view.update_input(input, cx));
+        let laid = !trajectory.loading;
+        trajectory.view.update(cx, |view, cx| {
+            if laid {
+                view.set_quiet(false, cx);
+            }
+            view.update_input(input, cx);
+        });
         cx.notify();
     }
 
@@ -286,19 +324,6 @@ impl Hero {
             trajectory.clearance = clearance;
             self.schedule_trajectory(cx);
         }
-    }
-
-    /// Toolbar, timeline and ledger below the conversation header.
-    pub(super) fn trajectory_view(&self) -> Option<AnyElement> {
-        let trajectory = self.trajectory.as_ref()?;
-        Some(
-            div()
-                .flex_1()
-                .min_h_0()
-                .w_full()
-                .child(trajectory.view.clone())
-                .into_any_element(),
-        )
     }
 }
 

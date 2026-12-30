@@ -3176,6 +3176,8 @@ impl Hero {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        // Before the panel, which follows the page that this picture shows.
+        let page = self.tab_page(window, cx);
         let panel = self.session_panel_frame(window);
         // The header jobs pill reads this roster, so it follows the open
         // session whether or not the panel is shown (oracle `JobListAction`
@@ -3186,7 +3188,8 @@ impl Hero {
         self.sync_streamed(window, cx);
         self.settle_transcript(window);
         let environment_overlay = self.environment_overlay(window, cx);
-        let visible = self.trajectory.is_none() && self.plugin_view.is_none()
+        let chat_page = page.page == super::tab_change::Page::Chat;
+        let visible = chat_page
             && (panel.is_some() || environment_overlay.is_some());
         self.environment_visibility(visible, false, cx);
         let (inset, opacity) = panel.map_or((0.0, 0.0), |(inset, _, opacity)| (inset, opacity));
@@ -3209,16 +3212,16 @@ impl Hero {
         let width = self.card_width(window) + 2.0 * clearance;
         let content_width = self.content_width(window);
         let shown = self.transcript_shows(window);
-        let chatting = self.trajectory.is_none();
+        let chatting = chat_page && !page.leaving;
         if chatting && !matches!(shown, Shown::Left(_)) {
             self.load_older_near_top(false, window, cx);
             if matches!(shown, Shown::Open(..)) {
                 self.check_older_after_layout(window, cx);
             }
         }
-        let scrollbar = (chatting && matches!(shown, Shown::Open(..))).then(|| self.transcript_scrollbar(cx));
+        let scrollbar = (chat_page && matches!(shown, Shown::Open(..))).then(|| self.transcript_scrollbar(cx));
         let drawn = match shown {
-            _ if !chatting => None,
+            _ if !chat_page => None,
             Shown::Waiting(_) => None,
             Shown::Left(_) => self.with_left(|hero| Some(hero.transcript(content_width, column - inset, window, cx))),
             Shown::Open(..) => Some(self.transcript(content_width, column - inset, window, cx)),
@@ -3266,7 +3269,7 @@ impl Hero {
             );
         }
         let hero = cx.weak_entity();
-        let floating = self.trajectory.is_some();
+        let floating = page.page == super::tab_change::Page::Trajectory;
         div()
             .relative()
             .size_full()
@@ -3291,6 +3294,7 @@ impl Hero {
                 column,
                 self.trajectory.is_some(),
                 self.plugin_view.clone(),
+                &self.tab_change.line,
                 if self.session_panel_layout(window, true).is_some() {
                     self.session_panel_pinned
                 } else {
@@ -3301,8 +3305,8 @@ impl Hero {
                 hero.clone(),
                 cx,
             )))
-            .children(self.trajectory_view())
-            .when_some(self.plugin_view.clone().filter(|_| self.trajectory.is_none()), |body, id| {
+            .children(self.trajectory_page(&page, window, cx))
+            .when_some(page.plugin(), |body, id| {
                 body.child(
                     // It takes the column's width by stretching: a percentage comes
                     // out as nothing in a narrow window.
@@ -3312,8 +3316,8 @@ impl Hero {
                     )),
                 )
             })
-            .when(self.trajectory.is_none() && self.plugin_view.is_none(), |conversation| {
-                conversation.child(
+            .when(chat_page, |conversation| {
+                conversation.child(page.moved(
                     div()
                         .relative()
                         .flex()
@@ -3346,7 +3350,7 @@ impl Hero {
                             body.child(self.docked_environment(width, opacity, cx))
                         })
                         .children(environment_overlay),
-                )
+                ))
             })
             .child(
                 div()
@@ -3357,9 +3361,11 @@ impl Hero {
                         seat.absolute()
                             .bottom_0()
                             .left_0()
-                            .child(seat_fade(p.alias_bg_base))
-                            .child(measure_seat(cx.weak_entity()))
+                            .child(page.faded(seat_fade(p.alias_bg_base)))
                     })
+                    // Measured while the chat still shows, so that the ledger
+                    // is laid out with its clearance from the start.
+                    .when(self.trajectory.is_some(), |seat| seat.child(measure_seat(cx.weak_entity())))
                     .child(
                     div()
                         .w_full()
@@ -3388,7 +3394,7 @@ impl Hero {
                         })
                 ),
             )
-            .children(scrollbar)
+            .children(scrollbar.map(|scrollbar| page.moved(scrollbar)))
     }
 }
 

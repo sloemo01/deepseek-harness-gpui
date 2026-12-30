@@ -8,12 +8,13 @@
 //! [`TrajectoryViewInput`] and [`TrajectoryViewEvent`], matching the oracle's
 //! injected `loadOlder`/`setActualDuration` seam.
 
+use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use dsh_ui_prelude::ActiveTheme;
 use dsh_ui_prelude::gpui::prelude::*;
-use dsh_ui_prelude::gpui::{Context, Entity, EventEmitter, Render, Subscription, Window, div};
+use dsh_ui_prelude::gpui::{Bounds, Context, Entity, EventEmitter, Pixels, Render, Subscription, Window, canvas, div};
 
 use crate::units::u132a::{
     TrajectorySearchIndex, TrajectoryTurnModel, Translator, trajectory_record_id,
@@ -82,6 +83,7 @@ pub struct TrajectoryView {
     pending_focus: Option<u32>,
     inspect_target: Option<InspectTarget>,
     translator: Translator,
+    ledger_place: Rc<Cell<Bounds<Pixels>>>,
     toolbar: Entity<TrajectoryToolbarView>,
     timeline: Entity<TrajectoryTimelineView>,
     table: Entity<TrajectoryTable>,
@@ -166,6 +168,7 @@ impl TrajectoryView {
             pending_focus: None,
             inspect_target: None,
             translator,
+            ledger_place: Rc::default(),
             toolbar,
             timeline,
             table,
@@ -206,6 +209,17 @@ impl TrajectoryView {
         }
         self.refresh_children(cx);
         cx.notify();
+    }
+
+    /// Leave out the captions for loading and for missing timing.
+    pub fn set_quiet(&mut self, quiet: bool, cx: &mut Context<Self>) {
+        self.timeline.update(cx, |timeline, cx| timeline.set_quiet(quiet, cx));
+        self.table.update(cx, |table, cx| table.set_quiet(quiet, cx));
+    }
+
+    /// Where the ledger was laid out last.
+    pub fn ledger_place(&self) -> Rc<Cell<Bounds<Pixels>>> {
+        self.ledger_place.clone()
     }
 
     /// Select the record of one tool call as soon as it is loaded.
@@ -437,6 +451,7 @@ enum ToggleKind {
 impl Render for TrajectoryView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = cx.theme().palette;
+        let place = self.ledger_place.clone();
         div()
             .flex()
             .flex_col()
@@ -457,7 +472,12 @@ impl Render for TrajectoryView {
                     .min_h_0()
                     .min_w_0()
                     .overflow_hidden()
-                    .child(self.table.clone()),
+                    .child(self.table.clone())
+                    .child(
+                        canvas(move |bounds, _, _| place.set(bounds), |_, (), _, _| {})
+                            .absolute()
+                            .inset_0(),
+                    ),
             )
     }
 }

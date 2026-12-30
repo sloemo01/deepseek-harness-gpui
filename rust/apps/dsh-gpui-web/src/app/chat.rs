@@ -4395,6 +4395,7 @@ pub(super) fn header(
     header_width: f32,
     trajectory: bool,
     plugin_view: Option<String>,
+    line: &super::tab_change::Line,
     panel_open: bool,
     drawer: bool,
     leading: f32,
@@ -4437,6 +4438,11 @@ pub(super) fn header(
             });
         }
     };
+    match &plugin_view {
+        _ if trajectory => line.select("view-trajectory"),
+        Some(id) => line.select(&format!("view-plugin-{id}")),
+        None => line.select("view-chat"),
+    }
     // Title row = header minus its 20px/12px insets. In the drawer the row is
     // too narrow for the preset chip no matter what the width math says.
     let start = dsh_ui_prelude::touch::pick(20.0, 16.0);
@@ -4491,11 +4497,7 @@ pub(super) fn header(
             .text_size(px(13.0))
             .line_height(px(16.0))
             .font_weight(FontWeight::MEDIUM)
-            .text_color(if active {
-                p.alias_state_business_primary
-            } else {
-                tertiary
-            })
+            .text_color(line.color(id, active, p.alias_state_business_primary, tertiary))
             .child(label)
             .when(active, |tab| {
                 tab.child(
@@ -4505,8 +4507,7 @@ pub(super) fn header(
                         .left(px(10.0))
                         .right(px(10.0))
                         .h(px(conv::TAB_INDICATOR))
-                        .rounded(px(2.0))
-                        .bg(p.alias_state_business_primary),
+                        .child(line.under(p.alias_state_business_primary)),
                 )
             })
     };

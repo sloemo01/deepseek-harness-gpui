@@ -168,6 +168,7 @@ mod stream;
 mod sticky;
 mod work_gutter;
 mod switching;
+mod tab_change;
 mod session_island;
 mod subagents;
 mod suggestion;
@@ -395,6 +396,7 @@ pub(crate) struct Hero {
     session_panel_pinned: bool,
     session_panel_motion: Option<(f64, f32)>,
     switch: Option<switching::Switch>,
+    tab_change: tab_change::TabChange,
     session_panel_overlay_motion: Option<(f64, f32)>,
     jobs: Option<jobs::Jobs>,
     computer_apps: Option<computer_apps::ComputerApps>,
@@ -931,6 +933,7 @@ impl Hero {
             session_panel_pinned: true,
             session_panel_motion: None,
             switch: None,
+            tab_change: Default::default(),
             session_panel_overlay_motion: None,
             jobs: None,
             computer_apps: None,

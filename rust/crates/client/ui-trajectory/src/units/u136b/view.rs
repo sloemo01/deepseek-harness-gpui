@@ -146,6 +146,7 @@ struct DetailsResizeDrag {
 /// Native turn-aware trajectory ledger. Platform-neutral derivation lives in
 /// `model.rs`; this entity owns interaction state, scrolling, and GPUI paint.
 pub struct TrajectoryTable {
+    quiet: bool,
     focus_handle: FocusHandle,
     translator: Translator,
     snapshot: TrajectoryTableSnapshot,
@@ -244,6 +245,7 @@ impl TrajectoryTable {
             applied_record_focus: None,
             applied_inspect: None,
             older_requested: false,
+            quiet: false,
             copy_notice: None,
             copy_generation: 0,
             program_input_state: None,
@@ -269,6 +271,13 @@ impl TrajectoryTable {
             .into_iter()
             .find(|record| trajectory_record_id(&record.cell) == id)
             .map(|record| record.cell.index)
+    }
+
+    /// Leave out the loading row.
+    pub fn set_quiet(&mut self, quiet: bool, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.quiet, quiet) != quiet {
+            cx.notify();
+        }
     }
 
     /// Replace host-owned inputs. External selection/focus/inspect requests
@@ -4438,9 +4447,10 @@ impl Render for TrajectoryTable {
         }
 
         let mut ledger = div().flex().flex_col().w_full();
-        if self.snapshot.history_loading || !self.scroll_initialized {
+        if (self.snapshot.history_loading || !self.scroll_initialized) && !self.quiet {
             ledger = ledger.child(
                 div()
+                    .debug_selector(|| "trajectory-loading".into())
                     .flex()
                     .items_center()
                     .justify_center()

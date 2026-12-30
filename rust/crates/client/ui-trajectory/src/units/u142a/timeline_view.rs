@@ -149,6 +149,7 @@ fn range_fraction(
 
 /// Native Chrome-Network-style overview timeline.
 pub struct TrajectoryTimelineView {
+    quiet: bool,
     snapshot: Rc<TrajectoryTimelineSnapshot>,
     model: Option<Rc<TrajectoryTimelineModel>>,
     locale_t: Translator,
@@ -171,6 +172,7 @@ impl TrajectoryTimelineView {
     /// Create the overview for one translator.
     pub fn new(locale_t: Translator, cx: &mut Context<Self>) -> Self {
         Self {
+            quiet: false,
             snapshot: Rc::default(),
             model: None,
             locale_t,
@@ -188,6 +190,13 @@ impl TrajectoryTimelineView {
             hover_generation: 0,
             tooltip_visible: false,
             armed_record: None,
+        }
+    }
+
+    /// Leave out the caption for missing timing.
+    pub fn set_quiet(&mut self, quiet: bool, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.quiet, quiet) != quiet {
+            cx.notify();
         }
     }
 
@@ -997,11 +1006,12 @@ impl Render for TrajectoryTimelineView {
                     cx.notify();
                 },
             ));
-        } else {
+        } else if !self.quiet {
             // Empty model: the stylesheet centers the no-timing caption.
             track = track.child(
                 div()
                     .absolute()
+                    .debug_selector(|| "trajectory-no-timing".into())
                     .top(px((style::PLOT_HEIGHT - 13.0) / 2.0))
                     .left_0()
                     .right_0()
