@@ -549,6 +549,7 @@ impl Rows {
 
     /// The transcript's rows `before` become `next`.
     pub(super) fn update(&self, before: &[ChatLine], next: &[ChatLine], change: Change) {
+        super::steps::regroup(before, next);
         let mut state = self.0.borrow_mut();
         let state = &mut *state;
         if change == Change::Toggled && !super::motion::reduced() {

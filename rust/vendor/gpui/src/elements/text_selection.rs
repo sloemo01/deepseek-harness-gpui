@@ -1,6 +1,6 @@
 use crate::{
     AnyElement, App, Bounds, Element, ElementId, GlobalElementId, Hsla, InspectorElementId,
-    IntoElement, LayoutId, Pixels, Point, SharedString, TextLayout, Window, point,
+    IntoElement, LayoutId, Pixels, Point, ScrollHandle, SharedString, TextLayout, Window, point,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -9,9 +9,20 @@ use std::{
     rc::Rc,
 };
 
-/// A place in selectable text: the row, the text element's paint order in that
-/// row, and a byte index into its text.
-type Place = (usize, usize, usize);
+/// A place in selectable text: the row, an ordered fragment within that row,
+/// and a byte index. Virtual members use their logical index in the high word.
+type Place = (usize, u64, usize);
+type FragmentKey = (usize, u64);
+const MEMBER_END: u64 = (u32::MAX as u64) << 32;
+
+fn member_order(index: usize) -> u64 {
+    debug_assert!(index < (u32::MAX - 1) as usize);
+    ((index as u64) + 1) << 32
+}
+
+fn member_index(order: u64) -> Option<usize> {
+    (order >= member_order(0) && order < MEMBER_END).then(|| ((order >> 32) - 1) as usize)
+}
 
 /// Distance below which stacked texts belong to one paragraph block.
 const BLOCK_GAP: f32 = 12.0;
@@ -34,9 +45,54 @@ struct Selection {
     /// Texts of the current frame in paint order.
     drawn: Vec<Fragment>,
     /// Texts drawn since the press, including those scrolled out of view.
-    seen: BTreeMap<(usize, usize), Seen>,
+    seen: BTreeMap<FragmentKey, Seen>,
+    /// Only populated during a selection. Contiguous members share one range,
+    /// including those that draw no selectable fragments.
+    members: BTreeMap<usize, Members>,
     /// Whether the current frame left out selected text that is not in `seen`.
     lacking: bool,
+    copy_waiting: bool,
+}
+
+#[derive(Default)]
+struct Members {
+    count: usize,
+    seen: Vec<Range<usize>>,
+}
+
+impl Members {
+    fn record(&mut self, index: usize) {
+        let at = self.seen.partition_point(|range| range.end < index);
+        if self.seen.get(at).is_some_and(|range| range.start <= index + 1) {
+            let range = &mut self.seen[at];
+            range.start = range.start.min(index);
+            range.end = range.end.max(index + 1);
+            if self.seen.get(at + 1).is_some_and(|next| next.start <= self.seen[at].end) {
+                let next = self.seen.remove(at + 1);
+                self.seen[at].end = self.seen[at].end.max(next.end);
+            }
+        } else {
+            self.seen.insert(at, index..index + 1);
+        }
+    }
+
+    fn missing(&self, mut range: Range<usize>, skip: Range<usize>, limit: usize) -> Vec<usize> {
+        let mut out = Vec::new();
+        while range.start < range.end && out.len() < limit {
+            if skip.contains(&range.start) {
+                range.start = skip.end;
+                continue;
+            }
+            let next = self.seen.partition_point(|seen| seen.end <= range.start);
+            if let Some(seen) = self.seen.get(next).filter(|seen| seen.contains(&range.start)) {
+                range.start = seen.end;
+            } else {
+                out.push(range.start);
+                range.start += 1;
+            }
+        }
+        out
+    }
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -48,7 +104,7 @@ enum Unit {
 }
 
 struct Fragment {
-    key: (usize, usize),
+    key: FragmentKey,
     layout: TextLayout,
     visible: Bounds<Pixels>,
 }
@@ -85,6 +141,7 @@ impl TextSelection {
         };
         if extend && state.anchor.is_some() {
             state.head = place..place;
+            state.copy_waiting = false;
         } else {
             state.forget();
             state.unit = match clicks {
@@ -105,7 +162,11 @@ impl TextSelection {
         if state.dragging
             && let Some(place) = state.place_at(position + state.grip)
         {
-            state.head = state.expand(place);
+            let next = state.expand(place);
+            if next != state.head {
+                state.copy_waiting = false;
+                state.head = next;
+            }
         }
     }
 
@@ -151,6 +212,7 @@ impl TextSelection {
         state.unit = Unit::Character;
         state.grip = caret.center() - position;
         state.dragging = true;
+        state.copy_waiting = false;
     }
 
     /// End the drag, keeping the selection.
@@ -196,6 +258,8 @@ impl TextSelection {
             .into_iter()
             .filter_map(|(key, seen)| Some(((to(key.0)?, key.1), seen)))
             .collect();
+        state.members = std::mem::take(&mut state.members).into_iter()
+            .filter_map(|(row, members)| Some((to(row)?, members))).collect();
         state.drawn.retain_mut(|fragment| match to(fragment.key.0) {
             Some(row) => {
                 fragment.key.0 = row;
@@ -210,12 +274,76 @@ impl TextSelection {
         self.0.borrow().range().is_none()
     }
 
+    /// Names of selected virtual members to collect, excluding the mounted
+    /// range (which will paint normally). At most `limit` names are returned.
+    pub fn missing_members(&self, row: usize, count: usize, mounted: Range<usize>, limit: usize) -> Vec<usize> {
+        let state = self.0.borrow();
+        let Some(range) = state.range().and_then(|range| member_range(&range, row, count)) else {
+            return Vec::new();
+        };
+        match state.members.get(&row) {
+            Some(members) => members.missing(range, mounted, limit),
+            None => Members::default().missing(range, mounted, limit),
+        }
+    }
+
+    /// Whether copying now would omit one or more selected virtual members.
+    pub fn missing_member_text(&self) -> bool {
+        let state = self.0.borrow();
+        state.range().is_some_and(|range| state.missing_members(&range))
+    }
+
+    /// Defer copying until the current virtual selection has been collected.
+    /// Returns false when there is no member work left to wait for.
+    pub fn defer_member_copy(&self) -> bool {
+        let mut state = self.0.borrow_mut();
+        state.copy_waiting = state.range().is_some_and(|range| state.missing_members(&range));
+        state.copy_waiting
+    }
+
+    /// Whether the caller should finish a previously deferred copy now.
+    pub fn member_copy_ready(&self) -> bool {
+        let state = self.0.borrow();
+        state.copy_waiting && state.range().is_some_and(|range| !state.missing_members(&range))
+    }
+
+    /// Return a completed deferred copy once, without copying a changed range.
+    pub fn take_member_copy(&self) -> Option<String> {
+        if !self.member_copy_ready() { return None; }
+        self.0.borrow_mut().copy_waiting = false;
+        self.text()
+    }
+
+    /// The logical member sequence changes at `first`. Keep the selection if
+    /// both ends are before the change, and discard stale captured fragments.
+    pub fn invalidate_members(&self, row: usize, first: usize) {
+        let mut state = self.0.borrow_mut();
+        let start = member_order(first);
+        if state.anchor.as_ref().is_some_and(|anchor| {
+            [anchor.start, anchor.end, state.head.start, state.head.end].into_iter()
+                .any(|place| place.0 == row && (start..MEMBER_END).contains(&place.1))
+        }) {
+            state.forget();
+            return;
+        }
+        state.seen.retain(|&(at, order), _| at != row || !(start..MEMBER_END).contains(&order));
+        if let Some(members) = state.members.get_mut(&row) {
+            members.seen.retain(|range| range.start < first);
+            if let Some(last) = members.seen.last_mut() {
+                last.end = last.end.min(first);
+            }
+        }
+    }
+
     /// The selected text. Texts beside each other are joined by a space,
     /// stacked ones by a line break, and separate blocks by an empty line.
     /// Table cells are joined by tabs and table rows by line breaks.
     pub fn text(&self) -> Option<String> {
         let state = self.0.borrow();
         let range = state.range()?;
+        if state.missing_members(&range) {
+            return None;
+        }
         let mut out = String::new();
         let mut previous: Option<(usize, &Seen)> = None;
         let first = (range.start.0, range.start.1);
@@ -263,7 +391,11 @@ impl TextSelection {
         let Some(range) = state.range() else {
             return Vec::new();
         };
+        if state.missing_members(&range) {
+            return Vec::new();
+        }
         let mut rows: Vec<SelectedRow> = Vec::new();
+        let mut previous = None;
         for (key, seen) in state
             .seen
             .range((range.start.0, range.start.1)..=(range.end.0, range.end.1))
@@ -292,9 +424,13 @@ impl TextSelection {
                         continue;
                     }
                     if !row.text.is_empty() {
-                        let overlap = row.bounds.bottom().min(bounds.bottom())
-                            - row.bounds.top().max(bounds.top());
-                        let gap = f32::from(bounds.top() - row.bounds.bottom());
+                        // Virtual fragments may have been captured at different
+                        // scroll offsets. Their logical bounds remain comparable.
+                        let (before, next) = if state.members.contains_key(&key.0) {
+                            (previous.unwrap_or(seen.bounds), seen.bounds)
+                        } else { (row.bounds, bounds) };
+                        let overlap = before.bottom().min(next.bottom()) - before.top().max(next.top());
+                        let gap = f32::from(next.top() - before.bottom());
                         row.text.push_str(if overlap > seen.line_height / 2.0 {
                             " "
                         } else if gap.abs() < BLOCK_GAP {
@@ -314,6 +450,7 @@ impl TextSelection {
                     after,
                 }),
             }
+            previous = Some(seen.bounds);
         }
         rows
     }
@@ -348,6 +485,17 @@ impl Selection {
         self.anchor = None;
         self.dragging = false;
         self.seen.clear();
+        self.members.clear();
+        self.copy_waiting = false;
+    }
+
+    fn missing_members(&self, range: &Range<Place>) -> bool {
+        self.members.range(range.start.0..=range.end.0).any(|(&row, members)| {
+            member_range(range, row, members.count).is_some_and(|wanted| {
+                let at = members.seen.partition_point(|part| part.end <= wanted.start);
+                !members.seen.get(at).is_some_and(|part| part.start <= wanted.start && part.end >= wanted.end)
+            })
+        })
     }
 
     fn range(&self) -> Option<Range<Place>> {
@@ -392,6 +540,20 @@ impl Selection {
     }
 }
 
+fn member_range(range: &Range<Place>, row: usize, count: usize) -> Option<Range<usize>> {
+    if row < range.start.0 || row > range.end.0 {
+        return None;
+    }
+    let start = if row == range.start.0 {
+        if range.start.1 >= MEMBER_END { count } else { member_index(range.start.1).unwrap_or(0) }
+    } else { 0 };
+    let end = if row == range.end.0 {
+        if range.end.1 < member_order(0) { 0 }
+        else { member_index(range.end.1).map_or(count, |last| last + 1).min(count) }
+    } else { count };
+    (start < end).then_some(start..end)
+}
+
 impl Seen {
     fn new(layout: &TextLayout, source: SharedString, scope: &TextScope) -> Self {
         let mut bounds = layout.bounds();
@@ -408,7 +570,7 @@ impl Seen {
 }
 
 /// Bytes of a text that `range` covers.
-fn covered(range: &Range<Place>, key: (usize, usize), len: usize) -> Range<usize> {
+fn covered(range: &Range<Place>, key: FragmentKey, len: usize) -> Range<usize> {
     let at = |place: Place| match (place.0, place.1).cmp(&key) {
         std::cmp::Ordering::Less => 0,
         std::cmp::Ordering::Equal => place.2.min(len),
@@ -469,31 +631,32 @@ pub(crate) struct TextScope {
     selection: TextSelection,
     row: usize,
     origin: Point<Pixels>,
-    next: Rc<Cell<usize>>,
+    next: Rc<Cell<u64>>,
     table: bool,
+    collect: bool,
 }
 
 impl TextScope {
     /// Whether the last frame left out selected text that was never drawn.
     pub(crate) fn lacks_text(&self) -> bool {
-        self.selection.0.borrow().lacking
+        self.collect || self.selection.0.borrow().lacking
     }
 
     /// Texts of this row so far.
     pub(crate) fn texts(&self) -> usize {
-        self.next.get()
+        self.next.get() as u32 as usize
     }
 
     /// Leave the places of `texts` texts that are not drawn. Returns whether
     /// they have to be, because the selection covers text it does not know.
     pub(crate) fn pass(&self, texts: usize) -> bool {
-        let first = self.next.replace(self.next.get() + texts);
+        let first = self.next.replace(self.next.get() + texts as u64);
         let mut state = self.selection.0.borrow_mut();
         let Some(range) = state.range() else {
             return false;
         };
         let (start, end) = ((range.start.0, range.start.1), (range.end.0, range.end.1));
-        let lacking = (first..first + texts)
+        let lacking = (first..first + texts as u64)
             .map(|text| (self.row, text))
             .any(|key| (start..=end).contains(&key) && !state.seen.contains_key(&key));
         state.lacking |= lacking;
@@ -533,8 +696,19 @@ pub struct SelectableRow {
 
 enum Cover {
     Row(TextSelection, usize),
+    Member { index: usize, count: usize, scroll: Option<ScrollHandle> },
     Table,
     Nothing,
+}
+
+/// Give a virtual member a stable fragment order within the enclosing row.
+/// Wrap one contiguous run of members per row; `index` is the logical index,
+/// not the member's index in the mounted children. With `scroll`, captures
+/// use the member's position in the contents, not its position in the viewport.
+/// Without it the member is already at its logical position and will collect
+/// nested deferred texts under the caller's empty clip.
+pub fn selectable_member(index: usize, count: usize, scroll: Option<&ScrollHandle>, child: impl IntoElement) -> SelectableRow {
+    SelectableRow { cover: Cover::Member { index, count, scroll: scroll.cloned() }, child: child.into_any_element() }
 }
 
 /// Let `selection` cover the text inside `child`. `row` orders the rows.
@@ -574,6 +748,12 @@ impl SelectableRow {
                 origin: bounds.origin,
                 next: Rc::default(),
                 table: false,
+                collect: false,
+            }),
+            Cover::Member { index, scroll, .. } => window.text_scope.clone().map(|scope| {
+                scope.next.set(scope.next.get().max(MEMBER_END));
+                let origin = scope.origin + scroll.as_ref().map_or(Point::default(), ScrollHandle::offset);
+                TextScope { next: Rc::new(Cell::new(member_order(*index))), origin, collect: scroll.is_none(), ..scope }
             }),
             Cover::Table => window.text_scope.clone().map(|scope| TextScope {
                 table: true,
@@ -635,13 +815,32 @@ impl Element for SelectableRow {
         let outer = std::mem::replace(&mut window.text_scope, scope.clone());
         self.child.paint(window, cx);
         window.text_scope = outer;
-        if let (Some(scope), Cover::Row(..)) = (scope, &self.cover) {
-            let drawn = (scope.row, scope.next.get());
+        if let Some(scope) = scope {
             let mut state = scope.selection.0.borrow_mut();
-            state
-                .seen
-                .retain(|key, _| key.0 != drawn.0 || key.1 < drawn.1);
+            let next = scope.next.get();
+            match &self.cover {
+                Cover::Row(..) => {
+                    if next < MEMBER_END {
+                        state.members.remove(&scope.row);
+                    }
+                    forget_after(&mut state.seen, scope.row, next, None);
+                }
+                Cover::Member { index, count, .. } if state.anchor.is_some() => {
+                    let members = state.members.entry(scope.row).or_default();
+                    members.count = *count;
+                    members.record(*index);
+                    forget_after(&mut state.seen, scope.row, next, Some(member_order(index + 1)));
+                }
+                _ => {}
+            }
         }
+    }
+}
+
+fn forget_after(seen: &mut BTreeMap<FragmentKey, Seen>, row: usize, next: u64, end: Option<u64>) {
+    let range = (row, next)..=(row, end.map_or(u64::MAX, |end| end - 1));
+    while let Some(key) = seen.range(range.clone()).next().map(|(&key, _)| key) {
+        seen.remove(&key);
     }
 }
 

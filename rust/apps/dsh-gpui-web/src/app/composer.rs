@@ -70,6 +70,16 @@ fn keep_selection(selection: &gpui::TextSelection, old: &[ChatLine], new: &[Chat
         }
     };
     let moved = (first..=last).any(|ix| to(ix) != Some(ix));
+    for ix in first..=last.min(old.len().saturating_sub(1)) {
+        if let Some(ChatLine::Summary { members: before, .. }) = old.get(ix)
+            && let Some(ChatLine::Summary { members: after, .. }) = to(ix).and_then(|ix| new.get(ix))
+        {
+            let same = before.iter().zip(after).take_while(|(a, b)| a.key == b.key).count();
+            if same < before.len() {
+                selection.invalidate_members(ix, same);
+            }
+        }
+    }
     if moved {
         selection.move_rows(to);
     }
@@ -2934,6 +2944,7 @@ impl Hero {
             let line = lines.get(ix)?;
             Some(chat::render_line(
                 line,
+                ix,
                 ix == 0,
                 ix + 1 == lines.len(),
                 window.viewport_size().height,
@@ -2974,7 +2985,7 @@ impl Hero {
             let Some((line, key)) = lines.get(ix).filter(|line| !line.flying())
                 .and_then(|line| Some((line, line.key()?))) else { return row };
             let direct = matches!(line, ChatLine::Summary { members, expanded: true, .. }
-                if moving.children_moving(members));
+                if moving.children_moving(&members[super::steps::mounted_members(key, members.len())]));
             moving.seat_following(key, row, column, direct)
         };
         let list = list(self.turn.list.clone(), move |ix, window, cx| rows(ix, window, cx));

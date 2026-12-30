@@ -3254,6 +3254,8 @@ enum ScrollStrategy {
     #[default]
     FirstVisible,
     Top,
+    /// The viewport starts this many pixels inside the laid-out child.
+    Anchor(Pixels),
 }
 
 /// A handle to the scrollable aspects of an element.
@@ -3351,6 +3353,16 @@ impl ScrollHandle {
         });
     }
 
+    /// Keep a child at the same reading position when the sizes of earlier
+    /// children change. `inset` is the distance from its start to the viewport
+    /// start. Use the next layout's child index, including any spacers.
+    pub fn anchor_item(&self, ix: usize, inset: Pixels) {
+        self.0.borrow_mut().active_item = Some(ScrollActiveItem {
+            index: ix,
+            strategy: ScrollStrategy::Anchor(inset),
+        });
+    }
+
     /// Scrolls the minimal amount to either ensure that the child is
     /// fully visible or the top element of the view depends on the
     /// scroll strategy
@@ -3377,6 +3389,9 @@ impl ScrollHandle {
                     }
                     ScrollStrategy::Top => {
                         scroll_offset.y = state.bounds.top() - bounds.top();
+                    }
+                    ScrollStrategy::Anchor(inset) => {
+                        scroll_offset.y = state.bounds.top() - bounds.top() - inset;
                     }
                 }
 

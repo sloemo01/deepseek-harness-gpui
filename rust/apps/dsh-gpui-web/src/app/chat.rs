@@ -1649,6 +1649,7 @@ pub(super) fn rows_stamp(content_width: f32, column: f32, font_size: f32) -> u64
 /// Render one transcript row inside the centred chat column.
 pub(super) fn render_line(
     line: &ChatLine,
+    index: usize,
     first: bool,
     last: bool,
     viewport_height: gpui::Pixels,
@@ -2959,6 +2960,7 @@ pub(super) fn render_line(
                     live: live.as_ref(),
                     expanded: *expanded,
                     members,
+                    selection_row: Some(index),
                 },
                 super::steps::Type { body: font_size, session },
                 viewport_height,

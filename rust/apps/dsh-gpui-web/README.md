@@ -169,7 +169,7 @@ The keyless test types `/`, checks that at least eight rows open, filters to Com
 
 ### Session sidebar
 
-Drag over the transcript to select text, double-click for a word and triple-click for a line; Cmd+C or Ctrl+C copies it. Text that was never drawn, such as rows skipped by dragging the scrollbar before a shift-click, is missing from the copy.
+Drag over the transcript to select text, double-click for a word and triple-click for a line; Cmd+C or Ctrl+C copies it. Inside an open work group, Shift-click across a scroll jump collects the missing members of the selection before copying. Whole transcript rows that were never drawn can still be missing from the copy.
 
 The Sessions control loads the latest 128 sessions from the Host. Choose New session to return to the hero or select a saved session to restore its transcript. The browser keeps one active Session follow stream. Run the keyless test with `--sessions true` to verify both paths.
 
@@ -178,6 +178,8 @@ A saved chat opens at its newest page, even if that page starts inside a turn. T
 A settled tool call shares the exact-sized text of its history event. The call keeps header facts rather than a second parsed result; cards and plugin views can read the full result from that text.
 
 Closed work rows keep their headers but not their card bodies. Opening a row builds its card; a visible closing row keeps the body until the animation ends. An open body outside the viewport can be rebuilt at the same size when it comes back into view.
+
+Large open work groups keep their full scrollbar extent but draw only members around the visible area. A running group follows the newest member until the reader scrolls up. A height change above the viewport keeps the member at the top in place.
 
 An edit row lists its paths on one line, with one ellipsis if needed. The size and changed-line counts remain visible beyond it. In a finished row, only the visible names of openable files are underlined and clickable; a comma or an empty part of the row still opens or closes the edit details.
 

@@ -22,7 +22,7 @@ const EDGE_MAX: f32 = 40.0;
 /// Copy the selected transcript or preview text on the platform shortcut.
 pub(super) fn copy_shortcut(cx: &mut Context<Hero>) -> Subscription {
     let hero = cx.weak_entity();
-    cx.intercept_keystrokes(move |event: &KeystrokeEvent, _, cx: &mut App| {
+    cx.intercept_keystrokes(move |event: &KeystrokeEvent, window, cx: &mut App| {
         if super::plugin_bridge::full_client_active() {
             return;
         }
@@ -42,15 +42,26 @@ pub(super) fn copy_shortcut(cx: &mut Context<Hero>) -> Subscription {
         {
             return;
         }
-        let text = hero.read_with(cx, |hero, _| {
+        let result = hero.read_with(cx, |hero, _| {
+            if hero.turn.selection.defer_member_copy() {
+                return (true, None);
+            }
             let transcript = hero.turn.selection.text();
-            transcript
+            let text = transcript
                 .map(|text| super::md::without_padding(&text))
-                .or_else(|| hero.selected_preview_text())
+                .or_else(|| hero.selected_preview_text());
+            (false, text)
         });
-        if let Ok(Some(text)) = text {
-            cx.write_to_clipboard(ClipboardItem::new_string(text));
-            cx.stop_propagation();
+        match result {
+            Ok((true, _)) => {
+                window.refresh();
+                cx.stop_propagation();
+            }
+            Ok((false, Some(text))) => {
+                cx.write_to_clipboard(ClipboardItem::new_string(text));
+                cx.stop_propagation();
+            }
+            _ => {}
         }
     })
 }

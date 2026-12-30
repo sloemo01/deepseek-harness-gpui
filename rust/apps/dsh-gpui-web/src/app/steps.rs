@@ -34,6 +34,8 @@ use super::think_mark::{self, think_mark};
 use super::tool_call::{Link, View};
 use super::work_gutter;
 
+mod extent;
+
 /// `.body`: `min(400px, 50vh)`.
 const BODY_MAX: f32 = 400.0;
 /// Added while a step with a picture is open, so the tallest one shows whole
@@ -42,6 +44,11 @@ const PICTURE_ROOM: f32 = 280.0;
 /// Part of the remaining distance covered per frame while following.
 const GLIDE: f32 = 0.22;
 const FADE: f32 = 24.0;
+/// The regular header height is shared by the drawing and the group estimate.
+const HEADER_HEIGHT: f32 = 24.0;
+/// A short group can draw directly, including unusual cards with no estimate.
+const SMALL_GROUP: usize = 18;
+const GROUP_OVERDRAW: f32 = 32.0;
 pub(super) const ROW_GAP: f32 = 4.0;
 pub(super) const GROUP_BODY_GAP: f32 = 8.0;
 const FADE_MS: f64 = 100.0;
@@ -123,7 +130,7 @@ impl Type<'_> {
     }
 }
 
-#[derive(Clone, Default)]
+#[derive(Default)]
 struct Scroller {
     handle: ScrollHandle,
     bar: Scrollbar,
@@ -132,9 +139,111 @@ struct Scroller {
     /// Position and floor of the last frame; any other position is the reader's.
     seen: Option<(Pixels, Pixels)>,
     pinned: bool,
+    initial_bottom: bool,
+    column: f32,
+    extent: extent::Extent,
+    pictured: Option<bool>,
+    anchor_before_layout: Option<Pixels>,
+    /// `None` for a short group with all of its children mounted.
+    mounted: Option<Range<usize>>,
 }
 
 impl Scroller {
+    fn rebase_members(&mut self, before: &[Member], after: &[Member]) {
+        self.pictured = None;
+        let Some(mounted) = self.mounted.as_ref() else { return };
+        let top = -self.handle.offset().y;
+        let ix = self.extent.item_at(top);
+        let inset = top - self.extent.edge(ix);
+        let common = before.iter().zip(after).take_while(|(a, b)| a.key == b.key).count();
+        self.extent.replace_tail(after.len(), common);
+        // An offscreen collapse drops a previously measured body at once. In
+        // sight it keeps the old extent until its disclosure animation is drawn.
+        for (index, (a, b)) in before.iter().zip(after).take(common).enumerate() {
+            if a.expanded && !b.expanded && !mounted.contains(&index) {
+                self.extent.measure(index, self.extent.base(index));
+            }
+        }
+        if self.following || self.initial_bottom || ix >= before.len() {
+            return;
+        }
+        let anchor = if ix < common { ix } else {
+            after[common..].iter().position(|member| member.key == before[ix].key)
+                .map_or(common.min(after.len().saturating_sub(1)), |at| common + at)
+        };
+        let next = self.extent.edge(anchor) + inset;
+        if (next - top).abs() > px(0.01) {
+            self.handle.set_offset(point(self.handle.offset().x, -next.max(px(0.0))));
+            self.pinned = true;
+        }
+    }
+
+    fn mounted_at(&self, ix: usize) -> Option<usize> {
+        if let Some(mounted) = &self.mounted {
+            mounted.contains(&ix).then(|| ix - mounted.start + usize::from(mounted.start > 0))
+        } else {
+            Some(ix)
+        }
+    }
+
+    fn bounds_for_item(&self, ix: usize) -> Option<gpui::Bounds<Pixels>> {
+        if let Some(bounds) = self.mounted_at(ix).and_then(|ix| self.handle.bounds_for_item(ix)) {
+            return Some(bounds);
+        }
+        let top = self.extent.edge(ix);
+        let height = self.extent.edge(ix + 1) - top;
+        let viewport = self.handle.bounds();
+        (height > px(0.0)).then(|| gpui::Bounds::new(
+            point(viewport.left(), viewport.top() + top), size(viewport.size.width, height),
+        ))
+    }
+
+    fn mount(&mut self, count: usize, cap: Pixels, column: f32, typ: Type) -> (Range<usize>, Pixels, Pixels) {
+        self.anchor_before_layout = None;
+        let first = px(HEADER_HEIGHT + typ.delta());
+        let keep = if self.column == column { count } else { 0 };
+        self.extent.resize(count, keep, first + px(ROW_GAP), first);
+        self.column = column;
+        if count <= SMALL_GROUP {
+            self.mounted = None;
+            return (0..count, px(0.0), px(0.0));
+        }
+        let max = (self.extent.full() - cap).max(px(0.0));
+        let top = if self.initial_bottom { max } else { (-self.handle.offset().y).clamp(px(0.0), max) };
+        let margin = px(GROUP_OVERDRAW);
+        let range = self.extent.intersecting(top - margin, top + cap + margin);
+        let head = self.extent.edge(range.start);
+        let tail = self.extent.full() - self.extent.edge(range.end);
+        let manual = self.seen.is_some_and(|(seen, _)| (seen - top).abs() > px(0.5));
+        let anchor = self.extent.item_at(top);
+        if !self.initial_bottom && (!self.following || manual) && range.contains(&anchor) {
+            let child = anchor - range.start + usize::from(range.start > 0);
+            self.handle.anchor_item(child, top - self.extent.edge(anchor));
+            if !manual {
+                self.anchor_before_layout = Some(top);
+            }
+        }
+        self.mounted = Some(range.clone());
+        (range, head, tail)
+    }
+
+    /// Adopt the exact sizes of mounted children. Prepaint already anchored
+    /// the offset to their new layout; do not mistake that adjustment for input.
+    fn measure_mounted(&mut self) -> bool {
+        self.initial_bottom = false;
+        let Some(range) = self.mounted.clone() else { return false };
+        if self.anchor_before_layout.take().is_some_and(|before| (before + self.handle.offset().y).abs() > px(0.01)) {
+            self.pinned = true;
+        }
+        let mut changed = false;
+        for (child, ix) in (usize::from(range.start > 0)..).zip(range) {
+            if let Some(bounds) = self.handle.bounds_for_item(child) {
+                changed |= self.extent.measure(ix, bounds.size.height).abs() > px(0.01);
+            }
+        }
+        changed
+    }
+
     /// `ScrollFollow.sample`: adopt the painted position, then glide toward
     /// the floor. Returns whether another frame is due.
     fn follow(&mut self) -> bool {
@@ -181,12 +290,33 @@ pub(super) fn reset() {
     work_gutter::reset();
 }
 
+/// Preserve the inner reader when a transcript derivation appends, inserts or
+/// removes members. This runs on a changed transcript, not each drawing frame.
+pub(super) fn regroup(before: &[super::chat::ChatLine], after: &[super::chat::ChatLine]) {
+    use super::chat::ChatLine;
+    SCROLLERS.with_borrow_mut(|all| {
+        if all.is_empty() { return; }
+        for (ix, line) in after.iter().enumerate() {
+            let ChatLine::Summary { key, expanded: true, members: next, .. } = line else { continue };
+            let Some(scroller) = all.get_mut(key) else { continue };
+            let same = |line: &&ChatLine| line.key() == Some(key.as_str());
+            if let Some(ChatLine::Summary { members: prev, .. }) = before.get(ix).filter(same).or_else(|| before.iter().find(same)) {
+                scroller.rebase_members(prev, next);
+            }
+        }
+    });
+}
+
 pub(super) fn near_members(key: &str, count: usize) -> std::ops::Range<usize> {
     SCROLLERS.with_borrow(|all| {
         let Some(scroller) = all.get(key) else { return 0..count.min(12) };
         let handle = &scroller.handle;
         let viewport = handle.bounds();
         let scroll = handle.offset().y;
+        if scroller.mounted.is_some() {
+            let near = scroller.extent.intersecting(-scroll - px(80.0), -scroll + viewport.size.height + px(80.0));
+            return near.start.min(count)..near.end.min(count);
+        }
         let mut seen = (0..count).filter(|ix| handle.bounds_for_item(*ix).is_some_and(|bounds| {
             bounds.bottom() + scroll >= viewport.top() - px(80.0)
                 && bounds.top() + scroll <= viewport.bottom() + px(80.0)
@@ -196,12 +326,18 @@ pub(super) fn near_members(key: &str, count: usize) -> std::ops::Range<usize> {
     })
 }
 
+/// The group members built for the current picture.
+pub(super) fn mounted_members(key: &str, count: usize) -> Range<usize> {
+    SCROLLERS.with_borrow(|all| all.get(key).and_then(|scroller| scroller.mounted.clone()))
+        .map_or(0..count, |range| range.start.min(count)..range.end.min(count))
+}
+
 /// Keep a group's inner reader at the title when its body is closed below it.
 pub(super) fn pin_member_header(key: &str, ix: usize, inset: Pixels, head_height: Pixels) -> bool {
     SCROLLERS.with_borrow_mut(|all| {
         let Some(scroller) = all.get_mut(key) else { return false };
         let handle = &scroller.handle;
-        let Some(bounds) = handle.bounds_for_item(ix) else { return false };
+        let Some(bounds) = scroller.bounds_for_item(ix) else { return false };
         let offset = handle.offset();
         let top = handle.bounds().top();
         let head = bounds.top() + inset;
@@ -219,6 +355,7 @@ pub(super) fn pin_member_header(key: &str, ix: usize, inset: Pixels, head_height
 pub(super) fn opened(key: &str, running: bool) {
     let scroller = Scroller {
         seen: (!running).then_some((px(0.0), px(0.0))),
+        initial_bottom: running,
         ..Scroller::default()
     };
     if running {
@@ -761,9 +898,9 @@ pub(super) fn retry(
                 .flex()
                 .items_center()
                 .on_hover(track_hover(key))
-                .h(px(24.0 + typ.delta()))
+                .h(px(HEADER_HEIGHT + typ.delta()))
                 .text_size(px(size))
-                .line_height(px(24.0 + typ.delta()))
+                .line_height(px(HEADER_HEIGHT + typ.delta()))
                 .text_color(color)
                 .cursor_pointer()
                 .on_click(move |_, _, cx| {
@@ -960,9 +1097,9 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
         .items_center()
         .overflow_hidden()
         .on_hover(track_hover(key))
-        .h(px(24.0 + typ.delta()))
+        .h(px(HEADER_HEIGHT + typ.delta()))
         .text_size(px(typ.secondary()))
-        .line_height(px(24.0 + typ.delta()))
+        .line_height(px(HEADER_HEIGHT + typ.delta()))
         .text_color(color)
         .when(expandable, |row| {
             let (key, hero) = (key.clone(), hero.clone());
@@ -1082,8 +1219,8 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
     let body = body.map(|body| {
         let Some(rows) = rows.filter(|_| view.is_some() && disclosure == Disclosure::Open) else { return body };
         let key = key.to_owned();
-        // An open group lays out even its far members. Keep the measured shape,
-        // but let those cards' models go after layout.
+        // The group may itself be beyond the outer viewport. Keep a mounted
+        // card's measured shape but release its model when no longer near it.
         div().relative().child(body).child(canvas(|_, _, _| {}, move |bounds, _, window, _| {
             let sight = window.sight();
             if bounds.bottom() < sight.top() - sight.size.height || bounds.top() > sight.bottom() + sight.size.height {
@@ -1166,9 +1303,9 @@ fn program_row(
         .items_center()
         .overflow_hidden()
         .on_hover(track_hover(key))
-        .h(px(24.0 + typ.delta()))
+        .h(px(HEADER_HEIGHT + typ.delta()))
         .text_size(px(typ.secondary()))
-        .line_height(px(24.0 + typ.delta()))
+        .line_height(px(HEADER_HEIGHT + typ.delta()))
         .text_color(color)
         .when(toggles, |row| {
             let (key, hero) = (key.to_owned(), hero.clone());
@@ -1232,9 +1369,9 @@ fn omission_row(
         .id(SharedString::from(key.to_owned()))
         .flex()
         .items_center()
-        .h(px(24.0 + typ.delta()))
+        .h(px(HEADER_HEIGHT + typ.delta()))
         .text_size(px(typ.secondary()))
-        .line_height(px(24.0 + typ.delta()))
+        .line_height(px(HEADER_HEIGHT + typ.delta()))
         .text_color(color)
         .rounded(px(dsh_ui_prelude::metrics::radius::SM))
         .cursor_pointer()
@@ -1295,6 +1432,7 @@ pub(super) struct Group<'a> {
     pub(super) live: Option<&'a LiveTitle>,
     pub(super) expanded: bool,
     pub(super) members: &'a [Member],
+    pub(super) selection_row: Option<usize>,
 }
 
 /// `processTitle`: what a group's finished work was.
@@ -1440,7 +1578,10 @@ pub(super) fn group(
             let body = scroll_box(&group, typ, viewport_height, column, hero, cx);
             disclosure_body(body, disclosure)
         }),
-        Disclosure::Closed => None,
+        Disclosure::Closed => {
+            SCROLLERS.with_borrow_mut(|all| all.remove(group.key));
+            None
+        }
     };
     div()
         .relative()
@@ -1466,6 +1607,15 @@ mod heading_tests {
 
     thread_local! {
         pub(super) static DRAWN_BODY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        pub(super) static MEMBER_PASSES: std::cell::Cell<Option<[usize; 3]>> = const { std::cell::Cell::new(None) };
+        pub(super) static EDGES: std::cell::Cell<Option<[bool; 2]>> = const { std::cell::Cell::new(None) };
+    }
+
+    pub(super) fn count_member(phase: usize) {
+        if let Some(mut count) = MEMBER_PASSES.get() {
+            count[phase] += 1;
+            MEMBER_PASSES.set(Some(count));
+        }
     }
 
     struct Work {
@@ -1482,7 +1632,7 @@ mod heading_tests {
             };
             let width = f32::from(window.viewport_size().width);
             let body = group(
-                &Group { key, kinds, live: live.as_ref(), expanded: *expanded, members },
+                &Group { key, kinds, live: live.as_ref(), expanded: *expanded, members, selection_row: None },
                 Type { body: 14.0, session: Some("test-work") },
                 px(300.0),
                 width,
@@ -1773,6 +1923,144 @@ mod heading_tests {
     }
 
     #[gpui::test]
+    fn open_group_builds_only_members_near_the_viewport(cx: &mut TestAppContext) {
+        use crate::stack_segment::measurement::{current, measured};
+
+        init(cx);
+        let (view, cx) = cx.add_window_view(|window, cx| Work {
+            hero: cx.new(|cx| Hero::new(window, cx)), line: open_line("baseline", 0),
+        });
+        let mut cases = Vec::new();
+        let mut counted = None;
+        for n in [30, 250, 2_000] {
+            let key = format!("counted-{n}:group");
+            let mut passes = [[0; 3]; 3];
+            let mut bytes = [0; 4];
+            let mut range = 0..0;
+            let measure = measured(|| {
+                opened(&key, false);
+                view.update(cx, |view, cx| {
+                    view.line = open_line(&key, n);
+                    cx.notify();
+                });
+                let paint = |cx: &mut gpui::VisualTestContext| {
+                    MEMBER_PASSES.set(Some([0; 3]));
+                    cx.update(|window, cx| {
+                        window.refresh();
+                        window.draw(cx).clear();
+                    });
+                    MEMBER_PASSES.replace(None).unwrap()
+                };
+                passes[0] = paint(cx);
+                assert_eq!(EDGES.get(), Some([false, true]));
+                bytes[0] = current().retained;
+                let handle = SCROLLERS.with_borrow(|all| all[&key].handle.clone());
+                handle.set_offset(point(px(0.0), -handle.max_offset().height / 2.0));
+                passes[1] = paint(cx);
+                assert_eq!(EDGES.get(), Some([true, true]));
+                bytes[1] = current().retained;
+                handle.set_offset(point(px(0.0), -handle.max_offset().height));
+                passes[2] = paint(cx);
+                assert_eq!(EDGES.get(), Some([true, false]));
+                bytes[2] = current().retained;
+                range = near_members(&key, n);
+                drop(handle);
+                view.update(cx, |view, cx| {
+                    view.line = line("baseline", None, vec![StepKind::Read]);
+                    cx.notify();
+                });
+                SCROLLERS.with_borrow_mut(|all| all.remove(&key));
+                paint(cx);
+                paint(cx);
+                bytes[3] = current().retained;
+            });
+            eprintln!("open members={n} passes={passes:?} retained={bytes:?} peak={} bottom={range:?}", measure.peak);
+            cases.push((n, passes));
+            counted = Some(range);
+        }
+        assert_eq!(counted.unwrap().end, 2_000);
+        assert!(cases.iter().all(|(_, passes)| passes.iter().all(|pass| pass.iter().all(|count| *count <= 32))),
+            "an open group's work grows with offscreen members: {cases:?}");
+    }
+
+    #[gpui::test]
+    fn a_group_selection_copies_members_skipped_by_a_scroll_jump(cx: &mut TestAppContext) {
+        struct Selecting(Work);
+
+        impl Render for Selecting {
+            fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let Work { hero, line } = &self.0;
+                let selection = hero.read(cx).turn.selection.clone();
+                let ChatLine::Summary { key, members, kinds, .. } = line else { unreachable!() };
+                let width = f32::from(window.viewport_size().width);
+                let body = group(
+                    &Group { key, kinds, live: None, expanded: true, members, selection_row: Some(3) },
+                    Type { body: 14.0, session: Some("test-work") }, px(300.0), width, &hero.downgrade(), cx,
+                );
+                let start = selection.clone();
+                div().relative().child(canvas(|_, _, _| (), move |_, (), _, _| {
+                    start.begin_frame(gpui::Hsla::default());
+                }).absolute().inset_0()).child(gpui::selectable_row(&selection, 3, body))
+            }
+        }
+
+        init(cx);
+        let key = "copy-virtual:group";
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut line = open_line(key, 70);
+            let ChatLine::Summary { members, .. } = &mut line else { unreachable!() };
+            for (ix, member) in members.iter_mut().enumerate() {
+                member.step.summary = format!("marker-{ix:02}-猫").into();
+            }
+            Selecting(Work { hero: cx.new(|cx| Hero::new(window, cx)), line })
+        });
+        let selection = view.read_with(cx, |view, cx| view.0.hero.read(cx).turn.selection.clone());
+        let draw = |cx: &mut gpui::VisualTestContext| cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear();
+        });
+        let target = |ix: usize, end: bool| SCROLLERS.with_borrow(|all| {
+            let scroller = &all[key];
+            let bounds = scroller.bounds_for_item(ix).unwrap();
+            point(if end { bounds.right() - px(2.0) } else { bounds.left() + px(18.0) },
+                bounds.center().y + scroller.handle.offset().y)
+        });
+        draw(cx);
+        selection.press(target(1, false), 1, false);
+        selection.release();
+        draw(cx);
+        SCROLLERS.with_borrow(|all| {
+            let handle = &all[key].handle;
+            handle.set_offset(point(px(0.0), -handle.max_offset().height));
+        });
+        draw(cx);
+        selection.press(target(68, true), 1, true);
+        selection.release();
+        assert!(selection.missing_member_text());
+        assert!(selection.text().is_none(), "copy cannot expose a partial range");
+        assert!(selection.defer_member_copy());
+        assert!(!selection.member_copy_ready());
+        for _ in 0..8 {
+            draw(cx);
+        }
+        let text = selection.text().expect("complete virtual member selection");
+        assert_eq!(selection.take_member_copy().as_deref(), Some(text.as_str()));
+        assert!(selection.take_member_copy().is_none());
+        let mut from = 0;
+        for ix in 2..68 {
+            let marker = format!("marker-{ix:02}-猫");
+            from += text[from..].find(&marker).unwrap_or_else(|| panic!("missing or reordered {marker} in {text:?}")) + marker.len();
+            assert_eq!(text.matches(&marker).count(), 1);
+        }
+        let selected = selection.selected_rows();
+        assert_eq!(selected.len(), 1);
+        assert_eq!(selected[0].row, 3, "quotes still address the transcript row");
+        assert!(!text.contains("\n\n"), "the scroll jump does not insert paragraph breaks: {text:?}");
+        assert_eq!(selected[0].text, text, "quotes preserve the same row separators");
+        SCROLLERS.with_borrow_mut(|all| all.remove(key));
+    }
+
+    #[gpui::test]
     fn an_open_group_follows_ten_arriving_members_without_backtracking(cx: &mut TestAppContext) {
         init(cx);
         let key = "arrival-test:group";
@@ -1808,6 +2096,142 @@ mod heading_tests {
             assert!(gpui::Instant::now() < until, "did not reach the newest row: {top:?} of {floor:?}");
             std::thread::yield_now();
         }
+        SCROLLERS.with_borrow_mut(|all| all.remove(key));
+    }
+
+    #[gpui::test]
+    fn a_virtual_group_follows_new_members_until_the_reader_scrolls_up(cx: &mut TestAppContext) {
+        init(cx);
+        let key = "virtual-arrival:group";
+        opened(key, true);
+        let (view, cx) = cx.add_window_view(|window, cx| Work {
+            hero: cx.new(|cx| Hero::new(window, cx)), line: open_line(key, 250),
+        });
+        let draw = |cx: &mut gpui::VisualTestContext| cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear();
+            SCROLLERS.with_borrow(|all| {
+                let scroller = &all[key];
+                (-scroller.handle.offset().y, scroller.handle.max_offset().height, scroller.following)
+            })
+        });
+        let append = |cx: &mut gpui::VisualTestContext, count| view.update(cx, |view, cx| {
+            let next = open_line(key, count);
+            view.hero.read(cx).turn.moving_rows.update(
+                std::slice::from_ref(&view.line), std::slice::from_ref(&next), Change::Arrived,
+            );
+            view.line = next;
+            cx.notify();
+        });
+        let (start, floor, following) = draw(cx);
+        assert_eq!(start, floor);
+        assert!(following && near_members(key, 250).contains(&249));
+        append(cx, 260);
+        let t = gpui::Instant::now();
+        for frame in 0..36 {
+            gpui::at_test_frame(t + Duration::from_millis(16 * frame), || draw(cx));
+        }
+        let (top, floor, following) = draw(cx);
+        assert!(top > start && (top - floor).abs() <= px(1.0));
+        assert!(following && near_members(key, 260).contains(&259));
+        let reader = top - px(200.0);
+        SCROLLERS.with_borrow(|all| all[key].handle.set_offset(point(px(0.0), -reader)));
+        let (top, _, following) = draw(cx);
+        assert_eq!(top, reader);
+        assert!(!following);
+        append(cx, 271);
+        assert_eq!(draw(cx).0, reader);
+        SCROLLERS.with_borrow_mut(|all| all.remove(key));
+    }
+
+    #[gpui::test]
+    fn a_far_member_can_be_pinned_and_survives_an_insertion_above_it(cx: &mut TestAppContext) {
+        init(cx);
+        let key = "virtual-pin:group";
+        let (view, cx) = cx.add_window_view(|window, cx| Work {
+            hero: cx.new(|cx| Hero::new(window, cx)), line: open_line(key, 250),
+        });
+        let draw = |cx: &mut gpui::VisualTestContext| cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear();
+        });
+        draw(cx);
+        SCROLLERS.with_borrow(|all| {
+            let handle = &all[key].handle;
+            handle.set_offset(point(px(0.0), -handle.max_offset().height));
+        });
+        draw(cx);
+        assert!(!mounted_members(key, 250).contains(&100));
+        assert!(pin_member_header(key, 100, px(ROW_GAP), px(HEADER_HEIGHT)));
+        draw(cx);
+        let location = |index| SCROLLERS.with_borrow(|all| {
+            let scroller = &all[key];
+            scroller.bounds_for_item(index).unwrap().top() + px(ROW_GAP)
+                + scroller.handle.offset().y - scroller.handle.bounds().top()
+        });
+        assert!(location(100).abs() < px(0.5));
+        view.update(cx, |view, cx| {
+            let mut next = view.line.clone();
+            let ChatLine::Summary { members, .. } = &mut next else { unreachable!() };
+            let mut insertion = members[0].clone();
+            insertion.key.push_str(":inserted");
+            members.insert(6, insertion);
+            view.hero.read(cx).turn.moving_rows.update(
+                std::slice::from_ref(&view.line), std::slice::from_ref(&next), Change::Placed,
+            );
+            view.line = next;
+            cx.notify();
+        });
+        draw(cx);
+        assert!(location(101).abs() < px(0.5));
+        SCROLLERS.with_borrow_mut(|all| all.remove(key));
+    }
+
+    #[gpui::test]
+    fn a_growing_body_above_the_reader_keeps_their_row_in_place_each_frame(cx: &mut TestAppContext) {
+        init(cx);
+        let key = "virtual-grow:group";
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut line = open_line(key, 210);
+            let ChatLine::Summary { members, .. } = &mut line else { unreachable!() };
+            members[99].step = Step::new(StepKind::Thinking);
+            members[99].step.detail = Some("Paragraph above the reader.\n\n".repeat(40).into());
+            Work { hero: cx.new(|cx| Hero::new(window, cx)), line }
+        });
+        let draw = |cx: &mut gpui::VisualTestContext| cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear();
+        });
+        draw(cx);
+        SCROLLERS.with_borrow(|all| {
+            let scroller = &all[key];
+            scroller.handle.set_offset(point(px(0.0), -scroller.extent.edge(100)));
+        });
+        draw(cx);
+        let geometry = || SCROLLERS.with_borrow(|all| {
+            let scroller = &all[key];
+            let anchor = scroller.bounds_for_item(100).unwrap();
+            let above = scroller.bounds_for_item(99).unwrap();
+            (anchor.top() + scroller.handle.offset().y - scroller.handle.bounds().top(), above.size.height)
+        });
+        let (first, old_height) = geometry();
+        view.update(cx, |view, cx| {
+            let mut next = view.line.clone();
+            let ChatLine::Summary { members, .. } = &mut next else { unreachable!() };
+            members[99].expanded = true;
+            view.hero.read(cx).turn.moving_rows.update(
+                std::slice::from_ref(&view.line), std::slice::from_ref(&next), Change::Toggled,
+            );
+            view.line = next;
+            cx.notify();
+        });
+        let start = gpui::Instant::now();
+        for frame in 0..45 {
+            gpui::at_test_frame(start + Duration::from_millis(frame * 16), || draw(cx));
+            let (anchor, _) = geometry();
+            assert!((anchor - first).abs() < px(0.5), "the reader moved on frame {frame}: {anchor:?}");
+        }
+        assert!(geometry().1 > old_height + px(20.0), "the expanded height must be represented");
         SCROLLERS.with_borrow_mut(|all| all.remove(key));
     }
 
@@ -1875,18 +2299,30 @@ fn scroll_box(
     cx: &App,
 ) -> AnyElement {
     let theme = cx.theme();
-    let scroller =
-        SCROLLERS.with_borrow_mut(|all| all.entry(group.key.to_owned()).or_default().clone());
-    let handle = scroller.handle.clone();
     let key = group.key.to_owned();
-    let pictured = group.members.iter().any(|member| {
-        member.expanded
-            && member.step.call.as_ref().is_some_and(|call| {
-                call.head(cx).pictured
-            })
+    let (handle, bar, cap, previous, range, head, tail) = SCROLLERS.with_borrow_mut(|all| {
+        let scroller = all.entry(key.clone()).or_default();
+        let pictured = *scroller.pictured.get_or_insert_with(|| group.members.iter().any(|member| {
+            member.expanded && member.step.call.as_ref().is_some_and(|call| call.head(cx).pictured)
+        }));
+        let cap = body_cap(viewport_height, pictured);
+        let previous = scroller.mounted.clone();
+        let (range, head, tail) = scroller.mount(group.members.len(), cap, column, typ);
+        (scroller.handle.clone(), scroller.bar.clone(), cap, previous, range, head, tail)
     });
-    let cap = body_cap(viewport_height, pictured);
+    let spacer = |height: Pixels| div().flex_none().h(height);
     let rows = super::stream::of(hero, cx).unwrap_or_default();
+    let selection = group.selection_row.and_then(|ix| {
+        let owner = hero.upgrade()?;
+        let selection = &owner.read(cx).turn.selection;
+        (selection.is_dragging() || !selection.is_empty()).then(|| (selection.clone(), ix))
+    });
+    let member_count = group.members.len();
+    for ix in previous.into_iter().flatten().filter(|ix| !range.contains(ix)) {
+        if let Some(member) = group.members.get(ix) {
+            rows.release_tool_body(&member.key);
+        }
+    }
     let body = div()
         .id(SharedString::from(format!("{}:body", group.key)))
         .flex()
@@ -1900,23 +2336,85 @@ fn scroll_box(
             let (key, handle) = (key.clone(), handle.clone());
             move |event, window, cx| super::wheel::scroll(&key, &handle, event, window, cx)
         })
-        .children(group.members.iter().enumerate().map(|(ix, member)| {
+        .when(range.start > 0, |body| body.child(spacer(head)))
+        .children(range.clone().map(|ix| {
+            let member = &group.members[ix];
+            #[cfg(test)]
+            heading_tests::count_member(0);
             let content = div()
                 .when(ix > 0 && member.depth == 0, |seat| seat.pt(px(ROW_GAP)))
                 .child(row(member, typ, hero, cx))
                 .into_any_element();
             let content = if group.expanded { rows.seat(&member.key, content, column) } else { content };
+            let content = if group.selection_row.is_some() {
+                gpui::selectable_member(ix, member_count, Some(&handle), content).into_any_element()
+            } else { content };
+            #[cfg(test)]
+            if heading_tests::MEMBER_PASSES.get().is_some() {
+                return div().relative().flex_none().child(content).child(canvas(
+                    |_, _, _| heading_tests::count_member(1),
+                    |_, (), _, _| heading_tests::count_member(2),
+                ).absolute().inset_0());
+            }
             div().flex_none().child(content)
-        }));
+        }))
+        .when(range.end < group.members.len(), |body| body.child(spacer(tail)));
+    // Keep ordinary scroll/render work bounded even after a large Shift-click.
+    // Paint only the missing part of the selection in an empty clip. Members
+    // that have already been seen do not retain a second body or text cache.
+    let had_selection_gap = selection.as_ref().is_some_and(|(selection, _)| selection.missing_member_text());
+    let backfill = selection.as_ref().and_then(|(selection, row_ix)| {
+        const MEMBERS_PER_FRAME: usize = 12;
+        let missing = selection.missing_members(*row_ix, member_count, range.clone(), MEMBERS_PER_FRAME);
+        if missing.is_empty() { return None; }
+        Some(div().absolute().top_0().left_0().right(px(5.0)).h(px(0.0)).overflow_hidden()
+            .children(missing.into_iter().map(|ix| {
+                let y = SCROLLERS.with_borrow(|all| all[&key].extent.edge(ix));
+                let member = &group.members[ix];
+                let content = gpui::selectable_member(ix, member_count, None, div()
+                    .when(ix > 0 && member.depth == 0, |seat| seat.pt(px(ROW_GAP)))
+                    .child(row(member, typ, hero, cx)));
+                let release = rows.clone();
+                let member_key = member.key.clone();
+                div().absolute().top(y).left_0().w_full().child(content).child(canvas(
+                    |_, _, _| (), move |_, (), _, _| release.release_tool_body(&member_key),
+                ).absolute().inset_0())
+            })))
+    });
+    let selection_owner = hero.clone();
+    let more_selection = selection.map(|(selection, row)| canvas(|_, _, _| (), move |_, (), window, _| {
+        // A dragged head may change in the selection layer's paint, after this
+        // frame chose its members. Queue one more render if it crossed a gap.
+        if !selection.missing_members(row, member_count, 0..0, 1).is_empty() {
+            window.request_frame_here();
+        } else if selection.member_copy_ready()
+            || had_selection_gap && !selection.is_dragging() && !selection.missing_member_text()
+        {
+            let selection = selection.clone();
+            let owner = selection_owner.clone();
+            window.on_next_frame(move |window, cx| {
+                if let Some(text) = selection.take_member_copy() {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(super::md::without_padding(&text)));
+                }
+                if had_selection_gap {
+                    let _ = owner.update(cx, |hero, cx| hero.selection_changed(window, cx));
+                }
+            });
+        }
+    }).absolute().inset_0());
     let background = Hsla::from(theme.palette.alias_bg_base);
     let open = group.expanded;
+    let fade_handle = handle.clone();
     let fades = canvas(
         |_, _, _| {},
         move |bounds, _, window, _| {
             #[cfg(test)]
             heading_tests::DRAWN_BODY.set(true);
-            let max = handle.max_offset().height;
-            let top = -handle.offset().y;
+            let max = fade_handle.max_offset().height;
+            let top = -fade_handle.offset().y;
+            let edges = [top > px(1.0), top < max - px(1.0)];
+            #[cfg(test)]
+            heading_tests::EDGES.set(Some(edges));
             let clear = background.alpha(0.0);
             let mut edge = |y: Pixels, angle: f32| {
                 let strip =
@@ -1930,14 +2428,16 @@ fn scroll_box(
                     ),
                 ));
             };
-            if top > px(1.0) {
+            if edges[0] {
                 edge(bounds.top(), 180.0);
             }
-            if top < max - px(1.0) {
+            if edges[1] {
                 edge(bounds.bottom() - px(FADE), 0.0);
             }
-            let moving = open
-                && SCROLLERS.with_borrow_mut(|all| all.get_mut(&key).is_some_and(Scroller::follow));
+            let moving = SCROLLERS.with_borrow_mut(|all| all.get_mut(&key).is_some_and(|scroller| {
+                let measured = scroller.measure_mounted();
+                (open && scroller.follow()) || measured
+            }));
             if moving {
                 window.request_frame_here();
             }
@@ -1948,10 +2448,9 @@ fn scroll_box(
     .left_0()
     .bottom_0()
     .right(px(5.0));
-    let bar = scroller
-        .bar
+    let bar = bar
         .always(
-            &scroller.handle,
+            &handle,
             theme.scrollbar_thumb(Elevation::L1, false),
             theme.scrollbar_thumb(Elevation::L1, true),
         )
@@ -1960,6 +2459,8 @@ fn scroll_box(
         .relative()
         .child(body)
         .child(fades)
+        .children(backfill)
+        .children(more_selection)
         .child(bar);
     work_gutter::body(div().pt(px(GROUP_BODY_GAP)).child(scroller), group.key, typ, true, open.then_some(hero), cx)
 }
