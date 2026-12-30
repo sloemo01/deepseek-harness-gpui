@@ -474,6 +474,18 @@ pub(crate) async fn prepare(
     ))
 }
 
+/// The width and height of a picture within the limits.
+fn picture_size(asked: &Value) -> Option<(u64, u64)> {
+    let side = |name: &str| {
+        asked
+            .get(name)?
+            .as_u64()
+            .filter(|side| (1..=MAX_SIDE).contains(side))
+    };
+    let (width, height) = (side("pixelWidth")?, side("pixelHeight")?);
+    (width * height * 4 <= MAX_PIXEL_BYTES as u64).then_some((width, height))
+}
+
 /// The engine request for `asked`, built from the fields a read-only preview may
 /// use. `None` for everything else.
 pub(crate) fn control(asked: &Value) -> Option<Map<String, Value>> {
@@ -493,13 +505,7 @@ pub(crate) fn control(asked: &Value) -> Option<Map<String, Value>> {
             if asked.get("part").is_some() {
                 take("part", number("part", 10_000)?.into());
             }
-            let (width, height) = (
-                number("pixelWidth", MAX_SIDE)?,
-                number("pixelHeight", MAX_SIDE)?,
-            );
-            if width == 0 || height == 0 || width * height * 4 > MAX_PIXEL_BYTES as u64 {
-                return None;
-            }
+            let (width, height) = picture_size(asked)?;
             take("pixelWidth", width.into());
             take("pixelHeight", height.into());
         }
@@ -564,6 +570,24 @@ pub(crate) fn control(asked: &Value) -> Option<Map<String, Value>> {
             for name in ["x", "y", "width", "height"] {
                 take(name, number(name, TWIPS)?.into());
             }
+        }
+        "info" => {}
+        "presentation" => {
+            let action = asked.get("action")?.as_str()?;
+            match action {
+                "start" | "resize" => {
+                    let (width, height) = picture_size(asked)?;
+                    take("pixelWidth", width.into());
+                    take("pixelHeight", height.into());
+                    if action == "start" {
+                        take("part", number("part", 10_000)?.into());
+                    }
+                }
+                "pause" => take("paused", asked.get("paused")?.as_bool()?.into()),
+                "next" | "previous" | "frame" | "stop" => {}
+                _ => return None,
+            }
+            take("action", action.into());
         }
         _ => return None,
     }

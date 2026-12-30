@@ -5,6 +5,7 @@
 
 mod input;
 mod plan;
+mod show;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
@@ -77,6 +78,7 @@ struct Doc {
     waiting: bool,
     hidden: Option<Instant>,
     input: input::Input,
+    show: Option<show::Show>,
 }
 
 #[derive(Clone, Copy)]
@@ -165,6 +167,9 @@ fn close_doc(cx: &mut Context<Hero>) {
     };
     for (_, shot) in doc.shots.drain() {
         photo::release(&mut Some(shot.picture), cx);
+    }
+    if let Some(show) = doc.show.take() {
+        show::leave(show, cx);
     }
     if let Engine::Awake(id) = doc.engine {
         close_engine(id, cx);
@@ -302,6 +307,8 @@ struct Sent {
     part: usize,
     painted: bool,
     asked: Value,
+    /// The picture of a slideshow.
+    frame: Option<show::Frame>,
 }
 
 /// A page as it is laid out, in CSS pixels of the scrolled content.
@@ -370,6 +377,9 @@ impl Hero {
                 return None;
             }
         };
+        if with_doc(&owner, |doc| doc.show.is_some()) == Some(true) {
+            return Some(self.office_stage(&owner, window, cx));
+        }
         let file = self.shown_image(path)?;
         let p = cx.theme().palette;
         let pane = file.scroll.bounds().size;
@@ -709,6 +719,7 @@ impl Hero {
                         waiting: false,
                         hidden: None,
                         input: input::Input::default(),
+                        show: None,
                     });
                 });
             }
@@ -798,6 +809,7 @@ impl Hero {
                 let Ok(Some(id)) = hero.update(cx, |hero, cx| hero.office_tick(&owner, cx)) else {
                     return;
                 };
+                let _ = hero.update(cx, |hero, cx| hero.office_show_in_use(&owner, cx));
                 if tick % 5 != 0 {
                     continue;
                 }
@@ -807,7 +819,7 @@ impl Hero {
                 let Some((head, _)) = request(format!("op=status&id={id}")).await else {
                     continue;
                 };
-                let _ = hero.update(cx, |_, cx| {
+                let _ = hero.update(cx, |hero, cx| {
                     if with_doc(&owner, |_| ()).is_none() {
                         return;
                     }
@@ -815,6 +827,7 @@ impl Hero {
                         refuse(Refused::Off(Instant::now()), cx);
                     } else if flagged(&head, "gone") {
                         with_doc(&owner, |doc| doc.engine = Engine::Asleep);
+                        hero.office_end_show(&owner, cx);
                     }
                 });
             }
@@ -871,6 +884,14 @@ impl Hero {
             if doc.busy || doc.pages.is_empty() {
                 return None;
             }
+            if let Some(show) = doc.show.as_mut() {
+                let Engine::Awake(id) = doc.engine else {
+                    return None;
+                };
+                let asked = doc.queue.pop_front().or_else(|| show.request())?;
+                doc.busy = true;
+                return Some(Next::Send(id, asked, None));
+            }
             let want = doc.missing();
             if doc.queue.is_empty() && want.is_none() && doc.input.headers_wanted().is_none() {
                 return None;
@@ -921,19 +942,26 @@ impl Hero {
                 cx.spawn(async move |hero, cx| {
                     let answer = request(query).await;
                     let (head, pixels) = answer.unwrap_or((Value::Null, Vec::new()));
-                    let drawn = match want {
+                    let (mut drawn, mut frame) = (None, None);
+                    match want {
                         Some(want) => {
                             let convert =
                                 async move { picture(want.pixels.0, want.pixels.1, pixels) };
-                            let drawn = cx.background_executor().spawn(convert).await;
-                            drawn.map(|picture| (want, picture))
+                            let made = cx.background_executor().spawn(convert).await;
+                            drawn = made.map(|picture| (want, picture));
                         }
-                        None => None,
-                    };
+                        None if !pixels.is_empty() => {
+                            let head = head.clone();
+                            let convert = async move { show::frame(&head, pixels) };
+                            frame = cx.background_executor().spawn(convert).await;
+                        }
+                        None => {}
+                    }
                     let sent = Sent {
                         part,
                         painted: want.is_some(),
                         asked,
+                        frame,
                     };
                     let _ = hero.update(cx, |hero, cx| {
                         hero.office_answered(owner, head, sent, drawn, cx)
@@ -960,6 +988,12 @@ impl Hero {
         }
         if flagged(&head, "gone") {
             with_doc(&owner, |doc| doc.engine = Engine::Asleep);
+            self.office_end_show(&owner, cx);
+            return self.office_pump(owner, cx);
+        }
+        if sent.asked["op"] == "presentation" && !flagged(&head, "failed") {
+            self.office_show_answered(&owner, &head, &sent.asked, sent.frame, cx);
+            cx.notify();
             return self.office_pump(owner, cx);
         }
         if !flagged(&head, "ok") || sent.painted && drawn.is_none() {

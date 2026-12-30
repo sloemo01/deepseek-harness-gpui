@@ -89,6 +89,25 @@ impl Input {
         *self = Self::default();
     }
 
+    pub(super) fn clear_selection(&mut self) {
+        self.selected.clear();
+        self.picture = None;
+    }
+
+    /// The page at height `y` of the content, or the nearest one.
+    pub(super) fn page_at(&self, y: f32) -> Option<usize> {
+        let gap = |place: &Place| (place.top - y).max(y - place.top - place.height).max(0.0);
+        let nearest = self
+            .places
+            .iter()
+            .min_by(|a, b| gap(a).total_cmp(&gap(b)))?;
+        Some(nearest.page)
+    }
+
+    pub(super) fn page_top(&self, page: usize) -> Option<f32> {
+        self.places.get(page).map(|place| place.top)
+    }
+
     /// `view` is the pane in CSS pixels from the sheet's corner.
     pub(super) fn see(&mut self, view: Area, twips: f32) {
         let scaled = |area: Area| Area {
@@ -616,7 +635,8 @@ impl Hero {
         sent: &Sent,
         cx: &mut Context<Self>,
     ) {
-        let text = head.get("text").and_then(Value::as_str);
+        let copied = (sent.asked["op"] == "selection").then(|| head.get("text"));
+        let text = copied.flatten().and_then(Value::as_str);
         if let Some(text) = text.filter(|text| !text.is_empty()) {
             cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
         }

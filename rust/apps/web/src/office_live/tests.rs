@@ -222,6 +222,11 @@ fn only_read_requests_reach_the_engine() {
     assert!(
         control(&json!({"op": "key", "type": 0, "character": 0, "key": 1027 | 4096})).is_some()
     );
+    let show = |action: &str| control(&json!({"op": "presentation", "action": action}));
+    assert!(show("next").is_some() && show("edit").is_none() && show("start").is_none());
+    let large =
+        json!({"op": "presentation", "action": "resize", "pixelWidth": 4096, "pixelHeight": 4096});
+    assert!(control(&large).is_none());
     let kept = control(&json!({"op": "part", "part": 2, "id": 7, "path": "x"})).unwrap();
     assert_eq!(Value::Object(kept), json!({"op": "part", "part": 2}));
 }

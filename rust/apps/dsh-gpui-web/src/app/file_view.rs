@@ -448,6 +448,7 @@ impl Hero {
         }
         out.extend(self.page_notice(path, cx));
         out.extend(self.font_notice(path, cx));
+        out.extend(self.office_play(path, cx));
         if viewer != Viewer::Unsupported {
             let reloaded = path.to_owned();
             out.push(
