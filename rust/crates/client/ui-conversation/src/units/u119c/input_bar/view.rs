@@ -7,7 +7,7 @@ use std::rc::Rc;
 use dsh_ui_prelude::gpui::{
     AnyElement, App, AvailableSpace, Bounds, BoxShadow, Corners, Element, ElementId,
     GlobalElementId, InspectorElementId, IntoElement, LayoutId, Pixels, Point, Rgba, SharedString,
-    StyledText, TextAlign, TextLayout, TextStyle, Window, WrappedLine, canvas, div, fill, point,
+    StyledText, TextAlign, TextLayout, TextStyle, Window, WrappedLine, canvas, div, point,
     prelude::*, px, size,
 };
 
@@ -326,8 +326,8 @@ pub(super) fn backlight(places: Rc<RefCell<Places>>, colors: &Colors, look: Look
                     size: size((bounds.size.width - px(8.0)).max(px(4.0)), px(8.0)),
                 };
                 let corners = Corners::all(px(4.0));
+                // The renderer fills the middle of a shadow too, so a bar on top of it would show its edges.
                 window.paint_shadows(bar, corners, &[shadow(line, 14.0, 5.0)]);
-                window.paint_quad(fill(bar, line).corner_radii(corners));
             }
             if let Some(bounds) = places.key {
                 window.paint_shadows(bounds, Corners::all(px(6.0)), &[shadow(key, 10.0, 0.0)]);
