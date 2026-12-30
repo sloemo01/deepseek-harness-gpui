@@ -61,6 +61,12 @@ impl Activity {
             let data = &event.data;
             match event.kind.as_str() {
                 "agent/inbox/spliced" if data["target"] == "next-step" => {
+                    for message in data["inserted"].as_array().into_iter().flatten() {
+                        if let Some(request) = super::request_of(message) {
+                            super::super::message_images::arrived(&request, &message["content"]);
+                            self.requests.insert(request);
+                        }
+                    }
                     self.steering_inbox.splice(data, Some(event.time));
                 }
                 "agent/inbox/spliced" if data["target"] == "next-turn" => {
@@ -188,6 +194,23 @@ mod tests {
             "data": {"turn": 2, "reason": {"kind": "aborted"}},
         }));
         assert_eq!(activity.unread[&2][0].id.as_ref(), "unread");
+    }
+
+    #[test]
+    fn a_steer_claimed_before_the_page_retires_its_local_echo() {
+        let mut activity = Activity::default();
+        let mut steered = message("steer");
+        steered["source"]["rpcId"] = json!("local-request");
+        seed(&mut activity, vec![
+            json!({"type": "agent/inbox/spliced", "seq": 8, "time": 80,
+                "data": {"target": "next-step", "start": 0, "inserted": [steered]}}),
+            json!({"type": "agent/inbox/spliced", "seq": 9, "time": 90,
+                "data": {"target": "next-step", "start": 0, "removedCount": 1, "inserted": []}}),
+        ]);
+        activity.set_inbox(&json!({"asOfSeq": 9, "values": {"inbox": {"next-step": [], "next-turn": []}}}));
+        assert_eq!(activity.waiting_steering().count(), 1, "only the Host's claimed steer is waiting");
+        assert!(activity.observed("local-request"), "the optimistic echo is no longer needed");
+        assert!(!activity.observed("a-different-request"));
     }
 
     #[test]

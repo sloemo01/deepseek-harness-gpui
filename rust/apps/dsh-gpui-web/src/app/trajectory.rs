@@ -253,6 +253,7 @@ impl Hero {
     pub(super) fn trajectory_waits(&mut self, cx: &mut Context<Self>) {
         let trajectory = self.trajectory.as_mut().expect("the tab is open");
         trajectory.loading = true;
+        trajectory.view.update(cx, |view, cx| view.set_quiet(true, cx));
         self.publish_trajectory(cx);
     }
 
