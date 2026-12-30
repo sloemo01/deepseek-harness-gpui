@@ -366,6 +366,7 @@ pub(crate) struct Hero {
     permission_display: permission::DisplayMemory,
     directory: Entity<dsh_client_ui_directory_picker_browse::units::u145b::DirectoryDialog>,
     adding_workspace: bool,
+    folder_error: Option<add_workspace::FolderError>,
     workspace_search: Entity<dsh_client_ui_primitives::units::u146c::TextInput>,
     /// Open Trajectory tab state; `None` shows the Chat tab.
     trajectory: Option<trajectory::Trajectory>,
@@ -901,6 +902,7 @@ impl Hero {
             permission_display: Default::default(),
             directory,
             adding_workspace: false,
+            folder_error: None,
             workspace_search,
             trajectory: None,
             plugin_view: None,
@@ -1624,6 +1626,7 @@ impl Render for Hero {
             .children(self.view_menu(cx))
             .children(self.floating_panel(window, cx))
             .children(self.add_workspace_dialog(cx))
+            .children(self.folder_error_dialog(cx))
             .children(self.quick_search(window, cx))
             .children(self.chat_import_dialog())
             .children(self.header_popover(window, cx))

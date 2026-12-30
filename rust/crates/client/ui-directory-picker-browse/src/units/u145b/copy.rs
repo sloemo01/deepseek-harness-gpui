@@ -3,14 +3,14 @@ use dsh_ui_prelude::Locale;
 pub(super) fn message(locale: Locale, key: &str) -> &'static str {
     let row = match key {
         "title" => [
-            "Select Workspace Directory",
-            "选择工作区目录",
-            "ワークスペースディレクトリを選択",
-            "Seleccionar carpeta de trabajo",
-            "Choisir le dossier de travail",
-            "Arbeitsverzeichnis auswählen",
-            "Выбрать рабочую папку",
-            "Selecionar pasta de trabalho",
+            "Select folder",
+            "选择文件夹",
+            "フォルダーを選択",
+            "Seleccionar carpeta",
+            "Choisir un dossier",
+            "Ordner auswählen",
+            "Выбор папки",
+            "Selecionar pasta",
         ],
         "home" => [
             "Home",
@@ -140,4 +140,15 @@ pub(super) fn message(locale: Locale, key: &str) -> &'static str {
 /// `browser.createIn` with its `{name}` interpolation applied.
 pub(super) fn create_in(locale: Locale, name: &str) -> String {
     message(locale, "createIn").replace("{name}", name)
+}
+
+#[cfg(test)]
+mod title_tests {
+    use super::*;
+
+    #[test]
+    fn the_dialog_asks_for_a_folder() {
+        assert_eq!(message(Locale::En, "title"), "Select folder");
+        assert_eq!(message(Locale::Zh, "title"), "选择文件夹");
+    }
 }

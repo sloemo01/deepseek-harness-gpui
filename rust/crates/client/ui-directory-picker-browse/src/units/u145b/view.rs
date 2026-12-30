@@ -54,6 +54,8 @@ struct Create {
 pub struct DirectoryDialog {
     browser: Browser,
     locale: Locale,
+    /// A caller's title in place of "Select folder".
+    title: Option<SharedString>,
     focus: FocusHandle,
     return_focus: Option<FocusHandle>,
     editor: Option<Editor>,
@@ -81,6 +83,7 @@ impl DirectoryDialog {
         Self {
             browser: Browser::default(),
             locale,
+            title: None,
             focus: cx.focus_handle(),
             return_focus: None,
             editor: None,
@@ -104,6 +107,11 @@ impl DirectoryDialog {
             window.focus(&self.focus);
             self.request(Some(request), cx);
         }
+    }
+
+    pub fn set_title(&mut self, title: Option<SharedString>, cx: &mut Context<Self>) {
+        self.title = title;
+        cx.notify();
     }
 
     pub fn set_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
@@ -753,7 +761,7 @@ impl Render for DirectoryDialog {
                             .text_size(px(16.))
                             .line_height(px(24.))
                             .font_weight(FontWeight::MEDIUM)
-                            .child(label("title")),
+                            .child(self.title.clone().unwrap_or_else(|| label("title").into())),
                     )
                     .child(path),
             )

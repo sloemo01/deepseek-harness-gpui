@@ -189,6 +189,7 @@ impl Hero {
             || self.sessions.rename.is_some()
             || self.sessions.search.as_ref().is_some_and(|search| search.expanded())
             || self.adding_workspace
+            || self.folder_error.is_some()
             || self.phone.is_some()
             || self.workspace_open
             || self.worktree.overlay_open()

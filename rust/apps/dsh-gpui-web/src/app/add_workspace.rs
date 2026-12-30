@@ -8,9 +8,12 @@
 use dsh_client_ui_directory_picker_browse::units::u145b::{
     Creation, DirectoryDialog, Entry, Listing, Request, Selection, failure_text,
 };
-use dsh_ui_prelude::ActiveTheme as _;
-use dsh_ui_prelude::locale::Catalog;
-use gpui::{AnyElement, Context, Entity, MouseButton, Window, div, prelude::*};
+use dsh_ui_prelude::locale::{Catalog, ns};
+use dsh_ui_prelude::{ActiveTheme as _, Localize as _, icon};
+use gpui::{
+    AnyElement, Context, Entity, FocusHandle, FontWeight, KeyDownEvent, MouseButton, SharedString, Window, div,
+    prelude::*, px,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -35,6 +38,15 @@ struct WireListing {
     entries: Vec<WireEntry>,
     #[serde(default)]
     truncated: bool,
+}
+
+/// Why a chosen folder could not become a workspace.
+pub(super) struct FolderError {
+    message: SharedString,
+    /// The folder came from the system's chooser, which can be opened again.
+    retry: bool,
+    focus: FocusHandle,
+    back: Option<FocusHandle>,
 }
 
 fn entry(wire: WireEntry) -> Entry {
@@ -77,7 +89,7 @@ impl Hero {
                     cx.notify();
                 }
                 Selection::Open(path) => {
-                    hero.create_workspace(path.clone(), dialog.clone(), window, cx)
+                    hero.create_workspace(path.clone(), dialog.clone(), false, window, cx)
                 }
             },
         )
@@ -103,7 +115,7 @@ impl Hero {
             let _ = owner.update_in(cx, |hero, window, cx| match picked {
                 Ok(Some(path)) => {
                     let dialog = hero.directory.clone();
-                    hero.create_workspace(path, dialog, window, cx);
+                    hero.create_workspace(path, dialog, true, window, cx);
                 }
                 Ok(None) => {}
                 Err(error) => {
@@ -180,6 +192,7 @@ impl Hero {
         &mut self,
         path: String,
         dialog: Entity<DirectoryDialog>,
+        chooser: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -202,13 +215,169 @@ impl Hero {
                     }
                     Err(error) => {
                         log::warn!("workspace/create: {error}");
-                        hero.show_warning_toast(error.into(), window, cx);
+                        let message = error.strip_prefix("workspace/create: ").unwrap_or(&error);
+                        hero.refuse_folder(message.to_owned().into(), chooser, window, cx);
                     }
                 }
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    fn refuse_folder(&mut self, message: SharedString, retry: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let focus = cx.focus_handle();
+        let back = window.focused(cx);
+        window.focus(&focus);
+        self.folder_error = Some(FolderError { message, retry, focus, back });
+        cx.notify();
+    }
+
+    fn close_folder_error(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(error) = self.folder_error.take() {
+            match error.back {
+                Some(back) => window.focus(&back),
+                None => window.blur(),
+            }
+        }
+        cx.notify();
+    }
+
+    fn choose_folder_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_folder_error(window, cx);
+        self.open_add_workspace(window, cx);
+    }
+
+    pub(super) fn folder_error_dialog(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let error = self.folder_error.as_ref()?;
+        let p = cx.theme().palette;
+        let retry = error.retry;
+        let button = |id: &'static str, label: SharedString, primary: bool| {
+            div()
+                .id(id)
+                .flex()
+                .items_center()
+                .h(px(36.0))
+                .px(px(14.0))
+                .rounded(px(12.0))
+                .border_1()
+                .cursor_pointer()
+                .text_size(px(14.0))
+                .map(|button| {
+                    if primary {
+                        button
+                            .border_color(p.alias_label_primary)
+                            .bg(p.alias_label_primary)
+                            .text_color(p.alias_bg_base)
+                    } else {
+                        button
+                            .border_color(p.alias_border_l3)
+                            .text_color(p.alias_label_primary)
+                            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    }
+                })
+                .child(label)
+        };
+        let card = div()
+            .id("folder-error")
+            .track_focus(&error.focus)
+            .flex()
+            .flex_col()
+            .w(px(380.0))
+            .max_w_full()
+            .px(px(24.0))
+            .pt(px(22.0))
+            .pb(px(24.0))
+            .rounded(px(28.0))
+            .bg(p.alias_bg_layer_2)
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l4))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_key_down(cx.listener(move |hero, event: &KeyDownEvent, window, cx| {
+                // Enter is the dialog's main button.
+                match event.keystroke.key.as_str() {
+                    "enter" if retry => hero.choose_folder_again(window, cx),
+                    "enter" | "escape" => hero.close_folder_error(window, cx),
+                    _ => return,
+                }
+                cx.stop_propagation();
+            }))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .pb(px(12.0))
+                    .child(
+                        div()
+                            .text_size(px(16.0))
+                            .line_height(px(24.0))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(p.alias_label_primary)
+                            .child(cx.t(ns::WORKSPACE, "folderError.title")),
+                    )
+                    .child(
+                        div()
+                            .id("folder-error-close")
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .size(px(28.0))
+                            .rounded(px(8.0))
+                            .cursor_pointer()
+                            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                            .on_click(cx.listener(|hero, _, window, cx| hero.close_folder_error(window, cx)))
+                            .child(icon("close-outline").size(16.0).color(p.alias_label_secondary)),
+                    ),
+            )
+            .child(
+                // A long path wraps, and a very long message scrolls.
+                div()
+                    .id("folder-error-message")
+                    .max_h(px(240.0))
+                    .overflow_y_scroll()
+                    .text_size(px(14.0))
+                    .line_height(px(22.0))
+                    .text_color(p.alias_label_primary)
+                    .child(error.message.clone()),
+            )
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(8.0))
+                    .mt(px(40.0))
+                    .child(
+                        button("folder-error-cancel", cx.t(ns::COMMON, "cancel"), false)
+                            .on_click(cx.listener(|hero, _, window, cx| hero.close_folder_error(window, cx))),
+                    )
+                    .when(retry, |row| {
+                        row.child(
+                            button("folder-error-retry", cx.t(ns::WORKSPACE, "folderError.retry"), true)
+                                .on_click(cx.listener(|hero, _, window, cx| hero.choose_folder_again(window, cx))),
+                        )
+                    }),
+            );
+        Some(
+            gpui::deferred(
+                super::motion::mask("folder-error-mask", div()
+                    .id("folder-error-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .bg(p.alias_bg_mask_1)
+                    .occlude()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|hero, _, window, cx| hero.close_folder_error(window, cx)),
+                    )
+                    .child(super::motion::dialog("folder-error", card))),
+            )
+            .with_priority(4)
+            .into_any_element(),
+        )
     }
 
     /// The picker over the oracle modal mask.
@@ -247,5 +416,28 @@ impl Hero {
             .with_priority(3)
             .into_any_element(),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[gpui::test]
+    fn a_refused_folder_says_why_until_it_is_closed(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (hero, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        cx.simulate_resize(gpui::size(px(1280.0), px(860.0)));
+        cx.update(|window, cx| {
+            hero.update(cx, |hero, cx| hero.refuse_folder("not a folder".into(), true, window, cx))
+        });
+        cx.run_until_parked();
+        assert!(hero.read_with(cx, |hero, _| hero.folder_error.is_some() && hero.overlay_open()));
+        cx.simulate_keystrokes("escape");
+        assert!(hero.read_with(cx, |hero, _| hero.folder_error.is_none()));
     }
 }
