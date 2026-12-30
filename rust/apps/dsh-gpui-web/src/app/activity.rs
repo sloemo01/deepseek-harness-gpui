@@ -2083,15 +2083,7 @@ impl Activity {
                 else {
                     return;
                 };
-                let target = self
-                    .turns
-                    .iter()
-                    .rev()
-                    .find_map(|(&turn, steps)| {
-                        steps.iter().rposition(|step| step.call_id.as_deref() == Some(call_id))
-                            .map(|index| (turn, index))
-                    });
-                if let Some((turn, index)) = target {
+                if let Some((turn, index)) = self.result_target(call_id) {
                     let previous_todos = self.turns[&turn][index].call.as_ref()
                         .filter(|call| call.name() == "todo_write").and_then(|_| self.latest_todos());
                     let step = &mut self.turns.get_mut(&turn).expect("located result's turn")[index];
@@ -2296,6 +2288,37 @@ impl Activity {
     /// A turn started and has not ended.
     pub(super) fn is_running(&self) -> bool {
         self.current.is_some()
+    }
+
+    pub(super) fn is_current(&self, turn: u64) -> bool {
+        self.current == Some(turn)
+    }
+
+    /// Whether an arriving record can leave the earlier rendered groups alone.
+    /// Tool results use the actual call lookup, not the record's turn field.
+    pub(super) fn changes_only_turn(&self, event: &Value, turn: u64) -> bool {
+        if !self.is_current(turn) { return false; }
+        let data = &event["data"];
+        match event["type"].as_str() {
+            Some("assistant/message" | "assistant/attempt" | "step/start" | "step/end" | "tool/call") => {
+                data["turn"].as_u64() == Some(turn)
+            }
+            Some("tool/result") => {
+                let message = &data["message"];
+                message.pointer("/source/callId").or_else(|| message.get("toolCallId"))
+                    .and_then(Value::as_str)
+                    .and_then(|id| self.result_target(id))
+                    .is_some_and(|(target, _)| target == turn)
+            }
+            _ => false,
+        }
+    }
+
+    fn result_target(&self, call_id: &str) -> Option<(u64, usize)> {
+        self.turns.iter().rev().find_map(|(&turn, steps)| {
+            steps.iter().rposition(|step| step.call_id.as_deref() == Some(call_id))
+                .map(|index| (turn, index))
+        })
     }
 
     pub(super) fn is_running_clipped_turn(&self) -> bool {

@@ -9,7 +9,7 @@ pub(crate) use crate::platform::plugin_bridge::{
     guest_pages, hide_guest_pages, look_again, overlay, pending, plugins_changed, probe_after_input, sections, set_drawer, set_modal, set_session, Drawer, shared_overlay, surface,
     surface_with_callbacks, surfaces_report, sweep, unhosted_report, viewport,
     code_block, code_block_heights, reply_code_blocks, takes_code_blocks,
-    ToolCallRow, may_draw_tool, on_open_file, on_open_plugins, on_open_settings, on_sidebar_call, set_side_panel, takes_tool_call, tool_call, tool_calls,
+    ToolCallRow, may_draw_tool, may_draw_tool_calls, on_open_file, on_open_plugins, on_open_settings, on_sidebar_call, set_side_panel, takes_tool_call, tool_call, tool_calls,
 };
 #[cfg(test)]
 pub(crate) use crate::platform::plugin_bridge::{drawer_for_test, list_for_test};

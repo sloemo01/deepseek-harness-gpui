@@ -42,6 +42,10 @@ fn text(message: String) -> Value {
 
 /// Hold the live work constant, including the tool reply the next step adds.
 fn history(event_count: usize, paged: bool) -> (Turn, Vec<Value>) {
+    history_with_tool(event_count, paged, false)
+}
+
+fn history_with_tool(event_count: usize, paged: bool, old_tool: bool) -> (Turn, Vec<Value>) {
     assert!(event_count >= 8 && (event_count - 4) % 4 == 0);
     let finished = (event_count - 4) / 4;
     let mut chat = Turn::new();
@@ -72,12 +76,21 @@ fn history(event_count: usize, paged: bool) -> (Turn, Vec<Value>) {
         if turn == 1 {
             chat.fold_open_record(event("step/start", json!({"turn": turn, "step": 1}), false));
         }
+        let mut content = text(format!("Synthetic answer {turn}"));
+        if turn == 1 && old_tool {
+            content.as_array_mut().unwrap().insert(
+                0,
+                json!({
+                    "type": "tool-call", "id": "historical-tool", "name": "read", "arguments": "{}",
+                }),
+            );
+        }
         chat.fold_open_record(event(
             "assistant/message",
             json!({"turn": turn, "step": 1, "stream": [], "message": {
                 "id": format!("answer-{turn}"), "role": "assistant",
                 "source": {"kind": "model", "provider": "fixture", "model": "fixture"},
-                "content": text(format!("Synthetic answer {turn}"))}}),
+                "content": content}}),
             true,
         ));
         if turn == 1 {
@@ -127,6 +140,211 @@ fn ingest(chat: &mut Turn, event: Value) {
     chat.streamed = true;
 }
 
+fn update(chat: &mut Turn) -> bool {
+    let local = chat.derive_streamed_rows();
+    if !local {
+        chat.derive_rows(Change::Arrived);
+    }
+    local
+}
+
+fn compare_full(chat: &Turn) {
+    let left = chat.lines.borrow();
+    // Derive against the same folded records: ToolCall intentionally compares
+    // identity, so two separate Activity folds are not a useful line oracle.
+    let echoes: Vec<_> = chat
+        .echoes
+        .iter()
+        .filter(|echo| !echo.queued && !chat.activity.observed(&echo.request))
+        .collect();
+    let (mut right, turns, _) = chat::derive_lines(
+        &chat.transcript.rows,
+        &chat.expanded,
+        &chat.feedback,
+        &chat.activity,
+        chat.wait_for_end,
+        &[],
+        chat.prefs,
+        chat.session.as_deref(),
+        &chat.presented,
+        chat.projections.borrow().action_cards.as_deref(),
+        &echoes,
+        None,
+    );
+    chat.moving_rows.seat_retiring_programs(&mut right);
+    assert_eq!(left.len(), right.len());
+    for (ix, (line, expected)) in left.iter().zip(right.iter()).enumerate() {
+        assert!(
+            line == expected,
+            "different chat line at {ix}, {:?} vs {:?}",
+            line.key(),
+            expected.key()
+        );
+    }
+    assert_eq!(chat.loaded_turns, turns);
+    assert_eq!(
+        chat.loaded_messages,
+        super::super::turn_rail::loaded_messages(&chat.transcript.rows, &right, &chat.activity)
+    );
+}
+
+struct SelectionFixture(gpui::TextSelection);
+
+impl gpui::Render for SelectionFixture {
+    fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+        self.0.begin_frame(gpui::rgb(0xaaccff).into());
+        gpui::div()
+            .flex()
+            .flex_col()
+            .child(gpui::selectable_row(
+                &self.0,
+                2,
+                gpui::div().h(px(28.0)).child("Earlier answer"),
+            ))
+            .child(gpui::selectable_row(
+                &self.0,
+                4,
+                gpui::div().h(px(28.0)).child("Active prompt"),
+            ))
+    }
+}
+
+#[gpui::test]
+fn selection_across_the_cut_keeps_the_prefix_and_follows_tail_insertion(
+    cx: &mut gpui::TestAppContext,
+) {
+    let selection = gpui::TextSelection::default();
+    let (_, cx) = cx.add_window_view(|_, _| SelectionFixture(selection.clone()));
+    cx.update(|window, cx| window.draw(cx).clear());
+    selection.press(gpui::point(px(0.0), px(8.0)), 1, false);
+    selection.press(gpui::point(px(140.0), px(36.0)), 1, true);
+    selection.release();
+    assert_eq!(selection.held_rows(), Some((2, 4)));
+    let before = [ChatLine::Inherited {
+        key: "selected".into(),
+    }];
+    let after = [
+        ChatLine::Inherited {
+            key: "inserted".into(),
+        },
+        before[0].clone(),
+    ];
+    keep_selection(&selection, &before, &after, 4);
+    assert_eq!(selection.held_rows(), Some((2, 5)));
+    keep_selection(&selection, &after, &after[..1], 4);
+    assert_eq!(selection.held_rows(), None);
+}
+
+#[test]
+fn ordinary_arrivals_replace_only_the_active_turn_and_match_full_derivation() {
+    let (mut chat, incoming) = history(500, false);
+    assert!(
+        chat.derive_tail.is_some(),
+        "the last prompt starts a separate group after a finished turn"
+    );
+    for event in incoming {
+        let kind = event["type"].as_str().unwrap().to_owned();
+        ingest(&mut chat, event);
+        assert!(
+            update(&mut chat),
+            "{kind} can rederive only the active turn"
+        );
+        compare_full(&chat);
+    }
+    let seq = chat.events.len();
+    let turn = chat.derive_tail.unwrap().turn;
+    for (kind, data) in [
+        ("workspace-root/change", json!({"path": "/fixture"})),
+        (
+            "turn/end",
+            json!({"turn": turn, "reason": {"kind": "completed"}}),
+        ),
+    ]
+    .into_iter()
+    {
+        let event = record(seq + usize::from(kind == "turn/end"), kind, data, false);
+        ingest(&mut chat, event);
+        if kind == "turn/end" {
+            chat.wait_for_end = false;
+        }
+        assert!(!update(&mut chat), "{kind} uses the full derivation");
+        compare_full(&chat);
+    }
+}
+
+#[test]
+fn live_chunks_coalesce_and_a_mixed_batch_keeps_the_full_fallback() {
+    let (mut chat, incoming) = history_with_tool(64, false, true);
+    for chunk in [
+        json!({"type": "text-delta", "text": "A partial "}),
+        json!({"type": "text-delta", "text": "reply"}),
+        json!({"type": "reasoning-delta", "index": 1, "text": "Thinking"}),
+    ] {
+        chat.transcript
+            .apply_frame(SessionFollowFrame::AssistantStream {
+                frame: json!({"type": "chunk", "attemptId": "fixture-attempt", "chunk": chunk}),
+            });
+        chat.streamed = true;
+        assert!(update(&mut chat));
+        compare_full(&chat);
+    }
+    let durable_count = chat.events.len();
+    let cut = chat.derive_tail.unwrap();
+    let before = chat.lines.borrow().as_ptr();
+    for event in incoming.iter().cloned() {
+        ingest(&mut chat, event);
+    }
+    assert_eq!(
+        chat.lines.borrow().as_ptr(),
+        before,
+        "receiving a burst does not derive the rows"
+    );
+    assert_eq!(chat.events.len(), durable_count + incoming.len());
+    assert!(update(&mut chat));
+    compare_full(&chat);
+
+    let seq = chat.events.len();
+    let late_result = record(
+        seq,
+        "tool/result",
+        json!({"turn": cut.turn, "step": 2, "message": {
+            "id": "late-result", "role": "tool", "source": {"kind": "tool", "callId": "historical-tool"},
+            "content": text("A delayed result for the first turn".into()),
+        }}),
+        true,
+    );
+    let old_call = |chat: &Turn| {
+        chat.activity
+            .steps(1)
+            .iter()
+            .filter_map(|step| step.call.as_ref())
+            .find(|call| call.call_id() == "historical-tool")
+            .unwrap()
+            .clone()
+    };
+    let previous = old_call(&chat);
+    ingest(&mut chat, late_result);
+    ingest(
+        &mut chat,
+        record(
+            seq + 1,
+            "step/start",
+            json!({"turn": cut.turn, "step": 2}),
+            false,
+        ),
+    );
+    assert_ne!(
+        old_call(&chat),
+        previous,
+        "the late result did change the older call"
+    );
+    assert!(
+        !update(&mut chat),
+        "a later local record does not hide a prefix-changing result"
+    );
+    compare_full(&chat);
+}
+
 #[test]
 fn rederiving_unchanged_rows_keeps_their_text_storage() {
     let (mut chat, _) = history(24, false);
@@ -153,10 +371,14 @@ fn projection_clipping_remeasures_shifted_rows_as_one_run() {
         ingest(&mut chat, event);
     }
     REMEASURE.set(Some([0; 2]));
-    chat.derive_rows(Change::Arrived);
+    assert!(
+        !update(&mut chat),
+        "dropping prefix rows invalidates the cut"
+    );
     let [runs, rows] = REMEASURE.take().unwrap();
     assert!(chat.transcript.dropped() && rows > 1_000);
     assert_eq!(runs, 1);
+    compare_full(&chat);
 }
 
 #[test]
@@ -192,7 +414,9 @@ fn arriving_step_derivation_cost_by_loaded_history_size() {
             assert_eq!(chat.events.len(), events + 5);
             PHASES.set(Some((gpui::Instant::now(), [0; 3])));
             REMEASURE.set(Some([0; 2]));
-            let bytes = measured(|| chat.derive_rows(Change::Arrived));
+            let bytes = measured(|| {
+                update(&mut chat);
+            });
             invalidated = REMEASURE.take().unwrap();
             for (phase, micros) in PHASES.take().unwrap().1.into_iter().enumerate() {
                 phases[phase][repeat] = micros;

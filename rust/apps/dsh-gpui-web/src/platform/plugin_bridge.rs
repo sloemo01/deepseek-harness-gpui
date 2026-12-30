@@ -47,7 +47,7 @@ pub(crate) use full_page::{
     Failure, Notice, OpenChat, PLUGIN_CHOICES, answers_approvals, choices_with, corner, plugin_page, set_in_use, take_notice, take_open_chat, warn_about_files, warned_about_files,
 };
 pub(crate) use code_blocks::{
-    ToolCallRow, code_block, code_block_heights, may_draw_tool, reply_code_blocks, takes_code_blocks, takes_tool_call,
+    ToolCallRow, code_block, code_block_heights, may_draw_tool, may_draw_tool_calls, reply_code_blocks, takes_code_blocks, takes_tool_call,
     tool_call, tool_calls,
 };
 

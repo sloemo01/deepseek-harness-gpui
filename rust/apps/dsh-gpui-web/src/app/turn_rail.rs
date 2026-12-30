@@ -161,6 +161,7 @@ impl LoadedTurn {
 }
 
 /// A delivered user row, with its final line position and bounded fallback preview.
+#[derive(Debug, PartialEq, Eq)]
 pub(super) struct LoadedMessage {
     turn: u32,
     seq: u64,
@@ -168,6 +169,10 @@ pub(super) struct LoadedMessage {
     first: bool,
     prompt: String,
     response: String,
+}
+
+impl LoadedMessage {
+    pub(super) fn line(&self) -> usize { self.line }
 }
 
 /// The same marker identity is used for clicks, hover, activity and animation.
@@ -195,9 +200,15 @@ impl MarkKey {
 pub(super) fn loaded_messages(
     rows: &[TranscriptRow], lines: &[super::chat::ChatLine], activity: &super::activity::Activity,
 ) -> Vec<LoadedMessage> {
+    loaded_messages_at(rows, lines, activity, 0)
+}
+
+pub(super) fn loaded_messages_at(
+    rows: &[TranscriptRow], lines: &[super::chat::ChatLine], activity: &super::activity::Activity, start: usize,
+) -> Vec<LoadedMessage> {
     use super::chat::ChatLine;
     let seats: HashMap<_, _> = lines.iter().enumerate().filter_map(|(line, row)| match row {
-        ChatLine::User { key, waiting: false, .. } => Some((key.as_str(), line)),
+        ChatLine::User { key, waiting: false, .. } => Some((key.as_str(), start + line)),
         _ => None,
     }).collect();
     let mut messages: Vec<LoadedMessage> = Vec::with_capacity(seats.len());

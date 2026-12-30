@@ -57,25 +57,29 @@ const CARD_OVERSCAN_ROWS: usize = 8;
 /// names it: `dsh.conversation.<sessionId>`.
 /// Move a selection with its text from the rows `old` to `new`, and drop it once
 /// the text it starts or ends in is gone.
-fn keep_selection(selection: &gpui::TextSelection, old: &[ChatLine], new: &[ChatLine]) {
+fn keep_selection(selection: &gpui::TextSelection, old: &[ChatLine], new: &[ChatLine], start: usize) {
     let Some((first, last)) = selection.held_rows() else {
         return;
     };
+    if last < start { return; }
     let rows: HashMap<&str, usize> =
         new.iter().enumerate().filter_map(|(ix, line)| Some((line.key()?, ix))).collect();
     let to = |ix: usize| {
+        if ix < start { return Some(ix); }
+        let ix = ix - start;
         let line = old.get(ix)?;
-        match line.key() {
+        let next = match line.key() {
             Some(key) => rows.get(key).copied().or_else(|| {
                 new.get(ix).filter(|new| super::stream::replaces(line, new)).map(|_| ix)
             }),
             None => new.get(ix).filter(|new| *new == line).map(|_| ix),
-        }
+        };
+        next.map(|ix| start + ix)
     };
-    let moved = (first..=last).any(|ix| to(ix) != Some(ix));
-    for ix in first..=last.min(old.len().saturating_sub(1)) {
-        if let Some(ChatLine::Summary { members: before, .. }) = old.get(ix)
-            && let Some(ChatLine::Summary { members: after, .. }) = to(ix).and_then(|ix| new.get(ix))
+    let moved = (first.max(start)..=last).any(|ix| to(ix) != Some(ix));
+    for ix in first.max(start)..=last.min((start + old.len()).saturating_sub(1)) {
+        if let Some(ChatLine::Summary { members: before, .. }) = old.get(ix - start)
+            && let Some(ChatLine::Summary { members: after, .. }) = to(ix).and_then(|ix| new.get(ix - start))
         {
             let same = before.iter().zip(after).take_while(|(a, b)| a.key == b.key).count();
             if same < before.len() {
@@ -456,6 +460,8 @@ pub(super) struct Turn {
     pub(super) moving_rows: super::stream::Rows,
     /// Parts of a message arrived that the rows do not show yet.
     streamed: bool,
+    /// Full derivation's last established turn, invalidated by wider changes.
+    derive_tail: Option<chat::DeriveTail>,
     /// When the rows were last derived, and how long that took.
     derived: Option<(gpui::Instant, std::time::Duration)>,
     /// Whether a timer runs for the rows that [`Self::derive_pause`] holds back.
@@ -530,6 +536,7 @@ impl Turn {
             follow: super::follow::Follow::default(),
             moving_rows,
             streamed: false,
+            derive_tail: None,
             derived: None,
             derive_waits: false,
             selection: gpui::TextSelection::default(),
@@ -669,6 +676,9 @@ impl Turn {
     }
 
     pub(super) fn fold_record(&mut self, event: &Value) {
+        if self.derive_tail.is_some_and(|cut| !self.activity.changes_only_turn(event, cut.turn)) {
+            self.derive_tail = None;
+        }
         let saved = super::history::Entry::new(event);
         saved.fold(event, &mut self.activity);
         self.history_bytes += saved.raw.len();
@@ -720,10 +730,11 @@ impl Turn {
 
     fn derive_all_rows(&mut self, change: Change) {
         self.streamed = false;
+        self.derive_tail = None;
         self.echoes
             .retain(|echo| !self.activity.observed(&echo.request));
         let transcript: Vec<_> = self.echoes.iter().filter(|echo| !echo.queued).collect();
-        let (mut next, loaded_turns) = chat::derive_lines(
+        let (mut next, loaded_turns, tail) = chat::derive_lines(
             &self.transcript.rows,
             &self.expanded,
             &self.feedback,
@@ -735,11 +746,25 @@ impl Turn {
             &self.presented,
             self.projections.borrow().action_cards.as_deref(),
             &transcript,
+            None,
         );
         #[cfg(test)]
         derive_tests::note_phase(0);
+        self.update_row_counts(&next);
+        self.loaded_turns = loaded_turns;
+        // Inserting retiring rows would shift the cut's displayed coordinate.
+        if !self.moving_rows.has_retiring_programs() {
+            self.derive_tail = tail;
+        }
+        self.moving_rows.seat_retiring_programs(&mut next);
+        self.loaded_messages = super::turn_rail::loaded_messages(&self.transcript.rows, &next, &self.activity);
+        self.sync_rail();
+        self.install_rows(0, next, change);
+    }
+
+    fn update_row_counts(&self, rows: &[ChatLine]) {
         let count_of =
-            |matches: fn(&chat::ChatLine) -> bool| next.iter().filter(|l| matches(l)).count();
+            |matches: fn(&chat::ChatLine) -> bool| rows.iter().filter(|l| matches(l)).count();
         crate::diagnostics::set_card_count(
             "admittedSteeringRows",
             count_of(|line| {
@@ -776,7 +801,7 @@ impl Turn {
         );
         crate::diagnostics::set_card_count(
             "contextInjectionRows",
-            next.iter()
+            rows.iter()
                 .flat_map(|line| match line {
                     ChatLine::Step { member, .. } => std::slice::from_ref(member),
                     ChatLine::Summary { members, .. } => members,
@@ -825,32 +850,37 @@ impl Turn {
         );
         crate::diagnostics::set_card_count(
             "submittedPlans",
-            next.iter()
+            rows.iter()
                 .map(|line| match line {
                     ChatLine::Plans { plans } => plans.len(),
                     _ => 0,
                 })
                 .sum(),
         );
-        self.loaded_turns = loaded_turns;
-        self.moving_rows.seat_retiring_programs(&mut next);
-        self.loaded_messages = super::turn_rail::loaded_messages(&self.transcript.rows, &next, &self.activity);
-        self.sync_rail();
-        if !next
+        if !rows
             .iter()
             .any(|line| matches!(line, ChatLine::Live { .. }))
         {
             crate::diagnostics::set_running_status_label("");
         }
+    }
+
+    fn install_rows(&mut self, start: usize, next: Vec<ChatLine>, change: Change) {
         let mut lines = self.lines.borrow_mut();
-        self.moving_rows.update(&lines, &next, change);
+        let (prefix, before) = lines.split_at(start);
+        self.moving_rows.update_tail(prefix, before, &next, change);
         let previous_len = lines.len();
-        let kept = previous_len.min(next.len());
-        let changed: Vec<usize> = (0..kept).filter(|&ix| lines[ix] != next[ix]).collect();
-        if !changed.is_empty() || lines.len() != next.len() {
-            keep_selection(&self.selection, &lines, &next);
+        let kept = before.len().min(next.len());
+        let changed: Vec<usize> = (0..kept).filter(|&ix| before[ix] != next[ix]).map(|ix| start + ix).collect();
+        if !changed.is_empty() || before.len() != next.len() {
+            keep_selection(&self.selection, before, &next, start);
         }
-        *lines = next;
+        if start == 0 {
+            *lines = next;
+        } else if !changed.is_empty() || before.len() != next.len() {
+            lines.truncate(start);
+            lines.extend(next);
+        }
         let count = lines.len();
         drop(lines);
         #[cfg(test)]
@@ -861,10 +891,54 @@ impl Turn {
             self.list.remeasure(range);
         }
         if count != previous_len {
+            let kept = start + kept;
             self.list.splice(kept..previous_len, count - kept);
         }
         #[cfg(test)]
         derive_tests::note_phase(2);
+    }
+
+    /// Compatible arrivals share the last turn's original projected cut. If an
+    /// event replaced or clipped it, no previously displayed row is reused.
+    fn derive_streamed_rows(&mut self) -> bool {
+        let Some(cut) = self.derive_tail else { return false };
+        let rows = &self.transcript.rows;
+        if !self.wait_for_end || !self.echoes.is_empty() || !self.activity.is_current(cut.turn)
+            || self.moving_rows.has_retiring_programs()
+            || super::plugin_bridge::may_draw_tool_calls()
+            || !rows.get(cut.source).is_some_and(|row| row.seq == Some(cut.start_seq))
+        {
+            return false;
+        }
+        let started = gpui::Instant::now();
+        let (next, mut turns, _) = chat::derive_lines(
+            &rows[cut.source + 1..], &self.expanded, &self.feedback, &self.activity, true,
+            &self.lines.borrow()[cut.line..], self.prefs, self.session.as_deref(), &self.presented,
+            self.projections.borrow().action_cards.as_deref(), &[], Some(cut),
+        );
+        #[cfg(test)]
+        derive_tests::note_phase(0);
+        let Ok(number) = u32::try_from(cut.turn) else { return false; };
+        if turns.len() != 1 || turns[0].turn != number || self.loaded_turns.last().is_none_or(|old| old.turn != number) {
+            return false;
+        }
+        let mut turn = turns.pop().unwrap();
+        turn.line += cut.line;
+        let turns_changed = self.loaded_turns.last() != Some(&turn);
+        if turns_changed { *self.loaded_turns.last_mut().unwrap() = turn; }
+        let messages = super::turn_rail::loaded_messages_at(&rows[cut.source..], &next, &self.activity, cut.line);
+        let first = self.loaded_messages.partition_point(|message| message.line() < cut.line);
+        let messages_changed = self.loaded_messages[first..] != messages;
+        if messages_changed {
+            self.loaded_messages.truncate(first);
+            self.loaded_messages.extend(messages);
+        }
+        if turns_changed || messages_changed { self.sync_rail(); }
+        self.install_rows(cut.line, next, Change::Arrived);
+        self.update_row_counts(&self.lines.borrow());
+        self.streamed = false;
+        self.derived = Some((gpui::Instant::now(), started.elapsed()));
+        true
     }
 }
 
@@ -2503,7 +2577,9 @@ impl Hero {
             return;
         }
         let Some(wait) = self.turn.derive_pause() else {
-            self.turn.derive_rows(Change::Arrived);
+            if !self.turn.derive_streamed_rows() {
+                self.turn.derive_rows(Change::Arrived);
+            }
             return;
         };
         if std::mem::replace(&mut self.turn.derive_waits, true) {

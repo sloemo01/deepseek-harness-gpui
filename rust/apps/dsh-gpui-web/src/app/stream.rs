@@ -548,7 +548,13 @@ impl Rows {
     }
 
     /// The transcript's rows `before` become `next`.
+    #[cfg(test)]
     pub(super) fn update(&self, before: &[ChatLine], next: &[ChatLine], change: Change) {
+        self.update_tail(&[], before, next, change);
+    }
+
+    /// A stable leading slice keeps its motion state while the suffix changes.
+    pub(super) fn update_tail(&self, prefix: &[ChatLine], before: &[ChatLine], next: &[ChatLine], change: Change) {
         super::steps::regroup(before, next);
         let mut state = self.0.borrow_mut();
         let state = &mut *state;
@@ -641,12 +647,12 @@ impl Rows {
                 .iter()
                 .find(|(_, line)| line.key().is_some_and(|key| !taken.contains(key)))
                 .map(|(ix, _)| *ix);
-            if let Some(first) = first.filter(|_| room > 0.0 && !next.iter().any(ChatLine::flying)) {
+            if let Some(first) = first.filter(|_| room > 0.0 && !prefix.iter().chain(next).any(ChatLine::flying)) {
                 let after = before[first..]
                     .iter()
                     .filter_map(ChatLine::key)
                     .find(|key| new.contains(key));
-                let holder = after.or_else(|| next.iter().rev().find_map(ChatLine::key));
+                let holder = after.or_else(|| prefix.iter().chain(next).rev().find_map(ChatLine::key));
                 if let Some(holder) = holder {
                     let row = state.rows.entry(holder.to_owned()).or_default();
                     let room = room + row.hole.map_or(0.0, |hole| hole.value());
@@ -665,8 +671,15 @@ impl Rows {
             Change::Arrived if !new.iter().any(added) && !next.iter().any(live) => {}
             Change::Arrived | Change::Toggled | Change::Revealed => state.still = None,
         }
-        state.rows.retain(|key, _| new.contains(key.as_str()));
-        state.closing_groups.retain(|key, _| new.contains(key.as_str()));
+        if prefix.is_empty() {
+            state.rows.retain(|key, _| new.contains(key.as_str()));
+            state.closing_groups.retain(|key, _| new.contains(key.as_str()));
+        } else {
+            for key in old.difference(&new) {
+                state.rows.remove(*key);
+                state.closing_groups.remove(*key);
+            }
+        }
     }
 
     /// What shows of `text`, the `part` of row `key`; all of it when `None`.
@@ -840,6 +853,10 @@ impl Rows {
                 }
             }
         }
+    }
+
+    pub(super) fn has_retiring_programs(&self) -> bool {
+        !self.0.borrow().closing_programs.is_empty()
     }
 
     pub(super) fn seat_retiring_programs(&self, lines: &mut Vec<ChatLine>) {

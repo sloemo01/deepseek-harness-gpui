@@ -179,9 +179,13 @@ pub(crate) fn takes_code_blocks(session: Option<&str>) -> bool {
 /// Whether a plugin draws the calls of tool `name`, or may before a page has
 /// said which it does.
 pub(crate) fn may_draw_tool(name: &str) -> bool {
+    may_draw_tool_calls() && viewed(name)
+}
+
+/// Whether the plugin page may consume the whole ordered tool inventory.
+pub(crate) fn may_draw_tool_calls() -> bool {
     !FULL_CLIENT.load(Ordering::Relaxed)
         && crate::platform::plugin_index::slot_may_have_packages("tool.call.toolview")
-        && viewed(name)
 }
 
 /// The same in `session`'s chat, which the page has to have open.

@@ -410,6 +410,17 @@ impl Echo {
     }
 }
 
+/// The last ordinary prompt starts a new group after a finished turn. Indices
+/// refer to the projected and displayed rows before retirement seats are added.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct DeriveTail {
+    pub(super) turn: u64,
+    pub(super) source: usize,
+    pub(super) start_seq: i64,
+    pub(super) line: usize,
+    after_process: bool,
+}
+
 /// Fold projection rows into oracle turn order: the user bubble, then (once
 /// the turn ends) the "Completed in" disclosure with its collapsed steps, the
 /// reply text, and the action row.
@@ -425,7 +436,8 @@ pub(super) fn derive_lines(
     presented: &super::presented::PresentedUi,
     cards: Option<&super::action_cards::View>,
     echoes: &[&Echo],
-) -> (Vec<ChatLine>, Vec<super::turn_rail::LoadedTurn>) {
+    tail: Option<DeriveTail>,
+) -> (Vec<ChatLine>, Vec<super::turn_rail::LoadedTurn>, Option<DeriveTail>) {
     // Borrow the text already held by the previous drawing. The index does not
     // keep an extra owned copy of every row key between derivations.
     let texts: HashMap<&str, &SharedString> = previous.iter().filter_map(|line| match line {
@@ -439,14 +451,14 @@ pub(super) fn derive_lines(
             _ => SharedString::from(text.to_owned()),
         }
     };
-    let mut groups = vec![Group { turn: activity.leading_turn(), ..Group::default() }];
+    let mut groups = vec![Group { turn: if tail.is_none() { activity.leading_turn() } else { None }, ..Group::default() }];
     // `turn/start` precedes the user message it answers, so a started turn
     // belongs to the next user group, or to the current one if none follows.
-    let mut pending_turn: Option<u64> = None;
+    let mut pending_turn = tail.map(|cut| cut.turn);
     let mut pending_commands: HashMap<&str, (usize, usize)> = HashMap::new();
     let mut markers = Vec::new();
     let mut compacted = HashSet::new();
-    for node in activity.manual_compactions() {
+    for node in activity.manual_compactions().iter().filter(|_| tail.is_none()) {
         if let ConversationNode::Command {
             command_id,
             name,
@@ -465,7 +477,8 @@ pub(super) fn derive_lines(
     }
     markers.sort_by_key(|(marker, _)| marker.seq);
     let mut markers = markers.into_iter().peekable();
-    for row in rows {
+    let mut tail_candidate = None;
+    for (source, row) in rows.iter().enumerate() {
         while markers.peek().is_some_and(|(marker, _)| {
             row.seq
                 .is_some_and(|seq| seq >= 0 && marker.seq <= seq as u64)
@@ -539,6 +552,14 @@ pub(super) fn derive_lines(
                 {
                     group.user = Some(row);
                 } else {
+                    if let Some(turn) = pending_turn
+                        && source != 0
+                        && matches!(rows[source - 1].content, TranscriptRowContent::TurnStarted)
+                        && let Some(seq) = rows[source - 1].seq
+                        && groups.last().is_some_and(|previous| previous.finished.is_some())
+                    {
+                        tail_candidate = Some((groups.len(), turn, source - 1, seq));
+                    }
                     groups.push(Group {
                         user: Some(row),
                         turn: pending_turn.take(),
@@ -631,7 +652,21 @@ pub(super) fn derive_lines(
     let mut divider_done = false;
     let last = groups.len() - 1;
     let mut plugin_calls = Vec::new();
-    for (ix, group) in groups.into_iter().enumerate() {
+    let mut boundary = None;
+    for (ix, group) in groups.into_iter().enumerate().skip(usize::from(tail.is_some())) {
+        if tail_candidate.is_some_and(|(index, _, _, _)| index == ix && ix == last)
+            && activity.inherited_seq().is_none()
+            && activity.manual_compactions().is_empty()
+            && group.finished.is_none()
+            && echoes.as_slice().is_empty()
+            && !lines.is_empty()
+        {
+            let (_, turn, source, start_seq) = tail_candidate.unwrap();
+            boundary = Some(DeriveTail {
+                turn, source, start_seq, line: lines.len(),
+                after_process: lines.last().is_some_and(ChatLine::ends_without_tail),
+            });
+        }
         let steps = group.turn.map_or(&[][..], |turn| activity.steps(turn));
         let unread = group.turn.map_or(&[][..], |turn| activity.unread(turn));
         let visible_step = |step: &Step| {
@@ -644,7 +679,7 @@ pub(super) fn derive_lines(
             (None, Some(turn)) => format!("turn:{turn}"),
             (None, None) => "turn:head".to_owned(),
         };
-        for (ordinal, step) in steps.iter().enumerate() {
+        for (ordinal, step) in steps.iter().enumerate().filter(|_| tail.is_none()) {
             if let Some(call) = &step.call
                 && super::plugin_bridge::may_draw_tool(call.name())
             {
@@ -1370,7 +1405,7 @@ pub(super) fn derive_lines(
     let last_user = lines
         .iter()
         .rposition(|line| matches!(line, ChatLine::User { waiting: false, .. }));
-    let mut after_process = false;
+    let mut after_process = tail.is_some_and(|cut| cut.after_process);
     for (ix, line) in lines.iter_mut().enumerate() {
         let follows = std::mem::replace(&mut after_process, line.ends_without_tail());
         if let ChatLine::User {
@@ -1404,8 +1439,10 @@ pub(super) fn derive_lines(
         .filter(|(turn, end)| turn.line < *end)
         .map(|(turn, _)| turn)
         .collect();
-    super::plugin_bridge::tool_calls(session, plugin_calls);
-    (lines, turns)
+    if tail.is_none() {
+        super::plugin_bridge::tool_calls(session, plugin_calls);
+    }
+    (lines, turns, boundary.or(tail))
 }
 
 /// A count with the `en-US` digit grouping.
@@ -5181,9 +5218,9 @@ fn a_clipped_turn_projects_steps_and_rejoins_its_start() {
         }
         let derive = |transcript: &TranscriptProjection, activity: &Activity| derive_lines(
             &transcript.rows, &HashSet::new(), &HashMap::new(), activity, end.is_none(),
-            &[], ChatPrefs::default(), None, &Default::default(), None, &[],
+            &[], ChatPrefs::default(), None, &Default::default(), None, &[], None,
         );
-        let (lines, turns) = derive(&transcript, &activity);
+        let (lines, turns, _) = derive(&transcript, &activity);
         assert_eq!(activity.steps(7).len(), 1, "tail of {end:?} preserves the work step");
         assert!(!lines.is_empty(), "tail of {end:?} without an answer still has a transcript");
         assert_eq!(turns.iter().map(|turn| turn.turn).collect::<Vec<_>>(), [7]);
@@ -5193,7 +5230,7 @@ fn a_clipped_turn_projects_steps_and_rejoins_its_start() {
         for event in start[2..].iter().chain(&tail) {
             activity.apply(event);
         }
-        let (_, turns) = derive(&transcript, &activity);
+        let (_, turns, _) = derive(&transcript, &activity);
         assert_eq!(activity.steps(7).len(), 2);
         assert_eq!(turns.iter().map(|turn| turn.turn).collect::<Vec<_>>(), [7]);
 
@@ -5202,7 +5239,7 @@ fn a_clipped_turn_projects_steps_and_rejoins_its_start() {
         for event in start.iter().chain(&tail) {
             activity.apply(event);
         }
-        let (lines, turns) = derive(&transcript, &activity);
+        let (lines, turns, _) = derive(&transcript, &activity);
         assert_eq!(activity.steps(7).len(), 2);
         assert_eq!(turns.iter().map(|turn| turn.turn).collect::<Vec<_>>(), [7]);
         assert!(matches!(&lines[0], ChatLine::User { text, .. } if text.as_ref() == "Read the fixture"));
@@ -5242,7 +5279,7 @@ fn rows_offering(
     transcript.apply_frame(serde_json::from_value(frame).unwrap());
     let echoes: Vec<_> =
         echoes.iter().copied().filter(|echo| !activity.observed(&echo.request)).collect();
-    let (lines, _) = derive_lines(
+    let (lines, _, _) = derive_lines(
         &transcript.rows,
         &HashSet::new(),
         &HashMap::new(),
@@ -5254,6 +5291,7 @@ fn rows_offering(
         &Default::default(),
         cards,
         &echoes,
+        None,
     );
     let word = |line: &ChatLine| match line {
         ChatLine::User { text, waiting: true, .. } => Some(format!("sending {text}")),
