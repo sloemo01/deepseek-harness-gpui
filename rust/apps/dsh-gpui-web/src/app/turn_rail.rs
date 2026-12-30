@@ -1058,7 +1058,7 @@ impl Hero {
         self.turn.rail.checked_fill = false;
         let previous = self.turn.opening_turn.take();
         self.turn.opening_turn = older.first().and_then(|first| first.seq).and_then(|seq| {
-            opening_turn.filter(|opening| opening.start_seq < seq)
+            opening_turn.filter(|opening| opening.accepts_first_seq(seq))
                 .or_else(|| previous.and_then(|opening| opening.before(seq)))
         });
         self.prepend_projected_history(&older);
@@ -1078,6 +1078,7 @@ impl Hero {
                 saved.fold(&event, &mut self.turn.activity);
             }
         }
+        self.turn.activity.refresh_inbox_times();
         self.turn.sync_lines();
     }
 

@@ -465,8 +465,34 @@ fn host_values(log: &[Value], end: usize) -> Value {
 
 /// What the Host's `opening_turn` sends with a page that starts at `first`.
 fn opening(log: &[Value], first: usize) -> Option<Value> {
+    let inbox_prefix = |start: usize| -> Vec<Value> {
+        log[start.max(first.saturating_sub(256))..first].iter().filter_map(|event| {
+            let kind = event["type"].as_str()?;
+            let data = &event["data"];
+            let facts = match kind {
+                "agent/inbox/spliced" => data.clone(),
+                "turn/start" | "turn/end" | "step/start" | "tool/call" | "llm/retry" =>
+                    json!({"turn": data["turn"], "step": data["step"]}),
+                "assistant/message" if event["surfaceOp"] == "append"
+                    && data.pointer("/message/content").and_then(Value::as_array).is_some_and(|blocks| {
+                        blocks.iter().any(|block| match block["type"].as_str() {
+                            Some("tool-call") | None => false,
+                            Some("text" | "reasoning") => block["text"].as_str().is_some_and(|text| !text.trim().is_empty()),
+                            Some(_) => true,
+                        })
+                    }) => json!({"turn": data["turn"]}),
+                "user/message" => json!({"id": data["id"]}),
+                _ => return None,
+            };
+            Some(json!({"type": kind, "seq": event["seq"], "time": event["time"], "data": facts}))
+        }).collect()
+    };
     if log[first]["type"] == "turn/start" {
-        return None;
+        let records = inbox_prefix(0);
+        return records.iter().any(|event| event["type"] == "agent/inbox/spliced").then(|| json!({
+            "turn": log[first]["data"]["turn"], "startSeq": log[first]["seq"], "startedAt": log[first]["time"],
+            "inboxOnly": true, "inboxPrefix": records,
+        }));
     }
     let mut usage = Vec::new();
     let mut steering = None;
@@ -522,6 +548,10 @@ fn opening(log: &[Value], first: usize) -> Option<Value> {
                 "startedAt": event["time"], "usagePrefix": usage});
             if let Some(steering) = steering {
                 value["lastSteering"] = steering;
+            }
+            let prefix = inbox_prefix(event["seq"].as_u64().unwrap() as usize);
+            if prefix.iter().any(|event| event["type"] == "agent/inbox/spliced") {
+                value["inboxPrefix"] = json!(prefix);
             }
             return Some(value);
         }

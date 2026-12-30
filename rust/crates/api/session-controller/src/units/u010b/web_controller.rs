@@ -344,10 +344,12 @@ pub fn history(
         paginate(&observation.events, request.before_seq, request.max_messages, cursor, request.turn_window.as_ref())
     };
     let mut scan = super::history_records::OpeningTurnScan::default();
-    if let Some(first) = events.first().filter(|event| event.event_type != "turn/start") {
+    if let Some(first) = events.first().filter(|event| event.seq > 0) {
+        scan.at_first_record(&first.event_type, first.seq, first.time, &first.data);
         let cut = observation.events.partition_point(|event| event.seq < first.seq);
-        scan.visit(observation.events[..cut].iter().rev()
-            .map(|event| (event.event_type.as_str(), event.seq, event.time, &event.data)));
+        scan.visit_with_surface(observation.events[..cut].iter().rev().map(|event| (
+            event.event_type.as_str(), event.seq, event.time, &event.data, event.surface_op.as_ref(),
+        )));
     }
     Ok(WebHistoryPage {
         cursor,
@@ -356,7 +358,7 @@ pub fn history(
             .map(|event| SessionHistoryRecord { event })
             .collect(),
         has_more,
-        opening_turn: scan.opening,
+        opening_turn: scan.finish(),
     })
 }
 

@@ -644,16 +644,19 @@ fn history_record(event: &EventEnvelope, compact: bool) -> SessionEventEntry {
     SessionEventEntry { event: if compact { event.compact_durable_stream() } else { event } }
 }
 
-fn opening_events(events: &[EventEnvelope]) -> impl Iterator<Item = (&str, i64, i64, &Value)> {
-    events.iter().rev().map(|event| (event.kind.as_str(), event.seq.get() as i64, event.time, &*event.data))
+fn opening_events(events: &[EventEnvelope]) -> impl Iterator<Item = (&str, i64, i64, &Value, Option<&Value>)> {
+    events.iter().rev().map(|event| (
+        event.kind.as_str(), event.seq.get() as i64, event.time, &*event.data, event.surface_op.as_ref(),
+    ))
 }
 
 fn opening_turn(log: &[EventEnvelope], first: Option<&EventEnvelope>) -> Option<HistoryOpeningTurn> {
-    let first = first.filter(|event| event.kind != "turn/start")?;
+    let first = first.filter(|event| event.seq.get() != 0)?;
     let cut = log.partition_point(|event| event.seq < first.seq);
     let mut scan = OpeningTurnScan::default();
-    scan.visit(opening_events(&log[..cut]));
-    scan.opening
+    scan.at_first_record(&first.kind, first.seq.get() as i64, first.time, &first.data);
+    scan.visit_with_surface(opening_events(&log[..cut]));
+    scan.finish()
 }
 
 /// Newest `session/events` page of a stored top-level Session. The tail
@@ -682,14 +685,15 @@ fn newest_stored_page(store: &JsonlSessionPersistence, request: &SessionPageRequ
                     let Some(cut) = start.get().zip(events.first())
                         .map(|(cut, first)| cut - first.seq.get() as usize)
                     else { return true };
-                    if events.get(cut).is_none_or(|event| event.kind == "turn/start") {
+                    let Some(first) = events.get(cut).filter(|event| event.seq.get() != 0) else {
                         return true;
-                    }
+                    };
+                    scan.at_first_record(&first.kind, first.seq.get() as i64, first.time, &first.data);
                     &events[..cut]
                 } else {
                     events
                 };
-                scan.visit(opening_events(preceding))
+                scan.visit_with_surface(opening_events(preceding))
             },
         )
         .ok()??;
@@ -701,7 +705,7 @@ fn newest_stored_page(store: &JsonlSessionPersistence, request: &SessionPageRequ
         cursor: last.seq.get() as i64,
         records: log.events[start - first..].iter().map(|event| history_record(event, request.compact_durable_streams == Some(true))).collect(),
         has_more: start > 0,
-        opening_turn: scan.opening,
+        opening_turn: scan.finish(),
     })
 }
 
@@ -725,14 +729,13 @@ fn stored_history_window(store: &JsonlSessionPersistence, request: &SessionPageR
         let prefix = if std::mem::take(&mut tail) {
             let Some(start) = cut.get().zip(events.first()).map(|(cut, first)| cut - first.seq.get() as usize)
             else { return true };
-            if events.get(start).is_none_or(|event| event.kind == "turn/start"
-                || known_opening_turn(request, event))
-            {
-                return true;
-            }
+            let Some(first) = events.get(start).filter(|event| {
+                event.seq.get() != 0 && !known_opening_turn(request, event)
+            }) else { return true };
+            scan.at_first_record(&first.kind, first.seq.get() as i64, first.time, &first.data);
             &events[..start]
         } else { events };
-        scan.visit(opening_events(prefix))
+        scan.visit_with_surface(opening_events(prefix))
     };
     let log = store.read_log_window(
         &CoreSessionId::from(session_id.as_str()), end as u64, at.is_some(),
@@ -759,7 +762,7 @@ fn stored_history_window(store: &JsonlSessionPersistence, request: &SessionPageR
         (&log.events[cut - first.seq.get() as usize..], cut > 0)
     } else { (&[][..], false) };
     Some(SessionEventsPage {
-        cursor, has_more, opening_turn: scan.opening,
+        cursor, has_more, opening_turn: scan.finish(),
         records: page.iter().map(|event| history_record(event, request.compact_durable_streams == Some(true))).collect(),
     })
 }

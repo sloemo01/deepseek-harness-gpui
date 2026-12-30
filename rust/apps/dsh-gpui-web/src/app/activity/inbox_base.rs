@@ -78,7 +78,7 @@ impl Activity {
                     self.process_evidence = None;
                 }
                 "step/start" => self.unopened = false,
-                "tool/call" | "tool/result" | "llm/retry" | "assistant/message" => {
+                "tool/call" | "llm/retry" | "assistant/message" => {
                     if let Some(turn) = data["turn"].as_u64() {
                         self.process_evidence = Some(turn);
                     }

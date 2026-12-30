@@ -227,7 +227,6 @@ impl OpeningTurnScan {
             "turn/start" | "turn/end" | "step/start" | "tool/call" | "llm/retry" => {
                 json!({"turn": data["turn"].as_u64(), "step": data["step"].as_u64()})
             }
-            "tool/result" if surface.is_some_and(|op| op == "append") => json!({"turn": data["turn"].as_u64()}),
             "assistant/message" if surface.is_some_and(|op| op == "append")
                 && data.pointer("/message/content").and_then(Value::as_array).is_some_and(|blocks| {
                     blocks.iter().any(|block| match block["type"].as_str() {
@@ -399,5 +398,25 @@ mod tests {
         assert_eq!(opening.inbox_prefix[0].seq, 14);
         assert_eq!(opening.inbox_prefix[0].data["inserted"][0]["id"], "kept");
         assert!(opening.inbox_prefix[0].data["inserted"][0].get("content").is_none());
+    }
+
+    #[test]
+    fn stripped_tool_results_do_not_change_the_inbox_prefix() {
+        let start = json!({"turn": 3});
+        let append = json!("append");
+        let queued = json!({"target": "next-step", "start": 0, "inserted": [
+            {"id": "steered", "source": {"kind": "user"}},
+        ]});
+        let ordinary = json!({"turn": 3, "message": {"content": "not needed for inbox replay"}});
+        let read = |result: &Value| {
+            let mut scan = OpeningTurnScan::default();
+            scan.visit_with_surface([
+                ("tool/result", 11, 110, result, Some(&append)),
+                ("agent/inbox/spliced", 10, 100, &queued, None),
+                ("turn/start", 9, 90, &start, None),
+            ]);
+            scan.finish().unwrap()
+        };
+        assert_eq!(read(&ordinary), read(&Value::Null));
     }
 }

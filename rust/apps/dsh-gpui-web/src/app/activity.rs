@@ -1295,17 +1295,15 @@ impl SteeringInbox {
             })
             .collect::<Vec<_>>();
         if removed > 0 && data["outcome"] != "canceled" {
-            let claimed = self
-                .pending
-                .splice(start..end, inserted)
-                .flatten()
-                .collect::<Vec<_>>();
+            let claimed = self.pending.splice(start..end, inserted).collect::<Vec<_>>();
+            // Behind an unknown entry nobody can tell which human message was first.
             self.first_human = claimed
                 .iter()
+                .map_while(Option::as_ref)
                 .find(|(_, waiting)| waiting.is_some())
                 .map(|(id, _)| id.clone());
-            self.claimed = claimed.iter().map(|(id, _)| id.clone()).collect();
-            self.taken.extend(claimed.into_iter().filter_map(|(id, waiting)| Some((id, waiting?))));
+            self.claimed = claimed.iter().flatten().map(|(id, _)| id.clone()).collect();
+            self.taken.extend(claimed.into_iter().flatten().filter_map(|(id, waiting)| Some((id, waiting?))));
         } else {
             for (id, _) in inserted.iter().flatten() {
                 self.claimed.remove(id);
@@ -1327,6 +1325,11 @@ pub(super) struct OpeningTurn {
     last_steering: Option<OpeningSteeringTime>,
     #[serde(default)]
     usage_prefix: Vec<UsageRecord>,
+    /// The page starts with the turn itself, so only what waited is missing.
+    #[serde(default)]
+    inbox_only: bool,
+    #[serde(default)]
+    inbox_prefix: Vec<inbox_base::HistoryInboxRecord>,
 }
 
 #[derive(Clone, serde::Deserialize)]
@@ -1345,10 +1348,14 @@ struct UsageRecord {
 }
 
 impl OpeningTurn {
+    pub(super) fn accepts_first_seq(&self, seq: i64) -> bool {
+        if self.inbox_only { self.start_seq == seq } else { self.start_seq < seq }
+    }
+
     /// Paging within this turn can reuse the preceding usage records. Older
     /// Hosts without per-record sequences still have to send a new prefix.
     pub(super) fn can_clip_usage(&self) -> bool {
-        self.usage_prefix.iter().all(|record| record.seq.is_some())
+        !self.inbox_only && self.usage_prefix.iter().all(|record| record.seq.is_some())
     }
 
     pub(super) fn before(mut self, seq: i64) -> Option<Self> {
@@ -1357,6 +1364,7 @@ impl OpeningTurn {
         }
         self.usage_prefix.retain(|record| record.seq.is_some_and(|record| record < seq));
         self.last_steering = self.last_steering.filter(|steering| steering.seq < seq);
+        self.inbox_prefix.retain(|event| event.seq < seq);
         Some(self)
     }
 }
@@ -1523,6 +1531,10 @@ impl Activity {
 
     pub(super) fn seed_history(&mut self, opening: Option<&OpeningTurn>) {
         let Some(opening) = opening else { return };
+        self.seed_inbox_history(&opening.inbox_prefix);
+        if opening.inbox_only {
+            return;
+        }
         self.begin_leading_turn(opening.turn);
         self.started_at.insert(opening.turn, opening.started_at);
         self.asked_at = opening.last_steering.as_ref().map(|steering| steering.time);

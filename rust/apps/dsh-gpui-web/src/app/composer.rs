@@ -1987,7 +1987,7 @@ impl Hero {
                 .and_then(|opening| super::activity::OpeningTurn::deserialize(opening).ok())
                 .filter(|opening| records.first().is_some_and(|record| {
                     inner_record(record)["seq"].as_i64()
-                        .is_some_and(|seq| opening.start_seq < seq)
+                        .is_some_and(|seq| opening.accepts_first_seq(seq))
                 }));
         }
         self.turn.events.truncate(kept_prefix);
