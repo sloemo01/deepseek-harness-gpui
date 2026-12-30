@@ -165,6 +165,7 @@ enum ScrollFixture {
     GroupWheel,
     GroupThumb,
     SidebarWheel,
+    DockSplit,
 }
 
 fn nested_scroll(cx: &mut TestAppContext, large: bool, input: ScrollFixture) {
@@ -172,7 +173,8 @@ fn nested_scroll(cx: &mut TestAppContext, large: bool, input: ScrollFixture) {
     use gpui::{Modifiers, MouseButton, ScrollDelta, ScrollWheelEvent, TouchPhase, point};
 
     const KEY: &str = "nested-wheel-fixture";
-    let drag = input == ScrollFixture::GroupThumb;
+    let split = input == ScrollFixture::DockSplit;
+    let drag = input == ScrollFixture::GroupThumb || split;
     let sidebar = input == ScrollFixture::SidebarWheel;
     let sessions = if sidebar { 96 } else { 12 };
     let (height, turns, members) = if large { (7600.0, 65, 2_000) } else { (1200.0, 18, 30) };
@@ -187,6 +189,7 @@ fn nested_scroll(cx: &mut TestAppContext, large: bool, input: ScrollFixture) {
     let at = gpui::Instant::now();
     SPINNER_ZERO.set(Some(at));
     let mut checkpoints = [0; 3];
+    let mut peak_at = [0; 4];
     let mut totals = Builds::default();
     let row_position = Rc::new(Cell::new(point(px(0.0), px(0.0))));
     let usage = measured(|| {
@@ -222,6 +225,9 @@ fn nested_scroll(cx: &mut TestAppContext, large: bool, input: ScrollFixture) {
                 list.set_spinner_clock(spinner_time);
             });
             hero.panels.show_redraw_fixture();
+            if split {
+                hero.panels.split_redraw_fixture();
+            }
             hero.turn.follow.release();
             hero.turn.list.scroll_to(ListOffset { item_ix: 0, offset_in_item: px(0.0) });
             cx.notify();
@@ -231,7 +237,9 @@ fn nested_scroll(cx: &mut TestAppContext, large: bool, input: ScrollFixture) {
         gpui::at_test_frame(settled, || draw(cx));
         let handle = steps::fixture_scroll_handle(KEY).expect("the open group is drawn");
         let box_bounds = handle.bounds();
-        let position = if sidebar {
+        let position = if split {
+            crate::diagnostics::painted_dock_divider().expect("the dock divider painted").center()
+        } else if sidebar {
             let row = row_position.get();
             assert!(row.x > px(60.0) && row.y > px(150.0), "the sidebar row painted: {row:?}");
             // Keep the probe in a different row from the pointer; hover actions
@@ -248,14 +256,33 @@ fn nested_scroll(cx: &mut TestAppContext, large: bool, input: ScrollFixture) {
             gpui::at_test_frame(settled, || draw(cx));
         }
         checkpoints[0] = current().retained;
+        peak_at[0] = current().peak;
         let before = handle.offset().y;
         let transcript = view.read_with(cx, |hero, _| hero.turn.list.logical_scroll_top());
         let sidebar_y = sidebar.then(|| row_position.get().y);
+        let drag_delta = |step| if split {
+            point(px(step), px(0.0))
+        } else {
+            point(px(0.0), px(step))
+        };
+        let release = |cx: &mut VisualTestContext| {
+            gpui::at_test_frame(settled + std::time::Duration::from_millis(168), || {
+                if split {
+                    BUILDS.set(Some(Builds::default()));
+                }
+                cx.simulate_mouse_up(position + drag_delta(20.0), MouseButton::Left, Modifiers::default());
+                if split {
+                    let released = BUILDS.take().unwrap();
+                    assert_eq!((released.finished, released.groups, released.sidebar), (0, 0, 0),
+                        "releasing a divider without a text selection should not redraw unrelated panes");
+                }
+            });
+        };
         BUILDS.set(Some(Builds::default()));
         for frame in 0..20 {
             gpui::at_test_frame(settled + std::time::Duration::from_millis(8 * (frame + 1)), || {
                 if drag {
-                    cx.simulate_mouse_move(position + point(px(0.0), px((frame + 1) as f32)), MouseButton::Left, Modifiers::default());
+                    cx.simulate_mouse_move(position + drag_delta((frame + 1) as f32), MouseButton::Left, Modifiers::default());
                 } else {
                     cx.simulate_event(ScrollWheelEvent {
                         position, delta: ScrollDelta::Pixels(point(px(0.0), px(-6.0))),
@@ -270,27 +297,40 @@ fn nested_scroll(cx: &mut TestAppContext, large: bool, input: ScrollFixture) {
         }
         totals = BUILDS.replace(None).unwrap();
         checkpoints[1] = current().retained;
-        if let Some(y) = sidebar_y {
-            assert_eq!(y - row_position.get().y, px(120.0), "wheel at {position:?}; {totals:?}");
+        peak_at[1] = current().peak;
+        if sidebar || split {
+            if let Some(y) = sidebar_y {
+                assert_eq!(y - row_position.get().y, px(120.0), "wheel at {position:?}; {totals:?}");
+            } else {
+                let after = crate::diagnostics::painted_dock_divider().unwrap().center();
+                assert!((after.x - position.x - px(20.0)).abs() <= px(1.0), "divider moved with the pointer: {position:?} → {after:?}");
+                release(cx);
+            }
             assert_eq!(before, handle.offset().y);
             let after = view.read_with(cx, |hero, _| hero.turn.list.logical_scroll_top());
             assert_eq!(transcript.item_ix, after.item_ix);
             assert_eq!(transcript.offset_in_item, after.offset_in_item);
         } else if drag {
             assert!(before - handle.offset().y > px(20.0), "the held scrollbar moved the inner box");
-            cx.simulate_mouse_up(position + point(px(0.0), px(20.0)), MouseButton::Left, Modifiers::default());
+            release(cx);
         } else {
             assert_eq!(before - handle.offset().y, px(120.0), "20 events reached the inner box");
         }
+        peak_at[2] = current().peak;
         view.update_in(cx, |hero, window, cx| hero.open_session(None, window, cx));
         gpui::at_test_frame(settled + std::time::Duration::from_millis(480), || draw(cx));
         checkpoints[2] = current().retained;
+        peak_at[3] = current().peak;
     });
-    eprintln!("{input:?} ({turns} turns, {members} members): {totals:?}, retained={checkpoints:?}, peak={}", usage.peak);
+    eprintln!("{input:?} ({turns} turns, {members} members): {totals:?}, retained={checkpoints:?}, peak={}; peak by phase={peak_at:?}", usage.peak);
     if sidebar {
         assert!(totals.sidebar >= 20, "redraw the moved sidebar");
         assert!(totals.finished <= 2 && totals.groups <= 2 && totals.dock <= 2,
             "the sidebar wheel rebuilt unrelated surfaces: {totals:?}");
+    } else if split {
+        assert_eq!(totals.dock, 40, "both dock panes follow all 20 held moves");
+        assert!(totals.finished <= 2 && totals.groups <= 2 && totals.sidebar <= 2,
+            "the dock divider rebuilt unrelated surfaces: {totals:?}");
     } else {
         assert!(totals.groups >= 20);
         assert!(totals.finished <= 2 && totals.sidebar <= 2 && totals.dock <= 2,
@@ -321,6 +361,11 @@ fn dragging_a_long_work_group_scrollbar_reuses_unmoved_panes(cx: &mut TestAppCon
 #[gpui::test]
 fn wheel_in_the_sidebar_leaves_the_chat_and_dock_still(cx: &mut TestAppContext) {
     nested_scroll(cx, false, ScrollFixture::SidebarWheel);
+}
+
+#[gpui::test]
+fn dragging_the_dock_divider_reuses_the_chat_and_sidebar(cx: &mut TestAppContext) {
+    nested_scroll(cx, false, ScrollFixture::DockSplit);
 }
 
 fn rolling_scroll(

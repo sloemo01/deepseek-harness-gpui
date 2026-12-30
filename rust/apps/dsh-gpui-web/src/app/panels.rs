@@ -1241,6 +1241,12 @@ impl Panels {
         self.panes[0].open(Tab::Plan { text: "A steady plan in the right panel.".into(), title: "Plan".into() }, true);
     }
 
+    #[cfg(test)]
+    pub(super) fn split_redraw_fixture(&mut self) {
+        self.split = true;
+        self.panes[1].open(Tab::Plan { text: "A second steady plan.".into(), title: "Second plan".into() }, true);
+    }
+
     /// The open sidebar shows the Timeline tab in its selected pane.
     pub(super) fn timeline_active(&self) -> bool {
         self.open && matches!(self.panes[self.selected].active_tab(), Some(Tab::Timeline(_)))
@@ -3608,6 +3614,7 @@ impl Hero {
             self.panels.flash.is_some().then(|| now.to_bits()),
         ));
         let marks = window.fresh_marks();
+        let divider_owner = cx.weak_entity();
         let panes = (!window.keeps("dock", stamp)).then(|| div()
             .relative()
             .flex()
@@ -3643,15 +3650,43 @@ impl Hero {
                         .child(
                             gpui::canvas(
                                 |bounds, _, _| bounds,
-                                |_, bounds, _, _| crate::diagnostics::dock_divider_bounds(bounds),
+                                move |_, bounds, window, _| {
+                                    crate::diagnostics::dock_divider_bounds(bounds);
+                                    let moving = divider_owner.clone();
+                                    window.on_mouse_event(move |event: &gpui::MouseMoveEvent, phase, window, cx| {
+                                        if !phase.capture() || event.pressed_button != Some(gpui::MouseButton::Left) {
+                                            return;
+                                        }
+                                        let _ = moving.update(cx, |hero, cx| {
+                                            if let Some((start, fraction)) = hero.panels.split_drag {
+                                                let next = (fraction + (f32::from(event.position.x) - start) / inner_width)
+                                                    .clamp(0.2, 0.8);
+                                                if hero.panels.split_fraction.unwrap_or(0.5) != next {
+                                                    hero.panels.split_fraction = Some(next);
+                                                    window.only_drags(|_| cx.notify());
+                                                }
+                                            }
+                                        });
+                                    });
+                                    window.on_mouse_event(move |event: &gpui::MouseUpEvent, phase, _, cx| {
+                                        if phase.capture() && event.button == gpui::MouseButton::Left {
+                                            let moved = divider_owner.update(cx, |hero, _| hero.panels.split_drag.take().is_some());
+                                            if let Ok(true) = moved {
+                                                cx.stop_propagation();
+                                            }
+                                        }
+                                    });
+                                },
                             )
                             .size_full(),
                         )
                         .on_mouse_down(
                             gpui::MouseButton::Left,
-                            cx.listener(move |hero, event: &gpui::MouseDownEvent, _, _| {
+                            cx.listener(move |hero, event: &gpui::MouseDownEvent, window, cx| {
                                 hero.panels.split_drag =
                                     Some((f32::from(event.position.x), fraction));
+                                window.only_drags(|_| ());
+                                cx.stop_propagation();
                             }),
                         ),
                 )
@@ -3703,31 +3738,6 @@ impl Hero {
                 .bg(p.alias_bg_base)
                 .text_color(p.alias_label_primary)
                 .font_family(cx.theme().typography.text_family.clone())
-                .when(count == 2, |dock| {
-                    dock.on_mouse_move(cx.listener(
-                        move |hero, event: &gpui::MouseMoveEvent, _, cx| {
-                            if let Some((start, fraction)) = hero.panels.split_drag {
-                                hero.panels.split_fraction = Some(
-                                    (fraction + (f32::from(event.position.x) - start) / inner_width)
-                                        .clamp(0.2, 0.8),
-                                );
-                                cx.notify();
-                            }
-                        },
-                    ))
-                    .on_mouse_up(
-                        gpui::MouseButton::Left,
-                        cx.listener(|hero, _, _, _| {
-                            hero.panels.split_drag = None;
-                        }),
-                    )
-                    .on_mouse_up_out(
-                        gpui::MouseButton::Left,
-                        cx.listener(|hero, _, _, _| {
-                            hero.panels.split_drag = None;
-                        }),
-                    )
-                })
                 .child(gpui::kept("dock", stamp, content).fresh(fresh))
                 .children(seat)
                 .when(self.panels.open && !self.panels.fullscreen, |dock| {

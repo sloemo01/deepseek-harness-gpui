@@ -301,6 +301,11 @@ pub(crate) fn dock_divider_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
     DOCK_DIVIDER_BOUNDS.set(Some(bounds));
 }
 
+#[cfg(test)]
+pub(crate) fn painted_dock_divider() -> Option<gpui::Bounds<gpui::Pixels>> {
+    DOCK_DIVIDER_BOUNDS.get()
+}
+
 pub(crate) fn clear_dock_tab_bounds() {
     DOCK_TAB_CENTERS.with_borrow_mut(|panes| panes.iter_mut().for_each(Vec::clear));
     DOCK_TAB_WIDTHS.with_borrow_mut(|panes| panes.iter_mut().for_each(Vec::clear));
