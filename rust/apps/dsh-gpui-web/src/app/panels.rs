@@ -4089,7 +4089,7 @@ impl Hero {
         let p = cx.theme().palette;
         let secondary = p.alias_label_secondary;
         let hover = p.alias_interactive_bg_hover;
-        let tool = |id: &'static str, glyph: &'static str, key: &'static str, command, active: bool| {
+        let tool = |id: &'static str, glyph: &'static str, key: &'static str, command, active: bool, cx: &gpui::App| {
             div()
                 .id(id)
                 .relative()
@@ -4430,7 +4430,7 @@ impl Hero {
             .child(pane.strip.render(tabs, pane.active, pane.tabs.len(), cx))
             .when(!has_start, |strip| {
                 strip.child(
-                    tool("right-new-tab", "plus-outline", "dock.addTab", "", true).on_click(cx.listener(
+                    tool("right-new-tab", "plus-outline", "dock.addTab", "", true, cx).on_click(cx.listener(
                         |hero, _, _, cx| {
                             hero.panels.tabs.push(Tab::Start);
                             hero.panels.active = hero.panels.tabs.len() - 1;
@@ -4443,7 +4443,7 @@ impl Hero {
             // Empty strip space moves the window and zooms it on a double click.
             .child(div().flex_1().h_full().window_control_area(gpui::WindowControlArea::Drag))
             .children(if self.can_split_right(window) {
-                Some(tool("right-split", "pane-split", "dock.splitPane", "pane.split", true).on_click(
+                Some(tool("right-split", "pane-split", "dock.splitPane", "pane.split", true, cx).on_click(
                     cx.listener(|hero, _, window, cx| {
                         hero.split_right(window, cx);
                     }),
@@ -4456,7 +4456,7 @@ impl Hero {
                 } else {
                     "dock.splitPaneNarrow"
                 };
-                Some(tool("right-split", "pane-split", reason, "pane.split", false).opacity(0.4))
+                Some(tool("right-split", "pane-split", reason, "pane.split", false, cx).opacity(0.4))
             })
             // In the drawer layout the panel covers the window already.
             .when(pane_ix + 1 == count && !(dsh_ui_prelude::touch::is() && self.auto_fullscreen()), |strip| {
@@ -4475,6 +4475,7 @@ impl Hero {
                         },
                         "pane.fullscreen.toggle",
                         true,
+                        cx,
                     )
                     .on_click(cx.listener(|hero, _, window, cx| {
                         hero.toggle_right_fullscreen(window, cx);
@@ -4489,6 +4490,7 @@ impl Hero {
                         "chrome.collapse",
                         "sidebar.right.toggle",
                         true,
+                        cx,
                     )
                     .on_click(cx.listener(|hero, _, window, cx| hero.toggle_right(window, cx))),
                 )
