@@ -981,6 +981,21 @@ pub struct HistoryOpeningTurn {
     /// Latest human steering send before the page starts, within this turn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_steering: Option<HistorySteeringTime>,
+    /// The start itself is in the page. Only inbox state needs a prefix.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inbox_only: bool,
+    /// Recent inbox operations before the page, in their original order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inbox_prefix: Vec<HistoryInboxRecord>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HistoryInboxRecord {
+    #[serde(rename = "type")]
+    pub event_type: String,
+    pub seq: i64,
+    pub time: i64,
+    pub data: JsonValue,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

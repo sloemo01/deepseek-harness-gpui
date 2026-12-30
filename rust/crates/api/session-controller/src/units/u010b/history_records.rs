@@ -2,8 +2,8 @@
 
 use crate::units::u003::events::SessionEventLikeEntry;
 use crate::units::u003::wire::{
-    HistoryOpeningTurn, HistorySteeringTime, HistoryUsageRecord, SessionHistoryRecord,
-    SessionTurnWindow, SessionWireEvent,
+    HistoryInboxRecord, HistoryOpeningTurn, HistorySteeringTime, HistoryUsageRecord,
+    SessionHistoryRecord, SessionTurnWindow, SessionWireEvent,
 };
 use dsh_llm_token_meter::units::u090b::stream_usage_value;
 use serde_json::{Value, json};
@@ -156,20 +156,123 @@ impl<'a> HistoryCut<'a> {
     }
 }
 
-/// Read backwards from a history cut. Only the omitted turn's small usage
-/// records are retained, not its messages, streams, or tool results.
+/// Read backwards from a history cut to collect usage and a bounded inbox prefix.
 #[derive(Default)]
 pub struct OpeningTurnScan {
     usage: Vec<HistoryUsageRecord>,
     last_steering: Option<HistorySteeringTime>,
+    inbox: Vec<HistoryInboxRecord>,
+    inbox_events: usize,
+    inbox_bytes: usize,
+    inbox_done: bool,
     pub opening: Option<HistoryOpeningTurn>,
 }
 
+const INBOX_PREFIX_EVENTS: usize = 256;
+const INBOX_PREFIX_BYTES: usize = 128 << 10;
+
 impl OpeningTurnScan {
+    /// Declare the first record before visiting its prefix. At a turn start,
+    /// only the bounded inbox lookback is needed.
+    pub fn at_first_record(&mut self, kind: &str, seq: i64, time: i64, data: &Value) {
+        if kind == "turn/start" && seq > 0 && let Some(turn) = data["turn"].as_u64() {
+            self.opening = Some(HistoryOpeningTurn {
+                turn, start_seq: seq, started_at: time, usage_prefix: Vec::new(),
+                last_steering: None, inbox_only: true, inbox_prefix: Vec::new(),
+            });
+        }
+    }
+
+    pub fn finish(mut self) -> Option<HistoryOpeningTurn> {
+        let mut opening = self.opening.take()?;
+        if !self.inbox.iter().any(|event| event.event_type == "agent/inbox/spliced") {
+            return (!opening.inbox_only).then_some(opening);
+        }
+        self.inbox.reverse();
+        opening.inbox_prefix = self.inbox;
+        Some(opening)
+    }
+
+    fn collect_inbox(&mut self, kind: &str, seq: i64, time: i64, data: &Value, surface: Option<&Value>) {
+        if self.inbox_done || self.inbox_events >= INBOX_PREFIX_EVENTS {
+            self.inbox_done = true;
+            return;
+        }
+        self.inbox_events += 1;
+        // An omitted splice cannot be skipped in the middle of a positional
+        // replay. Keep only the contiguous newer portion if a payload is huge.
+        let compact = match kind {
+            "agent/inbox/spliced" => {
+                if self.inbox_bytes.saturating_add(history_entry_bytes(data)) > INBOX_PREFIX_BYTES {
+                    self.inbox_done = true;
+                    return;
+                }
+                let steering = data["target"] == "next-step";
+                let inserted: Vec<_> = data["inserted"].as_array().into_iter().flatten().map(|message| {
+                    let id = message["id"].as_str();
+                    let kind = message["source"]["kind"].as_str();
+                    if kind == Some("user") {
+                        json!({"id": id, "source": {"kind": kind, "rpcId": message["source"]["rpcId"].as_str()},
+                            "content": message["content"]})
+                    } else if steering {
+                        // The claim can still identify this row, but only human content is rendered.
+                        json!({"id": id, "source": {"kind": kind}})
+                    } else {
+                        Value::Null
+                    }
+                }).collect();
+                json!({"target": data["target"].as_str(), "start": data["start"].as_u64(),
+                    "removedCount": data["removedCount"].as_u64(), "outcome": data["outcome"].as_str(), "inserted": inserted})
+            }
+            "turn/start" | "turn/end" | "step/start" | "tool/call" | "llm/retry" => {
+                json!({"turn": data["turn"].as_u64(), "step": data["step"].as_u64()})
+            }
+            "tool/result" if surface.is_some_and(|op| op == "append") => json!({"turn": data["turn"].as_u64()}),
+            "assistant/message" if surface.is_some_and(|op| op == "append")
+                && data.pointer("/message/content").and_then(Value::as_array).is_some_and(|blocks| {
+                    blocks.iter().any(|block| match block["type"].as_str() {
+                        Some("tool-call") | None => false,
+                        Some("text" | "reasoning") => block["text"].as_str().is_some_and(|text| !text.trim().is_empty()),
+                        Some(_) => true,
+                    })
+                }) => json!({"turn": data["turn"].as_u64()}),
+            "user/message" => {
+                if data["id"].as_str().is_some_and(|id| id.len() > INBOX_PREFIX_BYTES) {
+                    self.inbox_done = true;
+                    return;
+                }
+                json!({"id": data["id"].as_str()})
+            }
+            _ => return,
+        };
+        // Reserve enough room for the record's small envelope as well.
+        self.inbox_bytes = self.inbox_bytes.saturating_add(history_entry_bytes(&compact).saturating_add(96));
+        if self.inbox_bytes > INBOX_PREFIX_BYTES {
+            self.inbox_done = true;
+            return;
+        }
+        self.inbox.push(HistoryInboxRecord { event_type: kind.into(), seq, time, data: compact });
+    }
+
     /// Accept a reverse-ordered slice before the cut. True means a turn
     /// boundary was reached and no older slice is needed.
     pub fn visit<'a>(&mut self, newest_first: impl IntoIterator<Item = (&'a str, i64, i64, &'a Value)>) -> bool {
-        for (kind, seq, time, data) in newest_first {
+        self.visit_with_surface(newest_first.into_iter().map(|(kind, seq, time, data)| (kind, seq, time, data, None)))
+    }
+
+    /// The surface operation distinguishes visible work from a replaced record.
+    pub fn visit_with_surface<'a>(
+        &mut self, newest_first: impl IntoIterator<Item = (&'a str, i64, i64, &'a Value, Option<&'a Value>)>,
+    ) -> bool {
+        let inbox_only = self.opening.as_ref().is_some_and(|opening| opening.inbox_only);
+        for (kind, seq, time, data, surface) in newest_first {
+            self.collect_inbox(kind, seq, time, data, surface);
+            if inbox_only {
+                if self.inbox_done {
+                    return true;
+                }
+                continue;
+            }
             if kind == "turn/end" {
                 return true;
             }
@@ -205,6 +308,7 @@ impl OpeningTurnScan {
                     HistoryOpeningTurn {
                         turn, start_seq: seq, started_at: time, usage_prefix,
                         last_steering: self.last_steering.take(),
+                        inbox_only: false, inbox_prefix: Vec::new(),
                     }
                 });
                 return true;
@@ -237,7 +341,7 @@ mod tests {
             ("agent/inbox/spliced", 10, 200, &steered),
             ("turn/start", 9, 190, &start),
         ]));
-        let wire = serde_json::to_value(scan.opening.unwrap()).unwrap();
+        let wire = serde_json::to_value(scan.finish().unwrap()).unwrap();
         assert_eq!(wire["lastSteering"], json!({"seq": 11, "time": 210}));
         assert_eq!(wire["startedAt"], 190);
     }
@@ -251,9 +355,49 @@ mod tests {
             ("turn/start", 9, 190, &start),
             ("agent/inbox/spliced", 8, 180, &old_steer),
         ]));
-        let wire = serde_json::to_value(scan.opening.unwrap()).unwrap();
+        let wire = serde_json::to_value(scan.finish().unwrap()).unwrap();
         assert!(wire.get("lastSteering").is_none(), "keep the old wire shape");
         let old: HistoryOpeningTurn = serde_json::from_value(wire).unwrap();
         assert!(old.last_steering.is_none());
+    }
+
+    #[test]
+    fn an_aligned_turn_can_take_a_queued_message_from_before_its_page() {
+        let start = json!({"turn": 3});
+        let queued = json!({"target": "next-turn", "start": 0, "inserted": [
+            {"id": "queued", "source": {"kind": "user"}},
+        ]});
+        let end = json!({"turn": 2});
+        let mut scan = OpeningTurnScan::default();
+        scan.at_first_record("turn/start", 12, 120, &start);
+        assert!(!scan.visit([("turn/end", 11, 110, &end)]));
+        scan.visit([("agent/inbox/spliced", 10, 100, &queued)]);
+        let opening = scan.finish().unwrap();
+        assert!(opening.inbox_only);
+        assert_eq!(opening.start_seq, 12);
+        assert_eq!(opening.inbox_prefix[0].data["inserted"][0]["id"], "queued");
+        assert_eq!(opening.inbox_prefix[1].seq, 11);
+        assert!(opening.usage_prefix.is_empty());
+    }
+
+    #[test]
+    fn a_splice_too_large_for_the_prefix_does_not_join_unrelated_positions() {
+        let start = json!({"turn": 3});
+        let newer = json!({"target": "next-step", "start": 4, "inserted": [
+            {"id": "kept", "source": {"kind": "runtime-context"}, "content": "omit this"},
+        ]});
+        let huge = json!({"target": "next-step", "inserted": [{"content": "x".repeat(INBOX_PREFIX_BYTES)}]});
+        let mut scan = OpeningTurnScan::default();
+        scan.at_first_record("turn/start", 15, 150, &start);
+        assert!(scan.visit([
+            ("agent/inbox/spliced", 14, 140, &newer),
+            ("agent/inbox/spliced", 13, 130, &huge),
+            ("agent/inbox/spliced", 12, 120, &newer),
+        ]));
+        let opening = scan.finish().unwrap();
+        assert_eq!(opening.inbox_prefix.len(), 1);
+        assert_eq!(opening.inbox_prefix[0].seq, 14);
+        assert_eq!(opening.inbox_prefix[0].data["inserted"][0]["id"], "kept");
+        assert!(opening.inbox_prefix[0].data["inserted"][0].get("content").is_none());
     }
 }
