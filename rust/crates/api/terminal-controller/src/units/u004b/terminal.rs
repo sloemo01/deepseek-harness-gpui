@@ -10,7 +10,7 @@ use super::stream::{TerminalFollower, TerminalFollowerError};
 use super::types::{
     RemoteError, RemoteUplinkWindow, SubprocessOutcome, SubprocessTerminalActivity,
     SubprocessTerminalActivityState, SubprocessTerminalForeground, SubprocessTerminalSignal,
-    TerminalControlRefusal, TerminalFrame, TerminalHandBackOutcome, TerminalInput, TerminalParty,
+    TerminalControlRefusal, TerminalFrame, TerminalHandBackOutcome, TerminalInput, TerminalInputIssue, TerminalParty,
     TerminalProcessState,
     TerminalScreenMarkLines, TerminalScreenPage, TerminalScreenRequest, WebTerminalInfo,
 };
@@ -31,12 +31,18 @@ pub trait BrowserTerminalProcess: Send + Sync {
     async fn read_output(&self) -> Result<Option<Vec<u8>>, String>;
     async fn wait_done(&self) -> Result<SubprocessOutcome, String>;
     /// Write in order. Cancelling the future can leave a prefix in the PTY, but must drop the unwritten data.
-    async fn write(&self, data: &str) -> Result<(), String>;
+    async fn write(&self, data: &str) -> Result<(), TerminalWriteError>;
     async fn resize(&self, cols: usize, rows: usize) -> Result<(), String>;
     async fn inspect_activity(&self) -> Result<SubprocessTerminalActivity, String>;
     async fn inspect_foreground(&self) -> Result<Option<SubprocessTerminalForeground>, String>;
     async fn signal_foreground(&self, signal: SubprocessTerminalSignal) -> Result<u32, String>;
     async fn terminate(&self) -> Result<(), String>;
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum TerminalWriteError {
+    TimedOut,
+    Failed(String),
 }
 
 pub type ReleaseCallback = Arc<dyn Fn() -> RetentionFuture<()> + Send + Sync>;
@@ -308,13 +314,20 @@ impl BrowserTerminal {
                     Ok(()) => follower.push(TerminalFrame::Ack {
                         sequence,
                         refusal: None,
+                        input_issue: None,
                     }),
                     Err(InputFailure::Refusal(refusal)) => {
                         follower.push(TerminalFrame::Ack {
                             sequence,
                             refusal: Some(refusal),
+                            input_issue: None,
                         });
                     }
+                    Err(InputFailure::WriteTimedOut) => follower.push(TerminalFrame::Ack {
+                        sequence,
+                        refusal: None,
+                        input_issue: Some(TerminalInputIssue::WriteTimedOut),
+                    }),
                     Err(InputFailure::Failed(message)) => {
                         follower.fail(TerminalFollowerError(message));
                         break;
@@ -365,7 +378,10 @@ impl BrowserTerminal {
                     _ = cancellation.cancelled() => {
                         return Err(InputFailure::Cancelled(Cancelled(cancellation.reason().unwrap_or_default())));
                     }
-                    written = self.handle.write(&data) => written.map_err(InputFailure::Failed)?,
+                    written = self.handle.write(&data) => written.map_err(|error| match error {
+                        TerminalWriteError::TimedOut => InputFailure::WriteTimedOut,
+                        TerminalWriteError::Failed(message) => InputFailure::Failed(message),
+                    })?,
                 }
             }
             TerminalInput::Resize { cols, rows, .. } => {
@@ -546,7 +562,11 @@ impl BrowserTerminal {
         {
             retention.invalidate();
         }
-        self.handle.write(data).await.map_err(|message| {
+        self.handle.write(data).await.map_err(|error| {
+            let message = match error {
+                TerminalWriteError::TimedOut => "Terminal input timed out; some input may have reached it".into(),
+                TerminalWriteError::Failed(message) => message,
+            };
             AgentTerminalError::new(AgentTerminalErrorCode::Unavailable, message)
         })
     }
@@ -810,6 +830,7 @@ fn writable_locked(state: &TerminalMutableState, follower_id: u64) -> bool {
 
 enum InputFailure {
     Refusal(TerminalControlRefusal),
+    WriteTimedOut,
     Failed(String),
     Cancelled(Cancelled),
 }
@@ -1042,7 +1063,10 @@ mod tests {
             }
         }
 
-        async fn write(&self, _data: &str) -> Result<(), String> {
+        async fn write(&self, data: &str) -> Result<(), TerminalWriteError> {
+            if data == "fixture:blocked paste" {
+                return Err(TerminalWriteError::TimedOut);
+            }
             Ok(())
         }
 
@@ -1110,6 +1134,43 @@ mod tests {
             max_cols: 200,
             max_rows: 100,
         }
+    }
+
+    #[tokio::test]
+    async fn an_interrupted_write_acknowledges_and_keeps_the_same_attachment_writable() {
+        let process = Arc::new(ScriptedProcess::new());
+        let terminal = BrowserTerminal::start(process.clone(), info(), 100, 100_000, None);
+        let (send, input) = mpsc::channel(4);
+        let attach = terminal.attach(input, limits(), CancelToken::new(), None).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(5), async {
+            assert!(matches!(attach.next().await.unwrap(), Some(TerminalFrame::Snapshot { writable: true, .. })));
+            for (sequence, data, input_issue) in [
+                (1, "fixture:blocked paste", Some(TerminalInputIssue::WriteTimedOut)),
+                (2, "later key", None),
+            ] {
+                send.send(TerminalInput::Write { sequence, data: data.into(), typed: Some(true) }).await.unwrap();
+                assert_eq!(attach.next().await.unwrap(), Some(TerminalFrame::Ack {
+                    sequence, refusal: None, input_issue,
+                }));
+            }
+            process.emit("still here");
+            assert!(matches!(attach.next().await.unwrap(), Some(TerminalFrame::Output { data, .. }) if data == "still here"));
+        }).await.unwrap();
+        attach.detach().await;
+        terminal.close().await.unwrap();
+    }
+
+    #[test]
+    fn an_acknowledgement_can_carry_a_timeout_without_changing_the_old_frame() {
+        use dsh_prelude::serde_json::{self, json};
+        let old = json!({"type": "ack", "sequence": 1});
+        let ack: TerminalFrame = serde_json::from_value(old.clone()).unwrap();
+        assert_eq!(serde_json::to_value(ack).unwrap(), old);
+        let interrupted = TerminalFrame::Ack {
+            sequence: 1, refusal: None, input_issue: Some(TerminalInputIssue::WriteTimedOut),
+        };
+        assert_eq!(serde_json::to_value(interrupted).unwrap(),
+            json!({"type": "ack", "sequence": 1, "inputIssue": "write-timed-out"}));
     }
 
     fn styled_text(screen: &super::super::types::TerminalStyledScreen) -> String {

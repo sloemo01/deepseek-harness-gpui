@@ -208,6 +208,14 @@ pub enum TerminalControlRefusal {
     NotRunning,
 }
 
+/// A command settled without changing which attachment controls the terminal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "dsh_prelude::serde", rename_all = "kebab-case")]
+pub enum TerminalInputIssue {
+    /// The PTY accepted at most a prefix. Never retry the command automatically.
+    WriteTimedOut,
+}
+
 /// Terminal color carried by the styled presentation contract.
 ///
 /// Indexed colors intentionally remain indices until presentation so OSC palette overrides and product themes
@@ -319,6 +327,8 @@ pub enum TerminalFrame {
         sequence: u64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         refusal: Option<TerminalControlRefusal>,
+        #[serde(default, rename = "inputIssue", skip_serializing_if = "Option::is_none")]
+        input_issue: Option<TerminalInputIssue>,
     },
 }
 

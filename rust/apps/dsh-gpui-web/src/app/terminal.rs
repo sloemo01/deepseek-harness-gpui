@@ -29,6 +29,7 @@ use dsh_client_ui_sidebar_terminal::units::u168c::{
     terminal_cursor_colors, terminal_line_selection, terminal_paste_data, terminal_row_styled_text,
     terminal_row_window, rename_commit, terminal_selection_text, terminal_word_selection,
 };
+use dsh_client_ui_sidebar_terminal::units::u168c::locales::input_interrupted;
 use dsh_ui_prelude::{
     ActiveTheme, Localize, components::scroll_area, icon, metrics::radius, theme::Elevation,
 };
@@ -222,6 +223,7 @@ pub(super) struct TerminalPane {
     phase: Phase,
     issue: Option<TerminalIssue>,
     error: Option<String>,
+    input_interrupted: bool,
     environment: Option<TerminalEnvironment>,
     info: Option<WebTerminalInfo>,
     writable: bool,
@@ -300,6 +302,7 @@ impl TerminalPane {
             phase: Phase::Loading,
             issue: None,
             error: None,
+            input_interrupted: false,
             environment: None,
             info: None,
             writable: false,
@@ -673,10 +676,11 @@ impl TerminalPane {
                 }
                 self.adopt_info(info, writable);
             }
-            TerminalFrame::Ack { sequence, refusal } => {
+            TerminalFrame::Ack { sequence, refusal, input_issue } => {
                 if !self.uplink.acknowledge(sequence) {
                     return self.fail_issue(TerminalIssue::InvalidOutput, cx);
                 }
+                self.input_interrupted |= input_issue.is_some();
                 if refusal.is_some() {
                     self.writable = false;
                 } else {
@@ -1259,7 +1263,7 @@ impl TerminalPane {
             .as_ref()
             .is_some_and(|info| info.state == TerminalProcessState::Running);
         let read_only = self.phase == Phase::Connected && running && !self.writable;
-        if status.is_none() && !retry && !read_only {
+        if status.is_none() && !retry && !read_only && !self.input_interrupted {
             return None;
         }
         let mut row = div()
@@ -1277,6 +1281,17 @@ impl TerminalPane {
                 "terminal-control",
                 cx.t(NS, "control"),
                 Self::connect,
+                cx,
+            ));
+        }
+        if self.input_interrupted {
+            row = row.child(input_interrupted(cx.global::<dsh_ui_prelude::locale::Catalog>().locale())).child(self.outline_button(
+                "terminal-dismiss-input-warning",
+                cx.t(dsh_ui_prelude::locale::ns::COMMON, "close"),
+                |pane, cx| {
+                    pane.input_interrupted = false;
+                    cx.notify();
+                },
                 cx,
             ));
         }

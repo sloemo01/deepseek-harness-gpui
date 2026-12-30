@@ -25,6 +25,7 @@ use std::sync::{Arc, Mutex};
 pub enum TerminalViewIssue {
     MissingTerminal,
     InputFull,
+    InputInterrupted,
     AttachmentEnded,
     InvalidOutput,
     TerminalLimit,
@@ -843,6 +844,7 @@ impl TerminalView {
                 TerminalFrame::Ack {
                     sequence: acknowledged,
                     refusal,
+                    input_issue,
                 } => {
                     let mut accounting = attachment
                         .accounting
@@ -868,17 +870,20 @@ impl TerminalView {
                         accounting.buffered_bytes.saturating_sub(cost.frame_bytes);
                     accounting.in_flight_bytes =
                         accounting.in_flight_bytes.saturating_sub(cost.frame_bytes);
-                    if refusal.is_some() {
-                        drop(accounting);
-                        self.patch(TerminalViewState {
-                            writable: false,
-                            ..self.state.get_snapshot()
-                        });
-                    } else if let Err(error) = self.flush_input(&attachment, &mut accounting) {
+                    if refusal.is_none() && let Err(error) = self.flush_input(&attachment, &mut accounting) {
                         drop(accounting);
                         self.fail(&error);
                         self.detach();
                         return AttachmentOutcome::Invalidated;
+                    }
+                    drop(accounting);
+                    if refusal.is_some() || input_issue.is_some() {
+                        let state = self.state.get_snapshot();
+                        self.patch(TerminalViewState {
+                            writable: refusal.is_none() && state.writable,
+                            issue: input_issue.map(|_| TerminalViewIssue::InputInterrupted).or(state.issue),
+                            ..state
+                        });
                     }
                     continue;
                 }

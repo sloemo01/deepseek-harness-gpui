@@ -2,6 +2,20 @@
 
 use dsh_ui_prelude::Locale;
 
+/// The terminal is still connected, but part of a write may already be on its input.
+pub fn input_interrupted(locale: Locale) -> &'static str {
+    match locale {
+        Locale::En => "Terminal input was cut short. Check what arrived before trying again.",
+        Locale::Zh => "终端输入已中断。请先确认已收到的内容，再重试。",
+        Locale::Ja => "端末への入力が途中で止まりました。再試行する前に、届いた内容を確認してください。",
+        Locale::Es => "La entrada de la terminal se interrumpió. Comprueba qué llegó antes de volver a intentarlo.",
+        Locale::Fr => "La saisie du terminal a été interrompue. Vérifiez ce qui a été reçu avant de réessayer.",
+        Locale::De => "Die Terminaleingabe wurde unterbrochen. Prüfen Sie vor einem erneuten Versuch, was angekommen ist.",
+        Locale::Ru => "Ввод в терминал прерван. Перед повтором проверьте, что успело поступить.",
+        Locale::Pt => "A entrada no terminal foi interrompida. Confira o que chegou antes de tentar novamente.",
+    }
+}
+
 pub const ZH: &[(&str, &str)] = &[
     ("shortcut.noSession", "请先选择会话"),
     ("recoveryFailed", "恢复终端失败：{message}"),

@@ -241,7 +241,7 @@ impl TerminalPresentation {
                 .or_else(|| info.and_then(|info| info.error.clone())),
             issue: state.issue.map(|issue| match issue {
                 HostIssue::MissingTerminal => TerminalIssue::MissingTerminal,
-                HostIssue::InputFull => TerminalIssue::InputFull,
+                HostIssue::InputFull | HostIssue::InputInterrupted => TerminalIssue::InputFull,
                 HostIssue::AttachmentEnded => TerminalIssue::AttachmentEnded,
                 HostIssue::InvalidOutput => TerminalIssue::InvalidOutput,
                 HostIssue::TerminalLimit => TerminalIssue::TerminalLimit,

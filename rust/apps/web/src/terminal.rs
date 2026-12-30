@@ -22,7 +22,7 @@ use dsh_api_terminal_controller::units::u004b::shells::{
     ShellResolutionError, TerminalShellRuntime,
 };
 use dsh_api_terminal_controller::units::u004b::signal::CancelToken;
-use dsh_api_terminal_controller::units::u004b::terminal::BrowserTerminalProcess;
+use dsh_api_terminal_controller::units::u004b::terminal::{BrowserTerminalProcess, TerminalWriteError};
 use dsh_api_terminal_controller::units::u004b::types::{
     SandboxExecutionPolicy, SessionId, SubprocessOutcome, SubprocessPlatform,
     SubprocessTerminalActivity, SubprocessTerminalActivityState, SubprocessTerminalEnvironment,
@@ -283,6 +283,18 @@ type SharedOutcome = Result<SubprocessOutcome, String>;
 
 #[cfg(unix)]
 const TERMINAL_WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+#[cfg(unix)]
+const EMPTY_BRACKETED_PASTE: &[u8] = b"\x1b[200~\x1b[201~";
+
+#[cfg(unix)]
+fn bracket_tail(len: usize, sent: usize) -> &'static [u8] {
+    let marker = EMPTY_BRACKETED_PASTE.len() / 2;
+    match sent {
+        0 => &[],
+        sent if sent < marker => &EMPTY_BRACKETED_PASTE[sent..],
+        sent => &EMPTY_BRACKETED_PASTE[EMPTY_BRACKETED_PASTE.len() - marker.min(len - sent)..],
+    }
+}
 
 /// One local PTY process adapted to the controller's process primitive.
 struct PortablePtyProcess {
@@ -291,6 +303,8 @@ struct PortablePtyProcess {
     writer: Mutex<Box<dyn Write + Send>>,
     #[cfg(unix)]
     io: Arc<AsyncFd<OwnedFd>>,
+    #[cfg(unix)]
+    paste_tail: Mutex<&'static [u8]>,
     output: tokio::sync::Mutex<OutputReceiver>,
     outcome: watch::Receiver<Option<SharedOutcome>>,
     killer: Mutex<Box<dyn portable_pty::ChildKiller + Send + Sync>>,
@@ -425,6 +439,8 @@ impl PortablePtyProcess {
             writer: Mutex::new(writer),
             #[cfg(unix)]
             io,
+            #[cfg(unix)]
+            paste_tail: Mutex::new(&[]),
             output: tokio::sync::Mutex::new(output_receiver),
             outcome,
             killer: Mutex::new(killer),
@@ -434,6 +450,25 @@ impl PortablePtyProcess {
             activity_key: Mutex::new(String::new()),
             shell_activity: Mutex::new(None),
         })
+    }
+
+    #[cfg(unix)]
+    async fn write_bytes(&self, bytes: &[u8], mut progress: impl FnMut(usize) + Send) -> std::io::Result<()> {
+        let mut sent = 0;
+        while sent < bytes.len() {
+            match self.io.async_io(Interest::WRITABLE, |_| {
+                self.writer.lock().expect("terminal writer poisoned").write(&bytes[sent..])
+            }).await {
+                Ok(0) => return Err(std::io::ErrorKind::WriteZero.into()),
+                Ok(written) => {
+                    sent += written;
+                    progress(sent);
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
     }
 
     fn publish_activity(
@@ -639,33 +674,38 @@ impl BrowserTerminalProcess for PortablePtyProcess {
         }
     }
 
-    async fn write(&self, data: &str) -> Result<(), String> {
+    async fn write(&self, data: &str) -> Result<(), TerminalWriteError> {
         self.invalidate_shell_activity();
+        let failed = |error: std::io::Error| TerminalWriteError::Failed(error.to_string());
         #[cfg(unix)]
         {
             tokio::time::timeout(TERMINAL_WRITE_TIMEOUT, async {
-                let mut bytes = data.as_bytes();
-                while !bytes.is_empty() {
-                    match self.io.async_io(Interest::WRITABLE, |_| {
-                        self.writer.lock().expect("terminal writer poisoned").write(bytes)
-                    }).await {
-                        Ok(0) => return Err(std::io::ErrorKind::WriteZero.into()),
-                        Ok(written) => bytes = &bytes[written..],
-                        Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
-                        Err(error) => return Err(error),
+                let remember = |tail| *self.paste_tail.lock().expect("paste tail poisoned") = tail;
+                let pending = *self.paste_tail.lock().expect("paste tail poisoned");
+                self.write_bytes(pending, |sent| remember(&pending[sent..])).await?;
+
+                let bytes = data.as_bytes();
+                let marker = EMPTY_BRACKETED_PASTE.len() / 2;
+                let (begin, end) = EMPTY_BRACKETED_PASTE.split_at(marker);
+                let bracketed = bytes.strip_prefix(begin).and_then(|rest| rest.strip_suffix(end))
+                    .is_some_and(|body| !body.windows(end.len()).any(|part| part == end));
+                // Remember only framing, never pasted text; close a partial paste before sending the next key.
+                self.write_bytes(bytes, |sent| {
+                    if bracketed {
+                        remember(bracket_tail(bytes.len(), sent));
                     }
-                }
+                }).await?;
                 self.writer.lock().expect("terminal writer poisoned").flush()
             })
             .await
-            .unwrap_or_else(|_| Err(std::io::ErrorKind::TimedOut.into()))
-            .map_err(|error| error.to_string())
+            .map_err(|_| TerminalWriteError::TimedOut)?
+            .map_err(failed)
         }
         #[cfg(not(unix))]
         {
             let mut writer = self.writer.lock().expect("terminal writer poisoned");
-            writer.write_all(data.as_bytes()).map_err(|error| error.to_string())?;
-            writer.flush().map_err(|error| error.to_string())
+            writer.write_all(data.as_bytes()).map_err(failed)?;
+            writer.flush().map_err(failed)
         }
     }
 
@@ -970,7 +1010,7 @@ with socket.socket(socket.AF_UNIX) as gate:
             _ = process.write(&paste) => false,
             _ = tokio::task::yield_now() => true,
         };
-        let timed_out = yielded && process.write(&paste).await == Err(std::io::ErrorKind::TimedOut.to_string());
+        let timed_out = yielded && process.write(&paste).await == Err(TerminalWriteError::TimedOut);
         let resized = process.resize(100, 30).await;
         let _ = release.send(());
         watchdog.join().unwrap();
@@ -978,6 +1018,17 @@ with socket.socket(socket.AF_UNIX) as gate:
         assert!(yielded, "a full PTY must let the runtime progress before the foreground exits");
         assert!(timed_out, "the unwritten bytes are abandoned while the foreground is still running");
         resized.unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_interrupted_bracketed_paste_keeps_only_the_remaining_framing() {
+        let size = b"\x1b[200~partial payload\x1b[201~".len();
+        assert_eq!(bracket_tail(size, 0), b"");
+        assert_eq!(bracket_tail(size, 2), b"200~\x1b[201~");
+        assert_eq!(bracket_tail(size, 9), b"\x1b[201~");
+        assert_eq!(bracket_tail(size, size - 2), b"1~");
+        assert_eq!(bracket_tail(size, size), b"");
     }
 
     #[cfg(unix)]

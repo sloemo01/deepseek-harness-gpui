@@ -1470,7 +1470,7 @@ mod tests {
             })
         }
 
-        async fn write(&self, _data: &str) -> Result<(), String> {
+        async fn write(&self, _data: &str) -> Result<(), super::super::terminal::TerminalWriteError> {
             Ok(())
         }
 
