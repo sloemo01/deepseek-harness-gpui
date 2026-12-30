@@ -490,7 +490,7 @@ impl Controller {
         }
         cx.notify();
         let effect = match effect {
-            Some(Effect::Navigate(page)) => return self.navigate(Some(page), cx),
+            Some(Effect::Navigate(page)) => return self.arrive(page, cx),
             Some(effect) => effect,
             None => return,
         };

@@ -77,6 +77,8 @@ pub(in crate::app) struct Controller {
     pub(super) status: Status,
     pub(super) servers: Vec<Server>,
     pub(super) failure: Option<Failure>,
+    /// Counts the refusals, so that each one is shown for its own time.
+    pub(in crate::app) failure_seq: u64,
     pub(super) enabling: Option<(String, bool)>,
     pub(super) attempt: u64,
     pub(super) detail: Option<Detail>,
@@ -104,6 +106,7 @@ impl Controller {
             status: Status::Loading,
             servers: Vec::new(),
             failure: None,
+            failure_seq: 0,
             enabling: None,
             attempt: 0,
             detail: None,
@@ -210,7 +213,7 @@ impl Controller {
         }
     }
 
-    fn follow(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn follow(&mut self, cx: &mut Context<Self>) {
         self.generation += 1;
         let generation = self.generation;
         self.stream = None;
@@ -335,6 +338,7 @@ impl Controller {
                             this.follow(cx);
                         }
                         this.failure = Some(failure);
+                        this.failure_seq += 1;
                     }
                 }
                 cx.notify();

@@ -18,6 +18,7 @@ mod inspector;
 #[cfg(test)]
 mod list_baseline;
 mod mine;
+mod mine_connectors;
 mod preview;
 mod scroll_places;
 mod timeline;
@@ -2882,7 +2883,7 @@ impl PluginManagerSurface {
         let enabled = |name: &str| snapshot.packages.iter().any(|p| p.name == name && p.enabled)
             && !snapshot.busy.iter().any(|p| p == name);
         match &self.navigation.view {
-            View::TabPage { tab, page } if tab == super::connectors::TAB && self.navigation.tab == *tab => {
+            View::TabPage { tab, page } if tab == super::connectors::TAB => {
                 self.connectors.as_ref()?.read(cx).account_target(page)
             }
             View::Package { name, .. } if enabled(name) => Some(AccountTarget::Bundle(name.clone())),
@@ -2935,8 +2936,14 @@ impl PluginManagerSurface {
         let language = self.locale.code();
         let controller = cx.new(|cx| super::connectors::Controller::new(language, cx));
         cx.observe(&controller, |_, _, cx| cx.notify()).detach();
+        cx.subscribe(&controller, |this, sender, event: &super::connectors::Arrived, cx| {
+            if this.connectors.as_ref() == Some(&sender) {
+                this.open_server_page(event.0.clone(), cx);
+            }
+        }).detach();
         cx.subscribe(&controller, |this, sender, event: &super::connectors::Navigate, cx| {
-            if this.connectors.as_ref() != Some(&sender) || this.navigation.tab != super::connectors::TAB {
+            let shown = this.navigation.tab == super::connectors::TAB || this.connectors_listed();
+            if this.connectors.as_ref() != Some(&sender) || !shown {
                 return;
             }
             this.navigation.set_view(match &event.0 {
@@ -2958,6 +2965,10 @@ impl PluginManagerSurface {
                             tab: super::connectors::TAB.into(),
                             view: View::TabPage { tab: super::connectors::TAB.into(), page },
                         };
+                    }
+                    super::connectors::Intent::OpenPackage(name) if surface.connectors_listed() => {
+                        surface.navigation.set_view(View::Package { name, origin: Origin::default() });
+                        surface.ensure_inputs(cx);
                     }
                     super::connectors::Intent::OpenPackage(name) => {
                         surface.navigation = Navigation {
@@ -3740,6 +3751,7 @@ impl Render for PluginManagerSurface {
                 .insert(DISCOVER_ID.into(), vec![view.clone().into_any_element()]);
         }
         let mut connector_modal = None;
+        let mut column = None;
         if self.navigation.tab == super::connectors::TAB {
             let page = match &self.navigation.view {
                 View::TabPage { tab, page } if tab == super::connectors::TAB => Some(page.clone()),
@@ -3766,6 +3778,8 @@ impl Render for PluginManagerSurface {
                 cx,
             );
             slots.tabs.insert(super::connectors::TAB.into(), vec![element]);
+        } else if self.connectors_listed() {
+            column = Some(self.mine_connectors(account_section, window, cx));
         } else {
             self.connectors = None;
         }
@@ -3782,8 +3796,15 @@ impl Render for PluginManagerSurface {
             )
             .right(px(2.0))
             .into_any_element();
-        let mine = self.mine_input(cx);
         let detail = self.detail_input(cx);
+        let mut mine = self.mine_input(cx);
+        let mut column_notice = None;
+        if let Some(column) = column {
+            mine.section = Some(column.section);
+            mine.detail = column.page;
+            connector_modal = column.modal;
+            column_notice = column.notice;
+        }
         let input = PageInput {
             snapshot: self.manager.snapshot(),
             navigation: &self.navigation,
@@ -3835,6 +3856,9 @@ impl Render for PluginManagerSurface {
         }
         if let Some(toast) = refresh_toast {
             root = root.child(toast);
+        }
+        if let Some(notice) = column_notice {
+            root = root.child(notice);
         }
         // The sheet must not be clipped by the tab scroll container.
         if account_modal.is_some() {

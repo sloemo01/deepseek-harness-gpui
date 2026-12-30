@@ -277,25 +277,7 @@ impl Controller {
             server.state != "off",
             (readable && toggle(server) != Toggle::Disabled).then_some(
                 move |next: bool, _: &mut Window, cx: &mut App| {
-                    let _ = owner.update(cx, |this, cx| {
-                        let Some(row) = this.servers.iter().find(|s| s.id == id) else {
-                            return;
-                        };
-                        if this.enabling.is_some() {
-                            return;
-                        }
-                        match toggle(row) {
-                            Toggle::Confirm if next => {
-                                this.invalidate_launch();
-                                this.enabling = Some((id.clone(), false));
-                                cx.notify();
-                            }
-                            Toggle::Set(enabled) if enabled == next => {
-                                this.set_enabled(id.clone(), enabled, cx)
-                            }
-                            _ => {}
-                        }
-                    });
+                    let _ = owner.update(cx, |this, cx| this.switch_server(&id, next, cx));
                 },
             ),
             cx,
@@ -369,6 +351,25 @@ impl Controller {
                     .child(control),
             )
             .into_any_element()
+    }
+
+    /// A server's switch. A command asks first.
+    pub(super) fn switch_server(&mut self, id: &str, next: bool, cx: &mut Context<Self>) {
+        let Some(row) = self.servers.iter().find(|s| s.id == id) else {
+            return;
+        };
+        if self.enabling.is_some() {
+            return;
+        }
+        match toggle(row) {
+            Toggle::Confirm if next => {
+                self.invalidate_launch();
+                self.enabling = Some((id.to_owned(), false));
+                cx.notify();
+            }
+            Toggle::Set(enabled) if enabled == next => self.set_enabled(id.to_owned(), enabled, cx),
+            _ => {}
+        }
     }
 
     pub(super) fn enable_modal(

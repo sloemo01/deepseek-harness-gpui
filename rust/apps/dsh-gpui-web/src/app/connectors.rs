@@ -1,12 +1,14 @@
 //! Plugins → Connectors. The official catalog remains usable with no MCP service.
 //! Custom rows, the server form and the import sheet share one live controller.
 
+mod column;
 mod controller;
 mod detail;
 mod form;
 mod import;
 mod list;
 
+pub(super) use column::Arrived;
 pub(super) use controller::{Controller, Navigate};
 use controller::Panels;
 
@@ -103,6 +105,11 @@ fn fmt(language: &str, id: &str, args: &[(&str, &str)]) -> String {
 /// Whether `package` is one of the official connectors.
 pub(super) fn is_connector(package: &str) -> bool {
     CONNECTORS.iter().any(|connector| connector.package == package)
+}
+
+/// The packages of the official connectors.
+pub(super) fn packages() -> Vec<String> {
+    CONNECTORS.iter().map(|connector| connector.package.to_owned()).collect()
 }
 
 /// The picture of an official connector.

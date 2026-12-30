@@ -33,6 +33,10 @@ pub(super) struct MineState {
     resize: Option<(f32, f32)>,
     /// The last install marked by the manager, so its page opens once.
     opened: Option<String>,
+    /// The "+" menu of the connectors' title.
+    pub(super) menu_open: bool,
+    /// Which refusal of a server's change is on screen, and the timer that takes it away.
+    pub(super) refusal: Option<(u64, gpui::Task<()>)>,
 }
 
 impl Default for MineState {
@@ -50,6 +54,8 @@ impl Default for MineState {
             scrollbar: Scrollbar::default(),
             resize: None,
             opened: None,
+            menu_open: false,
+            refusal: None,
         }
     }
 }
@@ -105,6 +111,8 @@ impl PluginManagerSurface {
             on: std::rc::Rc::new(move |gesture, _, cx| {
                 let _ = surface.update(cx, |surface, cx| surface.mine_gesture(gesture, cx));
             }),
+            section: None,
+            detail: None,
         }
     }
 

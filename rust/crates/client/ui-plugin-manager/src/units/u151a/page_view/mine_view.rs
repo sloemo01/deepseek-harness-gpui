@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use super::super::{
     mine_copy::mine_text,
-    mine_model::{self, Entry, Group, GroupId, Line},
+    mine_model::{self, Entry, Group, GroupId, Line, MineSection, SectionGesture, SectionRow},
     page_model::ListDerivation,
 };
 use super::*;
@@ -32,6 +32,10 @@ pub struct MineInput {
     pub scrollbar: Option<AnyElement>,
     pub resizing: bool,
     pub on: Rc<dyn Fn(MineGesture, &mut Window, &mut App)>,
+    /// Connectors and MCP servers, while their bundle runs.
+    pub section: Option<MineSection>,
+    /// The right column's page for a row of the section that has no package page.
+    pub detail: Option<AnyElement>,
 }
 
 impl Default for MineInput {
@@ -45,6 +49,8 @@ impl Default for MineInput {
             scrollbar: None,
             resizing: false,
             on: Rc::new(|_, _, _| {}),
+            section: None,
+            detail: None,
         }
     }
 }
@@ -69,6 +75,8 @@ pub(super) fn sidebar(column: Column<'_, '_>, fill: bool, cx: &App) -> AnyElemen
     let snapshot = input.snapshot;
     let loaded = matches!(snapshot.status, Status::Ready | Status::Error);
     let width = input.mine.width;
+    // Out of `input`, so that its rows can be borrowed while others are built.
+    let section = input.mine.section.take();
 
     let note = |content: String| {
         div()
@@ -94,14 +102,25 @@ pub(super) fn sidebar(column: Column<'_, '_>, fill: bool, cx: &App) -> AnyElemen
                 .child(note(tr0(locale, "unavailable")))
         };
     } else {
-        let groups = mine_model::groups(
-            lists,
+        let owned = section.as_ref().map_or(&[][..], |section| &section.owned);
+        let lists = mine_model::without(lists, owned);
+        let mut groups = mine_model::groups(
+            &lists,
             &input.ledger.items,
             &input.navigation.view,
             &input.mine.expanded,
             &input.mine.query,
             |text| resolve_text(text, locale),
         );
+        if let Some(section) = &section {
+            mine_model::add_section(
+                &mut groups,
+                &section.rows,
+                &input.navigation.view,
+                &input.mine.expanded,
+                &input.mine.query,
+            );
+        }
         if snapshot.status == Status::Error && snapshot.refresh_progress.is_none() {
             list = list.child(div().pt(px(mine_model::LIST_TOP)).child(read_failure(
                 locale,
@@ -128,8 +147,16 @@ pub(super) fn sidebar(column: Column<'_, '_>, fill: bool, cx: &App) -> AnyElemen
             for line in &lines[range] {
                 list = list.child(match *line {
                     Line::Space(height) => div().flex_none().h(px(height)).into_any_element(),
-                    Line::Title(group) => group_title(&groups[group], locale, cx),
-                    Line::Row(group, row) => entry_row(groups[group].entries[row], input, dispatch.clone(), cx),
+                    Line::Title(group) => match (&section, groups[group].id) {
+                        (Some(section), GroupId::Connectors) => section_title(section, cx),
+                        _ => group_title(&groups[group], locale, cx),
+                    },
+                    Line::Row(group, row) => match (&section, groups[group].entries[row]) {
+                        (Some(section), Entry::Section(row)) => {
+                            section_row(row, section, input, dispatch.clone(), cx)
+                        }
+                        (_, entry) => entry_row(entry, input, dispatch.clone(), cx),
+                    },
                     Line::More(group) => more_button(&groups[group], locale, input.mine.on.clone(), cx),
                 });
             }
@@ -335,6 +362,8 @@ fn group_title(group: &Group<'_>, locale: Locale, cx: &App) -> AnyElement {
     let key = match group.id {
         GroupId::Installed => "installed",
         GroupId::BuiltIn => "builtIn",
+        // The section draws its own title.
+        GroupId::Connectors => "",
         GroupId::Experimental => "experimental",
     };
     div()
@@ -366,6 +395,7 @@ fn more_button(
         GroupId::Installed => 0,
         GroupId::BuiltIn => 1,
         GroupId::Experimental => 2,
+        GroupId::Connectors => 3,
     };
     div()
         .flex_none()
@@ -420,6 +450,8 @@ fn entry_row(entry: Entry<'_>, input: &mut PageInput<'_>, dispatch: Dispatch, cx
     let locale = input.locale;
     let selected = entry.selected(&input.navigation.view);
     let (id, name, title, picture, muted, newer, failed, open) = match entry {
+        // `section_row` draws these.
+        Entry::Section(_) => return div().into_any_element(),
         Entry::Item(item) => (
             format!("item-{}-open", item.id),
             item.id.clone(),
@@ -463,7 +495,7 @@ fn entry_row(entry: Entry<'_>, input: &mut PageInput<'_>, dispatch: Dispatch, cx
                 .children(controls)
                 .into_any_element()
         }),
-        Entry::Item(_) => None,
+        Entry::Item(_) | Entry::Section(_) => None,
         Entry::Package(pkg) => Some(row_switch(
             pkg,
             input.snapshot.bundle_busy(&pkg.name),
@@ -578,6 +610,246 @@ fn entry_row(entry: Entry<'_>, input: &mut PageInput<'_>, dispatch: Dispatch, cx
         .into_any_element();
     }
     line.into_any_element()
+}
+
+/// The section's title, with the "+" that adds or imports a server.
+fn section_title(section: &MineSection, cx: &App) -> AnyElement {
+    let p = cx.theme().palette;
+    let title = div()
+        .flex_none()
+        .flex()
+        .items_start()
+        .gap(px(6.0))
+        .h(px(mine_model::TITLE_HEIGHT))
+        .px(px(6.0))
+        .text_size(px(14.0))
+        .line_height(px(20.0))
+        .text_color(p.alias_label_tertiary)
+        .child(truncated(section.title.clone()).flex_1().min_w_0());
+    let Some((add, import)) = &section.actions else {
+        return title.into_any_element();
+    };
+    let open = section.menu_open;
+    let toggle = section.on.clone();
+    let toggle_key = section.on.clone();
+    let mut button = div()
+        .id("plugin-mine-add-server")
+        .debug_selector(|| "plugin-mine-add-server".into())
+        .focusable()
+        .tab_index(0)
+        .focus_ring(cx)
+        .relative()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(24.0))
+        .mt(px(-2.0))
+        .rounded(px(radius::SM))
+        .cursor_pointer()
+        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+        .child(icon("plus-outline").size(13.0).color(p.alias_label_secondary))
+        .when(!open, |button| {
+            button.child(hint("plugin-mine-add-server-hint", add.clone(), Side::Bottom))
+        })
+        // On the press, not the click: the press also closes an open menu, and the
+        // click would reach a button that already counts it as closed.
+        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+            cx.stop_propagation();
+            toggle(SectionGesture::Menu(!open), window, cx);
+        })
+        .on_key_down(move |event, window, cx| {
+            if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                cx.stop_propagation();
+                toggle_key(SectionGesture::Menu(!open), window, cx);
+            } else if open && event.keystroke.key == "escape" {
+                cx.stop_propagation();
+                toggle_key(SectionGesture::Menu(false), window, cx);
+            }
+        });
+    if open {
+        let item = |index: usize, label: &str, gesture: SectionGesture| {
+            let click = section.on.clone();
+            let key = section.on.clone();
+            let chosen = gesture.clone();
+            div()
+                .id(("plugin-mine-add-item", index))
+                .debug_selector(move || format!("plugin-mine-add-item-{index}"))
+                .focusable()
+                .tab_index(0)
+                .focus_ring(cx)
+                .flex()
+                .items_center()
+                .w_full()
+                .min_h(px(32.0))
+                .px(px(8.0))
+                .rounded(px(radius::MD))
+                .cursor_pointer()
+                .text_size(px(13.0))
+                .line_height(px(20.0))
+                .text_color(p.alias_label_primary)
+                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                .child(label.to_owned())
+                .on_click(move |_, window, cx| {
+                    cx.stop_propagation();
+                    click(gesture.clone(), window, cx);
+                })
+                .on_key_down(move |event, window, cx| {
+                    if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                        cx.stop_propagation();
+                        key(chosen.clone(), window, cx);
+                    } else if event.keystroke.key == "escape" {
+                        cx.stop_propagation();
+                        key(SectionGesture::Menu(false), window, cx);
+                    }
+                })
+        };
+        let out = section.on.clone();
+        let menu = div()
+            .occlude()
+            .min_w(px(180.0))
+            .p(px(4.0))
+            .rounded(px(radius::LG))
+            .bg(p.alias_bg_layer_1)
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .flex()
+            .flex_col()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down_out(move |_, window, cx| out(SectionGesture::Menu(false), window, cx))
+            .child(item(0, add, SectionGesture::Add))
+            .child(item(1, import, SectionGesture::Import));
+        button = button.child(
+            div().absolute().left_0().top_full().child(
+                deferred(anchored().snap_to_window_with_margin(px(8.0)).child(menu)).with_priority(100),
+            ),
+        );
+    }
+    title.child(button).into_any_element()
+}
+
+/// A connector or server, with the same height and fills as a plugin's row.
+fn section_row(
+    entry: &SectionRow,
+    section: &MineSection,
+    input: &mut PageInput<'_>,
+    dispatch: Dispatch,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let selected = Entry::Section(entry).selected(&input.navigation.view);
+    let installed = entry
+        .package
+        .as_ref()
+        .and_then(|name| input.snapshot.packages.iter().find(|pkg| pkg.name == *name));
+    let open = match installed {
+        Some(pkg) => View::Package {
+            name: pkg.name.clone(),
+            origin: Origin::default(),
+        },
+        None => View::TabPage {
+            tab: "connectors".into(),
+            page: entry.key.clone(),
+        },
+    };
+    let muted = !entry.on;
+    let end = match (installed, entry.switch) {
+        (Some(pkg), _) => Some(row_switch(
+            pkg,
+            input.snapshot.bundle_busy(&pkg.name),
+            input.slots.package_switch_overlays.remove(&pkg.name),
+            selected,
+            dispatch.clone(),
+            cx,
+        )),
+        (None, Some((checked, usable))) => {
+            let on = section.on.clone();
+            let key = entry.key.clone();
+            Some(
+                div()
+                    .id(SharedString::from(format!("section-switch-slot-{}", entry.key)))
+                    .flex()
+                    .flex_none()
+                    // The row opens the server; its switch does not.
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_click(|_, _, cx| cx.stop_propagation())
+                    .debug_selector({
+                        let key = entry.key.clone();
+                        move || format!("plugin-mine-switch-{key}")
+                    })
+                    .child(dsh_client_ui_primitives::units::u129a::switch(
+                        SharedString::from(format!("section-switch-{}", entry.key)),
+                        checked,
+                        usable.then_some(move |next: bool, window: &mut Window, cx: &mut App| {
+                            on(SectionGesture::Switch(key.clone(), next), window, cx)
+                        }),
+                        cx,
+                    ))
+                    .into_any_element(),
+            )
+        }
+        (None, None) => None,
+    };
+    let picture = match &entry.picture {
+        Some(image) => gpui::img(image.clone()).size(px(22.0)).into_any_element(),
+        None => plugin_artwork_image(PluginArtworkKind::Default, Some(22.0)).into_any_element(),
+    };
+    let key = entry.key.clone();
+    let row = clickable(
+        div()
+            .flex()
+            .items_center()
+            .gap(px(6.0))
+            .w_full()
+            .h(px(mine_model::ROW_HEIGHT))
+            .px(px(6.0))
+            .rounded(px(radius::MD))
+            .when(selected, |row| row.bg(p.alias_interactive_bg_hover))
+            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .size(px(24.0))
+                    .text_color(p.alias_label_secondary)
+                    .when(muted, |picture| picture.opacity(0.65))
+                    .child(picture),
+            )
+            .child(
+                truncated(entry.label.clone())
+                    .flex_1()
+                    .min_w_0()
+                    .text_size(px(13.0))
+                    .line_height(px(22.0))
+                    .text_color(if muted {
+                        p.alias_label_tertiary
+                    } else {
+                        p.alias_label_primary
+                    }),
+            )
+            .when(entry.failed, |row| {
+                row.child(
+                    div()
+                        .flex_none()
+                        .size(px(6.0))
+                        .rounded_full()
+                        .bg(p.alias_state_error_primary),
+                )
+            })
+            .children(end),
+        ElementId::Name(SharedString::from(format!("section-{}-open", entry.key))),
+        true,
+        PageGesture::Navigate(open),
+        dispatch,
+        cx,
+    )
+    .debug_selector(move || format!("plugin-mine-row-{key}"));
+    div()
+        .flex_none()
+        .h(px(mine_model::ROW_HEIGHT + mine_model::ROW_GAP))
+        .child(row)
+        .into_any_element()
 }
 
 fn row_switch(

@@ -1,6 +1,8 @@
 //! The left column of "My plugins": its groups, search, and the rows near the view.
 
-use std::{collections::BTreeSet, ops::Range};
+use std::{collections::BTreeSet, ops::Range, rc::Rc, sync::Arc};
+
+use dsh_ui_prelude::gpui::{App, Image, Window};
 
 use crate::units::{
     u153a::config_ledger::OfficialItem,
@@ -16,6 +18,8 @@ pub const SIDEBAR_MAX: f32 = 320.0;
 pub const SIDEBAR_STEP: f32 = 16.0;
 /// Installed plugins shown before "Show more".
 pub const INSTALLED_SHOWN: usize = 10;
+/// Connectors and servers shown before "Show more", besides those that are on.
+pub const SECTION_SHOWN: usize = 6;
 
 pub const ROW_HEIGHT: f32 = 34.0;
 pub const ROW_GAP: f32 = 2.0;
@@ -39,6 +43,7 @@ pub fn clamp_width(width: f32) -> f32 {
 pub enum GroupId {
     Installed,
     BuiltIn,
+    Connectors,
     Experimental,
 }
 
@@ -46,6 +51,46 @@ pub enum GroupId {
 pub enum Entry<'a> {
     Package(&'a PackageView),
     Item(&'a OfficialItem),
+    Section(&'a SectionRow),
+}
+
+/// A row another part of the page puts into the column: a connector or an MCP server.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SectionRow {
+    /// The page the row opens: `server:<row id>` or `connector:<id>`.
+    pub key: String,
+    pub label: String,
+    /// Other names the search finds it by.
+    pub names: Vec<String>,
+    /// An installed connector, whose page is its package's.
+    pub package: Option<String>,
+    pub picture: Option<Arc<Image>>,
+    /// Switched on, so a closed group keeps it in sight.
+    pub on: bool,
+    pub failed: bool,
+    /// A server's switch: whether it is checked, and whether it can be used.
+    pub switch: Option<(bool, bool)>,
+}
+
+/// What the person did with the section besides opening a row.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SectionGesture {
+    Menu(bool),
+    Add,
+    Import,
+    Switch(String, bool),
+}
+
+/// The section as this frame draws it.
+pub struct MineSection {
+    pub title: String,
+    pub rows: Vec<SectionRow>,
+    /// Packages the section lists, which the other groups leave out.
+    pub owned: Vec<String>,
+    /// The "+" menu's two entries; absent where no server can be added.
+    pub actions: Option<(String, String)>,
+    pub menu_open: bool,
+    pub on: Rc<dyn Fn(SectionGesture, &mut Window, &mut App)>,
 }
 
 impl Entry<'_> {
@@ -53,6 +98,10 @@ impl Entry<'_> {
         match (self, view) {
             (Self::Package(pkg), View::Package { name, .. } | View::Row { name, .. }) => pkg.name == *name,
             (Self::Item(item), View::Item { id }) => item.id == *id,
+            (Self::Section(row), View::TabPage { page, .. }) => row.key == *page,
+            (Self::Section(row), View::Package { name, .. } | View::Row { name, .. }) => {
+                row.package.as_ref() == Some(name)
+            }
             _ => false,
         }
     }
@@ -62,6 +111,11 @@ impl Entry<'_> {
     fn matches(&self, query: &str, resolve: &impl Fn(&LocalizedText) -> String) -> bool {
         match self {
             Self::Item(item) => page_model::name_match(query, &[&item.label, &item.id]),
+            Self::Section(row) => {
+                let mut names = vec![row.label.as_str()];
+                names.extend(row.names.iter().map(String::as_str));
+                page_model::name_match(query, &names)
+            }
             Self::Package(pkg) => {
                 let title = pkg.meta.as_ref().and_then(|meta| meta.title.as_ref());
                 let shown = title.map(resolve);
@@ -132,11 +186,73 @@ pub fn groups<'a>(
     .collect()
 }
 
+/// The lists without the packages a section shows itself.
+pub fn without<'a>(lists: &ListDerivation<'a>, owned: &[String]) -> ListDerivation<'a> {
+    let kept = |all: &[&'a PackageView]| {
+        all.iter()
+            .copied()
+            .filter(|pkg| !owned.contains(&pkg.name))
+            .collect::<Vec<_>>()
+    };
+    ListDerivation {
+        listed: kept(&lists.listed),
+        mine: kept(&lists.mine),
+        official: kept(&lists.official),
+        ordered: kept(&lists.ordered),
+        pinned: lists.pinned.clone(),
+        extensions: kept(&lists.extensions),
+        more: kept(&lists.more),
+    }
+}
+
+/// Put the section before "Experimental".
+pub fn add_section<'a>(
+    groups: &mut Vec<Group<'a>>,
+    rows: &'a [SectionRow],
+    view: &View,
+    expanded: &BTreeSet<GroupId>,
+    query: &str,
+) {
+    let query = query.trim();
+    let open = expanded.contains(&GroupId::Connectors);
+    let resolve = |_: &LocalizedText| String::new();
+    let mut entries = rows.iter().map(Entry::Section).collect::<Vec<_>>();
+    let mut hidden = 0;
+    if !query.is_empty() {
+        entries.retain(|entry| entry.matches(query, &resolve));
+    } else {
+        let closed = rows
+            .iter()
+            .enumerate()
+            .filter(|(index, row)| *index < SECTION_SHOWN || row.on || Entry::Section(row).selected(view))
+            .map(|(_, row)| Entry::Section(row))
+            .collect::<Vec<_>>();
+        hidden = entries.len() - closed.len();
+        if !open {
+            entries = closed;
+        }
+    }
+    if entries.is_empty() {
+        return;
+    }
+    let at = groups
+        .iter()
+        .position(|group| group.id == GroupId::Experimental)
+        .unwrap_or(groups.len());
+    let group = Group {
+        id: GroupId::Connectors,
+        entries,
+        hidden,
+        expanded: open,
+    };
+    groups.insert(at, group);
+}
+
 /// A closed group: the first installed plugins, or the experimental ones that
 /// aren't held back. The selected plugin stays in sight.
 fn collapsed<'a>(id: GroupId, all: &[Entry<'a>], view: &View, lists: &ListDerivation<'a>) -> Vec<Entry<'a>> {
     match id {
-        GroupId::BuiltIn => all.to_vec(),
+        GroupId::BuiltIn | GroupId::Connectors => all.to_vec(),
         GroupId::Experimental => all
             .iter()
             .copied()
@@ -252,6 +368,7 @@ mod tests {
             .map(|entry| match entry {
                 Entry::Package(pkg) => pkg.name.clone(),
                 Entry::Item(item) => item.id.clone(),
+                Entry::Section(row) => row.key.clone(),
             })
             .collect()
     }
@@ -335,6 +452,60 @@ mod tests {
             icon: None,
             error: None,
         }
+    }
+
+    fn row(key: &str, label: &str, on: bool, package: Option<&str>) -> SectionRow {
+        SectionRow {
+            key: key.into(),
+            label: label.into(),
+            names: Vec::new(),
+            package: package.map(str::to_owned),
+            picture: None,
+            on,
+            failed: false,
+            switch: None,
+        }
+    }
+
+    #[test]
+    fn the_section_stands_before_experimental_and_keeps_what_is_on_or_selected_in_sight() {
+        let (packages, items) = (inventory(), items());
+        let lists = derive_lists(&packages);
+        let mut rows: Vec<_> = (0..9).map(|i| row(&format!("server:{i}"), &format!("s{i}"), i == 7, None)).collect();
+        rows.push(row("connector:linear", "Linear", false, Some("mine-00")));
+        let closed = BTreeSet::new();
+        let at = |view: &View, expanded: &BTreeSet<GroupId>, query: &str| {
+            let lists = without(&derive_lists(&packages), &["mine-00".into()]);
+            let mut shown = groups(&lists, &items, view, expanded, query, |_| String::new());
+            add_section(&mut shown, &rows, view, expanded, query);
+            shown
+                .iter()
+                .map(|group| (group.id, names(group), group.hidden))
+                .collect::<Vec<_>>()
+        };
+        assert!(lists.mine.iter().any(|pkg| pkg.name == "mine-00"));
+
+        let shown = at(&View::List, &closed, "");
+        assert_eq!(
+            shown.iter().map(|group| group.0).collect::<Vec<_>>(),
+            [GroupId::Installed, GroupId::BuiltIn, GroupId::Connectors, GroupId::Experimental]
+        );
+        assert!(!shown[0].1.contains(&"mine-00".to_owned()), "the section lists it");
+        let keys = ["server:0", "server:1", "server:2", "server:3", "server:4", "server:5", "server:7"];
+        assert_eq!((shown[2].1.clone(), shown[2].2), (keys.map(str::to_owned).to_vec(), 3));
+
+        let open = View::Package {
+            name: "mine-00".into(),
+            origin: Default::default(),
+        };
+        assert_eq!(at(&open, &closed, "")[2].1.last().unwrap(), "connector:linear");
+        let server = View::TabPage {
+            tab: "connectors".into(),
+            page: "server:8".into(),
+        };
+        assert_eq!(at(&server, &closed, "")[2].1.last().unwrap(), "server:8");
+        assert_eq!(at(&View::List, &[GroupId::Connectors].into(), "")[2].1.len(), 10);
+        assert_eq!(at(&View::List, &closed, "linear")[0].1, ["connector:linear"]);
     }
 
     #[test]

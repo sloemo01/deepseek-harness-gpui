@@ -2213,10 +2213,13 @@ pub fn render_plugin_manager_page(
     let one_column = input.viewport_width < mine_view::ONE_COLUMN_BELOW;
     let has_detail = loaded
         && (derived.open_package.is_some()
-            || matches!(&input.navigation.view, View::Item { id } if input.ledger.items.iter().any(|item| &item.id == id)));
+            || matches!(&input.navigation.view, View::Item { id } if input.ledger.items.iter().any(|item| &item.id == id))
+            || input.mine.detail.is_some());
     let mut bar = None;
     let mut top = None;
-    if derived.shows_main_list || (mine && !(one_column && has_detail)) {
+    // A server's or connector's page takes the place of the list, as a plugin's page does.
+    let shows_main_list = derived.shows_main_list && input.mine.detail.is_none();
+    if shows_main_list || (mine && !(one_column && has_detail)) {
         let add_actions = std::mem::take(&mut input.slots.add_actions);
         let header = page_header(
             &input,
@@ -2451,6 +2454,8 @@ pub fn render_plugin_manager_page(
             && let Some(item) = ledger.items.iter().find(|item| &item.id == id)
         {
             body = body.child(detail_view::item_page(item, &mut input, dispatch.clone(), cx));
+        } else if let Some(page) = input.mine.detail.take() {
+            body = body.child(div().pt(px(style::detail::TOP_INSET)).child(page));
         }
     }
 
