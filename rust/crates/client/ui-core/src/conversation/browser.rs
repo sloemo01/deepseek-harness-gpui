@@ -364,8 +364,14 @@ impl TranscriptProjection {
     }
 
     pub fn append_event(&mut self, event: &SessionWireEvent) {
+        if self.fold_event(event) {
+            self.enforce_memory_budget();
+        }
+    }
+
+    fn fold_event(&mut self, event: &SessionWireEvent) -> bool {
         if event.seq >= 0 && !self.seen_sequences.insert(event.seq) {
-            return;
+            return false;
         }
         if self.live_committed_by(event) {
             self.clear_live();
@@ -383,7 +389,7 @@ impl TranscriptProjection {
             row.time = Some(event.time);
         }
         self.append_projected_rows(rows);
-        self.enforce_memory_budget();
+        true
     }
 
     /// Insert an older history page ahead of the projected window. `events`
@@ -391,20 +397,14 @@ impl TranscriptProjection {
     /// projected sequences are skipped. The reader asked for the page, so the
     /// memory budget grows to hold it beside the default window.
     pub fn prepend_events(&mut self, events: impl IntoIterator<Item = impl Borrow<SessionWireEvent>>) {
-        let mut older = Self {
-            budget: TranscriptMemoryBudget {
-                max_rows: usize::MAX,
-                max_bytes: usize::MAX,
-                ..self.budget
-            },
-            ..Self::default()
-        };
+        let mut older = Self::default();
         for event in events {
             let event = event.borrow();
             if event.seq >= 0 && self.seen_sequences.contains(&event.seq) {
                 continue;
             }
-            older.append_event(event);
+            // The requested page will be kept in full. Count its bytes once after merging.
+            older.fold_event(event);
         }
         // A turn that began in the older page and ended in the window gets
         // its duration once both ends are known.
@@ -1549,6 +1549,25 @@ mod tests {
         assert_eq!(seqs, (5..15).collect::<Vec<i64>>());
         projection.append_event(&reply(15));
         assert_eq!(projection.rows.first().and_then(|row| row.seq), Some(5));
+    }
+
+    #[test]
+    fn a_long_requested_page_is_kept_in_full_beside_the_live_tail() {
+        let reply = |seq| SessionWireEvent {
+            event_type: "assistant/message".into(),
+            seq,
+            data: json!({"turn": 1, "step": seq, "message": {
+                "content": [{"type": "text", "text": format!("reply {seq}")}]
+            }}),
+            ..Default::default()
+        };
+        let mut projection = TranscriptProjection::default();
+        projection.budget.max_rows = 2;
+        projection.append_event(&reply(5_001));
+        projection.prepend_events((1..=5_001).map(reply));
+        projection.append_event(&reply(5_002));
+        assert!(projection.rows.iter().filter_map(|row| row.seq).eq(1..=5_002));
+        assert!(!projection.dropped());
     }
 
     #[test]
