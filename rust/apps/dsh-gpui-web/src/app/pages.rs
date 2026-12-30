@@ -600,6 +600,7 @@ impl Hero {
                 "llm/adapters-updated" | "settings/document-updated" => {
                     if name == "settings/document-updated" {
                         page.refresh_forge_directory(args[0].as_str(), cx);
+                        page.timeline_settings_updated(args[0].as_str(), cx);
                     }
                     page.subagent_catalog_changed(cx)
                 }

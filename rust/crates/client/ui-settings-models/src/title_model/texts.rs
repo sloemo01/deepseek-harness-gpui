@@ -26,6 +26,7 @@ pub(super) struct Texts {
     pub full_access: &'static str,
     pub privacy: &'static str,
     pub titles: &'static str,
+    pub titles_summary: &'static str,
     pub timeline: &'static str,
     pub review: &'static str,
 }
@@ -54,6 +55,7 @@ const EN: Texts = Texts {
     full_access: "This model can approve tool calls with full access.",
     privacy: "Title requests can go to another provider. With session log upload on, DeepSeek may also receive session events and environment details.",
     titles: "Session titles",
+    titles_summary: "Choose a model and reasoning effort for this task.",
     timeline: "Timeline reports",
     review: "Auto review",
 };
@@ -82,6 +84,7 @@ const ZH: Texts = Texts {
     full_access: "该模型可以批准具有完全访问权限的工具调用。",
     privacy: "生成标题时，请求可能发给其他提供方。开启会话日志上传后，DeepSeek 还可能收到会话事件和环境信息。",
     titles: "标题总结模型",
+    titles_summary: "为这项任务选择模型和推理等级。",
     timeline: "时间线报告",
     review: "自动审查",
 };
@@ -110,6 +113,7 @@ const JA: Texts = Texts {
     full_access: "このモデルはフルアクセスでのツール呼び出しを許可できます。",
     privacy: "タイトルの生成リクエストが別のプロバイダーに送信される場合があります。セッションログのアップロードが有効な場合、DeepSeek にセッションイベントや環境情報も送信されることがあります。",
     titles: "セッションのタイトル",
+    titles_summary: "このタスクのモデルと推論レベルを選択します。",
     timeline: "タイムラインレポート",
     review: "自動レビュー",
 };
@@ -138,6 +142,7 @@ const ES: Texts = Texts {
     full_access: "Este modelo puede autorizar llamadas a herramientas con acceso total.",
     privacy: "Las solicitudes de títulos pueden enviarse a otro proveedor. Si se activa la carga de registros, DeepSeek también puede recibir eventos de sesión y datos del entorno.",
     titles: "Títulos de sesión",
+    titles_summary: "Elige un modelo y un nivel de razonamiento para esta tarea.",
     timeline: "Informes de cronología",
     review: "Revisión automática",
 };
@@ -166,6 +171,7 @@ const FR: Texts = Texts {
     full_access: "Ce modèle peut autoriser des appels d’outils avec accès complet.",
     privacy: "Un autre fournisseur peut recevoir les demandes de titre. Si l’envoi des journaux est activé, DeepSeek peut aussi recevoir des événements de session et des informations sur l’environnement.",
     titles: "Titres de session",
+    titles_summary: "Choisissez le modèle et le niveau de raisonnement de cette tâche.",
     timeline: "Rapports chronologiques",
     review: "Vérification automatique",
 };
@@ -194,6 +200,7 @@ const DE: Texts = Texts {
     full_access: "Dieses Modell kann Werkzeugaufrufe mit Vollzugriff genehmigen.",
     privacy: "Titelanfragen können an einen anderen Anbieter gehen. Bei aktiviertem Protokollupload kann DeepSeek auch Sitzungsereignisse und Umgebungsdaten erhalten.",
     titles: "Sitzungstitel",
+    titles_summary: "Modell und Denkaufwand für diese Aufgabe auswählen.",
     timeline: "Zeitleistenberichte",
     review: "Automatische Prüfung",
 };
@@ -222,6 +229,7 @@ const RU: Texts = Texts {
     full_access: "Эта модель может одобрять вызовы инструментов с полным доступом.",
     privacy: "Запросы заголовков могут отправляться другому провайдеру. Если включена отправка журнала, DeepSeek также может получить события сеанса и сведения о среде.",
     titles: "Названия сессий",
+    titles_summary: "Выберите модель и уровень рассуждения для этой задачи.",
     timeline: "Отчёты хронологии",
     review: "Автопроверка",
 };
@@ -250,6 +258,7 @@ const PT: Texts = Texts {
     full_access: "Este modelo pode aprovar chamadas de ferramentas com acesso total.",
     privacy: "As solicitações de título podem ir para outro provedor. Com o envio de registros ativado, a DeepSeek também pode receber eventos da sessão e dados do ambiente.",
     titles: "Títulos de sessão",
+    titles_summary: "Escolha o modelo e o nível de raciocínio para esta tarefa.",
     timeline: "Relatórios da linha do tempo",
     review: "Revisão automática",
 };

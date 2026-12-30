@@ -338,7 +338,6 @@ impl Render for SelectInput {
                     .px(px(8.))
                     .py(px(4.))
                     .rounded(px(radius::SM))
-                    .truncate()
                     .when(index == active, |row| row.bg(p.alias_interactive_bg_hover))
                     .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -347,7 +346,9 @@ impl Render for SelectInput {
             });
             let body = div()
                 .id("select-menu")
-                .w(px(240.))
+                // As wide as the longest name, so that every one reads in full.
+                .min_w(px(240.))
+                .whitespace_nowrap()
                 .max_h(px(240.))
                 .overflow_y_scroll()
                 .occlude()

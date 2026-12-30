@@ -4,6 +4,12 @@
 
 mod texts;
 
+/// The name and one-liner of the built-in chat titles in the Plugins area.
+pub fn builtin_titles(locale: dsh_ui_prelude::Locale) -> (&'static str, &'static str) {
+    let texts = texts::texts(locale);
+    (texts.titles, texts.titles_summary)
+}
+
 use dsh_ui_prelude::{
     ActiveTheme, Catalog, Locale, div,
     gpui::prelude::*,
@@ -536,7 +542,15 @@ impl Render for AuxiliaryModelCard {
         }
         let (title, hint) = if page { (texts.heading, texts.hint) } else { (texts.models, texts.task_hint) };
         card = card
-            .when(page, |card| card.mt(px(24.)))
+            // On the Models page the group is a card like the providers above it.
+            .when(page, |card| {
+                card.mt(px(24.))
+                    .border(dsh_ui_prelude::components::hairline())
+                    .border_color(p.alias_border_l4)
+                    .bg(p.alias_bg_layer_2)
+                    .rounded(px(radius::XL))
+                    .p(px(16.))
+            })
             .text_color(p.alias_label_primary)
             .child(
                 div()

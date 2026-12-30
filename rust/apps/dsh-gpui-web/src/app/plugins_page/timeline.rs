@@ -488,28 +488,38 @@ impl PluginManagerSurface {
         if !self.timeline.mounted {
             self.timeline.mounted = true;
             self.timeline.loading = true;
-            let mount = self.timeline.mount;
-            cx.spawn(async move |owner, cx| {
-                let result = rpc("settings/describe", json!({})).await;
-                let _ = owner.update(cx, |page, cx| {
-                    if page.timeline.mount != mount {
-                        return;
-                    }
-                    page.timeline.loading = false;
-                    if let Ok(describe) = result {
-                        page.apply_settings_describe(&describe, cx);
-                    } else {
-                        page.timeline.publish(None);
-                    }
-                    cx.notify();
-                });
-            })
-            .detach();
+            self.timeline_read(cx);
         }
         self.timeline_inputs(cx);
         slots
             .bundle_configs
             .insert(BUNDLE.into(), vec![self.timeline_card(cx)]);
+    }
+    fn timeline_read(&mut self, cx: &mut Context<Self>) {
+        let mount = self.timeline.mount;
+        cx.spawn(async move |owner, cx| {
+            let result = rpc("settings/describe", json!({})).await;
+            let _ = owner.update(cx, |page, cx| {
+                if page.timeline.mount != mount {
+                    return;
+                }
+                page.timeline.loading = false;
+                if let Ok(describe) = result {
+                    page.apply_settings_describe(&describe, cx);
+                } else {
+                    page.timeline.publish(None);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+    /// A plugin that was just switched on tells of its settings only once it
+    /// has started, which may be after the page has read them.
+    pub(in crate::app) fn timeline_settings_updated(&mut self, ns: Option<&str>, cx: &mut Context<Self>) {
+        if self.timeline.mounted && ns == Some(NS) {
+            self.timeline_read(cx);
+        }
     }
     fn timeline_save(&mut self, cx: &mut Context<Self>) {
         let Some(args) = self.timeline.begin(self.settings_writable) else {

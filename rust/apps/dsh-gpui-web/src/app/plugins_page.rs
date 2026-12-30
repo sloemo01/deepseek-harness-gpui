@@ -2021,6 +2021,7 @@ impl PluginManagerSurface {
                 icon: Some(cua_icon_source().to_owned()),
             });
         }
+        self.builtin_titles_item();
         let read_aloud_enabled = self
             .manager
             .snapshot()

@@ -81,13 +81,13 @@ const hasLiveField = (schema, seen = new Set()) => {
   return schema.meta?.volatile === true || Object.values(schema.dict ?? {}).some((field) => hasLiveField(field, seen));
 };
 
-// The Host has the forms of rc.4's own rows, except of this one: it runs here.
-const FORM_OWNED_HERE = '@deepseek-ai/dsh-mcp-manager';
+// The Host has the forms of rc.4's own rows, except of these: they run here.
+const FORMS_OWNED_HERE = new Set(['@deepseek-ai/dsh-mcp-manager', '@deepseek-ai/dsh-timeline']);
 
 function pluginFormRows() {
   const rows = new Set();
   for (const [id, { fiber, options }] of loaderEntries) {
-    if (options?.name !== FORM_OWNED_HERE && String(options?.name).startsWith('@deepseek-ai/')) continue;
+    if (!FORMS_OWNED_HERE.has(options?.name) && String(options?.name).startsWith('@deepseek-ai/')) continue;
     if (fiber?.state === FIBER_STATE.ACTIVE && hasLiveField(fiber.runtime?.Config)) rows.add(id);
   }
   return rows;
