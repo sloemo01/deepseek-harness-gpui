@@ -870,7 +870,8 @@ pub(super) fn derive_lines(
         let running_turn = running
             && group.finished.is_none()
             && latest
-            && (group.user.is_some() || group.turn.is_some());
+            && (group.user.is_some() || group.turn.is_some())
+            && (!activity.is_running() || group.turn.is_some_and(|turn| activity.is_current(turn)));
         let duration_ms = group
             .turn
             .and_then(|turn| activity.duration(turn))
@@ -1437,6 +1438,16 @@ pub(super) fn derive_lines(
     if !divider_done && activity.inherited_seq().is_some() {
         lines.push(ChatLine::Inherited {
             key: "inherited-history".to_owned(),
+        });
+    }
+    // The page can start after everything of the running turn that has a row.
+    if running && let Some(turn) = activity.current_turn()
+        && !lines.iter().rev().any(|line| matches!(line, ChatLine::Live { .. }))
+    {
+        lines.push(ChatLine::Live {
+            key: format!("turn:{turn}:live"),
+            started_at: activity.asked_at(turn),
+            divider: !matches!(lines.last(), None | Some(ChatLine::User { .. } | ChatLine::Trigger { .. })),
         });
     }
     // A message the running turn has not read yet stands where it will be once

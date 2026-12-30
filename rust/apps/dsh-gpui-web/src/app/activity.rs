@@ -2402,6 +2402,10 @@ impl Activity {
         self.current == Some(turn)
     }
 
+    pub(super) fn current_turn(&self) -> Option<u64> {
+        self.current
+    }
+
     /// Whether an arriving record can leave the earlier rendered groups alone.
     /// Tool results use the actual call lookup, not the record's turn field.
     pub(super) fn changes_only_turn(&self, event: &Value, turn: u64) -> bool {

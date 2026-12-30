@@ -56,7 +56,7 @@ fn to_trajectory(hero: &Entity<Hero>, cx: &mut VisualTestContext, at: Instant) {
     act(hero, cx, at, |hero, window, cx| {
         if hero.trajectory_entity().is_none() {
             hero.open_trajectory(window, cx);
-            hero.trajectory_waits();
+            hero.trajectory_waits(cx);
         }
     });
 }

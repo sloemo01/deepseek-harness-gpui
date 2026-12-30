@@ -250,9 +250,10 @@ impl Hero {
 
     /// Wait for rows as if the stream had been opened.
     #[cfg(test)]
-    pub(super) fn trajectory_waits(&mut self) {
+    pub(super) fn trajectory_waits(&mut self, cx: &mut Context<Self>) {
         let trajectory = self.trajectory.as_mut().expect("the tab is open");
         trajectory.loading = true;
+        self.publish_trajectory(cx);
     }
 
     pub(super) fn trajectory_entity(&self) -> Option<&Entity<TrajectoryView>> {

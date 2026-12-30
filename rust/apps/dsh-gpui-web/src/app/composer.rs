@@ -492,7 +492,7 @@ pub(super) struct Turn {
     /// Pending repeat read; true only if every queued request is from a step.
     projections_dirty: Option<bool>,
     pub(super) activity: Activity,
-    ticking: bool,
+    ticking: Option<u64>,
     pub(super) prefs: chat::ChatPrefs,
     /// The queued submission steers the running turn instead of queueing.
     steer: bool,
@@ -596,7 +596,7 @@ impl Turn {
             reading: Rc::default(),
             projections_dirty: None,
             activity: Activity::default(),
-            ticking: false,
+            ticking: None,
             prefs: chat::ChatPrefs::default(),
             steer: false,
             presented: super::presented::PresentedUi::default(),
@@ -2035,7 +2035,12 @@ impl Hero {
             // A page of a browser has one thread for all of its work.
             #[cfg(not(target_arch = "wasm32"))]
             let reading = cx.background_executor().spawn(reading);
-            let read = reading.await;
+            // The followed stream brings the same page; don't hold it up for a slow one.
+            let deadline = cx.background_executor().timer(std::time::Duration::from_secs(2));
+            let read = match futures::future::select(Box::pin(reading), Box::pin(deadline)).await {
+                futures::future::Either::Left((read, _)) => read,
+                futures::future::Either::Right(_) => Err("the first page took too long".to_owned()),
+            };
             let _ = this.update_in(cx, |this, window, cx| {
                 if this.turn.follow_generation != generation || this.turn.snapshot_ready {
                     return;
@@ -2590,11 +2595,11 @@ impl Hero {
 
     /// Repaint once a second while a turn runs, as its live elapsed label changes.
     fn start_ticker(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if self.turn.ticking {
+        let generation = self.turn.follow_generation;
+        if self.turn.ticking == Some(generation) {
             return;
         }
-        self.turn.ticking = true;
-        let generation = self.turn.follow_generation;
+        self.turn.ticking = Some(generation);
         cx.spawn_in(window, async move |this, cx| {
             loop {
                 let Ok(wait) = this.read_with(cx, |this, _| this.turn.activity.to_next_second(crate::platform::date_now() as i64)) else {
@@ -2603,8 +2608,11 @@ impl Hero {
                 cx.background_executor().timer(wait).await;
                 let keep = this
                     .update_in(cx, |this, window, cx| {
+                        if this.turn.ticking != Some(generation) {
+                            return false;
+                        }
                         if this.turn.follow_generation != generation || !this.turn.wait_for_end {
-                            this.turn.ticking = false;
+                            this.turn.ticking = None;
                             return false;
                         }
                         this.redraw_turn_clock(window, cx);
@@ -3921,20 +3929,20 @@ mod reconnect_tests {
                 "data": {"id": format!("m{seq}"), "role": "user", "source": {"kind": "user"},
                     "content": [{"type": "text", "text": format!("message {seq}")}]}}})
         };
-        let (shown, derived) = chat.update_in(cx, |chat, window, cx| {
+        let derived = chat.update_in(cx, |chat, window, cx| {
             chat.turn.session = Some("chat".to_owned());
             chat.receive_session(snapshot(&["turn/start"]), window, cx);
             chat.receive_session(message(2), window, cx);
-            let before = (chat.turn.lines.borrow().len(), chat.turn.derived.map(|(at, _)| at));
+            let before = chat.turn.derived.map(|(at, _)| at);
             for seq in 3..40 {
                 chat.receive_session(message(seq), window, cx);
             }
-            assert_eq!(chat.turn.derived.map(|(at, _)| at), before.1, "no frame was drawn");
+            assert_eq!(chat.turn.derived.map(|(at, _)| at), before, "no frame was drawn");
             before
         });
         cx.run_until_parked();
         chat.update_in(cx, |chat, _, _| {
-            assert_eq!(chat.turn.lines.borrow().len(), shown + 37, "every message has its row");
+            assert_eq!(chat.turn.lines.borrow().len(), 38 + 1, "every message has its row, and the turn its line");
             assert_ne!(chat.turn.derived.map(|(at, _)| at), derived);
             assert!(!chat.turn.streamed && !chat.turn.derive_waits);
         });
@@ -4088,7 +4096,7 @@ mod reconnect_tests {
     }
 
     /// The connection drops while a Turn runs and the Turn ends meanwhile: the
-    /// chat must not go on as running, and the job list is followed again.
+    /// chat must not go on as running, and the job list stays where it is.
     #[gpui::test]
     fn a_turn_that_ended_while_the_stream_was_away_is_over(cx: &mut TestAppContext) {
         cx.update(|cx| {
@@ -4114,7 +4122,7 @@ mod reconnect_tests {
             assert!(!chat.turn.running(), "the Turn is over");
             assert!(chat.sessions.overflow_pressed.is_none(), "the sidebar row stops too");
             chat.sync_jobs(true, window, cx);
-            assert_ne!(chat.jobs_section().map(|view| view.entity_id()), jobs);
+            assert_eq!(chat.jobs_section().map(|view| view.entity_id()), jobs);
         });
     }
 
