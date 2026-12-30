@@ -45,6 +45,8 @@ pub enum TaskManagerKey {
     HostTargetNewHelp,
     /// `host.project`.
     HostProject,
+    /// `host.projectMissing`.
+    HostProjectMissing,
     /// `host.defaultProject`.
     HostDefaultProject,
     /// `host.ungrouped`.
@@ -507,7 +509,7 @@ pub enum TaskManagerKey {
     CardDeleted,
 }
 
-pub const KEY_COUNT: usize = 251;
+pub const KEY_COUNT: usize = 252;
 
 impl TaskManagerKey {
     /// Every key in the English dictionary's insertion order.
@@ -533,6 +535,7 @@ impl TaskManagerKey {
         Self::HostTargetNewOnceHelp,
         Self::HostTargetNewHelp,
         Self::HostProject,
+        Self::HostProjectMissing,
         Self::HostDefaultProject,
         Self::HostUngrouped,
         Self::HostInterval,
@@ -789,6 +792,7 @@ impl TaskManagerKey {
             Self::HostTargetNewOnceHelp => "host.targetNewOnceHelp",
             Self::HostTargetNewHelp => "host.targetNewHelp",
             Self::HostProject => "host.project",
+            Self::HostProjectMissing => "host.projectMissing",
             Self::HostDefaultProject => "host.defaultProject",
             Self::HostUngrouped => "host.ungrouped",
             Self::HostInterval => "host.interval",

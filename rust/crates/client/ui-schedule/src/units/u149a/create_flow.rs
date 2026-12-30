@@ -159,15 +159,15 @@ impl CreateFlowState {
     }
 }
 
-/// Apply the manual form's live default-project rule: until a directory is
+/// Apply the manual form's live default-project rule: until a Workspace is
 /// chosen, a new form follows the Workspace list as it arrives.
 pub fn effective_manual_draft(
     draft: &TaskEditorDraft,
     projects: &ProjectChoices,
 ) -> TaskEditorDraft {
-    if draft.cwd.is_empty() {
+    if draft.workspace_id.is_empty() && draft.cwd.is_empty() {
         TaskEditorDraft {
-            cwd: projects.default_cwd.clone(),
+            workspace_id: projects.default_workspace_id.clone(),
             ..draft.clone()
         }
     } else {
@@ -625,13 +625,14 @@ mod tests {
     fn new_form_follows_default_project_until_directory_choice() {
         let projects = ProjectChoices {
             items: vec![],
-            default_cwd: "/default".into(),
+            default_workspace_id: "w-default".into(),
+            loaded: true,
         };
         let initial = new_task_draft();
-        assert_eq!(effective_manual_draft(&initial, &projects).cwd, "/default");
+        assert_eq!(effective_manual_draft(&initial, &projects).workspace_id, "w-default");
         assert!(!manual_create_dirty(&initial, &initial, &projects));
         let chosen = TaskEditorDraft {
-            cwd: "/chosen".into(),
+            workspace_id: "w-chosen".into(),
             ..initial.clone()
         };
         assert!(manual_create_dirty(&chosen, &initial, &projects));

@@ -206,6 +206,7 @@ mod tests {
                 session_id: "session-later".into(),
                 create: ScheduleSessionCreateSpec {
                     cwd: Some("/work".into()),
+                    workspace_id: None,
                     agent_preset: Some("standard".into()),
                 },
             },

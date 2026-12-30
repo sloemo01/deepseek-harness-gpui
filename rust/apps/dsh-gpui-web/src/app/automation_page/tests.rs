@@ -274,3 +274,20 @@ fn the_new_button_stands_below_the_window_buttons(cx: &mut TestAppContext) {
     cx.simulate_click(point(px(900.0), px(92.0)), gpui::Modifiers::default());
     assert!(asked.get());
 }
+
+#[gpui::test]
+fn a_task_names_its_workspace_by_id(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx);
+    let workspaces = vec![("w-work".to_owned(), "/work".to_owned(), "Work".to_owned())];
+    page.update(cx, |page, cx| {
+        page.set_workspaces(workspaces, true, cx);
+        // The task's folder is already shown as this Workspace.
+        page.detail_apply(TaskEditorGesture::Project("w-work".to_owned()), cx);
+        assert!(!page.detail_state().unwrap().dirty);
+        page.set_workspaces(vec![("w-other".to_owned(), "/other".to_owned(), "Other".to_owned())], true, cx);
+        page.detail_apply(TaskEditorGesture::Project("w-other".to_owned()), cx);
+        let draft = page.detail_draft().unwrap();
+        assert_eq!(draft.workspace_id, "w-other");
+        assert!(page.detail_state().unwrap().dirty);
+    });
+}

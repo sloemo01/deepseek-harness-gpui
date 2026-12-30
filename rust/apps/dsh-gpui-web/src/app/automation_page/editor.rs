@@ -342,7 +342,7 @@ impl AutomationPage {
                     .iter()
                     .map(|choice| Choice {
                         label: choice.label.clone(),
-                        detail: Some(Detail::Path(choice.value.clone())),
+                        detail: Some(Detail::Path(choice.path.clone())),
                         gesture: TaskEditorGesture::Project(choice.value.clone()),
                     })
                     .collect();

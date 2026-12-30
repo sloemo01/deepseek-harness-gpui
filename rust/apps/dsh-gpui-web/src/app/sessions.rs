@@ -1078,7 +1078,13 @@ impl Hero {
                 (row.session_id.to_string(), title.to_string())
             })
             .collect();
-        page.update(cx, |page, cx| page.set_sessions(titles, cx));
+        let workspaces = self.automation_workspaces();
+        // A list cut off at its limit does not tell which Workspaces are gone.
+        let loaded = self.workspace_baseline_ready && self.workspaces.len() < super::MAX_WORKSPACES;
+        page.update(cx, |page, cx| {
+            page.set_workspaces(workspaces, loaded, cx);
+            page.set_sessions(titles, cx);
+        });
     }
 
     /// Publish the oracle tree: each workspace group, then its sessions with a

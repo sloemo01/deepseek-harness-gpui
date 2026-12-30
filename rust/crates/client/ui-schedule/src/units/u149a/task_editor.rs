@@ -50,37 +50,75 @@ pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
 /// Workspace rows consumed by the project selector (`WorkspaceSnapshot['items']`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorkspaceChoiceInput {
+    pub id: String,
     pub title: String,
     pub path: String,
 }
 
-/// Registered Workspaces offered as the directory of a created Session.
+/// Registered Workspaces offered for a created Session.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProjectChoices {
     pub items: Vec<ProjectChoice>,
-    /// Directory a new destination starts with: the default Workspace, else the
+    /// Workspace a new destination starts with: the default Workspace, else the
     /// first listed one, else empty.
-    pub default_cwd: String,
+    pub default_workspace_id: String,
+    /// The Host has sent the Workspace list, so an id that is not in it was deleted.
+    pub loaded: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectChoice {
+    /// The Workspace id.
     pub value: String,
     pub label: String,
+    /// The main folder, shown below the label.
+    pub path: String,
 }
 
-/// Label Workspaces as the Workspace list does and select the directory a new
-/// destination starts with.
+impl ProjectChoices {
+    pub fn choice(&self, workspace_id: &str) -> Option<&ProjectChoice> {
+        self.items.iter().find(|choice| choice.value == workspace_id)
+    }
+
+    /// The id of the Workspace a destination is shown as. A task from before ids
+    /// keeps a folder, and is shown as the Workspace that starts there.
+    pub fn shown_id(&self, workspace_id: &str, cwd: &str) -> String {
+        if !workspace_id.is_empty() {
+            return workspace_id.to_owned();
+        }
+        self.items
+            .iter()
+            .find(|choice| !cwd.is_empty() && choice.path == cwd)
+            .map(|choice| choice.value.clone())
+            .unwrap_or_default()
+    }
+
+    /// The text of the Workspace row. `missing` names a deleted Workspace and
+    /// `ungrouped` a destination without Workspace or folder.
+    pub fn label(&self, workspace_id: &str, cwd: &str, missing: &str, ungrouped: &str) -> String {
+        match self.choice(&self.shown_id(workspace_id, cwd)) {
+            Some(choice) => choice.label.clone(),
+            None if !workspace_id.is_empty() && self.loaded => missing.to_owned(),
+            None if !workspace_id.is_empty() => String::new(),
+            None if !cwd.is_empty() => cwd.to_owned(),
+            None => ungrouped.to_owned(),
+        }
+    }
+}
+
+/// Label Workspaces as the Workspace list does and select the one a new
+/// destination starts with. The caller says whether the list is `loaded`.
 pub fn project_choices(workspaces: &[WorkspaceChoiceInput], default_name: &str) -> ProjectChoices {
     ProjectChoices {
         items: workspaces
             .iter()
             .map(|workspace| ProjectChoice {
-                value: workspace.path.clone(),
+                value: workspace.id.clone(),
                 label: workspace_display_title(&workspace.title, default_name),
+                path: workspace.path.clone(),
             })
             .collect(),
-        default_cwd: workspaces
+        default_workspace_id: workspaces
             .iter()
             .filter(|workspace| workspace.title == DEFAULT_WORKSPACE_DIRECTORY)
             // Another workspace may have the same name; the default one is also in the folder of that name.
@@ -88,8 +126,9 @@ pub fn project_choices(workspaces: &[WorkspaceChoiceInput], default_name: &str) 
                 workspace.path.rsplit(['/', '\\']).next() != Some(DEFAULT_WORKSPACE_DIRECTORY)
             })
             .or_else(|| workspaces.first())
-            .map(|workspace| workspace.path.clone())
+            .map(|workspace| workspace.id.clone())
             .unwrap_or_default(),
+        loaded: false,
     }
 }
 
@@ -119,7 +158,9 @@ pub struct TaskEditorDraft {
     pub prompt: String,
     pub target: DraftTargetKind,
     pub session_id: String,
+    /// The folder of a task stored before tasks kept a Workspace id.
     pub cwd: String,
+    pub workspace_id: String,
 }
 
 impl TaskEditorDraft {
@@ -160,25 +201,16 @@ pub fn new_task_draft() -> TaskEditorDraft {
         target: DraftTargetKind::NewOnce,
         session_id: String::new(),
         cwd: String::new(),
+        workspace_id: String::new(),
     }
 }
 
 /// Seed an edit without normalizing unsupported stored rules.
 pub fn task_draft(task: &ScheduleCatalogEntry) -> TaskEditorDraft {
-    let (target, session_id, cwd) = match &task.target {
-        ScheduleTarget::Session { session_id } => {
-            (DraftTargetKind::Session, session_id.clone(), String::new())
-        }
-        ScheduleTarget::NewOnce { create, .. } => (
-            DraftTargetKind::NewOnce,
-            String::new(),
-            create.cwd.clone().unwrap_or_default(),
-        ),
-        ScheduleTarget::New { create } => (
-            DraftTargetKind::New,
-            String::new(),
-            create.cwd.clone().unwrap_or_default(),
-        ),
+    let (target, session_id, create) = match &task.target {
+        ScheduleTarget::Session { session_id } => (DraftTargetKind::Session, session_id.clone(), None),
+        ScheduleTarget::NewOnce { create, .. } => (DraftTargetKind::NewOnce, String::new(), Some(create)),
+        ScheduleTarget::New { create } => (DraftTargetKind::New, String::new(), Some(create)),
     };
     TaskEditorDraft {
         timing: timing_from_record(task),
@@ -186,7 +218,8 @@ pub fn task_draft(task: &ScheduleCatalogEntry) -> TaskEditorDraft {
         prompt: record_prompt(&task.record).to_owned(),
         target,
         session_id,
-        cwd,
+        cwd: create.and_then(|create| create.cwd.clone()).unwrap_or_default(),
+        workspace_id: create.and_then(|create| create.workspace_id.clone()).unwrap_or_default(),
     }
 }
 
@@ -334,7 +367,8 @@ pub fn task_draft_patch(
         timing_from_draft(&draft.timing, false) != timing_from_draft(&seeded.timing, false);
     let target_changed = draft.target != seeded.target
         || draft.session_id != seeded.session_id
-        || draft.cwd != seeded.cwd;
+        || draft.cwd != seeded.cwd
+        || draft.workspace_id != seeded.workspace_id;
     SchedulePatch {
         title: (draft.title.trim() != seeded.title.trim()).then(|| draft.title.trim().to_owned()),
         prompt: (draft.prompt.trim() != seeded.prompt.trim())
@@ -385,6 +419,11 @@ pub fn reapply_task_draft(
         } else {
             draft.cwd.clone()
         },
+        workspace_id: if changes.target.is_none() {
+            latest_draft.workspace_id
+        } else {
+            draft.workspace_id.clone()
+        },
     }
 }
 
@@ -403,17 +442,16 @@ pub fn draft_target(
         ScheduleTarget::Session { .. } => None,
         ScheduleTarget::NewOnce { create, .. } | ScheduleTarget::New { create } => Some(create),
     });
+    // A Host takes a Workspace id or a folder, not both. The stored folder of an
+    // old task stays until a Workspace is chosen.
+    let folder = if draft.workspace_id.is_empty() { draft.cwd.as_str() } else { "" };
+    let unchanged = previous.and_then(|create| create.workspace_id.as_deref()).unwrap_or("") == draft.workspace_id
+        && (!draft.workspace_id.is_empty()
+            || previous.and_then(|create| create.cwd.as_deref()).unwrap_or("") == folder);
     let create = ScheduleSessionCreateSpec {
-        cwd: (!draft.cwd.is_empty()).then(|| draft.cwd.clone()),
-        agent_preset: if previous
-            .and_then(|create| create.cwd.as_deref())
-            .unwrap_or("")
-            == draft.cwd
-        {
-            previous.and_then(|create| create.agent_preset.clone())
-        } else {
-            None
-        },
+        cwd: (!folder.is_empty()).then(|| folder.to_owned()),
+        workspace_id: (!draft.workspace_id.is_empty()).then(|| draft.workspace_id.clone()),
+        agent_preset: previous.filter(|_| unchanged).and_then(|create| create.agent_preset.clone()),
     };
     match draft.target {
         DraftTargetKind::NewOnce => ScheduleTargetRequest::NewOnce {
@@ -884,23 +922,17 @@ pub fn render_task_editor_fields_with(
         cx,
     ));
     if draft.target != DraftTargetKind::Session {
-        let current = projects
-            .items
-            .iter()
-            .find(|choice| choice.value == draft.cwd)
-            .map(|choice| choice.label.clone())
-            .unwrap_or_else(|| {
-                if draft.cwd.is_empty() {
-                    t.t0("host.ungrouped")
-                } else {
-                    draft.cwd.clone()
-                }
-            });
+        let current = projects.label(
+            &draft.workspace_id,
+            &draft.cwd,
+            &t.t0("host.projectMissing"),
+            &t.t0("host.ungrouped"),
+        );
         destination_rows = destination_rows.child(menu_row(
         format!("{id_prefix}-project"),
         t.t0("host.project"),
         current,
-        TaskEditorGesture::Project(draft.cwd.clone()),
+        TaskEditorGesture::Project(projects.shown_id(&draft.workspace_id, &draft.cwd)),
         disabled_look,
         true,
         dispatch,
@@ -1230,7 +1262,7 @@ pub fn change_target(
     draft: &TaskEditorDraft,
     target: DraftTargetKind,
     current_session_id: &str,
-    default_cwd: &str,
+    default_workspace_id: &str,
 ) -> TaskEditorDraft {
     let mut next = draft.clone();
     next.target = target;
@@ -1239,13 +1271,13 @@ pub fn change_target(
     } else {
         draft.session_id.clone()
     };
-    next.cwd = if target == DraftTargetKind::Session {
-        String::new()
+    if target == DraftTargetKind::Session {
+        next.cwd = String::new();
+        next.workspace_id = String::new();
     } else if draft.target == DraftTargetKind::Session {
-        default_cwd.to_owned()
-    } else {
-        draft.cwd.clone()
-    };
+        next.cwd = String::new();
+        next.workspace_id = default_workspace_id.to_owned();
+    }
     next
 }
 
@@ -1316,6 +1348,7 @@ mod tests {
                 session_id: "reserved".into(),
                 create: ScheduleSessionCreateSpec {
                     cwd: Some("/repo".into()),
+                    workspace_id: None,
                     agent_preset: Some("default".into()),
                 },
             },
@@ -1335,17 +1368,19 @@ mod tests {
         let choices = project_choices(
             &[
                 WorkspaceChoiceInput {
+                    id: "w-alpha".into(),
                     title: "alpha".into(),
                     path: "/alpha".into(),
                 },
                 WorkspaceChoiceInput {
+                    id: "w-default".into(),
                     title: DEFAULT_WORKSPACE_DIRECTORY.into(),
                     path: "/default".into(),
                 },
             ],
             "Default workspace",
         );
-        assert_eq!(choices.default_cwd, "/default");
+        assert_eq!(choices.default_workspace_id, "w-default");
         assert_eq!(choices.items[1].label, "Default workspace");
         assert_eq!(choices.items[0].label, "alpha");
     }
@@ -1353,12 +1388,13 @@ mod tests {
     #[test]
     fn a_namesake_of_the_default_workspace_is_not_picked_over_it() {
         let choice = |path: &str| WorkspaceChoiceInput {
+            id: path.into(),
             title: DEFAULT_WORKSPACE_DIRECTORY.into(),
             path: path.into(),
         };
         let folder = "/home/deepseek-harness/default-workspace";
         let choices = project_choices(&[choice("/renamed"), choice(folder)], "Default");
-        assert_eq!(choices.default_cwd, folder);
+        assert_eq!(choices.default_workspace_id, folder);
     }
 
     #[test]
@@ -1371,6 +1407,7 @@ mod tests {
             ScheduleTargetRequest::NewOnce {
                 create: Some(ScheduleSessionCreateSpec {
                     cwd: Some(_),
+                    workspace_id: None,
                     agent_preset: Some(_)
                 })
             }
@@ -1389,6 +1426,58 @@ mod tests {
                 })
             }
         ));
+    }
+
+    fn workspaces(loaded: bool) -> ProjectChoices {
+        let mut choices = project_choices(
+            &[WorkspaceChoiceInput { id: "w-repo".into(), title: "Repo".into(), path: "/repo".into() }],
+            "Default workspace",
+        );
+        choices.loaded = loaded;
+        choices
+    }
+
+    #[test]
+    fn an_old_file_task_keeps_its_folder_until_a_workspace_is_chosen() {
+        let original = entry();
+        let draft = task_draft(&original);
+        assert_eq!(workspaces(true).label(&draft.workspace_id, &draft.cwd, "Deleted", "Ungrouped"), "Repo");
+        assert_eq!(workspaces(true).label("", "/elsewhere", "Deleted", "Ungrouped"), "/elsewhere");
+        assert_eq!(
+            serde_json::to_value(draft_target(&draft, Some(&original))).unwrap(),
+            serde_json::json!({ "kind": "new_once", "create": { "cwd": "/repo", "agentPreset": "default" } })
+        );
+        let chosen = TaskEditorDraft { workspace_id: "w-repo".into(), ..draft };
+        assert_eq!(
+            serde_json::to_value(draft_target(&chosen, Some(&original))).unwrap(),
+            serde_json::json!({ "kind": "new_once", "create": { "workspaceId": "w-repo" } })
+        );
+    }
+
+    #[test]
+    fn a_deleted_workspace_is_named_once_the_list_is_loaded() {
+        assert_eq!(workspaces(false).label("w-gone", "", "Deleted", "Ungrouped"), "");
+        assert_eq!(workspaces(true).label("w-gone", "", "Deleted", "Ungrouped"), "Deleted");
+        assert_eq!(workspaces(true).label("", "", "Deleted", "Ungrouped"), "Ungrouped");
+        assert_eq!(workspaces(true).label("w-repo", "", "Deleted", "Ungrouped"), "Repo");
+    }
+
+    #[test]
+    fn a_workspace_with_several_folders_shows_its_main_folder_and_is_saved_by_id() {
+        let projects = workspaces(true);
+        assert_eq!(projects.items[0].path, "/repo");
+        // Another of its folders is not where the Workspace starts.
+        assert_eq!(projects.label("", "/repo-docs", "Deleted", "Ungrouped"), "/repo-docs");
+        let draft = change_target(
+            &TaskEditorDraft { target: DraftTargetKind::Session, ..new_task_draft() },
+            DraftTargetKind::New,
+            "",
+            &projects.default_workspace_id,
+        );
+        assert_eq!(
+            serde_json::to_value(draft_target(&draft, None)).unwrap(),
+            serde_json::json!({ "kind": "new", "create": { "workspaceId": "w-repo" } })
+        );
     }
 
     #[test]
@@ -1465,11 +1554,11 @@ mod tests {
             task_draft_issue(&draft, None),
             Some(TaskDraftIssue::InvalidTitle)
         );
-        let session = change_target(&draft, DraftTargetKind::Session, "session-1", "/default");
+        let session = change_target(&draft, DraftTargetKind::Session, "session-1", "w-default");
         assert_eq!(session.session_id, "session-1");
-        assert_eq!(session.cwd, "");
-        let manual = change_target(&session, DraftTargetKind::NewOnce, "session-1", "/default");
-        assert_eq!(manual.cwd, "/default");
+        assert_eq!((session.workspace_id.as_str(), session.cwd.as_str()), ("", ""));
+        let manual = change_target(&session, DraftTargetKind::NewOnce, "session-1", "w-default");
+        assert_eq!((manual.workspace_id.as_str(), manual.cwd.as_str()), ("w-default", ""));
     }
 
     #[test]

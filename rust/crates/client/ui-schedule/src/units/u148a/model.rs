@@ -224,6 +224,8 @@ pub enum ScheduleTiming {
 pub struct ScheduleSessionCreateSpec {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cwd: Option<String>,
+    #[serde(rename = "workspaceId", default, skip_serializing_if = "Option::is_none")]
+    pub workspace_id: Option<String>,
     #[serde(rename = "agentPreset", skip_serializing_if = "Option::is_none")]
     pub agent_preset: Option<String>,
 }

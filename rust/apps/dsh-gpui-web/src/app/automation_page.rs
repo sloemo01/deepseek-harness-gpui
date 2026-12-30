@@ -46,6 +46,7 @@ use serde_json::{Value, json};
 use crate::transport;
 
 mod editor;
+mod workspace_target;
 #[cfg(test)]
 mod tests;
 
@@ -152,6 +153,8 @@ pub(super) struct AutomationPage {
     /// When the detail is drawn again because Run now becomes available.
     run_wake: Option<i64>,
     workspaces: Vec<(String, String, String)>,
+    /// The Host has sent `workspaces`; until then a missing one may only be late.
+    workspaces_loaded: bool,
     /// Titles of the sessions that can be opened.
     sessions: BTreeMap<String, String>,
     new_session_limit: Limit,
@@ -265,6 +268,7 @@ impl AutomationPage {
             focus_before: None,
             run_wake: None,
             workspaces,
+            workspaces_loaded: false,
             sessions: BTreeMap::new(),
             new_session_limit: Limit::Unread,
             read: 0,
@@ -299,6 +303,19 @@ impl AutomationPage {
     ) {
         if self.sessions != sessions {
             self.sessions = sessions;
+            cx.notify();
+        }
+    }
+
+    pub(super) fn set_workspaces(
+        &mut self,
+        workspaces: Vec<(String, String, String)>,
+        loaded: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if self.workspaces != workspaces || self.workspaces_loaded != loaded {
+            self.workspaces = workspaces;
+            self.workspaces_loaded = loaded;
             cx.notify();
         }
     }
@@ -413,12 +430,15 @@ impl AutomationPage {
         let inputs: Vec<WorkspaceChoiceInput> = self
             .workspaces
             .iter()
-            .map(|(_, path, title)| WorkspaceChoiceInput {
+            .map(|(id, path, title)| WorkspaceChoiceInput {
+                id: id.clone(),
                 title: title.clone(),
                 path: path.clone(),
             })
             .collect();
-        project_choices(&inputs, &copy(cx).t_key("host.defaultProject", None))
+        let mut choices = project_choices(&inputs, &copy(cx).t_key("host.defaultProject", None));
+        choices.loaded = self.workspaces_loaded;
+        choices
     }
 
     fn task(&self, id: &str) -> Option<&ScheduleCatalogEntry> {
@@ -595,8 +615,9 @@ impl AutomationPage {
             self.set_pending(&id, Some(action), None);
         }
         cx.notify();
+        let folder = workspace_target::folder_of(&request, &self.projects(cx));
         cx.spawn(async move |page, cx| {
-            let result = call("schedule/edit", request).await;
+            let result = workspace_target::call_with_folder("schedule/edit", request, folder).await;
             let _ = page.update(cx, |page, cx| {
                 page.edit_answered(&id, action, result, cx);
                 page.refresh(cx);
@@ -758,9 +779,10 @@ impl AutomationPage {
             return;
         }
         *busy = true;
-        let request = create_request_from_draft(draft, &projects);
+        let request = json!(create_request_from_draft(draft, &projects));
+        let folder = workspace_target::folder_of(&request, &projects);
         cx.spawn(async move |page, cx| {
-            let result = call("schedule/create", json!(request)).await;
+            let result = workspace_target::call_with_folder("schedule/create", request, folder).await;
             let _ = page.update(cx, |page, cx| {
                 match result {
                     Ok(value) if value.get("id").and_then(Value::as_str).is_some() => {
@@ -885,7 +907,7 @@ impl AutomationPage {
         draft: &TaskEditorDraft,
         gesture: TaskEditorGesture,
         original: Option<&ScheduleCatalogEntry>,
-        default_cwd: &str,
+        projects: &ProjectChoices,
     ) -> TaskEditorDraft {
         let mut next = draft.clone();
         match gesture {
@@ -900,9 +922,14 @@ impl AutomationPage {
                     ) => session_id.as_str(),
                     _ => "",
                 };
-                next = change_target(draft, kind, session, default_cwd);
+                next = change_target(draft, kind, session, &projects.default_workspace_id);
             }
-            TaskEditorGesture::Project(cwd) => next.cwd = cwd,
+            // Picking the Workspace an old task's folder is shown as changes nothing.
+            TaskEditorGesture::Project(id) => {
+                if id != projects.shown_id(&next.workspace_id, &next.cwd) {
+                    next.workspace_id = id;
+                }
+            }
             TaskEditorGesture::Frequency(value) => {
                 let original_is_new = original.is_none();
                 next = change_frequency(draft, &value, original_is_new);
@@ -922,7 +949,7 @@ impl AutomationPage {
     }
 
     fn detail_apply(&mut self, gesture: TaskEditorGesture, cx: &mut Context<Self>) {
-        let default_cwd = self.projects(cx).default_cwd;
+        let projects = self.projects(cx);
         cx.notify();
         // An input that still takes keys is set back to the draft when drawn.
         if self.detail_state().is_none_or(|state| state.locked) {
@@ -939,7 +966,7 @@ impl AutomationPage {
             .map(|known| known.edit)
             .filter(|edit| edit.applies_to(Some(&task)))
             .unwrap_or_else(|| TaskEdit { draft: task_draft(&task), base: task });
-        let draft = Self::edited(&edit.draft, gesture, Some(&edit.base), &default_cwd);
+        let draft = Self::edited(&edit.draft, gesture, Some(&edit.base), &projects);
         let unsaved = Unsaved {
             edit: TaskEdit { draft, ..edit },
             saving: false,
@@ -952,9 +979,9 @@ impl AutomationPage {
     }
 
     fn manual_apply(&mut self, gesture: TaskEditorGesture, cx: &mut Context<Self>) {
-        let default_cwd = self.projects(cx).default_cwd;
+        let projects = self.projects(cx);
         if let Some((draft, _, failure)) = &mut self.manual {
-            *draft = Self::edited(draft, gesture, None, &default_cwd);
+            *draft = Self::edited(draft, gesture, None, &projects);
             *failure = None;
         }
         cx.notify();
