@@ -43,7 +43,7 @@ pub const ZH: &[(&str, &str)] = &[
     ("badge.agent", "Agent"),
     (
         "badge.agentHint",
-        "由 Agent 打开。你一输入就由你接管，Agent 之后只能读取。",
+        "由 Agent 打开。你一输入就由你接管，交还之前 Agent 只能读取。",
     ),
     ("badge.sandbox", "沙箱"),
     (
@@ -112,7 +112,7 @@ pub const EN: &[(&str, &str)] = &[
     ("badge.agent", "Agent"),
     (
         "badge.agentHint",
-        "Opened by the agent. Typing here takes over; the agent can then only read it.",
+        "Opened by the agent. Typing here takes over; the agent can then only read it until you hand it back.",
     ),
     ("badge.sandbox", "Sandbox"),
     (
@@ -184,7 +184,7 @@ pub const JA: &[(&str, &str)] = &[
     ("badge.agent", "エージェント"),
     (
         "badge.agentHint",
-        "エージェントが開きました。ここで入力すると操作を引き継ぎ、以後エージェントは読み取りのみ可能になります。",
+        "エージェントが開きました。ここで入力すると操作を引き継ぎ、戻すまでエージェントは読み取りのみ可能になります。",
     ),
     ("badge.sandbox", "サンドボックス"),
     (
@@ -259,7 +259,7 @@ pub const ES: &[(&str, &str)] = &[
     ("badge.agent", "Agente"),
     (
         "badge.agentHint",
-        "Abierto por el agente. Al escribir aquí toma el control; después el agente solo podrá leerlo.",
+        "Abierto por el agente. Al escribir aquí toma el control; hasta que lo devuelva, el agente solo podrá leerlo.",
     ),
     ("badge.sandbox", "Sandbox"),
     (
@@ -334,7 +334,7 @@ pub const FR: &[(&str, &str)] = &[
     ("badge.agent", "Agent"),
     (
         "badge.agentHint",
-        "Ouvert par l’agent. Saisir du texte ici vous en donne le contrôle ; l’agent ne peut ensuite que le lire.",
+        "Ouvert par l’agent. Saisir du texte ici vous en donne le contrôle ; l’agent ne peut alors que le lire, jusqu’à ce que vous le lui rendiez.",
     ),
     ("badge.sandbox", "Sandbox"),
     (
@@ -412,7 +412,7 @@ pub const DE: &[(&str, &str)] = &[
     ("badge.agent", "Agent"),
     (
         "badge.agentHint",
-        "Vom Agenten geöffnet. Wenn Sie hier tippen, übernehmen Sie die Kontrolle; der Agent kann es danach nur noch lesen.",
+        "Vom Agenten geöffnet. Wenn Sie hier tippen, übernehmen Sie die Kontrolle; bis Sie es zurückgeben, kann der Agent es nur lesen.",
     ),
     ("badge.sandbox", "Sandbox"),
     (
@@ -487,7 +487,7 @@ pub const RU: &[(&str, &str)] = &[
     ("badge.agent", "Агент"),
     (
         "badge.agentHint",
-        "Открыт агентом. Если вы начнёте вводить здесь, управление перейдёт к вам; после этого агент сможет только читать его.",
+        "Открыт агентом. Если вы начнёте вводить здесь, управление перейдёт к вам; пока вы не вернёте терминал, агент сможет только читать его.",
     ),
     ("badge.sandbox", "Песочница"),
     (
@@ -565,7 +565,7 @@ pub const PT: &[(&str, &str)] = &[
     ("badge.agent", "Agente"),
     (
         "badge.agentHint",
-        "Aberto pelo agente. Digitar aqui assume o controle; depois o agente só poderá lê-lo.",
+        "Aberto pelo agente. Digitar aqui assume o controle; até você devolvê-lo, o agente só poderá lê-lo.",
     ),
     ("badge.sandbox", "Sandbox"),
     (

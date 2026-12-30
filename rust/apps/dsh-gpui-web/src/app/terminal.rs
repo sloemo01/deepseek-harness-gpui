@@ -349,14 +349,22 @@ impl TerminalPane {
         if info.origin != TerminalParty::Agent {
             return None;
         }
-        if info.control == TerminalParty::Agent {
-            return Some(tag(TagTone::Info, cx.t(NS, "badge.agent"), cx).into_any_element());
-        }
-        matches!(
-            info.sandbox_mode,
-            Some(TerminalSandboxMode::ReadOnly | TerminalSandboxMode::WorkspaceWrite)
+        let explanation = badge_explanation(info, |key| cx.t(NS, key).to_string())?;
+        let mark = if info.control == TerminalParty::Agent {
+            tag(TagTone::Info, cx.t(NS, "badge.agent"), cx)
+        } else {
+            tag(TagTone::Neutral, cx.t(NS, "badge.sandbox"), cx)
+        };
+        let id = SharedString::from(format!("terminal-badge-{}", self.id));
+        Some(
+            div()
+                .relative()
+                .flex()
+                .flex_none()
+                .child(mark)
+                .child(hint(id, explanation, Side::Bottom).delay(500).max_width(320.0))
+                .into_any_element(),
         )
-        .then(|| tag(TagTone::Neutral, cx.t(NS, "badge.sandbox"), cx).into_any_element())
     }
 
     /// Focus this terminal when its tab is next drawn.
@@ -1656,6 +1664,24 @@ impl Render for TerminalPane {
     }
 }
 
+/// What the mark of an agent's terminal tab says on hover. A terminal the person took over
+/// outside a sandbox has no mark, so it has no text.
+fn badge_explanation(info: &WebTerminalInfo, text: impl Fn(&str) -> String) -> Option<String> {
+    let sandbox = match info.sandbox_mode {
+        Some(TerminalSandboxMode::ReadOnly) => Some(text("badge.readOnlyHint")),
+        Some(TerminalSandboxMode::WorkspaceWrite) => Some(text("badge.workspaceWriteHint")),
+        _ => None,
+    };
+    if info.control != TerminalParty::Agent {
+        return sandbox;
+    }
+    let agent = text("badge.agentHint");
+    Some(match sandbox {
+        Some(sandbox) => format!("{agent} {sandbox}"),
+        None => agent,
+    })
+}
+
 #[cfg(test)]
 mod hand_back_tests {
     use super::*;
@@ -1682,6 +1708,29 @@ mod hand_back_tests {
         info.origin = TerminalParty::Agent;
         info.state = TerminalProcessState::Exited;
         assert!(!returnable(Phase::Connected, Some(&info)));
+    }
+
+    #[test]
+    fn the_mark_of_an_agent_terminal_explains_control_and_sandbox() {
+        let mut info: WebTerminalInfo = serde_json::from_value(json!({
+            "id":"mock", "title":"mock", "shell":{"path":"mock","args":[],"name":"mock"},
+            "cwd":"/", "cols":80, "rows":24, "state":"running", "exitCode":null,
+            "origin":"agent", "control":"agent", "sandboxMode":"read-only"
+        })).unwrap();
+        let catalog = dsh_client_ui_core::locale::MessageCatalog::new(dsh_ui_prelude::Locale::En);
+        let text = |key: &str| catalog.text(NS, key);
+        assert_eq!(
+            badge_explanation(&info, text).unwrap(),
+            "Opened by the agent. Typing here takes over; the agent can then only read it until you hand it back. \
+             Commands run in the agent's read-only sandbox, including commands you type here."
+        );
+        info.control = TerminalParty::User;
+        assert_eq!(
+            badge_explanation(&info, text).unwrap(),
+            "Commands run in the agent's read-only sandbox, including commands you type here."
+        );
+        info.sandbox_mode = None;
+        assert_eq!(badge_explanation(&info, text), None);
     }
 
     #[test]
