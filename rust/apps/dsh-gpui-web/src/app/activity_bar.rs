@@ -1283,7 +1283,7 @@ impl Hero {
                             .text_size(px(CARD_COMMAND_FONT))
                             .line_height(px(CARD_COMMAND_LINE))
                             .text_color(p.alias_label_primary)
-                            .child(job.label.clone()),
+                            .child(job.name().to_owned()),
                     )
                     .child(
                         div()
@@ -1794,7 +1794,7 @@ impl Hero {
                         .text_size(px(FINISHED_COMMAND_FONT))
                         .line_height(px(17.0))
                         .text_color(p.alias_label_secondary)
-                        .child(job.label.clone()),
+                        .child(job.name().to_owned()),
                 )
                 .child(
                     div()

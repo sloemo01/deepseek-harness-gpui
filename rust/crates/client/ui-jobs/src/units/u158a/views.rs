@@ -35,7 +35,7 @@ use super::terminal::{self, TerminalPanel};
 
 /// Shared by the Session panel and the header activity popover.
 pub fn job_hover_card(job: &JobView, copy: JobsCopy, id: String) -> dsh_ui_prelude::hint::Hint {
-    let title = copy.hover_title(&job.kind);
+    let title = job.description.clone().unwrap_or_else(|| copy.hover_title(&job.kind));
     let command = model::truncate_job_command(&job.label);
     let nonzero = job.exit_code.filter(|code| job.status == JobStatus::Completed && *code != 0);
     let label = if let Some(detail) = model::job_detail(job) {
@@ -596,7 +596,7 @@ impl JobsSectionView {
             .as_ref()
             .filter(|(row, _)| row == &key)
             .map(|(_, started)| (*started, (self.reduced_motion)()));
-        let label = marquee_label(job.label.clone().into(), marquee)
+        let label = marquee_label(job.name().to_owned().into(), marquee)
             .flex_1()
             .text_size(px(row_style::LABEL_SIZE))
             .line_height(px(row_style::LABEL_LINE));

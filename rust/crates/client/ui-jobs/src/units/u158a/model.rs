@@ -85,6 +85,8 @@ pub struct JobView {
     pub kind: String,
     /// The producer-supplied one-line label (the command).
     pub label: String,
+    /// What the job does, in the model's words.
+    pub description: Option<String>,
     /// Owning session; absent for an unowned job.
     pub owner: Option<String>,
     /// Current lifecycle state.
@@ -101,6 +103,13 @@ pub struct JobView {
     pub finished_at: Option<u64>,
     /// The output ring's absolute coordinates.
     pub output: JobOutputCoords,
+}
+
+impl JobView {
+    /// What a row calls the job: its description, or the command without one.
+    pub fn name(&self) -> &str {
+        self.description.as_deref().unwrap_or(&self.label)
+    }
 }
 
 /// `JobView['output']`: `total` is the offset the next chunk starts at;
@@ -379,6 +388,16 @@ mod tests {
             finished_at: finished,
             ..JobView::default()
         }
+    }
+
+    #[test]
+    fn a_job_is_called_by_its_description_and_else_by_its_command() {
+        let mut row = job("1", JobStatus::Running, 0, None);
+        assert_eq!(row.name(), "cmd 1");
+        let frame = r#"{"id":"1","kind":"bash","label":"npm start","description":"Start the server",
+            "status":"running","startedAt":0,"output":{"total":0,"earliest":0}}"#;
+        row = dsh_prelude::serde_json::from_str(frame).unwrap();
+        assert_eq!((row.name(), row.label.as_str()), ("Start the server", "npm start"));
     }
 
     #[test]
