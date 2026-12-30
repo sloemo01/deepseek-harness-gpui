@@ -16,3 +16,6 @@ dsh-util-code-language = { path = "../../util/code-language" }
 url = "2.5"
 percent-encoding = "2.3"
 pulldown-cmark = { version = "0.13", default-features = false }
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }

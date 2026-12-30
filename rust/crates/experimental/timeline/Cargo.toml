@@ -30,4 +30,5 @@ dsh-core-tools = { path = "../../core/tools" }
 dsh-interaction-commands = { path = "../../interaction/commands" }
 
 [dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
 tokio = { workspace = true }
