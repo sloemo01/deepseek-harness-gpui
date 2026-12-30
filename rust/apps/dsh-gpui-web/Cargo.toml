@@ -33,6 +33,7 @@ composer-e2e = ["dep:dsh-test-support-llm-mock-server"]
 agentation = ["dep:dsh-client-agentation"]
 
 [dev-dependencies]
+dsh-client-ui-schedule = { path = "../../crates/client/ui-schedule", features = ["test-support"] }
 dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory", default-features = false, features = ["test-support"] }
 gpui_platform = { workspace = true }
 gpui = { workspace = true, features = ["test-support"] }

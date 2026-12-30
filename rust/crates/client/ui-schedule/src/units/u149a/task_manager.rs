@@ -232,6 +232,18 @@ pub enum TaskManagerGesture {
 
 pub type TaskManagerDispatch = Rc<dyn Fn(TaskManagerGesture, &mut Window, &mut App)>;
 
+/// Opt-in row instrumentation for the consuming application's visual tests.
+#[cfg(feature = "test-support")]
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct TaskRowProbe {
+    pub built: fn(),
+    pub painted: fn(id: &str, in_clip: bool),
+}
+
+#[cfg(feature = "test-support")]
+impl dsh_ui_prelude::gpui::Global for TaskRowProbe {}
+
 fn filter_tab(
     filter: StatusFilter,
     active: bool,
@@ -629,8 +641,7 @@ pub fn render_task_manager_list_with_search(
         });
         list = list.child(render_schedule_recommendations(use_recommendation, t, cx));
     }
-    let mut rows_el = dsh_ui_prelude::div().flex().flex_col().gap(px(2.));
-    for record in rows {
+    let render_row = |record: ScheduleCatalogEntry| {
         let next_run_at = TaskView { entry: &record }.next_run_at();
         let (absolute, relative) = next_run_parts(&next_run_at, locale, now_ms, t);
         let selected = selected_id == Some(record.id());
@@ -721,7 +732,33 @@ pub fn render_task_manager_list_with_search(
                     )
                     .child(summary),
             );
-        rows_el = rows_el.child(row);
+        row
+    };
+    let mut rows_el = dsh_ui_prelude::div().flex().flex_col().gap(px(2.));
+    #[cfg(feature = "test-support")]
+    let mut rows = rows.into_iter();
+    #[cfg(feature = "test-support")]
+    if let Some(&probe) = cx.try_global::<TaskRowProbe>() {
+        for record in rows.by_ref() {
+            let id = record.id().to_owned();
+            (probe.built)();
+            let row = render_row(record).child(
+                dsh_ui_prelude::gpui::canvas(
+                    |_, _, _| (),
+                    move |bounds, (), window, _| {
+                        (probe.painted)(&id, bounds.intersects(&window.content_mask().bounds));
+                    },
+                )
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full(),
+            );
+            rows_el = rows_el.child(row);
+        }
+    }
+    for record in rows {
+        rows_el = rows_el.child(render_row(record));
     }
     list = list.child(rows_el);
     content.child(list)

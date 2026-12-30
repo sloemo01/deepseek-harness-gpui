@@ -1,6 +1,8 @@
 use super::*;
 use gpui::{KeyUpEvent, Keystroke, TestAppContext, VisualTestContext, point, size};
 
+mod list_baseline;
+
 /// A task an agent made, before its first run.
 fn task(id: &str) -> ScheduleCatalogEntry {
     serde_json::from_value(json!({

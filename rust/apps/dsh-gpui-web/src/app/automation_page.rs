@@ -145,6 +145,8 @@ pub(super) struct AutomationPage {
     fields: Option<editor::Fields>,
     popover: Option<editor::Open>,
     _search: Subscription,
+    #[cfg(test)]
+    fixture_now: Option<i64>,
 }
 
 impl EventEmitter<AutomationEvent> for AutomationPage {}
@@ -203,7 +205,16 @@ fn failure_key(error: &transport::UnaryFailure, other: &'static str) -> &'static
 impl AutomationPage {
     pub(super) fn new(
         workspaces: Vec<(String, String, String)>,
-        window: &mut Window,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut page = Self::unloaded(workspaces, cx);
+        page.refresh(cx);
+        page
+    }
+
+    fn unloaded(
+        workspaces: Vec<(String, String, String)>,
         cx: &mut Context<Self>,
     ) -> Self {
         let placeholder = copy(cx).t_key("search.placeholder", None);
@@ -218,8 +229,7 @@ impl AutomationPage {
                 cx.notify();
             }
         });
-        let _ = window;
-        let mut page = Self {
+        Self {
             records: Vec::new(),
             state: CatalogState::Loading,
             filter: StatusFilter::Active,
@@ -247,9 +257,25 @@ impl AutomationPage {
             fields: None,
             popover: None,
             _search: subscription,
-        };
-        page.refresh(cx);
-        page
+            #[cfg(test)]
+            fixture_now: None,
+        }
+    }
+
+    fn now(&self) -> i64 {
+        #[cfg(test)]
+        if let Some(now) = self.fixture_now {
+            return now;
+        }
+        crate::platform::date_now() as i64
+    }
+
+    fn list_zone(&self) -> String {
+        #[cfg(test)]
+        if self.fixture_now.is_some() {
+            return "UTC".into();
+        }
+        system_zone()
     }
 
     pub(super) fn set_sessions(
@@ -417,7 +443,7 @@ impl AutomationPage {
             pending: detail.pending.or(saving.then_some(DetailAction::Save)),
             failure: detail.failure.or_else(|| unsaved?.failure),
             archived: false,
-            now: crate::platform::date_now() as i64,
+            now: self.now(),
         }))
     }
 
@@ -1164,7 +1190,7 @@ impl AutomationPage {
         let tab = self.detail.as_ref()?.tab;
         let limit = (tab == DetailTab::Rule && draft.target == DraftTargetKind::New)
             .then(|| self.new_session_limit(cx));
-        let now = crate::platform::date_now() as i64;
+        let now = self.now();
         if let Some(at) = state.run_at {
             self.wake_for_run(at, now, cx);
         }
@@ -1901,7 +1927,7 @@ impl Render for AutomationPage {
             });
         let selected = self.detail.as_ref().map(|detail| detail.id.clone());
         let locale = t.t_key("time.locale", None);
-        let zone = system_zone();
+        let zone = self.list_zone();
         let inset = page_inline_inset(f32::from(window.viewport_size().width));
         let list = render_task_manager_list_with_search(
             &self.records,
@@ -1910,7 +1936,7 @@ impl Render for AutomationPage {
             self.state == CatalogState::Ready,
             selected.as_deref(),
             self.clearing,
-            crate::platform::date_now() as i64,
+            self.now(),
             &locale,
             &zone,
             Some((
