@@ -215,6 +215,18 @@ fn leaving_releases_the_trajectory_and_the_chat_keeps_its_place(cx: &mut TestApp
 fn another_chat_and_reduced_motion_change_in_one_picture(cx: &mut TestAppContext) {
     let (hero, cx) = chat(cx);
     let start = Instant::now() + Duration::from_secs(1);
+    REDUCED.set(true);
+    act(&hero, cx, start, |hero, _, _| {
+        hero.plugin_view = Some("watched".into())
+    });
+    assert_eq!(
+        shown(&hero, cx),
+        Shown::rest(Page::Plugin("watched".into()))
+    );
+    assert!(settled(&hero, cx));
+    act(&hero, cx, start, |hero, _, _| hero.plugin_view = None);
+    REDUCED.set(false);
+
     to_trajectory(&hero, cx, start);
     rows(&hero, cx, after(start, 10), 3);
     for step in 2..60 {
@@ -227,16 +239,12 @@ fn another_chat_and_reduced_motion_change_in_one_picture(cx: &mut TestAppContext
     assert!(settled(&hero, cx));
     hero.read_with(cx, |hero, _| assert!(hero.tab_change.left.is_none()));
 
-    REDUCED.set(true);
-    act(&hero, cx, after(start, 2_000), |hero, _, _| {
-        hero.plugin_view = Some("watched".into())
+    // The same chat again, straight from the start page.
+    act(&hero, cx, after(start, 2_000), |hero, window, cx| {
+        hero.load_fixture(window, cx)
     });
-    assert_eq!(
-        shown(&hero, cx),
-        Shown::rest(Page::Plugin("watched".into()))
-    );
+    assert_eq!(shown(&hero, cx), Shown::rest(Page::Chat));
     assert!(settled(&hero, cx));
-    REDUCED.set(false);
 }
 
 #[gpui::test]

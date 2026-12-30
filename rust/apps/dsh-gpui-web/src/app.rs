@@ -1542,6 +1542,7 @@ impl Render for Hero {
             self.environment_visibility(false, false, cx);
             self.whale.leave_page();
             self.greeting.leave_page();
+            self.tab_change.leave_page();
             flight::page(None);
             page
         } else if self.conversing() {
@@ -1551,6 +1552,7 @@ impl Render for Hero {
             self.conversation(window, cx).into_any_element()
         } else {
             self.environment_visibility(false, false, cx);
+            self.tab_change.leave_page();
             flight::page(Some(flight::Page::Home));
             self.home(window, cx).into_any_element()
         };

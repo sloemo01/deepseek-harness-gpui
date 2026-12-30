@@ -177,6 +177,12 @@ impl TabChange {
         self.drawn.page == Page::Trajectory
     }
 
+    /// No chat is in the picture now; the next one shows its page at once.
+    pub(super) fn leave_page(&mut self) {
+        self.session = None;
+        self.jump(Page::Chat);
+    }
+
     /// Show `page` at once.
     fn jump(&mut self, page: Page) {
         self.target = page.clone();
