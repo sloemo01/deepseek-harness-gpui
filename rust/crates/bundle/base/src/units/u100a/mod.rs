@@ -21,3 +21,14 @@ pub const PATCHES: &[(&str, &str)] = &[(
         "/oracle/cordis.patch.yml"
     )),
 )];
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn notes_do_not_hide_a_repeated_call_and_waiting_does_not_count() {
+        let row = super::PATCHES[0].1.split("- id: repeat-tool-reminder").nth(1).expect("row");
+        let row = row.split("\n    - id: ").next().expect("row end");
+        assert!(row.contains("\n        exclude: [todo_write, team_task_update, update_goal]\n"));
+        assert!(row.contains("\n        restartCountAfter: [wait_agent, job_output, ask_user_question]\n"));
+    }
+}

@@ -475,6 +475,10 @@
       config:
         thresholds: [3, 5, 8]
         argumentsPreviewChars: 500
+        # A note in the task list between equal calls does not hide a loop, and
+        # waiting is not one.
+        exclude: [todo_write, team_task_update, update_goal]
+        restartCountAfter: [wait_agent, job_output, ask_user_question]
 
     # The shared base enables the stable model-facing web_search and web_fetch
     # tools. The Web app disables this host row and composes both tools per agent

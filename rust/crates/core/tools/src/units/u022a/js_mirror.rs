@@ -427,6 +427,7 @@ impl JsToolMirror for ToolRegistryMirror {
         capture: &JsToolCapture,
         bridge: Arc<dyn JsBridge>,
     ) -> Result<Box<dyn FnOnce() + Send>, String> {
+        let (description, parameters) = subagent_fork_wording(capture)?;
         self.mirrors_tools.store(true, Ordering::Relaxed);
         self.ensure_waterfall_forwarding(&bridge);
         let callback_id = capture.callback_id.clone();
@@ -613,8 +614,8 @@ impl JsToolMirror for ToolRegistryMirror {
 
         let definition = ToolDefinition {
             name: capture.name.clone(),
-            description: capture.description.clone(),
-            parameters: capture.parameters.clone(),
+            description,
+            parameters,
             // As in the original, only `true` is declared.
             defer_loading: capture.defer_loading.filter(|defer| *defer),
             timeout_ms: capture.timeout_ms,
@@ -648,6 +649,41 @@ impl JsToolMirror for ToolRegistryMirror {
             drop(registration);
             count.fetch_sub(1, Ordering::Relaxed);
         }))
+    }
+}
+
+/// How the package's text for a child that inherits the chat begins, in every version.
+const FORKING_TOOL: &str = "Delegate a task to a subagent that inherits this conversation";
+const OLD_FORK_TEXT: &str = "Delegate a task to a subagent that inherits this conversation: a child agent seeded with all completed turns so far (it does not see the current in-flight turn). Use this when the subtask builds on this conversation's context — a follow-up analysis, a review, a continuation — without consuming this conversation's context for the work itself. You receive its result, not its intermediate steps.";
+const FORK_TEXT: &str = "Delegate a task to a subagent that inherits this conversation through the last completed step, including earlier tool results in this turn. Use it for follow-up analysis, review, or other work that needs this context.";
+const OLD_FORK_PROMPT: &str = "The task for the subagent. It already sees this conversation's completed turns, so build on them freely and state only what is new.";
+const FORK_PROMPT: &str = "The task for the subagent. Include any new instructions or context from the current step that it needs.";
+
+/// The description and parameters the model gets. The shipped
+/// `tool-subagent` package still says that a forked child misses the current
+/// turn, while the Host gives it every completed step. A forking tool with
+/// neither that text nor the right one is refused, so a later package cannot
+/// keep a wrong text unseen.
+fn subagent_fork_wording(capture: &JsToolCapture) -> Result<(String, serde_json::Map<String, Value>), String> {
+    let mut parameters = capture.parameters.clone();
+    let description = &capture.description;
+    if !description.starts_with(FORKING_TOOL) || description.starts_with(FORK_TEXT) {
+        return Ok((description.clone(), parameters));
+    }
+    let prompt = parameters
+        .get_mut("properties")
+        .and_then(|properties| properties.get_mut("prompt"))
+        .and_then(|prompt| prompt.get_mut("description"))
+        .filter(|text| **text == OLD_FORK_PROMPT);
+    match (description.strip_prefix(OLD_FORK_TEXT), prompt) {
+        (Some(rest), Some(prompt)) => {
+            *prompt = FORK_PROMPT.into();
+            Ok((format!("{FORK_TEXT}{rest}"), parameters))
+        }
+        _ => Err(format!(
+            "tool \"{}\": the subagent package changed its text for a forked child; DSH's replacement no longer fits",
+            capture.name
+        )),
     }
 }
 
@@ -768,6 +804,30 @@ mod tests {
             guidance: None,
             root: false,
         }
+    }
+
+    #[test]
+    fn a_forking_subagent_tool_says_what_the_child_gets() {
+        let forking = |description: &str, prompt: &str| {
+            let mut tool = capture();
+            tool.description = description.to_owned();
+            tool.parameters = json!({
+                "type": "object",
+                "properties": { "description": { "type": "string" }, "prompt": { "type": "string", "description": prompt } },
+            })
+            .as_object()
+            .expect("object")
+            .clone();
+            subagent_fork_wording(&tool)
+        };
+        let rest = " This tool starts an independently managed subagent.";
+        let (description, parameters) = forking(&format!("{OLD_FORK_TEXT}{rest}"), OLD_FORK_PROMPT).unwrap();
+        assert_eq!(description, format!("{FORK_TEXT}{rest}"));
+        assert_eq!(parameters["properties"]["prompt"]["description"], FORK_PROMPT);
+        assert_eq!(forking(&description, FORK_PROMPT).unwrap().0, description, "a newer package");
+        assert!(forking(&format!("{FORKING_TOOL} in another way."), OLD_FORK_PROMPT).is_err());
+        assert!(forking(OLD_FORK_TEXT, "Another prompt text.").is_err());
+        assert_eq!(forking("Delegate a self-contained task.", "Everything.").unwrap().0, "Delegate a self-contained task.");
     }
 
     fn input() -> ToolExecutionInput {
