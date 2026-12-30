@@ -152,7 +152,9 @@ impl Probe {
                             match tokio::time::timeout_at(deadline, child.wait()).await {
                                 Ok(Ok(status)) => status.success(),
                                 _ => {
-                                    let _ = child.kill().await;
+                                    // A child stuck in filesystem I/O may not exit yet. Send
+                                    // the signal now; Tokio can reap it after startup continues.
+                                    let _ = child.start_kill();
                                     false
                                 }
                             }
