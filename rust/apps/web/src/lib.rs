@@ -26,6 +26,7 @@ pub mod present_host;
 mod product;
 pub mod remote_connection;
 pub mod schedule;
+pub mod settings_move;
 pub(crate) mod chat_residency;
 pub(crate) mod session_auto_resume;
 pub(crate) mod read_aloud;

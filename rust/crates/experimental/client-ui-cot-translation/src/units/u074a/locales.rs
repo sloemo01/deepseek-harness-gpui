@@ -3,7 +3,7 @@ use dsh_ui_prelude::locale::Locale;
 /// Dictionary namespace for this plugin.
 pub const NS: &str = "cotTranslation";
 /// Locale dictionary keys in English declaration order.
-pub const COT_TRANSLATION_KEYS: [&str; 32] = [
+pub const COT_TRANSLATION_KEYS: [&str; 37] = [
     "provider",
     "google",
     "bing",
@@ -36,8 +36,13 @@ pub const COT_TRANSLATION_KEYS: [&str; 32] = [
     "wrap",
     "unwrap",
     "footnotes",
+    "selectedModel",
+    "modelNotice",
+    "modelHint",
+    "modelFailed",
+    "modelDisabled",
 ];
-pub const EN: [(&str, &str); 32] = [
+pub const EN: [(&str, &str); 37] = [
     ("provider", "Translation service"),
     ("google", "Google"),
     ("bing", "Bing"),
@@ -91,8 +96,13 @@ pub const EN: [(&str, &str); 32] = [
     ("wrap", "Wrap lines"),
     ("unwrap", "Unwrap lines"),
     ("footnotes", "Footnotes"),
+    ("selectedModel", "Selected model"),
+    ("modelNotice", "Each uncached fragment is sent in a separate request to the translation model you choose on this page. The model provider may charge for these requests. Reopening reasoning reuses saved results when the text, languages, model and request settings match."),
+    ("modelHint", "Translation model settings apply only after you choose “{selectedModel}” as the translation service and save."),
+    ("modelFailed", "Model translation failed. Showing the original. Check your credentials and the translation model in cordis.patch.yml."),
+    ("modelDisabled", "The model service is disabled. Choose Bing or Google, or enable the model service."),
 ];
-pub const ZH: [(&str, &str); 32] = [
+pub const ZH: [(&str, &str); 37] = [
     ("provider", "翻译服务"),
     ("google", "Google"),
     ("bing", "Bing"),
@@ -140,8 +150,13 @@ pub const ZH: [(&str, &str); 32] = [
     ("wrap", "自动换行"),
     ("unwrap", "不换行"),
     ("footnotes", "脚注"),
+    ("selectedModel", "所选模型"),
+    ("modelNotice", "每个未缓存片段都会单独发送给本页选定的翻译模型，模型提供商可能会收费。原文、语言、模型和请求设置相同时，重新展开会复用已保存的译文"),
+    ("modelHint", "将翻译服务设为“{selectedModel}”并保存后，翻译模型设置才会生效"),
+    ("modelFailed", "模型翻译失败，已显示原文。请检查凭据和 cordis.patch.yml 中的翻译模型配置"),
+    ("modelDisabled", "模型服务未启用。请改选 Bing 或 Google，或启用模型服务"),
 ];
-pub const JA: [(&str, &str); 32] = [
+pub const JA: [(&str, &str); 37] = [
     ("provider", "翻訳サービス"),
     ("google", "Google"),
     ("bing", "Bing"),
@@ -198,8 +213,13 @@ pub const JA: [(&str, &str); 32] = [
     ("wrap", "折り返し"),
     ("unwrap", "折り返しを解除"),
     ("footnotes", "脚注"),
+    ("selectedModel", "選択したモデル"),
+    ("modelNotice", "キャッシュにない各断片は、このページで選択した翻訳モデルに個別に送信されます。モデルの提供元から料金を請求される場合があります。原文、言語、モデル、リクエスト設定が同じ場合は保存済みの翻訳を再利用します。"),
+    ("modelHint", "翻訳サービスを「{selectedModel}」に変更して保存すると、翻訳モデルの設定が適用されます。"),
+    ("modelFailed", "モデルによる翻訳に失敗したため、原文を表示しています。認証情報と cordis.patch.yml の翻訳モデル設定を確認してください。"),
+    ("modelDisabled", "モデルサービスが無効です。Bing か Google を選ぶか、モデルサービスを有効にしてください。"),
 ];
-pub const ES: [(&str, &str); 32] = [
+pub const ES: [(&str, &str); 37] = [
     ("provider", "Servicio de traducción"),
     ("google", "Google"),
     ("bing", "Bing"),
@@ -259,8 +279,13 @@ pub const ES: [(&str, &str); 32] = [
     ("wrap", "Ajustar líneas"),
     ("unwrap", "Desenvolver líneas"),
     ("footnotes", "Notas a pie de página"),
+    ("selectedModel", "Modelo seleccionado"),
+    ("modelNotice", "Cada fragmento sin traducción en caché se envía por separado al modelo de traducción que elijas en esta página. El proveedor del modelo puede cobrar por estas solicitudes. Las traducciones guardadas se reutilizan si coinciden el texto, los idiomas, el modelo y los ajustes de la solicitud."),
+    ("modelHint", "Los ajustes del modelo de traducción solo se aplican después de elegir «{selectedModel}» como servicio de traducción y guardar los cambios."),
+    ("modelFailed", "Falló la traducción con el modelo. Se muestra el original. Revisa tus credenciales y el modelo de traducción en cordis.patch.yml."),
+    ("modelDisabled", "El servicio de modelos está desactivado. Elige Bing o Google, o activa el servicio de modelos."),
 ];
-pub const FR: [(&str, &str); 32] = [
+pub const FR: [(&str, &str); 37] = [
     ("provider", "Service de traduction"),
     ("google", "Google"),
     ("bing", "Bing"),
@@ -320,8 +345,13 @@ pub const FR: [(&str, &str); 32] = [
     ("wrap", "Activer le retour à la ligne"),
     ("unwrap", "Dérouler les lignes"),
     ("footnotes", "Notes de bas de page"),
+    ("selectedModel", "Modèle sélectionné"),
+    ("modelNotice", "Chaque fragment sans traduction en cache est envoyé séparément au modèle de traduction choisi sur cette page. Le fournisseur du modèle peut facturer ces requêtes. Les traductions enregistrées sont réutilisées si le texte, les langues, le modèle et les paramètres de requête sont identiques."),
+    ("modelHint", "Les paramètres du modèle de traduction ne s’appliquent qu’après avoir choisi « {selectedModel} » comme service de traduction et enregistré ce choix."),
+    ("modelFailed", "La traduction par le modèle a échoué. Le texte original s’affiche. Vérifiez vos identifiants et le modèle de traduction dans cordis.patch.yml."),
+    ("modelDisabled", "Le service de modèles est désactivé. Choisissez Bing ou Google, ou activez le service de modèles."),
 ];
-pub const DE: [(&str, &str); 32] = [
+pub const DE: [(&str, &str); 37] = [
     ("provider", "Übersetzungsdienst"),
     ("google", "Google"),
     ("bing", "Bing"),
@@ -390,8 +420,13 @@ pub const DE: [(&str, &str); 32] = [
     ("wrap", "Zeilen umbrechen"),
     ("unwrap", "Zeilen abwickeln"),
     ("footnotes", "Fußnoten"),
+    ("selectedModel", "Ausgewähltes Modell"),
+    ("modelNotice", "Jeder Abschnitt ohne zwischengespeicherte Übersetzung wird einzeln an das auf dieser Seite ausgewählte Übersetzungsmodell gesendet. Der Modellanbieter kann diese Anfragen in Rechnung stellen. Bei gleichem Text, gleichen Sprachen, gleichem Modell und gleichen Anfrageeinstellungen wird die gespeicherte Übersetzung verwendet."),
+    ("modelHint", "Die Einstellungen für das Übersetzungsmodell gelten erst, wenn Sie „{selectedModel}“ als Übersetzungsdienst wählen und die Auswahl speichern."),
+    ("modelFailed", "Die Übersetzung mit dem Modell ist fehlgeschlagen. Der Originaltext wird angezeigt. Prüfen Sie Ihre Zugangsdaten und das Übersetzungsmodell in cordis.patch.yml."),
+    ("modelDisabled", "Der Modelldienst ist deaktiviert. Wählen Sie Bing oder Google oder aktivieren Sie den Modelldienst."),
 ];
-pub const RU: [(&str, &str); 32] = [
+pub const RU: [(&str, &str); 37] = [
     ("provider", "Сервис перевода"),
     ("google", "Google"),
     ("bing", "Bing"),
@@ -451,8 +486,13 @@ pub const RU: [(&str, &str); 32] = [
     ("wrap", "Переносить строки"),
     ("unwrap", "Не переносить строки"),
     ("footnotes", "Сноски"),
+    ("selectedModel", "Выбранная модель"),
+    ("modelNotice", "Каждый некэшированный фрагмент отправляется отдельно модели перевода, выбранной на этой странице, и провайдер может взимать за это плату. При повторном открытии рассуждений используется сохраненный перевод, если исходный текст, языки, модель и настройки запроса совпадают."),
+    ("modelHint", "Настройки модели перевода применяются только после того, как вы выберете «{selectedModel}» в качестве сервиса перевода и сохраните изменения."),
+    ("modelFailed", "Не удалось перевести текст с помощью модели. Показан оригинал. Проверьте учётные данные и модель перевода в cordis.patch.yml."),
+    ("modelDisabled", "Сервис моделей отключён. Выберите Bing или Google либо включите сервис моделей."),
 ];
-pub const PT: [(&str, &str); 32] = [
+pub const PT: [(&str, &str); 37] = [
     ("provider", "Serviço de tradução"),
     ("google", "Google"),
     ("bing", "Bing"),
@@ -512,6 +552,11 @@ pub const PT: [(&str, &str); 32] = [
     ("wrap", "Quebrar linhas"),
     ("unwrap", "Desembrulhar linhas"),
     ("footnotes", "Notas de rodapé"),
+    ("selectedModel", "Modelo selecionado"),
+    ("modelNotice", "Cada fragmento sem tradução em cache é enviado separadamente ao modelo de tradução escolhido nesta página. O provedor do modelo pode cobrar por essas solicitações. As traduções salvas são reutilizadas se o texto, os idiomas, o modelo e as configurações da solicitação coincidirem."),
+    ("modelHint", "As configurações do modelo de tradução só se aplicam depois que você escolhe “{selectedModel}” como serviço de tradução e salva as alterações."),
+    ("modelFailed", "A tradução pelo modelo falhou. O original está sendo exibido. Verifique suas credenciais e o modelo de tradução em cordis.patch.yml."),
+    ("modelDisabled", "O serviço de modelos está desativado. Escolha Bing ou Google ou ative o serviço de modelos."),
 ];
 
 fn table(locale: Locale) -> &'static [(&'static str, &'static str)] {

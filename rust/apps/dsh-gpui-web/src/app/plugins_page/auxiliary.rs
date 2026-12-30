@@ -11,11 +11,13 @@ use dsh_client_ui_settings_models::{
 const TITLES_BUNDLE: &str = "@deepseek-ai/dsh-experimental-session-titles-bundle";
 const TIMELINE_BUNDLE: &str = "@deepseek-ai/dsh-timeline";
 const REVIEW_BUNDLE: &str = "@deepseek-ai/dsh-experimental-auto-review";
+const TRANSLATION_BUNDLE: &str = super::super::cot_translation::BUNDLE;
 
-const TASK_PAGES: [(&str, &str); 3] = [
+const TASK_PAGES: [(&str, &str); 4] = [
     (TITLES_BUNDLE, "session-title"),
     (TIMELINE_BUNDLE, "timeline-report"),
     (REVIEW_BUNDLE, "auto-review"),
+    (TRANSLATION_BUNDLE, "translation"),
 ];
 
 /// The entry under "Built-in" for the chat titles the app makes itself.

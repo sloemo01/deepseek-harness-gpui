@@ -20,7 +20,8 @@ pub fn valid_language_preference(value: &str) -> bool {
     })
 }
 
-/// Whether the string names one explicit preference choice.
+/// Whether the string names one explicit preference choice. `llm` is the
+/// selected model, which the packages offer in place of the two DeepSeek names.
 pub fn valid_provider(value: &str) -> bool {
-    PROVIDER_PREFERENCE_NAMES.contains(&value)
+    value == "llm" || PROVIDER_PREFERENCE_NAMES.contains(&value)
 }

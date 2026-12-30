@@ -29,6 +29,7 @@ pub(super) struct Texts {
     pub titles_summary: &'static str,
     pub timeline: &'static str,
     pub review: &'static str,
+    pub translation: &'static str,
 }
 
 const EN: Texts = Texts {
@@ -58,6 +59,7 @@ const EN: Texts = Texts {
     titles_summary: "Choose a model and reasoning effort for this task.",
     timeline: "Timeline reports",
     review: "Auto review",
+    translation: "Translation",
 };
 
 const ZH: Texts = Texts {
@@ -87,6 +89,7 @@ const ZH: Texts = Texts {
     titles_summary: "为这项任务选择模型和推理等级。",
     timeline: "时间线报告",
     review: "自动审查",
+    translation: "翻译",
 };
 
 const JA: Texts = Texts {
@@ -116,6 +119,7 @@ const JA: Texts = Texts {
     titles_summary: "このタスクのモデルと推論レベルを選択します。",
     timeline: "タイムラインレポート",
     review: "自動レビュー",
+    translation: "翻訳",
 };
 
 const ES: Texts = Texts {
@@ -145,6 +149,7 @@ const ES: Texts = Texts {
     titles_summary: "Elige un modelo y un nivel de razonamiento para esta tarea.",
     timeline: "Informes de cronología",
     review: "Revisión automática",
+    translation: "Traducción",
 };
 
 const FR: Texts = Texts {
@@ -174,6 +179,7 @@ const FR: Texts = Texts {
     titles_summary: "Choisissez le modèle et le niveau de raisonnement de cette tâche.",
     timeline: "Rapports chronologiques",
     review: "Vérification automatique",
+    translation: "Traduction",
 };
 
 const DE: Texts = Texts {
@@ -203,6 +209,7 @@ const DE: Texts = Texts {
     titles_summary: "Modell und Denkaufwand für diese Aufgabe auswählen.",
     timeline: "Zeitleistenberichte",
     review: "Automatische Prüfung",
+    translation: "Übersetzung",
 };
 
 const RU: Texts = Texts {
@@ -232,6 +239,7 @@ const RU: Texts = Texts {
     titles_summary: "Выберите модель и уровень рассуждения для этой задачи.",
     timeline: "Отчёты хронологии",
     review: "Автопроверка",
+    translation: "Перевод",
 };
 
 const PT: Texts = Texts {
@@ -261,6 +269,7 @@ const PT: Texts = Texts {
     titles_summary: "Escolha o modelo e o nível de raciocínio para esta tarefa.",
     timeline: "Relatórios da linha do tempo",
     review: "Revisão automática",
+    translation: "Tradução",
 };
 
 pub(super) fn texts(locale: Locale) -> &'static Texts {

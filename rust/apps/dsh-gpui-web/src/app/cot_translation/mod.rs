@@ -567,6 +567,11 @@ pub(super) fn body(
     };
     let p = cx.theme().palette;
     let locale = cx.global::<Catalog>().locale();
+    let failed = if state.cot.preferences().is_some_and(|saved| saved.provider == "llm") {
+        "modelFailed"
+    } else {
+        locales::keys::FAILED
+    };
     let copy = |key: &'static str| SharedString::from(locales::get(locale, key));
     let toggle_label = if view.original {
         copy(locales::keys::VIEW_TRANSLATION)
@@ -611,7 +616,7 @@ pub(super) fn body(
                         .text_size(px(13.0))
                         .line_height(px(20.0))
                         .text_color(p.alias_label_primary)
-                        .child(copy(locales::keys::FAILED)),
+                        .child(copy(failed)),
                 )
                 .child(
                     ghost_button(

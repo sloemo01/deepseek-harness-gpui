@@ -1902,7 +1902,6 @@ fn settings_defaults() -> Value {
         (SHORTCUTS_SETTINGS_NAMESPACE): null,
         "agent-preset-registry": {},
         "agent-team": {},
-        (crate::title_model::NAMESPACE): {},
         "app-cast": {},
         "connection": {},
         "product-analytics": {},
@@ -2054,8 +2053,15 @@ pub async fn seed_settings_from_profile_patch(state_root: &Path, patch: &Path) -
         Some(_) => return Err("invalid settings store: root must be an object".into()),
         None => serde_json::Map::new(),
     };
-    let added = || forge_settings::ROWS.iter().chain(&original_settings::ADDED);
-    if migrating && added().all(|ns| document.contains_key(*ns)) {
+    let auxiliary = &crate::auxiliary_model::NAMESPACES;
+    let added = || forge_settings::ROWS.iter().chain(&original_settings::ADDED).chain(auxiliary);
+    // The models of auxiliary tasks were saved empty before a profile's rows were read.
+    let held = |document: &serde_json::Map<String, Value>, ns: &str| {
+        document.get(ns).is_some_and(|row| {
+            !(auxiliary.contains(&ns) && row["revision"] == 0 && row["value"] == json!({}))
+        })
+    };
+    if migrating && added().all(|ns| held(&document, ns)) {
         return Ok(());
     }
     if !patch.try_exists().map_err(|error| error.to_string())? {
@@ -2074,18 +2080,19 @@ pub async fn seed_settings_from_profile_patch(state_root: &Path, patch: &Path) -
             continue;
         };
         let id = original_settings::row_name(id);
-        if migrating && (!added().any(|ns| *ns == id) || document.contains_key(id)) { continue; }
+        if migrating && (!added().any(|ns| *ns == id) || held(&document, id)) { continue; }
         if row.get("name").is_some() && !forge_settings::matches_plugin(id, row) { continue; }
         // These providers also have private, non-editable options. Never copy those
         // into the public settings directory or overwrite them on a later boot.
         let config = original_settings::project(id, &forge_settings::project(id, config));
         if forge_settings::validate(id, &config).is_err() { continue; }
+        if auxiliary.contains(&id) && crate::auxiliary_model::validate(id, &config).is_err() { continue; }
         let accumulated = overrides.entry(id.to_owned()).or_insert_with(|| json!({}));
         merge_json(accumulated, config);
     }
     let defaults = settings_defaults();
     let defaults = defaults.as_object().expect("defaults object");
-    let previous_len = document.len();
+    let mut changed = false;
     for (id, config) in overrides {
         let Some(default) = defaults.get(&id) else {
             continue;
@@ -2097,8 +2104,9 @@ pub async fn seed_settings_from_profile_patch(state_root: &Path, patch: &Path) -
             value = config;
         }
         document.insert(id, json!({"value": value, "revision": 0}));
+        changed = true;
     }
-    if document.len() == previous_len {
+    if !changed {
         return Ok(());
     }
     let text = serde_json::to_string_pretty(&Value::Object(document))

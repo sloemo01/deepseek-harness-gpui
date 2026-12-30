@@ -989,6 +989,35 @@ mod tests {
         assert_eq!(rows[0]["config"], recorded_base("system-prompt"));
     }
 
+    /// A profile of the original names the models of side tasks in its patch.
+    #[tokio::test]
+    async fn the_side_task_models_of_a_profile_are_taken_over_until_the_person_chooses() {
+        let root = tempfile::tempdir().unwrap();
+        let patch = root.path().join("cordis.patch.yml");
+        std::fs::write(
+            &patch,
+            "- id: auxiliary-model-session-title\n  config:\n    model: { provider: p, model: small }\n\
+             - id: auxiliary-model-translation\n  config:\n    model: { provider: q, model: other }\n    reasoningEffort: 'off'\n\
+             - id: auxiliary-model\n  config:\n    model: 7\n",
+        )
+        .unwrap();
+        let title = "auxiliary-model-session-title";
+        let saved = json!({(title): {"value": {}, "revision": 0}, "ui-chat": {"value": {}, "revision": 1}});
+        std::fs::write(root.path().join("settings.json"), saved.to_string()).unwrap();
+        super::super::seed_settings_from_profile_patch(root.path(), &patch).await.unwrap();
+        let settings = open(root.path()).await;
+        let value = |ns: &str| settings.state.lock().unwrap()[ns]["value"].clone();
+        assert_eq!(value(title), json!({"model": {"provider": "p", "model": "small"}}));
+        let translation = json!({"model": {"provider": "q", "model": "other"}, "reasoningEffort": "off"});
+        assert_eq!(value("auxiliary-model-translation"), translation);
+        assert_eq!(value("auxiliary-model"), json!({}), "a value nothing accepts stays out");
+        let chosen = json!({(title): {"value": {}, "revision": 1}});
+        std::fs::write(root.path().join("settings.json"), chosen.to_string()).unwrap();
+        super::super::seed_settings_from_profile_patch(root.path(), &patch).await.unwrap();
+        let settings = open(root.path()).await;
+        assert_eq!(settings.state.lock().unwrap()[title]["value"], json!({}), "a reset stays reset");
+    }
+
     fn recorded_base(ns: &str) -> Value {
         super::base(ns).unwrap()
     }

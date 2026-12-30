@@ -380,6 +380,7 @@ async fn open_profile(
         .unwrap_or_else(|| root.parent().unwrap_or(&root).to_path_buf());
     if let Ok(dir) = dsh_boot_app_boot::units::u093a::profile_directory(&home, "web") {
         dsh_boot_plugin_manager::units::u094b::recover_interrupted_update(&dir).await;
+        dsh_app_web::settings_move::move_old_settings(&dir, &installation).await;
     }
     let admission = dsh_boot_app_boot::units::u093a::CompatibilityAdmission::for_profile(
         dsh_boot_app_boot::units::u093a::profile_directory(&home, "web")

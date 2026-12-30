@@ -159,6 +159,11 @@ impl Settings {
             self.draft.revision = self.accepted.as_ref().and_then(|v| namespace_parts(v).3);
         }
     }
+    /// Whether the model on this page is not used until `llm` is saved.
+    fn model_hint(&self) -> bool {
+        let saved = self.accepted.as_ref().and_then(|v| v["value"][PROVIDER].as_str());
+        saved != Some("llm") && self.providers.iter().any(|provider| provider == "llm")
+    }
     fn settle_providers(&mut self, read: u64, metadata: &Value) {
         if self.read != read {
             return;
@@ -182,16 +187,20 @@ fn label(locale: Locale, provider: &str) -> &str {
         match provider {
             "deepseek-account" => "deepseekAccount",
             "deepseek-official" => "deepseekOfficial",
+            "llm" => "selectedModel",
             other => other,
         },
     )
 }
 fn disclosure(provider: &str) -> &'static str {
-    if matches!(provider, "deepseek-account" | "deepseek-official") {
-        "paidNotice"
-    } else {
-        "anonymousNotice"
+    match provider {
+        "llm" => "modelNotice",
+        "deepseek-account" | "deepseek-official" => "paidNotice",
+        _ => "anonymousNotice",
     }
+}
+fn unavailable(provider: &str) -> &'static str {
+    if provider == "llm" { "modelDisabled" } else { "providerUnavailable" }
 }
 
 impl PluginManagerSurface {
@@ -461,8 +470,16 @@ impl PluginManagerSurface {
                                 .text_color(p.alias_state_error_primary),
                         )
                     })
+                    .when(form.model_hint(), |col| {
+                        let selected = [("selectedModel", lookup(locale, "selectedModel"))];
+                        col.child(
+                            div()
+                                .text_color(p.alias_label_secondary)
+                                .child(interpolate(lookup(locale, "modelHint"), &selected)),
+                        )
+                    })
                     .when(missing && !form.invalid(PROVIDER), |col| {
-                        col.child(notice(lookup(locale, "providerUnavailable")))
+                        col.child(notice(lookup(locale, unavailable(current))))
                     }),
             );
         let invalid = form.invalid(LANGUAGE);
@@ -622,12 +639,36 @@ mod tests {
         );
     }
     #[test]
+    fn the_selected_model_is_offered_named_and_saved_where_the_packages_have_it() {
+        let mut form = Settings::default();
+        form.publish(Some(
+            &json!({"ns":"cot-translation","value":{"provider":"bing"},"user":{},"base":{"provider":"bing"},"revision":1}),
+        ));
+        assert!(!form.model_hint());
+        form.settle_providers(0, &json!({"availableProviders":["bing","google","llm"]}));
+        assert_eq!(form.providers, ["bing", "google", "llm"]);
+        assert!(form.model_hint());
+        assert_eq!(label(Locale::En, "llm"), "Selected model");
+        form.edit(PROVIDER, Some("llm".into()), true);
+        assert_eq!(disclosure(form.text(PROVIDER)), "modelNotice");
+        assert!(form.model_hint(), "not saved yet");
+        assert_eq!(
+            form.begin(true).unwrap()["ops"],
+            json!([{"op":"set","path":["provider"],"value":"llm"}])
+        );
+    }
+    #[test]
     fn translation_card_uses_all_eight_dictionaries() {
         for locale in Locale::ALL {
             for name in [
                 "privacy",
                 "paidNotice",
                 "anonymousNotice",
+                "selectedModel",
+                "modelNotice",
+                "modelHint",
+                "modelFailed",
+                "modelDisabled",
                 "targetLanguageHint",
                 "providerUnavailable",
                 "providerUnavailableOption",

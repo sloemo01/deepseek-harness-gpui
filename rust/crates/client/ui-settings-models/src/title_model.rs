@@ -55,6 +55,15 @@ const TASKS: [Task; 3] = [
     Task { id: "auto-review", ns: "auxiliary-model-auto-review", follows_shared: false, inherits_effort: true },
 ];
 
+/// Only the translator package serves this row, so without one it shares the
+/// default of that package: the shared model, which starts as Automatic.
+const TRANSLATION: Task = Task {
+    id: "translation",
+    ns: "auxiliary-model-translation",
+    follows_shared: true,
+    inherits_effort: false,
+};
+
 /// The shared default, or one task.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
@@ -131,8 +140,15 @@ pub struct AuxiliaryModelCard {
 impl AuxiliaryModelCard {
     pub fn new(rpc: HostRpc, scope: Scope, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let kinds: Vec<Kind> = match scope {
-            Scope::Page => std::iter::once(Kind::Shared).chain(TASKS.map(Kind::Task)).collect(),
-            Scope::Task(id) => TASKS.into_iter().filter(|task| task.id == id).map(Kind::Task).collect(),
+            Scope::Page => std::iter::once(Kind::Shared)
+                .chain(TASKS.into_iter().chain([TRANSLATION]).map(Kind::Task))
+                .collect(),
+            Scope::Task(id) => TASKS
+                .into_iter()
+                .chain([TRANSLATION])
+                .filter(|task| task.id == id)
+                .map(Kind::Task)
+                .collect(),
         };
         let rows = kinds
             .into_iter()
@@ -367,7 +383,9 @@ fn chosen_value(kind: Kind, saved: &Value, shared: &Value) -> String {
         return choice.to_owned();
     }
     match kind {
-        Kind::Task(task) if task.follows_shared && !shared["model"].is_null() => AUXILIARY.to_owned(),
+        Kind::Task(task) if task.follows_shared && (task == TRANSLATION || !shared["model"].is_null()) => {
+            AUXILIARY.to_owned()
+        }
         _ => PRIMARY.to_owned(),
     }
 }
@@ -451,6 +469,11 @@ fn effort_menu(
     if kind == Kind::Shared && model == PRIMARY {
         return None;
     }
+    let automatic_shared = json!({ "model": AUTOMATIC });
+    let shared = match kind {
+        Kind::Task(TRANSLATION) if shared["model"].is_null() => &automatic_shared,
+        _ => shared,
+    };
     let efforts = preview(catalog, &model, saved, shared)
         .and_then(|(provider, model)| {
             entries(&catalog["groups"])
@@ -499,6 +522,7 @@ fn task_label(kind: Kind, texts: &Texts) -> &'static str {
     match kind {
         Kind::Shared => texts.shared,
         Kind::Task(TITLES) => texts.titles,
+        Kind::Task(TRANSLATION) => texts.translation,
         Kind::Task(task) if task.follows_shared => texts.timeline,
         Kind::Task(_) => texts.review,
     }
@@ -554,6 +578,12 @@ impl Render for AuxiliaryModelCard {
         let page = self.scope == Scope::Page;
         let mut card = div().flex().flex_col().gap(px(10.));
         if self.loaded.is_none() && !self.load_failed {
+            return card;
+        }
+        // A plugin page has no card while nothing serves its task's row.
+        if let (Scope::Task(_), Some(loaded)) = (self.scope, &self.loaded)
+            && self.rows.iter().all(|row| loaded.view(row.kind.ns()).is_none())
+        {
             return card;
         }
         let (title, hint) = if page { (texts.heading, texts.hint) } else { (texts.models, texts.task_hint) };
@@ -626,6 +656,7 @@ impl Render for AuxiliaryModelCard {
                     block = block.child(muted(texts.automatic_hint, cx));
                 }
                 if let Kind::Task(task) = row.kind
+                    && task != TRANSLATION
                     && (!page || chosen != PRIMARY)
                 {
                     block = block.child(muted(notice(task, texts), cx));
@@ -792,6 +823,21 @@ mod tests {
         assert_eq!(options[0].1, "Default (High)");
         let (_, options) = effort_menu(&catalog(), TITLE_ROW, &json!({}), &shared, texts).unwrap();
         assert_eq!(options[0].1, "Default (Off)", "titles take the lowest level");
+    }
+
+    #[test]
+    fn translation_without_a_choice_uses_the_shared_model() {
+        let texts = texts::texts(Locale::En);
+        let row = Kind::Task(TRANSLATION);
+        let (value, options) = model_menu(&catalog(), row, &json!({}), &Value::Null, texts);
+        assert_eq!(value, AUXILIARY);
+        assert_eq!(options[0].1, "Use auxiliary model");
+        assert_eq!(task_label(row, texts), "Translation");
+        let saved = json!({ "model": { "provider": "example", "model": "small" } });
+        let (_, options) = effort_menu(&catalog(), row, &saved, &Value::Null, texts).unwrap();
+        assert_eq!(options[0].1, "Default (Off)", "translations take the lowest level");
+        assert!(listed(&json!({ "auxiliaryTasks": ["translation"] }), TRANSLATION));
+        assert!(!listed(&json!({}), TRANSLATION));
     }
 
     #[test]

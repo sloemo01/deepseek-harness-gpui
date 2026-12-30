@@ -13,6 +13,17 @@ use serde_json::{Value, json};
 pub(crate) const SHARED_NAMESPACE: &str = "auxiliary-model";
 pub(crate) const TIMELINE_NAMESPACE: &str = "auxiliary-model-timeline-report";
 pub(crate) const REVIEW_NAMESPACE: &str = "auxiliary-model-auto-review";
+pub(crate) const TRANSLATION_NAMESPACE: &str = "auxiliary-model-translation";
+
+/// The settings of auxiliary models, which a profile written by the original
+/// holds as rows of its patch.
+pub(crate) const NAMESPACES: [&str; 5] = [
+    SHARED_NAMESPACE,
+    crate::title_model::NAMESPACE,
+    TIMELINE_NAMESPACE,
+    REVIEW_NAMESPACE,
+    TRANSLATION_NAMESPACE,
+];
 
 /// What Automatic asks for, in this order.
 const CANDIDATES: [(&str, &str); 2] = [
@@ -21,6 +32,7 @@ const CANDIDATES: [(&str, &str); 2] = [
 ];
 
 const REVIEW_BUNDLE: &str = "@deepseek-ai/dsh-experimental-auto-review";
+const TRANSLATION_BUNDLE: &str = "@deepseek-ai/dsh-experimental-cot-translation-bundle";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Task {
@@ -30,6 +42,8 @@ pub(crate) struct Task {
     follows_shared: bool,
     /// Whether it takes the shared default's effort. Titles take the lowest.
     inherits_effort: bool,
+    /// Whether it asks for Automatic while the shared default is unset.
+    automatic: bool,
 }
 
 pub(crate) const TITLES: Task = Task {
@@ -37,20 +51,30 @@ pub(crate) const TITLES: Task = Task {
     namespace: crate::title_model::NAMESPACE,
     follows_shared: true,
     inherits_effort: false,
+    automatic: false,
 };
 const TIMELINE: Task = Task {
     id: "timeline-report",
     namespace: TIMELINE_NAMESPACE,
     follows_shared: true,
     inherits_effort: true,
+    automatic: false,
 };
 const REVIEW: Task = Task {
     id: "auto-review",
     namespace: REVIEW_NAMESPACE,
     follows_shared: false,
     inherits_effort: true,
+    automatic: false,
 };
-const TASKS: [Task; 3] = [TITLES, TIMELINE, REVIEW];
+const TRANSLATION: Task = Task {
+    id: "translation",
+    namespace: TRANSLATION_NAMESPACE,
+    follows_shared: true,
+    inherits_effort: false,
+    automatic: true,
+};
+const TASKS: [Task; 4] = [TITLES, TIMELINE, REVIEW, TRANSLATION];
 
 /// The saved values that decide one task's model.
 #[derive(Debug, Clone, Default)]
@@ -96,7 +120,8 @@ pub(crate) async fn select(
     } else {
         own_effort
     };
-    let route = if source["model"] == "automatic" {
+    let unset = follows && rows.shared["model"].is_null();
+    let route = if source["model"] == "automatic" || (unset && task.automatic) {
         automatic(llm).await?
     } else {
         crate::title_model::choice(source).map(|choice| (choice.provider, choice.model))
@@ -178,7 +203,7 @@ async fn plugin_request(
 
 /// Add the empty rows of the settings this module owns beside the title's.
 pub(crate) fn with_rows(mut rows: Value) -> Value {
-    for namespace in [SHARED_NAMESPACE, TIMELINE_NAMESPACE, REVIEW_NAMESPACE] {
+    for namespace in NAMESPACES {
         rows[namespace] = json!({});
     }
     rows
@@ -212,6 +237,9 @@ pub(crate) fn add_tasks(catalog: &mut Value, profile_dir: &Path) {
     }
     if on(REVIEW_BUNDLE) {
         tasks.push(REVIEW.id);
+    }
+    if on(TRANSLATION_BUNDLE) {
+        tasks.push(TRANSLATION.id);
     }
     catalog["auxiliaryTasks"] = json!(tasks);
 }
@@ -349,6 +377,20 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_translation_without_a_choice_asks_for_automatic() {
+        let llm = LlmRuntime::new();
+        let _provider = llm
+            .register_adapter(&["deepseek-official".to_owned()], Arc::new(Provider(Some("deepseek-flash"))))
+            .unwrap();
+        let unset = rows(json!({}), json!({}));
+        let chosen = select(TRANSLATION, &unset, Some(&llm)).await.unwrap().unwrap();
+        assert_eq!(chosen.route, route("deepseek-official", "deepseek-flash"));
+        let own = rows(json!({ "model": { "provider": "p", "model": "own" } }), json!({}));
+        let chosen = select(TRANSLATION, &own, Some(&llm)).await.unwrap().unwrap();
+        assert_eq!(chosen.route, route("p", "own"));
+    }
+
+    #[tokio::test]
     async fn the_shared_default_reaches_the_tasks_that_follow_it() {
         let shared =
             json!({ "model": { "provider": "p", "model": "shared" }, "reasoningEffort": "high" });
@@ -479,6 +521,7 @@ mod tests {
     fn a_plugins_model_call_goes_to_the_chosen_model() {
         let script = format!(
             r#"
+import {{ isDeepStrictEqual }} from 'node:util';
 const asked = [];
 let choice = null;
 let dir = '/x/dsh-timeline/lib';
@@ -510,6 +553,28 @@ same(failed, true);
 choice = new Error('unknown worker service call auxiliaryModel/select');
 same(await read(runtime.stream({{ ...chat, purpose: 'auto-review' }})), ['big']);
 same([...new Set(asked)].sort(), ['auto-review', 'timeline-report']);
+const service = makeAuxiliaryModelProjection();
+const review = {{ id: 'auto-review', defaultModel: 'primary', defaultEffort: 'inherit', rowId: 'one' }};
+const leave = service.register(review);
+service.checkDeclaration({{ ...review, rowId: 'two' }});
+let conflict;
+try {{ service.checkDeclaration({{ ...review, defaultModel: 'auxiliary' }}); }} catch (error) {{ conflict = error.code; }}
+same(conflict, 'AUXILIARY_TASK_CONFLICT');
+choice = {{ provider: 'p', model: 'small', reasoningEffort: 'high' }};
+const chosen = await service.select(review, () => {{}}, async () => chat);
+same([chosen.route, chosen.requestedEffort, chosen.configure({{ maxTokens: 5 }}, {{}})], [{{ provider: 'p', model: 'small' }}, 'high', {{ maxTokens: 5, reasoningEffort: 'high' }}]);
+same(await read(runtime.stream({{ ...chat, purpose: 'auto-review' }})), ['big']);
+choice = null;
+const lowest = {{ reasoning: {{ efforts: [{{ id: 'off' }}, {{ id: 'high' }}] }} }};
+const kept = await service.select({{ id: 'translation', defaultEffort: 'lowest' }}, undefined, chat);
+same([kept.route, kept.configure({{}}, lowest)], [chat, {{ reasoningEffort: 'off' }}]);
+let missing;
+try {{ await service.select(review, undefined, () => {{ throw new Error('no model yet'); }}); }} catch (error) {{ missing = error.message; }}
+same(missing, 'no model yet');
+leave();
+same(service.tasks.size, 0);
+choice = {{ provider: 'p', model: 'small' }};
+same(await read(runtime.stream({{ ...chat, purpose: 'auto-review' }})), ['small']);
 "#,
             source = include_str!("../../../crates/cordis/src/js_bridge/llm_auxiliary.js"),
         );

@@ -417,6 +417,7 @@ pub async fn run_with_control(
     // reset to the built-in defaults.
     if let Some(directory) = options.profile_directory.as_ref() {
         let patch = directory.join(dsh_boot_app_boot::units::u093a::PROFILE_PATCH_FILENAME);
+        dsh_app_web::settings_move::move_old_settings(directory, &options.install_directory).await;
         if let Err(error) =
             dsh_app_web::backend::seed_settings_from_profile_patch(&backend_state_root, &patch)
                 .await
