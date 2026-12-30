@@ -1,6 +1,8 @@
-//! rc.4 import-store.ts and ImportServersDialog.tsx. Only the Host reads the
-//! source files. A write carries the identities and digests of the preview,
-//! never a URL, command, source path, or configuration supplied by the UI.
+//! MCP import preview and confirmation. Only the Host reads the source files.
+//! A write carries the identities and digests of the preview, never a URL,
+//! command, source path, or configuration supplied by the UI.
+mod source_switch;
+
 use std::{
     collections::{HashMap, HashSet},
     rc::Rc,
@@ -8,11 +10,7 @@ use std::{
 
 use dsh_client_ui_primitives::units::{
     u131a::render::{ModalProps, RiskConfirmationProps, UiAction, modal, risk_confirmation},
-    u131b::{
-        StateDotAppearance, StateDotState,
-        controls::{SegmentedTab, segmented_control},
-        state_dot,
-    },
+    u131b::{StateDotAppearance, StateDotState, state_dot},
     u146c::atoms::{ButtonSize, ButtonVariant, TagTone, button, checkbox, tag},
 };
 use dsh_ui_prelude::{
@@ -22,6 +20,7 @@ use dsh_ui_prelude::{
 use gpui::{AnyElement, App, Context, Div, FontWeight, SharedString, Window, div, prelude::*, px};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use source_switch::SourceSwitch;
 
 use super::{
     controller::{Controller, message},
@@ -29,11 +28,17 @@ use super::{
 };
 use crate::transport::unary_result;
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+/// Known sources in the order shown in the switch.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "kebab-case")]
 pub(super) enum SourceKind {
     Codex,
     ClaudeCode,
+    KimiCode,
+    Zcode,
+    Antigravity,
+    #[serde(other)]
+    Unknown,
 }
 
 impl SourceKind {
@@ -41,6 +46,10 @@ impl SourceKind {
         match self {
             Self::Codex => "import.source.codex",
             Self::ClaudeCode => "import.source.claude-code",
+            Self::KimiCode => "import.source.kimi-code",
+            Self::Zcode => "import.source.zcode",
+            Self::Antigravity => "import.source.antigravity",
+            Self::Unknown => unreachable!("unknown sources are discarded when decoding the scan"),
         }
     }
 }
@@ -58,7 +67,11 @@ pub(super) struct ImportSource {
 enum SourceState {
     Missing,
     Unreadable { reason: ReadFailure },
-    Read { servers: Vec<Item> },
+    Read {
+        servers: Vec<Item>,
+        #[serde(default)]
+        held: u32,
+    },
 }
 
 #[derive(Clone, Deserialize)]
@@ -71,10 +84,38 @@ enum ReadFailure {
 impl ImportSource {
     fn items(&self) -> &[Item] {
         match &self.state {
-            SourceState::Read { servers } => servers,
+            SourceState::Read { servers, .. } => servers,
             _ => &[],
         }
     }
+
+    fn empty_label(&self) -> Option<&'static str> {
+        match &self.state {
+            SourceState::Missing => Some("import.file.missing"),
+            SourceState::Unreadable { reason: ReadFailure::Access } => Some("import.file.access"),
+            SourceState::Unreadable { reason: ReadFailure::Syntax } => Some("import.file.syntax"),
+            SourceState::Read { servers, held } if servers.is_empty() => Some(if *held > 0 {
+                "import.file.held"
+            } else {
+                "import.file.empty"
+            }),
+            _ => None,
+        }
+    }
+}
+
+/// Inspect the source kind before its payload: a later Host may give an
+/// unknown source a state or server fields this UI cannot interpret.
+fn decode_sources(rows: Vec<Value>) -> serde_json::Result<Vec<ImportSource>> {
+    let mut sources = Vec::with_capacity(rows.len());
+    for row in rows {
+        let kind = SourceKind::deserialize(row.get("kind").unwrap_or(&Value::Null))?;
+        if kind != SourceKind::Unknown {
+            sources.push(serde_json::from_value::<ImportSource>(row)?);
+        }
+    }
+    sources.sort_by_key(|source| source.kind);
+    Ok(sources)
 }
 
 #[derive(Clone, Deserialize)]
@@ -99,6 +140,14 @@ struct Block {
 }
 
 impl Block {
+    fn tag(&self) -> &'static str {
+        if self.kind == "name-taken" {
+            "import.tag.nameTaken"
+        } else {
+            "import.tag.blocked"
+        }
+    }
+
     fn reason(&self, language: &str) -> String {
         let label = format!("import.blocked.{}", self.kind);
         let mut text = fmt(language, &label, &[("detail", &self.detail)]);
@@ -149,6 +198,7 @@ fn items(sources: &[ImportSource]) -> impl Iterator<Item = &Item> {
 
 struct Preview {
     sources: Vec<ImportSource>,
+    source_switch: SourceSwitch,
     picked: HashSet<String>,
     counts: HashMap<String, usize>,
     stale: bool,
@@ -173,6 +223,7 @@ impl Preview {
         }
         Self {
             sources,
+            source_switch: SourceSwitch::default(),
             picked,
             counts,
             stale,
@@ -184,6 +235,15 @@ impl Preview {
 
     fn selected(&self) -> impl Iterator<Item = &Item> {
         items(&self.sources).filter(|i| i.blocked.is_none() && self.picked.contains(&i.id))
+    }
+
+    fn shown(&self, chosen: Option<SourceKind>) -> Option<SourceKind> {
+        self.sources
+            .iter()
+            .find(|source| Some(source.kind) == chosen)
+            .or_else(|| self.sources.iter().find(|source| !source.items().is_empty()))
+            .or_else(|| self.sources.first())
+            .map(|source| source.kind)
     }
 
     fn select(&mut self, id: &str, checked: bool) {
@@ -246,6 +306,13 @@ pub(super) enum Action {
 enum Effect {
     Scan(u64),
     Write(u64, Vec<ImportPick>),
+    Navigate(String),
+}
+
+fn imported_page(sources: &[ImportSource], results: &[ImportResult]) -> Option<Effect> {
+    let first = results.iter().find(|r| matches!(r.outcome, Outcome::Imported))?;
+    let item = items(sources).find(|item| item.id == first.id)?;
+    Some(Effect::Navigate(format!("server:mcp-server-{}", item.name)))
 }
 
 impl ImportState {
@@ -281,12 +348,17 @@ impl ImportState {
         match action {
             Action::Open if !self.is_open() => return self.scan(false),
             Action::Close if !self.busy() => {
-                if let Phase::Preview(p) = &mut self.phase
-                    && p.risk.take().is_some()
-                {
-                    self.generation += 1;
-                } else {
-                    self.invalidate();
+                match &mut self.phase {
+                    Phase::Preview(p) if p.risk.is_some() => {
+                        p.risk = None;
+                        self.generation += 1;
+                    }
+                    Phase::Done { sources, results } => {
+                        let navigate = imported_page(sources, results);
+                        self.invalidate();
+                        return navigate;
+                    }
+                    _ => self.invalidate(),
                 }
             }
             Action::Retry => {
@@ -302,11 +374,7 @@ impl ImportState {
                     Err(message) => Phase::Failed { stale, message },
                     Ok(sources) => {
                         if !sources.iter().any(|s| Some(s.kind) == self.tab) {
-                            self.tab = sources
-                                .iter()
-                                .find(|s| !s.items().is_empty())
-                                .or_else(|| sources.first())
-                                .map(|s| s.kind);
+                            self.tab = None;
                         }
                         Phase::Preview(Preview::new(sources, stale))
                     }
@@ -342,7 +410,9 @@ impl ImportState {
                     .iter()
                     .all(|r| matches!(r.outcome, Outcome::Imported))
                 {
+                    let navigate = imported_page(&p.sources, &results);
                     self.invalidate();
+                    return navigate;
                 } else {
                     self.phase = Phase::Done {
                         sources: std::mem::take(&mut p.sources),
@@ -358,7 +428,9 @@ impl ImportState {
                     return None;
                 }
                 match (p.risk, action) {
-                    (None, Action::Tab(tab)) => self.tab = Some(tab),
+                    (None, Action::Tab(tab)) if p.sources.iter().any(|source| source.kind == tab) => {
+                        self.tab = Some(tab);
+                    }
                     (None, Action::Toggle(id, checked)) => p.select(&id, checked),
                     (Some(_), Action::Acknowledge(value)) => p.risk = Some(value),
                     (None, Action::Start) | (Some(true), Action::Confirm)
@@ -400,6 +472,11 @@ async fn call<T: serde::de::DeserializeOwned>(
     }
 }
 
+async fn scan() -> Result<Vec<ImportSource>, String> {
+    let rows = call("connectors/scanImports", json!({})).await?;
+    decode_sources(rows).map_err(|error| error.to_string())
+}
+
 impl Controller {
     pub(super) fn import_action(&mut self, action: Action, cx: &mut Context<Self>) {
         if self.status == super::controller::Status::Unavailable {
@@ -412,20 +489,21 @@ impl Controller {
             self.imports.focus = None;
         }
         cx.notify();
-        let Some(effect) = effect else {
-            return;
+        let effect = match effect {
+            Some(Effect::Navigate(page)) => return self.navigate(Some(page), cx),
+            Some(effect) => effect,
+            None => return,
         };
         // WeakEntity prevents a closed Connectors tab from publishing a late
         // settlement. Host watchServers pushes changed rows independently.
         cx.spawn(async move |this, cx| {
             let answer = match effect {
-                Effect::Scan(n) => {
-                    Action::Scanned(n, call("connectors/scanImports", json!({})).await)
-                }
+                Effect::Scan(n) => Action::Scanned(n, scan().await),
                 Effect::Write(n, picks) => Action::Written(
                     n,
                     call("connectors/importServers", json!({"picks":picks})).await,
                 ),
+                Effect::Navigate(_) => unreachable!("navigation is handled before spawning"),
             };
             let _ = this.update(cx, |this, cx| this.import_action(answer, cx));
         })
@@ -482,7 +560,7 @@ impl Controller {
                 cx,
             )
         };
-        let mut footer = div().flex().flex_1().flex_wrap().justify_end().gap(px(8.));
+        let mut footer = div().flex().flex_1().min_w_0().flex_wrap().items_center().justify_end().gap(px(8.));
         let mut warning = None;
         let content = match &self.imports.phase {
             Phase::Closed => return None,
@@ -522,12 +600,19 @@ impl Controller {
                 } else {
                     props.description = Some(t(&language, "import.intro"));
                     let count = preview.selected().count();
-                    let label = fmt(
+                    let picked = fmt(
                         &language,
-                        "import.confirm",
+                        "import.picked",
                         &[("count", &count.to_string())],
                     );
-                    footer = footer
+                    let label = t(&language, "import.confirm");
+                    let actions = div()
+                        .debug_selector(|| "connector-import-actions".into())
+                        .flex()
+                        .min_w_0()
+                        .flex_wrap()
+                        .justify_end()
+                        .gap(px(8.))
                         .child(cancel("form.cancel", preview.importing, cx))
                         .child(button(
                             "connector-import-start",
@@ -545,6 +630,17 @@ impl Controller {
                             Some(self.import_press(Action::Start, cx)),
                             cx,
                         ));
+                    footer = footer
+                        .child(
+                            div()
+                                .mr_auto()
+                                .text_size(px(13.))
+                                .line_height(px(20.))
+                                .text_color(p.alias_label_secondary)
+                                .debug_selector(|| "connector-import-picked".into())
+                                .child(picked),
+                        )
+                        .child(actions);
                     warning = preview
                         .risk
                         .map(|checked| self.import_risk(preview, checked, label, &close, cx));
@@ -654,47 +750,34 @@ impl Controller {
         .into_any_element()
     }
 
-    /// The notices, and the tabs over their lists. Both lists stay laid out, so the
-    /// card keeps the height of the longer one when the shown list changes.
+    /// The notices and the source switch. Lists share one place, so switching
+    /// does not change the dialog's height.
     fn import_preview(&self, preview: &Preview, height: f32, cx: &Context<Self>) -> AnyElement {
         let language = &self.language;
-        let Some(shown) = self.imports.tab else {
+        let Some(shown) = preview.shown(self.imports.tab) else {
             return div()
                 .text_color(cx.theme().palette.alias_label_tertiary)
                 .child(t(language, "import.file.empty"))
                 .into_any_element();
         };
-        let tabs = preview
-            .sources
-            .iter()
-            .map(|source| {
-                let label = source.kind.label();
-                SegmentedTab::text(label, t(language, label), label, format!("{label}-panel"))
-            })
-            .collect();
         let owner = cx.weak_entity();
         let generation = self.imports.generation;
-        let choose = Rc::new(move |next: String, _: &mut Window, cx: &mut App| {
-            let kind = [SourceKind::Codex, SourceKind::ClaudeCode]
-                .into_iter()
-                .find(|kind| kind.label() == next);
+        let choose = Rc::new(move |kind, _: &mut Window, cx: &mut App| {
             let _ = owner.update(cx, |this, cx| {
-                if let Some(kind) = kind
-                    && this.imports.generation == generation
-                {
+                if this.imports.generation == generation {
                     this.import_action(Action::Tab(kind), cx);
                 }
             });
         });
-        let tabs = segmented_control(
-            "connectors-import-source",
-            tabs,
-            shown.label(),
+        let switch = preview.source_switch.view(
+            preview.sources.iter().map(|source| source.kind),
+            shown,
             preview.importing,
-            crate::platform::reduced_motion(),
+            language,
             choose,
+            cx,
         );
-        // A grid row gives lists that scroll no height, so the two share one
+        // A grid row gives lists that scroll no height, so they share one
         // place in a flex row instead, each as wide as the card.
         let mut panels = div().flex().flex_none().items_start();
         for (index, source) in preview.sources.iter().enumerate() {
@@ -721,7 +804,7 @@ impl Controller {
             .children(preview.failure.as_ref().map(|message| {
                 notice(fmt(language, "import.refused", &[("message", message)]), cx)
             }))
-            .child(div().flex().flex_none().child(tabs))
+            .child(switch)
             .child(panels)
             .into_any_element()
     }
@@ -745,18 +828,7 @@ impl Controller {
             .m(px(-4.))
             .p(px(4.))
             .overflow_y_scroll();
-        let reason = match &source.state {
-            SourceState::Missing => Some("import.file.missing"),
-            SourceState::Unreadable {
-                reason: ReadFailure::Access,
-            } => Some("import.file.access"),
-            SourceState::Unreadable {
-                reason: ReadFailure::Syntax,
-            } => Some("import.file.syntax"),
-            SourceState::Read { servers } if servers.is_empty() => Some("import.file.empty"),
-            _ => None,
-        };
-        if let Some(reason) = reason {
+        if let Some(reason) = source.empty_label() {
             return list.text_color(p.alias_label_tertiary).child(fmt(
                 language,
                 reason,
@@ -806,7 +878,7 @@ impl Controller {
         let toggle = self.import_press(Action::Toggle(item.id.clone(), !checked), cx);
         let mut tags = vec![];
         if let Some(block) = &item.blocked {
-            tags.push(("import.tag.blocked", block.reason(language)));
+            tags.push((block.tag(), block.reason(language)));
         } else {
             if item.disabled {
                 tags.push(("import.tag.disabled", t(language, "import.disabled")));
@@ -977,6 +1049,82 @@ mod tests {
         serde_json::from_value(json!([{"id":"a", "status":first,"message":"failure"},{"id":"f","status":second,"message":"failure"}])).unwrap()
     }
 
+    fn new_scan() -> Vec<Value> {
+        serde_json::from_value(json!([
+            {"kind":"antigravity","path":"fixture-e","state":"read","servers":[
+                {"id":"e","digest":"5","name":"Ag","disabled":false}
+            ],"held":1},
+            {"kind":"future-tool","state":"future-state","arbitrary":true},
+            {"kind":"zcode","path":"fixture-d","state":"read","servers":[
+                {"id":"d","digest":"4","name":"Zc","disabled":true}
+            ],"held":0},
+            {"kind":"codex","path":"fixture-a","state":"read","servers":[],"held":2},
+            {"kind":"kimi-code","path":"fixture-c","state":"read","servers":[
+                {"id":"c","digest":"3","name":"Km","disabled":false},
+                {"id":"cn","digest":"6","name":"Taken","disabled":false,
+                 "blocked":{"kind":"name-taken","detail":"existing"}},
+                {"id":"ce","digest":"7","name":"Remote environment","disabled":false,
+                 "blocked":{"kind":"environment","detail":"fixture-environment"}},
+                {"id":"cx","digest":"8","name":"External runner","disabled":false,
+                 "blocked":{"kind":"entry","detail":"executor"}}
+            ],"held":0},
+            {"kind":"claude-code","path":"fixture-b","state":"read","servers":[]}
+        ])).unwrap()
+    }
+
+    #[test]
+    fn five_sources_keep_order_and_skip_unknown_payloads() {
+        let sources = decode_sources(new_scan()).unwrap();
+        assert_eq!(sources.iter().map(|source| source.kind).collect::<Vec<_>>(), [
+            SourceKind::Codex, SourceKind::ClaudeCode, SourceKind::KimiCode, SourceKind::Zcode, SourceKind::Antigravity,
+        ]);
+        assert_eq!(sources[0].empty_label(), Some("import.file.held"));
+        assert_eq!(sources[1].empty_label(), Some("import.file.empty"));
+        assert_eq!(sources[4].empty_label(), None, "held doesn't hide offered servers");
+
+        let kimi = sources[2].items();
+        let [taken, environment, executor] = [1, 2, 3].map(|index| kimi[index].blocked.as_ref().unwrap());
+        assert_eq!(t("en", taken.tag()), "Name taken");
+        assert_eq!(taken.reason("en"), "Its name conflicts with the existing server “existing”.");
+        assert_eq!(t("en", environment.tag()), "Can’t import");
+        assert_eq!(environment.reason("en"), "It runs in the environment fixture-environment, not directly on this computer.");
+        assert_eq!(executor.reason("en"), "The executor setting is missing or can’t be used.");
+
+        let mut state = ImportState::default();
+        let Some(Effect::Scan(n)) = state.apply(Action::Open) else { panic!() };
+        state.apply(Action::Scanned(n, Ok(sources)));
+        assert_eq!(preview(&state).shown(state.tab), Some(SourceKind::KimiCode));
+        assert_eq!(preview(&state).selected().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["c", "e"]);
+        state.apply(Action::Tab(SourceKind::Unknown));
+        assert_eq!(preview(&state).shown(state.tab), Some(SourceKind::KimiCode));
+        state.apply(Action::Tab(SourceKind::Zcode));
+        assert_eq!(preview(&state).shown(state.tab), Some(SourceKind::Zcode));
+        assert!(decode_sources(vec![json!({"kind":"codex","state":"future-state"})]).is_err());
+    }
+
+    #[test]
+    fn old_scan_without_held_still_offers_its_two_sources_and_picks() {
+        let sources = decode_sources(vec![
+            json!({"kind":"codex","path":"fixture-a","state":"read","servers":[]}),
+            json!({"kind":"claude-code","path":"fixture-b","state":"read","servers":[
+                {"id":"b","digest":"1","name":"Claude fixture","disabled":false}
+            ]}),
+        ]).unwrap();
+        assert_eq!(sources[0].empty_label(), Some("import.file.empty"));
+        let preview = Preview::new(sources, false);
+        assert_eq!(preview.shown(None), Some(SourceKind::ClaudeCode));
+        assert_eq!(preview.selected().count(), 1);
+        let empty = Preview::new(decode_sources(vec![json!({"kind":"future-only"})]).unwrap(), false);
+        assert_eq!(empty.shown(None), None);
+    }
+
+    #[test]
+    fn import_button_and_picked_count_have_separate_copy() {
+        assert_eq!(t("en", "import.confirm"), "Import");
+        assert_eq!(fmt("en", "import.picked", &[("count", "2")]), "2 selected");
+        assert_eq!(t("en", "import.file.held"), "Every MCP server here is already imported.");
+    }
+
     #[test]
     fn a_blocked_server_names_its_reason_and_every_command_can_be_picked() {
         let sources = serde_json::from_value(json!([{"kind":"codex","path":"fixture","state":"read","servers":[
@@ -1112,19 +1260,32 @@ mod tests {
     }
 
     #[test]
-    fn mixed_results_stay_visible_and_only_complete_success_closes() {
+    fn mixed_results_stay_visible_and_select_the_first_success_when_closed() {
         let mut state = opened();
         let Some(Effect::Write(n, _)) = state.apply(Action::Start) else {
             panic!()
         };
-        state.apply(Action::Written(n, Ok(results("failed", "imported"))));
+        assert!(state.apply(Action::Written(n, Ok(results("failed", "imported")))).is_none());
         assert!(matches!(state.phase, Phase::Done { .. }));
+        assert!(matches!(state.apply(Action::Close), Some(Effect::Navigate(page)) if page == "server:mcp-server-remote"));
+        assert!(!state.is_open());
+
         let mut state = opened();
         let Some(Effect::Write(n, _)) = state.apply(Action::Start) else {
             panic!()
         };
-        state.apply(Action::Written(n, Ok(results("imported", "imported"))));
+        let mut written = results("imported", "imported");
+        written.reverse();
+        assert!(matches!(state.apply(Action::Written(n, Ok(written))),
+            Some(Effect::Navigate(page)) if page == "server:mcp-server-remote"));
         assert!(!state.is_open());
+
+        let mut state = opened();
+        let Some(Effect::Write(n, _)) = state.apply(Action::Start) else { panic!() };
+        assert!(state.apply(Action::Written(n, Ok(results("failed", "failed")))).is_none());
+        assert!(state.apply(Action::Close).is_none());
+        assert!(!state.is_open());
+
         let mut state = opened();
         let Some(Effect::Write(n, _)) = state.apply(Action::Start) else {
             panic!()
@@ -1159,6 +1320,50 @@ mod tests {
             let modal = self.0.update(cx, |controller, cx| controller.import_modal(window, cx));
             div().size_full().children(modal)
         }
+    }
+
+    #[gpui::test]
+    fn five_buttons_share_one_line_and_the_narrow_source_strip_reveals_the_shown_tab(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::init(cx, dsh_ui_prelude::Appearance::Dark, dsh_ui_prelude::Locale::En)
+        });
+        let (dialog, cx) = cx.add_window_view(|_, cx| {
+            let controller = cx.new(|cx| {
+                let mut state = Controller::empty("en");
+                let preview = Preview::new(decode_sources(new_scan()).unwrap(), false);
+                state.imports.phase = Phase::Preview(preview);
+                state.imports.tab = Some(SourceKind::Antigravity);
+                state.imports.focus = Some(cx.focus_handle());
+                state
+            });
+            Dialog(controller)
+        });
+        cx.simulate_resize(gpui::size(px(900.), px(700.)));
+        cx.run_until_parked();
+        let buttons = [
+            "segment-import.source.codex", "segment-import.source.claude-code", "segment-import.source.kimi-code",
+            "segment-import.source.zcode", "segment-import.source.antigravity",
+        ];
+        let bounds = buttons.map(|name| cx.debug_bounds(name).expect(name));
+        for pair in bounds.windows(2) {
+            assert_eq!(pair[0].top(), pair[1].top());
+            assert!(pair[0].right() <= pair[1].left());
+        }
+        let picked = cx.debug_bounds("connector-import-picked").unwrap();
+        let actions = cx.debug_bounds("connector-import-actions").unwrap();
+        assert!((picked.center().y - actions.center().y).abs() <= px(1.));
+        assert!(picked.right() <= actions.left());
+
+        cx.simulate_resize(gpui::size(px(280.), px(700.)));
+        cx.run_until_parked();
+        let offset = dialog.update(cx, |dialog, cx| preview(&dialog.0.read(cx).imports).source_switch.offset());
+        assert!(offset < px(0.), "the selected tab remains visible after the track narrows");
+        let track = cx.debug_bounds("connectors-import-source").unwrap();
+        let last = cx.debug_bounds(buttons[4]).unwrap();
+        assert!(last.left() >= track.left() && last.right() <= track.right());
+        let picked = cx.debug_bounds("connector-import-picked").unwrap();
+        let actions = cx.debug_bounds("connector-import-actions").unwrap();
+        assert!(picked.bottom() <= actions.top(), "the action group wraps together below the count");
     }
 
     /// Both lists take the same place, as tall as the longer one, and a list

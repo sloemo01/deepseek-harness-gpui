@@ -489,7 +489,7 @@ mod tests {
     #[test]
     fn every_key_has_all_eight_languages() {
         let keys: Vec<&str> = COPY.iter().filter(|(l, _, _)| *l == "en").map(|(_, k, _)| *k).collect();
-        assert_eq!(keys.len(), 131);
+        assert_eq!(keys.len(), 137);
         for lang in ["zh", "ja", "es", "fr", "de", "ru", "pt"] {
             for key in &keys {
                 assert!(COPY.iter().any(|(l, k, _)| *l == lang && k == key), "{lang} {key}");
