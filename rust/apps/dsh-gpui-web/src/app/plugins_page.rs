@@ -14,6 +14,8 @@ mod translation;
 mod cast;
 mod forge;
 mod inspector;
+#[cfg(test)]
+mod list_baseline;
 mod scroll_places;
 mod timeline;
 

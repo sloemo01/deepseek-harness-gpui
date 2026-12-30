@@ -76,6 +76,85 @@ pub enum PageGesture {
 
 pub type Dispatch = Rc<dyn Fn(PageGesture, &mut Window, &mut App)>;
 
+/// Opt-in counts for native Installed list fixtures. A paint visit is entry to
+/// the card's paint, whether or not its bounds intersect the GPUI content mask.
+#[cfg(feature = "test-support")]
+#[doc(hidden)]
+pub struct InstalledCardProbe {
+    pub page_built: fn(),
+    pub card_built: fn(name: &str),
+    pub card_painted: fn(name: &str, in_clip: bool),
+}
+
+#[cfg(feature = "test-support")]
+impl gpui::Global for InstalledCardProbe {}
+
+#[cfg(feature = "test-support")]
+struct ProbedCard {
+    card: AnyElement,
+    name: String,
+    painted: fn(&str, bool),
+}
+
+#[cfg(feature = "test-support")]
+impl IntoElement for ProbedCard {
+    type Element = Self;
+
+    fn into_element(self) -> Self {
+        self
+    }
+}
+
+#[cfg(feature = "test-support")]
+impl gpui::Element for ProbedCard {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&gpui::GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (gpui::LayoutId, ()) {
+        (self.card.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&gpui::GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        _: gpui::Bounds<gpui::Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.card.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&gpui::GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        bounds: gpui::Bounds<gpui::Pixels>,
+        _: &mut (),
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        (self.painted)(&self.name, bounds.intersects(&window.content_mask().bounds));
+        self.card.paint(window, cx);
+    }
+}
+
 fn emit(dispatch: &Dispatch, gesture: PageGesture, window: &mut Window, cx: &mut App) {
     dispatch(gesture, window, cx)
 }
@@ -2403,6 +2482,7 @@ fn add_plugin_menu(
     );
     let separator: Hsla = foreground.into();
     let more = div()
+        .debug_selector(|| "plugin-installed-add-disclosure".into())
         .flex()
         .flex_none()
         .items_center()
@@ -2988,6 +3068,12 @@ pub fn render_plugin_manager_page(
         &input.navigation.tab,
         selected_tab_exists,
     );
+    #[cfg(feature = "test-support")]
+    let card_probe = cx.try_global::<InstalledCardProbe>();
+    #[cfg(feature = "test-support")]
+    if let Some(probe) = card_probe {
+        (probe.page_built)();
+    }
     let updates = updates_note(
         &lists
             .mine
@@ -3389,7 +3475,7 @@ pub fn render_plugin_manager_page(
                 .mine
                 .iter()
                 .map(|pkg| {
-                    package_card(
+                    let card = package_card(
                         pkg,
                         input.locale,
                         snapshot.bundle_busy(&pkg.name),
@@ -3399,7 +3485,18 @@ pub fn render_plugin_manager_page(
                         dispatch.clone(),
                         cx,
                         input.slots.package_switch_overlays.remove(&pkg.name),
-                    )
+                    );
+                    #[cfg(feature = "test-support")]
+                    if let Some(probe) = card_probe {
+                        (probe.card_built)(&pkg.name);
+                        return ProbedCard {
+                            card,
+                            name: pkg.name.clone(),
+                            painted: probe.card_painted,
+                        }
+                        .into_any_element();
+                    }
+                    card
                 })
                 .collect::<Vec<_>>();
             if basics.is_empty()
