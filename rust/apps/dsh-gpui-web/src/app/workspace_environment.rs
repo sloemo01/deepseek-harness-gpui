@@ -339,6 +339,7 @@ impl Hero {
             .when(!main && !missing && !parent.is_empty(), |text| {
                 text.child(
                     div()
+                        .flex_1()
                         .min_w_0()
                         .truncate()
                         .text_color(p.alias_label_tertiary)

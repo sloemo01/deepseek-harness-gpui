@@ -828,6 +828,7 @@ impl Hero {
                     .when(!shown.is_empty(), |row| {
                         row.child(
                             div()
+                                .flex_1()
                                 .min_w_0()
                                 .truncate()
                                 .text_color(if missing {
