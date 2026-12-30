@@ -39,6 +39,7 @@ fn state(workspaces: &WorkspaceRegistry) -> Value {
         .map(|workspace| {
             json!({
                 "id": workspace.id, "path": workspace.path(), "title": workspace.title(),
+                "otherFolders": workspace.other_folders(),
                 "sessionIds": workspace.session_ids(),
                 "createdAt": workspace.created_at(), "updatedAt": workspace.updated_at(),
             })

@@ -1,36 +1,9 @@
-//! Strict rc.4 contracts for the optional owner services. The bridge invokes
+//! Strict contracts for the optional owner services. The bridge invokes
 //! their live Cordis receiver, never a local execution or device substitute.
 use super::{
     Arc, InvocationDescriptor, JsRemoteMethod, RemoteFailure, StrictCodec, TypertCodec, Value,
     failure,
 };
-use dsh_core_agent::LiveAgentRegistry;
-
-// The worker's mirrorAgent(id) can materialize a placeholder. It must not
-// turn an arbitrary wire id into a Session authorized to change execution.
-pub(super) fn check_session(
-    entry: &JsRemoteMethod,
-    args: &[Value],
-    agents: Option<&LiveAgentRegistry>,
-) -> Result<(), RemoteFailure> {
-    if entry.namespace != "execHostOption" || entry.parameters.first() != Some(&"@session") {
-        return Ok(());
-    }
-    let id = args
-        .first()
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .ok_or_else(|| failure("gateway/input-invalid", "invalid sessionId"))?;
-    let agents =
-        agents.ok_or_else(|| failure("gateway/service-unavailable", "no Session owner"))?;
-    if agents
-        .get(&super::CoreSessionId::from(id))
-        .is_none_or(|agent| agent.is_disposed())
-    {
-        return Err(super::session_not_found(id, "execution target Session is not live"));
-    }
-    Ok(())
-}
 
 /// Oracle `agent` lookup: open the Session the caller names, or refuse an
 /// unknown one. An answer to an old question never starts an Agent.
@@ -72,7 +45,6 @@ enum Shape {
     Number,
     NullableText,
     NullableBool,
-    NullableSelection,
     Status,
     Object(&'static [(&'static str, Shape)]),
     List(&'static Shape),
@@ -86,7 +58,6 @@ const APPS: Shape = List(&Object(&[
     ("lastUsedAt", Number),
     ("status", Status),
 ]));
-const SELECTION: Shape = Object(&[("host", Text), ("cwd", Text)]);
 const HOSTS: Shape = List(&Object(&[("handle", Text), ("displayName", Text)]));
 const DIRECTORIES: Shape = List(&Object(&[("name", Text), ("path", Text), ("hidden", Bool)]));
 impl Shape {
@@ -97,7 +68,6 @@ impl Shape {
             Number => value.is_number(),
             NullableText => value.is_null() || value.is_string(),
             NullableBool => value.is_null() || value.is_boolean(),
-            NullableSelection => value.is_null() || SELECTION.filter(value),
             Status => matches!(value.as_str(), Some("running" | "done" | "inactive")),
             List(item) => value
                 .as_array_mut()
@@ -142,10 +112,8 @@ fn result(entry: &JsRemoteMethod) -> Option<Shape> {
         ("cuaAccess", "animationsAvailable" | "previewAvailable") => Bool,
         ("cuaAccess", "sessionApps") => APPS,
         ("cuaAccess", "sessionAppIcon") => NullableText,
-        ("execHostOption", "state") => {
-            Object(&[("hosts", HOSTS), ("selection", NullableSelection)])
-        }
-        ("execHostOption", "setSelection") => SELECTION,
+        ("execHostOption", "watchHosts") => HOSTS,
+        ("execHostOption", "createWorkspace") => Object(&[("path", Text)]),
         ("execHostOption", "listDirectories") => Object(&[
             ("path", Text),
             ("root", Text),
@@ -158,10 +126,7 @@ fn result(entry: &JsRemoteMethod) -> Option<Shape> {
     })
 }
 fn void(entry: &JsRemoteMethod) -> bool {
-    matches!(
-        (entry.namespace, entry.method),
-        ("execHostOption", "clearSelection") | ("cuaAccess", "setSystemInputBlocked")
-    )
+    (entry.namespace, entry.method) == ("cuaAccess", "setSystemInputBlocked")
 }
 pub(super) fn contract(entry: &JsRemoteMethod, desc: &mut InvocationDescriptor) {
     desc.result = match result(entry) {
@@ -197,7 +162,7 @@ pub(super) fn project(entry: &JsRemoteMethod, mut value: Value) -> Result<Value,
 #[cfg(test)]
 mod tests {
     use super::super::{
-        JS_REMOTE_METHODS, LiveSession, TypertGatewayDispatcher, register_scoped_js_remotes,
+        JS_REMOTE_METHODS, TypertGatewayDispatcher, register_scoped_js_remotes,
         register_unary,
     };
     use super::*;
@@ -302,16 +267,11 @@ mod tests {
                 "removeSessions" | "setPrimarySession" => {
                     json!({"shareId":"r","sessionIds":["b"],"private":true})
                 }
-                "state" => {
-                    assert!(call.cancellation);
-                    assert_eq!(call.parameters, [JsRemoteParameter::Session]);
-                    json!({"hosts":[],"selection":null})
-                }
-                "setSelection" => {
+                "createWorkspace" => {
                     self.entered.notify_one();
                     return std::future::pending().await;
                 }
-                "clearSelection" | "setSystemInputBlocked" => Value::Null,
+                "setSystemInputBlocked" => Value::Null,
                 "systemInputConfiguration" => json!({"blocked":false,"writable":true}),
                 "sessionAppIcon" => json!("icon"),
                 "animationsAvailable" => json!(true),
@@ -350,15 +310,6 @@ mod tests {
         let mut gateway = TypertGatewayDispatcher::new();
         gateway.remote_access = Some(Arc::new(Allow));
         let bridge = Arc::new(Probe::default());
-        let agents = LiveAgentRegistry::new();
-        let mut header = dsh_core::session_header::SessionHeader::new("s".into(), 1);
-        header.cwd = Some("/fixture".into());
-        agents
-            .activate(
-                LiveSession::new(header, vec![]).unwrap(),
-                Default::default(),
-            )
-            .unwrap();
         register_unary(
             &mut gateway,
             "cuaAccess",
@@ -370,7 +321,6 @@ mod tests {
             &mut gateway,
             Arc::new(JsCompatFacade::new(bridge.clone())),
             JS_REMOTE_METHODS,
-            Some(agents.clone()),
             None,
         );
         let shares = "liveshareShares";
@@ -393,14 +343,12 @@ mod tests {
             (cua, "sessionApps", session.clone()),
             (cua, "sessionAppIcon", json!({"sessionId":"s","id":"a"})),
             (cua, "animationsAvailable", json!({})),
-            (exec, "state", session.clone()),
             (exec, "listDirectories", json!({"handle":"unknown"})),
             (
                 exec,
-                "setSelection",
-                json!({"sessionId":"s","handle":"h","cwd":"/fixture"}),
+                "createWorkspace",
+                json!({"handle":"h","cwd":"/fixture"}),
             ),
-            (exec, "clearSelection", session.clone()),
         ];
         for (ns, method, args) in &cases {
             let mut guest = request(ns, method, args.clone());
@@ -428,7 +376,7 @@ mod tests {
             ),
             (cua, "setSystemInputBlocked", json!({"blocked":1})),
             (exec, "listDirectories", json!({"handle":"h","path":null})),
-            (exec, "state", json!({"sessionId":"missing"})),
+            (exec, "createWorkspace", json!({"handle":"h"})),
         ] {
             assert!(gateway.invoke(request(ns, method, args)).await.is_err());
         }
@@ -459,7 +407,7 @@ mod tests {
                     gateway.invoke(call).await.unwrap_err().code,
                     "gateway/service-unavailable"
                 ),
-                "setSelection" => {
+                "createWorkspace" => {
                     let signal = CancelToken::new();
                     call.signal = Some(signal.clone());
                     let stop = async {
@@ -485,15 +433,6 @@ mod tests {
             bridge.calls.lock().unwrap()[0].args[0]
                 .get("private")
                 .is_none()
-        );
-        agents.dispose(&"s".into());
-        assert_eq!(
-            gateway
-                .invoke(request(exec, "state", session))
-                .await
-                .unwrap_err()
-                .code,
-            "session/not-found"
         );
     }
 }

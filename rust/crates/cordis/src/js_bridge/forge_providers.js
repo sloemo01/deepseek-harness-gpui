@@ -1,5 +1,6 @@
-// The forge package in the app takes a provider with flat members. A provider
-// in the 0.4.0 form hands them over in groups, so `register` flattens it.
+// The forge package takes a provider with flat members up to 0.3.0 and one with
+// its members in groups from 0.4.0 on. A plugin may hand over either form, so
+// `register` turns it into the one that the package in the app takes.
 function flatForgeProvider(provider) {
   const flat = {};
   const take = (group, member, name = member) => {
@@ -69,5 +70,59 @@ function takeGroupedForgeProviders(service) {
       this.providersChanged?.(forge);
     };
     return dispose;
+  };
+}
+
+function groupedForgeProvider(flat) {
+  // The members of one group that the provider has, or undefined without any.
+  const group = (...members) => {
+    const taken = {};
+    for (const member of members) {
+      const [name, earlier] = Array.isArray(member) ? member : [member, member];
+      if (typeof flat[earlier] === 'function') taken[name] = flat[earlier].bind(flat);
+    }
+    return Object.keys(taken).length > 0 ? taken : undefined;
+  };
+  const provider = group('repositoryFromRemote', 'changeRequestFromUrl', 'changeRequestUrl', 'readiness') ?? {};
+  for (const name of ['forge', 'hosts', 'label', 'changeRequestNoun']) provider[name] = flat[name];
+  // A lookup answers with a failure now. It threw one before.
+  provider.findByHead = async (...args) => {
+    try { return await flat.findByHead(...args); }
+    catch (error) {
+      if (typeof error?.code !== 'string' || error.name === 'AbortError') throw error;
+      return { code: error.code, message: error.message };
+    }
+  };
+  const briefs = group('fetchBriefs');
+  if (briefs !== undefined) briefs.briefBatchSize = flat.briefBatchSize;
+  provider.status = { ...group('fetch', 'fetchChecks'), snapshotBatchSize: flat.snapshotBatchSize, briefs };
+  provider.actions = {
+    ...group('markReady', 'merge', 'changeState', 'setAutoMerge', 'updateBranch', 'rerunChecks'),
+    reviewers: group('requestReviews', 'reviewerCandidates'),
+  };
+  provider.code = { ...group('diff', 'fileText', 'fileUrl', 'mergeBase'), history: group('commits', 'compare') };
+  const viewed = group('viewedFiles', 'setViewed');
+  const review = group(['read', 'readReview'], ['write', 'writeReview'], ['submit', 'submitReview']);
+  if (review !== undefined || viewed !== undefined) provider.review = { ...review, viewed };
+  provider.discussion = group('readDescription', 'readActivity', 'addComment');
+  const lists = group(['list', 'listForViewer'], ['count', 'countForViewer']);
+  if (flat.viewer !== undefined && lists !== undefined) provider.viewer = { ...flat.viewer, ...lists };
+  return provider;
+}
+
+// For a forge package with its calls in six services: the calls of 0.3.0 on
+// `ctx.forge`, such as `ctx.forge.readReview`, and its flat providers.
+function keepEarlierForge(service, parts) {
+  if (groupedForgeServices.has(service)) return;
+  groupedForgeServices.add(service);
+  for (const [part, members] of Object.entries(parts)) {
+    for (const member of members) {
+      const [name, earlier] = Array.isArray(member) ? member : [member, member];
+      service.prototype[earlier] = function (...args) { return this.ctx.get(`forge.${part}`)[name](...args); };
+    }
+  }
+  const register = service.prototype.register;
+  service.prototype.register = function (provider) {
+    return register.call(this, isGroupedForgeProvider(provider) ? provider : groupedForgeProvider(provider));
   };
 }

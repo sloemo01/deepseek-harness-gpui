@@ -42,9 +42,10 @@ impl Plugin for BrowserSurfacePlugin {
 }
 
 /// Screen packages whose main entry is a Host service the native client calls, so the row must run.
-const HOST_SERVICE_SCREEN_PACKAGES: [&str; 2] = [
+const HOST_SERVICE_SCREEN_PACKAGES: [&str; 3] = [
     "@deepseek-ai/dsh-client-ui-connectors",
     "@deepseek-ai/dsh-client-ui-connector-account",
+    "@deepseek-ai/dsh-client-ui-worktree",
 ];
 
 fn browser_surface_package(name: &str) -> bool {
@@ -226,6 +227,7 @@ mod tests {
                 {"name":"@deepseek-ai/dsh-client-ui-chat"},
                 {"name":"@deepseek-ai/dsh-client-ui-connectors"},
                 {"name":"@deepseek-ai/dsh-client-ui-connector-account"},
+                {"name":"@deepseek-ai/dsh-client-ui-worktree"},
                 {"name":"@deepseek-ai/dsh-client-resources"},
                 {"name":"@deepseek-ai/dsh-agent"},
                 {"name":"@deepseek-ai/dsh-client-modules"}

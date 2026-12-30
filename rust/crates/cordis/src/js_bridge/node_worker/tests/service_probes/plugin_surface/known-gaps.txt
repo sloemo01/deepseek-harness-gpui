@@ -927,6 +927,15 @@ runtime/remote/deviceHub/presence
 runtime/remote/deviceHub/reportBrowserDetails
 runtime/remote/deviceHub/reportRecognition
 runtime/remote/deviceHub/requestLogout
+runtime/remote/execHostOption/clearSelection
+runtime/remote/execHostOption/setSelection
+runtime/remote/execHostOption/state
+runtime/remote/forgePanel/cancelWorktree
+runtime/remote/forgePanel/continueInProject
+runtime/remote/forgePanel/retryWorktree
+runtime/remote/forgePanel/stopCreation
+runtime/remote/forgePanel/worktreeBases
+runtime/remote/forgePanel/worktreeCleanup
 runtime/remote/imConnectorController/check
 runtime/remote/imConnectorController/create
 runtime/remote/imConnectorController/provision

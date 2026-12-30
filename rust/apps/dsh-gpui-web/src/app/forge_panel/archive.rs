@@ -1,5 +1,5 @@
 //! The worktree plugin may schedule cleanup only after the archive completes.
-use super::unary;
+use super::{unary, worktree_ui};
 use crate::app::Hero;
 use gpui::{Context, Window};
 use serde::Deserialize;
@@ -40,10 +40,17 @@ impl Hero {
         }
         cx.spawn_in(window, async move |owner, cx| {
             let mut revision = None;
+            let mut own = true;
             loop {
                 let args = json!({"sessionId":session, "revision":revision});
-                let Ok(state) = unary::<Cleanup>("forgePanel/worktreeCleanup", args).await else {
-                    return;
+                let method = worktree_ui::endpoint(own, "forgePanel/worktreeCleanup");
+                let state = match unary::<Cleanup>(method, args).await {
+                    Ok(state) => state,
+                    Err(failure) if own && worktree_ui::not_served(&failure) => {
+                        own = false;
+                        continue;
+                    }
+                    Err(_) => return,
                 };
                 if let Some(update) = notice(&state.status, single, revision.is_some()) {
                     let _ = owner.update_in(cx, |hero, window, cx| {

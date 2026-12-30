@@ -146,6 +146,66 @@ async fn the_parts_of_the_forge_service_answer_as_in_0_4_0() {
     f.bridge.shutdown().await.unwrap();
 }
 
+// The service of 0.4.0 in short: it brings the parts itself.
+const DIVIDED_FORGE: &str = r#"
+const part = (ctx, name, members) => {
+  const service = { ctx, ...members };
+  Object.defineProperty(service, Symbol.for('cordis.tracker'), { value: { property: 'ctx' } });
+  ctx.reflect.provide(name, service);
+};
+export default class ForgeService {
+  constructor(ctx) {
+    this.ctx = ctx;
+    Object.defineProperty(this, Symbol.for('cordis.tracker'), { value: { property: 'ctx' } });
+    ctx.reflect.provide('forge', this);
+    const held = this.held = new Map();
+    part(ctx, 'forge:review', { async read(ref, sha) { return `${await held.get('probe').review.read(ref, sha)} for ${this.ctx.asker}`; } });
+    part(ctx, 'forge:status', { latest(ref) { return `latest ${ref} for ${this.ctx.asker}`; } });
+    part(ctx, 'forge:viewer', { sources() { return [...held.values()].filter((one) => one.viewer).map((one) => one.forge); } });
+  }
+  register(provider) { this.held.set(provider.forge, provider); }
+  async findByHead(...args) { return await this.held.get('probe').findByHead(...args); }
+}
+"#;
+
+// A plugin of 0.3.0: flat members, and a lookup that throws.
+const EARLIER_PROVIDER: &str = r#"
+import assert from 'node:assert/strict';
+export const inject = ['forge'];
+export async function apply(root) {
+  const ctx = root.extend({ asker: 'reviewer' });
+  ctx.forge.register({
+    forge: 'probe', hosts: ['fixture.invalid'], label: 'Probe', changeRequestNoun: 'request', prefix: 'review',
+    async readReview(ref, sha) { return `${this.prefix} ${ref} ${sha}`; },
+    async findByHead(repository) {
+      if (repository === 'mine') return ['r1'];
+      throw Object.assign(new Error('not signed in'), { code: 'auth' });
+    },
+  });
+  assert.equal(await ctx.forge.readReview('r1', 'abc'), 'review r1 abc for reviewer');
+  assert.equal(await ctx.forge.review.read('r1', 'abc'), 'review r1 abc for reviewer');
+  assert.equal(ctx.forge.latest('r1'), 'latest r1 for reviewer');
+  assert.deepEqual(ctx.forge.viewerSources(), []);
+  assert.deepEqual(await ctx.forge.findByHead('mine', 'topic'), ['r1']);
+  assert.deepEqual(await ctx.forge.findByHead('other', 'topic'), { code: 'auth', message: 'not signed in' });
+  globalThis.__reviewed = true;
+}
+"#;
+
+#[tokio::test]
+async fn an_earlier_plugin_uses_the_divided_forge_service() {
+    let f = Fixture::new();
+    let package = "node_modules/@deepseek-ai/dsh-experimental-forge";
+    fs::create_dir_all(f.dir.path().join(package)).unwrap();
+    let forge = f.activate(&format!("{package}/index.mjs"), DIVIDED_FORGE).await;
+    let plugin = f.activate("earlier.mjs", EARLIER_PROVIDER).await;
+    let reviewed = f.bridge.eval_expression("globalThis.__reviewed", &f.scope).await.unwrap();
+    assert_eq!(reviewed, EvalValue::Value(json!(true)));
+    f.dispose(&plugin).await;
+    f.dispose(&forge).await;
+    f.bridge.shutdown().await.unwrap();
+}
+
 /// Finds one chat for "walrus" and never answers "slow".
 struct Chats;
 
@@ -198,6 +258,40 @@ export async function apply(ctx) {
   await assert.rejects(ctx.sessionSearch.search({ query: 'walrus' }), { code: 'SESSION_SEARCH_DISABLED' });
 }
 "#;
+
+const SEARCH_ERROR: &str = r#"
+export class SessionSearchError extends Error {
+  constructor(message, code, options) { super(message, options); this.code = code; }
+}
+"#;
+
+// The model's search tool, which brings the package with the error class.
+const SEARCH_TOOL: &str = r#"
+import assert from 'node:assert/strict';
+import { SessionSearchError } from '@deepseek-ai/dsh-session-search';
+export async function apply(ctx) {
+  const refused = (code) => (error) => error instanceof SessionSearchError && error.code === code;
+  await assert.rejects(ctx.sessionSearch.searchSession({ sessionId: 'x', query: 'a' }), refused('SESSION_SEARCH_SESSION_NOT_FOUND'));
+  const signal = AbortSignal.abort();
+  await assert.rejects(ctx.sessionSearch.search({ query: 'walrus' }, { signal }), refused('SESSION_SEARCH_ABORTED'));
+}
+"#;
+
+#[tokio::test]
+async fn a_refused_search_is_an_error_of_the_plugins_own_package() {
+    let mut f = Fixture::new();
+    f.scope.service_names.push("sessionPersistence".into());
+    f.bridge.add_host_service_handler(Arc::new(Chats));
+    let scope = f.dir.path().join("node_modules/@deepseek-ai");
+    let package = scope.join("dsh-session-search");
+    fs::create_dir_all(&package).unwrap();
+    fs::create_dir_all(scope.join("dsh-tool-session-query/lib")).unwrap();
+    let manifest = json!({ "name": "@deepseek-ai/dsh-session-search", "type": "module", "exports": "./index.js" });
+    fs::write(package.join("package.json"), manifest.to_string()).unwrap();
+    fs::write(package.join("index.js"), SEARCH_ERROR).unwrap();
+    f.activate("node_modules/@deepseek-ai/dsh-tool-session-query/lib/index.mjs", SEARCH_TOOL).await;
+    f.bridge.shutdown().await.unwrap();
+}
 
 #[tokio::test]
 async fn a_plugin_searches_the_chats_as_in_0_4_0() {
@@ -290,7 +384,7 @@ fn a_workspace_registry_answers_to_the_names_of_0_4_0() {
 try {
   const assert = (await import('node:assert/strict')).default;
   const folder = fs.realpathSync(process.cwd());
-  const row = { id: 'w', path: folder, title: 'here', createdAt: 'then', updatedAt: 'now', sessionIds: ['chat'] };
+  const row = { id: 'w', path: folder, otherFolders: ['/two'], title: 'here', createdAt: 'then', updatedAt: 'now', sessionIds: ['chat'] };
   hostRowsSync = () => ({ workspaces: [row], archivedSessionIds: [], pinnedSessionIds: [] });
   class WorkspaceRegistry { enqueueOperation() {} }
   const registry = new WorkspaceRegistry();
@@ -299,10 +393,38 @@ try {
   assert.equal(workspace.path, folder);
   assert.equal(registry.resolveBySession('other'), undefined);
   assert.equal(registry.environments.mainDirectory(workspace.defaultEnvironmentId), folder);
-  assert.deepEqual(registry.environments.get('w').resources, [{ kind: 'dir', path: folder }]);
+  const folders = [{ kind: 'dir', path: folder }, { kind: 'dir', path: '/two' }];
+  assert.deepEqual(registry.environments.get('w').resources, folders);
   assert.equal((await registry.findByMainDirectory(folder))[0], workspace);
   assert.throws(() => registry.environments.mainDirectory('gone'), { code: 'ENVIRONMENT_UNKNOWN' });
-  await assert.rejects(registry.environments.setResources('w', []), { code: 'ENVIRONMENT_RESOURCES_INVALID' });
+  const asked = [];
+  remoteInvoke = async (service, method, { request }) => {
+    asked.push([service, method, request.environmentId]);
+    if (request.resources.length === 0) throw new Error('an environment needs at least one directory');
+    row.otherFolders = request.resources.slice(1).map((resource) => resource.path);
+  };
+  await assert.rejects(registry.environments.setResources('w', []), {
+    code: 'ENVIRONMENT_RESOURCES_INVALID', message: 'an environment needs at least one directory',
+  });
+  assert.deepEqual((await registry.environments.setResources('w', [folders[0]])).resources, [folders[0]]);
+  assert.deepEqual(asked, [['workspace', 'updateEnvironment', 'w'], ['workspace', 'updateEnvironment', 'w']]);
+
+  // A registry of 0.4.0 reads environments of its own until it has started.
+  const start = Symbol.for('cordis.init');
+  const seen = [];
+  const Service = class { constructor() { routeWorkspacesThroughHost(this); } };
+  const Newer = { WorkspaceRegistry: class WorkspaceRegistry extends Service {
+    environments;
+    constructor() { super(); this.environments = { get: (id) => `own ${id}` }; }
+    enqueueOperation() {}
+    resolveBySession() { return 'own'; }
+    async [start]() { seen.push(this.environments.get('w')); }
+  } }.WorkspaceRegistry;
+  const newer = new Newer();
+  await newer[start]();
+  assert.deepEqual(seen, ['own w']);
+  assert.equal(newer.environments.mainDirectory('w'), folder);
+  assert.equal(newer.resolveBySession('chat').id, 'w');
   console.error('newer-names-workspaces-passed'); process.stderr.write('\n', () => process.exit(0));
 } catch (error) { console.error(error?.stack ?? error); process.stderr.write('\n', () => process.exit(1)); }
 "#,

@@ -12666,8 +12666,14 @@ const FORGE_PARTS = {
   viewer: [['sources', 'viewerSources'], ['list', 'listForViewer'], ['count', 'countForViewer']],
 };
 
+// Forge packages that have these services themselves. Such a class lacks the
+// earlier calls until `keepEarlierForge` adds them, so it is told apart once.
+const dividedForges = new WeakSet();
+
 function nameForgeParts(service) {
-  takeGroupedForgeProviders(service);
+  if (typeof service.prototype?.register === 'function' && typeof service.prototype.markReady !== 'function') dividedForges.add(service);
+  if (dividedForges.has(service)) keepEarlierForge(service, FORGE_PARTS);
+  else takeGroupedForgeProviders(service);
   for (const part of Object.keys(FORGE_PARTS)) {
     Object.defineProperty(service.prototype, part, { configurable: true, get() { return this.ctx.get(`forge.${part}`); } });
   }
@@ -14904,6 +14910,11 @@ function installBridgeProjections(scope, scopeServices) {
   if (names.includes('sessionPersistence') && serviceRegistry.sessionSearch === undefined && !serviceOwners.has('sessionSearch')) {
     serviceRegistry.sessionSearch = makeSessionSearchProjection();
     serviceOwners.set('sessionSearch', 'bridge-projection');
+  }
+  if ((names.includes('llm') || names.includes('auxiliaryModel'))
+      && serviceRegistry.auxiliaryModel === undefined && !serviceOwners.has('auxiliaryModel')) {
+    serviceRegistry.auxiliaryModel = makeAuxiliaryModelProjection();
+    serviceOwners.set('auxiliaryModel', 'bridge-projection');
   }
   if (names.includes('clientModules') && !Object.hasOwn(scope?.isolationRealms ?? {}, 'clientModules')
       && serviceRegistry.clientModules === undefined && !serviceOwners.has('clientModules')) {
@@ -17465,7 +17476,7 @@ async function handleActivate(params) {
     });
     activation.applySyncPhase = false;
     await applyResult;
-    if (isForge) provideForgeParts(proxiedCtx);
+    if (isForge && !dividedForges.has(plugin)) provideForgeParts(proxiedCtx);
     if (pendingEffects.length > 0) {
       await Promise.all(pendingEffects);
     }

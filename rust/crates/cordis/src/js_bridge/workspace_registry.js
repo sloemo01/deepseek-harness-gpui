@@ -177,7 +177,8 @@ function routeWorkspacesThroughHost(registry) {
     }, 'deleteSession', 1),
   });
 
-  if (registry.environments === undefined) addNewerWorkspaceNames(registry, { read, rows, entityOf });
+  const nameEnvironments = addNewerWorkspaceNames(registry, { read, rows, entityOf, change });
+  nameEnvironments();
 
   // Plugins that extend the registry also use what it stores. The bundled
   // registry reads and fills a storage of its own while it starts; from then
@@ -194,6 +195,7 @@ function routeWorkspacesThroughHost(registry) {
           return await Reflect.apply(ownStart, this, []);
         } finally {
           started = true;
+          nameEnvironments();
         }
       },
     });
@@ -250,14 +252,21 @@ function routeWorkspacesThroughHost(registry) {
   });
 }
 
-// The workspace names of 0.4.0, for a registry from before it.
-function addNewerWorkspaceNames(registry, { read, rows, entityOf }) {
+// The workspace names of 0.4.0. A registry of that version keeps environments of
+// its own and reads them while it starts, so the returned function puts the
+// application's in their place afterwards.
+function addNewerWorkspaceNames(registry, { read, rows, entityOf, change }) {
   const environmentError = (message, code) => Object.assign(new Error(message), { code });
   const rowOf = (id) => read()?.workspaces.find((candidate) => candidate.id === id);
   const get = (id) => {
     const row = rowOf(id);
     return row === undefined ? undefined
-      : { id, resources: [{ kind: 'dir', path: row.path }], createdAt: row.createdAt, updatedAt: row.updatedAt };
+      : {
+        id,
+        resources: [row.path, ...(row.otherFolders ?? [])].map((path) => ({ kind: 'dir', path })),
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      };
   };
   const require = (id) => {
     const found = get(id);
@@ -275,9 +284,14 @@ function addNewerWorkspaceNames(registry, { read, rows, entityOf }) {
     get,
     require,
     mainDirectory: (id) => require(id).resources[0].path,
-    async setResources(id) {
+    async setResources(id, resources) {
       require(id);
-      throw environmentError('the folder of a workspace cannot be changed yet', 'ENVIRONMENT_RESOURCES_INVALID');
+      try {
+        await change('updateEnvironment', { environmentId: id, resources });
+      } catch (error) {
+        throw environmentError(error.message, 'ENVIRONMENT_RESOURCES_INVALID');
+      }
+      return require(id);
     },
     async unavailable(resources) {
       const found = [];
@@ -286,13 +300,26 @@ function addNewerWorkspaceNames(registry, { read, rows, entityOf }) {
     },
   };
   const add = (name, value) => Object.defineProperty(registry, name, { configurable: true, writable: true, value });
-  add('environments', environments);
+  const own = Object.getPrototypeOf(registry);
   add('findByMainDirectory', async (file) => {
+    const state = read();
+    if (state === undefined) return await own.findByMainDirectory?.call(registry, file) ?? [];
     const canonical = await fs.promises.realpath(file);
-    return rows(read()).filter((row) => row.path === canonical).map(entityOf);
+    return rows(state).filter((row) => row.path === canonical).map(entityOf);
   });
   add('resolveBySession', (sessionId) => {
-    const row = rows(read()).find((candidate) => candidate.sessionIds.includes(sessionId));
+    const state = read();
+    if (state === undefined) return own.resolveBySession?.call(registry, sessionId);
+    const row = rows(state).find((candidate) => candidate.sessionIds.includes(sessionId));
     return row === undefined ? undefined : entityOf(row);
   });
+  return () => {
+    const kept = registry.environments;
+    if (kept === environments) return;
+    Object.defineProperty(registry, 'environments', {
+      configurable: true,
+      get: () => (kept !== undefined && read() === undefined ? kept : environments),
+      set: (value) => { Object.defineProperty(registry, 'environments', { configurable: true, writable: true, value }); },
+    });
+  };
 }

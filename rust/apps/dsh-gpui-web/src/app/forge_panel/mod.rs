@@ -11,12 +11,13 @@ pub(super) use archive::CleanupNotice;
 mod copy;
 pub(super) mod model;
 mod view;
+pub(super) mod worktree_ui;
 
 use dsh_experimental_client_ui_forge::units::u044::types::ForgePanelState;
 use dsh_ui_prelude::Catalog;
 use dsh_ui_prelude::gpui::SharedString;
 use gpui::{App, Context, EventEmitter, Instant};
-use serde::{Deserialize, de::DeserializeOwned};
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::transport::{self, Mux};
@@ -88,6 +89,8 @@ pub(crate) struct ForgePanel {
     pub(super) local_mark: ChangeMark,
     card_marks: std::collections::HashMap<String, CardMarks>,
     _mux: Option<Mux>,
+    /// Present where the packages serve worktrees apart from this panel.
+    split: Option<worktree_ui::Split>,
 }
 
 #[derive(Default)]
@@ -178,6 +181,7 @@ impl ForgePanel {
             local_mark: ChangeMark::default(),
             card_marks: Default::default(),
             _mux: None,
+            split: None,
         };
         if !panel.session.is_empty() {
             panel.follow(cx);
@@ -210,6 +214,9 @@ impl ForgePanel {
         self.stream += 1;
         let stream = self.stream;
         self.disconnected = false;
+        if let Some(split) = self.split.as_mut() {
+            split.reopen();
+        }
         let owner = cx.weak_entity();
         let failed = owner.clone();
         let items = cx.to_async();
@@ -218,24 +225,10 @@ impl ForgePanel {
         let mux = Mux::open(
             &[("forgePanel/follow", json!({"sessionId": session}))],
             move |_, value| {
-                let wire = ForgePanelState::deserialize(&value)
-                    .map_err(|error| log::warn!("forgePanel/follow state: {error}"))
-                    .ok()
-                    .map(Box::new);
-                let Ok(state) = serde_json::from_value::<PanelState>(value) else {
-                    log::warn!("forgePanel/follow sent a state this client cannot read");
-                    return;
-                };
                 let _ = owner.update(&mut items.clone(), |panel, cx| {
-                    if panel.stream != stream || panel.disconnected {
-                        return;
+                    if panel.stream == stream && !panel.disconnected {
+                        panel.receive(value, cx);
                     }
-                    panel.cards.retain(|url, _| {
-                        state.change_requests.iter().any(|entry| &entry.url == url)
-                    });
-                    panel.set_state(state);
-                    panel.wire = wire;
-                    cx.notify();
                 });
             },
             move |error| {
@@ -363,6 +356,7 @@ impl ForgePanel {
             return;
         }
         self.revisiting = true;
+        self.revisit_worktree(cx);
         let args = json!({"sessionId":self.session});
         cx.spawn(async move |this, cx| {
             let result = call("forgePanel/revisit", args).await;

@@ -10852,7 +10852,7 @@ const fn js_remote_as(
 /// `client-ui-cot-translation`, `deepseek-chat-import`, `claude-code-mods`,
 /// `cua` (`cuaAccess`, except the PTC rows [`cua_ptc`] serves natively),
 /// `liveshare` (`liveshareShares`), `client-ui-exec-host` (`execHostOption`),
-/// `client-ui-forge` (`forgePanel`), and
+/// `client-ui-worktree` (`worktreeUi`), `client-ui-forge` (`forgePanel`), and
 /// rc.3 `client-ui-connectors` (`connectors`). Bounded by those oracle
 /// declarations.
 const JS_REMOTE_METHODS: &[JsRemoteMethod] = &[
@@ -10892,10 +10892,10 @@ const JS_REMOTE_METHODS: &[JsRemoteMethod] = &[
     js_remote("cuaAccess", "cuaAccess", "animationsAvailable", false, false, &[]),
     js_remote("cuaAccess", "cuaAccess", "sessionAppIcon", false, false, &["sessionId", "id"]),
     js_remote("cuaAccess", "cuaAccess", "sessionApps", true, true, &["sessionId"]),
-    js_remote("execHostOption", "execHostOption", "state", false, true, &["@session"]),
+    js_remote("execHostOption", "execHostOption", "watchHosts", true, true, &[]),
+    js_remote("execHostOption", "execHostOption", "connect", true, true, &["handle"]),
     js_remote("execHostOption", "execHostOption", "listDirectories", false, true, &["handle", "path?"]),
-    js_remote("execHostOption", "execHostOption", "setSelection", false, true, &["@session", "handle", "cwd"]),
-    js_remote("execHostOption", "execHostOption", "clearSelection", false, true, &["@session"]),
+    js_remote("execHostOption", "execHostOption", "createWorkspace", false, true, &["handle", "cwd"]),
     js_remote("cuaAccess", "cuaAccess", "applications", false, false, &[]),
     js_remote("cuaAccess", "cuaAccess", "systemStatus", false, false, &[]),
     js_remote("cuaAccess", "cuaAccess", "applicationIcons", false, false, &[]),
@@ -10919,6 +10919,16 @@ const JS_REMOTE_METHODS: &[JsRemoteMethod] = &[
     js_remote("liveshareShares", "liveshareShares", "audit", false, false, &["request"]),
     js_remote("liveshareShares", "liveshareShares", "testRelay", false, false, &[]),
     js_remote("liveshareShares", "liveshareShares", "testPublish", false, false, &["request"]),
+    js_remote("worktreeUi", "worktreeUi", "follow", true, true, &["@session"]),
+    js_remote("worktreeUi", "worktreeUi", "revisit", false, true, &["@session"]),
+    js_remote("worktreeUi", "worktreeUi", "worktreeCleanup", false, false, &["sessionId", "revision"]),
+    js_remote("worktreeUi", "worktreeUi", "worktreeBases", false, true, &["@session", "query"]),
+    js_remote("worktreeUi", "worktreeUi", "requestWorktree", false, true, &["@session", "from", "name"]),
+    js_remote("worktreeUi", "worktreeUi", "cancelWorktree", false, true, &["@session"]),
+    js_remote("worktreeUi", "worktreeUi", "stopCreation", false, true, &["@session"]),
+    js_remote("worktreeUi", "worktreeUi", "retryWorktree", false, true, &["@session", "fetch"]),
+    js_remote("worktreeUi", "worktreeUi", "restoreWorktree", false, true, &["@session"]),
+    js_remote("worktreeUi", "worktreeUi", "continueInProject", false, true, &["@session"]),
     js_remote("forgePanel", "forgePanel", "follow", true, true, &["@session"]),
     js_remote("forgePanel", "forgePanel", "changeRequestStates", true, true, &[]),
     js_remote("forgePanel", "forgePanel", "reviewLists", true, true, &["query"]),
@@ -10949,8 +10959,6 @@ const JS_REMOTE_METHODS: &[JsRemoteMethod] = &[
     js_remote("forgePanel", "forgePanel", "reviewReviewerCandidates", false, true, &["url", "query"]),
     js_remote("forgePanel", "forgePanel", "reviewUpdateBranch", false, true, &["url", "method", "headSha"]),
     js_remote("forgePanel", "forgePanel", "reviewStage", false, true, &["sessionId", "url"]),
-    js_remote("forgePanel", "forgePanel", "worktreeCleanup", false, false, &["sessionId", "revision"]),
-    js_remote("forgePanel", "forgePanel", "worktreeBases", false, true, &["@session", "query"]),
     js_remote("forgePanel", "forgePanel", "diffBases", false, true, &["@session", "head", "query"]),
     js_remote("forgePanel", "forgePanel", "track", false, true, &["@session", "url"]),
     js_remote("forgePanel", "forgePanel", "dismiss", false, true, &["@session", "url"]),
@@ -10978,12 +10986,8 @@ const JS_REMOTE_METHODS: &[JsRemoteMethod] = &[
     js_remote("forgePanel", "forgePanel", "requestReviews", false, true, &["@session", "url", "reviewers"]),
     js_remote("forgePanel", "forgePanel", "reviewerCandidates", false, true, &["@session", "url", "query"]),
     js_remote("forgePanel", "forgePanel", "updateBranch", false, true, &["@session", "url", "method", "headSha"]),
-    js_remote("forgePanel", "forgePanel", "requestWorktree", false, true, &["@session", "from", "name"]),
-    js_remote("forgePanel", "forgePanel", "cancelWorktree", false, true, &["@session"]),
-    js_remote("forgePanel", "forgePanel", "stopCreation", false, true, &["@session"]),
-    js_remote("forgePanel", "forgePanel", "retryWorktree", false, true, &["@session", "fetch"]),
+    js_remote("forgePanel", "forgePanel", "requestWorktree", false, true, &["@session"]),
     js_remote("forgePanel", "forgePanel", "restoreWorktree", false, true, &["@session"]),
-    js_remote("forgePanel", "forgePanel", "continueInProject", false, true, &["@session"]),
     // `cordis-host-runner` (`DynamicCordisRunnerService`): the legacy JS
     // runner owns the dynamic Plugins the `cordis_*` tools define, so the
     // Cordis panel reads and drives them here. No method takes a signal.
@@ -11215,14 +11219,13 @@ fn register_js_remote_services(
     bridge: Arc<dsh_cordis::js_bridge::JsCompatFacade>,
     entries: &'static [JsRemoteMethod],
 ) {
-    register_scoped_js_remotes(dispatcher, bridge, entries, None, None);
+    register_scoped_js_remotes(dispatcher, bridge, entries, None);
 }
 
 fn register_scoped_js_remotes(
     dispatcher: &mut TypertGatewayDispatcher,
     bridge: Arc<dsh_cordis::js_bridge::JsCompatFacade>,
     entries: &'static [JsRemoteMethod],
-    agents: Option<dsh_core_agent::LiveAgentRegistry>,
     backend: Option<Arc<BrowserBackend>>,
 ) {
     use dsh_cordis::js_bridge::{JsRemoteReply, JsRemoteRequest};
@@ -11301,10 +11304,8 @@ fn register_scoped_js_remotes(
             Arc::new(StreamHandler { function })
         } else {
             let bridge = bridge.clone();
-            let agents = agents.clone();
             let backend = backend.clone();
             let function: UnitHandlerFn = Arc::new(move |args, invocation| {
-                let agents = agents.clone();
                 let backend = backend.clone();
                 let bridge = bridge.bridge().clone();
                 let endpoint = format!("{}/{}", entry.namespace, entry.method);
@@ -11320,7 +11321,6 @@ fn register_scoped_js_remotes(
                         }
                         rest_remotes::open_agent(entry, &args, backend).await?;
                     }
-                    rest_remotes::check_session(entry, &args, agents.as_ref())?;
                     let invocation_id = format!("remote-{id}");
                     let call = js_remote_call(entry, args, invocation_id.clone());
                     let reply = tokio::select! {
@@ -11437,7 +11437,7 @@ pub fn compose_desktop_dispatcher_with_backend(
     // Before the native surface, so the JS schedule row that the agent's tools
     // write to answers the page too; see [`JS_SCHEDULE_METHODS`].
     if let Some(bridge) = &web_bridge {
-        register_scoped_js_remotes(&mut dispatcher, bridge.clone(), JS_SCHEDULE_METHODS, None, Some(backend.clone()));
+        register_scoped_js_remotes(&mut dispatcher, bridge.clone(), JS_SCHEDULE_METHODS, Some(backend.clone()));
         if let Some(row) = &backend.schedule_row {
             bridge.bridge().add_host_service_handler(Arc::new(crate::schedule::TaskAlarm::new(
                 &backend.state_root,
@@ -11447,7 +11447,6 @@ pub fn compose_desktop_dispatcher_with_backend(
     }
     #[cfg(target_os = "macos")]
     let services = backend.background_jobs.services.clone();
-    let remote_agents = backend.agent_host.live_registry();
     let remote_backend = backend.clone();
     let import_seat = backend.chat_import_seat.clone();
     let import_ready = backend.chat_import_ready.clone();
@@ -11464,7 +11463,7 @@ pub fn compose_desktop_dispatcher_with_backend(
     chat_import::register_limits(&mut dispatcher, import_ready, web_bridge.clone());
     // After the native surface, so an endpoint with a native owner keeps it.
     if let Some(bridge) = web_bridge {
-        register_scoped_js_remotes(&mut dispatcher, bridge, JS_REMOTE_METHODS, Some(remote_agents), Some(remote_backend));
+        register_scoped_js_remotes(&mut dispatcher, bridge, JS_REMOTE_METHODS, Some(remote_backend));
     } else {
         // Without a worker the legacy runner cannot exist; the stub keeps the
         // Cordis panel's inventory read answering.

@@ -43,7 +43,7 @@ use gpui::{
 use serde_json::json;
 
 use super::Hero;
-use super::forge_panel::{self, ForgeCopy};
+use super::forge_panel::{self, ForgeCopy, worktree_ui};
 
 const MENU: &str = "forge-worktree-menu";
 /// Whether a new name starts with the prefix; the original client's key.
@@ -106,9 +106,9 @@ fn locale(cx: &App) -> &'static str {
 }
 
 fn result_of(code: Option<&str>) -> WorktreeRequestResult {
-    match code {
-        Some("forgePanel/branch-exists") => WorktreeRequestResult::BranchExists,
-        Some("forgePanel/invalid-name") => WorktreeRequestResult::InvalidName,
+    match worktree_ui::refusal(code) {
+        Some("branch-exists") => WorktreeRequestResult::BranchExists,
+        Some("invalid-name") => WorktreeRequestResult::InvalidName,
         _ => WorktreeRequestResult::Failed,
     }
 }
@@ -117,6 +117,13 @@ impl Hero {
     /// State of the shown Session's checkout and worktree.
     fn forge_state<'a>(&self, cx: &'a App) -> Option<&'a ForgePanelState> {
         self.session_forge.as_ref()?.read(cx).wire.as_deref()
+    }
+
+    /// Whether the shown Session's worktree calls go to `worktreeUi`.
+    fn worktrees_apart(&self, cx: &App) -> bool {
+        self.session_forge
+            .as_ref()
+            .is_some_and(|panel| panel.read(cx).worktrees_apart())
     }
 
     /// Whether the start page shows the worktree option.
@@ -173,6 +180,7 @@ impl Hero {
         };
         let mut args = fields;
         args["sessionId"] = json!(session);
+        let method = worktree_ui::endpoint(self.worktrees_apart(cx), method);
         cx.spawn_in(window, async move |this, cx| {
             let result = forge_panel::call(method, args).await;
             let _ = this.update_in(cx, |hero, window, cx| {
@@ -195,8 +203,8 @@ impl Hero {
     ) {
         let Err(error) = result else { return };
         log::warn!("worktree request failed: {}", error.message);
-        let key = match error.code.as_deref() {
-            Some("forgePanel/session-started") => "toast.worktreeStarted",
+        let key = match worktree_ui::refusal(error.code.as_deref()) {
+            Some("session-started") => "toast.worktreeStarted",
             _ => failure,
         };
         self.show_warning_toast(forge_panel::copy(cx).t(key), window, cx);
@@ -223,7 +231,24 @@ impl Hero {
 
     /// Ask for a worktree from the branch the Workspace has checked out.
     pub(super) fn ask_for_worktree(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.request_worktree(None, None, window, cx);
+        let Some(session) = self.turn.session.clone() else {
+            return;
+        };
+        let args = json!({ "sessionId": session, "from": null, "name": null });
+        // This can run before the first panel state says which service there is.
+        cx.spawn_in(window, async move |this, cx| {
+            let mut result = forge_panel::call("worktreeUi/requestWorktree", args.clone()).await;
+            if result.as_ref().is_err_and(worktree_ui::not_served) {
+                result = forge_panel::call("forgePanel/requestWorktree", args).await;
+            }
+            let _ = this.update_in(cx, |hero, window, cx| {
+                if hero.turn.session.as_ref() == Some(&session) {
+                    hero.worktree_settled(result, "toast.worktreeFailed", window, cx);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     fn toggle_worktree(&mut self, checked: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -289,6 +314,7 @@ impl Hero {
         menu.read += 1;
         let read = menu.read;
         let query = menu.search.read(cx).value().to_owned();
+        let method = worktree_ui::endpoint(self.worktrees_apart(cx), "forgePanel/worktreeBases");
         cx.spawn_in(window, async move |this, cx| {
             if !query.is_empty() {
                 cx.background_executor().timer(SEARCH_DELAY).await;
@@ -303,7 +329,7 @@ impl Hero {
                 return;
             }
             let listing = forge_panel::unary::<ForgeWorktreeBases>(
-                "forgePanel/worktreeBases",
+                method,
                 json!({ "sessionId": session, "query": query }),
             )
             .await;
@@ -1578,6 +1604,14 @@ mod tests {
         assert_eq!(
             result_of(Some("forgePanel/session-started")),
             WorktreeRequestResult::Failed
+        );
+        assert_eq!(
+            result_of(Some("worktreeUi/branch-exists")),
+            WorktreeRequestResult::BranchExists
+        );
+        assert_eq!(
+            result_of(Some("worktreeUi/invalid-name")),
+            WorktreeRequestResult::InvalidName
         );
         assert_eq!(result_of(None), WorktreeRequestResult::Failed);
     }

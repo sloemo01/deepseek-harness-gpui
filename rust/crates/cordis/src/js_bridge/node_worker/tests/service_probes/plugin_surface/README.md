@@ -15,6 +15,8 @@ The integration target is intentional: `cargo test --lib` alone does **not** run
 - `runtime/event` and `runtime/remote`: independent source evidence for host event production and remote wiring, not end-to-end delivery or dispatch. `session/event` checks the persisted event vocabulary separately. Client declarations do not imply a working renderer.
 - `route/`: original web registrations vs native route evidence, including the HTTP verb or upgrade. A wildcard row is a distinct obligation, never evidence for an individual endpoint.
 
+Nine page calls of rc.4 are gaps on purpose: `execHostOption/{clearSelection,setSelection,state}` and the worktree calls of `forgePanel`. The packages of 0.4.0-rc.2 no longer have them. Its own pages call `execHostOption/createWorkspace` and `worktreeUi` instead, which the app answers.
+
 A gap means the specified evidence was not found, not necessarily that no implementation exists. Each channel is checked separately: a catalog gap cannot hide a worker regression. Review omissions against source and retain focused behavior tests.
 
 ## Reviewing changes
