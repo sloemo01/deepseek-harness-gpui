@@ -28,6 +28,7 @@ pub mod markdown;
 pub mod metrics;
 pub mod navigation;
 pub mod panel;
+pub mod retry_row;
 pub mod scroll;
 pub mod scrollbar;
 pub mod menu_style;

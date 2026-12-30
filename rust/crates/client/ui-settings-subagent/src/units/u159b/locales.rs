@@ -84,7 +84,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             }
             "subagentModelSelectionAllowed" => "Models agents may choose",
             "subagentModelSelectionLoading" => "Loading models…",
-            "subagentModelSelectionLoadFailed" => "Models could not be loaded.",
+            "subagentModelSelectionLoadFailed" => "Models could not be loaded",
             "subagentModelSelectionRetry" => "Retry",
             "subagentModelSelectionPartial" => {
                 "Some model providers could not be loaded; saved choices remain removable."
@@ -135,7 +135,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             }
             "subagentModelSelectionAllowed" => "Agent 可选择的模型",
             "subagentModelSelectionLoading" => "正在加载模型…",
-            "subagentModelSelectionLoadFailed" => "无法加载模型。",
+            "subagentModelSelectionLoadFailed" => "无法加载模型",
             "subagentModelSelectionRetry" => "重试",
             "subagentModelSelectionPartial" => "部分模型提供方暂时无法加载；已保存的选择仍可移除。",
             "subagentModelSelectionUnavailable" => "当前不可用",
@@ -188,7 +188,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             }
             "subagentModelSelectionAllowed" => "エージェントが選択可能なモデル",
             "subagentModelSelectionLoading" => "モデルを読み込み中…",
-            "subagentModelSelectionLoadFailed" => "モデルを読み込めませんでした。",
+            "subagentModelSelectionLoadFailed" => "モデルを読み込めませんでした",
             "subagentModelSelectionRetry" => "再試行",
             "subagentModelSelectionPartial" => {
                 "一部のモデルプロバイダーを読み込めませんでした。保存済みの選択肢は引き続き削除できます。"
@@ -253,7 +253,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             }
             "subagentModelSelectionAllowed" => "Los agentes modelos pueden elegir",
             "subagentModelSelectionLoading" => "Cargando modelos…",
-            "subagentModelSelectionLoadFailed" => "No se pudieron cargar los modelos.",
+            "subagentModelSelectionLoadFailed" => "No se pudieron cargar los modelos",
             "subagentModelSelectionRetry" => "Reintentar",
             "subagentModelSelectionPartial" => {
                 "No se pudieron cargar algunos proveedores de modelos; Las opciones guardadas siguen siendo extraíbles."
@@ -318,7 +318,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             }
             "subagentModelSelectionAllowed" => "Les agents modèles peuvent choisir",
             "subagentModelSelectionLoading" => "Chargement des modèles…",
-            "subagentModelSelectionLoadFailed" => "Les modèles n'ont pas pu être chargés.",
+            "subagentModelSelectionLoadFailed" => "Les modèles n'ont pas pu être chargés",
             "subagentModelSelectionRetry" => "Réessayer",
             "subagentModelSelectionPartial" => {
                 "Certains fournisseurs de modèles n'ont pas pu être chargés ; les choix enregistrés restent amovibles."
@@ -385,7 +385,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             }
             "subagentModelSelectionAllowed" => "Modelagenten können wählen",
             "subagentModelSelectionLoading" => "Modelle werden geladen…",
-            "subagentModelSelectionLoadFailed" => "Modelle konnten nicht geladen werden.",
+            "subagentModelSelectionLoadFailed" => "Modelle konnten nicht geladen werden",
             "subagentModelSelectionRetry" => "Erneut versuchen",
             "subagentModelSelectionPartial" => {
                 "Einige Modellanbieter konnten nicht geladen werden; Gespeicherte Auswahlmöglichkeiten bleiben entfernbar."
@@ -446,7 +446,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             }
             "subagentModelSelectionAllowed" => "Модели агенты могут выбирать",
             "subagentModelSelectionLoading" => "Загрузка моделей…",
-            "subagentModelSelectionLoadFailed" => "Не удалось загрузить модели.",
+            "subagentModelSelectionLoadFailed" => "Не удалось загрузить модели",
             "subagentModelSelectionRetry" => "Повторить",
             "subagentModelSelectionPartial" => {
                 "Некоторые поставщики моделей не удалось загрузить; сохраненные варианты остаются съемными."
@@ -511,7 +511,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             }
             "subagentModelSelectionAllowed" => "Os agentes de modelos podem escolher",
             "subagentModelSelectionLoading" => "Carregando modelos…",
-            "subagentModelSelectionLoadFailed" => "Não foi possível carregar os modelos.",
+            "subagentModelSelectionLoadFailed" => "Não foi possível carregar os modelos",
             "subagentModelSelectionRetry" => "Tentar novamente",
             "subagentModelSelectionPartial" => {
                 "Alguns provedores de modelo não puderam ser carregados; as escolhas salvas permanecem removíveis."

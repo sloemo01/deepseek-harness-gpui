@@ -1356,6 +1356,7 @@ impl PluginManagerSurface {
             return;
         }
         self.web_providers_loading = true;
+        self.web_search.set_providers_loading();
         self.web_provider_read = self.web_provider_read.saturating_add(1);
         let generation = self.web_provider_read;
         cx.spawn(async move |entity, cx| {

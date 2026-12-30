@@ -2,7 +2,7 @@
 
 use dsh_ui_prelude::Locale;
 
-pub const KEYS: [&str; 44] = [
+pub const KEYS: [&str; 45] = [
     "title",
     "description",
     "searchSection",
@@ -19,6 +19,7 @@ pub const KEYS: [&str; 44] = [
     "providerAuto",
     "searchAutoHint",
     "providersFailed",
+    "providersLoading",
     "retry",
     "pluginProviderHint",
     "credential",
@@ -73,7 +74,8 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "searchAutoHint" => {
                 "Follows the conversation's model: DeepSeek models use DeepSeek server-side search, which has no per-search charge; other models use DeepSeek Search API."
             }
-            "providersFailed" => "Couldn't load the provider list, so this menu may be incomplete.",
+            "providersFailed" => "Could not load all options",
+            "providersLoading" => "Loading options…",
             "retry" => "Retry",
             "pluginProviderHint" => "Configure this provider in its own plugin settings.",
             "credential" => "API key",
@@ -130,7 +132,8 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "searchAutoHint" => {
                 "跟随当前会话的模型：DeepSeek 模型使用 DeepSeek 服务端搜索，搜索不按次收费；其他模型使用 DeepSeek Search API。"
             }
-            "providersFailed" => "无法读取提供方列表，此菜单可能不完整",
+            "providersFailed" => "未能加载全部选项",
+            "providersLoading" => "正在加载选项…",
             "retry" => "重试",
             "pluginProviderHint" => "请在该插件自己的设置中配置",
             "credential" => "API Key",
@@ -185,9 +188,8 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "searchAutoHint" => {
                 "会話のモデルに従います。DeepSeek モデルでは検索ごとの料金がかからない DeepSeek サーバー側検索を、他のモデルでは DeepSeek Search API を使います。"
             }
-            "providersFailed" => {
-                "プロバイダー一覧を読み込めなかったため、このメニューは不完全な可能性があります。"
-            }
+            "providersFailed" => "一部の選択肢を読み込めません",
+            "providersLoading" => "選択肢を読み込み中…",
             "retry" => "再試行",
             "pluginProviderHint" => {
                 "このプロバイダーは、そのプラグイン自身の設定で構成してください。"
@@ -250,9 +252,8 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "searchAutoHint" => {
                 "Sigue el modelo de la conversación: los modelos de DeepSeek usan la búsqueda en servidor de DeepSeek, sin cargo por búsqueda; los demás modelos usan DeepSeek Search API."
             }
-            "providersFailed" => {
-                "No se pudo cargar la lista de proveedores, por lo que este menú puede estar incompleto."
-            }
+            "providersFailed" => "Faltan opciones",
+            "providersLoading" => "Cargando opciones…",
             "retry" => "Reintentar",
             "pluginProviderHint" => {
                 "Configure este proveedor en la configuración de su propio complemento."
@@ -323,9 +324,8 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "searchAutoHint" => {
                 "Suit le modèle de la conversation : les modèles DeepSeek utilisent la recherche côté serveur DeepSeek, sans frais par recherche ; les autres modèles utilisent DeepSeek Search API."
             }
-            "providersFailed" => {
-                "Impossible de charger la liste des fournisseurs ; ce menu peut être incomplet."
-            }
+            "providersFailed" => "Options incomplètes",
+            "providersLoading" => "Chargement des options…",
             "retry" => "Réessayer",
             "pluginProviderHint" => {
                 "Configurez ce fournisseur dans les paramètres de son propre plugin."
@@ -396,9 +396,8 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "searchAutoHint" => {
                 "Folgt dem Modell der Unterhaltung: DeepSeek-Modelle verwenden die DeepSeek-Serversuche ohne Kosten pro Suche; andere Modelle verwenden DeepSeek Search API."
             }
-            "providersFailed" => {
-                "Die Anbieterliste konnte nicht geladen werden, daher ist dieses Menü möglicherweise unvollständig."
-            }
+            "providersFailed" => "Optionen unvollständig",
+            "providersLoading" => "Optionen werden geladen…",
             "retry" => "Erneut versuchen",
             "pluginProviderHint" => {
                 "Konfigurieren Sie diesen Anbieter in den Einstellungen seines eigenen Plugins."
@@ -469,9 +468,8 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "searchAutoHint" => {
                 "Следует модели разговора: модели DeepSeek используют серверный поиск DeepSeek без платы за каждый поиск; остальные модели используют DeepSeek Search API."
             }
-            "providersFailed" => {
-                "Не удалось загрузить список поставщиков, поэтому это меню может быть неполным."
-            }
+            "providersFailed" => "Загружены не все варианты",
+            "providersLoading" => "Загрузка вариантов…",
             "retry" => "Повторить",
             "pluginProviderHint" => {
                 "Настройте этого поставщика в настройках его собственного плагина."
@@ -540,9 +538,8 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             "searchAutoHint" => {
                 "Segue o modelo da conversa: os modelos da DeepSeek usam a pesquisa no servidor da DeepSeek, sem cobrança por pesquisa; os outros modelos usam DeepSeek Search API."
             }
-            "providersFailed" => {
-                "Não foi possível carregar a lista de provedores, por isso este menu pode estar incompleto."
-            }
+            "providersFailed" => "Opções incompletas",
+            "providersLoading" => "Carregando opções…",
             "retry" => "Tentar novamente",
             "pluginProviderHint" => "Configure este provedor nas configurações do próprio plugin.",
             "credential" => "Chave de API",

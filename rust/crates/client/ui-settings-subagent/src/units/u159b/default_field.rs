@@ -1,18 +1,41 @@
 //! The default route is independent of permission to select an explicit model.
 use dsh_ui_prelude::gpui::{
-    self, App, Div, FocusHandle, MouseButton, ScrollHandle, Window, prelude::*,
+    self, App, Div, Entity, FocusHandle, MouseButton, ScrollHandle, Window, prelude::*,
 };
 use dsh_ui_prelude::menu_style::MenuStyle;
+use dsh_ui_prelude::retry_row::{RETRY_SPIN, retry_row};
 use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, icon, metrics::radius, px};
 
-use super::{Dispatch, Gesture, SubagentModelSelectionCardState, copy, view::{candidate_groups, setting_text}};
+use super::{
+    CatalogStatus, Dispatch, Gesture, SubagentModelSelectionCardState, copy,
+    view::{candidate_groups, setting_text},
+};
 
 struct Picker {
     focus: FocusHandle,
     active: Option<usize>,
     scroll: ScrollHandle,
+    /// The choices shown when Retry was pressed, while it spins.
+    held: Option<Vec<Choice>>,
 }
 
+fn retry_catalog(picker: &Entity<Picker>, shown: Vec<Choice>, dispatch: &Dispatch, window: &mut Window, cx: &mut App) {
+    picker.update(cx, |state, cx| {
+        state.held = Some(shown);
+        cx.notify();
+        cx.spawn(async move |picker, cx| {
+            cx.background_executor().timer(RETRY_SPIN).await;
+            let _ = picker.update(cx, |state, cx| {
+                state.held = None;
+                cx.notify();
+            });
+        })
+        .detach();
+    });
+    dispatch(Gesture::RetryCatalog, window, cx);
+}
+
+#[derive(Clone)]
 struct Choice {
     heading: Option<String>,
     label: String,
@@ -76,11 +99,13 @@ pub(super) fn render(
         focus: cx.focus_handle(),
         active: None,
         scroll: ScrollHandle::new(),
+        held: None,
     });
     let state = picker.read(cx);
     let focus = state.focus.clone();
     let scroll = state.scroll.clone();
     let active = state.active;
+    let held = state.held.clone();
     let mut choices = vec![Choice {
         heading: None,
         label: inherit.to_owned(),
@@ -107,6 +132,18 @@ pub(super) fn render(
             });
         }
     }
+    let failed = models.catalog_status == CatalogStatus::Error;
+    let loading = models.catalog_status == CatalogStatus::Loading;
+    let retry_shown = failed || loading || held.is_some();
+    let busy = loading || held.is_some();
+    let message = if failed || held.is_some() {
+        "subagentModelSelectionLoadFailed"
+    } else {
+        "subagentModelSelectionLoading"
+    };
+    if let Some(held) = held {
+        choices = held;
+    }
     let selected = choices
         .iter()
         .position(|item| item.route.as_deref() == selected.map(|r| r.key.as_str()))
@@ -120,6 +157,8 @@ pub(super) fn render(
             ix + headings
         })
         .collect();
+    // The row's place among the menu's children, headings included.
+    let retry_child = choices.len() + headings;
     let popup = active.map(|active| {
         let mut menu = div()
             .id("subagent-default-menu")
@@ -173,6 +212,27 @@ pub(super) fn render(
                     }),
             );
         }
+        if retry_shown {
+            let handle = picker.clone();
+            let before = choices.clone();
+            let retry = dispatch.clone();
+            menu = menu.child(
+                retry_row(
+                    "subagent-catalog-retry",
+                    copy(locale, message),
+                    copy(locale, "subagentModelSelectionRetry"),
+                    busy,
+                    cx,
+                )
+                .when(active == choices.len(), |row| row.bg(p.alias_interactive_bg_hover))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(move |_, window, cx| {
+                    if !busy {
+                        retry_catalog(&handle, before.clone(), &retry, window, cx);
+                    }
+                }),
+            );
+        }
         let close = picker.clone();
         let menu = menu.on_mouse_down_out(move |_, _, cx| {
             close.update(cx, |state, cx| {
@@ -211,7 +271,7 @@ pub(super) fn render(
         })
         .on_key_down(move |event, window, cx| {
             let key = event.keystroke.key.as_str();
-            let last = choices.len() - 1;
+            let last = choices.len() - 1 + usize::from(retry_shown);
             let current = active.unwrap_or(selected).min(last);
             let mut pick = false;
             let next = match key {
@@ -222,7 +282,8 @@ pub(super) fn render(
                 "escape" | "tab" if active.is_some() => None,
                 "enter" | "space" if !event.is_held => {
                     pick = active.is_some();
-                    (!pick).then_some(selected)
+                    // Retry keeps the menu open.
+                    if pick { (current == choices.len()).then_some(current) } else { Some(selected) }
                 }
                 _ => return,
             };
@@ -232,16 +293,14 @@ pub(super) fn render(
             picker.update(cx, |state, cx| {
                 state.active = next;
                 if let Some(ix) = next {
-                    state.scroll.scroll_to_item(indices[ix]);
+                    state.scroll.scroll_to_item(indices.get(ix).copied().unwrap_or(retry_child));
                 }
                 cx.notify();
             });
-            if pick {
-                select(
-                    Gesture::SelectDefault(choices[current].route.clone()),
-                    window,
-                    cx,
-                );
+            if pick && let Some(choice) = choices.get(current) {
+                select(Gesture::SelectDefault(choice.route.clone()), window, cx);
+            } else if pick && !busy {
+                retry_catalog(&picker, choices.clone(), &select, window, cx);
             }
         });
     row.child(anchor.child(trigger).children(popup))

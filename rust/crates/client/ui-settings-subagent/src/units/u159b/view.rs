@@ -621,7 +621,8 @@ fn render_models_section(
 
     let feedback = {
         let mut selection = div().flex().flex_col().gap(px(10.0));
-        if models.catalog_status == CatalogStatus::Loading {
+        // With choices to show, a later read doesn't push them down a line.
+        if models.catalog_status == CatalogStatus::Loading && models.candidates.is_empty() {
             selection = selection.child(
                 div()
                     .text_size(px(12.0))
@@ -630,7 +631,8 @@ fn render_models_section(
                     .child(copy(locale, "subagentModelSelectionLoading")),
             );
         }
-        if models.catalog_status == CatalogStatus::Error {
+        // A menu that cannot be opened has no row for this.
+        if models.catalog_status == CatalogStatus::Error && disabled {
             let retry_body = div()
                 .text_size(px(12.0))
                 .line_height(px(18.0))
@@ -740,7 +742,7 @@ fn render_models_section(
                     .child(copy(locale, "subagentModelSelectionEmpty")),
             );
         }
-        if models.invalid {
+        if models.invalid && models.catalog_status == CatalogStatus::Ready {
             selection = selection.child(
                 div()
                     .text_size(px(12.0))

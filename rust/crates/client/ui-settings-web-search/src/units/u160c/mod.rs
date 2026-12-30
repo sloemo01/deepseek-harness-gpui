@@ -109,6 +109,8 @@ pub enum DropdownKind {
 #[derive(Clone, Debug, Default)]
 pub struct DropdownOpenState {
     inner: Rc<RefCell<[bool; 4]>>,
+    /// The choices a menu showed when its Retry was pressed, while it spins.
+    held: Rc<RefCell<[Option<Vec<(String, String)>>; 4]>>,
 }
 
 impl DropdownOpenState {
@@ -133,6 +135,14 @@ impl DropdownOpenState {
         let index = Self::index(kind);
         let mut inner = self.inner.borrow_mut();
         inner[index] = !inner[index];
+    }
+
+    fn held(&self, kind: DropdownKind) -> Option<Vec<(String, String)>> {
+        self.held.borrow()[Self::index(kind)].clone()
+    }
+
+    fn set_held(&self, kind: DropdownKind, items: Option<Vec<(String, String)>>) {
+        self.held.borrow_mut()[Self::index(kind)] = items;
     }
 
     fn snapshot(&self) -> [bool; 4] {
@@ -281,6 +291,7 @@ pub struct WebSearchCardState {
     pub failed: bool,
     pub selection_blocked: bool,
     pub providers_failed: bool,
+    pub providers_loading: bool,
     pub search: WebProviderSectionState<WebSearchKind>,
     pub fetch: WebProviderSectionState<WebFetchKind>,
     pub count: FieldState,
@@ -574,6 +585,7 @@ pub struct WebSearchCardController {
     legacy: WebLegacySnapshot,
     providers: Option<ProviderList>,
     providers_failed: bool,
+    providers_loading: bool,
     credential: CredentialStatus,
     web_user_overrides: Option<WebProviderUserOverrides>,
 
@@ -631,11 +643,17 @@ impl WebSearchCardController {
     pub fn publish_providers(&mut self, providers: ProviderList) {
         self.providers = Some(providers);
         self.providers_failed = false;
+        self.providers_loading = false;
         self.drop_stale_key_draft();
+    }
+
+    pub fn set_providers_loading(&mut self) {
+        self.providers_loading = true;
     }
 
     pub fn set_providers_failed(&mut self, failed: bool) {
         self.providers_failed = failed;
+        self.providers_loading = false;
     }
 
     pub fn publish_credential(&mut self, status: CredentialStatus) {
@@ -1094,6 +1112,7 @@ impl WebSearchCardController {
             failed: self.failed,
             selection_blocked: invalid || self.failed,
             providers_failed: self.providers_failed,
+            providers_loading: self.providers_loading,
             search: WebProviderSectionState {
                 selected: search_selected,
                 options: search_options,
@@ -1421,6 +1440,14 @@ fn menu_row(
     keyboard_or_click(row, choose)
 }
 
+/// The state of the request a menu's choices come from.
+struct ListRead {
+    locale: Locale,
+    failed: bool,
+    loading: bool,
+    retry: Rc<dyn Fn(&mut Window, &mut App)>,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn render_dropdown(
     kind: DropdownKind,
@@ -1432,6 +1459,7 @@ fn render_dropdown(
     disabled: bool,
     open_state: DropdownOpenState,
     on_select: Rc<dyn Fn(String, &mut Window, &mut App)>,
+    read: Option<ListRead>,
     cx: &App,
 ) -> Div {
     let p = cx.theme().palette;
@@ -1498,7 +1526,45 @@ fn render_dropdown(
         let close = open_state.clone();
         let close_key = open_state.clone();
         let mut rows = div().flex().flex_col().gap(px(menu_style::GAP));
-        for (index, (item_id, label)) in items.into_iter().enumerate() {
+        let held = open_state.held(kind);
+        let read = read.filter(|read| read.failed || read.loading || held.is_some());
+        let footer = read.map(|read| {
+            let busy = read.loading || held.is_some();
+            let message = if read.failed || held.is_some() { "providersFailed" } else { "providersLoading" };
+            let row = dsh_ui_prelude::retry_row::retry_row(
+                ("web-search-menu-retry", DropdownOpenState::index(kind)),
+                copy(read.locale, message),
+                copy(read.locale, "retry"),
+                busy,
+                cx,
+            )
+            .tab_index(0);
+            let state = open_state.clone();
+            let before = items.clone();
+            let retry = read.retry;
+            keyboard_or_click(
+                row,
+                Rc::new(move |window: &mut Window, cx: &mut App| {
+                    if busy || state.held(kind).is_some() {
+                        return;
+                    }
+                    state.set_held(kind, Some(before.clone()));
+                    retry(window, cx);
+                    let state = state.clone();
+                    window
+                        .spawn(cx, async move |cx| {
+                            cx.background_executor().timer(dsh_ui_prelude::retry_row::RETRY_SPIN).await;
+                            let _ = cx.update(|window, _| {
+                                state.set_held(kind, None);
+                                window.refresh();
+                            });
+                        })
+                        .detach();
+                    window.refresh();
+                }),
+            )
+        });
+        for (index, (item_id, label)) in held.unwrap_or(items).into_iter().enumerate() {
             rows = rows.child(menu_row(
                 kind,
                 index,
@@ -1509,6 +1575,9 @@ fn render_dropdown(
                 on_select.clone(),
                 cx,
             ));
+        }
+        if let Some(footer) = footer {
+            rows = rows.child(footer);
         }
         let popup = div()
             .id(menu_id)
@@ -1932,6 +2001,7 @@ fn render_billing_field(
             disabled || !billing.advanced_override.is_empty(),
             open_state,
             on_select,
+            None,
             cx,
         ))
         .child(hint(
@@ -1980,6 +2050,7 @@ fn render_provider_select(
     fetch_section: Option<&WebProviderSectionState<WebFetchKind>>,
     disabled: bool,
     providers_failed: bool,
+    providers_loading: bool,
     description: Option<String>,
     hint_node: Option<AnyElement>,
     locale: Locale,
@@ -2049,6 +2120,17 @@ fn render_provider_select(
             disabled,
             open_state,
             on_select,
+            Some(ListRead {
+                locale,
+                failed: providers_failed,
+                loading: providers_loading,
+                retry: {
+                    let dispatch = dispatch.clone();
+                    Rc::new(move |window: &mut Window, cx: &mut App| {
+                        dispatch(Gesture::RetryProviders, window, cx)
+                    })
+                },
+            }),
             cx,
         ));
     let tertiary = cx.theme().palette.alias_label_tertiary;
@@ -2063,7 +2145,8 @@ fn render_provider_select(
                 .child(hint_node),
         );
     }
-    if providers_failed {
+    // A menu that cannot be opened has no row for this.
+    if providers_failed && disabled {
         out = out.child(render_read_failure(locale, dispatch, cx));
     }
     out
@@ -2163,6 +2246,7 @@ pub fn render_page(
             None,
             menu_disabled,
             state.providers_failed,
+            state.providers_loading,
             if search_auto {
                 Some(copy(locale, "searchAutoHint").to_string())
             } else {
@@ -2299,6 +2383,7 @@ pub fn render_page(
         Some(&state.fetch),
         menu_disabled,
         state.providers_failed,
+        state.providers_loading,
         describe(&state.fetch.selected, &state.fetch.options),
         fetch_hint,
         locale,
@@ -2462,6 +2547,17 @@ mod tests {
                 assert!(locales::lookup(locale, key).is_some(), "missing {key}");
             }
         }
+    }
+
+    #[test]
+    fn a_new_read_of_the_provider_list_shows_as_loading_until_it_is_answered() {
+        let (web, api, legacy) = ready_snapshots();
+        let mut ctrl = WebSearchCardController::new(web, api, legacy);
+        ctrl.set_providers_failed(true);
+        ctrl.set_providers_loading();
+        assert!(ctrl.state().providers_failed && ctrl.state().providers_loading);
+        ctrl.publish_providers(shipped_providers());
+        assert!(!ctrl.state().providers_failed && !ctrl.state().providers_loading);
     }
 
     #[test]
