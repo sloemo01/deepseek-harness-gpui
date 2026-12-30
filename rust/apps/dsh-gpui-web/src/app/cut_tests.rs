@@ -682,6 +682,7 @@ struct Seen {
     lines: Vec<String>,
     loaded_lines: Vec<Fact>,
     steering: Vec<Fact>,
+    admitted_steers: Vec<i64>,
 }
 
 fn seen(chat: &mut Hero, events: &[Value]) -> Seen {
@@ -709,6 +710,9 @@ fn seen(chat: &mut Hero, events: &[Value]) -> Seen {
             if let Some(seq) = row_seq.get(key) {
                 seen.steering
                     .push((Some(*seq), format!("{key} {steering:?}")));
+                if steering.is_some() {
+                    seen.admitted_steers.push(*seq);
+                }
             }
         }
         let text = line(row);
@@ -1087,6 +1091,7 @@ fn compare_rows(
     end: usize,
     expected: &[&str],
     actual: &[&str],
+    clipped_steering_order: bool,
 ) {
     if expected == actual {
         return;
@@ -1123,15 +1128,37 @@ fn compare_rows(
             })
             .collect()
     };
+    let order = if clipped_steering_order && counts.values().all(|(whole, got)| whole == got) {
+        format!("W1 queues / {group} / order")
+    } else {
+        format!("{group} / order")
+    };
     compare_values(
         found,
-        &format!("{group} / order"),
+        &order,
         log,
         cut,
         end,
         common(expected),
         common(actual),
     );
+}
+
+fn order_is_only_clipped_steering(expected: &[&Fact], actual: &[&Fact], whole: &[i64], shown: &[i64]) -> bool {
+    let lost = |seq: Option<i64>| seq.is_some_and(|seq| whole.contains(&seq) && !shown.contains(&seq));
+    expected.iter().any(|row| lost(row.0))
+        && expected.iter().filter(|row| !lost(row.0)).eq(actual.iter().filter(|row| !lost(row.0)))
+}
+
+#[test]
+fn an_unrelated_row_reordering_is_not_reported_as_clipped_steering() {
+    let steer = (Some(3), "a steer".into());
+    let answer = (Some(4), "a tool answer".into());
+    let reply = (Some(5), "a reply".into());
+    let expected = [&steer, &answer, &reply];
+    assert!(order_is_only_clipped_steering(&expected, &[&answer, &steer, &reply], &[3], &[]));
+    assert!(!order_is_only_clipped_steering(&expected, &[&reply, &steer, &answer], &[3], &[]));
+    assert!(!order_is_only_clipped_steering(&expected, &[&answer, &steer, &reply], &[3], &[3]));
 }
 
 /// Compare what belongs to the loaded part or is true now.
@@ -1227,23 +1254,18 @@ fn compare_cut(
             compare_values(found, &kind, log, cut, end, keep(whole), keep(got));
         }
     }
-    let rows = |seen: &Seen, expected: bool| {
-        seen.loaded_lines
-            .iter()
-            .filter(|(seq, _)| !expected || seq.is_some_and(|seq| seq >= from))
-            .map(|(_, text)| text.clone())
-            .collect::<Vec<_>>()
-    };
-    let expected = rows(whole, true);
-    let actual = rows(got, false);
+    let expected: Vec<_> = whole.loaded_lines.iter()
+        .filter(|(seq, _)| seq.is_some_and(|seq| seq >= from)).collect();
+    let actual: Vec<_> = got.loaded_lines.iter().collect();
     compare_rows(
         found,
         &format!("{group}loaded rows"),
         log,
         cut,
         end,
-        &expected.iter().map(String::as_str).collect::<Vec<_>>(),
-        &actual.iter().map(String::as_str).collect::<Vec<_>>(),
+        &expected.iter().map(|row| row.1.as_str()).collect::<Vec<_>>(),
+        &actual.iter().map(|row| row.1.as_str()).collect::<Vec<_>>(),
+        order_is_only_clipped_steering(&expected, &actual, &whole.admitted_steers, &got.admitted_steers),
     );
     compare_values(
         found,
@@ -1439,6 +1461,7 @@ fn compare_all(
         end,
         &whole.lines.iter().map(String::as_str).collect::<Vec<_>>(),
         &got.lines.iter().map(String::as_str).collect::<Vec<_>>(),
+        false,
     );
 }
 
