@@ -209,6 +209,9 @@ fn measure(cx: &mut TestAppContext, rows: usize) {
         "sidebar {rows}: scroll/8={scroll:?}, adjacent arrivals/10={arrivals:?}, bottom/top={edges:?}, retained open/scroll/bottom/closed={checkpoints:?}, peak={}",
         bytes.peak
     );
+    let (arrival_builds, _) = arrivals.unwrap();
+    assert!(arrival_builds.spinner > 0, "visible session rings keep moving during arrivals");
+    assert!(arrival_builds.spinner <= 60, "offscreen rings must not sample their phases: {arrival_builds:?}");
 }
 
 #[gpui::test]

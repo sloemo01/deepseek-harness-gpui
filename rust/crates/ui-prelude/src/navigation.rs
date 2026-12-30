@@ -1432,7 +1432,7 @@ fn activity_marker(
                 return Some(spinner.into_any_element());
             };
             return Some(if spinner_clock().is_some() {
-                live("session-running", TURN, move |_| ring_spinner(spinner_clock(), color.into()))
+                live("session-running", TURN, move |_| ring_spinner(Some(spinner_clock), color.into()))
                     .into_any_element()
             } else {
                 ring_spinner(None, color.into()).into_any_element()
@@ -1451,11 +1451,16 @@ fn activity_marker(
     )
 }
 
-/// The ring of a running session, `ms` into its motion or at rest.
-fn ring_spinner(ms: Option<f64>, ink: gpui::Hsla) -> impl IntoElement {
+/// Sample a running ring only inside the current paint clip. The live element
+/// still follows the frame clock, so a newly visible ring uses the current phase.
+fn ring_spinner(clock: Option<fn() -> Option<f64>>, ink: gpui::Hsla) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |bounds, (), window, _| {
+            if !bounds.intersects(&window.content_mask().bounds) {
+                return;
+            }
+            let ms = clock.and_then(|clock| clock());
             let (rotation, dash, offset) = ms.map_or((0., 18., 3.), |ms| {
                 let phase = (ms.rem_euclid(1500.) / 1500.) as f32;
                 let progress = dsh_client_ui_core::layout::metrics::motion::cubic_bezier(
