@@ -253,8 +253,8 @@ impl OpeningTurnScan {
         self.inbox.push(HistoryInboxRecord { event_type: kind.into(), seq, time, data: compact });
     }
 
-    /// Accept a reverse-ordered slice before the cut. True means a turn
-    /// boundary was reached and no older slice is needed.
+    /// Accept a reverse-ordered slice before the cut. True means no older
+    /// slice is needed.
     pub fn visit<'a>(&mut self, newest_first: impl IntoIterator<Item = (&'a str, i64, i64, &'a Value)>) -> bool {
         self.visit_with_surface(newest_first.into_iter().map(|(kind, seq, time, data)| (kind, seq, time, data, None)))
     }
@@ -263,11 +263,12 @@ impl OpeningTurnScan {
     pub fn visit_with_surface<'a>(
         &mut self, newest_first: impl IntoIterator<Item = (&'a str, i64, i64, &'a Value, Option<&'a Value>)>,
     ) -> bool {
-        let inbox_only = self.opening.as_ref().is_some_and(|opening| opening.inbox_only);
         for (kind, seq, time, data, surface) in newest_first {
             self.collect_inbox(kind, seq, time, data, surface);
-            if inbox_only {
-                if self.inbox_done {
+            // The turn clock and accounting stop at its start. A pending
+            // steer can have been sent just before the turn started.
+            if self.opening.is_some() {
+                if self.inbox_done || seq == 0 {
                     return true;
                 }
                 continue;
@@ -310,7 +311,9 @@ impl OpeningTurnScan {
                         inbox_only: false, inbox_prefix: Vec::new(),
                     }
                 });
-                return true;
+                if self.opening.is_none() || self.inbox_done || seq == 0 {
+                    return true;
+                }
             }
         }
         false
@@ -336,7 +339,7 @@ mod tests {
             ("agent/inbox/spliced", 12, 220, &delivered),
             ("agent/inbox/spliced", 11, 210, &steered),
         ]));
-        assert!(scan.visit([
+        assert!(!scan.visit([
             ("agent/inbox/spliced", 10, 200, &steered),
             ("turn/start", 9, 190, &start),
         ]));
@@ -350,14 +353,37 @@ mod tests {
         let start = json!({"turn": 2});
         let old_steer = json!({"target": "next-step", "inserted": [{"source": {"kind": "user"}}]});
         let mut scan = OpeningTurnScan::default();
-        assert!(scan.visit([
+        assert!(!scan.visit([
             ("turn/start", 9, 190, &start),
             ("agent/inbox/spliced", 8, 180, &old_steer),
         ]));
-        let wire = serde_json::to_value(scan.finish().unwrap()).unwrap();
-        assert!(wire.get("lastSteering").is_none(), "keep the old wire shape");
+        let mut wire = serde_json::to_value(scan.finish().unwrap()).unwrap();
+        assert!(wire.get("lastSteering").is_none());
+        wire.as_object_mut().unwrap().remove("inboxPrefix");
         let old: HistoryOpeningTurn = serde_json::from_value(wire).unwrap();
         assert!(old.last_steering.is_none());
+        assert!(old.inbox_prefix.is_empty());
+    }
+
+    #[test]
+    fn a_clipped_turn_can_claim_steering_sent_before_its_start() {
+        let start = json!({"turn": 2});
+        let sent = json!({"target": "next-step", "start": 0, "inserted": [
+            {"id": "wake", "source": {"kind": "user"}},
+        ]});
+        let claim = json!({"target": "next-step", "start": 0, "removedCount": 1, "inserted": []});
+        let mut scan = OpeningTurnScan::default();
+        assert!(!scan.visit([
+            ("agent/inbox/spliced", 10, 100, &claim),
+            ("turn/start", 9, 90, &start),
+        ]));
+        scan.visit([("agent/inbox/spliced", 8, 80, &sent)]);
+        let opening = scan.finish().unwrap();
+        assert!(!opening.inbox_only);
+        assert!(opening.last_steering.is_none(), "the send did not happen within the turn");
+        assert_eq!(opening.usage_prefix.len(), 1);
+        assert_eq!(opening.inbox_prefix.iter().map(|event| event.seq).collect::<Vec<_>>(), [8, 9, 10]);
+        assert_eq!(opening.inbox_prefix[0].data["inserted"][0]["id"], "wake");
     }
 
     #[test]

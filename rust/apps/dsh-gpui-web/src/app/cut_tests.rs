@@ -465,8 +465,8 @@ fn host_values(log: &[Value], end: usize) -> Value {
 
 /// What the Host's `opening_turn` sends with a page that starts at `first`.
 fn opening(log: &[Value], first: usize) -> Option<Value> {
-    let inbox_prefix = |start: usize| -> Vec<Value> {
-        log[start.max(first.saturating_sub(256))..first].iter().filter_map(|event| {
+    let inbox_prefix = || -> Vec<Value> {
+        log[first.saturating_sub(256)..first].iter().filter_map(|event| {
             let kind = event["type"].as_str()?;
             let data = &event["data"];
             let facts = match kind {
@@ -488,7 +488,7 @@ fn opening(log: &[Value], first: usize) -> Option<Value> {
         }).collect()
     };
     if log[first]["type"] == "turn/start" {
-        let records = inbox_prefix(0);
+        let records = inbox_prefix();
         return records.iter().any(|event| event["type"] == "agent/inbox/spliced").then(|| json!({
             "turn": log[first]["data"]["turn"], "startSeq": log[first]["seq"], "startedAt": log[first]["time"],
             "inboxOnly": true, "inboxPrefix": records,
@@ -549,7 +549,7 @@ fn opening(log: &[Value], first: usize) -> Option<Value> {
             if let Some(steering) = steering {
                 value["lastSteering"] = steering;
             }
-            let prefix = inbox_prefix(event["seq"].as_u64().unwrap() as usize);
+            let prefix = inbox_prefix();
             if prefix.iter().any(|event| event["type"] == "agent/inbox/spliced") {
                 value["inboxPrefix"] = json!(prefix);
             }
