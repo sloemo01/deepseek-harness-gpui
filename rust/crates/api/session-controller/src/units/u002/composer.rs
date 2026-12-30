@@ -2991,7 +2991,12 @@ impl ToolResolver for CanonicalToolResolver {
                 }
             })
             .collect();
-        definitions.sort_by(|left, right| left.name.encode_utf16().cmp(right.name.encode_utf16()));
+        let registered = self.registry.definitions(scope);
+        let offered: Vec<String> = definitions.iter().map(|tool| tool.name.clone()).collect();
+        let known: Vec<&str> = registered.iter().map(|tool| tool.name.as_str())
+            .chain(offered.iter().map(String::as_str))
+            .collect();
+        self.registry.tool_order().sort(&mut definitions, &known, |tool| tool.name.as_str());
         Ok(Box::new(CanonicalStepTools {
             agent: self.agent.clone(),
             registry: self.registry.clone(),

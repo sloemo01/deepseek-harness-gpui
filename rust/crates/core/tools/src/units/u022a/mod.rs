@@ -321,6 +321,89 @@ pub struct ToolRegistry {
     /// The definitions the latest admitted step offered in each scope, after
     /// availability, plan, and readiness filters.
     step_visible: Arc<RwLock<HashMap<ScopeKey, Vec<Arc<ToolDefinition>>>>>,
+    tool_order: ToolOrder,
+}
+
+/// Where the unlisted tools go in a `toolOrder` list.
+const UNLISTED_TOOLS: &str = "<unlisted-tools>";
+
+/// The system prompt's `toolOrder`: the order in which a request lists its
+/// tools. Without one they are sorted by name.
+#[derive(Clone, Default)]
+pub struct ToolOrder(Arc<std::sync::Mutex<ToolOrderState>>);
+
+#[derive(Default)]
+struct ToolOrderState {
+    wanted: Option<Vec<String>>,
+    /// The last list that named only known tools.
+    running: Option<Vec<String>>,
+    reported: bool,
+}
+
+impl ToolOrder {
+    /// A list that names a tool twice, or does not say where the unlisted
+    /// ones go, leaves the order as it is.
+    pub fn set(&self, names: Option<Vec<String>>) -> Result<(), String> {
+        if let Some(names) = &names {
+            let mut seen = std::collections::HashSet::new();
+            if let Some(name) = names.iter().find(|name| !seen.insert(name.as_str())) {
+                return Err(format!("toolOrder lists \"{name}\" more than once"));
+            }
+            if !seen.contains(UNLISTED_TOOLS) {
+                return Err(format!(
+                    "toolOrder must contain the \"{UNLISTED_TOOLS}\" rest entry (where unlisted tools are inserted)"
+                ));
+            }
+        }
+        let mut state = self.0.lock().expect("tool order poisoned");
+        if names.is_none() {
+            state.running = None;
+        }
+        state.wanted = names;
+        state.reported = false;
+        Ok(())
+    }
+
+    /// Order `items`. A wanted list that names a tool outside `known` is not
+    /// taken up, and is reported once.
+    pub fn sort<T>(&self, items: &mut [T], known: &[&str], name: impl Fn(&T) -> &str) {
+        let order = {
+            let mut state = self.0.lock().expect("tool order poisoned");
+            if state.wanted != state.running
+                && let Some(wanted) = state.wanted.clone()
+            {
+                let unknown: Vec<String> = wanted
+                    .iter()
+                    .filter(|listed| listed.as_str() != UNLISTED_TOOLS && !known.contains(&listed.as_str()))
+                    .map(|listed| format!("\"{listed}\""))
+                    .collect();
+                if unknown.is_empty() {
+                    state.running = Some(wanted);
+                } else if !state.reported {
+                    state.reported = true;
+                    let mut known = known.to_vec();
+                    known.sort_unstable();
+                    eprintln!(
+                        "[tools] toolOrder update ignored, the running order stays: toolOrder lists unregistered tool{} {}; known tools: {}",
+                        if unknown.len() > 1 { "s" } else { "" },
+                        unknown.join(", "),
+                        known.join(", "),
+                    );
+                }
+            }
+            state.running.clone()
+        };
+        let place = |item: &T| {
+            order.as_ref().map_or(0, |order| {
+                order.iter().position(|listed| listed.as_str() == name(item))
+                    .or_else(|| order.iter().position(|listed| listed.as_str() == UNLISTED_TOOLS))
+                    .unwrap_or(order.len())
+            })
+        };
+        items.sort_by(|left, right| {
+            place(left).cmp(&place(right)).then_with(|| name(left).encode_utf16().cmp(name(right).encode_utf16()))
+        });
+    }
 }
 
 impl Default for ToolRegistry {
@@ -365,7 +448,19 @@ impl ToolRegistry {
             mirrored_event_handler: Arc::new(RwLock::new(None)),
             mirrored_file_intent: Arc::new(RwLock::new(None)),
             step_visible: Arc::default(),
+            tool_order: ToolOrder::default(),
         }
+    }
+
+    /// Take the order of the tools from `order`, which its owner may change.
+    #[must_use]
+    pub fn with_tool_order(mut self, order: ToolOrder) -> Self {
+        self.tool_order = order;
+        self
+    }
+
+    pub fn tool_order(&self) -> &ToolOrder {
+        &self.tool_order
     }
 
     /// Record the definitions a step admitted in `scope`. Tool admission runs
@@ -886,6 +981,27 @@ impl ToolRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tools_follow_the_tool_order_and_a_wrong_list_keeps_the_running_one() {
+        let order = super::ToolOrder::default();
+        let known = ["bash", "edit", "read", "write"];
+        let sorted = |order: &super::ToolOrder| {
+            let mut names = ["write", "read", "edit", "bash"];
+            order.sort(&mut names, &known, |name| name);
+            names
+        };
+        let list = |names: &[&str]| Some(names.iter().map(|name| (*name).to_owned()).collect());
+        assert_eq!(sorted(&order), ["bash", "edit", "read", "write"]);
+        order.set(list(&["read", "<unlisted-tools>", "bash"])).unwrap();
+        assert_eq!(sorted(&order), ["read", "edit", "write", "bash"]);
+        assert_eq!(order.set(list(&["read"])).unwrap_err(), "toolOrder must contain the \"<unlisted-tools>\" rest entry (where unlisted tools are inserted)");
+        assert_eq!(order.set(list(&["read", "read"])).unwrap_err(), "toolOrder lists \"read\" more than once");
+        order.set(list(&["absent", "<unlisted-tools>"])).unwrap();
+        assert_eq!(sorted(&order), ["read", "edit", "write", "bash"]);
+        order.set(None).unwrap();
+        assert_eq!(sorted(&order), ["bash", "edit", "read", "write"]);
+    }
     use crate::units::u022b::{ContentBlock, DefineToolOptions, ToolSignal, define_tool};
     use dsh_core::events::SESSION_FORMAT_VERSION;
     use dsh_core::ids::SessionId;

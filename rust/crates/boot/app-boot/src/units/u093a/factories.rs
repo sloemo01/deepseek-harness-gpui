@@ -41,7 +41,7 @@ use dsh_core_system_prompt::units::u042a::{
     },
 };
 use dsh_core_tools::units::u022a::{
-    TOOL_REGISTRATION_SCOPE_SERVICE, ToolRegistration, ToolRegistry,
+    TOOL_REGISTRATION_SCOPE_SERVICE, ToolOrder, ToolRegistration, ToolRegistry,
 };
 use dsh_core_tools::units::u022b::{
     HarnessError, ToolDefinition, ToolOutputDefinition, ToolRunContext,
@@ -1302,6 +1302,8 @@ struct SystemPromptConfig {
     persona_prefix: String,
     #[serde(default)]
     persona_suffix: String,
+    #[serde(default)]
+    tool_order: Option<Vec<String>>,
 }
 
 impl Default for SystemPromptConfig {
@@ -1311,6 +1313,7 @@ impl Default for SystemPromptConfig {
             include_runtime_context: true,
             persona_prefix: String::new(),
             persona_suffix: String::new(),
+            tool_order: None,
         }
     }
 }
@@ -1329,10 +1332,43 @@ impl PersonaText {
     }
 }
 
+/// What a `system-prompt` row configures and every prompt reads anew.
 #[derive(Default)]
 pub struct PersonaTexts {
     pub prefix: PersonaText,
     pub suffix: PersonaText,
+    identity_off: Arc<std::sync::atomic::AtomicBool>,
+    runtime_context_off: Arc<std::sync::atomic::AtomicBool>,
+    tool_order: ToolOrder,
+}
+
+impl PersonaTexts {
+    /// Take up what a saved change of the row changed.
+    pub fn apply(&self, before: &Value, after: &Value) {
+        use std::sync::atomic::Ordering::Relaxed;
+        let changed = |name: &str| before[name] != after[name];
+        for (name, text) in [("personaPrefix", &self.prefix), ("personaSuffix", &self.suffix)] {
+            if changed(name) {
+                text.set(after[name].as_str().unwrap_or_default());
+            }
+        }
+        for (name, off) in [
+            ("includeHarnessIdentity", &self.identity_off),
+            ("includeRuntimeContext", &self.runtime_context_off),
+        ] {
+            if changed(name) {
+                off.store(after[name] == false, Relaxed);
+            }
+        }
+        if changed("toolOrder") {
+            let taken = serde_json::from_value::<Option<Vec<String>>>(after["toolOrder"].clone())
+                .map_err(|error| error.to_string())
+                .and_then(|names| self.tool_order.set(names));
+            if let Err(error) = taken {
+                eprintln!("[tools] toolOrder update ignored, the running order stays: {error}");
+            }
+        }
+    }
 }
 
 struct SystemPromptPlugin {
@@ -1347,19 +1383,26 @@ impl Plugin for SystemPromptPlugin {
     }
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
-        ctx.provide("systemPrompt", Arc::new(self.service.clone()))?;
-        if self.config.include_harness_identity {
-            self.service.section(
-                ctx,
-                None,
-                PromptSection::static_text(
-                    "harness:identity",
-                    HARNESS_IDENTITY_ORDER,
-                    "You are an AI agent powered by DeepSeek Harness.",
-                ),
-            )?;
-        }
         let persona = PersonaTexts::default();
+        let identity_off = persona.identity_off.clone();
+        identity_off.store(!self.config.include_harness_identity, std::sync::atomic::Ordering::Relaxed);
+        self.service.section(
+            ctx,
+            None,
+            PromptSection {
+                text: ContributionText::Dynamic(Arc::new(move |_| {
+                    Ok(if identity_off.load(std::sync::atomic::Ordering::Relaxed) {
+                        String::new()
+                    } else {
+                        "You are an AI agent powered by DeepSeek Harness.".to_owned()
+                    })
+                })),
+                ..PromptSection::static_text("harness:identity", HARNESS_IDENTITY_ORDER, "")
+            },
+        )?;
+        if let Err(error) = persona.tool_order.set(self.config.tool_order.clone()) {
+            eprintln!("[tools] toolOrder ignored: {error}");
+        }
         for (section, order, text, configured) in [
             (PERSONA_PREFIX_SECTION, DEPLOYMENT_PERSONA_PREFIX_ORDER, &persona.prefix, &self.config.persona_prefix),
             (PERSONA_SUFFIX_SECTION, DEPLOYMENT_PERSONA_SUFFIX_ORDER, &persona.suffix, &self.config.persona_suffix),
@@ -1377,10 +1420,12 @@ impl Plugin for SystemPromptPlugin {
                 },
             )?;
         }
+        persona.runtime_context_off
+            .store(!self.config.include_runtime_context, std::sync::atomic::Ordering::Relaxed);
+        self.service.suppress_runtime_context_while(ctx, None, persona.runtime_context_off.clone())?;
         ctx.provide(PERSONA_TEXTS_SERVICE, Arc::new(persona))?;
-        if !self.config.include_runtime_context {
-            self.service.suppress_runtime_context(ctx, None)?;
-        }
+        // Last: the tools plugin reads the tool order once it sees the registry.
+        ctx.provide("systemPrompt", Arc::new(self.service.clone()))?;
         Ok(())
     }
 }
@@ -1460,7 +1505,10 @@ impl Plugin for ToolsPlugin {
         let prompt = ctx
             .get::<SystemPrompt>("systemPrompt")
             .ok_or_else(|| anyhow!("tools requires the systemPrompt service"))?;
-        let registry = ToolRegistry::with_scope_graph(prompt.scope_graph());
+        let mut registry = ToolRegistry::with_scope_graph(prompt.scope_graph());
+        if let Some(settings) = ctx.get::<PersonaTexts>(PERSONA_TEXTS_SERVICE) {
+            registry = registry.with_tool_order(settings.tool_order.clone());
+        }
         ctx.provide("tools", Arc::new(registry.clone()))?;
         // Captured legacy-JS tool registrations commit into this exact native
         // registry, just as the oracle's `ctx.tools.register` commits inside
@@ -2380,6 +2428,47 @@ mod core_chain_tests {
         assert!(!agent_loop.is_tree);
         boot.runtime.shutdown().await;
     }
+    #[tokio::test]
+    async fn saved_prompt_settings_reach_the_next_request() {
+        let mut registry = Registry::default();
+        register_core_factories(&mut registry);
+        let config = json!({"includeHarnessIdentity": false, "toolOrder": ["read", "<unlisted-tools>", "bash"]});
+        let boot = activate(
+            vec![
+                json!({"id":"tools","name":"@deepseek-ai/dsh-tools"}),
+                json!({"id":"system-prompt","name":"@deepseek-ai/dsh-system-prompt","config":config}),
+                json!({"id":"session-projection","name":"@deepseek-ai/dsh-session-projection"}),
+            ],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &["tools".into()],
+        )
+        .await
+        .expect("prompt rows boot");
+        let prompt = boot.runtime.get::<SystemPrompt>("systemPrompt").unwrap();
+        let tools = boot.runtime.get::<ToolRegistry>("tools").unwrap();
+        let settings = boot.runtime.get::<PersonaTexts>(PERSONA_TEXTS_SERVICE).unwrap();
+        let identity = || {
+            let assembly = prompt.assemble(None).unwrap();
+            let section = assembly.sections.iter().find(|section| section.name == "harness:identity");
+            (section.map(|section| section.text.clone()).unwrap_or_default(), assembly.runtime_context_suppressed)
+        };
+        let order = || {
+            let mut names = ["bash", "edit", "read"];
+            tools.tool_order().sort(&mut names, &["bash", "edit", "read"], |name| name);
+            names
+        };
+        assert_eq!(identity(), (String::new(), false));
+        assert_eq!(order(), ["read", "edit", "bash"]);
+
+        let on = json!({"includeHarnessIdentity": true, "includeRuntimeContext": false});
+        settings.apply(&config, &on);
+        assert_eq!(identity(), ("You are an AI agent powered by DeepSeek Harness.".to_owned(), true));
+        assert_eq!(order(), ["bash", "edit", "read"]);
+        boot.runtime.shutdown().await;
+    }
+
     /// Plan mode and goals fail every model step of a Session whose state the
     /// projections do not hold, so each profile joins the two services itself.
     #[dsh_prelude::tokio::test]

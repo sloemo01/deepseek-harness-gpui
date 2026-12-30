@@ -19,7 +19,7 @@
 //!   no session is supplied.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering as AtomicOrdering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use dsh_cordis::Context;
@@ -160,7 +160,8 @@ struct PromptLayer {
     /// Same-name registrations in insertion order; disposal removes the exact entry.
     sections: HashMap<String, Vec<Arc<SectionRegistration>>>,
     contexts: NamedEntries<PromptContext>,
-    runtime_context_suppressors: AnonymousEntries<()>,
+    /// Each suppresses always, or only while its flag is set.
+    runtime_context_suppressors: AnonymousEntries<Option<Arc<AtomicBool>>>,
     variables: NamedEntries<VariableProvider>,
 }
 
@@ -445,13 +446,32 @@ impl SystemPrompt {
         ctx: &Context,
         scope: Option<ScopeKey>,
     ) -> Result<(), SystemPromptError> {
+        self.add_suppressor(ctx, scope, None)
+    }
+
+    /// The same, for as long as `off` is set at the time of an assembly.
+    pub fn suppress_runtime_context_while(
+        &self,
+        ctx: &Context,
+        scope: Option<ScopeKey>,
+        off: Arc<AtomicBool>,
+    ) -> Result<(), SystemPromptError> {
+        self.add_suppressor(ctx, scope, Some(off))
+    }
+
+    fn add_suppressor(
+        &self,
+        ctx: &Context,
+        scope: Option<ScopeKey>,
+        off: Option<Arc<AtomicBool>>,
+    ) -> Result<(), SystemPromptError> {
         let id = {
             let mut inner = SystemPromptInner::lock(&self.state);
             inner
                 .layers
                 .layer_mut(scope)
                 .runtime_context_suppressors
-                .append(())
+                .append(off)
         };
         announce_change(&self.state);
         let state = self.state.clone();
@@ -559,7 +579,10 @@ impl SystemPrompt {
 
             let suppressed = visible
                 .iter()
-                .any(|layer| !layer.runtime_context_suppressors.is_empty());
+                .any(|layer| {
+                    layer.runtime_context_suppressors.values()
+                        .any(|off| off.as_ref().is_none_or(|off| off.load(AtomicOrdering::Relaxed)))
+                });
 
             let mut context_map: HashMap<String, PromptContext> = HashMap::new();
             let mut context_insertion: Vec<String> = Vec::new();
@@ -903,6 +926,16 @@ mod tests {
             render_context_snapshot(&service.assemble(None).unwrap()).unwrap(),
             "Current runtime context. This snapshot supersedes earlier runtime-context snapshots.\n\nrequired"
         );
+    }
+
+    #[test]
+    fn a_switched_suppressor_counts_only_while_it_is_set() {
+        let (_runtime, service, ctx) = booted();
+        let off = Arc::new(AtomicBool::new(false));
+        service.suppress_runtime_context_while(&ctx, None, off.clone()).unwrap();
+        assert!(!service.assemble(None).unwrap().runtime_context_suppressed);
+        off.store(true, AtomicOrdering::SeqCst);
+        assert!(service.assemble(None).unwrap().runtime_context_suppressed);
     }
 
     #[test]

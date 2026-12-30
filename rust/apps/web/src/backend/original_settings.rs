@@ -563,11 +563,7 @@ impl SettingsBackend {
                 let (before, _) = settings_layers(row, &Value::Null, before);
                 let (after, _) = settings_layers(row, &Value::Null, after);
                 if let Some(persona) = self.profile_service::<PersonaTexts>(PERSONA_TEXTS_SERVICE) {
-                    for (name, text) in [("personaPrefix", &persona.prefix), ("personaSuffix", &persona.suffix)] {
-                        if before[name] != after[name] {
-                            text.set(after[name].as_str().unwrap_or_default());
-                        }
-                    }
+                    persona.apply(&before, &after);
                 }
             }
             _ => {}
