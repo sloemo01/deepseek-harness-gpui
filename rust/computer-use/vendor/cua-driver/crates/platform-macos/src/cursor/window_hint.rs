@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
-//! DSH's border around the window the agent works in, and the small hint at
-//! its lower edge. Both are blue while the agent works and grey while every
+//! DSH's glowing border around the window the agent works in, and the small
+//! hint at its lower edge. Both are blue while the agent works and grey while every
 //! chat that uses the window waits for the person.
 //!
 //! They are layers of the pointer's overlay windows, so they take no clicks,
@@ -379,8 +379,21 @@ fn overlay_below(target: u32) -> bool {
 /// DSH's blue, and the grey it turns into while the agent waits.
 const BLUE: [f64; 3] = [77.0, 107.0, 254.0];
 const GREY: [f64; 3] = [110.0, 116.0, 128.0];
-const BORDER: f64 = 3.0;
+/// The solid line.
+const BORDER: f64 = 2.0;
 const RADIUS: f64 = 10.0;
+/// The soft light around the line, inwards and outwards: a close, bright one
+/// and a wide one.
+const GLOWS: [Glow; 2] =
+    [Glow { width: 5.0, opacity: 0.95, blur: 5.0 }, Glow { width: 12.0, opacity: 0.85, blur: 16.0 }];
+
+/// The blurred shadow of a ring `width` wide along the line. Only the shadow
+/// is drawn, so the light has no edge of its own.
+struct Glow {
+    width: f64,
+    opacity: f32,
+    blur: f64,
+}
 const HINT_HEIGHT: f64 = 26.0;
 const HINT_BOTTOM: f64 = 14.0;
 const LEFT: f64 = 11.0;
@@ -395,6 +408,7 @@ const HINT_RISE: f64 = 0.44;
 #[derive(Clone, Copy)]
 pub(crate) struct Layers {
     frame: usize,
+    glows: [usize; 2],
     hint: usize,
     icon: usize,
     text: usize,
@@ -410,8 +424,33 @@ unsafe impl objc2::RefEncode for CGColor {
     const ENCODING_REF: objc2::Encoding = objc2::Encoding::Pointer(&objc2::Encoding::Struct("CGColor", &[]));
 }
 
+#[repr(C)]
+struct CGPath {
+    _private: [u8; 0],
+}
+
+// SAFETY: the encoding of a `CGPathRef` is a pointer to this struct.
+unsafe impl objc2::RefEncode for CGPath {
+    const ENCODING_REF: objc2::Encoding = objc2::Encoding::Pointer(&objc2::Encoding::Struct("CGPath", &[]));
+}
+
 #[link(name = "CoreGraphics", kind = "framework")]
 extern "C" {
+    fn CGPathCreateWithRoundedRect(
+        rect: objc2_foundation::NSRect,
+        corner_width: f64,
+        corner_height: f64,
+        transform: *const c_void,
+    ) -> *mut CGPath;
+    fn CGPathCreateCopyByStrokingPath(
+        path: *const CGPath,
+        transform: *const c_void,
+        width: f64,
+        cap: i32,
+        join: i32,
+        miter_limit: f64,
+    ) -> *mut CGPath;
+    fn CGPathRelease(path: *mut CGPath);
     fn CGColorCreateSRGB(red: f64, green: f64, blue: f64, alpha: f64) -> *mut CGColor;
     fn CGColorRelease(color: *mut CGColor);
     fn CGImageRelease(image: *mut c_void);
@@ -432,6 +471,21 @@ unsafe fn new_layer(parent: Id, class: &objc2::runtime::AnyClass) -> Id {
     layer
 }
 
+/// A ring `width` wide along the line around a window of `size`. The caller
+/// releases it.
+unsafe fn ring(size: objc2_foundation::NSSize, radius: f64, width: f64) -> *mut CGPath {
+    use objc2_foundation::{NSPoint, NSRect, NSSize};
+    let line = NSSize::new((size.width - BORDER).max(0.0), (size.height - BORDER).max(0.0));
+    // CoreGraphics stops the process at a corner larger than half a side.
+    let radius = (radius - BORDER / 2.0).clamp(0.0, line.width.min(line.height) / 2.0);
+    let rect = NSRect::new(NSPoint::new(BORDER / 2.0, BORDER / 2.0), line);
+    let along = CGPathCreateWithRoundedRect(rect, radius, radius, std::ptr::null());
+    // A butt cap and a round join, as `kCGLineCapButt` and `kCGLineJoinRound`.
+    let ring = CGPathCreateCopyByStrokingPath(along, std::ptr::null(), width, 0, 1, 10.0);
+    CGPathRelease(along);
+    ring
+}
+
 /// Make the hidden layers of one overlay window, below the pointer's layer.
 ///
 /// # Safety
@@ -441,6 +495,14 @@ pub(crate) unsafe fn create_layers(root: *mut objc2::runtime::AnyObject) -> Laye
     let frame = new_layer(root, class!(CALayer));
     let _: () = msg_send![frame, setOpacity: 0.0_f32];
     let _: () = msg_send![frame, setBorderWidth: BORDER];
+    // Below the hint.
+    let glows = GLOWS.map(|glow| {
+        let layer = new_layer(frame, class!(CALayer));
+        let _: () = msg_send![layer, setShadowOpacity: glow.opacity];
+        let _: () = msg_send![layer, setShadowRadius: glow.blur];
+        let _: () = msg_send![layer, setShadowOffset: objc2_foundation::NSSize::new(0.0, 0.0)];
+        layer as usize
+    });
     let hint = new_layer(frame, class!(CALayer));
     let _: () = msg_send![hint, setCornerRadius: HINT_HEIGHT / 2.0];
     let _: () = msg_send![hint, setShadowOpacity: 0.25_f32];
@@ -458,6 +520,7 @@ pub(crate) unsafe fn create_layers(root: *mut objc2::runtime::AnyObject) -> Laye
     let _: () = msg_send![text, setTruncationMode: &*objc2_foundation::NSString::from_str("end")];
     Layers {
         frame: frame as usize,
+        glows,
         hint: hint as usize,
         icon: icon as usize,
         text: text as usize,
@@ -537,7 +600,15 @@ unsafe fn draw(layers: Layers, display: (f64, f64), scale: f64, view: Option<&Vi
     let size = NSSize::new(width, height);
     let _: () = msg_send![frame, setFrame: NSRect::new(NSPoint::new(x, y), size)];
     let fills_display = width >= area.size.width && height >= area.size.height;
-    let _: () = msg_send![frame, setCornerRadius: if fills_display { 0.0 } else { RADIUS }];
+    let radius = if fills_display { 0.0 } else { RADIUS };
+    let _: () = msg_send![frame, setCornerRadius: radius];
+    for (layer, glow) in layers.glows.into_iter().zip(&GLOWS) {
+        let layer = layer as Id;
+        let _: () = msg_send![layer, setFrame: NSRect::new(NSPoint::new(0.0, 0.0), size)];
+        let path = ring(size, radius, glow.width);
+        let _: () = msg_send![layer, setShadowPath: path];
+        CGPathRelease(path);
+    }
 
     let words = words_for(width, &view.language, view.paused);
     let _: () = msg_send![hint, setHidden: words.is_none()];
@@ -581,6 +652,9 @@ unsafe fn draw(layers: Layers, display: (f64, f64), scale: f64, view: Option<&Vi
     let colour = CGColorCreateSRGB(red / 255.0, green / 255.0, blue / 255.0, 1.0);
     let _: () = msg_send![frame, setBorderColor: colour];
     let _: () = msg_send![hint, setBackgroundColor: colour];
+    for layer in layers.glows {
+        let _: () = msg_send![layer as Id, setShadowColor: colour];
+    }
     CGColorRelease(colour);
     let _: () = msg_send![transaction, commit];
     let _: () = msg_send![transaction, begin];
@@ -700,6 +774,34 @@ mod tests {
         assert_eq!(hints.wanted(start, |_| true).map(|w| w.window), Some(9));
         assert_eq!(hints.wanted(start, |window| window != 9).map(|w| w.window), Some(7));
         assert_eq!(hints.wanted(start, |_| false), None);
+    }
+
+    #[test]
+    fn the_border_glows_around_windows_of_every_size() {
+        use objc2::{class, msg_send};
+        use objc2_foundation::{NSPoint, NSRect, NSSize};
+        objc2::rc::autoreleasepool(|_| unsafe {
+            let root: Id = msg_send![class!(CALayer), new];
+            let area = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1000.0, 800.0));
+            let _: () = msg_send![root, setFrame: area];
+            let layers = create_layers(root);
+            for (width, height) in [(600.0, 400.0), (1000.0, 800.0), (12.0, 5.0), (1.0, 1.0)] {
+                let view = View {
+                    window: 1,
+                    bounds: [10.0, 10.0, width, height],
+                    language: "en".into(),
+                    paused: false,
+                    hint: false,
+                };
+                draw(layers, (0.0, 0.0), 2.0, Some(&view), false);
+                for layer in layers.glows {
+                    let path: *const CGPath = msg_send![layer as Id, shadowPath];
+                    let colour: *const CGColor = msg_send![layer as Id, shadowColor];
+                    assert!(!path.is_null() && !colour.is_null(), "{width} x {height}");
+                }
+            }
+            let _: () = msg_send![root, release];
+        });
     }
 
     #[test]
