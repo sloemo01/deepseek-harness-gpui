@@ -11,6 +11,7 @@ The `cua_driver_native__` tools act on one application window at a time. The per
 
 1. Read the window with `get_window_state` and the app name. The answer lists the controls as rows `[N]` and usually includes a picture of the window.
 2. Act on a row through its `element_token` `<snapshot_id>:N`. Prefer `set_value` for fields, sliders and pop-up buttons, and `invoke_menu` for the Mac menu bar.
+   A row lists what else it can do in `actions=[...]` and `custom_actions=[...]`: give one of those names as `action` to `click` with the row's `element_token`, for example `increment` on a stepper or an application's own "Delete" action on a list row. `raise` is not offered: use `bring_to_front`.
 3. Put actions whose outcome you can predict in one `run_steps` call, with `expect` on the step whose result matters.
 4. The first line of an action's result says what DSH saw: what changed, that nothing changed on screen, or that it is confirmed. "Sent" alone means that nobody checked.
 5. Read again only for what you still need: `since: "latest"` returns only what changed.

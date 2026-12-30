@@ -181,6 +181,7 @@ pub const TOOLS: &[Tool] = &[
         parameters: || with_place(json!({
             "button": { "type": "string", "enum": ["left", "right", "middle"] },
             "count": { "type": "integer", "description": "2 for a double click. Needs x and y." },
+            "action": { "type": "string", "description": "With element_token: an action from the element's actions or custom_actions, done instead of a click." },
             "modifier": modifiers(),
             "delivery_mode": delivery(),
         })),
@@ -506,6 +507,12 @@ mod tests {
         }
         println!("tools {total}, guidance {}", GUIDANCE.len());
         assert!(total + GUIDANCE.len() < 24_000, "{total}");
+    }
+
+    #[test]
+    fn click_can_do_any_listed_action() {
+        let parameters = (tool("click").unwrap().parameters)();
+        assert_eq!(parameters["action"]["type"], "string");
     }
 
     /// DSH refuses to mount the whole computer-use plugin when one tool's

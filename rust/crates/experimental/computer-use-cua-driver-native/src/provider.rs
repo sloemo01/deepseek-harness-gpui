@@ -2568,6 +2568,7 @@ fn title(tool: &Tool, arguments: &Value) -> String {
         "launch_app" | "list_windows" => arguments["app"].as_str().map(str::to_owned),
         "type_text" => arguments["text"].as_str().map(str::to_owned),
         "set_value" => arguments["value"].as_str().map(str::to_owned),
+        "click" => arguments["action"].as_str().map(str::to_owned),
         "press_key" => arguments["key"].as_str().map(str::to_owned),
         "hotkey" => list(&arguments["keys"], "+"),
         "invoke_menu" => list(&arguments["path"], " > "),
