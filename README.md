@@ -4,7 +4,7 @@ English | [中文](README.zh.md)
 
 DSH is a coding agent for the Mac, written in Rust. It rewrites [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), an open-source agent app built with TypeScript, React and Electron. DSH draws its own window on the GPU, runs in a browser from the same code, runs the original's JavaScript plugins, and can hand work to Claude Agent, Codex and any model you set up.
 
-> **State on 30 December 2026:** I use DSH every day on my own Mac. It is still an experiment. There is no download at the moment, so you have to build it yourself. It is built and tested on Apple Silicon only. [What is missing](#what-is-missing) lists the known gaps.
+> **State on 31 December 2026:** I use DSH every day on my own Mac. It is still an experiment. There is no download at the moment, so you have to build it yourself. It is built and tested on Apple Silicon only. [What is missing](#what-is-missing) lists the known gaps.
 
 **Contents:** [Where it stands](#where-it-stands) · [What it does](#what-it-does) · [Claude Agent](#claude-agent) · [Subagents](#subagents) · [Plugins](#plugins) · [Browser and phone](#browser-and-phone) · [Computer use](#computer-use) · [How it is built](#how-it-is-built) · [Measurements](#measurements) · [Testing](#testing) · [What is missing](#what-is-missing) · [Next](#next) · [History](#history) · [Build it yourself](#build-it-yourself) · [Privacy](#privacy) · [Documentation](#documentation) · [License and credits](#license-and-credits)
 
@@ -34,7 +34,7 @@ DSH follows the original's version 0.4.0-rc.2. Not taken over yet: folders on an
 | **Chat** | Read answers as they stream, with their steps, code, formulas, diffs and files. Send a message to steer a running answer. Select, quote and copy text |
 | **Finding chats** | Search titles, prompts, answers, thinking and tool calls of all chats. Pin, archive, select several, and restore from the trash |
 | **Side panels** | Open files with previews of code, Markdown, PDF, Word, Excel, PowerPoint, images and HTML, search in code files, and use a terminal, a browser, code review and side chats. Drag a tab out to give it a window of its own |
-| **Models** | Choose from one menu with search, favorites, thinking level, speed and Agent teamwork. GMI Cloud is built in as a provider |
+| **Models** | Choose from one menu with search, favorites, thinking level, speed and Agent teamwork. GMI Cloud is built in as a provider. Chat titles, Timeline and Auto review can use a model of their own |
 | **Pictures** | Draw on a picture and number your notes before you send it |
 | **Automation** | Schedule tasks and see their history. Let chats continue after a restart |
 | **Git** | Start a chat in its own worktree, compare branches, and stage or restore files |
@@ -119,7 +119,7 @@ With your permission the agent can see and use apps on your Mac. It runs in a he
 
 - You allow each app separately, and one **Revoke** button makes DSH ask again.
 - It works in the background where it can. Taking over the mouse and keyboard needs a separate yes.
-- **Live view** shows you the window the agent works in. Those pictures stay on your Mac. The screenshots the agent takes for its own work go to the model you chose.
+- **Live view** shows you the window the agent works in. You can switch it off. Those pictures stay on your Mac. The screenshots the agent takes for its own work go to the model you chose.
 
 ## How it is built
 
@@ -162,8 +162,8 @@ Earlier versions of this page gave targets and early measurements for start time
 
 | Check | Result |
 |---|---|
-| Tests of the changed Rust packages, 30 December | 8,396 passed, 0 failed, 68 ignored |
-| Tests of GPUI with DSH's changes | 122 passed, 0 failed |
+| Tests of the changed Rust packages, 31 December | 8,571 passed, 0 failed, 68 ignored |
+| Tests of GPUI with DSH's changes | 123 passed, 0 failed |
 | Plugins | 283 compared with the original, see [Plugins](#plugins) |
 | Looks | New screens are looked at in the running app, light and dark, wide and narrow |
 
@@ -204,6 +204,7 @@ GitHub's checks cover the original TypeScript app and run only on pull requests.
 | 28 December | Thousands of subagents in one chat, ultracode, and sign-in with an Anthropic Console account |
 | 29 December | The 106 plugins are compared again, also in Safari's engine. Plugins can start helpers that they share. After a search for bugs in the Rust code, 13 faults are fixed. 25 less serious reports are still open |
 | 30 December | The original's 0.4.0-rc.2 is taken over, with the exceptions named above. Office files open in a live preview, and tabs can float. Long runs show up to 2,048 rows of steps instead of losing them early. All but two of the open reports are fixed |
+| 31 December | The plugins area and the automation page follow the original's 0.4.0-rc.2. Background tasks can use a model of their own. Suggested follow-ups are written the way you type, with any model. The last two open reports are fixed |
 
 ## Build it yourself
 
