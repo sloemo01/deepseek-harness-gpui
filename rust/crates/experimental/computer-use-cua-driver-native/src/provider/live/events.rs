@@ -22,6 +22,34 @@ pub struct Pointer {
     pub x: f64,
     pub y: f64,
     pub seq: u64,
+    /// The kind of action that aimed it, when the helper names one.
+    pub act: Option<Act>,
+}
+
+/// A kind of action; never what was typed or pressed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Act {
+    Click,
+    Drag,
+    Scroll,
+    Type,
+    Key,
+}
+
+impl Act {
+    pub fn parse(name: &str) -> Option<Self> {
+        [Act::Click, Act::Drag, Act::Scroll, Act::Type, Act::Key].into_iter().find(|act| act.name() == name)
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Act::Click => "click",
+            Act::Drag => "drag",
+            Act::Scroll => "scroll",
+            Act::Type => "type",
+            Act::Key => "key",
+        }
+    }
 }
 
 /// Window-local fractions of the displayed content, never desktop points.
@@ -351,7 +379,7 @@ impl Target {
             "paused": self.paused,
             "busy": self.busy,
             "inputFailed": self.input_failed,
-            "pointer": self.pointer.map(|at| json!([at.x, at.y, at.seq])),
+            "pointer": self.pointer.map(|at| json!([at.x, at.y, at.seq, at.act.map(Act::name)])),
         })
     }
 
@@ -366,7 +394,12 @@ impl Target {
             paused: target["paused"].as_bool()?,
             busy: target["busy"].as_bool()?,
             input_failed: target["inputFailed"].as_bool()?,
-            pointer: at[0].as_f64().zip(at[1].as_f64()).zip(at[2].as_u64()).map(|((x, y), seq)| Pointer { x, y, seq }),
+            pointer: at[0].as_f64().zip(at[1].as_f64()).zip(at[2].as_u64()).map(|((x, y), seq)| Pointer {
+                x,
+                y,
+                seq,
+                act: at[3].as_str().and_then(Act::parse),
+            }),
         })
     }
 }
@@ -430,7 +463,7 @@ mod tests {
     fn a_page_learns_no_process_or_window_number() {
         let target = Target {
             generation: 4, pid: 71, window_id: 88, app: "Notes".into(), paused: true, busy: false,
-            input_failed: false, pointer: Some(Pointer { x: 0.5, y: 0.25, seq: 9 }),
+            input_failed: false, pointer: Some(Pointer { x: 0.5, y: 0.25, seq: 9, act: Some(Act::Key) }),
         };
         let told = target.json();
         assert!(!told.to_string().contains("71") && !told.to_string().contains("88"), "{told}");

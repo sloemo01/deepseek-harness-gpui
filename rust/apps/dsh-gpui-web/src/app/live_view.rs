@@ -6,6 +6,7 @@
 //! pop-out is a panel inside the page (`page.rs`).
 #[cfg(target_os = "macos")]
 pub(super) mod compact;
+mod aim;
 mod copy;
 #[cfg(target_arch = "wasm32")]
 mod page;

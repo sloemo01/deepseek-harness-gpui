@@ -17,7 +17,7 @@ use web_sys::{OffscreenCanvas, OffscreenCanvasRenderingContext2d};
 #[allow(dead_code)]
 #[path = "../../../../crates/experimental/computer-use-cua-driver-native/src/provider/live/events.rs"]
 mod events;
-pub(crate) use events::{Button, Input, Phase, Raw, Target};
+pub(crate) use events::{Act, Button, Input, Phase, Raw, Target};
 
 use crate::transport::Mux;
 

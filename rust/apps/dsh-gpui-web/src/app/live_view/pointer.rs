@@ -17,9 +17,10 @@ const BODY: &str = "M53.1874 141.401C43.6735 115.131 68.1463 89.2362 94.9106 97.
 /// The outermost point of the rounded tip.
 const TIP: (f32, f32) = (60., 107.);
 
-/// Paint the pointer with its tip at `at`.
-pub(super) fn paint(at: Point<Pixels>, window: &mut Window) {
-    let map = |x: f32, y: f32| at + point(px((x - TIP.0) * UNIT), px((y - TIP.1) * UNIT));
+/// Paint the pointer with its tip at `at`, `scale` times its usual size.
+pub(super) fn paint(at: Point<Pixels>, scale: f32, window: &mut Window) {
+    let unit = UNIT * scale;
+    let map = |x: f32, y: f32| at + point(px((x - TIP.0) * unit), px((y - TIP.1) * unit));
     let outline = fish::parse(BODY);
     let mut layer = |mut path: PathBuilder, color: Background| {
         for (command, values) in &outline {
@@ -36,18 +37,18 @@ pub(super) fn paint(at: Point<Pixels>, window: &mut Window) {
     };
     let each = 1. - (1. - GLOW).powf(1. / f32::from(GLOW_LAYERS));
     for step in 1..=GLOW_LAYERS {
-        let reach = GLOW_REACH * f32::from(step) / f32::from(GLOW_LAYERS);
+        let reach = GLOW_REACH * scale * f32::from(step) / f32::from(GLOW_LAYERS);
         layer(
-            PathBuilder::round_stroke(px(102. * UNIT + 2. * reach)),
+            PathBuilder::round_stroke(px(102. * unit + 2. * reach)),
             Hsla::from(rgb(0x4d6bfe)).alpha(each).into(),
         );
     }
     layer(
-        PathBuilder::round_stroke(px(102. * UNIT)),
+        PathBuilder::round_stroke(px(102. * unit)),
         rgb(0x000000).into(),
     );
     layer(
-        PathBuilder::round_stroke(px(82. * UNIT)),
+        PathBuilder::round_stroke(px(82. * unit)),
         rgb(0xffffff).into(),
     );
     let shade = linear_gradient(

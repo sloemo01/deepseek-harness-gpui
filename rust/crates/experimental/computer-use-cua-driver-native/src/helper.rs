@@ -321,7 +321,13 @@ async fn read(output: tokio::process::ChildStdout, pending: Pending) {
     let mut lines = BufReader::new(output).lines();
     while let Ok(Some(line)) = lines.next_line().await {
         let Ok(mut answer) = serde_json::from_str::<Value>(&line) else { continue };
-        let Some(id) = answer["id"].as_u64() else { continue };
+        let Some(id) = answer["id"].as_u64() else {
+            // A call that still runs moved its cursor.
+            if let Some(session) = answer["session"].as_str() {
+                crate::provider::live::aimed(session, None, &answer["pointer"]);
+            }
+            continue;
+        };
         let reply = match answer["error"].take() {
             Value::String(error) => Err(error),
             _ => Ok(answer["result"].take()),

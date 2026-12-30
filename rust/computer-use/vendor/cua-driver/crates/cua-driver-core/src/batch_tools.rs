@@ -701,6 +701,7 @@ impl Plan {
                     crate::step_pacing::StepPacing::Single
                 };
                 let label = step.label();
+                crate::batch_progress::begin(label);
                 let running = crate::step_pacing::scope(
                     pacing,
                     run_step(

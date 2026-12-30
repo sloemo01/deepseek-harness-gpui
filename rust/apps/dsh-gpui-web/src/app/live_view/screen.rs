@@ -1,4 +1,5 @@
 //! One replaceable BGRA image and a focused, explicitly armed input surface.
+use super::aim::{self, Glide};
 use super::zoom::Zoom;
 use super::{Label, Next, Target, live, next, rollout, same_window};
 use crate::platform::live_capture::{Capture, MAX_EDGE, MIN_EDGE};
@@ -76,6 +77,8 @@ pub(in crate::app) struct Screen {
     /// The picture's place before it is magnified, and the pane around it.
     frame: Rc<Cell<Option<(Rect, Rect)>>>,
     zoom: Zoom,
+    /// The agent's pointer on its way to the latest aim.
+    glide: Option<Glide>,
     /// The middle between two fingers on the picture.
     pinched: Option<Position>,
     focus: FocusHandle,
@@ -265,6 +268,7 @@ impl Screen {
             rect: Default::default(),
             frame: Default::default(),
             zoom: Zoom::default(),
+            glide: None,
             pinched: None,
             focus,
             _blur: blur,
@@ -373,6 +377,7 @@ impl Screen {
         if target != self.target {
             if !same_window(&target, &self.target) {
                 self.zoom = Zoom::default();
+                self.glide = None;
             }
             self.target = target;
             if !self.target.paused || self.target.input_failed {
@@ -804,8 +809,19 @@ impl Render for Screen {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (rect, frame, zoom) = (self.rect.clone(), self.frame.clone(), self.zoom);
         // The agent's aim in this window, hidden while the person drives or
-        // the agent works in another window. It moves directly to each aim.
+        // the agent works in another window.
         let pointer = self.target.pointer.filter(|_| !self.manual && self.elsewhere.is_none());
+        let glide = pointer.map(|aim| Glide::follow(self.glide, aim.seq, (aim.x, aim.y), Instant::now()));
+        if glide.is_some_and(|glide| !glide.same(self.glide)) {
+            // The box rests without frames of its own until it goes.
+            cx.spawn(async |screen, cx| {
+                cx.background_executor().timer(aim::GOES).await;
+                _ = screen.update(cx, |_, cx| cx.notify());
+            })
+            .detach();
+        }
+        self.glide = glide;
+        let (glide, act) = (self.glide, pointer.and_then(|aim| aim.act));
         // A phone keeps its keyboard only for something that takes text.
         let field = (self.manual && finger::is()).then(|| (self.focus.clone(), cx.entity()));
         div()
@@ -875,12 +891,22 @@ impl Render for Screen {
                             {
                                 log::warn!("live view: {error:?}");
                             }
-                            if let Some(aim) = pointer {
+                            if let Some(glide) = glide {
+                                let now = Instant::now();
+                                let (x, y) = glide.at(now);
                                 let at = gpui::point(
-                                    fit.origin.x + fit.size.width * aim.x as f32,
-                                    fit.origin.y + fit.size.height * aim.y as f32,
+                                    fit.origin.x + fit.size.width * x as f32,
+                                    fit.origin.y + fit.size.height * y as f32,
                                 );
-                                super::pointer::paint(at, window);
+                                let scale = aim::scale(f32::from(fit.size.width));
+                                super::pointer::paint(at, scale, window);
+                                let shown = glide.named(now);
+                                if let Some(act) = act.filter(|_| shown > 0.) {
+                                    aim::paint_name(act, shown, at, scale, fit, window, cx);
+                                }
+                                if glide.moving(now) {
+                                    window.request_animation_frame();
+                                }
                             }
                         },
                     )

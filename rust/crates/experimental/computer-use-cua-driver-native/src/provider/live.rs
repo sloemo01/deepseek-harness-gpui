@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, oneshot, watch};
 
 mod events;
-pub use events::{Button, Input, Phase, Pointer, Raw, Target};
+pub use events::{Act, Button, Input, Phase, Pointer, Raw, Target};
 
 static CHATS: LazyLock<Mutex<HashMap<String, Chat>>> = LazyLock::new(Mutex::default);
 /// Chats the person gave full control, with when each last used it. Kept
@@ -500,31 +500,38 @@ impl Call {
     /// Keep the helper's `dsh_pointer` (`{window_id, x, y}`) when it is for
     /// the window this chat shows. Anything else is ignored.
     pub(super) fn point(&self, pointer: &Value) {
-        let (Some(window), Some(x), Some(y)) = (
-            pointer["window_id"].as_u64(),
-            pointer["x"].as_f64(),
-            pointer["y"].as_f64(),
-        ) else {
-            return;
-        };
-        if !((0.0..1.0).contains(&x) && (0.0..1.0).contains(&y)) {
-            return;
-        }
-        let mut chats = CHATS.lock().unwrap();
-        let Some(view) = chats
-            .get_mut(&self.session)
-            .filter(|c| c.id == self.chat && !c.stopped)
-            .and_then(|c| c.view.as_mut())
-            .filter(|view| u64::from(view.window_id) == window)
-        else {
-            return;
-        };
-        view.pointer = Some(Pointer {
-            x,
-            y,
-            seq: generation(),
-        });
+        aimed(&self.session, Some(self.chat), pointer);
     }
+}
+
+/// Keep where the agent of `session` aims, for its call `chat` or, while a
+/// call still runs, for whichever runs now.
+pub(crate) fn aimed(session: &str, chat: Option<u64>, pointer: &Value) {
+    let (Some(window), Some(x), Some(y)) = (
+        pointer["window_id"].as_u64(),
+        pointer["x"].as_f64(),
+        pointer["y"].as_f64(),
+    ) else {
+        return;
+    };
+    if !((0.0..1.0).contains(&x) && (0.0..1.0).contains(&y)) {
+        return;
+    }
+    let mut chats = CHATS.lock().unwrap();
+    let Some(view) = chats
+        .get_mut(session)
+        .filter(|c| chat.is_none_or(|chat| c.id == chat) && !c.stopped)
+        .and_then(|c| c.view.as_mut())
+        .filter(|view| u64::from(view.window_id) == window)
+    else {
+        return;
+    };
+    view.pointer = Some(Pointer {
+        x,
+        y,
+        seq: generation(),
+        act: pointer["action"].as_str().and_then(Act::parse),
+    });
 }
 
 pub(super) fn interrupted() -> HarnessError {

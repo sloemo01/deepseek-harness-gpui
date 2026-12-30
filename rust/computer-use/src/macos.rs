@@ -5,6 +5,7 @@ use std::io::{BufRead as _, Write as _};
 use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, LazyLock, Mutex};
 
+use cua_driver_core::batch_progress;
 use cua_driver_core::batch_stop::Stop;
 use cua_driver_core::stage_times;
 use cua_driver_sdk::{CuaDriver, DriverHostOptions};
@@ -392,6 +393,11 @@ pub(crate) fn reply(id: u64, result: Result<Value, String>) {
         Ok(result) => json!({ "id": id, "result": result }),
         Err(error) => json!({ "id": id, "error": error }),
     };
+    say(&line);
+}
+
+/// Write one line to DSH.
+fn say(line: &Value) {
     let mut out = std::io::stdout().lock();
     // DSH is gone when this fails; its closed input ends the loop.
     _ = writeln!(out, "{line}").and_then(|()| out.flush());
@@ -430,7 +436,11 @@ async fn handle(driver: &Arc<CuaDriver>, request: Value) -> Result<Value, String
                 return Err("reserved for Live View".into());
             }
             let key = args["session"].as_str().unwrap_or_default().to_owned();
-            let moved_from = platform_macos::cursor::overlay::last_target(&key);
+            let mut aimed = platform_macos::cursor::overlay::last_target(&key).map(|(seq, ..)| seq);
+            let viewed = args["window_id"]
+                .as_u64()
+                .and_then(|id| u32::try_from(id).ok())
+                .filter(|_| method == "call" && request["pointer"] == true);
             // The user's app is watched across the whole batch, not step by step.
             let _front = match batch_target(tool, args).filter(|_| method == "call") {
                 Some(pid) => tokio::task::spawn_blocking(move || platform_macos::key_focus_guard::hold(pid))
@@ -439,26 +449,64 @@ async fn handle(driver: &Arc<CuaDriver>, request: Value) -> Result<Value, String
                     .flatten(),
                 None => None,
             };
-            let (result, stages) =
-                stage_times::scope(driver.call_tool(tool.to_owned(), request["arguments"].to_string())).await;
+            let step = batch_progress::Running::default();
+            let work = batch_progress::scope(
+                step.clone(),
+                stage_times::scope(driver.call_tool(tool.to_owned(), request["arguments"].to_string())),
+            );
+            tokio::pin!(work);
+            let (result, stages) = loop {
+                tokio::select! {
+                    biased;
+                    done = &mut work => break done,
+                    () = tokio::time::sleep(AIM_EVERY), if viewed.is_some() => {
+                        let action = action_name(step.tool().unwrap_or(tool));
+                        if let Some(pointer) = viewed.and_then(|window| aim(&key, window, &mut aimed, action)) {
+                            say(&json!({ "session": key, "pointer": pointer }));
+                        }
+                    }
+                }
+            };
             let result = result.map_err(|error| error.to_string())?;
             let mut answer: Value = serde_json::from_str(&result.raw_json).map_err(|error| error.to_string())?;
             // DSH's local timings; never shown to the model.
             if !stages.is_empty() {
                 answer["dsh_stages"] = stages.iter().map(|(name, took)| json!([name, took.as_micros() as u64])).collect();
             }
-            if method == "call"
-                && request["pointer"] == true
-                && let Some(window) = args["window_id"].as_u64().and_then(|id| u32::try_from(id).ok())
-                && let Some((seq, x, y)) = platform_macos::cursor::overlay::last_target(&key)
-                && moved_from.is_none_or(|(before, ..)| before != seq)
-                && let Some(pointer) = pointer_in(window, x, y)
-            {
+            let action = action_name(step.tool().unwrap_or(tool));
+            if let Some(pointer) = viewed.and_then(|window| aim(&key, window, &mut aimed, action)) {
                 answer["dsh_pointer"] = pointer;
             }
             Ok(answer)
         }
         _ => Err("unknown method".into()),
+    }
+}
+
+/// How often a running call is asked where the agent aims now.
+const AIM_EVERY: std::time::Duration = std::time::Duration::from_millis(50);
+
+/// Where the cursor of `key` was sent in `window` since `aimed`, for Live View.
+fn aim(key: &str, window: u32, aimed: &mut Option<u64>, action: Option<&str>) -> Option<Value> {
+    let (seq, x, y) = platform_macos::cursor::overlay::last_target(key).filter(|(seq, ..)| *aimed != Some(*seq))?;
+    *aimed = Some(seq);
+    let mut pointer = pointer_in(window, x, y)?;
+    if let Some(action) = action {
+        pointer["action"] = json!(action);
+    }
+    Some(pointer)
+}
+
+/// What Live View calls the action of `tool`. Only its kind, never what was
+/// typed or pressed.
+fn action_name(tool: &str) -> Option<&'static str> {
+    match tool {
+        "click" | "double_click" | "right_click" => Some("click"),
+        "drag" => Some("drag"),
+        "scroll" => Some("scroll"),
+        "type_text" | "set_value" => Some("type"),
+        "press_key" | "hotkey" => Some("key"),
+        _ => None,
     }
 }
 
@@ -495,6 +543,23 @@ mod tests {
         assert!(super::RUNNING.lock().unwrap().contains_key(&9001));
         super::finish(9001, Err("done".into()));
         assert!(!super::RUNNING.lock().unwrap().contains_key(&9001));
+    }
+
+    #[test]
+    fn an_action_is_named_by_its_kind() {
+        assert_eq!(super::action_name("hotkey"), Some("key"));
+        assert_eq!(super::action_name("type_text"), Some("type"));
+        assert_eq!(super::action_name("wait_for"), None);
+        assert_eq!(super::action_name("run_steps"), None);
+    }
+
+    #[test]
+    fn an_aim_is_told_once() {
+        // A cursor nobody moved has none, and an old one is not told again.
+        assert!(super::aim("no such chat", 1, &mut None, Some("key")).is_none());
+        let mut aimed = Some(3);
+        assert!(super::aim("no such chat", 1, &mut aimed, None).is_none());
+        assert_eq!(aimed, Some(3));
     }
 
     #[test]
