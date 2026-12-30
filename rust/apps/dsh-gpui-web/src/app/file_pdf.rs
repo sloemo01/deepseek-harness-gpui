@@ -10,11 +10,11 @@ use dsh_client_ui_primitives::units::u129a::FileTypeIcon;
 use dsh_ui_prelude::components::hairline;
 use dsh_ui_prelude::hint::{Side, hint};
 use dsh_ui_prelude::metrics::radius;
-use dsh_ui_prelude::{ActiveTheme, Localize};
+use dsh_ui_prelude::{ActiveTheme, Localize, icon};
 use gpui::{
-    AnyElement, ClipboardItem, Context, CursorStyle, FocusHandle, FontWeight, KeyDownEvent,
-    MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, RenderImage, SharedString, Window, div,
-    prelude::*, px,
+    AnyElement, Bounds, ClipboardItem, Context, CursorStyle, FocusHandle, FontWeight, KeyDownEvent,
+    MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, RenderImage, SharedString, Window, bounds, div,
+    point, prelude::*, px, size,
 };
 use serde::Deserialize;
 
@@ -31,6 +31,206 @@ const SETTLE: Duration = Duration::from_millis(140);
 const MAX_PAGES_JSON: u32 = 4 << 20;
 const MAX_PAGE_BYTES: u32 = 64 << 20;
 const MAX_TEXT_JSON: u32 = 4 << 20;
+/// Pixels of all sharp parts of one document together, four bytes each.
+const DETAIL_PIXELS: u32 = 8 << 20;
+/// Share of the pane drawn sharp beyond each of its edges, for small scrolls.
+const DETAIL_MARGIN: f32 = 0.25;
+/// A sharp part is asked for once the pages have rested this long.
+const DETAIL_SETTLE: Duration = Duration::from_millis(400);
+
+/// `[x, y, width, height]` of a part of a page, in its device pixels.
+type Region = [u32; 4];
+/// A page's width and height in device pixels, and a part of it.
+type Part = ((u32, u32), Region);
+
+/// The sharp part drawn over a page whose whole picture can't be that large.
+pub(super) struct Detail {
+    page: usize,
+    wanted: Part,
+    drawn: Option<(Part, Arc<RenderImage>)>,
+}
+
+/// The part of the page at `page` to draw sharp while `view` of the content is
+/// in the pane, both in CSS pixels. `held`, the part asked for before, stays
+/// as long as it covers what is visible.
+fn detail_region(
+    page: Bounds<f32>,
+    view: Bounds<f32>,
+    device: f32,
+    budget: u32,
+    held: Option<Region>,
+) -> Option<Region> {
+    let full = (
+        (page.size.width * device).round(),
+        (page.size.height * device).round(),
+    );
+    let part = |margin: f32| {
+        let (across, down) = (view.size.width * margin, view.size.height * margin);
+        let left = ((view.origin.x - across - page.origin.x) * device).floor().max(0.0);
+        let top = ((view.origin.y - down - page.origin.y) * device).floor().max(0.0);
+        let right = ((view.origin.x + view.size.width + across - page.origin.x) * device).ceil().min(full.0);
+        let bottom = ((view.origin.y + view.size.height + down - page.origin.y) * device).ceil().min(full.1);
+        (right > left && bottom > top)
+            .then(|| [left as u32, top as u32, (right - left) as u32, (bottom - top) as u32])
+    };
+    let visible = part(0.0)?;
+    let side = photo::EDGE as u32;
+    let fits = |region: &Region| {
+        region[2] <= side && region[3] <= side && u64::from(region[2]) * u64::from(region[3]) <= u64::from(budget)
+    };
+    let covers = |region: &Region| {
+        (0..2).all(|axis| {
+            region[axis] <= visible[axis] && region[axis] + region[axis + 2] >= visible[axis] + visible[axis + 2]
+        })
+    };
+    if let Some(held) = held.filter(|held| covers(held) && fits(held)) {
+        return Some(held);
+    }
+    if let Some(wide) = part(DETAIL_MARGIN).filter(fits) {
+        return Some(wide);
+    }
+    // Trimmed about its middle.
+    let [x, y, width, height] = visible;
+    let across = width.min(side);
+    let down = height.min(side).min(budget / across.max(1));
+    (down > 0).then(|| [x + (width - across) / 2, y + (height - down) / 2, across, down])
+}
+
+/// Where the pages of a document lie in the scrolled content, in CSS pixels.
+pub(super) struct Layout {
+    pub(super) pages: Vec<Bounds<f32>>,
+    /// Width of the content.
+    pub(super) across: f32,
+    /// Height of the content, with the space around the pages.
+    pub(super) height: f32,
+}
+
+/// A point of a document: a page and the shares of its width and height.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Place {
+    page: usize,
+    x: f32,
+    y: f32,
+    /// Distance above the page, for a point in the space between pages.
+    gap: f32,
+}
+
+impl Layout {
+    /// The pages of `sizes`, at 100%, at `scale` or each fitting the pane.
+    pub(super) fn new(
+        sizes: impl Iterator<Item = (f32, f32)>,
+        scale: Option<f32>,
+        pane_width: f32,
+        device: f32,
+    ) -> Self {
+        let snap = |length: f32| (length * device).round().max(1.0) / device;
+        let room = (pane_width - 2.0 * INSET).max(1.0);
+        let sizes: Vec<(f32, f32)> = sizes
+            .map(|(width, height)| {
+                let scale = scale.unwrap_or_else(|| (room / width).min(1.0));
+                (snap(width * scale), snap(height * scale))
+            })
+            .collect();
+        let across = sizes.iter().fold(room, |widest, size| widest.max(size.0)) + 2.0 * INSET;
+        let mut top = INSET;
+        let pages = sizes
+            .into_iter()
+            .map(|(width, height)| {
+                let place = bounds(point(snap((across - width) / 2.0), snap(top)), size(width, height));
+                top += height + GAP;
+                place
+            })
+            .collect();
+        Self {
+            pages,
+            across,
+            height: top - GAP + INSET,
+        }
+    }
+
+    pub(super) fn of(pages: &[Page], scale: Option<f32>, pane_width: f32, device: f32) -> Self {
+        Self::new(pages.iter().map(|page| page.size), scale, pane_width, device)
+    }
+
+    /// The first page that reaches down to `y`, or the last.
+    pub(super) fn page_at(&self, y: f32) -> usize {
+        self.pages
+            .iter()
+            .position(|page| page.origin.y + page.size.height >= y)
+            .unwrap_or(self.pages.len().saturating_sub(1))
+    }
+
+    /// What is at `at` in a pane scrolled by `offset`.
+    pub(super) fn place(&self, offset: (f32, f32), at: (f32, f32)) -> Option<Place> {
+        let (x, y) = (at.0 - offset.0, at.1 - offset.1);
+        let index = self.page_at(y);
+        let page = self.pages.get(index)?;
+        let above = y - page.origin.y;
+        Some(Place {
+            page: index,
+            x: (x - page.origin.x) / page.size.width,
+            y: above.max(0.0) / page.size.height,
+            gap: above.min(0.0),
+        })
+    }
+
+    /// The scroll offset that puts `place` at `at` in a pane of size `pane`.
+    pub(super) fn offset(&self, place: Place, at: (f32, f32), pane: (f32, f32)) -> (f32, f32) {
+        let Some(page) = self.pages.get(place.page.min(self.pages.len().saturating_sub(1))) else {
+            return (0.0, 0.0);
+        };
+        let x = page.origin.x + place.x * page.size.width;
+        let y = page.origin.y + place.y * page.size.height + place.gap;
+        (
+            (at.0 - x).clamp((pane.0 - self.across).min(0.0), 0.0),
+            (at.1 - y).clamp((pane.1 - self.height).min(0.0), 0.0),
+        )
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod sharp_tests {
+    use super::*;
+
+    fn rect(x: f32, y: f32, width: f32, height: f32) -> Bounds<f32> {
+        bounds(point(x, y), size(width, height))
+    }
+
+    #[test]
+    fn the_sharp_part_has_the_density_of_the_screen_and_a_limit() {
+        // A letter page at 400% on a screen of two pixels per point.
+        let page = rect(12.0, 12.0, 3264.0, 4224.0);
+        let view = rect(100.0, 1000.0, 600.0, 800.0);
+        let region = detail_region(page, view, 2.0, DETAIL_PIXELS, None).unwrap();
+        // The visible 600 by 800 and a quarter of it on every side.
+        assert_eq!(region, [0, 1576, 1676, 2400]);
+        // It stays while it covers what is visible, and moves when it doesn't.
+        let near = rect(120.0, 1050.0, 600.0, 800.0);
+        assert_eq!(detail_region(page, near, 2.0, DETAIL_PIXELS, Some(region)), Some(region));
+        let far = rect(120.0, 2000.0, 600.0, 800.0);
+        assert_ne!(detail_region(page, far, 2.0, DETAIL_PIXELS, Some(region)), Some(region));
+        let small = detail_region(page, view, 2.0, 1 << 20, None).unwrap();
+        assert!(small[2] * small[3] <= 1 << 20, "{small:?}");
+        let off = rect(100.0, 9000.0, 600.0, 800.0);
+        assert_eq!(detail_region(page, off, 2.0, DETAIL_PIXELS, None), None);
+    }
+
+    #[test]
+    fn a_zoom_from_fit_width_keeps_the_point_on_a_wider_page() {
+        let sizes = [(800.0, 1000.0), (1600.0, 1100.0), (800.0, 1000.0)];
+        let fit = Layout::new(sizes.into_iter(), None, 424.0, 2.0);
+        // Each page fits by itself.
+        assert_eq!((fit.pages[0].size.width, fit.pages[1].size.width), (400.0, 400.0));
+        let offset = (0.0, -(fit.pages[1].origin.y - 50.0));
+        let place = fit.place(offset, (200.0, 100.0)).unwrap();
+        assert_eq!(place.page, 1);
+        let larger = Layout::new(sizes.into_iter(), Some(0.5), 424.0, 2.0);
+        let moved = larger.offset(place, (200.0, 100.0), (424.0, 600.0));
+        let after = larger.place(moved, (200.0, 100.0)).unwrap();
+        assert_eq!(after.page, 1);
+        assert!((after.x - place.x).abs() < 0.01 && (after.y - place.y).abs() < 0.01, "{place:?} {after:?}");
+    }
+}
 
 /// One line of a page's text in CSS pixels at 100%.
 #[derive(Deserialize)]
@@ -213,8 +413,17 @@ fn parked_pdf_releases_pixels_and_rearms_requests() {
 }
 
 impl ImageFile {
+    pub(super) fn release_details(&mut self, mut release: impl FnMut(Arc<RenderImage>)) {
+        for detail in std::mem::take(&mut self.details) {
+            if let Some((_, picture)) = detail.drawn {
+                release(picture);
+            }
+        }
+    }
+
     pub(super) fn park_pages(&mut self, mut release: impl FnMut(Arc<RenderImage>)) {
         self.pdf_revision = None;
+        self.release_details(&mut release);
         if let Content::Pages(pages) = &mut self.content {
             for page in pages {
                 if let Some(picture) = page.picture.take() {
@@ -227,6 +436,22 @@ impl ImageFile {
             }
         }
     }
+}
+
+/// What a warning of the toolbar says, and where its open state lives.
+struct Notice {
+    id: &'static str,
+    panel: &'static str,
+    close: &'static str,
+    motion: &'static str,
+    label: SharedString,
+    title: SharedString,
+    description: SharedString,
+    count: SharedString,
+    close_label: Option<SharedString>,
+    rows: Vec<SharedString>,
+    open: bool,
+    set_open: fn(&mut ImageFile, bool),
 }
 
 impl Hero {
@@ -271,6 +496,8 @@ impl Hero {
                 };
                 // Page requests for the previous geometry cannot fill the new pages.
                 file.pdf_revision = Some(Rc::new(()));
+                file.release_details(|picture| cx.drop_image(picture, None));
+                file.pages_open = false;
                 let mut old = match &mut file.content {
                     Content::Pages(pages) => std::mem::take(pages),
                     _ => Vec::new(),
@@ -469,6 +696,87 @@ impl Hero {
         }
     }
 
+    /// Ask for the sharp parts in `sharp` and release those of other pages.
+    fn sync_pdf_details(&mut self, path: &str, sharp: &[(usize, Part)], cx: &mut Context<Self>) {
+        let Some(session) = self.file_scope() else {
+            return;
+        };
+        let Some(file) = self.image_file(path) else {
+            return;
+        };
+        let Some(revision) = file.pdf_revision.clone() else {
+            return;
+        };
+        file.details.retain_mut(|detail| {
+            let keep = sharp.iter().any(|(index, _)| *index == detail.page);
+            if !keep && let Some((_, picture)) = detail.drawn.take() {
+                cx.drop_image(picture, None);
+            }
+            keep
+        });
+        let offset = file.scroll.offset();
+        for &(index, part) in sharp {
+            match file.details.iter_mut().find(|detail| detail.page == index) {
+                Some(detail) if detail.wanted == part => continue,
+                Some(detail) => detail.wanted = part,
+                None => file.details.push(Detail { page: index, wanted: part, drawn: None }),
+            }
+            let Content::Pages(pages) = &file.content else {
+                return;
+            };
+            let Some(page) = pages.get(index) else {
+                continue;
+            };
+            let ((width, _), [x, y, across, down]) = part;
+            let scale = width as f32 / page.size.0;
+            let query = format!("&page={index}&scale={scale}&x={x}&y={y}&w={across}&h={down}");
+            let (path, session, revision) = (path.to_owned(), session.clone(), revision.clone());
+            cx.spawn(async move |hero, cx| {
+                let mut rested = offset;
+                loop {
+                    cx.background_executor().timer(DETAIL_SETTLE).await;
+                    let now = hero.update(cx, |hero, _| {
+                        let current = hero.current_pdf(&path, &session, &revision);
+                        let file = hero.shown_image(&path).filter(|_| current)?;
+                        let mut details = file.details.iter();
+                        details
+                            .any(|detail| detail.page == index && detail.wanted == part)
+                            .then(|| file.scroll.offset())
+                    });
+                    let Some(now) = now.ok().flatten() else {
+                        return;
+                    };
+                    if now == rested {
+                        break;
+                    }
+                    rested = now;
+                }
+                let picture = async {
+                    let png = request(&session, &path, &query, MAX_PAGE_BYTES).await.ok()?;
+                    let blob = crate::platform::blob_from_bytes(png.as_slice(), "image/png")?;
+                    let (picture, natural) = photo::read(&blob, photo::EDGE).await?;
+                    // A Host without this request answers with the whole page.
+                    (natural == (across as f32, down as f32)).then_some(picture)
+                }
+                .await;
+                let _ = hero.update(cx, |hero, cx| {
+                    let current = hero.current_pdf(&path, &session, &revision);
+                    let detail = hero.image_file(&path).filter(|_| current).and_then(|file| {
+                        let mut details = file.details.iter_mut();
+                        details.find(|detail| detail.page == index && detail.wanted == part)
+                    });
+                    let mut unused = match (detail, picture) {
+                        (Some(detail), Some(picture)) => detail.drawn.replace((part, picture)).map(|old| old.1),
+                        (_, picture) => picture,
+                    };
+                    photo::release(&mut unused, cx);
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
+    }
+
     /// Why a document or page cannot be shown, with Retry.
     fn pdf_failure(
         &self,
@@ -500,11 +808,7 @@ impl Hero {
                     .text_center()
             })
             .children(office)
-            .text_color(if index.is_some() {
-                p.alias_label_document_preview
-            } else {
-                p.alias_label_secondary
-            })
+            .text_color(p.alias_label_secondary)
             .child(div().min_w_0().child(failure.text(cx)))
             .child(
                 file_read::action(SharedString::from(id), cx.t("sidebarPdf", "retry"), cx)
@@ -516,6 +820,9 @@ impl Hero {
                             }
                             return hero.load_pdf_file(path.clone(), cx);
                         };
+                        if let Some(file) = hero.image_file(&path) {
+                            file.pages_open = false;
+                        }
                         if let Some(page) = hero.pdf_page(&path, index) {
                             (page.failure, page.drawn) = (None, 0);
                             cx.notify();
@@ -531,51 +838,103 @@ impl Hero {
 
     /// The toolbar's warning about fonts the Host does not have, with the list.
     pub(super) fn font_notice(&self, path: &str, cx: &mut Context<Self>) -> Option<AnyElement> {
-        const NOTICE: &str = "missing-fonts";
         const NS: &str = "sidebarOffice";
         let file = self.shown_image(path)?;
         if file.missing_fonts.is_empty() {
             return None;
         }
-        let p = cx.theme().palette;
-        let open = file.fonts_open;
         let count = file.missing_fonts.len().to_string();
+        let notice = Notice {
+            id: "missing-fonts",
+            panel: "missing-fonts-panel",
+            close: "missing-fonts-close",
+            motion: "pdf-panel",
+            label: cx.t_with(NS, "viewMissingFonts", &[("count", &count)]),
+            title: cx.t(NS, "missingFontsTitle"),
+            description: cx.t(NS, "missingFontsDescription"),
+            count: cx.t_with(NS, "missingFontsCount", &[("count", &count)]),
+            close_label: None,
+            rows: file.missing_fonts.clone(),
+            open: file.fonts_open,
+            set_open: |file, open| file.fonts_open = open,
+        };
+        Some(self.toolbar_notice(path, notice, cx))
+    }
+
+    /// The toolbar's warning about pages that could not be drawn, with the list.
+    pub(super) fn page_notice(&self, path: &str, cx: &mut Context<Self>) -> Option<AnyElement> {
+        const NS: &str = "sidebarPdf";
+        let file = self.shown_image(path)?;
+        let Content::Pages(pages) = &file.content else {
+            return None;
+        };
+        let rows: Vec<SharedString> = pages
+            .iter()
+            .enumerate()
+            .filter(|(_, page)| page.failure.is_some())
+            .map(|(index, _)| cx.t_with(NS, "pageImage", &[("page", &(index + 1).to_string())]))
+            .collect();
+        if rows.is_empty() {
+            return None;
+        }
+        let count = rows.len().to_string();
+        let notice = Notice {
+            id: "failed-pages",
+            panel: "failed-pages-panel",
+            close: "failed-pages-close",
+            motion: "failed-pages-motion",
+            label: cx.t_with(NS, "viewFailedPages", &[("count", &count)]),
+            title: cx.t(NS, "failedPagesTitle"),
+            description: cx.t(NS, "failedPagesDescription"),
+            count: cx.t_with(NS, "failedPagesCount", &[("count", &count)]),
+            close_label: Some(cx.t(NS, "closeDetails")),
+            rows,
+            open: file.pages_open,
+            set_open: |file, open| file.pages_open = open,
+        };
+        Some(self.toolbar_notice(path, notice, cx))
+    }
+
+    /// A warning button of the toolbar and the panel it opens.
+    fn toolbar_notice(&self, path: &str, notice: Notice, cx: &mut Context<Self>) -> AnyElement {
+        let Notice { id, open, set_open, close_label, .. } = notice;
+        let p = cx.theme().palette;
         let set = |open: bool| {
             let path = path.to_owned();
             move |hero: &mut Self, cx: &mut Context<Self>| {
                 if let Some(file) = hero.image_file(&path) {
-                    file.fonts_open = open;
+                    set_open(file, open);
                     cx.notify();
                 }
             }
         };
-        let label = cx.t_with(NS, "viewMissingFonts", &[("count", &count)]);
         let (toggle, outside, close) = (set(!open), set(false), set(false));
+        let label = notice.label;
         let button = file_view::bare_tool(
-            NOTICE,
+            id,
             "warning-triangle-outline",
             p.alias_state_warn_label,
             p.alias_state_warn_tertiary,
             open,
         )
         .when(!open, |button| {
-            button.child(hint(NOTICE, label, Side::Bottom).delay(500).live())
+            button.child(hint(id, label, Side::Bottom).delay(500).live())
         })
         .on_click(cx.listener(move |hero, event, _, cx| {
-            if !press::closed_by(NOTICE, event) {
+            if !press::closed_by(id, event) {
                 toggle(hero, cx);
             }
         }));
         let panel = open.then(|| {
-            let fonts = file.missing_fonts.iter().map(|font| {
+            let rows = notice.rows.into_iter().map(|row| {
                 div()
                     .py(px(8.0))
                     .border_t(hairline())
                     .border_color(p.alias_border_l2)
-                    .child(font.clone())
+                    .child(row)
             });
             div()
-                .id("missing-fonts-panel")
+                .id(notice.panel)
                 .occlude()
                 .w(px(340.0))
                 .max_h(px(480.0))
@@ -588,7 +947,7 @@ impl Hero {
                 .line_height(px(20.8))
                 .text_color(p.alias_label_primary)
                 .on_mouse_down_out(cx.listener(move |hero, event: &MouseDownEvent, _, cx| {
-                    press::dismissed(NOTICE, event.position);
+                    press::dismissed(id, event.position);
                     outside(hero, cx);
                 }))
                 .child(
@@ -600,17 +959,20 @@ impl Hero {
                             div()
                                 .text_size(px(14.0))
                                 .font_weight(FontWeight::SEMIBOLD)
-                                .child(cx.t(NS, "missingFontsTitle")),
+                                .child(notice.title),
                         )
                         .child(
                             file_view::bare_tool(
-                                "missing-fonts-close",
+                                notice.close,
                                 "close-outline",
                                 p.alias_label_primary,
                                 p.alias_interactive_bg_hover,
                                 false,
                             )
                             .w(px(36.0))
+                            .when_some(close_label, |button, label| {
+                                button.child(hint(notice.close, label, Side::Bottom).delay(500))
+                            })
                             .on_click(cx.listener(move |hero, _, _, cx| close(hero, cx))),
                         ),
                 )
@@ -619,7 +981,7 @@ impl Hero {
                         .mt(px(8.0))
                         .mb(px(16.0))
                         .text_color(p.alias_label_secondary)
-                        .child(cx.t(NS, "missingFontsDescription")),
+                        .child(notice.description),
                 )
                 .child(
                     div()
@@ -627,25 +989,23 @@ impl Hero {
                         .text_size(px(12.0))
                         .line_height(px(19.2))
                         .text_color(p.alias_label_tertiary)
-                        .child(cx.t_with(NS, "missingFontsCount", &[("count", &count)])),
+                        .child(notice.count),
                 )
-                .children(fonts)
+                .children(rows)
         });
-        Some(
-            div()
-                .relative()
-                .flex_none()
-                .child(button)
-                .children(panel.map(|panel| {
-                    gpui::deferred(
-                        gpui::anchored()
-                            .snap_to_window_with_margin(px(12.0))
-                            .child(div().pt(px(8.0)).child(super::motion::menu("pdf-panel", panel))),
-                    )
-                    .with_priority(2)
-                }))
-                .into_any_element(),
-        )
+        div()
+            .relative()
+            .flex_none()
+            .child(button)
+            .children(panel.map(|panel| {
+                gpui::deferred(
+                    gpui::anchored()
+                        .snap_to_window_with_margin(px(12.0))
+                        .child(div().pt(px(8.0)).child(super::motion::menu(notice.motion, panel))),
+                )
+                .with_priority(2)
+            }))
+            .into_any_element()
     }
 
     pub(super) fn pdf_file_body(
@@ -671,9 +1031,9 @@ impl Hero {
                 return loading(cx.t(catalog, "loading"), cx);
             }
         };
-        let Some(first) = pages.first() else {
+        if pages.is_empty() {
             return status(cx).into_any_element();
-        };
+        }
         let pane = file.scroll.bounds().size;
         if pane.width <= px(0.0) {
             // The pane is measured by its first layout.
@@ -681,34 +1041,44 @@ impl Hero {
         }
         let device = window.scale_factor();
         let snap = |length: f32| (length * device).round().max(1.0) / device;
-        let room = (f32::from(pane.width) - 2.0 * INSET).max(1.0);
-        let zoom = file.zoom(first.size.0, pane.width.into());
-        let view = (f32::from(-file.scroll.offset().y), f32::from(pane.height));
+        file.laid.set((pane.width.into(), device));
+        let layout = Layout::of(pages, file.scale, pane.width.into(), device);
+        let zoom = file.scale.or_else(|| file.fitted()).unwrap_or(1.0);
+        let scrolled = file.scroll.offset();
+        let view = (f32::from(-scrolled.y), f32::from(pane.height));
+        let window_of_content = bounds(
+            point(f32::from(-scrolled.x), view.0),
+            size(f32::from(pane.width), view.1),
+        );
         // Pages within `screens` heights of the visible part.
         let within = |top: f32, height: f32, screens: f32| {
             top + height >= view.0 - screens * view.1 && top <= view.0 + (1.0 + screens) * view.1
         };
-        let mut top = INSET;
-        let mut widest = 0.0_f32;
         let mut near = Vec::new();
         let mut kept: Option<(usize, usize)> = None;
         let mut shown = Vec::new();
-        for (index, page) in pages.iter().enumerate() {
-            let scale = match file.scale {
-                Some(scale) => scale,
-                None => (room / page.size.0).min(1.0),
-            };
-            let (width, height) = (snap(page.size.0 * scale), snap(page.size.1 * scale));
-            widest = widest.max(width);
+        let mut sharp = Vec::new();
+        let mut budget = DETAIL_PIXELS;
+        for (index, (page, place)) in pages.iter().zip(&layout.pages).enumerate() {
+            let (width, height) = (place.size.width, place.size.height);
+            let top = place.origin.y;
             if within(top, height, 3.0) {
                 kept = Some((kept.map_or(index, |(start, _)| start), index));
             }
             if within(top, height, 1.0) {
                 let density = device.min(EDGE / width.max(height));
                 near.push((index, (width * density).round().max(1.0) as u32));
-                shown.push((index, page, snap(top), (width, height)));
+                shown.push((index, page, top, (width, height)));
+                if density < device && page.failure.is_none() {
+                    let full = ((width * device).round() as u32, (height * device).round() as u32);
+                    let held = file.details.iter().find(|detail| detail.page == index);
+                    let held = held.filter(|detail| detail.wanted.0 == full).map(|detail| detail.wanted.1);
+                    if let Some(region) = detail_region(*place, window_of_content, device, budget, held) {
+                        budget -= region[2] * region[3];
+                        sharp.push((index, (full, region)));
+                    }
+                }
             }
-            top += height + GAP;
         }
         if pane.width > px(0.0) {
             let (hero, path) = (cx.weak_entity(), path.to_owned());
@@ -716,10 +1086,11 @@ impl Hero {
             cx.defer(move |cx| {
                 let _ = hero.update(cx, |hero, cx| {
                     hero.sync_pdf_pages(&path, &near, start..=end, cx);
+                    hero.sync_pdf_details(&path, &sharp, cx);
                 });
             });
         }
-        let across = widest.max(room) + 2.0 * INSET;
+        let across = layout.across;
         let selected = SELECTION.with_borrow(|selection| {
             selection.as_ref().filter(|selection| selection.path == path).map(Selection::range)
         });
@@ -736,17 +1107,46 @@ impl Hero {
                     .absolute()
                     .top(px(top))
                     .left(px(snap((across - width) / 2.0)))
-                    .w(px(width));
+                    .w(px(width))
+                    .h(px(height));
                 if let Some(failure) = &page.failure {
+                    let number = (index + 1).to_string();
                     return place
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .justify_center()
+                        .gap(px(8.0))
+                        .overflow_hidden()
+                        .bg(p.alias_bg_layer_1)
+                        .child(icon("warning-triangle-outline").size(28.0).color(p.alias_state_warn_label))
+                        .child(
+                            div()
+                                .px(px(10.0))
+                                .text_center()
+                                .text_size(px(13.0))
+                                .text_color(p.alias_label_primary)
+                                .child(cx.t_with("sidebarPdf", "pageFailed", &[("page", &number)])),
+                        )
                         .child(self.pdf_failure(path, Some(index), failure, cx))
                         .into_any_element();
                 }
-                let place = place.h(px(height));
                 let Some(picture) = &page.picture else {
                     return place.bg(p.alias_bg_skeleton).into_any_element();
                 };
                 let scale = width / page.size.0;
+                let detail = file.details.iter().find(|detail| detail.page == index);
+                let detail = detail.and_then(|detail| detail.drawn.as_ref()).map(|(part, picture)| {
+                    let ((full_width, full_height), [x, y, part_width, part_height]) = *part;
+                    let (across, down) = (width / full_width as f32, height / full_height as f32);
+                    div()
+                        .absolute()
+                        .left(px(x as f32 * across))
+                        .top(px(y as f32 * down))
+                        .w(px(part_width as f32 * across))
+                        .h(px(part_height as f32 * down))
+                        .child(photo::photo(picture, 0.0))
+                });
                 let marks = selected.into_iter().flat_map(|range| {
                     let lines = page.text.iter().flatten().enumerate();
                     lines.filter_map(move |(line_index, line)| {
@@ -767,6 +1167,7 @@ impl Hero {
                     .bg(gpui::white())
                     .shadow(cx.theme().elevation_prominent(p.alias_border_l4))
                     .child(photo::photo(picture, 0.0))
+                    .children(detail)
                     .children(marks)
                     .into_any_element()
             })
@@ -778,7 +1179,7 @@ impl Hero {
             .relative()
             .flex_none()
             .w(px(across))
-            .h(px((top - GAP + INSET).max(Pixels::into(pane.height))))
+            .h(px(layout.height.max(Pixels::into(pane.height))))
             .cursor(CursorStyle::IBeam)
             .track_focus(&focus)
             .on_key_down(cx.listener(move |hero, event: &KeyDownEvent, _, cx| {

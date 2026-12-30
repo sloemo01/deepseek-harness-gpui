@@ -77,6 +77,51 @@ pub fn page_image(path: &Path, index: usize, scale: f32) -> Result<Vec<u8>, PdfF
         .map_err(|error| PdfFailure::Invalid(error.to_string()))
 }
 
+/// The part `[x, y, width, height]`, in pixels, of page `index` drawn `scale`
+/// device pixels per CSS pixel, as a PNG. Only that part is rasterized.
+pub fn page_region(path: &Path, index: usize, scale: f32, part: [u32; 4]) -> Result<Vec<u8>, PdfFailure> {
+    use hayro::hayro_interpret::TransformExt;
+    use hayro::kurbo::Affine;
+    use hayro::vello_cpu::{Pixmap, RasterizerSettings, RenderContext, Resources, TargetInit};
+    let invalid = || PdfFailure::Invalid("Invalid page request.".into());
+    let [x, y, width, height] = part;
+    let side = 1..=MAX_SIDE as u32;
+    if !side.contains(&width) || !side.contains(&height) || width as f32 * height as f32 > MAX_PIXELS {
+        return Err(invalid());
+    }
+    let pdf = open(path)?;
+    let page = pdf.pages().get(index).ok_or_else(invalid)?;
+    let scale = f64::from(scale * POINT);
+    let transform = Affine::translate((-f64::from(x), -f64::from(y)))
+        * Affine::scale(scale)
+        * page.initial_transform(true).to_kurbo();
+    let mut context = RenderContext::new(width as u16, height as u16);
+    hayro::render_into(
+        page,
+        &RenderCache::new(),
+        &InterpreterSettings::default(),
+        &RenderSettings {
+            hinting: false,
+            ..RenderSettings::default()
+        },
+        &mut context,
+        transform,
+    );
+    context.flush();
+    let mut pixmap = Pixmap::new(width as u16, height as u16);
+    context.render_with(
+        &mut pixmap,
+        &mut Resources::default(),
+        RasterizerSettings {
+            target_init: TargetInit::Clear(WHITE),
+            ..Default::default()
+        },
+    );
+    pixmap
+        .into_png()
+        .map_err(|error| PdfFailure::Invalid(error.to_string()))
+}
+
 /// One line of a page's text, placed in CSS pixels of the page at 100%.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct TextLine {
@@ -222,6 +267,20 @@ mod tests {
         assert_eq!(image.dimensions(), (192, 384));
         assert_eq!(image.get_pixel(10, 374).0, [0, 0, 0]);
         assert_eq!(image.get_pixel(10, 10).0, [255, 255, 255]);
+    }
+
+    #[test]
+    fn a_part_of_a_page_is_drawn_in_full_density() {
+        let file = file(PAGE);
+        // At four device pixels per CSS pixel the page is 384 by 768 and the square 192 wide.
+        let png = page_region(file.path(), 0, 4.0, [100, 500, 200, 268]).expect("page part");
+        let image = image::load_from_memory(&png).expect("PNG").to_rgb8();
+        assert_eq!(image.dimensions(), (200, 268));
+        assert_eq!(image.get_pixel(10, 100).0, [0, 0, 0]);
+        assert_eq!(image.get_pixel(0, 267).0, [0, 0, 0]);
+        assert_eq!(image.get_pixel(199, 0).0, [255, 255, 255]);
+        assert!(page_region(file.path(), 0, 4.0, [0, 0, 0, 10]).is_err());
+        assert!(page_region(file.path(), 0, 4.0, [0, 0, 16_000, 16_000]).is_err());
     }
 
     #[test]

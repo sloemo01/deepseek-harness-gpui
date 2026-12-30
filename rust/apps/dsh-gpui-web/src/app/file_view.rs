@@ -385,6 +385,7 @@ impl Hero {
                 .into_any_element(),
             );
         }
+        out.extend(self.page_notice(path, cx));
         out.extend(self.font_notice(path, cx));
         if viewer != Viewer::Unsupported {
             let reloaded = path.to_owned();

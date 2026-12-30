@@ -67,6 +67,14 @@ pub(super) struct ImageFile {
     /// Families an Office file asks for that the Host does not have.
     pub(super) missing_fonts: Vec<SharedString>,
     pub(super) fonts_open: bool,
+    /// Whether the list of pages that could not be drawn is open.
+    pub(super) pages_open: bool,
+    /// Pane width and device scale of the last layout.
+    pub(super) laid: Cell<(f32, f32)>,
+    /// The scale of a pinch before it was rounded to whole percent.
+    pinched: Option<f32>,
+    /// Sharp parts over the pages of a PDF zoomed in far.
+    pub(super) details: Vec<file_pdf::Detail>,
 }
 
 #[derive(Default)]
@@ -93,20 +101,27 @@ impl ImageFile {
             controls: Controls::default(),
             missing_fonts: Vec::new(),
             fonts_open: false,
+            pages_open: false,
+            laid: Cell::new((0.0, 1.0)),
+            pinched: None,
+            details: Vec::new(),
         }
     }
 
-    /// Width and height at 100%, and the part of the height that does not zoom.
-    fn extent(&self) -> Option<((f32, f32), f32)> {
-        match &self.content {
-            Content::Ready { natural, .. } => Some((*natural, 0.0)),
+    /// The scale that fits the pane's width. Each page of a document fits by
+    /// itself; this is the one of the page in the middle of the pane.
+    pub(super) fn fitted(&self) -> Option<f32> {
+        let pane = self.scroll.bounds().size;
+        let natural = match &self.content {
+            Content::Ready { natural, .. } => natural.0,
             Content::Pages(pages) => {
-                let width = pages.first()?.size.0;
-                let height = pages.iter().map(|page| page.size.1).sum();
-                Some(((width, height), (pages.len() - 1) as f32 * file_pdf::GAP))
+                let layout = file_pdf::Layout::of(pages, self.scale, pane.width.into(), self.laid.get().1);
+                let middle = f32::from(pane.height / 2.0 - self.scroll.offset().y);
+                pages.get(layout.page_at(middle))?.size.0
             }
-            _ => None,
-        }
+            _ => return None,
+        };
+        Some(((f32::from(pane.width) - 2.0 * INSET).max(1.0) / natural).min(1.0))
     }
 
     /// Scale of the image in a pane `width` pixels wide.
@@ -114,6 +129,15 @@ impl ImageFile {
         self.scale
             .unwrap_or_else(|| ((width - 2.0 * INSET).max(1.0) / natural).min(1.0))
     }
+}
+
+/// The smallest scale: a very wide page can fit below the smallest step.
+fn floor(fitted: f32) -> f32 {
+    fitted.min(ZOOM_MIN).max(0.1)
+}
+
+fn whole_percent(scale: f32) -> f32 {
+    (scale * 100.0).round() / 100.0
 }
 
 fn stepped(zoom: f32, up: bool) -> f32 {
@@ -215,6 +239,7 @@ impl Hero {
     pub(super) fn sweep_image_files(&mut self, cx: &mut Context<Self>) {
         for mut image in self.panels.take_hidden_images() {
             photo::release(&mut image.picture, cx);
+            image.release_details(|picture| cx.drop_image(picture, None));
             if let Content::Pages(pages) = &mut image.content {
                 for page in pages {
                     photo::release(&mut page.picture, cx);
@@ -234,29 +259,53 @@ impl Hero {
         let Some(image) = self.image_file(path) else {
             return;
         };
-        let Some((natural, fixed)) = image.extent() else {
+        let Some(fitted) = image.fitted() else {
             return;
         };
         let pane = image.scroll.bounds();
         let at = at.unwrap_or_else(|| pane.center()) - pane.origin;
-        let old = image.zoom(natural.0, pane.size.width.into());
-        let new = change(old).clamp(ZOOM_MIN, ZOOM_MAX);
+        let old = image.scale.unwrap_or(fitted);
+        let new = change(old).clamp(floor(fitted), ZOOM_MAX);
         let offset = image.scroll.offset();
-        let moved = |at: Pixels, offset: Pixels, pane: Pixels, side: f32, fixed: f32| {
-            px(anchored(
-                at.into(),
-                offset.into(),
-                pane.into(),
-                side * old + fixed,
-                side * new + fixed,
-            ))
-        };
-        image.scroll.set_offset(point(
-            moved(at.x, offset.x, pane.size.width, natural.0, 0.0),
-            moved(at.y, offset.y, pane.size.height, natural.1, fixed),
-        ));
+        match &image.content {
+            Content::Ready { natural, .. } => {
+                let moved = |at: Pixels, offset: Pixels, pane: Pixels, side: f32| {
+                    px(anchored(at.into(), offset.into(), pane.into(), side * old, side * new))
+                };
+                image.scroll.set_offset(point(
+                    moved(at.x, offset.x, pane.size.width, natural.0),
+                    moved(at.y, offset.y, pane.size.height, natural.1),
+                ));
+            }
+            Content::Pages(pages) => {
+                let (width, height) = (f32::from(pane.size.width), f32::from(pane.size.height));
+                let layout = |scale| file_pdf::Layout::of(pages, scale, width, image.laid.get().1);
+                let at = (f32::from(at.x), f32::from(at.y));
+                let place = layout(image.scale).place((offset.x.into(), offset.y.into()), at);
+                if let Some(place) = place {
+                    let (x, y) = layout(Some(new)).offset(place, at, (width, height));
+                    image.scroll.set_offset(point(px(x), px(y)));
+                }
+            }
+            _ => return,
+        }
         image.scale = Some(new);
         cx.notify();
+    }
+
+    /// A pinch adds up unrounded and shows in whole percent.
+    fn pinch_image_file(&mut self, path: &str, delta: f32, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let Some(image) = self.image_file(path) else {
+            return;
+        };
+        let Some(fitted) = image.fitted() else {
+            return;
+        };
+        let shown = image.scale.unwrap_or(fitted);
+        let from = image.pinched.filter(|&scale| whole_percent(scale) == shown).unwrap_or(shown);
+        let scale = (from * (1.0 + delta)).clamp(floor(fitted), ZOOM_MAX);
+        image.pinched = Some(scale);
+        self.zoom_image_file(path, |_| whole_percent(scale), Some(at), cx);
     }
 
     /// Show or, after a delay, hide the zoom controls.
@@ -463,8 +512,7 @@ impl Hero {
                     .overflow_scroll()
                     .track_scroll(&image.scroll)
                     .on_pinch(cx.listener(move |hero, event: &gpui::PinchEvent, _, cx| {
-                        let zoom = |zoom: f32| zoom * (1.0 + event.delta);
-                        hero.zoom_image_file(&pinched, zoom, Some(event.position), cx);
+                        hero.pinch_image_file(&pinched, event.delta, event.position, cx);
                         hero.reveal_zoom(&pinched, true, cx);
                         if finger {
                             hero.reveal_zoom(&pinched, false, cx);
@@ -714,6 +762,13 @@ mod tests {
         let offset = anchored(100.0, -50.0, 200.0, 400.0, 800.0);
         let share = |offset: f32, side: f32| (100.0 - offset - INSET) / side;
         assert!((share(offset, 800.0) - share(-50.0, 400.0)).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_page_fitted_below_the_first_step_can_be_pinched_from_there() {
+        assert_eq!(floor(0.18), 0.18);
+        assert_eq!(floor(0.05), 0.1);
+        assert_eq!(floor(0.8), ZOOM_MIN);
     }
 
     #[test]

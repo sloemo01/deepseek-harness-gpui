@@ -54,6 +54,12 @@ pub async fn handle(
         },
         _ => return text(StatusCode::BAD_REQUEST, "Invalid page."),
     };
+    // The part of the page to draw, in pixels at `scale`.
+    let part = match ["x", "y", "w", "h"].map(|key| query.get(key).map(|value| value.parse::<u32>())) {
+        [None, None, None, None] => None,
+        [Some(Ok(x)), Some(Ok(y)), Some(Ok(w)), Some(Ok(h))] => Some([x, y, w, h]),
+        _ => return text(StatusCode::BAD_REQUEST, "Invalid page."),
+    };
     let Ok(file) = backend.workspace_document_path(session, path).await else {
         return text(StatusCode::NOT_FOUND, "File unavailable.");
     };
@@ -77,16 +83,21 @@ pub async fn handle(
             let fonts = document.map(|document| document.missing_fonts.clone());
             json_response(json!({ "pages": pages, "missingFonts": fonts.unwrap_or_default() }))
         }),
-        Some((page, scale)) => pdf_preview::page_image(&file, page, scale).map(|png| {
-            (
-                [
-                    (header::CONTENT_TYPE, "image/png"),
-                    (header::CACHE_CONTROL, "no-store"),
-                ],
-                png,
+        Some((page, scale)) => part
+            .map_or_else(
+                || pdf_preview::page_image(&file, page, scale),
+                |part| pdf_preview::page_region(&file, page, scale, part),
             )
-                .into_response()
-        }),
+            .map(|png| {
+                (
+                    [
+                        (header::CONTENT_TYPE, "image/png"),
+                        (header::CACHE_CONTROL, "no-store"),
+                    ],
+                    png,
+                )
+                    .into_response()
+            }),
     })
     .await
     .unwrap_or_else(|error| Err(PdfFailure::Invalid(error.to_string())));
