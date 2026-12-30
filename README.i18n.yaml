@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write README.md
 /dsh-a-native-rewrite-of-deepseek-harness:
-  en: 5092e2f212ce8454
-  zh: b5074ae07cb0d201
+  en: 1a1dcc4efd658235
+  zh: 6b9ccac8ba8a464b
 /dsh-a-native-rewrite-of-deepseek-harness/where-it-stands:
-  en: 05e7656e81ec8881
-  zh: 1454f05e82704bed
+  en: cb74ed592be5bb18
+  zh: 119bf0159c488a69
 /dsh-a-native-rewrite-of-deepseek-harness/what-it-does:
-  en: 4ca5155fff2f437e
-  zh: fa3a84a61519f322
+  en: 303928bd530ee31c
+  zh: 1dbab0e285ebe367
 /dsh-a-native-rewrite-of-deepseek-harness/claude-agent:
   en: b7577eec6eef3dfc
   zh: 515c3b662669ddf6
@@ -30,20 +30,20 @@
   en: 59f74cf73e74137f
   zh: 0da2112b01b97542
 /dsh-a-native-rewrite-of-deepseek-harness/measurements:
-  en: 9ad6ff54a49e4d46
-  zh: b855ede0b673fd62
+  en: 5c20a7f5242a53df
+  zh: 147b4a2517fc2a8d
 /dsh-a-native-rewrite-of-deepseek-harness/testing:
-  en: f60a894588934626
-  zh: 89651de710ee825b
+  en: 5ee2834e32dd4c52
+  zh: 7f556713f9b3d764
 /dsh-a-native-rewrite-of-deepseek-harness/what-is-missing:
   en: cb3bae580f88c44b
   zh: 74f730c9548b9cb2
 /dsh-a-native-rewrite-of-deepseek-harness/next:
-  en: 684f28808bafa1a5
-  zh: bb86eae15683117f
+  en: f65d2d91f4003275
+  zh: 55bcb1102e1c3ef2
 /dsh-a-native-rewrite-of-deepseek-harness/history:
-  en: 9751ae4a29fae756
-  zh: 4e7d11fc0d57c381
+  en: 1776ac9ce2e8be9c
+  zh: 34b88213c0a6589d
 /dsh-a-native-rewrite-of-deepseek-harness/build-it-yourself:
   en: 8a9e91780149114e
   zh: ac73a470ee0ee86a

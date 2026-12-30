@@ -4,7 +4,7 @@ English | [中文](README.zh.md)
 
 DSH is a coding agent for the Mac, written in Rust. It rewrites [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), an open-source agent app built with TypeScript, React and Electron. DSH draws its own window on the GPU, runs in a browser from the same code, runs the original's JavaScript plugins, and can hand work to Claude Agent, Codex and any model you set up.
 
-> **State on 29 December 2026:** I use DSH every day on my own Mac. It is still an experiment. There is no download at the moment, so you have to build it yourself. It is built and tested on Apple Silicon only. [What is missing](#what-is-missing) lists the known gaps.
+> **State on 30 December 2026:** I use DSH every day on my own Mac. It is still an experiment. There is no download at the moment, so you have to build it yourself. It is built and tested on Apple Silicon only. [What is missing](#what-is-missing) lists the known gaps.
 
 **Contents:** [Where it stands](#where-it-stands) · [What it does](#what-it-does) · [Claude Agent](#claude-agent) · [Subagents](#subagents) · [Plugins](#plugins) · [Browser and phone](#browser-and-phone) · [Computer use](#computer-use) · [How it is built](#how-it-is-built) · [Measurements](#measurements) · [Testing](#testing) · [What is missing](#what-is-missing) · [Next](#next) · [History](#history) · [Build it yourself](#build-it-yourself) · [Privacy](#privacy) · [Documentation](#documentation) · [License and credits](#license-and-credits)
 
@@ -25,7 +25,7 @@ DSH is a coding agent for the Mac, written in Rust. It rewrites [DeepSeek Harnes
 | Download | None right now |
 | Intel Macs, Windows, Linux | Not tested. A Windows version is being tried |
 
-DSH follows the original's version 0.3.0-rc.5 and has the changes of 0.4.0-alpha.2. The rest of 0.4.0-alpha.1 is not taken over.
+DSH follows the original's version 0.4.0-rc.2. Not taken over yet: folders on another machine over SSH, chat channels for QQ and Lark, separate models for translation, Timeline reports and Auto review, and some new places where plugins can draw. The original's JavaScript packages that DSH brings along are still those of 0.3.0-rc.4.
 
 ## What it does
 
@@ -33,11 +33,12 @@ DSH follows the original's version 0.3.0-rc.5 and has the changes of 0.4.0-alpha
 |---|---|
 | **Chat** | Read answers as they stream, with their steps, code, formulas, diffs and files. Send a message to steer a running answer. Select, quote and copy text |
 | **Finding chats** | Search titles, prompts, answers, thinking and tool calls of all chats. Pin, archive, select several, and restore from the trash |
-| **Side panels** | Open files with previews of code, Markdown, PDF, spreadsheets, images and HTML, a terminal, a browser, code review and side chats |
+| **Side panels** | Open files with previews of code, Markdown, PDF, Word, Excel, PowerPoint, images and HTML, search in code files, and use a terminal, a browser, code review and side chats. Drag a tab out to give it a window of its own |
 | **Models** | Choose from one menu with search, favorites, thinking level, speed and Agent teamwork. GMI Cloud is built in as a provider |
 | **Pictures** | Draw on a picture and number your notes before you send it |
 | **Automation** | Schedule tasks and see their history. Let chats continue after a restart |
 | **Git** | Start a chat in its own worktree, compare branches, and stage or restore files |
+| **Workspaces** | Give a workspace several folders |
 | **Voice** | Speak instead of typing, with a speech model that runs on your Mac |
 
 ## Claude Agent
@@ -149,7 +150,7 @@ All on a MacBook with an M3 Pro and 18 GB of memory, with release builds. Each r
 | Time until you can type, app opened after a simulated break | 0.21 to 0.28 s | 28 December |
 | App opened after a real break of five minutes, one start | You can type after 0.26 s, first picture after 0.34 s | 29 December |
 | Time until all add-ons are ready, 450 chats | 1.39 to 1.53 s on a quiet Mac, 1.70 to 1.79 s beside other work | 28 and 29 December |
-| Memory 20 s after the start, 450 chats | 128 to 141 MB for the app, 124 to 133 MB for the plugin process | 29 December |
+| Memory 20 s after the start, 450 chats | 126 to 129 MB for the app, 127 to 129 MB for the plugin process | 30 December |
 | Memory with an invented 66.8 MB chat open, all processes together, one run each | At most 0.92 GB, before 5.8 GB | 23 December |
 | Energy the window process used in a 90 s tour of the app, mean of two runs | 63 J, before 90 J | 23 December |
 
@@ -161,7 +162,7 @@ Earlier versions of this page gave targets and early measurements for start time
 
 | Check | Result |
 |---|---|
-| Tests of the changed Rust packages, 29 December | 5,201 passed, 0 failed, 55 ignored |
+| Tests of the changed Rust packages, 30 December | 8,396 passed, 0 failed, 68 ignored |
 | Tests of GPUI with DSH's changes | 122 passed, 0 failed |
 | Plugins | 283 compared with the original, see [Plugins](#plugins) |
 | Looks | New screens are looked at in the running app, light and dark, wide and narrow |
@@ -183,7 +184,7 @@ GitHub's checks cover the original TypeScript app and run only on pull requests.
 
 ## Next
 
-1. The 25 open reports of the bug search.
+1. Two open reports of the bug search: quitting can leave a helper program of a stuck plugin running, and a failed plugin update can remove the version that worked.
 2. A new download.
 3. A Windows version.
 
@@ -202,6 +203,7 @@ GitHub's checks cover the original TypeScript app and run only on pull requests.
 | 27 December | Claude Agent through your own Claude Code, and subagents for Claude Code in a terminal |
 | 28 December | Thousands of subagents in one chat, ultracode, and sign-in with an Anthropic Console account |
 | 29 December | The 106 plugins are compared again, also in Safari's engine. Plugins can start helpers that they share. After a search for bugs in the Rust code, 13 faults are fixed. 25 less serious reports are still open |
+| 30 December | The original's 0.4.0-rc.2 is taken over, with the exceptions named above. Office files open in a live preview, and tabs can float. Long runs show up to 2,048 rows of steps instead of losing them early. All but two of the open reports are fixed |
 
 ## Build it yourself
 
