@@ -12,9 +12,8 @@ use dsh_client_ui_secret_mask::units::u140a::{
 };
 use dsh_ui_prelude::{ActiveTheme, Catalog, icons};
 use gpui::{
-    AnyElement, AnyView, App, AppContext as _, Bounds, Context, Hsla, InteractiveText, IntoElement,
-    ParentElement, Pixels, Render, SharedString, Styled, StyledText, TextLayout, TextRun, Window,
-    div, px,
+    AnyElement, AnyView, App, AppContext as _, Bounds, Context, Hsla, IntoElement, ParentElement,
+    Pixels, Render, SharedString, Styled, StyledText, TextLayout, TextRun, Window, div, px,
 };
 
 /// Messages whose search is kept.
@@ -239,14 +238,10 @@ impl Render for Label {
     }
 }
 
-/// A `/goal` input drawn in `runs`, with the values after its command shortened.
-pub(super) fn goal_text(
-    text: String,
-    runs: Vec<TextRun>,
-    code: &SharedString,
-    cx: &App,
-) -> AnyElement {
-    let Some(masked) = mask("goal", &text, &[], super::md::REFERENCE_SLOT) else {
+/// A `/goal` input drawn in `runs`, with its values shortened. It is not a sent
+/// message, so there is no eye.
+pub(super) fn goal_text(text: String, runs: Vec<TextRun>, code: &SharedString) -> AnyElement {
+    let Some(masked) = mask("", &text, &[], "") else {
         return StyledText::new(text).with_runs(runs).into_any_element();
     };
     let mut split = Vec::new();
@@ -277,44 +272,10 @@ pub(super) fn goal_text(
         start = end;
     }
     split.retain(|run| run.len > 0);
-    let styled = StyledText::new(masked.text.clone())
+    let stands = masked.stands();
+    StyledText::new(masked.text)
         .with_runs(split)
-        .stands_for(masked.stands());
-    let layout = styled.layout().clone();
-    let color: Hsla = cx.theme().palette.alias_label_secondary.into();
-    let eyes: Vec<_> = masked
-        .values
-        .into_iter()
-        .map(|value| (value.eye, value.shown, value.key))
-        .collect();
-    let ranges: Vec<_> = eyes.iter().map(|(eye, ..)| eye.clone()).collect();
-    let (clicked, hovered) = (eyes.clone(), eyes.clone());
-    let text = InteractiveText::new("goal-secrets", styled)
-        .click_slop(super::selection::click_slop())
-        .on_click(ranges, move |ix, window, _| {
-            if let Some((.., key)) = clicked.get(ix) {
-                toggle(key, window);
-            }
-        })
-        .tooltip(move |index, _, cx| {
-            let (_, shown, _) = hovered.iter().find(|(eye, ..)| eye.contains(&index))?;
-            Some(tooltip(*shown, cx))
-        });
-    div()
-        .relative()
-        .child(text)
-        .child(
-            gpui::canvas(
-                |_, _, _| (),
-                move |_, (), window, cx| {
-                    for (eye, shown, _) in &eyes {
-                        paint_eye(&layout, eye.clone(), *shown, color, window, cx);
-                    }
-                },
-            )
-            .absolute()
-            .size_full(),
-        )
+        .stands_for(stands)
         .into_any_element()
 }
 

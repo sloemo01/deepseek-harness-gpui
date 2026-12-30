@@ -1841,7 +1841,7 @@ pub(super) fn render_line(
                             p.alias_label_primary.into(),
                         ));
                     }
-                    super::secrets::goal_text(input.text, runs, &typography.code_family, cx)
+                    super::secrets::goal_text(input.text, runs, &typography.code_family)
                 },
                 cx,
             )
