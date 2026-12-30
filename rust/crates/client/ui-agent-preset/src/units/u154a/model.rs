@@ -230,10 +230,11 @@ pub fn header_label(
     copy: &AgentPresetCopy,
 ) -> Option<(String, String)> {
     let preset = preset?;
-    let text = options
-        .iter()
-        .find(|o| o.id == preset)
-        .map(|o| preset_display_text(&o.id, o.name.as_deref(), o.description.as_deref(), copy));
+    let text = match options.iter().find(|o| o.id == preset) {
+        Some(o) => Some(preset_display_text(&o.id, o.name.as_deref(), o.description.as_deref(), copy)),
+        // A shipped preset has its name and text without the list, which may have failed to load.
+        None => built_in_keys(preset).map(|_| preset_display_text(preset, None, None, copy)),
+    };
     let title = text
         .as_ref()
         .and_then(|t| t.description.clone())
@@ -558,13 +559,13 @@ mod tests {
             ))
         );
 
-        // Until the roster resolves the id, the session projection is still the
-        // authority for the visible text and the generic hint is the hover copy.
+        // Without the list a shipped preset still has its name; any other id shows as it is,
+        // with the generic hint as its hover text.
         assert_eq!(
             header_label(Some("standard"), &[], &copy),
             Some((
-                "standard".into(),
-                "The agent preset chosen when this task started".into(),
+                "Standard mode".into(),
+                "Work with code, files, and information. Suitable for most tasks, with search, editing, terminal commands, and other tools available as needed.".into(),
             ))
         );
         assert_eq!(
