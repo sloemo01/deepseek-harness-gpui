@@ -23,6 +23,7 @@ pub mod drag;
 pub mod file_link;
 pub mod input_state;
 pub mod layout;
+pub mod plugin_action;
 pub mod styles;
 pub mod text;
 pub mod text_input;
@@ -43,6 +44,7 @@ pub use drag::{
     DragFileName, FileDragActions, FileDragContent, FileDragSource, ImageDragSession,
     PreparedFileDrag, SharedFileDragActions,
 };
+pub use plugin_action::{PluginAction, plugin_action_button};
 pub use file_link::{
     FileLink, is_explicit_file_path, is_windows_path, parse_file_link, parse_local_image_reference,
     windows_destination_url,

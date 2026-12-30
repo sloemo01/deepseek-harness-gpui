@@ -28,11 +28,10 @@ pub(super) struct Frame {
 impl PluginManagerSurface {
     /// Whether "My plugins" is shown and the connectors bundle runs.
     pub(super) fn connectors_listed(&self) -> bool {
-        self.navigation.tab == INSTALLED_TAB
-            && self.tabs.iter().any(|tab| tab.id == connectors::TAB)
+        self.navigation.tab == INSTALLED_TAB && self.connectors_on
     }
 
-    /// A server's page on "My plugins", from whichever tab asked.
+    /// The page of a server or an official connector on "My plugins".
     pub(super) fn open_server_page(&mut self, page: String, cx: &mut Context<Self>) {
         self.navigation = Navigation {
             tab: INSTALLED_TAB.into(),
@@ -56,25 +55,16 @@ impl PluginManagerSurface {
             View::TabPage { tab, page } if tab == connectors::TAB => Some(page.clone()),
             _ => None,
         };
-        let official = connectors::official_page(page.as_deref());
-        let locale = self.locale;
-        let language = locale.code();
+        let language = self.locale.code();
         let column = controller.update(cx, |controller, cx| {
-            controller.account_slots(&self.accounts, account_section, locale, cx);
+            controller.account_slot(account_section);
             controller.column(page.as_deref(), language, window, cx)
         });
-        let mut detail = column.page;
-        if official {
-            let dispatch = self.connectors_dispatch(cx);
-            detail = Some(connectors::render(
-                page.as_deref(),
-                self.manager.snapshot(),
-                language,
-                dispatch,
-                Default::default(),
-                cx,
-            ));
-        }
+        let dispatch = self.connectors_dispatch(cx);
+        let width = self.detail.width.get();
+        let detail = column.page.or_else(|| {
+            connectors::render(page.as_deref()?, self.manager.snapshot(), language, width, dispatch, cx)
+        });
         let (rows, (title, actions), refusal) = {
             let controller = controller.read(cx);
             (

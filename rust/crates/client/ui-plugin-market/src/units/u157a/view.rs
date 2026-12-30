@@ -739,6 +739,23 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                     version: version.clone(),
                 };
                 let this = cx.weak_entity();
+                // The open entry has the plugins area's own button; cards keep the small one.
+                if !id_prefix.starts_with("card-") {
+                    return dsh_client_ui_primitives::units::u146c::plugin_action_button(
+                        SharedString::from(id_prefix.to_string() + "-install"),
+                        dsh_client_ui_primitives::units::u146c::PluginAction::Install,
+                        self.t("install"),
+                        true,
+                        None,
+                        false,
+                        std::rc::Rc::new(move |_, cx| {
+                            this.update(cx, |view, cx| view.choose_install(choice.clone(), cx))
+                                .ok();
+                        }),
+                        cx,
+                    )
+                    .into_any_element();
+                }
                 small_button(
                     SharedString::from(id_prefix.to_string() + "-install"),
                     ButtonVariant::Outline,

@@ -1,30 +1,32 @@
-//! Plugins → Connectors. The official catalog remains usable with no MCP service.
+//! The connectors of the Plugins page. The official ones remain usable with no MCP service.
 //! Custom rows, the server form and the import sheet share one live controller.
 
 mod column;
 mod controller;
 mod detail;
 mod form;
+mod frame;
 mod import;
 mod list;
 mod server_page;
+mod toggle;
 
 pub(super) use column::Arrived;
+pub(super) use frame::sixteen_by_nine;
 pub(super) use controller::{Controller, Navigate};
-use controller::Panels;
 
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 
 use dsh_client_ui_plugin_manager::units::u153b::effects::Action;
-use dsh_client_ui_plugin_manager::units::u153b::state::{ConfirmedSpec, FailedAction, NoticeKind, Snapshot, Status};
+use dsh_client_ui_plugin_manager::units::u153b::state::{ConfirmedSpec, Snapshot, Status};
 use dsh_client_ui_primitives::units::u146c::atoms::{ButtonSize, ButtonVariant, TagTone, button, tag};
 use dsh_ui_prelude::ActiveTheme;
 use dsh_ui_prelude::metrics::radius;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Image, ImageFormat, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div, img, px,
+    AnyElement, App, Image, ImageFormat, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, Styled as _, Window, div, img, px,
 };
 
 /// The bundle that contributes the tab.
@@ -68,7 +70,14 @@ const CONNECTORS: [Connector; 7] = [
 /// Decoded artwork, one image per file, built on first use.
 static ICONS: LazyLock<Vec<Arc<Image>>> = LazyLock::new(|| CONNECTORS.iter().map(|c| svg(c.icon)).collect());
 static PREVIEWS: LazyLock<Vec<(Arc<Image>, Arc<Image>)>> =
-    LazyLock::new(|| CONNECTORS.iter().map(|c| (svg(c.preview), svg(c.preview_zh))).collect());
+    LazyLock::new(|| CONNECTORS.iter().map(|c| (preview(c.preview), preview(c.preview_zh))).collect());
+
+/// A feature picture at 16:9, drawn large enough to stay sharp.
+fn preview(bytes: &'static [u8]) -> Arc<Image> {
+    let text = std::str::from_utf8(bytes).expect("the preview is UTF-8");
+    let framed = sixteen_by_nine(text).replacen(r#"width="640" height="360""#, r#"width="1024" height="576""#, 1);
+    Arc::new(Image::from_bytes(ImageFormat::Svg, framed.into_bytes()))
+}
 
 fn svg(bytes: &'static [u8]) -> Arc<Image> {
     Arc::new(Image::from_bytes(ImageFormat::Svg, bytes.to_vec()))
@@ -125,20 +134,6 @@ pub(super) fn page_of(package: &str) -> Option<String> {
     Some(format!("{CONNECTOR_PAGE}{}", connector.id))
 }
 
-pub(super) fn official_page(page: Option<&str>) -> bool {
-    page.and_then(|page| page.strip_prefix(CONNECTOR_PAGE))
-        .is_some_and(|id| CONNECTORS.iter().any(|c| c.id == id))
-}
-
-/// The tab's label.
-pub(super) fn title(language: &str) -> String {
-    t(language, "title")
-}
-
-fn t_name(language: &str, key: &str, name: &str) -> String {
-    t(language, key).replace("{name}", name)
-}
-
 /// rc.3 `ConnectorStatus`, read from the plugin manager's bundle list.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum State {
@@ -159,11 +154,9 @@ fn state_of(snapshot: &Snapshot, package: &str) -> Option<State> {
     })
 }
 
-/// What a click on the tab asks the Plugins page to do.
+/// What a connector's page asks the Plugins page to do.
 pub(super) enum Intent {
-    /// rc.3 `openPage(page)`.
-    OpenPage(String),
-    /// rc.3 `openPackage(name)`: the bundle's page on the Installed tab, returning to this tab.
+    /// The page of its bundle.
     OpenPackage(String),
     /// A plugin manager action: install, switch, or reload.
     Act(Action),
@@ -171,110 +164,23 @@ pub(super) enum Intent {
 
 pub(super) type Dispatch = Rc<dyn Fn(Intent, &mut Window, &mut App)>;
 
-/// The tab's content: a connector's own page when `page` names one, otherwise the official list.
+/// The page of the official connector that `page` names, in a column of `width`.
 pub(super) fn render(
-    page: Option<&str>,
+    page: &str,
     snapshot: &Snapshot,
     language: &str,
+    width: f32,
     dispatch: Dispatch,
-    custom: Panels,
     cx: &App,
-) -> AnyElement {
-    if let Some(detail) = custom.detail { return detail; }
+) -> Option<AnyElement> {
+    let id = page.strip_prefix(CONNECTOR_PAGE)?;
+    let index = CONNECTORS.iter().position(|connector| connector.id == id)?;
+    let package = CONNECTORS[index].package;
     // The connectors are released with DSH at the version of this bundle.
     let version =
         snapshot.packages.iter().find(|bundle| bundle.name == BUNDLE).and_then(|bundle| bundle.version.clone());
-    let section = div().flex().flex_col().gap(px(12.0));
-    if let Some(index) = page
-        .and_then(|page| page.strip_prefix(CONNECTOR_PAGE))
-        .and_then(|id| CONNECTORS.iter().position(|c| c.id == id))
-    {
-        return section
-            .child(connector_page(
-                index,
-                state_of(snapshot, CONNECTORS[index].package),
-                version,
-                language,
-                dispatch,
-                cx,
-            ))
-            .into_any_element();
-    }
-    let p = cx.theme().palette;
-    let failed = match snapshot.notice.as_ref().map(|notice| &notice.kind) {
-        Some(NoticeKind::Failed { action: FailedAction::Enable | FailedAction::Disable, package, .. }) => {
-            CONNECTORS.iter().find(|c| c.package == package)
-        }
-        _ => None,
-    };
-    let notice = |text: String| {
-        div()
-            .flex()
-            .items_center()
-            .gap(px(8.0))
-            .text_size(px(13.0))
-            .line_height(px(18.0))
-            .text_color(p.alias_label_secondary)
-            .child(text)
-    };
-    let retry = dispatch.clone();
-    section
-        .child(
-            div().flex().flex_wrap().items_center().gap_x(px(12.0)).gap_y(px(8.0)).child(
-                div()
-                    .text_size(px(14.0))
-                    .line_height(px(20.0))
-                    .font_weight(gpui::FontWeight::MEDIUM)
-                    .text_color(p.alias_label_secondary)
-                    .child(t(language, "official")),
-            ).when_some(custom.actions, |heading, actions| {
-                heading.child(div().flex_1()).child(actions)
-            }),
-        )
-        .when(matches!(snapshot.status, Status::Error | Status::Unavailable), |el| {
-            el.child(notice(t(language, "loadFailed")).child(button(
-                "connectors-retry",
-                t(language, "retry"),
-                ButtonVariant::Ghost,
-                ButtonSize::Sm,
-                None,
-                false,
-                Some(Rc::new(move |window: &mut Window, cx: &mut App| retry(Intent::Act(Action::Refresh), window, cx))),
-                cx,
-            )))
-        })
-        .when_some(failed, |el, connector| {
-            el.child(notice(t_name(language, "switchFailed", &t(language, &format!("{}.title", connector.id)))))
-        })
-        .child(div().flex().flex_col().gap(px(2.0)).children(CONNECTORS.iter().enumerate().map(
-            |(index, connector)| {
-                row(
-                    index,
-                    state_of(snapshot, connector.package),
-                    snapshot.bundle_busy(connector.package),
-                    version.clone(),
-                    language,
-                    dispatch.clone(),
-                    cx,
-                )
-            },
-        )))
-        .children(custom.list)
-        .into_any_element()
-}
-
-fn icon_box(index: usize, cx: &App) -> gpui::Div {
-    let p = cx.theme().palette;
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .justify_center()
-        .size(px(48.0))
-        .border(dsh_ui_prelude::components::hairline())
-        .border_color(p.alias_border_l3)
-        .rounded(px(radius::LG))
-        .child(img(ICONS[index].clone()).size(px(36.0)))
+    let busy = snapshot.bundle_busy(package);
+    Some(connector_page(index, state_of(snapshot, package), busy, version, language, width, dispatch, cx))
 }
 
 fn install_button(
@@ -287,14 +193,14 @@ fn install_button(
     cx: &App,
 ) -> AnyElement {
     let spec = format!("{}@{version}", connector.package);
-    button(
+    dsh_client_ui_primitives::units::u146c::plugin_action_button(
         id,
+        dsh_client_ui_primitives::units::u146c::PluginAction::Install,
         t(language, "install"),
-        ButtonVariant::Outline,
-        ButtonSize::Sm,
+        true,
         None,
         false,
-        Some(Rc::new(move |window: &mut Window, cx: &mut App| {
+        Rc::new(move |window: &mut Window, cx: &mut App| {
             dispatch(
                 Intent::Act(Action::InstallFrom {
                     spec: spec.clone(),
@@ -304,123 +210,32 @@ fn install_button(
                 window,
                 cx,
             )
-        })),
+        }),
         cx,
     )
     .into_any_element()
 }
 
-/// rc.3 `ConnectorRow`: a read row opens the bundle page once installed and the connector's own page before; the
-/// switch or Install sits at its end.
-fn row(
+/// A connector's own page, laid out as a plugin's: picture, name with its state, description, the one
+/// button and the 16:9 feature preview.
+fn connector_page(
     index: usize,
     state: Option<State>,
     busy: bool,
     version: Option<String>,
     language: &str,
+    width: f32,
     dispatch: Dispatch,
     cx: &App,
 ) -> AnyElement {
     let p = cx.theme().palette;
     let connector = &CONNECTORS[index];
     let title = t(language, &format!("{}.title", connector.id));
-    let installed = matches!(state, Some(State::Installed | State::Enabled));
-    let mut end = div().flex().flex_none().items_center();
-    if installed {
-        let toggle = dispatch.clone();
-        let package = connector.package;
-        let enabled = state == Some(State::Enabled);
-        end = end.child(
-            dsh_client_ui_primitives::units::u129a::switch(
-                SharedString::from(format!("connector-switch-{}", connector.id)),
-                enabled,
-                (!busy).then_some(move |checked: bool, window: &mut Window, cx: &mut App| {
-                    toggle(Intent::Act(Action::SetEnabled { package: package.into(), enabled: checked }), window, cx)
-                }),
-                cx,
-            )
-            // A click on the switch does not open the row.
-            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation()),
-        );
-    }
+    let mut actions = div().debug_selector(|| "connector-page-actions".into()).flex().flex_wrap().items_center().gap(px(10.0)).mt(px(16.0));
     if state == Some(State::Missing)
         && let Some(version) = version
     {
-        end = end.child(div().on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation()).child(
-            install_button(
-                SharedString::from(format!("connector-install-{}", connector.id)),
-                connector,
-                title.clone(),
-                version,
-                language,
-                dispatch.clone(),
-                cx,
-            ),
-        ));
-    }
-    let main = div()
-        .flex()
-        .flex_1()
-        .flex_col()
-        .gap(px(2.0))
-        .min_w_0()
-        .child(div().text_size(px(14.0)).line_height(px(20.0)).font_weight(gpui::FontWeight::MEDIUM).child(title))
-        .child(
-            div()
-                .text_size(px(13.0))
-                .line_height(px(18.0))
-                .text_color(p.alias_label_tertiary)
-                .truncate()
-                .child(t(language, &format!("{}.description", connector.id))),
-        );
-    let body = div()
-        .id(SharedString::from(format!("connector-{}", connector.id)))
-        .flex()
-        .items_center()
-        .gap(px(14.0))
-        .mx(px(-8.0))
-        .p(px(8.0))
-        .rounded(px(radius::XL))
-        .child(icon_box(index, cx))
-        .child(main)
-        .child(end);
-    if state.is_none() {
-        return body.into_any_element();
-    }
-    let package = connector.package;
-    let id = connector.id;
-    body.cursor_pointer()
-        .hover(|el| el.bg(p.alias_interactive_bg_hover))
-        .active(|el| el.bg(p.alias_interactive_bg_active))
-        .on_click(move |_, window, cx| {
-            let intent = if installed {
-                Intent::OpenPackage(package.into())
-            } else {
-                Intent::OpenPage(format!("{CONNECTOR_PAGE}{id}"))
-            };
-            dispatch(intent, window, cx)
-        })
-        .into_any_element()
-}
-
-/// rc.3 `ConnectorPage`: the icon with Install or Installed at its end, the title with its state, the description,
-/// and the feature preview at its drawn size or the page's width, whichever is smaller.
-fn connector_page(
-    index: usize,
-    state: Option<State>,
-    version: Option<String>,
-    language: &str,
-    dispatch: Dispatch,
-    cx: &App,
-) -> AnyElement {
-    let p = cx.theme().palette;
-    let connector = &CONNECTORS[index];
-    let title = t(language, &format!("{}.title", connector.id));
-    let mut head = div().flex().items_center().justify_between().gap(px(12.0)).child(icon_box(index, cx));
-    if state == Some(State::Missing)
-        && let Some(version) = version
-    {
-        head = head.child(install_button(
+        actions = actions.child(install_button(
             "connector-page-install".into(),
             connector,
             title.clone(),
@@ -432,61 +247,93 @@ fn connector_page(
     }
     if matches!(state, Some(State::Installed | State::Enabled)) {
         let package = connector.package;
+        let toggle = dispatch.clone();
         let open = dispatch.clone();
-        head = head.child(button(
-            "connector-page-open",
-            t(language, "installed"),
-            ButtonVariant::Ghost,
-            ButtonSize::Sm,
-            None,
-            false,
-            Some(Rc::new(move |window: &mut Window, cx: &mut App| {
-                open(Intent::OpenPackage(package.into()), window, cx)
-            })),
-            cx,
-        ));
+        actions = actions
+            .child(toggle::enable_button(
+                "connector-page-enable",
+                state == Some(State::Enabled),
+                busy,
+                false,
+                move |enabled, window, cx| {
+                    toggle(Intent::Act(Action::SetEnabled { package: package.into(), enabled }), window, cx)
+                },
+                cx,
+            ))
+            .child(button(
+                "connector-page-open",
+                t(language, "installed"),
+                ButtonVariant::Ghost,
+                ButtonSize::Md,
+                None,
+                false,
+                Some(Rc::new(move |window: &mut Window, cx: &mut App| {
+                    open(Intent::OpenPackage(package.into()), window, cx)
+                })),
+                cx,
+            ));
     }
     let (english, chinese) = &PREVIEWS[index];
     div()
+        .debug_selector(|| "connector-page".into())
         .flex()
         .flex_col()
-        .child(head)
         .child(
             div()
                 .flex()
-                .flex_col()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(px(48.0))
+                .mb(px(14.0))
+                .rounded(px(radius::MD))
+                .bg(p.alias_bg_layer_2)
+                .border(dsh_ui_prelude::components::hairline())
+                .border_color(p.alias_border_l2)
+                .child(img(ICONS[index].clone()).size(px(36.0))),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
                 .gap(px(8.0))
                 .min_w_0()
-                .mt(px(20.0))
                 .child(
                     div()
-                        .flex()
-                        .flex_wrap()
-                        .items_center()
-                        .gap(px(8.0))
-                        .min_w_0()
-                        .child(
-                            div()
-                                .text_size(px(20.0))
-                                .line_height(px(28.0))
-                                .font_weight(gpui::FontWeight::MEDIUM)
-                                .child(title),
-                        )
-                        .when(state == Some(State::Missing), |el| {
-                            el.child(tag(TagTone::Outline, t(language, "notInstalled"), cx))
-                        }),
+                        .text_size(px(22.0))
+                        .line_height(px(30.0))
+                        .font_weight(gpui::FontWeight::MEDIUM)
+                        .child(title),
                 )
+                .when(state == Some(State::Missing), |el| {
+                    el.child(tag(TagTone::Outline, t(language, "notInstalled"), cx))
+                }),
+        )
+        .child(
+            div()
+                .mt(px(8.0))
+                .text_size(px(14.0))
+                .line_height(px(24.0))
+                .text_color(p.alias_label_secondary)
+                .child(t(language, &format!("{}.description", connector.id))),
+        )
+        .child(actions)
+        .child(
+            // Sized here, since a picture sized by the layout engine keeps the
+            // height it would have at its largest width.
+            div()
+                .debug_selector(|| "connector-page-preview".into())
+                .flex_none()
+                .mt(px(24.0))
+                .w(px(width.min(960.0)))
+                .h(px(width.min(960.0) * 9.0 / 16.0))
                 .child(
-                    div()
-                        .text_size(px(14.0))
-                        .line_height(px(22.0))
-                        .text_color(p.alias_label_secondary)
-                        .child(t(language, &format!("{}.description", connector.id))),
+                    img(if language == "zh" { chinese.clone() } else { english.clone() })
+                        .size_full()
+                        .rounded(px(radius::XL)),
                 ),
         )
-        .child(div().mt(px(32.0)).w_full().max_w(px(640.0)).child(
-            img(if language == "zh" { chinese.clone() } else { english.clone() }).w_full().rounded(px(radius::MD)),
-        ))
         .into_any_element()
 }
 
@@ -504,14 +351,10 @@ mod tests {
             }
         }
         assert_eq!(t("ja", "official"), COPY.iter().find(|(l, k, _)| *l == "ja" && *k == "official").unwrap().2);
-        assert!(!t_name("en", "switchFailed", "Notion").contains("{name}"));
     }
 
     #[test]
     fn custom_routes_and_placeholder_values_are_not_reinterpreted() {
-        assert!(official_page(Some("connector:linear")));
-        assert!(!official_page(Some("server:linear")));
-        assert!(!official_page(Some("new")));
         let refusal = fmt("en", "custom.refused", &[("message", "{name}"), ("name", "other")]);
         assert!(refusal.contains("{name}"));
         assert_eq!(fmt("en", "import.blocked.template", &[]), t("en", "import.blocked.template"));

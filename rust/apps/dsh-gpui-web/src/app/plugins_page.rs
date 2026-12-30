@@ -19,7 +19,10 @@ mod inspector;
 mod list_baseline;
 mod mine;
 mod mine_connectors;
+mod tabs;
 mod preview;
+#[cfg(test)]
+mod drawn_tests;
 mod scroll_places;
 mod timeline;
 
@@ -33,7 +36,7 @@ use std::time::Duration;
 
 use dsh_client_ui_plugin_manager::units::{
     u151a::{
-        Dispatch, PageGesture, PageInput, SlotContent, item_enable_button, item_enable_switch,
+        Dispatch, PageGesture, PageInput, SlotContent, item_enable_button,
         page_model::toast_hold_ms, render_plugin_manager_page,
     },
     u151b::logic::{EnableGuidance, enable_guidance},
@@ -638,6 +641,9 @@ pub struct PluginManagerSurface {
     documents: DocumentCache,
     manager: Manager,
     navigation: Navigation,
+    tab_move: tabs::TabMove,
+    /// The connectors bundle runs, so "My plugins" lists its section.
+    connectors_on: bool,
     ledger: ConfigLedger,
     tabs: Vec<Tab>,
     discover: Option<Entity<MarketView>>,
@@ -774,6 +780,8 @@ impl PluginManagerSurface {
             documents: DocumentCache::default(),
             manager,
             navigation: Navigation::default(),
+            tab_move: Default::default(),
+            connectors_on: false,
             ledger: ConfigLedger::default(),
             tabs: Vec::new(),
             discover: None,
@@ -1955,20 +1963,21 @@ impl PluginManagerSurface {
                         item.id.clone(),
                         summary(get(locale, keys::COMPUTER_USE_DESCRIPTION)),
                     );
-                    let surface = entity.clone();
-                    let dispatch: Dispatch = Rc::new(move |gesture, _window, cx| {
-                        let _ = surface.update(cx, |surface, cx| surface.gesture(gesture, cx));
-                    });
-                    // Its row has a switch; its open page has a button and the picture.
-                    let open = matches!(&self.navigation.view, View::Item { id } if *id == item.id);
-                    let control = if open {
+                    if !enabled {
+                        slots.muted_items.push(item.id.clone());
+                    }
+                    // Its open page has the button and the picture.
+                    if matches!(&self.navigation.view, View::Item { id } if *id == item.id) {
+                        let surface = entity.clone();
+                        let dispatch: Dispatch = Rc::new(move |gesture, _window, cx| {
+                            let _ = surface.update(cx, |surface, cx| surface.gesture(gesture, cx));
+                        });
                         let chinese = matches!(locale, Locale::Zh);
-                        slots.preview = Some((super::cua_authorize::preview(chinese), 16.0 / 9.0));
-                        item_enable_button(&item.id, entry, enabled, busy, writable, locale, dispatch, cx)
-                    } else {
-                        item_enable_switch(&item.id, entry, enabled, busy, writable, dispatch, cx)
-                    };
-                    slots.item_controls.insert(item.id.clone(), vec![control]);
+                        slots.preview = Some((preview::element(super::cua_authorize::preview(chinese)), 16.0 / 9.0));
+                        let control =
+                            item_enable_button(&item.id, entry, enabled, busy, writable, locale, dispatch, cx);
+                        slots.item_controls.insert(item.id.clone(), vec![control]);
+                    }
                     // What holds whether Computer Use is on or off goes first, then
                     // the permission panel while it is on.
                     let mut page = Vec::new();
@@ -2850,10 +2859,9 @@ impl PluginManagerSurface {
                     && row.phase == Some(FiberPhase::Active)
             })
         });
-        self.update_connectors_tab();
+        self.update_connectors();
         let index = self.tabs.iter().position(|tab| tab.id == DISCOVER_ID);
         if active && index.is_none() {
-            // Discover stands before Connectors, as rc.3 registers them.
             self.tabs.insert(
                 0,
                 Tab {
@@ -2911,30 +2919,22 @@ impl PluginManagerSurface {
         }
     }
 
-    /// rc.3's Connectors tab follows its bundle's client row.
-    fn update_connectors_tab(&mut self) {
-        let active = self.manager.snapshot().packages.iter().any(|bundle| {
+    /// The connectors section follows its bundle's client row.
+    fn update_connectors(&mut self) {
+        self.connectors_on = self.manager.snapshot().packages.iter().any(|bundle| {
             bundle.enabled
                 && bundle.rows.iter().any(|row| {
                     row.declared.module_name == super::connectors::BUNDLE
                         && row.phase == Some(FiberPhase::Active)
                 })
         });
-        let index = self.tabs.iter().position(|tab| tab.id == super::connectors::TAB);
-        if active && index.is_none() {
-            self.tabs.push(Tab {
-                id: super::connectors::TAB.into(),
-                label: super::connectors::title(self.locale.code()),
-            });
-        } else if !active && let Some(index) = index {
-            self.tabs.remove(index);
-            if self.navigation.tab == super::connectors::TAB {
-                self.navigation = Navigation::default();
-            }
+        if !self.connectors_on
+            && matches!(&self.navigation.view, View::TabPage { tab, .. } if tab == super::connectors::TAB)
+        {
+            self.navigation.set_view(View::List);
         }
     }
 
-    /// The Connectors tab's requests: its own page, a bundle page, or a plugin manager action.
     fn ensure_connectors(&mut self, cx: &mut Context<Self>) {
         if self.connectors.is_some() { return; }
         let language = self.locale.code();
@@ -2946,8 +2946,7 @@ impl PluginManagerSurface {
             }
         }).detach();
         cx.subscribe(&controller, |this, sender, event: &super::connectors::Navigate, cx| {
-            let shown = this.navigation.tab == super::connectors::TAB || this.connectors_listed();
-            if this.connectors.as_ref() != Some(&sender) || !shown {
+            if this.connectors.as_ref() != Some(&sender) || !this.connectors_listed() {
                 return;
             }
             this.navigation.set_view(match &event.0 {
@@ -2964,27 +2963,9 @@ impl PluginManagerSurface {
         Rc::new(move |intent, _, cx| {
             let _ = surface.update(cx, |surface, cx| {
                 match intent {
-                    super::connectors::Intent::OpenPage(page) => {
-                        surface.navigation = Navigation {
-                            tab: super::connectors::TAB.into(),
-                            view: View::TabPage { tab: super::connectors::TAB.into(), page },
-                        };
-                    }
-                    super::connectors::Intent::OpenPackage(name) if surface.connectors_listed() => {
+                    super::connectors::Intent::OpenPackage(name) => {
                         surface.navigation.set_view(View::Package { name, origin: Origin::default() });
                         surface.ensure_inputs(cx);
-                    }
-                    super::connectors::Intent::OpenPackage(name) => {
-                        surface.navigation = Navigation {
-                            tab: "installed".into(),
-                            view: View::Package {
-                                name,
-                                origin: Origin {
-                                    from_more: false,
-                                    return_tab: Some(super::connectors::TAB.into()),
-                                },
-                            },
-                        };
                     }
                     super::connectors::Intent::Act(action) => surface.act(action, cx),
                 }
@@ -3565,9 +3546,7 @@ impl super::Hero {
         self.open_panel(super::pages::Panel::Plugins, window, cx);
         let Some(page) = self.pages.plugins() else { return };
         page.update(cx, |page, cx| {
-            let tab: String = super::connectors::TAB.into();
-            page.navigation = Navigation { tab: tab.clone(), view: View::TabPage { tab, page: connector } };
-            cx.notify();
+            page.open_server_page(connector, cx);
         });
     }
 
@@ -3650,6 +3629,9 @@ mod host_payload_tests {
         for width in [390., 900., 1280., 1500., 1806.] {
             cx.simulate_resize(gpui::size(px(width), px(1400.)));
             cx.run_until_parked();
+            // The page is laid out by the width that the frame before measured.
+            cx.update(|window, _| window.refresh());
+            cx.run_until_parked();
             let mut at = |name: &'static str| cx.debug_bounds(name).unwrap_or_else(|| panic!("no {name}"));
             let column = at("plugin-page-column");
             assert!(column.size.width <= px(960.));
@@ -3709,6 +3691,31 @@ mod native_compatibility_tests {
 
 impl Render for PluginManagerSurface {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tabs = &self.tabs;
+        let place = |id: &str| tabs.iter().position(|tab| tab.id == id).map_or(0, |index| index + 1);
+        let shown = self.tab_move.at(&self.navigation, place, gpui::frame_now(), super::tab_change::reduced());
+        if shown.moving {
+            window.request_motion_frame();
+        }
+        let chosen = self.navigation.tab.clone();
+        // The page being left is drawn until it is out of sight.
+        let next = shown.leaving.clone().map(|leaving| std::mem::replace(&mut self.navigation, leaving));
+        let page = self.render_page(chosen, &shown, window, cx).into_any_element();
+        if let Some(next) = next {
+            self.navigation = next;
+        }
+        page
+    }
+}
+
+impl PluginManagerSurface {
+    fn render_page(
+        &mut self,
+        chosen: String,
+        shown: &tabs::Shown,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         self.viewport_width = f32::from(window.viewport_size().width);
         let viewport_height = f32::from(window.viewport_size().height);
         super::pages::set_plugin_packages(self.manager.snapshot().packages.len());
@@ -3760,33 +3767,7 @@ impl Render for PluginManagerSurface {
         }
         let mut connector_modal = None;
         let mut column = None;
-        if self.navigation.tab == super::connectors::TAB {
-            let page = match &self.navigation.view {
-                View::TabPage { tab, page } if tab == super::connectors::TAB => Some(page.clone()),
-                _ => None,
-            };
-            let mut custom = if super::connectors::official_page(page.as_deref()) {
-                self.connectors = None;
-                Default::default()
-            } else {
-                self.ensure_connectors(cx);
-                self.connectors.as_ref().unwrap().update(cx, |controller, cx| {
-                    controller.account_slots(&self.accounts, account_section, self.locale, cx);
-                    controller.panels(page.as_deref(), self.locale.code(), window, cx)
-                })
-            };
-            connector_modal = custom.modal.take();
-            let dispatch = self.connectors_dispatch(cx);
-            let element = super::connectors::render(
-                page.as_deref(),
-                self.manager.snapshot(),
-                self.locale.code(),
-                dispatch,
-                custom,
-                cx,
-            );
-            slots.tabs.insert(super::connectors::TAB.into(), vec![element]);
-        } else if self.connectors_listed() {
+        if self.connectors_listed() {
             column = Some(self.mine_connectors(account_section, window, cx));
         } else {
             self.connectors = None;
@@ -3813,6 +3794,7 @@ impl Render for PluginManagerSurface {
             connector_modal = column.modal;
             column_notice = column.notice;
         }
+        (slots.bar_motion, slots.page_motion) = self.tab_move.motion(chosen, shown, cx);
         let input = PageInput {
             snapshot: self.manager.snapshot(),
             navigation: &self.navigation,

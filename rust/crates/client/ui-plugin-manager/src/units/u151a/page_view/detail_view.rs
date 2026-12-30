@@ -58,11 +58,10 @@ fn page_width(input: &PageInput<'_>) -> f32 {
         return measured;
     }
     let inset = style::page_inline_inset(input.viewport_width);
-    let width = (input.viewport_width - 2.0 * inset).min(style::page::CONTENT_MAX_WIDTH);
     if input.viewport_width < super::mine_view::ONE_COLUMN_BELOW {
-        width
+        (input.viewport_width - 2.0 * inset).min(style::page::CONTENT_MAX_WIDTH)
     } else {
-        width - input.mine.width - super::mine_view::COLUMN_GAP
+        (input.viewport_width - input.mine.width - 80.0).min(style::page::CONTENT_MAX_WIDTH)
     }
 }
 
@@ -123,8 +122,9 @@ fn head(head: Head, width: f32, cx: &App) -> AnyElement {
         .flex_col()
         .flex_none()
         .min_w_0()
-        .when(beside, |column| column.w(px(identity_width)))
-        .when(!beside, |column| column.w_full())
+        // In pixels, since the layout engine tries a share of the page at no width
+        // too, and the page then keeps the height that the description has there.
+        .w(px(identity_width))
         .child(
             div()
                 .flex()
@@ -497,33 +497,21 @@ fn package_actions(pkg: &PackageView, input: &mut PageInput<'_>, dispatch: Dispa
         && pkg.availability != Availability::Installation
         && pkg.install_target.is_none();
     if (!install || pkg.enabled) && (!direct || pkg.enabled) {
-        let label = detail_text(locale, if pkg.enabled { "disable" } else { "enable" });
-        let content = div()
-            .flex()
-            .items_center()
-            .gap(px(6.0))
-            .when(busy, |row| {
-                row.child(state_dot(
-                    page_model::DotState::Ongoing,
-                    ElementId::Name(SharedString::from(format!("package-progress-{}", pkg.name))),
-                    cx,
-                ))
-            })
-            .child(label);
-        let button = button_element(
+        let button = enable_toggle_button(
             ElementId::Name(SharedString::from(format!("enable-{}", pkg.name))),
-            content,
+            SharedString::from(format!("package-progress-{}", pkg.name)),
+            pkg.enabled,
             enable_primary,
-            ButtonSize::Medium,
-            ButtonTone::Normal,
-            can_switch(pkg, busy),
-            false,
-            false,
-            PageGesture::Manager(ManagerAction::SetEnabled {
-                package: pkg.name.clone(),
-                enabled: !pkg.enabled,
-            }),
-            dispatch.clone(),
+            busy,
+            !can_switch(pkg, busy),
+            locale,
+            pressed(
+                PageGesture::Manager(ManagerAction::SetEnabled {
+                    package: pkg.name.clone(),
+                    enabled: !pkg.enabled,
+                }),
+                dispatch.clone(),
+            ),
             cx,
         );
         actions.push(

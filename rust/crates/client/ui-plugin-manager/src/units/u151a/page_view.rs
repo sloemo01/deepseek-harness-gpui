@@ -15,6 +15,7 @@ use std::{
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use dsh_client_ui_primitives::units::{
+    u146c::{PluginAction, plugin_action_button},
     u131a::render::{ModalProps, UiAction, modal},
     u131b::artwork::{PluginArtworkKind, plugin_artwork_image},
 };
@@ -48,6 +49,7 @@ use crate::units::{
 };
 
 use super::{
+    detail_copy,
     mine_copy::mine_text,
     page_model::{
         self, CARD_ARTWORK_SIZE, INSTALLED_TAB, PackageStatus, ROW_ARTWORK_SIZE, derive_lists,
@@ -176,6 +178,8 @@ pub struct SlotContent {
     /// `plugins.item.control`: an official item's switch, at its card's end and
     /// among its page's actions.
     pub item_controls: HashMap<String, Vec<AnyElement>>,
+    /// Official items that are off: their rows are muted.
+    pub muted_items: Vec<String>,
     pub bundle_configs: HashMap<String, Vec<AnyElement>>,
     pub row_summaries: HashMap<String, Vec<AnyElement>>,
     pub row_pages: HashMap<String, Vec<AnyElement>>,
@@ -188,6 +192,24 @@ pub struct SlotContent {
     pub package_switch_overlays: HashMap<String, AnyElement>,
     /// The open plugin's picture and its width over its height, shown in the page's head.
     pub preview: Option<(AnyElement, f32)>,
+    /// How the bar shows a change of the tab. Without it, the change shows at once.
+    pub bar_motion: Option<BarMotion>,
+    /// Shows the page below the bar on its way out or in.
+    pub page_motion: Option<Moves>,
+}
+
+/// Shows an element as one picture of a movement has it.
+pub type Moves = Box<dyn FnOnce(AnyElement) -> AnyElement>;
+
+pub struct BarMotion {
+    /// The tab that is chosen, while the page of the one before may still show.
+    pub chosen: String,
+    /// The line under the chosen tab.
+    pub line: AnyElement,
+    /// The colour of a tab's name, by its id and whether it is chosen.
+    pub color: Box<dyn Fn(&str, bool) -> gpui::Rgba>,
+    /// Shows the actions that stand in the bar for one page only.
+    pub actions: Moves,
 }
 
 /// Inputs normally assembled from the framework seats.
@@ -946,6 +968,37 @@ fn reason_line(text: String, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+/// The plugins area's "Enable" or "Disable", with a spinner in its picture's place while the change runs.
+#[allow(clippy::too_many_arguments)]
+pub fn enable_toggle_button(
+    id: impl Into<ElementId>,
+    progress: impl Into<SharedString>,
+    enabled: bool,
+    primary: bool,
+    busy: bool,
+    blocked: bool,
+    locale: Locale,
+    on_press: Rc<dyn Fn(&mut Window, &mut App)>,
+    cx: &App,
+) -> AnyElement {
+    let spinner = busy.then(|| state_dot(page_model::DotState::Ongoing, ElementId::Name(progress.into()), cx));
+    plugin_action_button(
+        id,
+        if enabled { PluginAction::Disable } else { PluginAction::Enable },
+        detail_copy::detail_text(locale, if enabled { "disable" } else { "enable" }),
+        primary,
+        spinner,
+        blocked,
+        on_press,
+        cx,
+    )
+    .into_any_element()
+}
+
+fn pressed(gesture: PageGesture, dispatch: Dispatch) -> Rc<dyn Fn(&mut Window, &mut App)> {
+    Rc::new(move |window, cx| emit(&dispatch, gesture.clone(), window, cx))
+}
+
 fn can_switch(pkg: &PackageView, busy: bool) -> bool {
     !(busy
         || pkg.read_only_reason.is_some()
@@ -956,7 +1009,7 @@ fn can_switch(pkg: &PackageView, busy: bool) -> bool {
             })))
 }
 
-/// The same choice as [`item_enable_switch`], as the one main button of the
+/// An official item's on/off choice, as the one main button of its
 /// item's open page: busy while the change is saved.
 #[allow(clippy::too_many_arguments)]
 pub fn item_enable_button(
@@ -969,30 +1022,15 @@ pub fn item_enable_button(
     dispatch: Dispatch,
     cx: &App,
 ) -> AnyElement {
-    let label = super::detail_copy::detail_text(locale, if checked { "disable" } else { "enable" });
-    let content = div()
-        .flex()
-        .items_center()
-        .gap(px(6.0))
-        .when(busy, |row| {
-            row.child(state_dot(
-                page_model::DotState::Ongoing,
-                ElementId::Name(SharedString::from(format!("item-progress-{id}"))),
-                cx,
-            ))
-        })
-        .child(label);
-    let button = button_element(
+    let button = enable_toggle_button(
         ElementId::Name(SharedString::from(format!("item-enable-{id}"))),
-        content,
+        SharedString::from(format!("item-progress-{id}")),
+        checked,
         !checked,
-        ButtonSize::Medium,
-        ButtonTone::Normal,
-        writable && !busy,
-        false,
-        false,
-        PageGesture::Manager(ManagerAction::SetRowEnabled { entry, enabled: !checked }),
-        dispatch,
+        busy,
+        !writable,
+        locale,
+        pressed(PageGesture::Manager(ManagerAction::SetRowEnabled { entry, enabled: !checked }), dispatch),
         cx,
     );
     div()
@@ -1000,53 +1038,6 @@ pub fn item_enable_button(
         .flex()
         .flex_none()
         .child(button)
-        .into_any_element()
-}
-
-/// An official item's on/off switch for the row that registers it, laid out
-/// as a bundle card's switch: a progress mark while the change runs, then the
-/// switch. A row the profile does not let the page change keeps its switch
-/// dimmed.
-pub fn item_enable_switch(
-    id: &str,
-    entry: EntryId,
-    checked: bool,
-    busy: bool,
-    writable: bool,
-    dispatch: Dispatch,
-    cx: &App,
-) -> AnyElement {
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap(px(style::cards::TOGGLE_GAP))
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(style::cards::PROGRESS))
-                .when(busy, |el| {
-                    el.child(state_dot(
-                        page_model::DotState::Ongoing,
-                        ElementId::Name(SharedString::from(format!("item-progress-{id}"))),
-                        cx,
-                    ))
-                }),
-        )
-        .child(switch(
-            ElementId::Name(SharedString::from(format!("item-enable-{id}"))),
-            checked,
-            writable && !busy,
-            PageGesture::Manager(ManagerAction::SetRowEnabled {
-                entry,
-                enabled: !checked,
-            }),
-            dispatch,
-            cx,
-        ))
         .into_any_element()
 }
 
@@ -1730,15 +1721,18 @@ fn add_plugin_menu(
     group.into_any_element()
 }
 
-fn page_header(
+/// The one bar over the plugins area: the tabs, or the title where there are none, and the actions.
+/// It moves the window like a title bar.
+fn page_bar(
     input: &PageInput<'_>,
     loaded: bool,
     refreshing: bool,
     updates: Option<(String, Option<page_model::UpdateNoteTone>)>,
     slots: Vec<AnyElement>,
+    motion: Option<BarMotion>,
     dispatch: Dispatch,
     cx: &App,
-) -> HeaderParts {
+) -> AnyElement {
     let locale = input.locale;
     let p = cx.theme().palette;
     let has_install_task = input.snapshot.install.request_id.is_some();
@@ -1756,7 +1750,7 @@ fn page_header(
         .justify_end()
         .flex_wrap()
         .gap_y(px(style::page::TOOLBAR_ROW_GAP))
-        .gap_x(px(style::page::TOOLBAR_COLUMN_GAP))
+        .gap_x(px(12.0))
         .min_w_0();
     if let Some((note, tone)) = updates.filter(|_| input.snapshot.refresh_progress.is_none()) {
         toolbar = toolbar.child(text(
@@ -1831,212 +1825,68 @@ fn page_header(
     } else {
         toolbar = toolbar.child(add_plugin_menu(input, loaded, slots, dispatch.clone(), cx));
     }
-
-    let ink = p.alias_label_caption;
-    let title = text(
-        tr0(locale, "title"),
-        style::page::TITLE_FONT,
-        style::page::TITLE_LINE,
-        p.alias_label_primary,
-    )
-    .font_weight(FontWeight::MEDIUM);
-    let intro = div()
+    let (tabs, moves) = tab_strip(input, motion, dispatch, cx);
+    let tabbed = tabs.is_some();
+    let heading = tabs.unwrap_or_else(|| {
+        text(tr0(input.locale, "title"), 16.0, 24.0, p.alias_label_primary)
+            .font_weight(FontWeight::MEDIUM)
+            .into_any_element()
+    });
+    div()
+        .debug_selector(|| "plugin-page-bar".into())
+        .relative()
         .flex()
+        .flex_none()
+        .flex_wrap()
         .items_center()
-        .gap(px(4.0))
-        .h(px(style::page::INTRO_LINE))
-        .child(text(
-            tr0(locale, "intro"),
-            style::page::INTRO_FONT,
-            style::page::INTRO_LINE,
-            p.alias_label_secondary,
-        ))
+        .justify_between()
+        .gap_x(px(12.0))
+        .gap_y(px(8.0))
+        .w_full()
+        .min_h(px(52.0))
+        .py(px(8.0))
+        .pl(px(if tabbed { 20.0 } else { 16.0 }))
+        .pr(px(16.0))
+        .border_b(dsh_ui_prelude::components::hairline())
+        .border_color(p.alias_border_l3)
         .child(
             div()
-                .id("plugin-info")
-                .relative()
-                .flex()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .size(px(style::page::INFO_BUTTON))
-                .rounded(px(radius::SM))
-                .cursor_pointer()
-                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                .child(icon("info-outline").size(12.0).color(ink))
-                .child(
-                    hint(
-                        "plugin-info-hint",
-                        tr0(locale, "infoDescription"),
-                        Side::Bottom,
-                    )
-                    .delay(300)
-                    .max_width(300.0)
-                    .live(),
-                ),
-        );
-    HeaderParts {
-        title,
-        intro,
-        toolbar: (input.navigation.tab == INSTALLED_TAB).then_some(toolbar),
-    }
+                .absolute()
+                .inset_0()
+                .on_mouse_down(MouseButton::Left, |event, window, _| {
+                    if event.click_count == 2 {
+                        window.titlebar_double_click();
+                    } else {
+                        window.start_window_move();
+                    }
+                }),
+        )
+        .child(div().flex().when(tabbed, |heading| heading.occlude()).child(heading))
+        .children((input.navigation.tab == INSTALLED_TAB).then(|| {
+            let toolbar = div().flex().ml_auto().occlude().child(toolbar).into_any_element();
+            match moves {
+                Some(moves) => moves(toolbar),
+                None => toolbar,
+            }
+        }))
+        .into_any_element()
 }
 
-/// The list header's three pieces, which move apart as the page scrolls.
-struct HeaderParts {
-    title: Div,
-    intro: Div,
-    toolbar: Option<Div>,
-}
-
-impl HeaderParts {
-    const HEIGHT: f32 = 80.0;
-    const COMPACT_HEIGHT: f32 = 64.0;
-    const TITLE_Y: f32 = style::page::TOP_INSET;
-    const COMPACT_TITLE_Y: f32 = 18.0;
-    const COMPACT_TOOLBAR_Y: f32 = style::page::COMPACT_TOP_INSET;
-    const INTRO_Y: f32 = Self::TITLE_Y + style::page::TITLE_LINE + 4.0;
-
-    /// The header scrolling with the page; it wraps when narrow.
-    fn in_flow(self) -> Div {
-        div()
-            .flex()
-            .flex_wrap()
-            .items_start()
-            .justify_between()
-            .gap(px(16.0))
-            .pt(px(style::page::TOP_INSET))
-            .child(
-                div()
-                    .min_w_0()
-                    .max_w_full()
-                    .child(self.title)
-                    .child(self.intro.mt(px(4.0))),
-            )
-            .children(self.toolbar)
-    }
-
-    /// Height of the header with its tab strip below it.
-    const TABBED_HEIGHT: f32 = Self::HEIGHT + Self::TABS_GAP + Self::TABS_HEIGHT;
-    const TABS_GAP: f32 = 16.0;
-    const TABS_HEIGHT: f32 = 34.0;
-    /// Compact row height, its bottom hairline included.
-    const TABBED_COMPACT_HEIGHT: f32 = 66.0;
-    const COMPACT_TABS_Y: f32 = 16.0;
-    /// The 32px toolbar centres on the 34px tab strip in the compact row.
-    const COMPACT_TABBED_TOOLBAR_Y: f32 = Self::COMPACT_TABS_Y + 1.0;
-
-    /// The tabbed header over the page at `offset` scrolled pixels: title and
-    /// intro scroll away while the toolbar and then the tab strip stop in one
-    /// compact row with a bottom hairline.
-    fn over_page_with_tabs(self, tabs: AnyElement, offset: f32, inset: f32, cx: &App) -> Div {
-        let p = cx.theme().palette;
-        let height = (Self::TABBED_HEIGHT - offset).max(Self::TABBED_COMPACT_HEIGHT);
-        let tabs_y = (Self::HEIGHT + Self::TABS_GAP - offset).max(Self::COMPACT_TABS_Y);
-        div()
-            .absolute()
-            .top_0()
-            .left_0()
-            .w_full()
-            .h(px(height))
-            .px(px(inset))
-            .flex()
-            .justify_center()
-            .overflow_hidden()
-            .block_mouse_except_scroll()
-            .bg(p.alias_bg_base)
-            .when(height <= Self::TABBED_COMPACT_HEIGHT, |bar| {
-                bar.border_b(dsh_ui_prelude::components::hairline())
-                    .border_color(p.alias_border_l3)
-            })
-            .child(
-                div()
-                    .relative()
-                    .w_full()
-                    .max_w(px(style::page::CONTENT_MAX_WIDTH))
-                    .child(
-                        div()
-                            .absolute()
-                            .left_0()
-                            .top(px(Self::TITLE_Y - offset))
-                            .child(self.title)
-                            .child(self.intro.mt(px(4.0))),
-                    )
-                    .child(
-                        div()
-                            .absolute()
-                            .left_0()
-                            .top(px(tabs_y - Self::TABS_GAP))
-                            .child(tabs),
-                    )
-                    .children(self.toolbar.map(|toolbar| {
-                        div()
-                            .absolute()
-                            .right_0()
-                            .top(px((Self::TITLE_Y - offset).max(Self::COMPACT_TABBED_TOOLBAR_Y)))
-                            .child(toolbar)
-                    })),
-            )
-    }
-
-    /// The bar over the page at `offset` scrolled pixels: the title and
-    /// toolbar rise to the compact row while the intro slips behind them.
-    fn over_page(self, offset: f32, inset: f32, cx: &App) -> Div {
-        let p = cx.theme().palette;
-        let title_y = (Self::TITLE_Y - offset).max(Self::COMPACT_TITLE_Y);
-        let compact_title_end = Self::COMPACT_TITLE_Y + style::page::TITLE_LINE;
-        let hidden =
-            (offset - (Self::INTRO_Y - compact_title_end)).clamp(0.0, style::page::INTRO_LINE);
-        let compact = offset >= Self::INTRO_Y - compact_title_end + style::page::INTRO_LINE;
-        div()
-            .absolute()
-            .top_0()
-            .left_0()
-            .w_full()
-            .h(px((Self::HEIGHT - offset).max(Self::COMPACT_HEIGHT)))
-            .px(px(inset))
-            .flex()
-            .justify_center()
-            .block_mouse_except_scroll()
-            .bg(p.alias_bg_base)
-            .when(compact, |bar| {
-                bar.border_b(dsh_ui_prelude::components::hairline())
-                    .border_color(p.alias_border_l3)
-            })
-            .child(
-                div()
-                    .relative()
-                    .w_full()
-                    .max_w(px(style::page::CONTENT_MAX_WIDTH))
-                    .child(div().absolute().left_0().top(px(title_y)).child(self.title))
-                    .when(hidden < style::page::INTRO_LINE, |row| {
-                        row.child(
-                            div()
-                                .absolute()
-                                .left_0()
-                                .top(px(Self::INTRO_Y - offset + hidden))
-                                .h(px(style::page::INTRO_LINE - hidden))
-                                .overflow_hidden()
-                                .child(self.intro.mt(px(-hidden))),
-                        )
-                    })
-                    .children(self.toolbar.map(|toolbar| {
-                        div()
-                            .absolute()
-                            .right_0()
-                            .top(px((Self::TITLE_Y - offset).max(Self::COMPACT_TOOLBAR_Y)))
-                            .child(toolbar)
-                    })),
-            )
-    }
-}
-
-fn tab_strip(input: &PageInput<'_>, dispatch: Dispatch, cx: &App) -> Option<AnyElement> {
+/// The tabs, if there is more than one, and how `motion` shows the bar's actions.
+fn tab_strip(
+    input: &PageInput<'_>,
+    motion: Option<BarMotion>,
+    dispatch: Dispatch,
+    cx: &App,
+) -> (Option<AnyElement>, Option<Moves>) {
+    let (selected, mut line, color, moves) = match motion {
+        Some(motion) => (motion.chosen, Some(motion.line), Some(motion.color), Some(motion.actions)),
+        None => (input.navigation.tab.clone(), None, None, None),
+    };
     if input.tabs.is_empty() {
-        return None;
+        return (None, moves);
     }
     let p = cx.theme().palette;
-    let selected = input.navigation.tab.clone();
     let mut tabs = vec![(INSTALLED_TAB.to_owned(), mine_text(input.locale, "tab").to_owned())];
     tabs.extend(
         input
@@ -2044,58 +1894,61 @@ fn tab_strip(input: &PageInput<'_>, dispatch: Dispatch, cx: &App) -> Option<AnyE
             .iter()
             .map(|tab| (tab.id.clone(), tab.label.clone())),
     );
-    // Oracle `.pageTabList`: `width: fit-content; min-width: 240px` over
-    // SegmentedTabs' `repeat(n, minmax(0, 1fr))`, so every tab is as wide as
-    // the widest label. The row keeps the column from stretching the bar.
-    let count = u16::try_from(tabs.len()).unwrap_or(u16::MAX);
-    Some(
-        div().flex().mt(px(16.0)).max_w_full().child(
-        div()
-            .grid()
-            .grid_cols(count)
-            .items_center()
-            .min_w(px(style::page::TAB_MIN_WIDTH))
-            .max_w_full()
-            .p(px(2.0))
-            .rounded(px(radius::MD + 2.0))
-            .bg(p.alias_bg_module_platform)
-            .children(tabs.into_iter().map(|(id, label)| {
-                let active = id == selected;
-                clickable(
-                    div()
-                        .h(px(30.0))
-                        .min_w_0()
-                        .px(px(12.0))
-                        .whitespace_nowrap()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(radius::MD))
-                        .text_size(px(14.0))
-                        .line_height(px(20.0))
-                        .text_color(if active {
-                            p.alias_label_primary
-                        } else {
-                            p.alias_label_secondary
-                        })
-                        .when(active, |el| {
-                            el.bg(p.alias_bg_layer_3)
-                                .border(dsh_ui_prelude::components::hairline())
-                                .border_color(p.alias_border_l3)
-                                .font_weight(FontWeight::MEDIUM)
-                        })
-                        .child(label),
-                    ElementId::Name(SharedString::from(format!("plugin-tab-{id}"))),
-                    true,
-                    PageGesture::Tab(id.clone()),
-                    dispatch.clone(),
-                    cx,
-                )
-                .into_any_element()
-            })),
-        )
-        .into_any_element(),
-    )
+    let strip = div()
+        .flex()
+        .flex_wrap()
+        .gap_x(px(22.0))
+        // The text, not the focus box, starts at the bar's inset.
+        .ml(px(-6.0))
+        .children(tabs.into_iter().map(|(id, label)| {
+            let active = id == selected;
+            let selector = format!("plugin-tab-{id}");
+            clickable(
+                div()
+                    .relative()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .h(px(36.0))
+                    .min_w(px(44.0))
+                    .px(px(6.0))
+                    .whitespace_nowrap()
+                    .text_size(px(15.0))
+                    .line_height(px(20.0))
+                    // One weight for all, so that no name moves when another is chosen.
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(match &color {
+                        Some(color) => color(&id, active),
+                        None if active => p.alias_state_business_primary,
+                        None => p.alias_label_tertiary,
+                    })
+                    .when(!active, |el| el.hover(move |style| style.text_color(p.alias_label_primary)))
+                    .child(label)
+                    // On the bar's lower line.
+                    .when(active, |el| {
+                        el.child(
+                            div()
+                                .absolute()
+                                .left_0()
+                                .right_0()
+                                .bottom(px(-8.0))
+                                .h(px(2.0))
+                                .map(|place| match line.take() {
+                                    Some(line) => place.child(line),
+                                    None => place.bg(p.alias_state_business_primary),
+                                }),
+                        )
+                    }),
+                ElementId::Name(SharedString::from(selector.clone())),
+                true,
+                PageGesture::Tab(id),
+                dispatch.clone(),
+                cx,
+            )
+            .debug_selector(move || selector.clone())
+            .into_any_element()
+        }));
+    (Some(strip.into_any_element()), moves)
 }
 
 /// Centered modal chrome matching the page's dialog metrics. The host adapter owns
@@ -2262,57 +2115,24 @@ pub fn render_plugin_manager_page(
         && (derived.open_package.is_some()
             || matches!(&input.navigation.view, View::Item { id } if input.ledger.items.iter().any(|item| &item.id == id))
             || input.mine.detail.is_some());
-    let mut bar = None;
     let mut top = None;
     // A server's or connector's page takes the place of the list, as a plugin's page does.
     let shows_main_list = derived.shows_main_list && input.mine.detail.is_none();
     if shows_main_list || (mine && !(one_column && has_detail)) {
         let add_actions = std::mem::take(&mut input.slots.add_actions);
-        let header = page_header(
+        let motion = input.slots.bar_motion.take();
+        top = Some(page_bar(
             &input,
             loaded,
             refreshing,
             updates,
             add_actions,
+            motion,
             dispatch.clone(),
             cx,
-        );
-        let wide = input.viewport_width >= 768.0;
-        // The columns below scroll by themselves, so this header stays as it
-        // is at the top of the other tabs.
-        let offset = if mine { 0.0 } else { (-f32::from(input.scroll.offset().y)).max(0.0) };
-        let mut over = None;
-        let mut flowing = None;
-        let mut height = 0.0;
-        if let Some(tabs) = tab_strip(&input, dispatch.clone(), cx).filter(|_| wide) {
-            over = Some(header.over_page_with_tabs(tabs, offset, inset, cx));
-            height = HeaderParts::TABBED_HEIGHT;
-        } else if let Some(tabs) = tab_strip(&input, dispatch.clone(), cx) {
-            flowing = Some(
-                div()
-                    .flex()
-                    .flex_col()
-                    .w_full()
-                    .child(header.in_flow())
-                    .child(tabs),
-            );
-        } else if !wide {
-            flowing = Some(header.in_flow());
-        } else {
-            over = Some(header.over_page(offset, inset, cx));
-            height = HeaderParts::HEIGHT;
-        }
-        if mine {
-            top = Some(match flowing {
-                Some(flowing) => div().flex_none().w_full().px(px(inset)).child(flowing),
-                None => div().relative().flex_none().w_full().h(px(height)).children(over),
-            });
-        } else {
-            bar = over;
-            body = body.children(flowing);
-            if height > 0.0 {
-                body = body.child(div().flex_none().h(px(height)));
-            }
+        ));
+        if !mine {
+            body = body.pt(px(20.0));
         }
     }
 
@@ -2556,17 +2376,14 @@ pub fn render_plugin_manager_page(
         .flex_1()
         .min_h_0()
         .w_full()
-        .when(!columns, |page| page.items_center().px(px(inset)))
-        .when(columns, |page| page.items_start().pl(px(mine_view::COLUMN_GAP)).pr(px(inset)))
+        .items_center()
+        .when(!columns, |page| page.px(px(inset)))
+        // With the page's own 28px above it, a plugin's page starts 44px under the bar.
+        .when(columns, |page| page.px(px(40.0)).pt(px(16.0)))
         .pb(px(style::page::BODY_BOTTOM_PADDING))
         .overflow_y_scroll()
         .track_scroll(&input.scroll)
-        .child(if columns {
-            let width = style::page::CONTENT_MAX_WIDTH - input.mine.width - mine_view::COLUMN_GAP;
-            div().flex().flex_none().w_full().child(body.flex_basis(px(width)))
-        } else {
-            div().flex().flex_none().justify_center().w_full().child(body)
-        });
+        .child(div().flex().flex_none().justify_center().w_full().child(body));
     let scroll_body = if let Some(scrollbar) = input.body_scrollbar.take() {
         div()
             .relative()
@@ -2576,7 +2393,6 @@ pub fn render_plugin_manager_page(
             .min_h_0()
             .w_full()
             .child(scroll_body)
-            .children(bar.take())
             .child(scrollbar)
             .into_any_element()
     } else {
@@ -2613,31 +2429,23 @@ pub fn render_plugin_manager_page(
                 .into_any_element()
         }
     } else {
-        let width = input.mine.width;
         let column = mine_view::sidebar(
             mine_view::Column { input: &mut input, lists: &lists, dispatch: dispatch.clone() },
             false,
             cx,
         );
-        // Both columns stay under the header's column: the space left over is
-        // shared by this spacer and the right column, which scrolls to the edge.
         div()
             .flex()
             .flex_1()
             .min_h_0()
             .w_full()
-            .child(div().flex_grow().flex_shrink_0().flex_basis(px(inset)))
             .child(column)
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_grow()
-                    .min_w_0()
-                    .flex_basis(px(style::page::CONTENT_MAX_WIDTH - width + inset))
-                    .child(scroll_body),
-            )
+            .child(div().flex().flex_col().flex_1().min_w_0().child(scroll_body))
             .into_any_element()
+    };
+    let content = match input.slots.page_motion.take() {
+        Some(moves) => moves(content),
+        None => content,
     };
     let mut root = div()
         .id("plugin-manager-root")
@@ -2649,8 +2457,7 @@ pub fn render_plugin_manager_page(
         .w_full()
         .text_color(p.alias_label_primary)
         .children(top)
-        .child(content)
-        .children(bar);
+        .child(content);
 
     let add_menu_open = snapshot.add_menu_open;
     let detail_menu_open = input.detail.state.menu.is_some();

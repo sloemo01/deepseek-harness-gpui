@@ -18,20 +18,20 @@ use dsh_client_ui_trajectory::units::u142a::TrajectoryView;
 /// Seconds that the page being left stays while the rows are not there yet.
 const WAIT: f32 = 0.2;
 /// Seconds that the page being left takes to go, and the next one to come.
-const OUT: f32 = 0.09;
-const IN: f32 = 0.22;
+pub(super) const OUT: f32 = 0.09;
+pub(super) const IN: f32 = 0.22;
 /// Seconds that rows take to show on a page that came without them.
 const ROWS: f32 = 0.18;
 /// How far the pages move.
-const AWAY: f32 = 8.0;
-const FROM: f32 = 16.0;
+pub(super) const AWAY: f32 = 8.0;
+pub(super) const FROM: f32 = 16.0;
 /// How long a Trajectory that was left may hold what it draws.
 const HOLD: Duration = Duration::from_millis(300);
 /// Seconds that the line under the tabs glides, and the names change colour.
 const GLIDE: f32 = 0.24;
 const TINT: f32 = 0.16;
 
-fn reduced() -> bool {
+pub(super) fn reduced() -> bool {
     #[cfg(test)]
     if tests::REDUCED.get() {
         return true;
@@ -39,12 +39,17 @@ fn reduced() -> bool {
     super::motion::reduced()
 }
 
-fn since(from: Instant, now: Instant) -> f32 {
+pub(super) fn since(from: Instant, now: Instant) -> f32 {
     now.saturating_duration_since(from).as_secs_f32()
 }
 
-fn curve(t: f32) -> f32 {
+pub(super) fn curve(t: f32) -> f32 {
     cubic_bezier((0.2, 0.8, 0.2, 1.0), t.clamp(0.0, 1.0))
+}
+
+/// How the page being left goes.
+pub(super) fn fall(t: f32) -> f32 {
+    cubic_bezier((0.42, 0.0, 1.0, 1.0), t.clamp(0.0, 1.0))
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -99,13 +104,7 @@ impl Shown {
 
     /// `element`, which belongs to this page, as this picture shows it.
     pub(super) fn moved(&self, element: impl IntoElement) -> Moved {
-        Moved {
-            child: element.into_any_element(),
-            opacity: self.opacity,
-            shift: self.shift,
-            blocks: self.leaving,
-            veil: None,
-        }
+        Moved::new(element, self.opacity, self.shift, self.leaving)
     }
 
     /// [`Self::moved`], for what fades with the page and stays in its place.
@@ -246,7 +245,7 @@ impl TabChange {
             };
             let passed = since(started, now);
             if passed < out {
-                let t = cubic_bezier((0.42, 0.0, 1.0, 1.0), passed / out);
+                let t = fall(passed / out);
                 let from = &leave.shown;
                 self.drawn = Shown {
                     page: from.page.clone(),
@@ -392,6 +391,19 @@ pub(super) struct Moved {
     shift: f32,
     blocks: bool,
     veil: Option<(Rc<Cell<Bounds<Pixels>>>, Rgba)>,
+}
+
+impl Moved {
+    /// `blocks` keeps clicks from what is below, for a page on its way out.
+    pub(super) fn new(element: impl IntoElement, opacity: f32, shift: f32, blocks: bool) -> Self {
+        Self {
+            child: element.into_any_element(),
+            opacity,
+            shift,
+            blocks,
+            veil: None,
+        }
+    }
 }
 
 impl IntoElement for Moved {
@@ -543,6 +555,12 @@ impl Line {
         }
         line.at = Some(shown);
         (shown, line.since.is_some())
+    }
+
+    /// Where the line was painted last, and how wide.
+    #[cfg(test)]
+    pub(super) fn painted(&self) -> Option<(f32, f32)> {
+        self.0.borrow().at
     }
 
     /// The line, to sit in the chosen tab.

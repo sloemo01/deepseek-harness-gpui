@@ -65,7 +65,7 @@ impl PluginManagerSurface {
             return;
         };
         if let Some(read) = self.previews.read.get(&key) {
-            slots.preview = read.as_ref().map(|picture| (element(picture), picture.ratio));
+            slots.preview = read.as_ref().map(|picture| (element(&picture.halves), picture.ratio));
         } else if self
             .previews
             .loading
@@ -86,11 +86,12 @@ impl PluginManagerSurface {
     }
 }
 
-fn element(picture: &Picture) -> AnyElement {
+/// A picture in two halves, filling the box it is given.
+pub(super) fn element(halves: &[Arc<Image>; 2]) -> AnyElement {
     gpui::div()
         .flex()
         .size_full()
-        .children(picture.halves.iter().enumerate().map(|(ix, half)| {
+        .children(halves.iter().enumerate().map(|(ix, half)| {
             // The frame clips to a rectangle, so each half rounds its own outer corners.
             let half = img(half.clone()).w_1_2().h_full();
             if ix == 0 {
@@ -115,7 +116,7 @@ async fn load(name: &str, chinese: bool) -> Option<Picture> {
             .await
             .inspect_err(|error| log::warn!("{error}"));
         if let Ok((200, _, bytes)) = read
-            && let Some((halves, ratio)) = std::str::from_utf8(&bytes).ok().and_then(halves)
+            && let Some((halves, ratio)) = std::str::from_utf8(&bytes).ok().and_then(|svg| halves(&super::super::connectors::sixteen_by_nine(svg)))
         {
             return Some(Picture {
                 halves: halves.map(|svg| Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()))),

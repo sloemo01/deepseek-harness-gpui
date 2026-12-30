@@ -2,7 +2,7 @@
 //! a mutation never predicts a row or stores the submitted form in the controller.
 use std::collections::HashMap;
 
-use gpui::{AnyElement, Context, EventEmitter, Task, Window};
+use gpui::{AnyElement, Context, EventEmitter, Task};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -63,17 +63,8 @@ pub(super) struct ProbeReply {
 pub(in crate::app) struct Navigate(pub(in crate::app) Option<String>);
 impl EventEmitter<Navigate> for Controller {}
 
-#[derive(Default)]
-pub(in crate::app) struct Panels {
-    pub(super) actions: Option<AnyElement>,
-    pub(super) list: Option<AnyElement>,
-    pub(super) detail: Option<AnyElement>,
-    pub(in crate::app) modal: Option<AnyElement>,
-}
-
 pub(in crate::app) struct Controller {
     pub(super) account_section: Option<AnyElement>,
-    pub(super) account_statuses: HashMap<String, AnyElement>,
     pub(super) language: String,
     pub(super) status: Status,
     pub(super) servers: Vec<Server>,
@@ -104,7 +95,6 @@ impl Controller {
     pub(super) fn empty(language: &str) -> Self {
         Self {
             account_section: None,
-            account_statuses: HashMap::new(),
             language: language.into(),
             status: Status::Loading,
             servers: Vec::new(),
@@ -145,22 +135,8 @@ impl Controller {
         server.account().map(Target::Server)
     }
 
-    pub(in crate::app) fn account_slots(
-        &mut self,
-        accounts: &Accounts,
-        section: Option<AnyElement>,
-        locale: dsh_ui_prelude::Locale,
-        cx: &gpui::App,
-    ) {
+    pub(in crate::app) fn account_slot(&mut self, section: Option<AnyElement>) {
         self.account_section = section;
-        self.account_statuses.clear();
-        for server in &self.servers {
-            if let Some(key) = server.account()
-                && let Some(status) = accounts.status(&key, locale, cx)
-            {
-                self.account_statuses.insert(server.id.clone(), status);
-            }
-        }
     }
 
     pub(in crate::app) fn select_page(&mut self, page: Option<&str>) {
@@ -171,37 +147,6 @@ impl Controller {
             self.stop_running_probes();
             self.invalidate_launch();
         }
-    }
-
-    pub(in crate::app) fn panels(
-        &mut self,
-        page: Option<&str>,
-        language: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Panels {
-        if self.language != language {
-            self.language = language.into();
-        }
-        self.select_page(page);
-        let mut panels = Panels::default();
-        if self.status == Status::Unavailable {
-            return panels;
-        }
-        let id = page.and_then(|page| page.strip_prefix("server:"));
-        if page == Some("new") || id.is_some() {
-            panels.detail = Some(self.detail_view(id, window, cx));
-            panels.modal = self
-                .detail_modal(window, cx)
-                .or_else(|| self.enable_modal(window, cx));
-        } else {
-            panels.actions = Some(self.list_actions(cx));
-            panels.list = Some(self.list_view(cx));
-            panels.modal = self
-                .enable_modal(window, cx)
-                .or_else(|| self.import_modal(window, cx));
-        }
-        panels
     }
 
     pub(super) fn retry(&mut self, cx: &mut Context<Self>) {
@@ -393,6 +338,7 @@ fn rejection(error: UnaryFailure) -> Failure {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gpui::Window;
     use gpui::{Entity, Render, TestAppContext, div, prelude::*};
 
     fn listing(revision: &str) -> Value {
@@ -512,27 +458,8 @@ mod tests {
     struct Fixture(Entity<Controller>);
     impl Render for Fixture {
         fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            let panels = self.0.update(cx, |controller, cx| {
-                controller.panels(None, "en", window, cx)
-            });
-            div()
-                .size_full()
-                .flex()
-                .flex_col()
-                .when(panels.actions.is_none() && panels.list.is_none(), |root| {
-                    root.debug_selector(|| "custom-unmounted".into())
-                })
-                .children(panels.actions.map(|actions| {
-                    div()
-                        .debug_selector(|| "custom-actions".into())
-                        .child(actions)
-                }))
-                .children(
-                    panels
-                        .list
-                        .map(|list| div().debug_selector(|| "custom-section".into()).child(list)),
-                )
-                .children(panels.modal)
+            let column = self.0.update(cx, |controller, cx| controller.column(None, "en", window, cx));
+            div().size_full().children(column.modal)
         }
     }
 
@@ -565,38 +492,12 @@ mod tests {
         });
     }
 
-    #[gpui::test]
-    fn mounted_section_follows_host_availability(cx: &mut TestAppContext) {
-        cx.update(|cx| {
-            dsh_ui_prelude::init(
-                cx,
-                dsh_ui_prelude::Appearance::Light,
-                dsh_ui_prelude::Locale::En,
-            )
-        });
-        // Never open a stream or touch the profile in a window test.
-        let (fixture, cx) = cx.add_window_view(|_, cx| {
-            let controller = cx.new(|_| {
-                let mut state = Controller::empty("en");
-                state.receive(Ok(json!({"available":true,"revision":"r1","servers":[]})));
-                state
-            });
-            cx.observe(&controller, |_, _, cx| cx.notify()).detach();
-            Fixture(controller)
-        });
-        cx.simulate_resize(gpui::size(gpui::px(780.), gpui::px(480.)));
-        cx.run_until_parked();
-        assert!(cx.debug_bounds("custom-actions").is_some());
-        assert!(cx.debug_bounds("custom-section").is_some());
-        fixture.update(cx, |fixture, cx| {
-            fixture.0.update(cx, |controller, cx| {
-                controller.receive(Ok(json!({"available":false})));
-                cx.notify();
-            })
-        });
-        cx.run_until_parked();
-        // GPUI reuses frame debug maps. Check for a new positive marker
-        // rather than assuming old selectors were removed on the next draw.
-        assert!(cx.debug_bounds("custom-unmounted").is_some());
+    #[test]
+    fn servers_can_be_added_while_the_host_has_the_service() {
+        let mut state = Controller::empty("en");
+        state.receive(Ok(json!({"available":true,"revision":"r1","servers":[]})));
+        assert!(state.section_texts("en").1.is_some());
+        state.receive(Ok(json!({"available":false})));
+        assert!(state.section_texts("en").1.is_none());
     }
 }

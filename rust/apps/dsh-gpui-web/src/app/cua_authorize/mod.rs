@@ -823,10 +823,10 @@ impl Hero {
 
         let p = cx.theme().palette;
         div()
+            .debug_selector(|| "computer-use-permissions".into())
             .flex()
             .flex_col()
             .gap(px(32.0))
-            .pt(px(8.0))
             .text_size(px(13.0))
             .child(
                 div()
@@ -915,6 +915,7 @@ impl Hero {
                     },
                 );
                 hero.watch_cua_permission(generation, window, cx);
+                super::app_chips::reload(cx);
                 cx.notify();
             });
         })
@@ -1147,13 +1148,13 @@ pub(super) const PREVIEW_ZH_SVG: &[u8] = include_bytes!("assets/preview.zh.svg")
 /// The preview's root element as the original ships it.
 const PREVIEW_ROOT: &str = r#"width="640" height="360" viewBox="0 0 640 360""#;
 
-/// The picture in the head of the page, 16:9, filling the box it is given. It is
-/// drawn at twice its size in two halves, since one image in GPUI's sprite atlas
-/// is at most 1024px a side and the whole picture at 2x is 1280px wide.
-pub(super) fn preview(chinese: bool) -> AnyElement {
+/// The two halves of the picture in the head of the page, 16:9. They are at
+/// twice their size, since one image in GPUI's sprite atlas is at most 1024px a
+/// side and the whole picture at 2x is 1280px wide.
+pub(super) fn preview(chinese: bool) -> &'static [std::sync::Arc<gpui::Image>; 2] {
     use std::sync::{Arc, OnceLock};
     static HALVES: [OnceLock<[Arc<gpui::Image>; 2]>; 2] = [OnceLock::new(), OnceLock::new()];
-    let halves = HALVES[usize::from(chinese)].get_or_init(|| {
+    HALVES[usize::from(chinese)].get_or_init(|| {
         let svg = std::str::from_utf8(if chinese { PREVIEW_ZH_SVG } else { PREVIEW_SVG })
             .expect("the preview is UTF-8");
         [0, 320].map(|left| {
@@ -1163,12 +1164,7 @@ pub(super) fn preview(chinese: bool) -> AnyElement {
                 svg.replacen(PREVIEW_ROOT, &root, 1).into_bytes(),
             ))
         })
-    });
-    gpui::div()
-        .flex()
-        .size_full()
-        .children(halves.iter().map(|half| gpui::img(half.clone()).w_1_2().h_full()))
-        .into_any_element()
+    })
 }
 
 /// The Computer Use permission panel, shown on the Computer use item's page

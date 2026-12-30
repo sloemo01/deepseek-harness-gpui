@@ -1,11 +1,10 @@
-//! The head of a saved server's page: picture, name, what it connects to, and its switch.
+//! The head of a saved server's page: picture, name, what it connects to, and its button.
 
 use dsh_client_ui_primitives::units::{
-    u129a::switch,
     u131b::artwork::{PluginArtworkKind, plugin_artwork_image},
 };
 use dsh_ui_prelude::{ActiveTheme, components::hairline, metrics::radius};
-use gpui::{AnyElement, App, FontWeight, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, FontWeight, div, prelude::*, px};
 
 use super::{Controller, Cx, Server};
 
@@ -20,18 +19,19 @@ impl Controller {
             .to_owned();
         let owner = cx.weak_entity();
         let id = server.id.clone();
-        let control = switch(
-            SharedString::from(format!("server-head-enable-{}", server.id)),
+        let control = super::super::toggle::enable_button(
+            format!("server-head-enable-{}", server.id),
             server.state != "off",
-            raw.is_some()
-                .then_some(move |next: bool, _: &mut Window, cx: &mut App| {
-                    let _ = owner.update(cx, |this, cx| this.switch_server(&id, next, cx));
-                }),
+            false,
+            raw.is_none(),
+            move |next, _, cx| {
+                let _ = owner.update(cx, |this, cx| this.switch_server(&id, next, cx));
+            },
             cx,
         );
         div()
             .flex()
-            .items_center()
+            .items_start()
             .gap(px(14.))
             .w_full()
             .child(
@@ -68,9 +68,9 @@ impl Controller {
                             .line_height(px(18.))
                             .text_color(p.alias_label_tertiary)
                             .child(summary),
-                    ),
+                    )
+                    .child(div().flex().mt(px(16.)).child(control)),
             )
-            .child(div().flex_none().child(control))
             .into_any_element()
     }
 }

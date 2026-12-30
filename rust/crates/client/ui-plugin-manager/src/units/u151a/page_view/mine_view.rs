@@ -57,8 +57,9 @@ impl Default for MineInput {
 
 /// Windows narrower than this show the list or the plugin, not both.
 pub(super) const ONE_COLUMN_BELOW: f32 = 768.0;
-/// Space between the columns, and the widest the two are together.
-pub(super) const COLUMN_GAP: f32 = 32.0;
+/// The strip right of the rows that holds the scrollbar. It is as wide as the
+/// column's padding, so the rows end where the search field does.
+const SCROLLBAR_STRIP: f32 = 10.0;
 
 /// Everything the column reads from the page.
 pub(super) struct Column<'a, 'b> {
@@ -93,7 +94,7 @@ pub(super) fn sidebar(column: Column<'_, '_>, fill: bool, cx: &App) -> AnyElemen
         .flex_col()
         .flex_none()
         .w_full()
-        .px(px(if fill { 0.0 } else { 6.0 }));
+        .pr(px(SCROLLBAR_STRIP));
     if !loaded {
         list = if snapshot.status == Status::Loading {
             list.child(column_skeleton(input.animate_loading, cx))
@@ -152,8 +153,8 @@ pub(super) fn sidebar(column: Column<'_, '_>, fill: bool, cx: &App) -> AnyElemen
                         _ => group_title(&groups[group], locale, cx),
                     },
                     Line::Row(group, row) => match (&section, groups[group].entries[row]) {
-                        (Some(section), Entry::Section(row)) => {
-                            section_row(row, section, input, dispatch.clone(), cx)
+                        (Some(_), Entry::Section(row)) => {
+                            section_row(row, input, dispatch.clone(), cx)
                         }
                         (_, entry) => entry_row(entry, input, dispatch.clone(), cx),
                     },
@@ -183,11 +184,13 @@ pub(super) fn sidebar(column: Column<'_, '_>, fill: bool, cx: &App) -> AnyElemen
         .child(search_field(input, cx))
         .child(
             div()
+                .debug_selector(|| "plugin-mine-scroll".into())
                 .relative()
                 .flex()
                 .flex_col()
                 .flex_1()
                 .min_h_0()
+                .mr(px(-SCROLLBAR_STRIP))
                 .child(scroller)
                 .children(input.mine.scrollbar.take()),
         );
@@ -198,6 +201,7 @@ pub(super) fn sidebar(column: Column<'_, '_>, fill: bool, cx: &App) -> AnyElemen
             .flex_none()
             .h_full()
             .w(px(width))
+            .px(px(10.0))
             .border_r(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l3)
             .child(resize_edge(
@@ -444,7 +448,7 @@ fn row_artwork(source: Option<&str>, fallback: PluginArtworkKind) -> AnyElement 
     }
 }
 
-/// One plugin: picture, name, its state, and DSH's switch.
+/// One plugin: picture, name and its state.
 fn entry_row(entry: Entry<'_>, input: &mut PageInput<'_>, dispatch: Dispatch, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
     let locale = input.locale;
@@ -457,7 +461,7 @@ fn entry_row(entry: Entry<'_>, input: &mut PageInput<'_>, dispatch: Dispatch, cx
             item.id.clone(),
             item.label.clone(),
             row_artwork(item.icon.as_deref(), item_artwork_kind(&item.id)),
-            false,
+            input.slots.muted_items.contains(&item.id),
             false,
             false,
             View::Item { id: item.id.clone() },
@@ -482,28 +486,6 @@ fn entry_row(entry: Entry<'_>, input: &mut PageInput<'_>, dispatch: Dispatch, cx
                 },
             )
         }
-    };
-    // The open plugin's controls are on its page, so its row has none.
-    let end = match entry {
-        Entry::Item(item) if !selected => input.slots.item_controls.remove(&item.id).map(|controls| {
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                // The row opens the item; its control does not.
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .children(controls)
-                .into_any_element()
-        }),
-        Entry::Item(_) | Entry::Section(_) => None,
-        Entry::Package(pkg) => Some(row_switch(
-            pkg,
-            input.snapshot.bundle_busy(&pkg.name),
-            input.slots.package_switch_overlays.remove(&pkg.name),
-            selected,
-            dispatch.clone(),
-            cx,
-        )),
     };
     let row = clickable(
         div()
@@ -560,8 +542,7 @@ fn entry_row(entry: Entry<'_>, input: &mut PageInput<'_>, dispatch: Dispatch, cx
                         .rounded_full()
                         .bg(p.alias_state_business_primary),
                 )
-            })
-            .children(end),
+            }),
         ElementId::Name(SharedString::from(id)),
         true,
         PageGesture::Navigate(open),
@@ -730,7 +711,6 @@ fn section_title(section: &MineSection, cx: &App) -> AnyElement {
 /// A connector or server, with the same height and fills as a plugin's row.
 fn section_row(
     entry: &SectionRow,
-    section: &MineSection,
     input: &mut PageInput<'_>,
     dispatch: Dispatch,
     cx: &App,
@@ -752,45 +732,6 @@ fn section_row(
         },
     };
     let muted = !entry.on;
-    let end = match (installed, entry.switch) {
-        (Some(pkg), _) => Some(row_switch(
-            pkg,
-            input.snapshot.bundle_busy(&pkg.name),
-            input.slots.package_switch_overlays.remove(&pkg.name),
-            selected,
-            dispatch.clone(),
-            cx,
-        )),
-        // The open server's switch is on its page.
-        (None, Some(_)) if selected => None,
-        (None, Some((checked, usable))) => {
-            let on = section.on.clone();
-            let key = entry.key.clone();
-            Some(
-                div()
-                    .id(SharedString::from(format!("section-switch-slot-{}", entry.key)))
-                    .flex()
-                    .flex_none()
-                    // The row opens the server; its switch does not.
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_click(|_, _, cx| cx.stop_propagation())
-                    .debug_selector({
-                        let key = entry.key.clone();
-                        move || format!("plugin-mine-switch-{key}")
-                    })
-                    .child(dsh_client_ui_primitives::units::u129a::switch(
-                        SharedString::from(format!("section-switch-{}", entry.key)),
-                        checked,
-                        usable.then_some(move |next: bool, window: &mut Window, cx: &mut App| {
-                            on(SectionGesture::Switch(key.clone(), next), window, cx)
-                        }),
-                        cx,
-                    ))
-                    .into_any_element(),
-            )
-        }
-        (None, None) => None,
-    };
     let picture = match &entry.picture {
         Some(image) => gpui::img(image.clone()).size(px(22.0)).into_any_element(),
         None => plugin_artwork_image(PluginArtworkKind::Default, Some(22.0)).into_any_element(),
@@ -838,8 +779,7 @@ fn section_row(
                         .rounded_full()
                         .bg(p.alias_state_error_primary),
                 )
-            })
-            .children(end),
+            }),
         ElementId::Name(SharedString::from(format!("section-{}-open", entry.key))),
         true,
         PageGesture::Navigate(open),
@@ -851,51 +791,6 @@ fn section_row(
         .flex_none()
         .h(px(mine_model::ROW_HEIGHT + mine_model::ROW_GAP))
         .child(row)
-        .into_any_element()
-}
-
-fn row_switch(
-    pkg: &PackageView,
-    busy: bool,
-    overlay: Option<AnyElement>,
-    selected: bool,
-    dispatch: Dispatch,
-    cx: &App,
-) -> AnyElement {
-    // The open plugin's switch is on its page, under the same id.
-    if selected {
-        return div().into_any_element();
-    }
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap(px(6.0))
-        // The row opens the plugin; the switch does not.
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .when(busy, |el| {
-            el.child(state_dot(
-                page_model::DotState::Ongoing,
-                ElementId::Name(SharedString::from(format!("package-progress-{}", pkg.name))),
-                cx,
-            ))
-        })
-        .child(
-            div()
-                .relative()
-                .child(switch(
-                    ElementId::Name(SharedString::from(format!("enable-{}", pkg.name))),
-                    pkg.enabled,
-                    can_switch(pkg, busy),
-                    PageGesture::Manager(ManagerAction::SetEnabled {
-                        package: pkg.name.clone(),
-                        enabled: !pkg.enabled,
-                    }),
-                    dispatch,
-                    cx,
-                ))
-                .children(overlay),
-        )
         .into_any_element()
 }
 
@@ -974,7 +869,8 @@ pub(super) fn nothing_open(input: &PageInput<'_>, lists: &ListDerivation<'_>, cx
         .flex_col()
         .items_center()
         .w_full()
-        .pt(px((input.viewport_height * 0.12).clamp(32.0, 120.0)))
+        // Centred under the 52px bar, a little above the middle.
+        .pt(px(nothing_open_top(input.viewport_height)))
         .child(gpui::img(art).size(px(120.0)).mb(px(12.0)))
         .child(
             line(mine_text(input.locale, title), 16.0, 24.0, p.alias_label_primary)
@@ -982,6 +878,13 @@ pub(super) fn nothing_open(input: &PageInput<'_>, lists: &ListDerivation<'_>, cx
         )
         .child(line(mine_text(input.locale, hint), 14.0, 20.0, p.alias_label_tertiary).mt(px(8.0)))
         .into_any_element()
+}
+
+/// The space above the empty page's picture, the scrolled area's own 16px taken off.
+fn nothing_open_top(viewport_height: f32) -> f32 {
+    const CONTENT: f32 = 184.0;
+    let room = viewport_height - 52.0;
+    ((room - CONTENT - 0.16 * room) / 2.0 - 16.0).max(8.0)
 }
 
 /// The narrow window's way from a plugin back to the list.

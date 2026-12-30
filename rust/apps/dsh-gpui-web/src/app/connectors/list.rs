@@ -1,20 +1,12 @@
-//! Custom MCP server list. A local launch is never an immediate switch action.
+//! Switching a custom MCP server. A local launch is never an immediate switch action.
 use std::rc::Rc;
 
 use dsh_client_ui_primitives::units::{
-    u129a::switch,
     u131a::render::{RiskConfirmationProps, risk_confirmation},
-    u131b::artwork::{PluginArtworkKind, plugin_artwork_image},
     u146c::atoms::{ButtonSize, ButtonVariant, button},
 };
-use dsh_ui_prelude::{
-    ActiveTheme,
-    components::hairline,
-    hint::{Side, hint},
-    icon,
-    metrics::radius,
-};
-use gpui::{AnyElement, App, Context, FontWeight, SharedString, Window, div, prelude::*, px};
+use dsh_ui_prelude::ActiveTheme;
+use gpui::{AnyElement, Context, Window, div, prelude::*, px};
 use serde_json::Value;
 
 use super::controller::{Controller, Failure, Server, Status};
@@ -70,59 +62,6 @@ impl Controller {
             .iter()
             .find(|row| row.id == *id && toggle(row) == Toggle::Confirm)
             .map(|row| row.id.clone())
-    }
-
-    pub(super) fn list_actions(&self, cx: &mut Context<Self>) -> AnyElement {
-        if matches!(self.status, Status::Unavailable) {
-            return gpui::Empty.into_any_element();
-        }
-        let action = |id: &'static str, text: &str, variant, glyph| {
-            button(
-                id,
-                t(&self.language, text),
-                variant,
-                ButtonSize::Sm,
-                glyph,
-                false,
-                None,
-                cx,
-            )
-            .h(px(32.))
-            .px(px(12.))
-            .rounded(px(radius::MD))
-            .text_size(px(13.))
-            .line_height(px(20.))
-        };
-        div()
-            .flex()
-            .flex_wrap()
-            .min_w_0()
-            .items_center()
-            .justify_end()
-            .gap(px(8.))
-            .child(
-                action(
-                    "servers-import",
-                    "import.action",
-                    ButtonVariant::Outline,
-                    None,
-                )
-                .on_click(
-                    cx.listener(|this, _, _, cx| {
-                        this.import_action(super::import::Action::Open, cx)
-                    }),
-                ),
-            )
-            .child(
-                action(
-                    "servers-add",
-                    "custom.add",
-                    ButtonVariant::Primary,
-                    Some(icon("plus-outline").size(13.).into_any_element()),
-                )
-                .on_click(cx.listener(|this, _, _, cx| this.navigate(Some("new".into()), cx))),
-            )
-            .into_any_element()
     }
 
     pub(super) fn notices(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -186,170 +125,6 @@ impl Controller {
                     false,
                 )
             }))
-            .into_any_element()
-    }
-
-    pub(super) fn list_view(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let mut statuses = std::mem::take(&mut self.account_statuses);
-        if matches!(self.status, Status::Unavailable) {
-            return gpui::Empty.into_any_element();
-        }
-        let p = cx.theme().palette;
-        div()
-            .flex()
-            .flex_col()
-            .min_w_0()
-            .mt(px(24.))
-            .gap(px(12.))
-            .child(
-                div()
-                    .text_size(px(14.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .line_height(px(20.))
-                    .text_color(p.alias_label_secondary)
-                    .child(t(&self.language, "custom.title")),
-            )
-            .when(
-                matches!(self.status, Status::Error) || self.failure.is_some(),
-                |root| root.child(self.notices(cx)),
-            )
-            .when(
-                matches!(self.status, Status::Ready) && self.servers.is_empty(),
-                |root| {
-                    root.child(
-                        div()
-                            .text_size(px(13.))
-                            .line_height(px(18.))
-                            .text_color(p.alias_label_tertiary)
-                            .child(t(&self.language, "custom.empty")),
-                    )
-                },
-            )
-            .when(!self.servers.is_empty(), |root| {
-                root.child(div().flex().flex_col().min_w_0().gap(px(2.)).children(
-                    self.servers.iter().enumerate().map(|(index, server)| {
-                        self.server_row(index, server, statuses.remove(&server.id), cx)
-                    }),
-                ))
-            })
-            .into_any_element()
-    }
-
-    fn server_row(
-        &self,
-        index: usize,
-        server: &Server,
-        account: Option<AnyElement>,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let p = cx.theme().palette;
-        let language = &self.language;
-        let id = server.id.clone();
-        let readable = server.raw.is_some();
-        let settings = button(
-            SharedString::from(format!("server-settings-{id}")),
-            icon("settings-outline").size(14.),
-            ButtonVariant::Ghost,
-            ButtonSize::Sm,
-            None,
-            !readable,
-            None,
-            cx,
-        )
-        .relative()
-        .w(px(28.))
-        .px_0()
-        .when(readable, |b| {
-            let page = format!("server:{id}");
-            b.child(
-                hint(
-                    format!("server-settings-tip-{id}"),
-                    t(language, "custom.settings"),
-                    Side::Bottom,
-                )
-                .delay(300),
-            )
-            .on_click(cx.listener(move |this, _, _, cx| this.navigate(Some(page.clone()), cx)))
-        });
-        let owner = cx.weak_entity();
-        let control = switch(
-            SharedString::from(format!("server-enable-{id}")),
-            server.state != "off",
-            (readable && toggle(server) != Toggle::Disabled).then_some(
-                move |next: bool, _: &mut Window, cx: &mut App| {
-                    let _ = owner.update(cx, |this, cx| this.switch_server(&id, next, cx));
-                },
-            ),
-            cx,
-        );
-        div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            // Moves the actions to the right edge once they take a line of their own.
-            .justify_end()
-            .gap_y(px(8.))
-            .gap_x(px(14.))
-            .mx(px(-8.))
-            .p(px(8.))
-            .child(
-                div()
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(48.))
-                    .border(hairline())
-                    .border_color(p.alias_border_l3)
-                    .rounded(px(radius::LG))
-                    .child(
-                        plugin_artwork_image(PluginArtworkKind::Default, Some(36.)).size(px(36.)),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .flex_basis(px(160.))
-                    .min_w_0()
-                    .gap(px(2.))
-                    .text_size(px(13.))
-                    .line_height(px(18.))
-                    .child(
-                        div()
-                            .text_size(px(14.))
-                            .line_height(px(20.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(p.alias_label_primary)
-                            .child(server.name.clone()),
-                    )
-                    .child(
-                        div()
-                            .truncate()
-                            .text_color(p.alias_label_tertiary)
-                            .child(summary(server, language)),
-                    )
-                    .when(server.state == "failed", |main| {
-                        main.child(div().text_color(p.alias_state_error_primary).child(fmt(
-                            language,
-                            "custom.failed",
-                            &[("message", &server.error)],
-                        )))
-                    }),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .gap(px(8.))
-                    .children(
-                        account.map(|status| div().id(("connector-status", index)).child(status)),
-                    )
-                    .child(settings)
-                    .child(control),
-            )
             .into_any_element()
     }
 
