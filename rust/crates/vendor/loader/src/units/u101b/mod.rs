@@ -567,10 +567,12 @@ pub fn resolve_isolate_realms(entry_local_id: &str, isolate: Option<&Value>) -> 
             } else {
                 format!("@{}", value.as_str()?)
             };
-            Some(IsolateRealm {
-                service: service.clone(),
-                suffix,
-            })
+            // 0.4.0 writes `a:b` for `a.b` and `std:timer` for `timer`.
+            let service = match service.as_str() {
+                "std:timer" => "timer".to_owned(),
+                name => name.replace(':', "."),
+            };
+            Some(IsolateRealm { service, suffix })
         })
         .collect()
 }
@@ -929,6 +931,21 @@ mod tests {
             name: Some(name.into()),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn isolate_takes_service_names_in_both_forms() {
+        let isolate = json!({ "std:timer": "a", "connection:authentication": true, "remote.probe": "b" });
+        let mut services: Vec<_> = resolve_isolate_realms("row", Some(&isolate))
+            .into_iter()
+            .map(|realm| (realm.service, realm.suffix))
+            .collect();
+        services.sort();
+        assert_eq!(
+            services,
+            [("connection.authentication", "#row"), ("remote.probe", "@b"), ("timer", "@a")]
+                .map(|(service, suffix)| (service.to_owned(), suffix.to_owned()))
+        );
     }
 
     #[test]
