@@ -1,13 +1,40 @@
 //! Composer next-prompt suggestions published by the Host after each
 //! completed turn (`prompt-suggestion/ready`, `promptSuggestion/latest`).
 
-use gpui::{Context, Window};
+use std::{cell::RefCell, collections::HashMap};
+
+use dsh_client_ui_conversation::units::u119c::input_bar::{InputBarFacts, SuggestionMark};
+use gpui::{Context, SharedString, Window};
 use serde_json::{Value, json};
 
 use super::Hero;
 use crate::transport;
 
+#[cfg(test)]
+mod tests;
+
+thread_local! {
+    /// The last suggestion of each chat and whether it has been shown.
+    static SHOWN: RefCell<HashMap<String, (SharedString, SuggestionMark)>> = RefCell::default();
+}
+
 impl Hero {
+    /// What the composer needs to play the arrival of its suggestion once.
+    pub(super) fn suggestion_facts(&self, facts: &mut InputBarFacts) {
+        let session = self.turn.session.clone().unwrap_or_default();
+        facts.suggestion_chat = session.clone().into();
+        facts.suggestion_wait = self.switch.is_some();
+        facts.suggestion_mark = facts.suggestion.as_ref().map(|text| {
+            SHOWN.with_borrow_mut(|shown| {
+                let entry = shown.entry(session).or_insert_with(|| (text.clone(), Default::default()));
+                if entry.0 != *text {
+                    *entry = (text.clone(), Default::default());
+                }
+                entry.1.clone()
+            })
+        });
+    }
+
     /// Record a `prompt-suggestion/ready` frame for its session.
     pub(super) fn prompt_suggestion_event(
         &mut self,
@@ -69,6 +96,7 @@ impl Hero {
     pub(super) fn clear_prompt_suggestion(&mut self) {
         if let Some(session) = &self.turn.session {
             self.prompt_suggestions.remove(session);
+            SHOWN.with_borrow_mut(|shown| shown.remove(session));
         }
     }
 

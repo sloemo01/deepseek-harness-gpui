@@ -1233,6 +1233,7 @@ impl Hero {
         props.facts.suggestion_hint = super::codex::t(cx, "composerPredictionAccept").into();
         props.facts.suggestion = prediction
             .or_else(|| self.shown_prompt_suggestion().map(|text| text.to_owned().into()));
+        self.suggestion_facts(&mut props.facts);
         props.facts.submission_pending = self.turn.busy();
         props.facts.reduced_motion = super::motion::reduced();
         props.facts.attachment_count = self.beside_text();
@@ -3625,6 +3626,14 @@ mod start_tests {
                 cx.notify();
             });
             cx.run_until_parked();
+            // A new suggestion grows the box; this looks at it at rest.
+            let rest = gpui::Instant::now() + std::time::Duration::from_secs(2);
+            gpui::at_test_frame(rest, || {
+                cx.update(|window, cx| {
+                    window.refresh();
+                    window.draw(cx).clear();
+                })
+            });
             let card = cx.debug_bounds("composer-card").expect("a message box");
             let send = cx.debug_bounds("composer-primary").expect("its button");
             assert!(send.bottom() < card.bottom(), "{text:?}: {send:?} in {card:?}");

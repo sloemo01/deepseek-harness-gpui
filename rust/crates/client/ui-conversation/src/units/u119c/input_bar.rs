@@ -5,7 +5,7 @@
 //! presentation, pointer/keyboard gestures, slot invocation, localized copy,
 //! and exact InputBar/ConversationRoot geometry.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -15,6 +15,7 @@ use dsh_ui_prelude::gpui::{
     Focusable, KeyDownEvent, Pixels, Point, Render, Rgba, ScrollHandle, SharedString, Stateful, Subscription, Transformation,
     Window, canvas, div, point, prelude::*, px, radians, svg,
 };
+use dsh_ui_prelude::gpui::{Font, FontWeight, TextRun};
 use dsh_ui_prelude::hint::{Side, hint};
 use dsh_ui_prelude::icons::icon_asset_path;
 use dsh_ui_prelude::metrics::{composer as composer_metrics, radius};
@@ -31,6 +32,22 @@ use dsh_client_ui_core::spring::Spring;
 use crate::units::u117c::context_meter::{
     ContextMeterDispatch, ContextMeterGesture, ContextMeterState, render_context_meter,
 };
+
+mod arrival;
+mod view;
+
+pub use arrival::SuggestionMark;
+
+/// What the suggestion showed in the last frame.
+#[derive(Clone, Debug, Default)]
+pub struct SuggestionProbe {
+    /// It asked for another frame.
+    pub moving: bool,
+    pub glow: f32,
+    pub light_runs: u32,
+    pub lines: Vec<Bounds<Pixels>>,
+    pub key: Option<Bounds<Pixels>>,
+}
 
 /// `.primary:disabled`.
 const PRIMARY_DISABLED_OPACITY: f32 = 0.4;
@@ -117,6 +134,12 @@ pub struct InputBarFacts {
     pub suggestion: Option<SharedString>,
     /// Names the button that accepts the suggestion.
     pub suggestion_hint: SharedString,
+    /// Set once the suggestion has been shown, so that its arrival plays once.
+    pub suggestion_mark: Option<SuggestionMark>,
+    /// The chat the suggestion belongs to.
+    pub suggestion_chat: SharedString,
+    /// That chat is still moving in; an arrival starts after it.
+    pub suggestion_wait: bool,
     pub session_present: bool,
     /// Render the Permission and Model seats before a session exists (the
     /// web hero shows the defaults a new session starts with).
@@ -348,9 +371,6 @@ pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
             && !machine_busy,
     }
 }
-
-/// Width of the button that accepts a suggestion.
-const ACCEPT_WIDTH: f32 = 42.0;
 
 /// The suggestion an empty composer shows and takes.
 fn shown_suggestion(facts: &InputBarFacts) -> Option<SharedString> {
@@ -676,6 +696,10 @@ pub struct InputBar {
     plus_motion: Spring,
     /// Opacity of the controls an expanded activity hides: they fade back in.
     controls: Spring,
+    arrivals: arrival::Arrivals,
+    suggestion_places: Rc<RefCell<view::Places>>,
+    suggestion_moving: bool,
+    suggestion_glow: f32,
 }
 
 type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
@@ -802,6 +826,10 @@ impl InputBar {
             accessory_renderer: None,
             model_space: Rc::new(Cell::new(f32::INFINITY)),
             text_place: Rc::default(),
+            arrivals: Default::default(),
+            suggestion_places: Rc::default(),
+            suggestion_moving: false,
+            suggestion_glow: 0.0,
             _menu_keys: menu_keys,
         }
     }
@@ -812,6 +840,17 @@ impl InputBar {
     /// field, and the top left corner of its text.
     pub fn text_place(&self) -> (Bounds<Pixels>, Point<Pixels>) {
         self.text_place.get()
+    }
+
+    pub fn suggestion_probe(&self) -> SuggestionProbe {
+        let places = self.suggestion_places.borrow();
+        SuggestionProbe {
+            moving: self.suggestion_moving,
+            glow: self.suggestion_glow,
+            light_runs: self.arrivals.light_runs,
+            lines: places.lines.clone(),
+            key: places.key,
+        }
     }
 
     pub fn model_space(&self) -> Rc<Cell<f32>> {
@@ -1164,6 +1203,23 @@ impl Render for InputBar {
             && !claim_active
             && !self.editor.read(cx).draft().composition_guard();
         let suggestion = shown_suggestion(facts).filter(|_| show_placeholder);
+        let frame = self.arrivals.step(arrival::Facts {
+            now: dsh_ui_prelude::gpui::frame_now(),
+            chat: &facts.suggestion_chat,
+            suggestion: suggestion.as_ref(),
+            draft: &facts.draft,
+            mark: facts.suggestion_mark.as_ref(),
+            reduced: facts.reduced_motion,
+            wait: facts.suggestion_wait,
+        });
+        let colors = arrival::colors(&palette, cx.theme().appearance.is_dark());
+        let suggestion_look = frame.as_ref().map(|frame| frame.look);
+        self.suggestion_moving = frame.as_ref().is_some_and(|frame| frame.moving);
+        self.suggestion_glow = suggestion_look.map_or(0.0, |look| look.glow);
+        *self.suggestion_places.borrow_mut() = Default::default();
+        if self.suggestion_moving {
+            window.request_frame_here();
+        }
         let placeholder_element = if show_placeholder && suggestion.is_none() {
             // Bare text: a wrapper div collapses to zero width inside the
             // docked nowrap box and ellipsizes the whole placeholder away.
@@ -1243,70 +1299,97 @@ impl Render for InputBar {
             .composer_card_max_width
             .min(facts.column_width - 2.0 * axis.side_clearance);
         let mut grow = div().relative().w_full().min_h(px(facts.text_input_min_height));
-        grow = match suggestion {
+        grow = match frame {
             // The suggestion gives the height; the caret stands at its start.
-            Some(suggestion) => {
-                let (label, text) = (facts.suggestion_hint.clone(), suggestion.clone());
-                // This copy of the text gives the height. Taffy also measures the
-                // card without a limit on its width and keeps that height for the
-                // card's greatest width, so the text needs a width of its own.
-                let height = div()
-                    .w(px(card_width - composer_metrics::SCROLL_MARGIN_RIGHT))
-                    .max_w_full()
-                    .min_h(input_min_height)
-                    .pt(px(4.0))
-                    .pl(px(14.0))
-                    .pr(px(8.0 + ACCEPT_WIDTH + 8.0))
-                    .invisible()
-                    .child(suggestion.clone());
-                grow.child(input.absolute().top_0().left_0()).child(height).child(
+            Some(frame) => {
+                let word = arrival::space_word(&language);
+                let key_font = Font {
+                    weight: FontWeight::MEDIUM,
+                    ..dsh_ui_prelude::gpui::font(cx.theme().typography.text_family.clone())
+                };
+                let shaped = window.text_system().shape_line(
+                    word.into(),
+                    px(11.0),
+                    &[TextRun {
+                        len: word.len(),
+                        font: key_font,
+                        color: palette.alias_label_primary.into(),
+                        background_color: None,
+                        underline: None,
+                        strikethrough: None,
+                    }],
+                    None,
+                );
+                // The word, its room and the border.
+                let key_width = f32::from(shaped.width).ceil() + 18.0;
+                let look = frame.look;
+                let key = div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .w(px(key_width * look.key_size))
+                    .h(px(view::KEY_HEIGHT * look.key_size))
+                    .rounded(px(6.0))
+                    .border(px(1.0))
+                    .border_color(colors.key_border)
+                    .bg(colors.key_fill)
+                    .text_size(px(11.0))
+                    .line_height(px(15.0))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(palette.alias_label_primary)
+                    .opacity(look.key)
+                    .child(word);
+                let key = if frame.accepted {
+                    key.into_any_element()
+                } else {
+                    let (label, text) = (facts.suggestion_hint.clone(), frame.text.clone());
+                    let hover = colors.key_hover;
+                    key.id("composer-suggestion-accept")
+                        .debug_selector(|| "composer-suggestion-accept".into())
+                        .relative()
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(hover))
+                        .active(|style| style.top(px(1.0)))
+                        // The press must not take the caret out of the input.
+                        .on_mouse_down(dsh_ui_prelude::gpui::MouseButton::Left, |_, window, cx| {
+                            window.prevent_default();
+                            cx.stop_propagation();
+                        })
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.emit(InputBarEvent::AcceptSuggestion(text.clone()));
+                        }))
+                        .hit_slop(px(8.0), dsh_ui_prelude::touch::slop(24.0))
+                        .child(hint("composer-suggestion-accept", label, Side::Top).delay(500))
+                        .into_any_element()
+                };
+                let text = view::SuggestionText {
+                    text: frame.text,
+                    outgoing: frame.outgoing,
+                    key,
+                    key_width,
+                    key_scale: look.key_size,
+                    look,
+                    rest: colors.rest,
+                    light: colors.light,
+                    blue: colors.blue,
+                    near: colors.near,
+                    far: colors.far,
+                    from: frame.from.unwrap_or(f32::from(input_min_height)),
+                    accepted: frame.accepted,
+                    min: f32::from(input_min_height),
+                    height: self.arrivals.height.clone(),
+                    places: self.suggestion_places.clone(),
+                };
+                // Taffy also measures the card without a limit on its width and
+                // keeps that height for the card's greatest width, so the text
+                // needs a width of its own. It is the width the draft has.
+                grow.child(input.absolute().top_0().left_0()).child(
                     div()
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .w_full()
-                        .flex()
-                        .items_end()
-                        .gap(px(8.0))
-                        .pt(px(4.0))
+                        .w(px(card_width - composer_metrics::SCROLL_MARGIN_RIGHT))
+                        .max_w_full()
                         .pl(px(14.0))
                         .pr(px(8.0))
-                        .child(
-                            div()
-                                .min_w_0()
-                                .text_color(palette.alias_label_primary)
-                                .opacity(0.55)
-                                .child(suggestion),
-                        )
-                        .child(
-                            div()
-                                .id("composer-suggestion-accept")
-                                .debug_selector(|| "composer-suggestion-accept".into())
-                                .relative()
-                                .flex()
-                                .flex_none()
-                                .justify_center()
-                                .w(px(ACCEPT_WIDTH))
-                                .mb(px((composer_text.line_height - 17.0).max(0.0) / 2.0))
-                                .py(px(1.0))
-                                .rounded(px(4.0))
-                                .bg(palette.alias_bg_layer_2)
-                                .text_size(px(11.0))
-                                .line_height(px(15.0))
-                                .text_color(palette.alias_label_secondary)
-                                .cursor_pointer()
-                                // The press must not take the caret out of the input.
-                                .on_mouse_down(dsh_ui_prelude::gpui::MouseButton::Left, |_, window, cx| {
-                                    window.prevent_default();
-                                    cx.stop_propagation();
-                                })
-                                .on_click(cx.listener(move |_, _, _, cx| {
-                                    cx.emit(InputBarEvent::AcceptSuggestion(text.clone()));
-                                }))
-                                .hit_slop(px(8.0), dsh_ui_prelude::touch::slop(24.0))
-                                .child("Space")
-                                .child(hint("composer-suggestion-accept", label, Side::Top).delay(500)),
-                        ),
+                        .child(text),
                 )
             }
             None => grow.child(input),
@@ -1367,11 +1450,17 @@ impl Render for InputBar {
             .rounded(px(composer_metrics::CARD_RADIUS))
             .smooth_corners()
             .bg(palette.specific_input_major)
-            .shadow(cx.theme().elevation_soft(if decision.workspace_trigger {
-                dsh_ui_prelude::gpui::rgba(0x00000000)
-            } else {
-                palette.alias_border_l2
-            }))
+            .shadow({
+                let mut shadows = cx.theme().elevation_soft(if decision.workspace_trigger {
+                    dsh_ui_prelude::gpui::rgba(0x00000000)
+                } else {
+                    palette.alias_border_l2
+                });
+                if let Some(look) = suggestion_look.filter(|look| look.halo > 0.0) {
+                    shadows.extend(view::halo(&colors, look.halo));
+                }
+                shadows
+            })
             .when(decision.workspace_trigger, |card| card.cursor_pointer())
             .on_hover(cx.listener(|_, entered: &bool, _, cx| {
                 if *entered {
@@ -1429,6 +1518,9 @@ impl Render for InputBar {
                     .px(px(12.0))
                     .child(accessory),
             );
+        }
+        if let Some(look) = suggestion_look {
+            card = card.child(view::backlight(self.suggestion_places.clone(), &colors, look));
         }
         // The attachments bring the gap below them, so that they can open and
         // close without a jump.
