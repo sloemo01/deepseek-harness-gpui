@@ -3,6 +3,7 @@
 //! preview stays in sight until the first picture is here, and comes back when
 //! the engine fails.
 
+mod input;
 mod plan;
 
 use std::cell::RefCell;
@@ -75,6 +76,7 @@ struct Doc {
     zoomed: (f32, Instant),
     waiting: bool,
     hidden: Option<Instant>,
+    input: input::Input,
 }
 
 #[derive(Clone, Copy)]
@@ -294,6 +296,14 @@ impl Doc {
     }
 }
 
+/// What a request was, to read its answer.
+struct Sent {
+    /// The sheet or slide that was open.
+    part: usize,
+    painted: bool,
+    asked: Value,
+}
+
 /// A page as it is laid out, in CSS pixels of the scrolled content.
 struct Placed {
     page: usize,
@@ -387,7 +397,11 @@ impl Hero {
         let css = |page: &Area| (page.width / TWIPS, page.height / TWIPS);
         let zoom = file.zoom(css(&pages[0]).0, pane_width);
         let mut placed = Vec::with_capacity(pages.len());
-        let (mut top, mut widest) = (INSET, 0.0_f32);
+        let (first_top, sheet_left) = match kind {
+            Kind::Sheet => (input::HEADER_HEIGHT, input::HEADER_WIDTH),
+            _ => (INSET, INSET),
+        };
+        let (mut top, mut widest) = (first_top, 0.0_f32);
         for (index, page) in pages.iter().enumerate() {
             let (width, height) = css(page);
             let scale = match file.scale {
@@ -405,10 +419,10 @@ impl Hero {
             });
             top += height + GAP;
         }
-        let across = widest.max(room) + 2.0 * INSET;
+        let across = widest.max(room) + sheet_left + INSET;
         for place in &mut placed {
             place.left = if kind == Kind::Sheet {
-                INSET
+                sheet_left
             } else {
                 snap((across - place.width) / 2.0)
             };
@@ -448,6 +462,14 @@ impl Hero {
             }
             let covered = wanted.iter().any(|want| doc.shots.contains_key(&want.page));
             doc.wanted = wanted;
+            let places = placed
+                .iter()
+                .map(|place| input::Place::new(place, &doc.pages[place.page]));
+            doc.input.places = places.collect();
+            if let (Kind::Sheet, Some(place)) = (kind, placed.first()) {
+                let twips = doc.pages[0].width / place.width;
+                doc.input.see(view.shifted(-place.left, -place.top), twips);
+            }
             covered
         })?;
         if pane.width > px(0.0) {
@@ -482,6 +504,7 @@ impl Hero {
                 let under = behind
                     .and_then(|pages| pages.get(place.page))
                     .and_then(|page| page.picture.as_ref());
+                let marks = with_doc(&owner, |doc| doc.marks(place.page)).unwrap_or_default();
                 div()
                     .absolute()
                     .overflow_hidden()
@@ -509,15 +532,21 @@ impl Hero {
                             .h(px(area.height * scale))
                             .child(photo::photo(&picture, 0.0))
                     }))
+                    .children(marks.into_iter().map(|mark| mark.element(scale, cx)))
                     .into_any_element()
             })
             .collect();
-        let content = div()
+        let mut content = div()
             .relative()
             .flex_none()
             .w(px(across))
             .h(px((top - GAP + INSET).max(pane_height)))
             .children(sheets);
+        if let (Kind::Sheet, Some(place)) = (kind, placed.first()) {
+            let scale = place.width / css(&pages[0]).0;
+            content = content.children(self.office_headers(&owner, scale, (view.x, view.y), cx));
+        }
+        let content = self.office_input(&owner, path, content, cx);
         let frame = self
             .zoom_frame(path, zoom, div().child(content), cx)
             .bg(p.alias_bg_document_preview);
@@ -589,6 +618,7 @@ impl Hero {
             doc.part = part;
             doc.queue.push_back(json!({ "op": "part", "part": part }));
             doc.wanted.clear();
+            doc.input.forget();
             Some((doc.path.clone(), std::mem::take(&mut doc.shots)))
         })
         .flatten();
@@ -678,6 +708,7 @@ impl Hero {
                         zoomed: (0.0, Instant::now()),
                         waiting: false,
                         hidden: None,
+                        input: input::Input::default(),
                     });
                 });
             }
@@ -731,7 +762,7 @@ impl Hero {
             }
             if doc.kind == Kind::Sheet && doc.part > 0 {
                 doc.queue
-                    .push_back(json!({ "op": "part", "part": doc.part }));
+                    .push_front(json!({ "op": "part", "part": doc.part }));
             }
             Some((doc.path.clone(), doc.kind, doc.pages[0]))
         })
@@ -841,7 +872,7 @@ impl Hero {
                 return None;
             }
             let want = doc.missing();
-            if doc.queue.is_empty() && want.is_none() {
+            if doc.queue.is_empty() && want.is_none() && doc.input.headers_wanted().is_none() {
                 return None;
             }
             let id = match doc.engine {
@@ -853,7 +884,11 @@ impl Hero {
                 doc.busy = true;
                 return Some(Next::Send(id, asked, None));
             }
-            let want = want?;
+            let Some(want) = want else {
+                let asked = doc.input.headers_wanted()?;
+                doc.busy = true;
+                return Some(Next::Send(id, input::headers_request(&asked), None));
+            };
             // While the scale changes the old picture is stretched.
             if doc.shots.contains_key(&want.page)
                 && Instant::now().duration_since(doc.zoomed.1) < SETTLE
@@ -895,9 +930,13 @@ impl Hero {
                         }
                         None => None,
                     };
-                    let painted = want.is_some();
+                    let sent = Sent {
+                        part,
+                        painted: want.is_some(),
+                        asked,
+                    };
                     let _ = hero.update(cx, |hero, cx| {
-                        hero.office_answered(owner, head, painted.then_some(part), drawn, cx)
+                        hero.office_answered(owner, head, sent, drawn, cx)
                     });
                 })
                 .detach();
@@ -909,8 +948,7 @@ impl Hero {
         &mut self,
         owner: Rc<()>,
         head: Value,
-        // The sheet a picture was asked for.
-        painted: Option<usize>,
+        sent: Sent,
         drawn: Option<(Want, Arc<RenderImage>)>,
         cx: &mut Context<Self>,
     ) {
@@ -924,14 +962,15 @@ impl Hero {
             with_doc(&owner, |doc| doc.engine = Engine::Asleep);
             return self.office_pump(owner, cx);
         }
-        if !flagged(&head, "ok") || painted.is_some() && drawn.is_none() {
+        if !flagged(&head, "ok") || sent.painted && drawn.is_none() {
             return refuse(Refused::Failed, cx);
         }
         let old = with_doc(&owner, |doc| {
             let mut old = Vec::new();
             // A picture of the sheet or size that was left meanwhile is dropped.
             if let Some((want, picture)) = drawn {
-                let current = painted == Some(doc.part);
+                // Every slide is a page of its own.
+                let current = doc.kind != Kind::Sheet || sent.part == doc.part;
                 if current && doc.wanted.iter().any(|now| now.page == want.page) {
                     old.extend(doc.shots.insert(want.page, Shot::new(want, picture)));
                     let visible: Vec<usize> = doc.wanted.iter().map(|want| want.page).collect();
@@ -958,6 +997,7 @@ impl Hero {
             old
         })
         .unwrap_or_default();
+        self.office_hear(&owner, &head, &sent, cx);
         for shot in old {
             photo::release(&mut Some(shot.picture), cx);
         }

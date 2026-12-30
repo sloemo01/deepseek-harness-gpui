@@ -504,6 +504,67 @@ pub(crate) fn control(asked: &Value) -> Option<Map<String, Value>> {
             take("pixelHeight", height.into());
         }
         "part" => take("part", number("part", 10_000)?.into()),
+        "mouse" => {
+            for (name, most) in [
+                ("type", 2),
+                ("x", TWIPS),
+                ("y", TWIPS),
+                ("count", 3),
+                ("buttons", 7),
+            ] {
+                take(name, number(name, most)?.into());
+            }
+            // Shift, Command and Option.
+            take(
+                "modifiers",
+                number("modifiers", 4096 | 8192 | 16384)?.into(),
+            );
+        }
+        "key" => {
+            take("type", number("type", 1)?.into());
+            // Only keys that move: a character would be typing.
+            if number("character", 0).is_none() {
+                return None;
+            }
+            take("character", 0.into());
+            let key = number("key", 0x7fff)?;
+            if !matches!(key & 4095, 1024..=1031 | 1281 | 1282) {
+                return None;
+            }
+            take("key", key.into());
+        }
+        "command" => {
+            let command = asked.get("command")?.as_str()?;
+            let read = [
+                ".uno:SelectAll",
+                ".uno:GoToStartOfDoc",
+                ".uno:GoToEndOfDoc",
+                ".uno:GoToCell",
+            ];
+            if !read.contains(&command) {
+                return None;
+            }
+            take("command", command.into());
+            // The engine reads the arguments as a text of JSON.
+            take("arguments", asked.get("arguments")?.as_str()?.into());
+        }
+        "selection" => {
+            let mime = asked.get("mime")?.as_str()?;
+            if mime != "text/plain;charset=utf-8" {
+                return None;
+            }
+            take("mime", mime.into());
+        }
+        "values" => {
+            let command = asked.get("command")?.as_str()?;
+            if command != ".uno:ViewRowColumnHeaders" {
+                return None;
+            }
+            take("command", command.into());
+            for name in ["x", "y", "width", "height"] {
+                take(name, number(name, TWIPS)?.into());
+            }
+        }
         _ => return None,
     }
     Some(control)

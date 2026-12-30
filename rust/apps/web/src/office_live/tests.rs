@@ -216,6 +216,12 @@ fn only_read_requests_reach_the_engine() {
     ] {
         assert!(control(&refused).is_none(), "{refused}");
     }
+    assert!(control(&json!({"op": "key", "type": 0, "character": 97, "key": 1027})).is_none());
+    assert!(control(&json!({"op": "key", "type": 0, "character": 0, "key": 1286})).is_none());
+    // Shift and the right arrow.
+    assert!(
+        control(&json!({"op": "key", "type": 0, "character": 0, "key": 1027 | 4096})).is_some()
+    );
     let kept = control(&json!({"op": "part", "part": 2, "id": 7, "path": "x"})).unwrap();
     assert_eq!(Value::Object(kept), json!({"op": "part", "part": 2}));
 }
