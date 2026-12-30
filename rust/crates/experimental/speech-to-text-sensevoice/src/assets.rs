@@ -6,9 +6,10 @@
 //! members are extracted, so the 1 GB multi-precision model archive never stays
 //! in the data root.
 
-use std::fs::{self, File};
-use std::io::{self, Write};
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, atomic::{AtomicBool, AtomicU64, Ordering}};
 
 use futures::StreamExt;
 use sha2::{Digest, Sha256};
@@ -228,12 +229,12 @@ pub async fn ensure_files(
     let sherpa_c_api = native_dir.join(native.sherpa_c_api);
     if !(onnxruntime.is_file() && sherpa_c_api.is_file()) {
         let archive = data_root.join("downloads").join("sherpa-onnx-native.tar.bz2");
-        download_verified(&client, &config.native_library_url, &archive, native.sha256, "sherpa-onnx runtime", report).await?;
+        let archive = download_verified(&client, &config.native_library_url, &archive, native.sha256, "sherpa-onnx runtime", report).await?;
         let members = vec![
             Member { name: native.onnxruntime.into(), parent: None, destination: onnxruntime.clone(), sha256: None },
             Member { name: native.sherpa_c_api.into(), parent: None, destination: sherpa_c_api.clone(), sha256: None },
         ];
-        extract_members(archive.clone(), members).await?;
+        extract_members(archive, members).await?;
     }
 
     let model = model_files(config);
@@ -247,7 +248,7 @@ pub async fn ensure_files(
                 && !(file_matches(model, model_sha).await? && file_matches(tokens, TOKENS_SHA256).await?)
             {
                 let archive = data_root.join("downloads").join("sensevoice-model.tar.bz2");
-                download_verified(
+                let archive = download_verified(
                     &client,
                     &config.model_archive_url,
                     &archive,
@@ -262,7 +263,7 @@ pub async fn ensure_files(
                     destination: path.to_path_buf(),
                     sha256: Some(sha256),
                 };
-                extract_members(archive.clone(), vec![member(model, model_sha), member(tokens, TOKENS_SHA256)]).await?;
+                extract_members(archive, vec![member(model, model_sha), member(tokens, TOKENS_SHA256)]).await?;
             }
         }
         ModelFiles::Qwen3Asr { tokenizer, .. } => {
@@ -274,7 +275,7 @@ pub async fn ensure_files(
                 // A partial or older extraction is replaced as a whole.
                 let _ = fs::remove_file(root.join(QWEN3_COMPLETE_MARKER));
                 let archive = data_root.join("downloads").join("qwen3-asr-model.tar.bz2");
-                download_verified(
+                let archive = download_verified(
                     &client,
                     &config.model_archive_url,
                     &archive,
@@ -298,7 +299,7 @@ pub async fn ensure_files(
                     destination: tokenizer.join(name),
                     sha256: *sha256,
                 }));
-                extract_members(archive.clone(), members).await?;
+                extract_members(archive, members).await?;
                 let marker = root.join(QWEN3_COMPLETE_MARKER);
                 tokio::fs::write(&marker, QWEN3_ARCHIVE_SHA256).await.map_err(|error| io_error(&marker, error))?;
             }
@@ -310,7 +311,8 @@ pub async fn ensure_files(
         None => data_root.join(VAD_RELATIVE_PATH),
     };
     if config.vad_model_path.is_none() && !file_matches(&vad, VAD_SHA256).await? {
-        download_verified(&client, &config.vad_model_url, &vad, VAD_SHA256, "Silero VAD model", report).await?;
+        let staged = download_verified(&client, &config.vad_model_url, &vad, VAD_SHA256, "Silero VAD model", report).await?;
+        tokio::fs::rename(&staged.0, &vad).await.map_err(|error| io_error(&vad, error))?;
     }
 
     Ok(EngineFiles { onnxruntime, sherpa_c_api, model, vad })
@@ -334,7 +336,31 @@ async fn file_matches(path: &Path, expected: &str) -> Result<bool, AssetError> {
     .unwrap_or_else(|join| Err(AssetError::Io { path: String::new(), source: io::Error::other(join) }))
 }
 
-/// Stream `url` into `destination`, verifying the digest before publishing the file.
+/// An owned temporary file; cancellation or error removes only this attempt's data.
+struct StagedFile(PathBuf);
+
+impl StagedFile {
+    fn create(destination: &Path) -> io::Result<(File, Self)> {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        loop {
+            let id = NEXT.fetch_add(1, Ordering::Relaxed);
+            let path = destination.with_file_name(format!(".dsh-speech-{}-{id}.part", std::process::id()));
+            match OpenOptions::new().create_new(true).write(true).open(&path) {
+                Ok(file) => return Ok((file, Self(path))),
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(error) => return Err(error),
+            }
+        }
+    }
+}
+
+impl Drop for StagedFile {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
+}
+
+/// Download next to the destination and verify before handing the file to the caller.
 async fn download_verified(
     client: &reqwest::Client,
     url: &str,
@@ -342,11 +368,10 @@ async fn download_verified(
     expected_sha256: &str,
     resource: &str,
     report: &(dyn Fn(DownloadProgress) + Send + Sync),
-) -> Result<(), AssetError> {
+) -> Result<StagedFile, AssetError> {
     if let Some(parent) = destination.parent() {
         tokio::fs::create_dir_all(parent).await.map_err(|error| io_error(parent, error))?;
     }
-    let partial = destination.with_extension("part");
     let network = |error: reqwest::Error| AssetError::Network { resource: resource.into(), message: error.without_url().to_string() };
     let response = client.get(url).send().await.map_err(network)?;
     let status = response.status();
@@ -354,24 +379,27 @@ async fn download_verified(
         return Err(AssetError::Http { resource: resource.into(), status: status.as_u16() });
     }
     let total_bytes = response.content_length();
-    let mut file = tokio::fs::File::create(&partial).await.map_err(|error| io_error(&partial, error))?;
+    let dest = destination.to_path_buf();
+    let (file, partial) = tokio::task::spawn_blocking(move || StagedFile::create(&dest)).await
+        .map_err(|join| io_error(destination, io::Error::other(join)))?
+        .map_err(|error| io_error(destination, error))?;
+    let mut file = tokio::fs::File::from_std(file);
     let mut hasher = Sha256::new();
     let mut completed_bytes = 0u64;
     let mut stream = response.bytes_stream();
     while let Some(chunk) = stream.next().await {
         let chunk = chunk.map_err(network)?;
         hasher.update(&chunk);
-        file.write_all(&chunk).await.map_err(|error| io_error(&partial, error))?;
+        file.write_all(&chunk).await.map_err(|error| io_error(&partial.0, error))?;
         completed_bytes += chunk.len() as u64;
         report(DownloadProgress { resource: resource.into(), completed_bytes, total_bytes });
     }
-    file.flush().await.map_err(|error| io_error(&partial, error))?;
+    file.flush().await.map_err(|error| io_error(&partial.0, error))?;
     drop(file);
     if hex::encode(hasher.finalize()) != expected_sha256 {
-        let _ = tokio::fs::remove_file(&partial).await;
         return Err(AssetError::Checksum { resource: resource.into() });
     }
-    tokio::fs::rename(&partial, destination).await.map_err(|error| io_error(destination, error))
+    Ok(partial)
 }
 
 /// One archive member to extract. A digest, when present, is verified before publishing.
@@ -387,13 +415,40 @@ fn file_name(path: &Path) -> String {
     path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-/// Extract the named members of a `.tar.bz2` archive, then delete the archive.
-async fn extract_members(archive: PathBuf, members: Vec<Member>) -> Result<(), AssetError> {
-    tokio::task::spawn_blocking(move || {
-        let archive_name = archive.display().to_string();
+/// Dropping the preparation stops new reads by the blocking archive worker.
+struct StopExtraction(Arc<AtomicBool>);
+
+impl Drop for StopExtraction {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+struct ArchiveRead<'a> {
+    file: File,
+    stopped: &'a AtomicBool,
+}
+
+impl Read for ArchiveRead<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.stopped.load(Ordering::Relaxed) {
+            Err(io::Error::other("speech preparation cancelled"))
+        } else {
+            self.file.read(buf)
+        }
+    }
+}
+
+/// Extract the named members, publishing only complete files next to their staging files.
+async fn extract_members(archive: StagedFile, members: Vec<Member>) -> Result<(), AssetError> {
+    let stop = StopExtraction(Arc::default());
+    let stopped = Arc::clone(&stop.0);
+    let result = tokio::task::spawn_blocking(move || {
+        let archive = archive;
+        let archive_name = archive.0.display().to_string();
         let archive_error = |message: String| AssetError::Archive { archive: archive_name.clone(), message };
-        let file = File::open(&archive).map_err(|error| io_error(&archive, error))?;
-        let mut tar = tar::Archive::new(bzip2::read::BzDecoder::new(file));
+        let file = File::open(&archive.0).map_err(|error| io_error(&archive.0, error))?;
+        let mut tar = tar::Archive::new(bzip2::read::BzDecoder::new(ArchiveRead { file, stopped: &stopped }));
         let mut found = vec![false; members.len()];
         for entry in tar.entries().map_err(|error| archive_error(error.to_string()))? {
             let mut entry = entry.map_err(|error| archive_error(error.to_string()))?;
@@ -415,22 +470,25 @@ async fn extract_members(archive: PathBuf, members: Vec<Member>) -> Result<(), A
             if let Some(parent) = member.destination.parent() {
                 fs::create_dir_all(parent).map_err(|error| io_error(parent, error))?;
             }
-            let partial = member.destination.with_extension("part");
-            let mut output = File::create(&partial).map_err(|error| io_error(&partial, error))?;
+            let (output, partial) = StagedFile::create(&member.destination)
+                .map_err(|error| io_error(&member.destination, error))?;
+            let mut output = output;
             let mut hasher = Sha256::new();
             {
                 let mut writer = HashingFile { file: &mut output, hasher: &mut hasher };
-                io::copy(&mut entry, &mut writer).map_err(|error| io_error(&partial, error))?;
+                io::copy(&mut entry, &mut writer).map_err(|error| io_error(&partial.0, error))?;
             }
-            output.flush().map_err(|error| io_error(&partial, error))?;
+            output.flush().map_err(|error| io_error(&partial.0, error))?;
             drop(output);
             if let Some(expected) = member.sha256 {
                 if hex::encode(hasher.finalize()) != expected {
-                    let _ = fs::remove_file(&partial);
                     return Err(AssetError::Checksum { resource: member.name.clone() });
                 }
             }
-            fs::rename(&partial, &member.destination).map_err(|error| io_error(&member.destination, error))?;
+            if stopped.load(Ordering::Relaxed) {
+                return Err(archive_error("speech preparation cancelled".into()));
+            }
+            fs::rename(&partial.0, &member.destination).map_err(|error| io_error(&member.destination, error))?;
             found[index] = true;
         }
         for (member, found) in members.iter().zip(found) {
@@ -438,11 +496,12 @@ async fn extract_members(archive: PathBuf, members: Vec<Member>) -> Result<(), A
                 return Err(AssetError::MissingMember { archive: archive_name.clone(), member: member.name.clone() });
             }
         }
-        let _ = fs::remove_file(&archive);
         Ok(())
     })
     .await
-    .unwrap_or_else(|join| Err(AssetError::Io { path: String::new(), source: io::Error::other(join) }))
+    .unwrap_or_else(|join| Err(AssetError::Io { path: String::new(), source: io::Error::other(join) }));
+    drop(stop);
+    result
 }
 
 /// Digest sink for `io::copy` over an in-memory or blocking reader.
@@ -485,6 +544,31 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[tokio::test]
+    async fn cancelling_a_staged_download_does_not_leave_or_remove_a_retrys_file() {
+        let unique = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let fixture = Fixture(std::env::temp_dir().join(format!("dsh-speech-staging-{}-{unique}", std::process::id())));
+        fs::create_dir(&fixture.0).unwrap();
+        let target = fixture.0.join("model.tar.bz2");
+        let first = target.clone();
+        let (ready, started) = tokio::sync::oneshot::channel();
+        let task = tokio::spawn(async move {
+            let (file, staged) = StagedFile::create(&first).unwrap();
+            drop(file);
+            ready.send(staged.0.clone()).unwrap();
+            std::future::pending::<()>().await;
+            drop(staged);
+        });
+        let cancelled_file = started.await.unwrap();
+        let (file, retry) = StagedFile::create(&target).unwrap();
+        drop(file);
+        assert_ne!(cancelled_file, retry.0);
+        task.abort();
+        assert!(task.await.unwrap_err().is_cancelled());
+        assert!(!cancelled_file.exists());
+        assert!(retry.0.exists());
     }
 
     #[tokio::test]
