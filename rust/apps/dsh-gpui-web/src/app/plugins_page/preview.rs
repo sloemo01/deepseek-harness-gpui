@@ -8,7 +8,7 @@ use dsh_client_ui_plugin_manager::units::{
     u153a::detail::DetailController,
     u153b::{navigation::View, protocol::Availability},
 };
-use dsh_ui_prelude::Locale;
+use dsh_ui_prelude::{Locale, metrics::radius};
 use gpui::{AnyElement, Context, Image, ImageFormat, IntoElement as _, ParentElement as _, Styled as _, img};
 
 use super::PluginManagerSurface;
@@ -90,7 +90,15 @@ fn element(picture: &Picture) -> AnyElement {
     gpui::div()
         .flex()
         .size_full()
-        .children(picture.halves.iter().map(|half| img(half.clone()).w_1_2().h_full()))
+        .children(picture.halves.iter().enumerate().map(|(ix, half)| {
+            // The frame clips to a rectangle, so each half rounds its own outer corners.
+            let half = img(half.clone()).w_1_2().h_full();
+            if ix == 0 {
+                half.rounded_l(gpui::px(radius::XL))
+            } else {
+                half.rounded_r(gpui::px(radius::XL))
+            }
+        }))
         .into_any_element()
 }
 
