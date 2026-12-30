@@ -20187,7 +20187,7 @@ export function apply(ctx, config) {
             .invoke(remote_namespace_request("cuaAccess", "enablePersistentPtc", json!({})))
             .await
             .unwrap_err();
-        assert_eq!(refused.message, "PTC runtime has no editable profile entry");
+        assert_eq!(refused.code, "cua/ptc-runtime-unavailable");
 
         let mut guest = remote_namespace_request("cuaAccess", "ptcConfiguration", json!({}));
         guest.peer = PeerScope::with_id(

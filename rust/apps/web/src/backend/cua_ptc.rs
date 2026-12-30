@@ -15,15 +15,17 @@ use serde_json::{Value, json};
 
 use super::{
     GatewayInvocation, RegisteredRemoteMethod, RemoteFailure, TypertGatewayDispatcher,
-    UnaryHandler, UnitHandlerFn, descriptor, internal, require_js_remote_owner,
+    UnaryHandler, UnitHandlerFn, descriptor, failure, require_js_remote_owner,
 };
 
 const NAMESPACE: &str = "cuaAccess";
 pub(super) const PTC_CONFIGURATION: &str = "ptcConfiguration";
 pub(super) const ENABLE_PERSISTENT_PTC: &str = "enablePersistentPtc";
 
-/// The oracle's refusal when no profile entry can switch the runtime.
-const NO_EDITABLE_ENTRY: &str = "PTC runtime has no editable profile entry";
+/// The oracle's code for a profile without a shared PTC runtime: DSH has no
+/// program runtime for Computer use.
+const UNAVAILABLE: &str = "cua/ptc-runtime-unavailable";
+const UNAVAILABLE_MESSAGE: &str = "DSH has no program runtime for Computer use, so it cannot keep memory across calls";
 
 /// `ptcConfiguration()`: whether PTC programs keep memory across calls, and
 /// whether a profile entry can switch them to persistent execution.
@@ -32,12 +34,12 @@ fn ptc_configuration(retains_state: bool) -> Value {
 }
 
 /// `enablePersistentPtc()`: an already persistent runtime is left intact;
-/// otherwise there is no editable entry to switch.
+/// otherwise there is no runtime to switch.
 fn enable_persistent_ptc(retains_state: bool) -> Result<Value, RemoteFailure> {
     if retains_state {
         return Ok(Value::Null);
     }
-    Err(internal(NO_EDITABLE_ENTRY))
+    Err(failure(UNAVAILABLE, UNAVAILABLE_MESSAGE))
 }
 
 fn answer(
@@ -87,10 +89,10 @@ mod tests {
     }
 
     #[test]
-    fn enabling_refuses_without_an_editable_entry_and_keeps_a_persistent_runtime() {
-        let failure = enable_persistent_ptc(false).unwrap_err();
-        assert_eq!(failure.code, "gateway/internal");
-        assert_eq!(failure.message, NO_EDITABLE_ENTRY);
+    fn enabling_refuses_without_a_program_runtime_and_keeps_a_persistent_runtime() {
+        let refused = enable_persistent_ptc(false).unwrap_err();
+        assert_eq!(refused.code, "cua/ptc-runtime-unavailable");
+        assert_eq!(refused.message, UNAVAILABLE_MESSAGE);
         assert_eq!(enable_persistent_ptc(true).unwrap(), Value::Null);
     }
 }
