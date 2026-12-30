@@ -112,6 +112,43 @@ impl TaskSearchIndex {
     }
 }
 
+/// One line of a task row; a dim one is bright while the row is under the pointer.
+///
+/// A text takes its colour when it is laid out, before the pointer is known, so
+/// hovering can't recolour it. Two copies take turns instead.
+fn row_line<C: Into<dsh_ui_prelude::gpui::Hsla>>(
+    group: &SharedString,
+    dim: bool,
+    text: String,
+    (bright, faint): (C, C),
+) -> Div {
+    let line = dsh_ui_prelude::div();
+    if !dim {
+        return line.text_color(bright).child(text);
+    }
+    line.relative()
+        .child(
+            dsh_ui_prelude::div()
+                .w_full()
+                .overflow_hidden()
+                .text_color(faint)
+                .group_hover(group.clone(), |style| style.invisible())
+                .child(text.clone()),
+        )
+        .child(
+            dsh_ui_prelude::div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .w_full()
+                .overflow_hidden()
+                .text_color(bright)
+                .invisible()
+                .group_hover(group.clone(), |style| style.visible())
+                .child(text),
+        )
+}
+
 /// Title fallback used across rows and confirmations.
 pub fn task_name(entry: &ScheduleCatalogEntry) -> String {
     let title = entry.title().trim();
@@ -723,19 +760,15 @@ pub fn render_task_manager_list_with_search(
                 relative
             ));
         }
-        let summary = dsh_ui_prelude::div()
-            .mt(px(2.))
-            .text_size(px(13.))
-            .line_height(px(21.))
-            .text_color(if dim {
-                p.alias_label_caption
-            } else {
-                p.alias_label_tertiary
-            })
-            .when(dim, |line| {
-                line.group_hover(group.clone(), move |style| style.text_color(p.alias_label_tertiary))
-            })
-            .child(metadata.join(" · "));
+        let summary = row_line(
+            &group,
+            dim,
+            metadata.join(" · "),
+            (p.alias_label_tertiary, p.alias_label_caption),
+        )
+        .mt(px(2.))
+        .text_size(px(13.))
+        .line_height(px(21.));
         row = row
             .child(
                 dsh_ui_prelude::div()
@@ -753,24 +786,18 @@ pub fn render_task_manager_list_with_search(
                     .flex_1()
                     .min_w_0()
                     .child(
-                        dsh_ui_prelude::div()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .text_size(px(14.))
-                            .line_height(px(23.))
-                            .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
-                            .text_color(if dim {
-                                p.alias_label_tertiary
-                            } else {
-                                p.alias_label_primary
-                            })
-                            .when(dim, |title| {
-                                title.group_hover(group.clone(), move |style| {
-                                    style.text_color(p.alias_label_primary)
-                                })
-                            })
-                            .child(task_name(record)),
+                        row_line(
+                            &group,
+                            dim,
+                            task_name(record),
+                            (p.alias_label_primary, p.alias_label_tertiary),
+                        )
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_size(px(14.))
+                        .line_height(px(23.))
+                        .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM),
                     )
                     .child(summary),
             );

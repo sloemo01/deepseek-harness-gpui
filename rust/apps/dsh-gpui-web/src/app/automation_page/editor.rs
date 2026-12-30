@@ -6,6 +6,7 @@
 
 use std::cell::RefCell;
 
+use dsh_client_ui_schedule::units::u148a::schedule_format::same_zone;
 use dsh_client_ui_schedule::units::u148a::schedule_format::{
     ZoneNames, zone_choices, zone_label_with,
 };
@@ -218,7 +219,7 @@ pub(super) fn list_zone_label(zone: &str, t: &TaskManagerCopy, at: i64) -> Strin
 /// The zone's offset and name, marked when it is this computer's own.
 fn zone_text(zone: &str, system: &str, t: &TaskManagerCopy) -> String {
     let name = zone_label_with(zone, t, crate::platform::date_now() as i64, &BrowserZones);
-    if zone == system {
+    if same_zone(zone, system) {
         format!("{name}{}", t.t_key("rule.zone.system", None))
     } else {
         name
@@ -234,6 +235,8 @@ fn recent_zones(system: &str) -> Vec<String> {
         .unwrap_or_default();
     let mut zones: Vec<String> = Vec::new();
     for zone in stored.iter().filter_map(Value::as_str) {
+        // This computer's zone is listed under one name.
+        let zone = if same_zone(zone, system) { system } else { zone };
         if !zone.is_empty() && !zones.iter().any(|other| other == zone) {
             zones.push(zone.to_owned());
         }
@@ -414,7 +417,10 @@ impl AutomationPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> ZoneMenu {
-        let system = system_zone();
+        let mut system = system_zone();
+        if same_zone(current, &system) {
+            system = current.to_owned();
+        }
         let now = crate::platform::date_now() as i64;
         let mut catalog: Vec<ZoneRow> = Vec::new();
         let mut rows = std::collections::HashMap::new();

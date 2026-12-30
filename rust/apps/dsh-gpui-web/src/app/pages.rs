@@ -897,3 +897,29 @@ mod launcher_tests {
         list_for_test(Vec::new());
     }
 }
+
+#[cfg(test)]
+mod prompt_tests {
+    use gpui::{TestAppContext, px, size};
+
+    use super::super::Hero;
+
+    #[gpui::test]
+    fn a_requested_prompt_follows_what_was_typed(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (chat, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        cx.simulate_resize(size(px(900.0), px(700.0)));
+        chat.update_in(cx, |hero, window, cx| {
+            hero.turn.draft = "my words".to_owned();
+            hero.start_session_with_prompt("Make a task.", None, window, cx);
+            assert_eq!(hero.turn.draft, "my words\nMake a task.");
+            // As in the original, a second press adds it again.
+            hero.start_session_with_prompt("Make a task.", None, window, cx);
+            assert_eq!(hero.turn.draft, "my words\nMake a task.\nMake a task.");
+        });
+    }
+}
