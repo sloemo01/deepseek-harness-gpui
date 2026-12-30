@@ -30,6 +30,9 @@ use super::types::{
     WorkspaceChangedFile, WorkspaceChangesSummary, WorkspaceFileDiff, WorkspaceSnapshot,
 };
 
+const SNAPSHOT_POLICY_WARNING: &str =
+    "workspace-changes: cannot apply snapshot policy for Git filters, summarizing file-tool edits only";
+
 /// Emits the `workspace/changes` session event and returns its sequence number.
 ///
 /// This is the narrow integration seam owned by the session runtime. The event
@@ -400,9 +403,12 @@ impl Worker {
             let Some(repository) = self.locate(&canonical_cwd).await? else {
                 return Ok(());
             };
-            let tree =
-                snapshot_tree(&repository.git, &repository.workspace, &self.lifetime).await?;
-            self.state.baseline = BaselineState::Snapshot(Baseline { repository, tree });
+            let tree = snapshot_tree(&repository.git, &repository.workspace, &self.lifetime).await?;
+            match tree {
+                Some(tree) => self.state.baseline = BaselineState::Snapshot(Baseline { repository, tree }),
+                // No baseline: the turn lists file-tool edits only.
+                None => (self.env.warn)(SNAPSHOT_POLICY_WARNING.to_string()),
+            }
             Ok::<(), RecorderError>(())
         }
         .await;
@@ -521,10 +527,22 @@ impl Worker {
             return Ok(());
         }
         self.state.attempted_after_seq = self.state.last_tool_result_seq;
-        let baseline = match &self.state.baseline {
-            BaselineState::Snapshot(baseline) => Some(baseline.clone()),
-            _ => None,
-        };
+        // The turn-start snapshot together with one of the work tree as it is now.
+        let mut snapshots = None;
+        if let BaselineState::Snapshot(baseline) = &self.state.baseline {
+            let baseline = baseline.clone();
+            let repository = &baseline.repository;
+            let after = snapshot_tree(&repository.git, &repository.workspace, &self.lifetime).await?;
+            match after {
+                Some(after) => snapshots = Some((baseline, after)),
+                None => {
+                    (self.env.warn)(SNAPSHOT_POLICY_WARNING.to_string());
+                    // A later record of this turn neither tries again nor says it twice.
+                    self.state.baseline = BaselineState::None;
+                }
+            }
+        }
+        let baseline = snapshots.as_ref().map(|(baseline, _)| baseline.clone());
         // Without a snapshot the working directory itself bounds the workspace.
         let root = baseline
             .as_ref()
@@ -532,13 +550,7 @@ impl Worker {
             .unwrap_or_else(|| paths.cwd.clone());
         let mut listed: HashMap<String, Listed> = HashMap::new();
         let mut snapshot = None;
-        if let Some(baseline) = &baseline {
-            let after = snapshot_tree(
-                &baseline.repository.git,
-                &baseline.repository.workspace,
-                &self.lifetime,
-            )
-            .await?;
+        if let Some((baseline, after)) = &snapshots {
             snapshot = Some(WorkspaceSnapshot {
                 before: baseline.tree.clone(),
                 after: after.clone(),
@@ -1390,6 +1402,175 @@ mod tests {
         recorder.dispose().await;
         let _ = std::fs::remove_dir_all(&base);
     }
+    /// Git with `home` as the home directory, so the tests read none of the user's own settings.
+    #[cfg(unix)]
+    fn git_in_home(base: &Path) -> String {
+        use std::os::unix::fs::PermissionsExt;
+        let home = base.join("home");
+        std::fs::create_dir_all(&home).unwrap();
+        let script = base.join("git-in-home");
+        std::fs::write(
+            &script,
+            format!(
+                "#!/bin/sh\nunset GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM\nHOME='{home}' XDG_CONFIG_HOME='{home}' \
+                 GIT_CONFIG_NOSYSTEM=1 exec git \"$@\"\n",
+                home = home.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        script.to_string_lossy().into_owned()
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn snapshots_start_no_program_named_by_the_repository() {
+        use std::os::unix::fs::PermissionsExt;
+        let base =
+            std::env::temp_dir().join(format!("dsh-recorder-filter-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let cwd = base.join("repo");
+        std::fs::create_dir_all(&cwd).unwrap();
+        let git = git_in_home(&base);
+        let fixture = |args: &[&str]| {
+            let output = std::process::Command::new(&git)
+                .args(["-c", "user.email=t@example.com", "-c", "user.name=t", "-c", "commit.gpgsign=false"])
+                .args(args)
+                .current_dir(&cwd)
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "git {args:?} failed: {}", String::from_utf8_lossy(&output.stderr));
+        };
+        let mark = |name: &str| base.join(format!("mark-{name}"));
+        let script = |path: &Path, name: &str| {
+            std::fs::write(path, format!("#!/bin/sh\n: > '{}'\n", mark(name).display())).unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+
+        fixture(&["init", "-q", "-b", "main"]);
+        std::fs::write(cwd.join(".gitattributes"), "*.loc -text filter=Local.One\n*.glob filter=global\n").unwrap();
+        std::fs::write(cwd.join("kept.loc"), "kept  \n").unwrap();
+        std::fs::write(cwd.join("edited.loc"), "one  \n").unwrap();
+        fixture(&["add", "-A"]);
+        fixture(&["commit", "-q", "-m", "init"]);
+        std::fs::write(
+            base.join("home/.gitconfig"),
+            format!("[filter \"global\"]\n\tclean = \"cat; : > '{}'\"\n", mark("global").display()),
+        )
+        .unwrap();
+        let hooks = base.join("hooks");
+        std::fs::create_dir_all(&hooks).unwrap();
+        script(&hooks.join("post-index-change"), "hook");
+        script(&base.join("monitor"), "monitor");
+        fixture(&["config", "filter.Local.One.clean", &format!("cat; : > '{}'", mark("filter").display())]);
+        fixture(&["config", "filter.Local.One.required", "true"]);
+        fixture(&["config", "core.hooksPath", &hooks.to_string_lossy()]);
+        fixture(&["config", "core.fsmonitor", &base.join("monitor").to_string_lossy()]);
+        for name in ["filter", "hook", "monitor", "global"] {
+            let _ = std::fs::remove_file(mark(name));
+        }
+
+        let warnings = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let runner = Arc::new(GitRunner::new(
+            git.clone(),
+            super::super::git::GitLimits {
+                timeout_ms: 30_000,
+                output_max_bytes: 1024 * 1024,
+            },
+        ));
+        let recorder = TurnRecorder::new(
+            cwd.to_string_lossy().into_owned(),
+            recorder_env(&base, Some(runner), warnings.clone()),
+            Arc::new(TestEmitter {
+                next: std::sync::atomic::AtomicU64::new(1),
+            }),
+        );
+        recorder.start(1);
+        recorder.settled().await;
+        std::fs::write(cwd.join("edited.loc"), "one  \ntwo  \n").unwrap();
+        std::fs::write(cwd.join("new.glob"), "g\n").unwrap();
+        recorder.observe(1, 2);
+        recorder.stopping(1).await;
+
+        for name in ["filter", "hook", "monitor"] {
+            assert!(!mark(name).exists(), "the repository's {name} ran");
+        }
+        assert!(mark("global").exists(), "the user's own filter must still run");
+        let summary = recorder.summary(1).expect("summary recorded");
+        assert_eq!(
+            summary
+                .files
+                .iter()
+                .map(|file| (file.display.as_str(), file.added, file.deleted))
+                .collect::<Vec<_>>(),
+            vec![("edited.loc", 1, 0), ("new.glob", 1, 0)]
+        );
+        let diff = recorder
+            .diff(1, 0, &Cancellation::default())
+            .await
+            .unwrap()
+            .unwrap();
+        let WorkspaceFileDiff::Text { hunks, .. } = diff else {
+            panic!("expected a text diff");
+        };
+        assert_eq!(hunks[0].lines, vec![" one  ", "+two  "]);
+        assert!(warnings.lock().unwrap().is_empty());
+        recorder.dispose().await;
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn unreadable_filter_settings_leave_only_the_file_tool_edits() {
+        let base =
+            std::env::temp_dir().join(format!("dsh-recorder-policy-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let cwd = base.join("repo");
+        std::fs::create_dir_all(&cwd).unwrap();
+        let git = git_in_home(&base);
+        let fixture = |args: &[&str]| {
+            assert!(std::process::Command::new(&git).args(args).current_dir(&cwd).status().unwrap().success());
+        };
+        fixture(&["init", "-q", "-b", "main"]);
+        // A name holding `=` cannot be switched off on Git's command line.
+        fixture(&["config", "filter.a=b.clean", "cat"]);
+
+        let warnings = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let runner = Arc::new(GitRunner::new(
+            git.clone(),
+            super::super::git::GitLimits {
+                timeout_ms: 30_000,
+                output_max_bytes: 1024 * 1024,
+            },
+        ));
+        let recorder = TurnRecorder::new(
+            cwd.to_string_lossy().into_owned(),
+            recorder_env(&base, Some(runner), warnings.clone()),
+            Arc::new(TestEmitter {
+                next: std::sync::atomic::AtomicU64::new(1),
+            }),
+        );
+        recorder.start(1);
+        recorder.settled().await;
+        std::fs::write(cwd.join("shell.txt"), "made by a command\n").unwrap();
+        let edited = cwd.join("edited.txt");
+        recorder.capture(edited.to_string_lossy().into_owned());
+        recorder.settled().await;
+        std::fs::write(&edited, "one\n").unwrap();
+        recorder.observe(1, 2);
+        recorder.stopping(1).await;
+
+        let summary = recorder.summary(1).expect("summary recorded");
+        assert_eq!(
+            summary.files.iter().map(|file| file.display.as_str()).collect::<Vec<_>>(),
+            vec!["edited.txt"]
+        );
+        assert!(summary.snapshot.is_none());
+        assert_eq!(*warnings.lock().unwrap(), vec![super::SNAPSHOT_POLICY_WARNING.to_string()]);
+        recorder.dispose().await;
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     #[tokio::test]
     async fn nested_gitlinks_never_enter_the_summary() {
         let base =

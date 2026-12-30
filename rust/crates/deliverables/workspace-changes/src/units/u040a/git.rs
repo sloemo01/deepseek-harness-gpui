@@ -5,7 +5,7 @@
 //! native process runner with the same command contract, environment scrub,
 //! timeout, cancellation, and bounded tail-output behavior.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -221,6 +221,8 @@ impl GitRunner {
     ) -> GitResult<GitRunResult> {
         let mut command = Command::new(&self.executable);
         command
+            // The repository's own settings must not start programs here; `-c` wins over them.
+            .args(["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"])
             .args(args)
             .current_dir(&options.cwd)
             .stdin(if options.stdin.is_some() {
@@ -230,6 +232,8 @@ impl GitRunner {
             })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
+            // It redirects only `git config`, which must read what `git add` reads.
+            .env_remove("GIT_CONFIG")
             .env("GIT_CONFIG_COUNT", "0")
             .env("GIT_TERMINAL_PROMPT", "0")
             .env("GIT_OPTIONAL_LOCKS", "0")
@@ -446,12 +450,140 @@ fn unique_child(directory: &str, prefix: &str) -> PathBuf {
     Path::new(directory).join(format!("{prefix}{}-{}", std::process::id(), nonce))
 }
 
+/// Runs one step of the filter policy; `None` when its answer cannot be trusted.
+async fn filter_command(
+    git: &GitRunner,
+    args: &[&str],
+    options: GitRunOptions,
+    signal: &Cancellation,
+) -> GitResult<Option<GitRunResult>> {
+    match git.run(args, options, signal).await {
+        Ok(result) => Ok(Some(result)),
+        Err(error) if signal.is_cancelled() => Err(error),
+        Err(_) => Ok(None),
+    }
+}
+
+/// Names of the filters the repository's own settings define, or `None` when they cannot be told.
+async fn repository_filters(
+    git: &GitRunner,
+    options: &GitRunOptions,
+    signal: &Cancellation,
+) -> GitResult<Option<BTreeSet<String>>> {
+    // Both scopes are read together so included files keep the scope that included them.
+    let args = ["config", "--show-scope", "--null", "--name-only", "--includes", "--list"];
+    let Some(keys) = filter_command(git, &args, options.clone(), signal).await? else {
+        return Ok(None);
+    };
+    // Git before 2.26 has no `--show-scope`: go on only if there is nothing local to tell apart.
+    if keys.exit_code == Some(129) {
+        let args = ["config", "--local", "--null", "--name-only", "--includes", "--list"];
+        let Some(local) = filter_command(git, &args, options.clone(), signal).await? else {
+            return Ok(None);
+        };
+        let usable = local.exit_code == Some(0)
+            && !local.truncated
+            && local.stdout.ends_with('\0')
+            && !local
+                .stdout
+                .split('\0')
+                .any(|key| key.starts_with("filter.") || key == "extensions.worktreeconfig");
+        return Ok(usable.then(BTreeSet::new));
+    }
+    if keys.exit_code != Some(0) || keys.truncated {
+        return Ok(None);
+    }
+    let Some(fields) = keys.stdout.strip_suffix('\0') else {
+        return Ok(None);
+    };
+    let mut fields = fields.split('\0');
+    let mut drivers = BTreeSet::new();
+    while let Some(scope) = fields.next() {
+        let Some(key) = fields.next().filter(|key| !key.is_empty()) else {
+            return Ok(None);
+        };
+        if scope != "local" && scope != "worktree" {
+            continue;
+        }
+        let Some((driver, variable)) = key.strip_prefix("filter.").and_then(|rest| rest.rsplit_once('.')) else {
+            continue;
+        };
+        if driver.is_empty() || variable.is_empty() {
+            continue;
+        }
+        // A lossy name, or one holding the `-c` delimiter, cannot be passed back to Git.
+        if driver.contains(['=', '\u{FFFD}']) {
+            return Ok(None);
+        }
+        drivers.insert(driver.to_string());
+    }
+    Ok(Some(drivers))
+}
+
+/// Adds the files of the switched-off filters again, because the copied index may hold their filtered content.
+/// Returns false when they cannot be found or added.
+async fn renormalize(
+    git: &GitRunner,
+    options: &GitRunOptions,
+    overrides: &[&str],
+    drivers: &BTreeSet<String>,
+    signal: &Cancellation,
+) -> GitResult<bool> {
+    let usable = |result: &GitRunResult| {
+        result.exit_code == Some(0) && !result.truncated && !result.stdout.contains('\u{FFFD}')
+    };
+    // Git's `attr:filter=value` rejects dots in names, so select by presence and compare the values here.
+    let args = [overrides, &["ls-files", "-z", "--", ":(exclude,attr:!filter)"]].concat();
+    let Some(files) = filter_command(git, &args, options.clone(), signal).await?.filter(usable) else {
+        return Ok(false);
+    };
+    if files.stdout.is_empty() {
+        return Ok(true);
+    }
+    let args = [overrides, &["check-attr", "-z", "--stdin", "filter"]].concat();
+    let stdin = options.clone().with_stdin(files.stdout.clone());
+    let Some(attributes) = filter_command(git, &args, stdin, signal).await?.filter(usable) else {
+        return Ok(false);
+    };
+    let (Some(listed), Some(fields)) = (files.stdout.strip_suffix('\0'), attributes.stdout.strip_suffix('\0')) else {
+        return Ok(false);
+    };
+    let listed: Vec<&str> = listed.split('\0').collect();
+    let fields: Vec<&str> = fields.split('\0').collect();
+    if fields.len() != 3 * listed.len() {
+        return Ok(false);
+    }
+    let mut paths = String::new();
+    for (path, entry) in listed.iter().zip(fields.chunks_exact(3)) {
+        if entry[0] != *path || entry[1] != "filter" {
+            return Ok(false);
+        }
+        if drivers.contains(entry[2]) {
+            paths.push_str(path);
+            paths.push('\0');
+        }
+    }
+    if paths.is_empty() {
+        return Ok(true);
+    }
+    let args = [
+        overrides,
+        &["--literal-pathspecs", "add", "--renormalize", "--pathspec-from-file=-", "--pathspec-file-nul"],
+    ]
+    .concat();
+    let refreshed = filter_command(git, &args, options.clone().with_stdin(paths), signal).await?;
+    Ok(refreshed.is_some_and(|result| result.exit_code == Some(0)))
+}
+
 /// Write the complete work tree as a tree object through a private index.
+///
+/// Filters named in the repository's own settings do not run, so their files are stored as they
+/// are on disk. `None` means those filters could not be identified or their files not refreshed.
 pub async fn snapshot_tree(
     git: &GitRunner,
     workspace: &GitWorkspace,
     signal: &Cancellation,
-) -> GitResult<String> {
+) -> GitResult<Option<String>> {
     let scratch = unique_child(&workspace.scratch, "index-");
     tokio::fs::create_dir_all(&scratch).await?;
     let result = async {
@@ -467,7 +599,21 @@ pub async fn snapshot_tree(
             "GIT_INDEX_FILE".to_string(),
             index.to_string_lossy().into_owned(),
         );
-        let mut args = vec!["add", "--all", "--ignore-errors"];
+        let options = GitRunOptions::in_cwd(&workspace.root).with_env(env);
+        let Some(drivers) = repository_filters(git, &options, signal).await? else {
+            return Ok(None);
+        };
+        let overrides: Vec<String> = drivers
+            .iter()
+            .flat_map(|name| {
+                [("clean", ""), ("smudge", ""), ("process", ""), ("required", "false")]
+                    .into_iter()
+                    .flat_map(move |(key, value)| ["-c".to_string(), format!("filter.{name}.{key}={value}")])
+            })
+            .collect();
+        let overrides: Vec<&str> = overrides.iter().map(String::as_str).collect();
+        let mut args = overrides.clone();
+        args.extend(["add", "--all", "--ignore-errors"]);
         let mut owned_excludes = Vec::new();
         if !workspace.excludes.is_empty() {
             args.push("--");
@@ -479,25 +625,19 @@ pub async fn snapshot_tree(
                 args.push(path);
             }
         }
-        let added = git
-            .run(
-                &args,
-                GitRunOptions::in_cwd(&workspace.root).with_env(env.clone()),
-                signal,
-            )
-            .await?;
+        let added = git.run(&args, options.clone(), signal).await?;
         // `--ignore-errors` reports skipped unreadable files through exit code 1.
         if added.exit_code != Some(1) {
             ok(added, &format!("git add in {}", workspace.root))?;
         }
-        let written = git
-            .run(
-                &["write-tree"],
-                GitRunOptions::in_cwd(&workspace.root).with_env(env),
-                signal,
-            )
-            .await?;
-        Ok(ok(written, "git write-tree")?.stdout.trim().to_string())
+        // Deletions are staged by now, so this only visits files that still exist.
+        if !drivers.is_empty() && !renormalize(git, &options, &overrides, &drivers, signal).await? {
+            return Ok(None);
+        }
+        // `write-tree` can read file content again when index timestamps are ambiguous.
+        let args = [overrides.as_slice(), &["write-tree"]].concat();
+        let written = git.run(&args, options, signal).await?;
+        Ok(Some(ok(written, "git write-tree")?.stdout.trim().to_string()))
     }
     .await;
     let _ = tokio::fs::remove_dir_all(&scratch).await;
