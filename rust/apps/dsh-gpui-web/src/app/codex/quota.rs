@@ -527,6 +527,11 @@ impl Hero {
     }
 }
 impl Panel {
+    #[cfg(test)]
+    pub(in crate::app) fn fixture_reading(&mut self, data: Value) {
+        self.data = Rc::new(data);
+    }
+
     /// The quota beside the model name and the width it takes from `room`.
     pub(crate) fn chip(
         &self,

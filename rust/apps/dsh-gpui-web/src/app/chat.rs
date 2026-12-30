@@ -3702,7 +3702,7 @@ pub(super) struct TokenUsage {
     cache_write_tokens: u64,
 }
 
-#[derive(Clone, Default, Deserialize)]
+#[derive(Clone, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ModelRef {
     pub(super) provider: String,

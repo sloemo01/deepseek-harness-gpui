@@ -116,6 +116,11 @@ pub(super) struct Picker {
 }
 
 impl Picker {
+    #[cfg(test)]
+    pub(super) fn trigger_bounds(&self) -> Bounds<Pixels> {
+        self.anchor.get()
+    }
+
     pub(super) fn has_pending(&self) -> bool {
         self.pending.is_some()
     }
@@ -151,6 +156,14 @@ impl Picker {
         self.scope = self.scope.wrapping_add(1);
         self.projection = Projection::Waiting;
         self.confirmed = None;
+    }
+
+    pub(super) fn label_scope(&self) -> u64 {
+        self.scope
+    }
+
+    pub(super) fn projection_failed(&self) -> bool {
+        self.projection == Projection::Failed
     }
 
     pub(super) fn projection_request(&self) -> u64 {

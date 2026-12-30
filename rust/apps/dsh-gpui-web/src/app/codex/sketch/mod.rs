@@ -23,6 +23,11 @@ use reach::{Board, boards};
 use std::{collections::HashMap, sync::Arc};
 use studio::{Manner, Studio};
 
+#[cfg(test)]
+thread_local! {
+    pub(in crate::app) static FIXTURE_BOARDS_AVAILABLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// The key context of the board's window.
 const CONTEXT: &str = "SketchBoard";
 /// Whether the keys belong to an open board.
@@ -149,7 +154,11 @@ impl Hero {
     }
     /// Whether this chat has a board.
     pub(in crate::app) fn sketches(&self) -> bool {
-        self.turn.session.is_some() && self.turn.codex_picker.choices.sketches() && boards().is_some()
+        #[cfg(test)]
+        let fixture = FIXTURE_BOARDS_AVAILABLE.get();
+        #[cfg(not(test))]
+        let fixture = false;
+        self.turn.session.is_some() && self.turn.codex_picker.choices.sketches() && (fixture || boards().is_some())
     }
 
     /// Opens the board of the chat; a file is added to it as a picture.

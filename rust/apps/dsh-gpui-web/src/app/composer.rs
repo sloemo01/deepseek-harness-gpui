@@ -5,7 +5,7 @@ use dsh_client_ui_core::composer::InputPhase;
 use dsh_client_ui_core::conversation::browser::{SessionFollowFrame, SessionWireEvent, TranscriptProjection};
 use dsh_ui_prelude::{ActiveTheme, Localize, metrics::composer as cm};
 use gpui::{
-    App, Context, IntoElement, ListAlignment, ListOffset, ListState, ParentElement, SharedString, Styled,
+    AnyElement, App, Context, IntoElement, ListAlignment, ListOffset, ListState, ParentElement, SharedString, Styled,
     Window, deferred, div, list, prelude::*, px,
 };
 use std::{
@@ -1232,11 +1232,15 @@ impl Hero {
                     }
                 }
                 InputBarSlot::Plan => {
-                    super::dock::plan_chip(&values, locked, plan_seat, plan_owner.clone(), cx)
+                    let plan = super::dock::plan_chip(&projections.borrow(), locked, plan_seat, plan_owner.clone(), cx);
+                    Some(super::motion::row_item(
+                        "composer-plan-seat".into(), plan.is_some(), 0.0, false,
+                        plan.unwrap_or_else(|| div().into_any_element()),
+                    ))
                 }
                 InputBarSlot::Model if child => None,
                 InputBarSlot::Model => super::model_menu::chip(
-                    &values,
+                    &projections.borrow(),
                     catalog.borrow().as_ref(),
                     &model_menu,
                     model_space.get(),
@@ -1246,16 +1250,24 @@ impl Hero {
                 ),
                 InputBarSlot::Left => {
                     let plugin = composer_row_seat(COMPOSER_LEFT, "conversation.input.left", json!({}), None);
-                    let plugin = if let Some(seat) = &preset {
-                        Some(div().flex().items_center().flex_none().child(seat.clone()).children(plugin).into_any_element())
-                    } else {
-                        plugin
+                    let seat = |key: &'static str, item: Option<AnyElement>| {
+                        if let Some(item) = item {
+                            Some(super::motion::row_item(key.into(), true, 0.0, false, item))
+                        } else {
+                            super::motion::forget(key);
+                            super::motion::begin(key.into(), 0.0, 0.34);
+                            None
+                        }
                     };
-                    if sketches {
-                        let pen = super::codex::sketch::pen(hero.clone(), locked, cx);
-                        return Some(div().flex().flex_none().child(pen).children(plugin).into_any_element());
+                    let pen = seat("composer-pen-seat",
+                        sketches.then(|| super::codex::sketch::pen(hero.clone(), locked, cx)));
+                    let preset = seat("composer-agent-mode-seat",
+                        preset.as_ref().map(|seat| seat.clone().into_any_element()));
+                    if pen.is_none() && preset.is_none() {
+                        return plugin;
                     }
-                    plugin
+                    Some(div().flex().items_center().flex_none()
+                        .children(pen).children(preset).children(plugin).into_any_element())
                 }
                 InputBarSlot::Right => composer_row_seat(COMPOSER_RIGHT, "conversation.input.right", json!({}), None),
                 InputBarSlot::Activity if call_tools.is_some() => call_tools.as_ref().map(|tools| tools.render(cx)),

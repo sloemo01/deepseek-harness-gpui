@@ -148,6 +148,12 @@ thread_local! {
         RefCell::default();
 }
 
+#[cfg(test)]
+pub(super) fn fixture_roster() {
+    let roster = serde_json::from_value(json!({"presets": [{"id": "standard"}, {"id": "chat"}]})).unwrap();
+    ROSTER_FIXTURE.with_borrow_mut(|replies| *replies = [Some(roster)].into());
+}
+
 async fn read_roster() -> Option<BrowserAgentPresetRoster> {
     #[cfg(test)]
     if let Some(result) = ROSTER_FIXTURE.with_borrow_mut(|replies| replies.pop_front()) {

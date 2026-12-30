@@ -1,0 +1,456 @@
+//! Keyless first-open composer fixtures.
+
+use std::cell::RefCell;
+
+use gpui::{
+    Context, Entity, ParentElement, Render, Styled, TestAppContext, VisualTestContext, div, px,
+    size,
+};
+use serde_json::json;
+
+use super::*;
+
+type Labels = (String, Option<String>, u64);
+thread_local! {
+    static DRAWN: RefCell<Option<Vec<Labels>>> = const { RefCell::new(None) };
+    static CHIP_LEFT: std::cell::Cell<gpui::Pixels> = const { std::cell::Cell::new(px(0.0)) };
+}
+
+pub(super) fn observe_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    CHIP_LEFT.set(bounds.left());
+}
+
+pub(super) fn observe(name: &str, effort: Option<&str>, scope: u64) {
+    DRAWN.with_borrow_mut(|drawn| {
+        if let Some(drawn) = drawn {
+            drawn.push((name.to_owned(), effort.map(str::to_owned), scope));
+        }
+    });
+}
+
+struct Fixture(Entity<Hero>);
+
+impl Render for Fixture {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(self.0.read(cx).composer.clone())
+    }
+}
+
+fn seat(window: &mut Window, cx: &mut Context<Fixture>) -> Fixture {
+    let hero =
+        cx.new(|cx| {
+            let mut hero = Hero::new(window, cx);
+            *hero.model_catalog.borrow_mut() = Some(serde_json::from_value(json!({
+            "default": { "provider": "fixture", "model": "alpha", "reasoningEffort": "low" },
+            "groups": [{ "id": "fixture", "name": "Fixture", "models": [
+                { "id": "alpha", "name": "Alpha", "reasoning": {
+                    "defaultEffort": "low", "efforts": [{ "id": "low", "name": "Low" }]
+                } },
+                { "id": "beta", "name": "Stored Beta", "reasoning": {
+                    "defaultEffort": "high", "efforts": [{ "id": "high", "name": "High" }]
+                } }
+            ] }]
+        })).unwrap());
+            hero.sync_composer(window, cx);
+            hero
+        });
+    Fixture(hero)
+}
+
+fn paint(cx: &mut VisualTestContext) -> Option<Labels> {
+    DRAWN.with_borrow_mut(|drawn| *drawn = Some(Vec::new()));
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear();
+    });
+    DRAWN.with_borrow_mut(|drawn| drawn.take().unwrap().pop())
+}
+
+#[gpui::test]
+fn first_open_never_presents_the_catalog_default_as_the_stored_model(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        dsh_ui_prelude::init(
+            cx,
+            dsh_ui_prelude::Appearance::Dark,
+            dsh_ui_prelude::Locale::En,
+        )
+    });
+    let (view, cx) = cx.add_window_view(seat);
+    cx.simulate_resize(size(px(1180.0), px(820.0)));
+    let hero = view.read_with(cx, |view, _| view.0.clone());
+    hero.update_in(cx, |hero, window, cx| hero.sync_composer(window, cx));
+    let start = paint(cx).unwrap();
+    assert_eq!(start, ("Alpha".into(), Some("Low".into()), 0));
+    hero.update_in(cx, |hero, window, cx| {
+        hero.turn = super::super::composer::Turn::new();
+        hero.turn.session = Some("stored".into());
+        hero.turn.opening = true;
+        hero.permission.enter_chat();
+        hero.sync_composer(window, cx);
+    });
+    // Waiting may keep the old painted label. It must not re-resolve the
+    // catalog default when the catalog changes while the read is held.
+    hero.update_in(cx, |hero, window, cx| {
+        let mut catalog = hero.model_catalog.borrow_mut();
+        let default = &mut catalog.as_mut().unwrap().default;
+        default.model = "beta".into();
+        default.reasoning_effort = Some("high".into());
+        drop(catalog);
+        hero.sync_composer(window, cx);
+    });
+    assert_eq!(
+        paint(cx),
+        Some(start),
+        "the held first read must not paint a new catalog guess"
+    );
+    hero.update_in(cx, |hero, window, cx| {
+        hero.turn.projections.borrow_mut().model_selection = Some(
+            serde_json::from_value(json!({
+                "next": { "provider": "fixture", "model": "beta", "reasoningEffort": "high" }
+            }))
+            .unwrap(),
+        );
+        hero.permission.projection_answer(0, true);
+        hero.sync_composer(window, cx);
+    });
+    assert_eq!(
+        paint(cx),
+        Some(("Stored Beta".into(), Some("High".into()), 1))
+    );
+    hero.update_in(cx, |hero, window, cx| {
+        hero.permission.projection_answer(0, false);
+        hero.sync_composer(window, cx);
+    });
+    assert!(
+        paint(cx).is_none(),
+        "a failed reply is not a catalog default"
+    );
+    hero.update_in(cx, |hero, window, cx| {
+        hero.permission.projection_answer(0, true);
+        hero.sync_composer(window, cx);
+    });
+    assert_eq!(paint(cx).unwrap().0, "Stored Beta");
+}
+
+#[gpui::test]
+fn a_late_plan_does_not_take_its_full_width_on_the_first_frame(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        dsh_ui_prelude::init(
+            cx,
+            dsh_ui_prelude::Appearance::Dark,
+            dsh_ui_prelude::Locale::En,
+        )
+    });
+    dsh_client_ui_core::spring::follow_clock(gpui::frame_now);
+    let (view, cx) = cx.add_window_view(seat);
+    cx.simulate_resize(size(px(1180.0), px(820.0)));
+    let hero = view.read_with(cx, |view, _| view.0.clone());
+    hero.update_in(cx, |hero, window, cx| {
+        hero.turn.session = Some("stored".into());
+        hero.turn.opening = true;
+        hero.sync_composer(window, cx);
+    });
+    let room = |cx: &mut VisualTestContext| {
+        hero.read_with(cx, |hero, cx| hero.composer.read(cx).model_space().get())
+    };
+    paint(cx);
+    let before = room(cx);
+    hero.update_in(cx, |hero, window, cx| {
+        hero.turn.projections.borrow_mut().plan =
+            Some(serde_json::from_value(json!({ "active": true })).unwrap());
+        hero.sync_composer(window, cx);
+    });
+    let now = gpui::Instant::now();
+    gpui::at_test_frame(now, || paint(cx));
+    let first = room(cx);
+    for frame in 1..=8 {
+        gpui::at_test_frame(now + std::time::Duration::from_millis(frame * 80), || {
+            paint(cx)
+        });
+    }
+    let rest = room(cx);
+    assert!(
+        before - rest > 30.0,
+        "the actual plan consumes space: {before} → {rest}"
+    );
+    assert!(
+        before - first < (before - rest) * 0.3,
+        "plan jumped into the model's room: {before} → {first} → {rest}"
+    );
+}
+
+#[gpui::test]
+fn a_wider_model_leaves_left_controls_in_place_when_there_is_room(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        dsh_ui_prelude::init(
+            cx,
+            dsh_ui_prelude::Appearance::Light,
+            dsh_ui_prelude::Locale::En,
+        )
+    });
+    let (view, cx) = cx.add_window_view(seat);
+    cx.simulate_resize(size(px(1180.0), px(820.0)));
+    let hero = view.read_with(cx, |view, _| view.0.clone());
+    let set_model = |hero: &mut Hero, id, effort| {
+        let mut values = hero.turn.projections.borrow_mut();
+        values.model_selection = Some(
+            serde_json::from_value(json!({ "next": {
+            "provider": "fixture", "model": id, "reasoningEffort": effort
+        } }))
+            .unwrap(),
+        );
+    };
+    hero.update_in(cx, |hero, window, cx| {
+        hero.turn.session = Some("same-session".into());
+        hero.turn.opening = true;
+        hero.permission.projection_answer(0, true);
+        hero.turn.projections.borrow_mut().permissions = Some(super::super::chat::Permissions {
+            current_value: Some("read-only".into()),
+        });
+        set_model(hero, "alpha", "low");
+        hero.sync_composer(window, cx);
+    });
+    let start = gpui::Instant::now();
+    gpui::at_test_frame(start, || paint(cx));
+    // Measure after the independent access-label morph has settled.
+    let now = start + std::time::Duration::from_millis(500);
+    let before = gpui::at_test_frame(now, || paint(cx).unwrap());
+    let anchor =
+        |cx: &mut VisualTestContext| hero.read_with(cx, |hero, _| hero.permission.trigger_bounds());
+    let left = anchor(cx);
+    assert!(left.size.width > px(25.0));
+    hero.update_in(cx, |hero, window, cx| {
+        set_model(hero, "beta", "high");
+        hero.sync_composer(window, cx);
+    });
+    let first = gpui::at_test_frame(now + std::time::Duration::from_millis(16), || {
+        paint(cx).unwrap()
+    });
+    assert_eq!(
+        first.2, before.2,
+        "a same-chat choice keeps the label animation identity"
+    );
+    assert_eq!(first.0, "Stored Beta");
+    assert_eq!(anchor(cx), left);
+    gpui::at_test_frame(now + std::time::Duration::from_millis(500), || paint(cx));
+    assert_eq!(anchor(cx), left);
+}
+
+#[gpui::test]
+fn codex_speed_and_quota_enter_without_a_one_frame_jump(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        dsh_ui_prelude::init(
+            cx,
+            dsh_ui_prelude::Appearance::Dark,
+            dsh_ui_prelude::Locale::En,
+        )
+    });
+    dsh_client_ui_core::spring::follow_clock(gpui::frame_now);
+    let (view, cx) = cx.add_window_view(seat);
+    cx.simulate_resize(size(px(1180.0), px(820.0)));
+    let hero = view.read_with(cx, |view, _| view.0.clone());
+    hero.update_in(cx, |hero, window, cx| {
+        *hero.model_catalog.borrow_mut() = Some(
+            serde_json::from_value(json!({
+                "default": { "provider": "openai-codex", "model": "fixture" },
+                "groups": [{ "id": "openai-codex", "name": "Codex", "models": [
+                    { "id": "fixture", "name": "Codex fixture", "codex": { "supportsFast": true } }
+                ] }]
+            }))
+            .unwrap(),
+        );
+        hero.turn.session = Some("stored-codex".into());
+        hero.turn.projections.borrow_mut().model_selection = Some(
+            serde_json::from_value(json!({
+                "next": { "provider": "openai-codex", "model": "fixture" }
+            }))
+            .unwrap(),
+        );
+        hero.turn.opening = true;
+        hero.quota.mode = "bar".into();
+        hero.sync_composer(window, cx);
+    });
+    paint(cx).unwrap();
+    let mut before = CHIP_LEFT.get();
+    let start = gpui::Instant::now();
+    for (index, signal) in ["speed", "quota"].into_iter().enumerate() {
+        let now = start + std::time::Duration::from_millis(index as u64 * 720);
+        gpui::at_test_frame(now, || {
+            hero.update_in(cx, |hero, window, cx| {
+                if signal == "speed" {
+                    hero.turn.codex_picker.ready = true;
+                    hero.turn.codex_picker.choices = serde_json::from_value(json!({ "speedShortcut": "icon" })).unwrap();
+                } else {
+                    hero.quota.fixture_reading(json!({ "windows": [{ "pool": "codex", "seconds": 18000, "remaining": 85 }] }));
+                }
+                hero.sync_composer(window, cx);
+            });
+            paint(cx);
+        });
+        let first = CHIP_LEFT.get();
+        for frame in 1..=8 {
+            gpui::at_test_frame(now + std::time::Duration::from_millis(frame * 80), || {
+                paint(cx)
+            });
+        }
+        let rest = CHIP_LEFT.get();
+        assert!(
+            before - rest > px(15.0),
+            "{signal} took no width: {before:?} to {rest:?}"
+        );
+        assert!(
+            before - first < px(12.0),
+            "{signal} jumped straight to its width: {before:?} to {first:?} to {rest:?}"
+        );
+        before = rest;
+    }
+}
+
+#[gpui::test]
+fn late_agent_mode_and_pen_make_room_over_multiple_frames(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        dsh_ui_prelude::init(
+            cx,
+            dsh_ui_prelude::Appearance::Dark,
+            dsh_ui_prelude::Locale::En,
+        )
+    });
+    dsh_client_ui_core::spring::follow_clock(gpui::frame_now);
+    let (view, cx) = cx.add_window_view(seat);
+    cx.simulate_resize(size(px(1180.0), px(820.0)));
+    let hero = view.read_with(cx, |view, _| view.0.clone());
+    hero.update_in(cx, |hero, window, cx| {
+        hero.turn.session = Some("stored-modes".into());
+        hero.turn.opening = true;
+        hero.sync_composer(window, cx);
+    });
+    let room = |cx: &mut VisualTestContext| {
+        hero.read_with(cx, |hero, cx| hero.composer.read(cx).model_space().get())
+    };
+    paint(cx);
+    let mut before = room(cx);
+    let start = gpui::Instant::now();
+    let mut transitions = Vec::new();
+    for (index, signal) in ["agent mode", "pen"].into_iter().enumerate() {
+        let now = start + std::time::Duration::from_millis(index as u64 * 720);
+        gpui::at_test_frame(now, || {
+            hero.update_in(cx, |hero, window, cx| {
+                if signal == "agent mode" {
+                    super::super::composer_preset::fixture_roster();
+                    *hero.turn.projections.borrow_mut() = serde_json::from_value(json!({
+                        "sessionListMetadata": { "blank": false }, "agentPresetSelectable": true, "agentPreset": "standard"
+                    })).unwrap();
+                } else {
+                    super::super::codex::sketch::FIXTURE_BOARDS_AVAILABLE.set(true);
+                    hero.turn.codex_picker.choices = serde_json::from_value(json!({ "imageSketch": true, "imageEditing": true })).unwrap();
+                }
+                hero.sync_composer(window, cx);
+            });
+            cx.run_until_parked();
+            paint(cx);
+        });
+        let first = room(cx);
+        for frame in 1..=8 {
+            gpui::at_test_frame(now + std::time::Duration::from_millis(frame * 80), || {
+                paint(cx)
+            });
+        }
+        let rest = room(cx);
+        transitions.push((signal, before, first, rest));
+        before = rest;
+    }
+    super::super::codex::sketch::FIXTURE_BOARDS_AVAILABLE.set(false);
+    assert!(
+        transitions
+            .iter()
+            .all(|(_, before, first, rest)| before - rest > 15.0
+                && before - first < (before - rest) * 0.2),
+        "expected both controls to grow from near zero: {transitions:?}"
+    );
+}
+
+#[gpui::test]
+fn fast_teamwork_and_ultracode_already_use_growing_marks(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        dsh_ui_prelude::init(
+            cx,
+            dsh_ui_prelude::Appearance::Dark,
+            dsh_ui_prelude::Locale::En,
+        )
+    });
+    dsh_client_ui_core::spring::follow_clock(gpui::frame_now);
+    let (view, cx) = cx.add_window_view(seat);
+    cx.simulate_resize(size(px(1180.0), px(820.0)));
+    let hero = view.read_with(cx, |view, _| view.0.clone());
+    let start = gpui::Instant::now();
+    for (index, (provider, mark)) in [
+        ("openai-codex", "fast"),
+        ("fixture", "teamwork"),
+        ("claude-code", "ultracode"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let base = start + std::time::Duration::from_millis(index as u64 * 1400);
+        gpui::at_test_frame(base, || {
+            hero.update_in(cx, |hero, window, cx| {
+                *hero.model_catalog.borrow_mut() = Some(serde_json::from_value(json!({
+                    "default": { "provider": provider, "model": "fixture" },
+                    "groups": [{ "id": provider, "name": "Fixture", "models": [{
+                        "id": "fixture", "name": "Fixture", "codex": { "supportsFast": true },
+                        "reasoning": { "defaultEffort": "xhigh", "efforts": [{ "id": "xhigh", "name": "Extra high" }] }
+                    }] }]
+                })).unwrap());
+                hero.turn.session = Some("mark-fixture".into());
+                *hero.turn.projections.borrow_mut() = serde_json::from_value(json!({
+                    "modelSelection": { "next": { "provider": provider, "model": "fixture" } },
+                    "agentTeam": { "enabled": false }
+                })).unwrap();
+                hero.turn.codex_picker.choices = Default::default();
+                hero.turn.opening = true;
+                hero.sync_composer(window, cx);
+            });
+            paint(cx).expect("fixture model");
+        });
+        for frame in 1..=8 {
+            gpui::at_test_frame(base + std::time::Duration::from_millis(frame * 80), || {
+                paint(cx)
+            });
+        }
+        let before = CHIP_LEFT.get();
+        let now = base + std::time::Duration::from_millis(660);
+        gpui::at_test_frame(now, || {
+            hero.update_in(cx, |hero, window, cx| {
+                match mark {
+                    "fast" => {
+                        hero.turn.codex_picker.ready = true;
+                        hero.turn.codex_picker.choices =
+                            serde_json::from_value(json!({ "speedMode": "fast" })).unwrap();
+                    }
+                    "teamwork" => {
+                        hero.turn.projections.borrow_mut().agent_team =
+                            Some(serde_json::from_value(json!({ "enabled": true })).unwrap())
+                    }
+                    _ => hero.turn.projections.borrow_mut().claude_ultracode = Some(true),
+                }
+                hero.sync_composer(window, cx);
+            });
+            paint(cx);
+        });
+        let first = CHIP_LEFT.get();
+        for frame in 1..=8 {
+            gpui::at_test_frame(now + std::time::Duration::from_millis(frame * 80), || {
+                paint(cx)
+            });
+        }
+        let rest = CHIP_LEFT.get();
+        assert!(
+            before - rest > px(10.0),
+            "{mark} did not appear: {before:?} to {rest:?}"
+        );
+        assert!(
+            before - first < px(8.0),
+            "{mark} entered in one frame: {before:?} to {first:?} to {rest:?}"
+        );
+    }
+}

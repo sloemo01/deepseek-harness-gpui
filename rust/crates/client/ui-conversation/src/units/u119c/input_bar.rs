@@ -1419,7 +1419,7 @@ impl Render for InputBar {
         } else {
             None
         };
-        let plan = if facts.session_present {
+        let plan = if facts.session_present || facts.hero_seats {
             self.render_slot(InputBarSlot::Plan, decision.locked, popover_viewport, cx)
         } else {
             None

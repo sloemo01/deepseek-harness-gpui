@@ -183,6 +183,8 @@ An edit row lists its paths on one line, with one ellipsis if needed. The size a
 
 The composer keeps its last access label while a newly opened chat is waiting for its own access mode. The stored mode replaces it without moving the letters. The carried label does not check a menu option or change session permissions. An unreadable access projection hides the button until a later read succeeds.
 
+While a stored chat loads, the model and effort also keep the last displayed model rather than resolving a new catalog default. The stored labels replace them without a cross-chat morph. Late Plan, agent mode, pen and Codex controls make room over several frames; the main left controls stay in place when the selected model changes and there is room for both sides.
+
 The window targets 32 MiB of loaded history text per chat. It releases the oldest eligible result bodies outside the visible rows, even within a running turn, but keeps their sequence and headings. If many results need eviction at once, it processes them across successive frames. Opening one loads its original event; a failed load can be retried. Visible and open cards, call and message inputs, and results used by specialized rows or conversation state take priority over the budget. Search and export still read the authoritative Host history.
 
 Opening a stored chat asks for about 4 MiB of history records, keeping at least the newest 50 messages when available. Follow extends a verified preview from its last sequence, sending only the intervening records and then the live stream. If it cannot extend that page, it sends a new authoritative page instead. Callers that omit the byte limit still get the message-aligned window.

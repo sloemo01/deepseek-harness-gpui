@@ -406,6 +406,11 @@ pub(super) struct ModelMenu {
     /// The trigger's focus while it owns the keyboard (`ModelSelect.tsx:444-474`
     /// renders a real button, whose `:focus-visible` draws the shared ring).
     focus: Option<FocusHandle>,
+    /// Only the model the trigger last painted, not the picker's selection.
+    last_drawn: Rc<std::cell::RefCell<Option<(Rc<ModelRef>, u64)>>>,
+    label_scope: u64,
+    awaiting_model: bool,
+    projection_failed: bool,
 }
 
 impl ModelMenu {
@@ -497,6 +502,9 @@ fn caption_effort_name(id: &str, reasoning: &ModelReasoning) -> String {
         .map_or_else(|| id.to_owned(), |effort| effort.name.clone())
 }
 
+#[cfg(test)]
+mod row_tests;
+
 /// The current model, resolved against the catalog.
 struct View<'a> {
     model: &'a ModelRef,
@@ -519,13 +527,17 @@ impl<'a> View<'a> {
         let model = values
             .model()
             .or_else(|| catalog.map(|catalog| &catalog.default))?;
+        Some(Self::for_model(model, catalog, menu, menu.shown))
+    }
+
+    fn for_model(model: &'a ModelRef, catalog: Option<&'a ModelCatalog>, menu: &ModelMenu, open: bool) -> Self {
         let all = catalog.map_or(&[][..], |catalog| catalog.groups.as_slice());
         let option = all
             .iter()
             .find(|group| group.id == model.provider)
             .and_then(|group| group.models.iter().find(|option| option.id == model.model));
         // The list is built only while the menu shows it.
-        let sections = if menu.shown {
+        let sections = if open {
             without_hidden(
                 sections(all, &menu.query, &menu.favorites),
                 all,
@@ -540,7 +552,7 @@ impl<'a> View<'a> {
             && option
                 .and_then(|option| option.reasoning.as_ref())
                 .is_some_and(|info| super::ultracode::offered(info.efforts.iter().map(|effort| effort.id.as_str())));
-        Some(Self {
+        Self {
             model,
             catalog,
             option,
@@ -548,7 +560,7 @@ impl<'a> View<'a> {
             team: menu.team.filter(|_| !claude),
             ultracode: menu.ultracode.filter(|_| offered),
             team_selectable: menu.team_selectable,
-        })
+        }
     }
 
     fn all(&self) -> &'a [ModelProvider] {
@@ -875,9 +887,24 @@ pub(super) fn chip(
     hero: WeakEntity<Hero>,
     cx: &App,
 ) -> Option<AnyElement> {
+    if menu.projection_failed {
+        menu.last_drawn.borrow_mut().take();
+        return None;
+    }
     let p = cx.theme().palette;
-    let open = menu.shown;
-    let view = View::new(values, catalog, menu)?;
+    let carried = menu.awaiting_model && values.model().is_none();
+    let open = menu.shown && !carried;
+    let drawn = menu.last_drawn.borrow();
+    let (model, scope) = if carried {
+        drawn.as_ref().cloned()?
+    } else {
+        let model = values.model().or_else(|| catalog.map(|catalog| &catalog.default))?;
+        let model = drawn.as_ref().filter(|(drawn, _)| drawn.as_ref() == model)
+            .map_or_else(|| Rc::new(model.clone()), |(model, _)| model.clone());
+        (model, menu.label_scope)
+    };
+    drop(drawn);
+    let view = View::for_model(&model, catalog, menu, open);
     let name: SharedString = match view.option {
         Some(option) => option.name.clone().into(),
         None if catalog.is_none() => copy("trigger.loading", cx),
@@ -888,6 +915,8 @@ pub(super) fn chip(
         Some("persistent") => format!("∞ {label}").into(),
         _ => label,
     });
+    #[cfg(test)]
+    row_tests::observe(&name, effort.as_ref().map(AsRef::as_ref), scope);
     let width = |text: &str| super::md::line_width(text, 13.0, gpui::FontWeight::NORMAL, cx);
     let quota = view.codex().and_then(|_| menu.quota.chip(&view.model.model, space, &hero, cx));
     // The quota and the gap before it.
@@ -940,14 +969,14 @@ pub(super) fn chip(
         } else {
             p.alias_label_secondary
         })
-        .when(!locked, |chip| {
+        .when(!locked && !carried, |chip| {
             chip.cursor_pointer()
                 .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                 .when(open, |chip| chip.bg(p.alias_interactive_bg_hover))
         })
         .map(|chip| {
             let toggle = move |window: &mut Window, cx: &mut App| {
-                if locked {
+                if locked || carried {
                     return;
                 }
                 let _ = toggle.update(cx, |hero, cx| {
@@ -978,14 +1007,14 @@ pub(super) fn chip(
             if compact {
                 chip.child(icon("data-outline").size(16.0))
             } else {
-                chip.child(truncated(morph("composer-model-name", name.clone())))
+                chip.child(truncated(morph("composer-model-name", name.clone())).id(("composer-model-label", scope)))
             }
         })
         .when_some(effort.filter(|_| show_effort), |chip, label| {
-            let mut effort = truncated(morph("composer-effort-name", label)).text_color(p.alias_label_caption);
+            let mut effort = truncated(morph("composer-effort-name", label));
             // The effort gives way before the model name does.
             effort.style().flex_shrink = Some(1000.0);
-            chip.child(effort)
+            chip.child(effort.text_color(p.alias_label_caption).id(("composer-effort-label", scope)))
         })
         // What is switched on inside the picker, at a glance.
         .child(motion::row_mark(
@@ -1066,6 +1095,13 @@ pub(super) fn chip(
             ),
         );
     }
+    let last = menu.last_drawn.clone();
+    let model = model.clone();
+    chip = chip.child(gpui::canvas(|_, _, _| (), move |_bounds, (), _, _| {
+        #[cfg(test)]
+        row_tests::observe_bounds(_bounds);
+        *last.borrow_mut() = Some((model.clone(), scope));
+    }).absolute().inset_0());
     if claude {
         let shown = claude_badge.is_some();
         let badge = claude_badge.map(|(_, badge)| badge).unwrap_or_else(|| div().into_any_element());
@@ -1073,9 +1109,13 @@ pub(super) fn chip(
             .child(motion::row_item("composer-claude-usage".into(), shown, 2.0, false, badge))
             .into_any_element());
     }
-    if shortcut.is_none() && quota.is_none() {
+    if view.codex().is_none() {
         return Some(chip.into_any_element());
     }
+    let seat = |key: &'static str, item: Option<AnyElement>| {
+        motion::row_item(key.into(), item.is_some(), 2.0, false,
+            item.unwrap_or_else(|| div().into_any_element()))
+    };
     Some(
         div()
             .flex()
@@ -1084,8 +1124,8 @@ pub(super) fn chip(
             .min_w_0()
             .group("codex-chip")
             .child(chip)
-            .children(quota.map(|(_, quota)| quota))
-            .children(shortcut)
+            .child(seat("composer-codex-quota", quota.map(|(_, quota)| quota)))
+            .child(seat("composer-codex-speed", shortcut))
             .into_any_element(),
     )
 }
@@ -1716,6 +1756,9 @@ impl Hero {
             // Session and applies the choice once it exists.
             team_selectable: self.turn.session.is_none()
                 || self.turn.projections.borrow().model_selection.is_some(),
+            label_scope: self.permission.label_scope(),
+            awaiting_model: self.turn.session.is_some() && !self.turn.limits_settled(),
+            projection_failed: self.turn.session.is_some() && self.permission.projection_failed(),
             ..self.model_menu.clone()
         }
     }
