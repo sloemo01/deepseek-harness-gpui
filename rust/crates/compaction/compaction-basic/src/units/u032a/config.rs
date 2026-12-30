@@ -16,6 +16,10 @@ pub const DEFAULT_THRESHOLD_RATIO: f64 = 0.9;
 pub const DEFAULT_RETAIN_RATIO: f64 = 0.16;
 /// Default tokens of the context window the pressure trigger keeps free.
 pub const DEFAULT_HEADROOM_TOKENS: u64 = 32_768;
+/// Default largest quote of the newest messages, as a fraction of the window.
+pub const DEFAULT_QUOTE_RATIO: f64 = 0.16;
+/// Default largest quote of the newest messages in tokens.
+pub const DEFAULT_QUOTE_TOKENS: u64 = 32_768;
 /// Default summary output cap when neither a cap nor a headroom is configured.
 pub const DEFAULT_SUMMARY_TOKENS: u64 = 65_536;
 const DEFAULT_MIN_SUMMARY_TOKENS: u64 = 16_384;
@@ -33,6 +37,11 @@ const POLICY_CONFIG_KEYS: &[&str] = &[
     "headroomTokens",
     "retainRatio",
     "retainTokens",
+    "retainTail",
+    "quoteRatio",
+    "quoteTokens",
+    "quoteBeforeSummary",
+    "includeFailedToolCalls",
     "summarizationProvider",
     "summarizationModel",
     "maxTokens",
@@ -153,6 +162,11 @@ pub fn resolve_config(config: &BasicCompactionConfig) -> ConfigResult<ResolvedCo
         threshold_ratio,
         headroom_tokens,
         retention,
+        retain_tail: config.policy.retain_tail.unwrap_or(false),
+        quote_ratio: config.policy.quote_ratio.unwrap_or(DEFAULT_QUOTE_RATIO),
+        quote_tokens: config.policy.quote_tokens.unwrap_or(DEFAULT_QUOTE_TOKENS),
+        quote_before_summary: config.policy.quote_before_summary.unwrap_or(false),
+        include_failed_tool_calls: config.policy.include_failed_tool_calls.unwrap_or(false),
         summarization_provider: config
             .policy
             .summarization_provider
@@ -230,6 +244,13 @@ pub fn resolve_target_policy(
         threshold_ratio: over.threshold_ratio.unwrap_or(config.threshold_ratio),
         headroom_tokens: over.headroom_tokens.unwrap_or(config.headroom_tokens),
         retention: resolve_retention(over, config.retention),
+        retain_tail: over.retain_tail.unwrap_or(config.retain_tail),
+        quote_ratio: over.quote_ratio.unwrap_or(config.quote_ratio),
+        quote_tokens: over.quote_tokens.unwrap_or(config.quote_tokens),
+        quote_before_summary: over.quote_before_summary.unwrap_or(config.quote_before_summary),
+        include_failed_tool_calls: over
+            .include_failed_tool_calls
+            .unwrap_or(config.include_failed_tool_calls),
         summarization_provider: over
             .summarization_provider
             .clone()
@@ -323,6 +344,11 @@ pub fn resolve_compact_spec(
         threshold_ratio: policy.threshold_ratio,
         threshold_tokens,
         retain_tokens,
+        retain_tail: policy.retain_tail,
+        quote_ratio: policy.quote_ratio,
+        quote_tokens: resolve_quote_tokens(policy, Some(context_window)),
+        quote_before_summary: policy.quote_before_summary,
+        include_failed_tool_calls: policy.include_failed_tool_calls,
         summarization_provider: policy.summarization_provider.clone(),
         summarization_model: policy.summarization_model.clone(),
         max_tokens: policy.max_tokens,
@@ -333,6 +359,18 @@ pub fn resolve_compact_spec(
         compaction_retries: policy.compaction_retries,
         max_overflow_retries: policy.max_overflow_retries,
     })
+}
+
+/// Most tokens a checkpoint may quote: the smaller of the absolute cap and the
+/// share of the window; nothing when the newest messages stay as they are.
+pub fn resolve_quote_tokens(policy: &ResolvedTargetPolicy, context_window: Option<u64>) -> u64 {
+    if policy.retain_tail {
+        return 0;
+    }
+    match context_window {
+        Some(window) => policy.quote_tokens.min((window as f64 * policy.quote_ratio).floor() as u64),
+        None => policy.quote_tokens,
+    }
 }
 
 /// Choose an explicit retention form or inherit the already-resolved fallback.
@@ -444,6 +482,9 @@ fn validate_policy(config: &CompactionPolicyConfig, name: &str) -> ConfigResult<
     }
     if let Some(value) = config.retain_ratio {
         assert_ratio(&format!("{name}.retainRatio"), value)?;
+    }
+    if let Some(value) = config.quote_ratio {
+        assert_ratio(&format!("{name}.quoteRatio"), value)?;
     }
     if config.retain_ratio.is_some() && config.retain_tokens.is_some() {
         return invalid(format!(

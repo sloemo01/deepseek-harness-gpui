@@ -4,21 +4,23 @@ use std::{
     collections::HashMap,
     future::Future,
     pin::Pin,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock},
 };
 
 use async_trait::async_trait;
 use serde_json::Value;
 
 use super::config::{
-    TargetPressureConfigError, resolve_compact_spec, resolve_config, resolve_target_policy,
+    TargetPressureConfigError, resolve_compact_spec, resolve_config, resolve_quote_tokens,
+    resolve_target_policy,
 };
 use super::region::{
     CompactionError, CompactionResult, CompactionSummarizer, CompactionTransactionOptions,
-    CompactionTransactionResult, RegionDependencies, ToolResultShortener, answered_route_apply,
-    assert_no_active_compaction, compact_surface_region, select_compactable_range,
+    CompactionTransactionResult, QuoteOptions, RegionDependencies, ShadowedRange, ToolResultShortener,
+    answered_route_apply, assert_no_active_compaction, compact_surface_region, select_answered_range,
+    select_compactable_range,
 };
-use super::session::{CommandId, EpochHeader, Session, TokenMeter};
+use super::session::{CommandId, EpochHeader, Session, TokenMeasurement, TokenMeter};
 use super::summarizer::{
     CancellationToken, HarnessError, LlmStreamProvider, SummarizationInput, SummaryResult,
     SummaryRoute, fit_summary_cap, summarize_with_llm, summary_route,
@@ -104,7 +106,12 @@ struct DefaultCompactionSummarizer {
     model_info: Arc<dyn ModelInfoProvider>,
     config: ResolvedConfig,
     fallback_route: Option<SummaryRoute>,
+    selected: Arc<OnceLock<SelectedRoute>>,
 }
+
+/// The model selected for the next request, which may differ from the one
+/// that answered last.
+pub type SelectedRoute = Arc<dyn Fn() -> Option<RouteTarget> + Send + Sync>;
 
 #[async_trait]
 impl CompactionSummarizer for DefaultCompactionSummarizer {
@@ -129,8 +136,43 @@ impl CompactionSummarizer for DefaultCompactionSummarizer {
                 })
             })
             .or_else(|| self.fallback_route.clone());
+        let first = self.summarize_on(target.as_ref(), &input, &session, signal.clone()).await;
+        let error = match first {
+            Ok(result) => return Ok(result),
+            Err(error) => error,
+        };
+        let Some(target) = target else {
+            return Err(error);
+        };
+        if signal.as_ref().is_some_and(CancellationToken::is_cancelled)
+            || error.is_size_failure()
+            || matches!(error.code.as_deref(), Some("IMAGE_OFFLOAD_REQUIRED" | "CANCELLED"))
+            || !resolve_target_policy(&self.config, &target).summarization_provider.is_empty()
+        {
+            return Err(error);
+        }
+        let selected = self.selected.get().and_then(|selected| selected());
+        let Some(selected) = complete_route(selected.as_ref()).filter(|selected| *selected != target) else {
+            return Err(error);
+        };
+        eprintln!(
+            "[compaction] compaction summary on {}/{} failed: {error}; retrying on the selected model {}/{}",
+            target.provider, target.model, selected.provider, selected.model
+        );
+        self.summarize_on(Some(&selected), &input, &session, signal).await
+    }
+}
+
+impl DefaultCompactionSummarizer {
+    /// One summary request for a conversation on `target`, under its policy.
+    async fn summarize_on(
+        &self,
+        target: Option<&RouteTarget>,
+        input: &SummarizationInput,
+        session: &Session,
+        signal: Option<CancellationToken>,
+    ) -> Result<SummaryResult, HarnessError> {
         let policy = target
-            .as_ref()
             .map(|target| resolve_target_policy(&self.config, target))
             .map(|policy| {
                 (
@@ -146,13 +188,13 @@ impl CompactionSummarizer for DefaultCompactionSummarizer {
                 self.config.max_tokens,
                 self.config.min_summary_tokens,
             ));
-        let route = summary_route(&policy.0, &policy.1, target.as_ref())?;
+        let route = summary_route(&policy.0, &policy.1, target)?;
         let info = self
             .model_info
             .resolve_model_info(&route.provider, &route.model, signal.as_ref())
             .await?;
         let max_tokens = match info.context_window {
-            Some(window) => fit_summary_cap(&input, &route, window, policy.2, policy.3)?,
+            Some(window) => fit_summary_cap(input, &route, window, policy.2, policy.3)?,
             None => policy.2,
         };
         summarize_with_llm(
@@ -160,9 +202,9 @@ impl CompactionSummarizer for DefaultCompactionSummarizer {
             &policy.0,
             &policy.1,
             max_tokens,
-            &input,
-            &session,
-            target.as_ref(),
+            input,
+            session,
+            target,
             signal,
         )
         .await
@@ -213,6 +255,7 @@ pub struct BasicCompactionEngine {
     fallback_route: Option<SummaryRoute>,
     /// By session id; gone once a compaction commits.
     pressure_failures: Mutex<HashMap<String, PressureFailures>>,
+    selected: Arc<OnceLock<SelectedRoute>>,
 }
 
 impl BasicCompactionEngine {
@@ -225,7 +268,9 @@ impl BasicCompactionEngine {
         fallback_route: Option<SummaryRoute>,
     ) -> Result<Self, super::config::ConfigError> {
         let config = resolve_config(raw_config)?;
+        let selected = Arc::new(OnceLock::new());
         let summarizer = Arc::new(DefaultCompactionSummarizer {
+            selected: selected.clone(),
             llm,
             model_info: model_info.clone(),
             config: config.clone(),
@@ -239,7 +284,14 @@ impl BasicCompactionEngine {
             dependencies: RegionDependencies::new(meter, summarizer),
             fallback_route,
             pressure_failures: Mutex::default(),
+            selected,
         })
+    }
+
+    /// Where a summary that failed on the answering model is tried once more.
+    /// Only the first call takes effect.
+    pub fn set_selected_route(&mut self, selected: SelectedRoute) {
+        let _ = self.selected.set(selected);
     }
 
     /// Construct an engine around an explicitly supplied summarizer hook.  This
@@ -260,6 +312,7 @@ impl BasicCompactionEngine {
             dependencies: RegionDependencies::new(meter, summarizer),
             fallback_route,
             pressure_failures: Mutex::default(),
+            selected: Arc::default(),
         })
     }
 
@@ -305,7 +358,7 @@ impl BasicCompactionEngine {
                     pruner.prune_session(session);
                 }
                 let measurement = self.meter.measure(session, Some(&header));
-                let range = select_compactable_range(session, &measurement, 0)?;
+                let range = self.select_range(session, &measurement, false)?;
                 match range {
                     None => Ok(None),
                     Some(range) => self
@@ -378,12 +431,30 @@ impl BasicCompactionEngine {
         })
     }
 
+    /// The history to replace outside step-boundary pressure: without a kept
+    /// tail, everything answered.
+    fn select_range(
+        &self,
+        session: &Session,
+        measurement: &TokenMeasurement,
+        keep_unread: bool,
+    ) -> CompactionResult<Option<ShadowedRange>> {
+        let retain_tail = match routed_target(session) {
+            Some(target) => resolve_target_policy(&self.config, &target).retain_tail,
+            None => self.config.retain_tail,
+        };
+        match retain_tail {
+            true => select_compactable_range(session, measurement, 0),
+            false => select_answered_range(session, measurement, keep_unread),
+        }
+    }
+
     /// Whether an overflow compaction would find history to replace.
     pub fn has_compactable_range(&self, session: &Session) -> bool {
         let measurement = self
             .meter
             .measure(session, session.request_header().as_ref());
-        matches!(select_compactable_range(session, &measurement, 0), Ok(Some(_)))
+        matches!(self.select_range(session, &measurement, false), Ok(Some(_)))
     }
 
     /// Price the supplied header and compact while it is above threshold.
@@ -426,33 +497,41 @@ impl BasicCompactionEngine {
             return Ok(None);
         }
 
-        let mut result = None;
-        for _attempt in 0..=spec.compaction_retries {
-            let Some(range) = select_compactable_range(session, &measurement, spec.retain_tokens)?
-            else {
-                if result.is_none() && !require_below_threshold {
-                    return Ok(None);
-                }
-                return Err(CompactionError::invariant(format!(
-                    "no safe compaction range can reduce context below threshold ({} estimated tokens >= threshold {})",
-                    measurement.total_tokens, spec.threshold_tokens
-                )));
-            };
-            result = Some(
-                self.compact_region(range.start, range.end, session, Some(signal.clone()))
-                    .await?,
-            );
-            measurement = self.meter.measure(session, Some(header));
-            if measurement.total_tokens < spec.threshold_tokens {
-                return Ok(result);
+        let range = match spec.retain_tail {
+            true => select_compactable_range(session, &measurement, spec.retain_tokens)?,
+            false => select_answered_range(session, &measurement, true)?,
+        };
+        let Some(range) = range else {
+            if !require_below_threshold {
+                return Ok(None);
             }
+            return Err(CompactionError::invariant(format!(
+                "no safe compaction range can reduce context below threshold ({} estimated tokens >= threshold {})",
+                measurement.total_tokens, spec.threshold_tokens
+            )));
+        };
+        let range_tokens: u64 = measurement
+            .nodes
+            .iter()
+            .skip_while(|node| node.seq != range.start)
+            .scan(false, |ended, node| {
+                (!std::mem::replace(ended, node.seq == range.end)).then_some(node.tokens)
+            })
+            .sum();
+        let mut options = CompactionTransactionOptions::automatic();
+        options.checkpoint_limit_tokens =
+            Some(spec.threshold_tokens.saturating_sub(measurement.total_tokens.saturating_sub(range_tokens)));
+        let result = self
+            .compact_range(session, range.start, range.end, options, Some(signal))
+            .await?;
+        measurement = self.meter.measure(session, Some(header));
+        if measurement.total_tokens < spec.threshold_tokens {
+            return Ok(Some(result));
         }
 
         Err(CompactionError::invariant(format!(
-            "compaction still above threshold after {} compaction attempts ({} estimated tokens >= threshold {})",
-            spec.compaction_retries + 1,
-            measurement.total_tokens,
-            spec.threshold_tokens
+            "compaction still above threshold ({} estimated tokens >= threshold {})",
+            measurement.total_tokens, spec.threshold_tokens
         )))
     }
 
@@ -485,7 +564,8 @@ impl BasicCompactionEngine {
             Some(policy) => (policy.max_summary_omissions, policy.summary_tool_result_limits),
             None => (self.config.max_summary_omissions, self.config.summary_tool_result_limits),
         };
-        let options = CompactionTransactionOptions { max_summary_omissions, tool_result_limits, ..options };
+        let quote = self.quote_options(session, routed.as_ref(), signal.as_ref()).await;
+        let options = CompactionTransactionOptions { max_summary_omissions, tool_result_limits, quote, ..options };
         let result =
             compact_surface_region(&self.dependencies, session, start, end, options, signal).await?;
         self.pressure_failures
@@ -493,6 +573,37 @@ impl BasicCompactionEngine {
             .expect("pressure failures poisoned")
             .remove(&session.id());
         Ok(result)
+    }
+
+    /// The quote settings of the routed model, sized to its context window.
+    async fn quote_options(
+        &self,
+        session: &Session,
+        routed: Option<&ResolvedTargetPolicy>,
+        signal: Option<&CancellationToken>,
+    ) -> QuoteOptions {
+        let window = match routed_target(session) {
+            // A model that can't be looked up leaves the absolute cap.
+            Some(target) => self
+                .model_info
+                .resolve_model_info(&target.provider, &target.model, signal)
+                .await
+                .ok()
+                .and_then(|info| info.context_window),
+            None => None,
+        };
+        match routed {
+            Some(policy) => QuoteOptions {
+                tokens: resolve_quote_tokens(policy, window),
+                before_summary: policy.quote_before_summary,
+                include_failed_tool_calls: policy.include_failed_tool_calls,
+            },
+            None => QuoteOptions {
+                tokens: if self.config.retain_tail { 0 } else { self.config.quote_tokens },
+                before_summary: self.config.quote_before_summary,
+                include_failed_tool_calls: self.config.include_failed_tool_calls,
+            },
+        }
     }
 
     /// Force one useful idle-session compaction and resolve only after its
@@ -512,7 +623,7 @@ impl BasicCompactionEngine {
         let measurement = self
             .meter
             .measure(session, session.request_header().as_ref());
-        let Some(range) = select_compactable_range(session, &measurement, 0)? else {
+        let Some(range) = self.select_range(session, &measurement, true)? else {
             return Ok(None);
         };
         let flush = flush.map(|flush| {

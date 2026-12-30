@@ -11,6 +11,7 @@
 pub mod config;
 pub mod engine;
 pub mod output_cap;
+pub mod recent_messages;
 pub mod region;
 pub mod session;
 pub mod summarizer;
@@ -18,22 +19,23 @@ pub mod types;
 
 pub use config::{
     ConfigError, DEFAULT_HEADROOM_TOKENS, DEFAULT_RETAIN_RATIO, DEFAULT_SUMMARY_TOKENS,
-    DEFAULT_THRESHOLD_RATIO,
+    DEFAULT_QUOTE_RATIO, DEFAULT_QUOTE_TOKENS, DEFAULT_THRESHOLD_RATIO, resolve_quote_tokens,
     TargetPressureConfigError, resolve_compact_spec, resolve_config, resolve_config_value,
     resolve_target_policy,
 };
 pub use engine::{
     overflow_retry_decision,
-    BasicCompactionEngine, CompactionTrigger, ModelContextInfo, ModelInfoProvider,
+    BasicCompactionEngine, CompactionTrigger, ModelContextInfo, ModelInfoProvider, SelectedRoute,
     StaticModelInfoProvider, ToolResultPruner,
 };
+pub use recent_messages::QUOTE_MAX_BYTES;
 pub use output_cap::{fitted_output_cap, input_budget};
 pub use region::{
     CompactionError, CompactionResult, CompactionStability, CompactionSummarizer,
     CompactionTransactionOptions, CompactionTransactionResult, ManualCompactionError,
     ManualCompactionErrorCode, RegionDependencies, ShadowedRange, SummaryRecovery, ToolResultShortener,
     answered_route_apply, assert_no_active_compaction, compact_surface_region,
-    select_compactable_range,
+    select_answered_range, select_compactable_range, QuoteOptions,
 };
 pub use session::{
     CommandId, CompactionId, EpochHeader, EventSink, EventSync, HeuristicTokenMeter, RequestConfig, Session,

@@ -168,7 +168,7 @@ async fn the_default_deepseek_route_compacts_at_nine_tenths_of_its_window() {
 
     let at = Fixture::new(DEEPSEEK, json!({}), &[300_000, 300_000, 130_000, 213_718]);
     assert!(at.pressure().await.unwrap());
-    assert_eq!(at.last_request(), ["300000 tokens", "300000 tokens", "130000 tokens"]);
+    assert_eq!(at.last_request(), ["300000 tokens", "300000 tokens", "130000 tokens", "213718 tokens"]);
     assert_eq!(at.model.requests.lock().unwrap()[0].max_tokens, Some(65_536));
 }
 
@@ -177,7 +177,7 @@ async fn tool_results_are_pruned_after_an_overflow_and_not_at_the_threshold() {
     let fixture = Fixture::new(DEEPSEEK, json!({}), &[500_000, 300_000, 143_718, 10]);
     assert!(fixture.pressure().await.unwrap());
     assert_eq!(fixture.pruner.0.load(Ordering::SeqCst), 0);
-    fixture.say(true, 5_000);
+    fixture.say(false, 5_000);
     assert!(fixture.compact(CompactionTrigger::ContextOverflow).await.unwrap());
     assert_eq!(fixture.pruner.0.load(Ordering::SeqCst), 1);
 }
@@ -230,7 +230,7 @@ async fn a_rejected_summary_request_is_sent_again_smaller() {
     fixture.model.failures.lock().unwrap().push_back("CONTEXT_WINDOW_EXCEEDED");
     assert!(fixture.compact(CompactionTrigger::ContextOverflow).await.unwrap());
     assert_eq!(fixture.requests(), 2);
-    assert_eq!(fixture.last_request()[1..], ["100000 tokens", "100000 tokens"]);
+    assert_eq!(fixture.last_request()[1..], ["100000 tokens", "100000 tokens", "100 tokens"]);
 
     // Another failure is not about size: it is reported as it is.
     let refused = Fixture::new(DEEPSEEK, json!({}), &[400_000, 100_000, 100_000, 100]);
@@ -294,7 +294,7 @@ async fn the_check_pauses_after_repeated_failures() {
 
 #[tokio::test]
 async fn a_summary_that_cannot_fit_pauses_the_check_at_once() {
-    let fixture = Fixture::new(("small/model", 131_072, 8_192), json!({}), &[200_000, 30_000]);
+    let fixture = Fixture::new(("small/model", 131_072, 8_192), json!({}), &[1_000, 200_000]);
     assert!(fixture.pressure().await.is_err());
     assert_eq!(fixture.requests(), 0);
     let pause = fixture.engine.pressure_pause(&fixture.session).expect("a pause");

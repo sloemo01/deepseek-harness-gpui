@@ -29,7 +29,7 @@ use dsh_compaction_compaction_basic::units::u032a::{
     CompactionError, ContentBlock as CompactBlock, EpochHeader as CompactHeader,
     FinishReason as CompactFinish, GenerateOptions, HarnessError, LlmStreamProvider,
     ManualCompactionError, ManualCompactionErrorCode, Message as CompactMessage, ModelContextInfo,
-    ModelInfoProvider, Session as FacadeSession, SessionEvent as FacadeEvent,
+    ModelInfoProvider, RouteTarget, Session as FacadeSession, SessionEvent as FacadeEvent,
     StreamChunk as CompactChunk, SummaryRoute, SurfaceOp, TokenMeasurement as CompactMeasurement,
     TokenMeter as CompactMeter, TokenNode, TokenUsage as CompactUsage,
     ToolResultLimits, ToolResultPruner as CompactPruner, ToolResultShortener, resolve_target_policy,
@@ -756,6 +756,13 @@ impl NativeCompaction {
         )
         .map_err(|error| error.to_string())?;
         engine.set_summary_recovery(recovery);
+        let chat = agent.clone();
+        engine.set_selected_route(Arc::new(move || {
+            chat.model_current().map(|selection| RouteTarget {
+                provider: selection.provider,
+                model: selection.model,
+            })
+        }));
         if let Some(prune) = prune {
             let pruner = Arc::new(NativePruner {
                 pruner: ToolResultPruner::new(prune)?,
@@ -805,7 +812,7 @@ impl NativeCompaction {
         }
         let policy = resolve_target_policy(
             &self.engine.config,
-            &dsh_compaction_compaction_basic::units::u032a::RouteTarget {
+            &RouteTarget {
                 provider: config.provider,
                 model: config.model,
             },

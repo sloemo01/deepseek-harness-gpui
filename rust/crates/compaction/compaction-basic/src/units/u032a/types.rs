@@ -50,6 +50,23 @@ pub struct CompactionPolicyConfig {
     /// Absolute recent-context budget; mutually exclusive with `retain_ratio`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub retain_tokens: Option<u64>,
+    /// Keep the newest messages as they are instead of quoting them in the
+    /// checkpoint; the retention settings apply only then. Defaults to `false`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retain_tail: Option<bool>,
+    /// Most tokens of the quote as a fraction of the context window.
+    /// Defaults to `0.16`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quote_ratio: Option<f64>,
+    /// Most tokens of the quote; `0` quotes nothing. Defaults to `32768`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quote_tokens: Option<u64>,
+    /// Put the quote before the summary instead of after it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quote_before_summary: Option<bool>,
+    /// Quote tool calls whose result is an error too.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub include_failed_tool_calls: Option<bool>,
     /// Summary provider; set together with `summarization_model`, or inherit
     /// the conversation target.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -78,8 +95,7 @@ pub struct CompactionPolicyConfig {
     /// succeeds or the model changes. Defaults to `3`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_pressure_failures: Option<u64>,
-    /// Extra attempts after the first compaction when pressure remains above
-    /// threshold. Defaults to `1`.
+    /// Accepted for older profiles and not used: each check summarizes once.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub compaction_retries: Option<u64>,
     /// Maximum retries after canonical context overflow; `0` disables
@@ -151,6 +167,11 @@ pub struct ResolvedConfig {
     pub headroom_tokens: u64,
     #[serde(flatten)]
     pub retention: ResolvedRetention,
+    pub retain_tail: bool,
+    pub quote_ratio: f64,
+    pub quote_tokens: u64,
+    pub quote_before_summary: bool,
+    pub include_failed_tool_calls: bool,
     pub summarization_provider: String,
     pub summarization_model: String,
     pub max_tokens: u64,
@@ -182,6 +203,11 @@ pub struct ResolvedTargetPolicy {
     pub headroom_tokens: u64,
     #[serde(flatten)]
     pub retention: ResolvedRetention,
+    pub retain_tail: bool,
+    pub quote_ratio: f64,
+    pub quote_tokens: u64,
+    pub quote_before_summary: bool,
+    pub include_failed_tool_calls: bool,
     pub summarization_provider: String,
     pub summarization_model: String,
     pub max_tokens: u64,
@@ -203,6 +229,11 @@ pub struct ResolvedCompactSpec {
     pub threshold_ratio: f64,
     pub threshold_tokens: u64,
     pub retain_tokens: u64,
+    pub retain_tail: bool,
+    pub quote_ratio: f64,
+    pub quote_tokens: u64,
+    pub quote_before_summary: bool,
+    pub include_failed_tool_calls: bool,
     pub summarization_provider: String,
     pub summarization_model: String,
     pub max_tokens: u64,

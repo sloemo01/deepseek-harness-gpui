@@ -22,9 +22,10 @@ use super::session::{
     is_compact_checkpoint_source, tool_pairing_balanced_after, tool_pairing_balanced_before,
     tool_pairing_cuts,
 };
+use super::recent_messages::recent_messages;
 use super::summarizer::{
     CancellationToken, ContentBlock, HarnessError, Message, SummarizationInput, SummaryResult,
-    omission_note,
+    frame_checkpoint, omission_note,
 };
 use super::types::ToolResultLimits;
 
@@ -265,8 +266,23 @@ pub struct CompactionTransactionOptions {
     pub source_command_id: Option<CommandId>,
     /// How often one summary may drop its oldest messages to fit the window.
     pub max_summary_omissions: u64,
-    /// Budgets for the one resend that cuts long tool results.
+    /// Budgets for the one resend that cuts long tool results, and for long
+    /// tool calls in the quote.
     pub tool_result_limits: ToolResultLimits,
+    /// How the newest messages of the span are quoted.
+    pub quote: QuoteOptions,
+    /// A quoting checkpoint of this many tokens or more gets a shorter quote,
+    /// or none.
+    pub checkpoint_limit_tokens: Option<u64>,
+}
+
+/// The quote of the newest messages in a checkpoint.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct QuoteOptions {
+    /// Most tokens of quoted messages; `0` quotes nothing.
+    pub tokens: u64,
+    pub before_summary: bool,
+    pub include_failed_tool_calls: bool,
 }
 
 impl CompactionTransactionOptions {
@@ -278,6 +294,8 @@ impl CompactionTransactionOptions {
             source_command_id: None,
             max_summary_omissions: DEFAULT_MAX_SUMMARY_OMISSIONS,
             tool_result_limits: DEFAULT_SUMMARY_TOOL_RESULT_LIMITS,
+            quote: QuoteOptions::default(),
+            checkpoint_limit_tokens: None,
         }
     }
 
@@ -289,6 +307,8 @@ impl CompactionTransactionOptions {
             source_command_id,
             max_summary_omissions: DEFAULT_MAX_SUMMARY_OMISSIONS,
             tool_result_limits: DEFAULT_SUMMARY_TOOL_RESULT_LIMITS,
+            quote: QuoteOptions::default(),
+            checkpoint_limit_tokens: None,
         }
     }
 }
@@ -329,27 +349,7 @@ pub fn select_compactable_range(
     if priced_nodes.is_empty() {
         return Ok(None);
     }
-
-    let surface_nodes = session.surface_nodes();
-    if surface_nodes.len() != priced_nodes.len()
-        || surface_nodes
-            .iter()
-            .zip(priced_nodes.iter())
-            .any(|(surface, priced)| *surface != priced.seq)
-    {
-        return Err(CompactionError::invariant(
-            "compaction: token-meter surface does not match the current session surface",
-        ));
-    }
-    let first_idx = if surface_nodes
-        .first()
-        .and_then(|head| system_head(session, *head))
-        .is_none()
-    {
-        0
-    } else {
-        1
-    };
+    let (surface_nodes, first_idx) = priced_surface(session, measurement)?;
 
     let mut accumulated = 0_u64;
     let mut keep_from_idx = priced_nodes.len();
@@ -379,6 +379,82 @@ pub fn select_compactable_range(
     Ok(Some(ShadowedRange {
         start: surface_nodes[first_idx],
         end: surface_nodes[keep_from_idx - 1],
+    }))
+}
+
+/// The current surface, which `measurement` must price node for node, and the
+/// first position after its system head.
+fn priced_surface(
+    session: &Session,
+    measurement: &TokenMeasurement,
+) -> CompactionResult<(Vec<SessionSeq>, usize)> {
+    let surface_nodes = session.surface_nodes();
+    if surface_nodes.len() != measurement.nodes.len()
+        || surface_nodes
+            .iter()
+            .zip(measurement.nodes.iter())
+            .any(|(surface, priced)| *surface != priced.seq)
+    {
+        return Err(CompactionError::invariant(
+            "compaction: token-meter surface does not match the current session surface",
+        ));
+    }
+    let first_idx = usize::from(
+        surface_nodes
+            .first()
+            .and_then(|head| system_head(session, *head))
+            .is_some(),
+    );
+    Ok((surface_nodes, first_idx))
+}
+
+/// The answered history: everything through the last reply and its tool
+/// results. Input no reply has answered stays behind it. With `keep_unread`,
+/// tool results no later reply has read stay too, with the message that
+/// called them.
+pub fn select_answered_range(
+    session: &Session,
+    measurement: &TokenMeasurement,
+    keep_unread: bool,
+) -> CompactionResult<Option<ShadowedRange>> {
+    if measurement.nodes.is_empty() {
+        return Ok(None);
+    }
+    let (surface_nodes, first_idx) = priced_surface(session, measurement)?;
+    let balanced = tool_pairing_cuts(session, &surface_nodes).map_err(CompactionError::Invariant)?;
+    let is_reply = |seq: &SessionSeq| {
+        session.event_at(*seq).is_some_and(|event| {
+            event.is_type("assistant/message") && session.derive_event_message(&event).is_some()
+        })
+    };
+    let is_result = |seq: &SessionSeq| session.event_at(*seq).is_some_and(|event| event.is_type("tool/result"));
+    let unread = keep_unread
+        .then(|| {
+            let reply = surface_nodes.iter().rposition(is_reply)?;
+            let result = surface_nodes.iter().rposition(is_result)?;
+            (result > reply && balanced[result + 1]).then_some(reply)
+        })
+        .flatten();
+    let mut keep_from = unread.unwrap_or(surface_nodes.len());
+    while keep_from > first_idx {
+        let seq = surface_nodes[keep_from - 1];
+        // The unread step's reply has answered the node before it, whatever its
+        // type. A checkpoint there holds nothing a new summary could add to.
+        let answered = is_reply(&seq)
+            || is_result(&seq)
+            || (unread == Some(keep_from)
+                && !session.event_at(seq).is_some_and(|event| {
+                    event.is_type("user/message")
+                        && event.data.get("source").is_some_and(is_compact_checkpoint_source)
+                }));
+        if answered && balanced[keep_from] {
+            break;
+        }
+        keep_from -= 1;
+    }
+    Ok((keep_from > first_idx).then(|| ShadowedRange {
+        start: surface_nodes[first_idx],
+        end: surface_nodes[keep_from - 1],
     }))
 }
 
@@ -882,12 +958,46 @@ async fn summarize_compaction(
             }
         }
     };
-    let checkpoint_message = create_user_message(
-        super::summarizer::frame_summary(&summary_result.summary),
-        compact_checkpoint_source(compaction_id, options.source_command_id.as_deref()),
-    );
+    let source = compact_checkpoint_source(compaction_id, options.source_command_id.as_deref());
+    let frame = |recent: Option<&str>| {
+        let content = frame_checkpoint(
+            &summary_result.summary,
+            recent,
+            options.quote.before_summary,
+            options.quote.include_failed_tool_calls,
+        );
+        create_user_message(content, source.clone())
+    };
+    let quote = |budget_tokens: u64| {
+        recent_messages(
+            session,
+            &prepared.selection.shadowed_seqs,
+            budget_tokens,
+            dependencies.meter.as_ref(),
+            &options.tool_result_limits,
+            options.quote.include_failed_tool_calls,
+        )
+    };
+    let recent = quote(options.quote.tokens);
+    let mut checkpoint_message = frame(recent.as_deref());
     // The checkpoint is text-only, so its fixed-heuristic price IS its route price.
-    let framed_summary_token_count = dependencies.meter.estimate_message(&checkpoint_message);
+    let mut framed_summary_token_count = dependencies.meter.estimate_message(&checkpoint_message);
+    let limit_tokens = prepared
+        .shadowed_route_token_count
+        .min(options.checkpoint_limit_tokens.unwrap_or(u64::MAX));
+    if recent.is_some() && framed_summary_token_count >= limit_tokens {
+        checkpoint_message = frame(None);
+        framed_summary_token_count = dependencies.meter.estimate_message(&checkpoint_message);
+        // A shorter quote may cost half of the room the summary alone leaves below the limit.
+        if let Some(shorter) = quote(limit_tokens.saturating_sub(framed_summary_token_count) / 2) {
+            let shortened = frame(Some(shorter.as_str()));
+            let shortened_token_count = dependencies.meter.estimate_message(&shortened);
+            if shortened_token_count < limit_tokens {
+                checkpoint_message = shortened;
+                framed_summary_token_count = shortened_token_count;
+            }
+        }
+    }
     if framed_summary_token_count >= prepared.shadowed_route_token_count {
         return Err(CompactionError::invariant(format!(
             "summary is not smaller than the shadowed content ({framed_summary_token_count} estimated framed tokens >= {})",

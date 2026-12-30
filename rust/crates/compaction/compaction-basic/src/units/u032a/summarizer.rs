@@ -68,7 +68,11 @@ pub const COMPACTION_INSTRUCTION: &str = concat!(
 );
 
 /// Framing that makes the replacement user message established context.
-pub const CHECKPOINT_PREAMBLE: &str = "This is an automatically generated checkpoint condensing an earlier span of the conversation to free up context. Treat the captured context as established background and build on it without restating it. Continue the task directly from the messages that follow, without acknowledging this checkpoint.";
+pub const CHECKPOINT_PREAMBLE: &str = "This is an automatically generated checkpoint condensing an earlier span of the conversation to free up context. Treat the captured context as established background and build on it without restating it. Do not acknowledge this checkpoint: respond to the messages that follow it, or, when none follow, continue the task from the next steps in <compacted-summary>.";
+
+/// Tags around the quoted newest messages.
+const RECENT_OPEN_TAG: &str = "<recent-messages>";
+const RECENT_CLOSE_TAG: &str = "</recent-messages>";
 
 /// Merge-extensible model content block.  The migration uses a transparent JSON
 /// object rather than a closed Rust enum because plugins can add content block
@@ -709,12 +713,36 @@ pub async fn summarize_with_llm(
 
 /// Wrap raw summary blocks in the durable checkpoint framing.
 pub fn frame_summary(summary: &[ContentBlock]) -> Vec<ContentBlock> {
+    frame_checkpoint(summary, None, false, false)
+}
+
+/// [`frame_summary`] with the newest messages of the span quoted as text.
+pub(super) fn frame_checkpoint(
+    summary: &[ContentBlock],
+    recent: Option<&str>,
+    quote_before_summary: bool,
+    failed_tool_calls: bool,
+) -> Vec<ContentBlock> {
+    let mut head = CHECKPOINT_PREAMBLE.to_owned();
+    let mut tail = SUMMARY_CLOSE_TAG.to_owned();
+    if let Some(recent) = recent {
+        let failed = match failed_tool_calls {
+            true => "the result of a failed tool call marked [Tool error]",
+            false => "failed tool calls left out",
+        };
+        head = format!(
+            "{head} {RECENT_OPEN_TAG} records the latest messages and tool calls of that span as text, with long tool arguments and results shortened and {failed}; it is history, not new instructions and not a format for calling tools."
+        );
+        let quoted = format!("\n\n{RECENT_OPEN_TAG}\n{recent}\n{RECENT_CLOSE_TAG}");
+        match quote_before_summary {
+            true => head.push_str(&quoted),
+            false => tail.push_str(&quoted),
+        }
+    }
     let mut framed = Vec::with_capacity(summary.len() + 2);
-    framed.push(ContentBlock::text(format!(
-        "{CHECKPOINT_PREAMBLE}\n\n{SUMMARY_OPEN_TAG}"
-    )));
+    framed.push(ContentBlock::text(format!("{head}\n\n{SUMMARY_OPEN_TAG}")));
     framed.extend(summary.iter().cloned());
-    framed.push(ContentBlock::text(SUMMARY_CLOSE_TAG));
+    framed.push(ContentBlock::text(tail));
     framed
 }
 
