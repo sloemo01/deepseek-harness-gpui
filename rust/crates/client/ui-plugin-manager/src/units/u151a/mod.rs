@@ -8,6 +8,8 @@
 //! transcription, and native page renderer.
 
 pub mod install_view;
+pub mod mine_copy;
+pub mod mine_model;
 pub mod page_model;
 pub mod page_view;
 pub mod style;
@@ -49,5 +51,6 @@ pub mod locales {
 
 pub use page_model::*;
 pub use page_view::{
-    Dispatch, PageGesture, PageInput, SlotContent, item_enable_switch, render_plugin_manager_page,
+    Dispatch, MineGesture, MineInput, PageGesture, PageInput, SlotContent, item_enable_switch,
+    render_plugin_manager_page,
 };

@@ -2210,6 +2210,7 @@ impl Render for PluginManagerSurface {
             install_registry_editor: self.install_registry_editor.clone(),
             row_filter_editors: &self.row_filter_editors,
             activated: self.activated.as_deref(),
+            mine: Default::default(),
         };
         let refresh_sequence = self
             .manager

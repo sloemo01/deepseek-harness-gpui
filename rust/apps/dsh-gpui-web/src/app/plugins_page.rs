@@ -16,6 +16,7 @@ mod forge;
 mod inspector;
 #[cfg(test)]
 mod list_baseline;
+mod mine;
 mod scroll_places;
 mod timeline;
 
@@ -678,6 +679,7 @@ pub struct PluginManagerSurface {
     scroll: gpui::ScrollHandle,
     scroll_places: scroll_places::ScrollPlaces,
     scrollbar: Scrollbar,
+    mine: mine::MineState,
     presets: AgentPresetSettingsState,
 }
 
@@ -810,6 +812,7 @@ impl PluginManagerSurface {
             scroll: Default::default(),
             scroll_places: Default::default(),
             scrollbar: Scrollbar::default(),
+            mine: Default::default(),
             presets: Default::default(),
         };
         let effects = this.manager.act(Action::Load, now_ms());
@@ -2750,7 +2753,14 @@ impl PluginManagerSurface {
                     }
                     _ => {}
                 }
-                self.act(action, cx)
+                // Closing the dialog after an install opens what it added.
+                let added = (action == Action::CloseInstall)
+                    .then(|| self.manager.snapshot().install.installed.clone())
+                    .flatten();
+                self.act(action, cx);
+                if let Some(name) = added {
+                    self.mine_open_installed(name);
+                }
             }
             PageGesture::Navigate(view) => {
                 // Opening a package card dismisses a pending activation entry.
@@ -2807,11 +2817,16 @@ impl PluginManagerSurface {
 
     fn receive(&mut self, event: Event, cx: &mut Context<Self>) {
         let packages_changed = matches!(event, Event::Packages(..));
+        let open_before = self.mine_open_package();
         let effects = self.manager.receive(event, now_ms());
         if packages_changed {
             self.update_discover_tab(cx);
         }
         self.run_effects(effects, cx);
+        if packages_changed {
+            self.mine_follow_packages(open_before, cx);
+        }
+        self.mine_follow_highlight();
         self.ensure_inputs(cx);
         cx.notify();
     }
@@ -3755,6 +3770,7 @@ impl Render for PluginManagerSurface {
             )
             .right(px(2.0))
             .into_any_element();
+        let mine = self.mine_input(cx);
         let input = PageInput {
             snapshot: self.manager.snapshot(),
             navigation: &self.navigation,
@@ -3777,6 +3793,7 @@ impl Render for PluginManagerSurface {
             install_registry_editor: self.install_registry_editor.clone(),
             row_filter_editors: &self.row_filter_editors,
             activated: self.activated.as_deref(),
+            mine,
         };
         let refresh_sequence = self
             .manager

@@ -509,6 +509,18 @@ pub fn filter_rows<'a>(rows: &'a [PackageRow], query: &str) -> Vec<&'a PackageRo
     ranked.into_iter().map(|(_, _, row)| row).collect()
 }
 
+/// Whether every word of `query` is found in one of the names, loosely: as a
+/// part of it or as letters in order from the start of a word.
+pub fn name_match(query: &str, names: &[&str]) -> bool {
+    query.split_whitespace().map(strip_text).all(|term| {
+        let folded = fold_text(&term);
+        names.iter().any(|name| {
+            fold_text(name).contains(&folded)
+                || fuzzy_word_start_score(&folded, &term, &strip_text(name)).is_some()
+        })
+    })
+}
+
 /// Rows visibility and filtering state used by the components section.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RowsVisibility {

@@ -3,7 +3,11 @@
 use super::*;
 use crate::stack_segment::measurement::{current, measured};
 use dsh_client_ui_plugin_manager::units::{
-    u151a::{INSTALLED_TAB, page_view::InstalledCardProbe},
+    u151a::{
+        INSTALLED_TAB, MineInput,
+        mine_model::GroupId,
+        page_view::InstalledCardProbe,
+    },
     u153b::{
         protocol::{Bundle, BundleRow},
         state::Status,
@@ -18,6 +22,8 @@ use std::{cell::RefCell, collections::BTreeSet, mem};
 const PREFIX: &str = "fixture-plugin-";
 const STEP: f32 = -32.0;
 const STEPS: usize = 4;
+/// Low enough that even 16 rows scroll in the left column.
+const HEIGHT: f32 = 500.0;
 
 fn bundle(index: usize) -> Bundle<BundleRow> {
     Bundle {
@@ -62,6 +68,7 @@ struct Installed {
     manager: Manager,
     navigation: Navigation,
     scroll: ScrollHandle,
+    column_scroll: ScrollHandle,
     scrollbar: Scrollbar,
     tabs: [Tab; 1],
     dispatch: Dispatch,
@@ -74,6 +81,7 @@ impl Installed {
             manager: loaded_manager(rows),
             navigation: Navigation::default(),
             scroll: ScrollHandle::new(),
+            column_scroll: ScrollHandle::new(),
             scrollbar: Scrollbar::default(),
             // Keep the native wide, tabbed header without mounting another page.
             tabs: [Tab {
@@ -98,7 +106,7 @@ impl Render for Installed {
         let scrollbar = self
             .scrollbar
             .always(
-                &self.scroll,
+                &self.column_scroll,
                 theme.scrollbar_thumb(Elevation::L1, false),
                 theme.scrollbar_thumb(Elevation::L1, true),
             )
@@ -117,7 +125,13 @@ impl Render for Installed {
                 viewport_height: viewport.height.into(),
                 install_spec_focused: false,
                 scroll: self.scroll.clone(),
-                body_scrollbar: Some(scrollbar),
+                body_scrollbar: None,
+                mine: MineInput {
+                    scroll: self.column_scroll.clone(),
+                    scrollbar: Some(scrollbar),
+                    expanded: [GroupId::Installed].into(),
+                    ..MineInput::default()
+                },
                 slots: SlotContent::default(),
                 row_filters: &HashMap::new(),
                 version_disclosures: &HashMap::new(),
@@ -257,7 +271,7 @@ fn baseline(rows: usize, probe: bool) {
             ..Shell::default()
         }
     });
-    cx.simulate_resize(size(px(1280.0), px(821.0)));
+    cx.simulate_resize(size(px(1280.0), px(HEIGHT)));
     cx.run_until_parked();
 
     let start = gpui::Instant::now();
@@ -300,7 +314,7 @@ fn baseline(rows: usize, probe: bool) {
         let scroll = page.read_with(cx, |page, _| {
             assert_eq!(page.navigation.tab, INSTALLED_TAB);
             assert!(matches!(page.navigation.view, View::List));
-            page.scroll.clone()
+            page.column_scroll.clone()
         });
         assert_eq!(scroll.offset().y, px(0.0));
         assert!(scroll.max_offset().height > px(-STEP * STEPS as f32));
@@ -402,6 +416,33 @@ fn baseline(rows: usize, probe: bool) {
             open/wheel/bottom/top/closed-retained {bytes:?}"
         );
     }
+    app.quit();
+}
+
+/// The column draws the rows near the view, not all of them.
+#[test]
+fn installed_list_builds_only_rows_near_the_view() {
+    let mut app = TestAppContext::single();
+    app.update(|cx| dsh_ui_prelude::init(cx, dsh_ui_prelude::Appearance::Dark, Locale::En));
+    let (shell, cx) = app.add_window_view(|_, cx| {
+        init_probe(cx);
+        Shell { probe: true, ..Shell::default() }
+    });
+    cx.simulate_resize(size(px(1280.0), px(HEIGHT)));
+    cx.run_until_parked();
+    SAMPLE.with_borrow_mut(|sample| *sample = Some(Sample::default()));
+    shell.update(cx, |shell, cx| {
+        shell.page = Some(cx.new(|cx| Installed::new(300, cx)));
+        shell.shown = true;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let pictures = SAMPLE.with_borrow_mut(|sample| sample.take().unwrap().pictures);
+    // 500px of window and 200px beyond it hold under 25 rows of 36px.
+    assert!(pictures.iter().all(|picture| picture.built <= 25), "{pictures:?}");
+    assert!(pictures.iter().any(|picture| picture.built > 0), "{pictures:?}");
+    assert!(cx.debug_bounds("plugin-mine-row-fixture-plugin-0000").is_some());
+    assert!(cx.debug_bounds("plugin-mine-row-fixture-plugin-0299").is_none());
     app.quit();
 }
 

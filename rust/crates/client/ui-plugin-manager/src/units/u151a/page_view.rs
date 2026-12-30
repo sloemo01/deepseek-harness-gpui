@@ -25,7 +25,7 @@ use dsh_ui_prelude::{
     div,
     gpui::{
         self, Animation, AnimationExt, AnyElement, App, Div, ElementId, Entity, FontWeight, Hsla,
-        MouseButton, SharedString, Window, anchored, canvas, deferred, point, prelude::*, rgba,
+        MouseButton, SharedString, Window, anchored, canvas, deferred, point, prelude::*,
     },
     hint::{Side, hint},
     icon,
@@ -48,6 +48,7 @@ use crate::units::{
 };
 
 use super::{
+    mine_copy::mine_text,
     page_model::{
         self, CARD_ARTWORK_SIZE, INSTALLED_TAB, PackageStatus, ROW_ARTWORK_SIZE, derive_lists,
         derive_page, display_package, display_row, filter_rows, package_status, parts_summary,
@@ -56,6 +57,9 @@ use super::{
     },
     style,
 };
+
+mod mine_view;
+pub use mine_view::{MineGesture, MineInput};
 
 /// Gesture emitted by the page. `Manager` payloads are exactly the reducer's actions;
 /// navigation and activation are registration-owned local state.
@@ -214,6 +218,8 @@ pub struct PageInput<'a> {
     /// Controlled native row filter editors keyed as `package#row`.
     pub row_filter_editors: &'a HashMap<String, Entity<ComposerInput>>,
     pub activated: Option<&'a str>,
+    /// The left column of "My plugins".
+    pub mine: MineInput,
 }
 
 pub(crate) fn tr(locale: Locale, key: &str, params: &[(&str, &str)]) -> String {
@@ -427,16 +433,6 @@ fn tag(text: String, tone: Option<dsh_ui_prelude::gpui::Rgba>, cx: &App) -> AnyE
         .text_color(color)
         .child(text)
         .into_any_element()
-}
-
-fn color_mix_in_srgb(first: gpui::Rgba, first_amount: f32, second: gpui::Rgba) -> gpui::Rgba {
-    let second_amount = 1.0 - first_amount;
-    gpui::Rgba {
-        r: first.r * first_amount + second.r * second_amount,
-        g: first.g * first_amount + second.g * second_amount,
-        b: first.b * first_amount + second.b * second_amount,
-        a: first.a * first_amount + second.a * second_amount,
-    }
 }
 
 fn clickable(
@@ -989,6 +985,16 @@ fn reason_line(text: String, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+fn can_switch(pkg: &PackageView, busy: bool) -> bool {
+    !(busy
+        || pkg.read_only_reason.is_some()
+        || (!pkg.enabled
+            && pkg.error.as_ref().is_some_and(|error| {
+                error.code == crate::units::u153b::protocol::ErrorCode::UnsupportedPlatform
+                    || !(pkg.availability == Availability::Missing && pkg.install_target.is_some())
+            })))
+}
+
 fn enable_switch(
     pkg: &PackageView,
     _title: &str,
@@ -998,13 +1004,7 @@ fn enable_switch(
     cx: &App,
     overlay: Option<AnyElement>,
 ) -> AnyElement {
-    let enabled = !(busy
-        || pkg.read_only_reason.is_some()
-        || (!pkg.enabled
-            && pkg.error.as_ref().is_some_and(|error| {
-                error.code == crate::units::u153b::protocol::ErrorCode::UnsupportedPlatform
-                    || !(pkg.availability == Availability::Missing && pkg.install_target.is_some())
-            })));
+    let enabled = can_switch(pkg, busy);
     let name = pkg.name.clone();
     div()
         .flex()
@@ -1046,260 +1046,6 @@ fn enable_switch(
                 ))
                 .children(overlay),
         )
-        .into_any_element()
-}
-
-/// A card whose whole surface opens its details.
-fn card_link(
-    id: String,
-    open: PageGesture,
-    dispatch: Dispatch,
-    cx: &App,
-) -> dsh_ui_prelude::gpui::Stateful<Div> {
-    let p = cx.theme().palette;
-    clickable(
-        div()
-            .flex()
-            .flex_col()
-            .flex_none()
-            .min_w_0()
-            .mx(px(style::cards::CARD_MARGIN_X))
-            .rounded(px(radius::XL))
-            .hover(move |style| style.bg(p.alias_interactive_bg_hover)),
-        ElementId::Name(SharedString::from(id)),
-        true,
-        open,
-        dispatch,
-        cx,
-    )
-}
-
-fn card_head(
-    title: &str,
-    description: Option<String>,
-    description_elements: Vec<AnyElement>,
-    tags: Vec<AnyElement>,
-    artwork_el: AnyElement,
-    end: Option<AnyElement>,
-    cx: &App,
-) -> AnyElement {
-    let p = cx.theme().palette;
-    let title = div()
-        .min_w_0()
-        .max_w_full()
-        .text_size(px(style::cards::TITLE_FONT))
-        .line_height(px(style::cards::TITLE_LINE))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(p.alias_label_primary)
-        .whitespace_nowrap()
-        .text_ellipsis()
-        .overflow_hidden()
-        .child(title.to_owned());
-    div()
-        .flex()
-        .items_center()
-        .gap(px(style::cards::CARD_HEAD_GAP))
-        .p(px(style::cards::HEAD_INSET))
-        .child(artwork_el)
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .gap(px(style::cards::MAIN_GAP))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .flex_wrap()
-                        .gap(px(style::cards::TITLE_ROW_GAP))
-                        .min_w_0()
-                        .child(title)
-                        .children(tags),
-                )
-                .children(description.map(|description| {
-                    truncated(description)
-                        .text_size(px(style::cards::DESCRIPTION_FONT))
-                        .line_height(px(style::cards::DESCRIPTION_LINE))
-                        .text_color(p.alias_label_tertiary)
-                        .into_any_element()
-                }))
-                .children(description_elements.into_iter().map(|description| {
-                    truncated(description)
-                        .text_size(px(style::cards::DESCRIPTION_FONT))
-                        .line_height(px(style::cards::DESCRIPTION_LINE))
-                        .text_color(p.alias_label_tertiary)
-                })),
-        )
-        .children(end)
-        .into_any_element()
-}
-
-fn package_card(
-    pkg: &PackageView,
-    locale: Locale,
-    busy: bool,
-    highlighted: bool,
-    newer: Option<&str>,
-    in_more: bool,
-    dispatch: Dispatch,
-    cx: &App,
-    switch_overlay: Option<AnyElement>,
-) -> AnyElement {
-    let p = cx.theme().palette;
-    let (title, description, beta) = display_package(pkg, |text| resolve_text(text, locale));
-    let status = package_status(pkg);
-    let mut tags = Vec::new();
-    if beta {
-        tags.push(tag(
-            tr0(locale, "statusBeta"),
-            Some(p.alias_state_business_primary),
-            cx,
-        ));
-    }
-    tags.extend(status_tag(status, locale, cx));
-    if pkg.availability == Availability::Missing {
-        tags.push(tag(
-            tr0(
-                locale,
-                if pkg.installed {
-                    "statusMissingFiles"
-                } else {
-                    "statusNotInstalled"
-                },
-            ),
-            None,
-            cx,
-        ));
-    }
-    if update_available(pkg) || newer.is_some() {
-        tags.push(tag(
-            tr0(locale, "statusUpdateAvailable"),
-            Some(p.alias_state_business_primary),
-            cx,
-        ));
-    }
-    let open = PageGesture::Navigate(View::Package {
-        name: pkg.name.clone(),
-        origin: Origin {
-            from_more: in_more,
-            return_tab: None,
-        },
-    });
-    let mut card = card_link(
-        format!("package-{}-open", pkg.name),
-        open,
-        dispatch.clone(),
-        cx,
-    )
-    .child(card_head(
-        &title,
-        description,
-        Vec::new(),
-        tags,
-        artwork(
-            pkg.meta.as_ref().and_then(|meta| meta.icon.as_deref()),
-            PluginArtworkKind::Default,
-            CARD_ARTWORK_SIZE,
-            false,
-            cx,
-        ),
-        Some(enable_switch(
-            pkg,
-            &title,
-            busy,
-            locale,
-            dispatch,
-            cx,
-            switch_overlay,
-        )),
-        cx,
-    ));
-    if let Some(meta) = &pkg.meta
-        && let Some(error) = &meta.error
-    {
-        card = card.child(reason_line(
-            tr(locale, "metadataError", &[("error", error)]),
-            cx,
-        ));
-    }
-    if let Some(error) = &pkg.error
-        && (status == PackageStatus::NotRunning
-            || error.code == crate::units::u153b::protocol::ErrorCode::UnsupportedPlatform)
-    {
-        card = card.child(reason_line(
-            management_text(
-                error.code,
-                error.diagnostic.as_deref(),
-                &[],
-                &error.platforms,
-                false,
-                &|key, params| tr(locale, key, params),
-            ),
-            cx,
-        ));
-    }
-    if !highlighted {
-        return card.into_any_element();
-    }
-    // `dsh-plugin-highlight`: a 2 px ring at 40% accent fading out over
-    // 2400 ms ease-out.
-    let accent = Hsla::from(p.alias_state_business_primary);
-    card.with_animation(
-        SharedString::from(format!("plugin-highlight-{}", pkg.name)),
-        Animation::new(Duration::from_millis(2400))
-            .with_easing(|t| motion::cubic_bezier((0.0, 0.0, 0.58, 1.0), t)),
-        move |card, t| {
-            card.shadow(vec![gpui::BoxShadow {
-                color: accent.opacity(0.4 * (1.0 - t)),
-                offset: point(px(0.0), px(0.0)),
-                blur_radius: px(0.0),
-                spread_radius: px(2.0 * (1.0 - t)),
-            }])
-        },
-    )
-    .into_any_element()
-}
-
-fn item_card(
-    item: &OfficialItem,
-    summary: Vec<AnyElement>,
-    controls: Vec<AnyElement>,
-    _locale: Locale,
-    dispatch: Dispatch,
-    cx: &App,
-) -> AnyElement {
-    let mut tags = Vec::new();
-    let end = (!controls.is_empty()).then(|| {
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            // The surrounding card opens the item; its control does not.
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .children(controls)
-            .into_any_element()
-    });
-    let open = PageGesture::Navigate(View::Item {
-        id: item.id.clone(),
-    });
-    card_link(format!("item-{}-open", item.id), open, dispatch, cx)
-        .child(card_head(
-            &item.label,
-            None,
-            summary,
-            std::mem::take(&mut tags),
-            artwork(
-                item.icon.as_deref(),
-                item_artwork_kind(&item.id),
-                CARD_ARTWORK_SIZE,
-                false,
-                cx,
-            ),
-            end,
-            cx,
-        ))
         .into_any_element()
 }
 
@@ -1348,76 +1094,6 @@ pub fn item_enable_switch(
             cx,
         ))
         .into_any_element()
-}
-
-fn render_group(
-    id: &'static str,
-    heading: String,
-    cards: Vec<AnyElement>,
-    more_action: Option<(String, PageGesture, Dispatch)>,
-    cx: &App,
-) -> Option<AnyElement> {
-    if cards.is_empty() && more_action.is_none() {
-        return None;
-    }
-    let p = cx.theme().palette;
-    Some(
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(style::cards::GROUP_GAP))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(style::cards::GROUP_HEAD_GAP))
-                    .child(
-                        text(
-                            heading,
-                            style::cards::GROUP_TITLE_FONT,
-                            style::cards::GROUP_TITLE_LINE,
-                            p.alias_label_primary,
-                        )
-                        .flex_1()
-                        .font_weight(FontWeight::MEDIUM),
-                    )
-                    .children(more_action.map(|(label, gesture, dispatch)| {
-                        let ink =
-                            color_mix_in_srgb(p.alias_label_secondary, 0.6, p.alias_label_tertiary);
-                        clickable(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(style::cards::MORE_GAP))
-                                .h(px(style::cards::MORE_HEIGHT))
-                                .mr(px(-style::cards::MORE_OVERRUN))
-                                .px(px(style::cards::MORE_OVERRUN))
-                                .rounded(px(radius::SM))
-                                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                                .child(text(label, 14.0, 22.0, ink))
-                                .child(
-                                    icon("chevron-right-outline")
-                                        .size(style::cards::MORE_ICON)
-                                        .color(ink),
-                                ),
-                            ElementId::Name(SharedString::from(format!("{id}-more"))),
-                            true,
-                            gesture,
-                            dispatch,
-                            cx,
-                        )
-                        .into_any_element()
-                    })),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(style::cards::LIST_GAP))
-                    .children(cards),
-            )
-            .into_any_element(),
-    )
 }
 
 fn row_view(
@@ -1813,7 +1489,7 @@ fn detail_top(
     crumb: String,
     icon_el: AnyElement,
     actions: Vec<AnyElement>,
-    back: PageGesture,
+    back: Option<PageGesture>,
     dispatch: Dispatch,
     cx: &App,
 ) -> AnyElement {
@@ -1822,7 +1498,8 @@ fn detail_top(
         .flex()
         .flex_col()
         .pt(px(style::detail::TOP_INSET))
-        .child(self::crumb(crumb, back, dispatch.clone(), cx))
+        // A plugin picked in the left column has nothing to go back to.
+        .children(back.map(|back| self::crumb(crumb, back, dispatch.clone(), cx)))
         .child(
             div()
                 .flex()
@@ -1929,7 +1606,6 @@ fn package_detail(
     version_disclosures: &HashMap<String, crate::units::u153c::versions::Disclosure>,
     locale: Locale,
     busy: bool,
-    in_more: bool,
     return_tab: Option<String>,
     slots: &mut SlotContent,
     dispatch: Dispatch,
@@ -2040,14 +1716,8 @@ fn package_detail(
     }
     tags.extend(slots.detail_badges.remove(&pkg.name).unwrap_or_default());
 
-    let crumb_root = tr0(locale, if in_more { "moreTitle" } else { "crumbRoot" });
-    let back = if let Some(tab) = return_tab {
-        PageGesture::Tab(tab)
-    } else if in_more {
-        PageGesture::Navigate(View::More)
-    } else {
-        PageGesture::Navigate(View::List)
-    };
+    let crumb_root = tr0(locale, "crumbRoot");
+    let back = return_tab.map(PageGesture::Tab);
     let mut documents = slots.bundle_documents.remove(&pkg.name).unwrap_or_default();
     let mut bundle_configs = if ledger.bundles.contains(&pkg.name) {
         slots.bundle_configs.remove(&pkg.name).unwrap_or_default()
@@ -2290,7 +1960,7 @@ fn item_detail(
                 cx,
             ),
             actions,
-            PageGesture::Navigate(View::List),
+            None,
             dispatch,
             cx,
         ))
@@ -2337,65 +2007,6 @@ fn item_detail(
                 .children(sections),
         )
         .into_any_element()
-}
-
-fn skeleton(animate: bool, cx: &App) -> AnyElement {
-    let p = cx.theme().palette;
-    let bar = move |width: f32| {
-        div()
-            .h(px(style::cards::SKELETON_BAR_HEIGHT))
-            .w(px(width))
-            .rounded(px(radius::XS))
-            .bg(p.alias_bg_skeleton)
-            .into_any_element()
-    };
-    let body = move || div()
-        .flex()
-        .flex_col()
-        .gap(px(style::cards::GROUP_GAP))
-        .child(bar(style::cards::SKELETON_HEADING_WIDTH))
-        .children((0..4).map(move |_| {
-            div()
-                .flex()
-                .items_center()
-                .gap(px(style::cards::CARD_HEAD_GAP))
-                .p(px(style::cards::HEAD_INSET))
-                .child(
-                    div()
-                        .size(px(style::cards::ICON))
-                        .rounded(px(radius::LG))
-                        .bg(p.alias_bg_skeleton),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_1()
-                        .flex_col()
-                        .gap(px(8.0))
-                        .child(bar(style::cards::SKELETON_TITLE_WIDTH))
-                        .child(bar(style::cards::SKELETON_DESCRIPTION_WIDTH)),
-                )
-                .child(
-                    div()
-                        .w(px(style::cards::SKELETON_ACTIONS_WIDTH))
-                        .h(px(style::cards::SKELETON_ACTIONS_HEIGHT)),
-                )
-                .into_any_element()
-        }));
-    if !animate {
-        return body().into_any_element();
-    }
-    gpui::live("plugin-loading-pulse", Duration::from_secs(2), move |time| {
-        let delta = if time <= 0.4 {
-            time / 0.4
-        } else {
-            (0.8 - time) / 0.4
-        };
-        let eased = motion::cubic_bezier((0.36, 0.0, 0.64, 1.0), delta);
-        body().w_full().opacity(1.0 - 0.4 * eased)
-    })
-    .filling()
-    .into_any_element()
 }
 
 fn add_existing_menu_item(
@@ -2885,7 +2496,7 @@ fn tab_strip(input: &PageInput<'_>, dispatch: Dispatch, cx: &App) -> Option<AnyE
     }
     let p = cx.theme().palette;
     let selected = input.navigation.tab.clone();
-    let mut tabs = vec![(INSTALLED_TAB.to_owned(), tr0(input.locale, "installedTab"))];
+    let mut tabs = vec![(INSTALLED_TAB.to_owned(), mine_text(input.locale, "tab").to_owned())];
     tabs.extend(
         input
             .tabs
@@ -3011,6 +2622,7 @@ fn read_failure(locale: Locale, refresh_failed: bool, dispatch: Dispatch, cx: &A
     let p = cx.theme().palette;
     div()
         .flex()
+        .flex_wrap()
         .items_center()
         .gap(px(10.0))
         .child(
@@ -3098,47 +2710,16 @@ pub fn render_plugin_manager_page(
         .gap(px(style::page::BODY_GAP));
 
     let inset = style::page_inline_inset(input.viewport_width);
-    // The More list keeps its heading above the scrolling body.
-    let more_head = derived.shows_more_list.then(|| {
-        div()
-            .flex()
-            .flex_none()
-            .justify_center()
-            .w_full()
-            .px(px(inset))
-            .pt(px(style::page::TOP_INSET))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .w_full()
-                    .max_w(px(style::page::CONTENT_MAX_WIDTH))
-                    .child(ghost_button(
-                        ElementId::Name("plugin-more-back".into()),
-                        icon("chevron-left-outline")
-                            .medium()
-                            .size(20.0)
-                            .color(p.alias_label_secondary),
-                        true,
-                        PageGesture::Navigate(View::List),
-                        dispatch.clone(),
-                        cx,
-                    ))
-                    .child(
-                        text(
-                            tr0(input.locale, "moreTitle"),
-                            style::page::TITLE_FONT,
-                            style::page::TITLE_LINE,
-                            p.alias_label_primary,
-                        )
-                        .font_weight(FontWeight::MEDIUM),
-                    ),
-            )
-    });
-
+    // "My plugins" has its header in place and two columns below it, or one
+    // of the two in a narrow window.
+    let mine = derived.on_installed;
+    let one_column = input.viewport_width < mine_view::ONE_COLUMN_BELOW;
+    let has_detail = loaded
+        && (derived.open_package.is_some()
+            || matches!(&input.navigation.view, View::Item { id } if input.ledger.items.iter().any(|item| &item.id == id)));
     let mut bar = None;
-    if derived.shows_main_list {
+    let mut top = None;
+    if derived.shows_main_list || (mine && !(one_column && has_detail)) {
         let add_actions = std::mem::take(&mut input.slots.add_actions);
         let header = page_header(
             &input,
@@ -3150,12 +2731,17 @@ pub fn render_plugin_manager_page(
             cx,
         );
         let wide = input.viewport_width >= 768.0;
+        // The columns below scroll by themselves, so this header stays as it
+        // is at the top of the other tabs.
+        let offset = if mine { 0.0 } else { (-f32::from(input.scroll.offset().y)).max(0.0) };
+        let mut over = None;
+        let mut flowing = None;
+        let mut height = 0.0;
         if let Some(tabs) = tab_strip(&input, dispatch.clone(), cx).filter(|_| wide) {
-            let offset = (-f32::from(input.scroll.offset().y)).max(0.0);
-            bar = Some(header.over_page_with_tabs(tabs, offset, inset, cx));
-            body = body.child(div().flex_none().h(px(HeaderParts::TABBED_HEIGHT)));
+            over = Some(header.over_page_with_tabs(tabs, offset, inset, cx));
+            height = HeaderParts::TABBED_HEIGHT;
         } else if let Some(tabs) = tab_strip(&input, dispatch.clone(), cx) {
-            body = body.child(
+            flowing = Some(
                 div()
                     .flex()
                     .flex_col()
@@ -3164,11 +2750,22 @@ pub fn render_plugin_manager_page(
                     .child(tabs),
             );
         } else if !wide {
-            body = body.child(header.in_flow());
+            flowing = Some(header.in_flow());
         } else {
-            let offset = (-f32::from(input.scroll.offset().y)).max(0.0);
-            bar = Some(header.over_page(offset, inset, cx));
-            body = body.child(div().flex_none().h(px(HeaderParts::HEIGHT)));
+            over = Some(header.over_page(offset, inset, cx));
+            height = HeaderParts::HEIGHT;
+        }
+        if mine {
+            top = Some(match flowing {
+                Some(flowing) => div().flex_none().w_full().px(px(inset)).child(flowing),
+                None => div().relative().flex_none().w_full().h(px(height)).children(over),
+            });
+        } else {
+            bar = over;
+            body = body.children(flowing);
+            if height > 0.0 {
+                body = body.child(div().flex_none().h(px(height)));
+            }
         }
     }
 
@@ -3204,31 +2801,7 @@ pub fn render_plugin_manager_page(
         }
     }
 
-    if derived.installed_cards && !loaded {
-        if snapshot.status == Status::Loading {
-            body = body.child(skeleton(input.animate_loading, cx));
-        } else if snapshot.status == Status::Unavailable {
-            body = body.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .child(state_dot(
-                        page_model::DotState::Idle,
-                        ElementId::Name("plugin-unavailable-dot".into()),
-                        cx,
-                    ))
-                    .child(text(
-                        tr0(input.locale, "unavailable"),
-                        13.0,
-                        20.0,
-                        p.alias_label_tertiary,
-                    )),
-            );
-        }
-    }
-
-    if !derived.shows_cards && snapshot.status == Status::Error && !refreshing {
+    if (one_column || !mine) && !derived.shows_cards && snapshot.status == Status::Error && !refreshing {
         body = body.child(read_failure(
             input.locale,
             snapshot.refresh_status == crate::units::u153b::state::RefreshStatus::Failed,
@@ -3279,10 +2852,10 @@ pub fn render_plugin_manager_page(
                             cx,
                         ),
                         actions,
-                        PageGesture::Navigate(View::Package {
+                        Some(PageGesture::Navigate(View::Package {
                             name: pkg.name.clone(),
                             origin: Origin::default(),
-                        }),
+                        })),
                         dispatch.clone(),
                         cx,
                     ))
@@ -3380,7 +2953,6 @@ pub fn render_plugin_manager_page(
                 input.version_disclosures,
                 input.locale,
                 busy,
-                derived.back_to_more,
                 derived.return_tab.clone(),
                 &mut input.slots,
                 dispatch.clone(),
@@ -3399,170 +2971,28 @@ pub fn render_plugin_manager_page(
         }
     }
 
-    if loaded && derived.installed_cards && derived.open_package.is_none() {
-        let in_more = derived.shows_more_list;
-        let mut installed = div()
-            .flex()
-            .flex_col()
-            .gap(px(style::page::INSTALLED_PANEL_GAP));
-        if in_more {
-            let cards = lists
-                .more
-                .iter()
-                .map(|pkg| {
-                    package_card(
-                        pkg,
-                        input.locale,
-                        snapshot.bundle_busy(&pkg.name),
-                        snapshot.highlight.as_deref() == Some(pkg.name.as_str()),
-                        version_update(snapshot.versions.get(&pkg.name)),
-                        true,
-                        dispatch.clone(),
-                        cx,
-                        input.slots.package_switch_overlays.remove(&pkg.name),
-                    )
-                })
-                .collect::<Vec<_>>();
-            installed = installed.child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(style::cards::LIST_GAP))
-                    .children(cards),
-            );
-        } else {
-            let basics = input
-                .ledger
-                .items
-                .iter()
-                .map(|item| {
-                    item_card(
-                        item,
-                        input
-                            .slots
-                            .item_summaries
-                            .remove(&item.id)
-                            .unwrap_or_default(),
-                        input
-                            .slots
-                            .item_controls
-                            .remove(&item.id)
-                            .unwrap_or_default(),
-                        input.locale,
-                        dispatch.clone(),
-                        cx,
-                    )
-                })
-                .collect::<Vec<_>>();
-            let ext_cards = lists
-                .extensions
-                .iter()
-                .map(|pkg| {
-                    package_card(
-                        pkg,
-                        input.locale,
-                        snapshot.bundle_busy(&pkg.name),
-                        snapshot.highlight.as_deref() == Some(pkg.name.as_str()),
-                        version_update(snapshot.versions.get(&pkg.name)),
-                        false,
-                        dispatch.clone(),
-                        cx,
-                        input.slots.package_switch_overlays.remove(&pkg.name),
-                    )
-                })
-                .collect::<Vec<_>>();
-            let mine_cards = lists
-                .mine
-                .iter()
-                .map(|pkg| {
-                    let card = package_card(
-                        pkg,
-                        input.locale,
-                        snapshot.bundle_busy(&pkg.name),
-                        snapshot.highlight.as_deref() == Some(pkg.name.as_str()),
-                        version_update(snapshot.versions.get(&pkg.name)),
-                        false,
-                        dispatch.clone(),
-                        cx,
-                        input.slots.package_switch_overlays.remove(&pkg.name),
-                    );
-                    #[cfg(feature = "test-support")]
-                    if let Some(probe) = card_probe {
-                        (probe.card_built)(&pkg.name);
-                        return ProbedCard {
-                            card,
-                            name: pkg.name.clone(),
-                            painted: probe.card_painted,
-                        }
-                        .into_any_element();
-                    }
-                    card
-                })
-                .collect::<Vec<_>>();
-            if basics.is_empty()
-                && ext_cards.is_empty()
-                && mine_cards.is_empty()
-                && snapshot.status != Status::Error
-            {
-                installed = installed.child(text(
-                    tr0(input.locale, "empty"),
-                    13.0,
-                    20.0,
-                    p.alias_label_tertiary,
-                ));
-            } else {
-                if let Some(group) =
-                    render_group("basic", tr0(input.locale, "basicTitle"), basics, None, cx)
-                {
-                    installed = installed.child(group);
-                }
-                let more_action = (!lists.more.is_empty()).then(|| {
-                    (
-                        tr0(input.locale, "moreAction"),
-                        PageGesture::Navigate(View::More),
-                        dispatch.clone(),
-                    )
-                });
-                if let Some(group) = render_group(
-                    "extensions",
-                    tr0(input.locale, "extensionsTitle"),
-                    ext_cards,
-                    more_action,
-                    cx,
-                ) {
-                    installed = installed.child(group);
-                }
-                if let Some(group) = render_group(
-                    "bundles",
-                    tr0(input.locale, "bundlesTitle"),
-                    mine_cards,
-                    None,
-                    cx,
-                ) {
-                    installed = installed.child(group);
-                }
-            }
-        }
-        if snapshot.status == Status::Error && !refreshing {
-            installed = installed.child(read_failure(
-                input.locale,
-                snapshot.refresh_status == crate::units::u153b::state::RefreshStatus::Failed,
-                dispatch.clone(),
-                cx,
-            ));
-        }
-        body = body.child(installed);
-    }
-
+    // In a narrow window the list has no page beside it; the activation entry
+    // then stands above the list.
+    let list_alone = mine && one_column && !has_detail;
+    let mut activation = None;
     if let Some(activated) = input.activated
         && derived.on_installed
         && !snapshot.install.open
         && let Some(children) = input.slots.bundle_activations.remove(activated)
     {
-        body = body.child(div().children(children));
+        let entry = div().flex().flex_col().flex_none().children(children);
+        if list_alone {
+            activation = Some(entry);
+        } else {
+            body = body.child(entry);
+        }
+    }
+    if mine && !one_column && loaded && !has_detail {
+        body = body.child(mine_view::nothing_open(&input, &lists, cx));
     }
 
     // Full width, so a card's highlight can reach past the column.
+    let columns = mine && !one_column;
     let scroll_body = div()
         .id("plugin-page-body")
         .flex()
@@ -3570,16 +3000,18 @@ pub fn render_plugin_manager_page(
         .flex_1()
         .min_h_0()
         .w_full()
-        .items_center()
-        .px(px(inset))
-        .when(derived.shows_more_list, |page| {
-            page.pt(px(style::page::BODY_INITIAL_TOP_PADDING))
-        })
+        .when(!columns, |page| page.items_center().px(px(inset)))
+        .when(columns, |page| page.items_start().pl(px(mine_view::COLUMN_GAP)).pr(px(inset)))
         .pb(px(style::page::BODY_BOTTOM_PADDING))
         .overflow_y_scroll()
         .track_scroll(&input.scroll)
-        .child(div().flex().flex_none().justify_center().w_full().child(body));
-    let scroll_body = if let Some(scrollbar) = input.body_scrollbar {
+        .child(if columns {
+            let width = style::page::CONTENT_MAX_WIDTH - input.mine.width - mine_view::COLUMN_GAP;
+            div().flex().flex_none().w_full().child(body.flex_basis(px(width)))
+        } else {
+            div().flex().flex_none().justify_center().w_full().child(body)
+        });
+    let scroll_body = if let Some(scrollbar) = input.body_scrollbar.take() {
         div()
             .relative()
             .flex()
@@ -3594,6 +3026,63 @@ pub fn render_plugin_manager_page(
     } else {
         scroll_body.into_any_element()
     };
+    let content = if !mine {
+        scroll_body
+    } else if one_column {
+        if has_detail {
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .child(mine_view::back_bar(input.locale, dispatch.clone(), cx))
+                .child(scroll_body)
+                .into_any_element()
+        } else {
+            let column = mine_view::sidebar(
+                mine_view::Column { input: &mut input, lists: &lists, dispatch: dispatch.clone() },
+                true,
+                cx,
+            );
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .px(px(inset))
+                .children(activation)
+                .child(column)
+                .into_any_element()
+        }
+    } else {
+        let width = input.mine.width;
+        let column = mine_view::sidebar(
+            mine_view::Column { input: &mut input, lists: &lists, dispatch: dispatch.clone() },
+            false,
+            cx,
+        );
+        // Both columns stay under the header's column: the space left over is
+        // shared by this spacer and the right column, which scrolls to the edge.
+        div()
+            .flex()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .child(div().flex_grow().flex_shrink_0().flex_basis(px(inset)))
+            .child(column)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_grow()
+                    .min_w_0()
+                    .flex_basis(px(style::page::CONTENT_MAX_WIDTH - width + inset))
+                    .child(scroll_body),
+            )
+            .into_any_element()
+    };
     let mut root = div()
         .id("plugin-manager-root")
         .flex()
@@ -3603,8 +3092,8 @@ pub fn render_plugin_manager_page(
         .h_full()
         .w_full()
         .text_color(p.alias_label_primary)
-        .children(more_head)
-        .child(scroll_body)
+        .children(top)
+        .child(content)
         .children(bar);
 
     if snapshot.add_menu_open {
