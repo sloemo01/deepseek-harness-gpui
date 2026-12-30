@@ -57,10 +57,15 @@
   }
 
   // 0.4.0: a tab opened in the background leaves the shown tab and the sidebar as
-  // they are. Only the tabs of plugins do; the window opens its own in front.
-  const placed = (tabs, id, type, options) => type !== undefined && options.openMode?.startsWith('background-') === true
-    ? { ...state, tabs, active: state.active ?? id }
-    : { ...state, tabs, active: id, expanded: true }
+  // they are. A new tab with `replaceTab` takes that one's place, in front.
+  const placed = (tabs, id, options) => {
+    const replaced = state.tabs.some(tab => tab.id === options.replaceTab) ? options.replaceTab : undefined
+    if (replaced === undefined && options.openMode?.startsWith('background-') === true) {
+      return { ...state, tabs, active: state.active ?? id }
+    }
+    const kept = replaced === undefined || open(id) ? tabs : tabs.filter(tab => tab.id !== replaced)
+    return { ...state, tabs: kept, active: id, expanded: true }
+  }
 
   const calls = {
     openTab (kind, options = {}) {
@@ -69,7 +74,7 @@
       const known = type?.multiple === true ? undefined : state.tabs.find(tab => kindOf(tab) === kind)
       const id = known?.id ?? `gpui:${type?.id ?? kind}`
       const tabs = known === undefined ? [...state.tabs, { id, kind, title: type?.title?.(`sidebar://${kind}`) ?? kind }] : state.tabs
-      state = placed(tabs, id, type, options)
+      state = placed(tabs, id, options)
       ask({ do: 'open', kind, providerId: type?.id, options })
     },
     // The window gives the tab its id; until it reports it, the address is one.
@@ -85,7 +90,7 @@
       }
       const title = said(() => type?.title?.(address)) ?? address.split('/').at(-1)
       const tabs = open(address) ? state.tabs : [...state.tabs, { id: address, kind, title }]
-      state = placed(tabs, address, type, options)
+      state = placed(tabs, address, options)
       ask({ do: 'openResource', address, kind, providerId: type?.id, options })
     },
     close (id) {

@@ -167,6 +167,17 @@ const plain = value => JSON.parse(JSON.stringify(value))
   ])
 }
 
+// The window's own tabs stay behind too, and `replaceTab` takes a tab's place.
+{
+  const { side, show } = page(NOTHING)
+  show({ session: 'one', expanded: false, active: 'start', tabs: [{ id: 'start', kind: 'guide', title: 'Start' }] })
+  side.openTab('files', { openMode: 'background-lazy' })
+  assert.deepEqual([side.isExpanded(), side.active().id], [false, 'start'])
+  side.openTab('board', { replaceTab: 'start', openMode: 'background-lazy' })
+  assert.deepEqual([side.isExpanded(), side.active().kind], [true, 'board'])
+  assert.deepEqual(plain(side.tabsIn('one')).map(tab => tab.id), ['gpui:files', 'gpui:dsh-board/tab'])
+}
+
 // The original's own refusals; plugins read them.
 {
   const { side, calls, show } = page(NOTHING)

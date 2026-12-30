@@ -43,6 +43,7 @@ use gpui::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+mod placement;
 pub(super) mod store;
 mod strip;
 
@@ -249,7 +250,7 @@ pub(super) enum PluginSidebarAction {
 fn plugin_sidebar_action(name: &str, args: &[Value], surface_key: Option<&str>) -> Option<PluginSidebarAction> {
     let payload = args.first().cloned().unwrap_or(Value::Null);
     let text = |name: &str| payload.get(name).and_then(Value::as_str).map(str::to_owned);
-    let options = payload.get("options").cloned().unwrap_or(Value::Null);
+    let options = placement::name_replaced(payload.get("options").cloned().unwrap_or(Value::Null), surface_key);
     match name {
         "sidebar.openTab" => Some(PluginSidebarAction::OpenTab {
             kind: text("kind")?,
@@ -2288,34 +2289,48 @@ impl Hero {
                 }
                 PluginSidebarAction::Chat(chat) => self.go_to_chat_for_plugins(chat, window, cx),
                 PluginSidebarAction::OpenTab { kind, provider_id, options } => {
+                    let place = self.plan_placement(&options, cx);
                     let params = options.get("params").cloned().unwrap_or(Value::Null);
                     match kind.as_str() {
                         "terminal" => {
                             let shell_path = params.get("shellPath").and_then(Value::as_str).map(str::to_owned);
-                            self.open_terminal(shell_path, window, cx);
+                            if place.behind {
+                                self.open_terminal_behind(shell_path, window, cx);
+                            } else {
+                                self.open_terminal(shell_path, window, cx);
+                            }
                         }
                         "browser" => {
                             let url = params.get("url").and_then(Value::as_str);
-                            self.open_browser_at(url, window, cx);
+                            if place.behind {
+                                self.open_browser_behind(url, window, cx);
+                            } else {
+                                self.open_browser_at(url, window, cx);
+                            }
                         }
                         _ => {
                             if let Some(entry) = mirrored_tab_entry(provider_id.as_deref(), &kind) {
-                                self.open_mirrored_plugin_tab(entry, Some(kind.clone()), in_background(&options), window, cx);
+                                self.open_mirrored_plugin_tab(entry, Some(kind.clone()), place.behind, window, cx);
+                            } else if kind == "files" && place.behind {
+                                self.open_files_behind(window, cx);
                             } else if kind == "files" {
                                 self.open_files_command(window, cx);
                             }
                         }
                     }
+                    self.settle_placement(place, window, cx);
                 }
                 PluginSidebarAction::OpenResource { address, kind, provider_id, options } => {
+                    let place = self.plan_placement(&options, cx);
                     if let Some(kind) = kind
                         && let Some(entry) = mirrored_tab_entry(provider_id.as_deref(), &kind)
                     {
-                        self.open_mirrored_plugin_tab(entry, Some(kind), in_background(&options), window, cx);
-                    } else {
+                        self.open_mirrored_plugin_tab(entry, Some(kind), place.behind, window, cx);
+                    } else if !(place.behind && self.open_file_behind(&address, cx)) {
                         let line = options.pointer("/params/line").and_then(Value::as_u64);
                         self.open_address_for_plugins(&address, line, window, cx);
                     }
+                    self.settle_placement(place, window, cx);
                 }
                 PluginSidebarAction::Close { id: Some(id) } => {
                     if let Some((pane, index)) = self.tab_of_plugins(&id, cx) {
@@ -2936,12 +2951,8 @@ impl Hero {
         if ix >= self.panels.tabs.len() {
             return;
         }
-        match self.panels.remove(ix) {
-            Tab::Terminal(pane) => pane.update(cx, |pane, cx| pane.close(cx)),
-            Tab::Changes { view, .. } => view.update(cx, |view, _| view.forget()),
-            Tab::Chat(chat) => self.leave_side_chat(&chat, cx),
-            _ => {}
-        }
+        let closed = self.panels.remove(ix);
+        self.release_tab(closed, cx);
         if self.panels.tabs.is_empty() {
             if self.panels.split {
                 let remaining = 1 - self.panels.selected;
@@ -5596,6 +5607,37 @@ mod tests {
             };
             let file = ask(hero, resource("dsh-resource://file/session/one/docs/a%20b.md", "text"), window, cx);
             assert_eq!((&file["expanded"], &file["active"]), (&json!(true), &json!("file:0:docs/a b.md")));
+            // The window's own tabs open in the background too.
+            let files = PluginSidebarAction::OpenTab {
+                kind: "files".into(),
+                provider_id: None,
+                options: json!({ "openMode": "background-eager" }),
+            };
+            let behind = ask(hero, files, window, cx);
+            assert_eq!(behind["active"], "file:0:docs/a b.md");
+            assert_eq!(behind["tabs"].as_array().map(Vec::len), Some(2));
+            let quiet = PluginSidebarAction::OpenResource {
+                address: "dsh-resource://file/session/one/c.md".into(),
+                kind: Some("text".into()),
+                provider_id: None,
+                options: json!({ "openMode": "background-lazy" }),
+            };
+            assert_eq!(ask(hero, quiet, window, cx)["active"], "file:0:docs/a b.md");
+            // `replaceTab` gives the new tab the place of another, in front.
+            let replacing = PluginSidebarAction::OpenTab {
+                kind: "board".into(),
+                provider_id: Some("dsh-board/tab".into()),
+                options: json!({ "replaceTab": "file:0:docs/a b.md", "openMode": "background-lazy" }),
+            };
+            let replaced = ask(hero, replacing, window, cx);
+            assert_eq!(replaced["active"], "gpui:dsh-board/tab");
+            assert_eq!(replaced["tabs"][0]["id"], "gpui:dsh-board/tab");
+            assert_eq!(replaced["tabs"].as_array().map(Vec::len), Some(3));
+            // Back to the file alone, as the rest of this test expects.
+            for id in ["gpui:dsh-board/tab", "files:0", "file:0:c.md"] {
+                ask(hero, PluginSidebarAction::Close { id: Some(id.into()) }, window, cx);
+            }
+            ask(hero, resource("dsh-resource://file/session/one/docs/a%20b.md", "text"), window, cx);
             let chat = "dsh-resource://subagentchat/session/kid?parent=one&mode=continuable";
             let beside = ask(hero, resource(chat, "subagentchat"), window, cx);
             assert_eq!(beside["tabs"].as_array().unwrap().last().unwrap()["kind"], "subagentchat");
