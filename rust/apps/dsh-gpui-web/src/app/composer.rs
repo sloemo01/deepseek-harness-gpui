@@ -2082,6 +2082,9 @@ impl Hero {
         let mut reading_position = None;
         let was_running = self.turn.wait_for_end;
         let opened = value["type"] == "snapshot";
+        let mention_end = opened.then(|| super::mentions::snapshot_turn_end(
+            &value["records"], self.turn.events.last().and_then(|entry| entry.seq),
+        )).flatten();
         if opened {
             reading_position = self.turn.follow.position(&self.turn.list, &self.turn.lines.borrow());
             let requested = self.turn.requested_resume.take();
@@ -2174,7 +2177,7 @@ impl Hero {
         };
         let ended = matches!(&frame, Some(SessionFollowFrame::Event { event })
             if event.event_type == "turn/end");
-        self.mention_event(frame.as_ref(), cx);
+        self.mention_event(frame.as_ref(), mention_end, cx);
         let sidebar_turn = match &frame {
             Some(SessionFollowFrame::Event { event }) if event.event_type == "turn/start" || ended => {
                 Some((event.time, !ended))

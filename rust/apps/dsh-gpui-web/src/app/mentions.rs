@@ -82,6 +82,17 @@ const BATCH: usize = 8;
 const KEPT_CHATS: usize = 8;
 const STAT_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// A follow snapshot can carry a turn end missed while disconnected. On a
+/// first open there is no cursor to extend; the reopen hook refreshes it.
+pub(super) fn snapshot_turn_end(records: &Value, after: Option<i64>) -> Option<i64> {
+    let after = after?;
+    records.as_array()?.iter().rev().find_map(|record| {
+        let event = record.get("event").unwrap_or(record);
+        let seq = event["seq"].as_i64()?;
+        (seq > after && event["type"] == "turn/end").then_some(seq)
+    })
+}
+
 #[derive(Default)]
 struct Known {
     present: Option<bool>,
@@ -126,14 +137,15 @@ impl Presence {
     }
 
     fn committed_event(&mut self, session: &str, event: &SessionWireEvent) -> bool {
-        if event.event_type != "turn/end" {
-            return false;
-        }
+        event.event_type == "turn/end" && self.committed_end(session, event.seq)
+    }
+
+    fn committed_end(&mut self, session: &str, seq: i64) -> bool {
         let Some(open) = self.sessions.get_mut(session) else { return false };
-        if open.last_end.is_some_and(|seq| seq >= event.seq) {
+        if open.last_end.is_some_and(|last| last >= seq) {
             return false;
         }
-        open.last_end = Some(event.seq);
+        open.last_end = Some(seq);
         self.refresh(session);
         true
     }
@@ -358,12 +370,14 @@ impl Hero {
     }
 
     /// Called only after the follow receiver accepts a committed frame.
-    pub(super) fn mention_event(&self, frame: Option<&SessionFollowFrame>, cx: &App) {
-        if let Some(SessionFollowFrame::Event { event }) = frame
-            && let Some(session) = self.turn.session.as_deref()
+    pub(super) fn mention_event(&self, frame: Option<&SessionFollowFrame>, snapshot_end: Option<i64>, cx: &App) {
+        if let Some(session) = self.turn.session.as_deref()
             && let Some(cache) = cx.try_global::<Cache>()
         {
-            let refresh = cache.0.borrow_mut().committed_event(session, event);
+            let refresh = match frame {
+                Some(SessionFollowFrame::Event { event }) => cache.0.borrow_mut().committed_event(session, event),
+                _ => snapshot_end.is_some_and(|seq| cache.0.borrow_mut().committed_end(session, seq)),
+            };
             if refresh {
                 cache.pump(cx);
             }
@@ -375,7 +389,7 @@ impl Hero {
 mod tests {
     use std::collections::HashSet;
 
-    use super::{BATCH, KEPT_CHATS, Presence, SessionWireEvent, mentions};
+    use super::{BATCH, KEPT_CHATS, Presence, SessionWireEvent, json, mentions, snapshot_turn_end};
 
     fn open() -> Presence {
         let mut presence = Presence::default();
@@ -385,6 +399,30 @@ mod tests {
 
     fn event(kind: &str, seq: i64) -> SessionWireEvent {
         SessionWireEvent { event_type: kind.into(), seq, ..Default::default() }
+    }
+
+    #[test]
+    fn a_missed_turn_end_refreshes_known_paths_once_on_reconnect() {
+        let records = json!([
+            {"event": {"seq": 4, "type": "turn/end"}},
+            {"event": {"seq": 5, "type": "assistant/message"}},
+            {"event": {"seq": 6, "type": "turn/end"}},
+            {"event": {"seq": 7, "type": "assistant/message"}},
+        ]);
+        assert_eq!(snapshot_turn_end(&records, None), None, "initial open already refreshes");
+        assert_eq!(snapshot_turn_end(&records, Some(6)), None, "no new turn end");
+        let end = snapshot_turn_end(&records, Some(3)).unwrap();
+        assert_eq!(end, 6, "one refresh covers both missed ends");
+        let mut presence = open();
+        assert!(!presence.present("chat", "notes.md"));
+        let initial = presence.take_batch().pop().unwrap();
+        assert!(!presence.answer(&initial, Some(false)));
+        assert!(presence.committed_end("chat", end));
+        let refreshed = presence.take_batch().pop().unwrap();
+        assert_eq!(refreshed.path, "notes.md");
+        assert!(presence.answer(&refreshed, Some(true)));
+        assert!(!presence.committed_event("chat", &event("turn/end", end)));
+        assert!(presence.take_batch().is_empty());
     }
 
     #[test]
