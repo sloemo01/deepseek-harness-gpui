@@ -51,6 +51,10 @@ enum Step {
     Drag([f32; 4]),
     /// Press at the first place, move over the others and let go at the last.
     Path(Vec<[f32; 2]>),
+    /// The three parts of a drag, for one that needs a picture in between.
+    Press([f32; 2]),
+    Move([f32; 2]),
+    Release([f32; 2]),
     /// Two fingers moving over the trackpad, in pixels.
     Pan([f32; 4]),
     Pinch([f32; 3]),
@@ -268,6 +272,22 @@ fn input(step: Step, window: &mut Window, cx: &mut App) -> gpui::Result<()> {
             if let Some([x, y]) = places.last().copied() {
                 window.dispatch_event(up(x, y), cx);
             }
+        }
+        Step::Press([x, y]) => {
+            window.dispatch_event(down(x, y), cx);
+        }
+        Step::Move([x, y]) => {
+            window.dispatch_event(
+                PlatformInput::MouseMove(MouseMoveEvent {
+                    position: position(x, y),
+                    pressed_button: Some(MouseButton::Left),
+                    ..Default::default()
+                }),
+                cx,
+            );
+        }
+        Step::Release([x, y]) => {
+            window.dispatch_event(up(x, y), cx);
         }
         Step::Pan([x, y, right, below]) => {
             window.dispatch_event(
