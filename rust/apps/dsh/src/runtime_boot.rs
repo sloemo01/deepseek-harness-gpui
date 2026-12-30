@@ -719,6 +719,7 @@ fn compose(options: &RuntimeBootOptions) -> Result<Composition> {
         dsh_app_web::backend::merge_saved_plugin_settings(saved, &mut composition.tree.entries);
     }
     options.crashing.hold_back(&mut composition.tree.entries);
+    crate::telemetry_mode::apply(&mut composition.tree.entries);
     Ok(composition)
 }
 

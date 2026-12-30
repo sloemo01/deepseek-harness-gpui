@@ -9,6 +9,7 @@ pub mod mcp_server;
 pub mod runtime_boot;
 pub mod settings_profile;
 pub mod startup_surface;
+mod telemetry_mode;
 
 /// Why the saved credentials stop a start, and setting the file aside; for the
 /// shells that show it.
