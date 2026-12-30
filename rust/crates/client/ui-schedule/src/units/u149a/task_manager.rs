@@ -13,6 +13,7 @@ use dsh_ui_prelude::{
 
 use dsh_util_text_search::units::u078a::{SearchKeys, TextSearchIndex};
 
+use crate::units::u148a::cron::parse_instant_ms_lenient;
 use crate::units::u148a::model::{CatalogStatus, ScheduleCatalogEntry, ScheduleId};
 use crate::units::u148a::schedule_format::{
     FrequencyZone, format_schedule_frequency, next_run_parts,
@@ -58,6 +59,23 @@ impl StatusFilter {
     }
 }
 
+fn next_run_sort_key(entry: &ScheduleCatalogEntry) -> i64 {
+    parse_instant_ms_lenient(&TaskView { entry }.next_run_at())
+}
+
+fn ordered_task_rows(
+    records: &[ScheduleCatalogEntry],
+    status_filter: StatusFilter,
+) -> Vec<&ScheduleCatalogEntry> {
+    let mut rows: Vec<_> = records
+        .iter()
+        .filter(|record| status_filter.matches(record.status))
+        .collect();
+    // Keep catalog order for equal timestamps, including missing/invalid dates.
+    rows.sort_by_key(|entry| next_run_sort_key(entry));
+    rows
+}
+
 /// Displayed search fields: fuzzy task name, substring reusable target id and
 /// prompt. Preparation, Unicode folding, term conjunction, tiering, and stable
 /// ordering are delegated to the migrated `util/text-search` implementation.
@@ -75,14 +93,7 @@ impl TaskSearchIndex {
             .filter(|record| status_filter.matches(record.status))
             .cloned()
             .collect();
-        filtered.sort_by(|left, right| {
-            crate::units::u148a::cron::parse_instant_ms_lenient(
-                &TaskView { entry: left }.next_run_at(),
-            )
-            .cmp(&crate::units::u148a::cron::parse_instant_ms_lenient(
-                &TaskView { entry: right }.next_run_at(),
-            ))
-        });
+        filtered.sort_by_key(next_run_sort_key);
         Self {
             inner: TextSearchIndex::new(filtered, |entry| SearchKeys {
                 fuzzy: vec![Some(task_name(entry))],
@@ -232,11 +243,13 @@ pub enum TaskManagerGesture {
 
 pub type TaskManagerDispatch = Rc<dyn Fn(TaskManagerGesture, &mut Window, &mut App)>;
 
-/// Opt-in row instrumentation for the consuming application's visual tests.
+/// Opt-in preparation and row counts for the consuming application's visual tests.
 #[cfg(feature = "test-support")]
 #[doc(hidden)]
 #[derive(Clone, Copy)]
 pub struct TaskRowProbe {
+    /// Indexed entries (one prepared key set each) and cloned result entries.
+    pub searched: fn(indexed: usize, cloned_results: usize),
     pub built: fn(),
     pub painted: fn(id: &str, in_clip: bool),
 }
@@ -351,11 +364,24 @@ pub fn render_task_manager_list_with_search(
     cx: &App,
 ) -> Div {
     let p = cx.theme().palette;
-    let index = TaskSearchIndex::build(records, status_filter);
-    let rows = index.search(search);
+    #[cfg(feature = "test-support")]
+    let probe = cx.try_global::<TaskRowProbe>().copied();
+    // Blank queries need only display order, not searchable copies of the catalog.
+    let (ordered, matches) = if search.trim().is_empty() {
+        (ordered_task_rows(records, status_filter), Vec::new())
+    } else {
+        let index = TaskSearchIndex::build(records, status_filter);
+        let matches = index.search(search);
+        #[cfg(feature = "test-support")]
+        if let Some(probe) = probe {
+            (probe.searched)(index.inner.items().len(), matches.len());
+        }
+        (Vec::new(), matches)
+    };
+    let row_count = ordered.len() + matches.len();
     let ended = ended_count(records);
     let show_recommendations =
-        show_recommendations(catalog_ready, rows.len(), search, status_filter);
+        show_recommendations(catalog_ready, row_count, search, status_filter);
 
     let mut content = dsh_ui_prelude::div()
         .flex()
@@ -584,7 +610,7 @@ pub fn render_task_manager_list_with_search(
         .flex_col()
         .flex_1()
         .flex_shrink_0();
-    if catalog_ready && rows.is_empty() {
+    if catalog_ready && row_count == 0 {
         list = list.child(
             dsh_ui_prelude::div()
                 .flex()
@@ -641,8 +667,8 @@ pub fn render_task_manager_list_with_search(
         });
         list = list.child(render_schedule_recommendations(use_recommendation, t, cx));
     }
-    let render_row = |record: ScheduleCatalogEntry| {
-        let next_run_at = TaskView { entry: &record }.next_run_at();
+    let render_row = |record: &ScheduleCatalogEntry| {
+        let next_run_at = TaskView { entry: record }.next_run_at();
         let (absolute, relative) = next_run_parts(&next_run_at, locale, now_ms, t);
         let selected = selected_id == Some(record.id());
         let click = dispatch.clone();
@@ -728,17 +754,18 @@ pub fn render_task_manager_list_with_search(
                             } else {
                                 p.alias_label_tertiary
                             })
-                            .child(task_name(&record)),
+                            .child(task_name(record)),
                     )
                     .child(summary),
             );
         row
     };
     let mut rows_el = dsh_ui_prelude::div().flex().flex_col().gap(px(2.));
+    let rows = ordered.into_iter().chain(&matches);
     #[cfg(feature = "test-support")]
-    let mut rows = rows.into_iter();
+    let mut rows = rows;
     #[cfg(feature = "test-support")]
-    if let Some(&probe) = cx.try_global::<TaskRowProbe>() {
+    if let Some(probe) = probe {
         for record in rows.by_ref() {
             let id = record.id().to_owned();
             (probe.built)();
@@ -800,59 +827,79 @@ mod tests {
     }
 
     #[test]
-    fn rows_filter_status_then_sort_by_next_run() {
-        let records = vec![
-            entry(
-                "late",
-                "late",
-                "",
-                "2099-01-03T00:00:00.000Z",
-                CatalogStatus::Active,
+    fn blank_rows_match_search_order_with_status_floor_ties_and_missing_dates() {
+        use CatalogStatus::{Active, Ended, Paused};
+
+        let row = |id, at, status| entry(id, id, "", at, status);
+        let early = "2099-01-02T00:00:00.000Z";
+        let mut late = row("late", "2099-01-01T00:00:00.000Z", Active);
+        late.delivery_floor_ends_at = Some("2099-01-03T00:00:00.000Z".into());
+        let records = [
+            late,
+            row("tie-z", "2099-01-02T01:00:00.000+01:00", Active),
+            row("paused", "2099-01-01T00:00:00.000Z", Paused),
+            row("bad-date", "broken", Active),
+            row("tie-a", early, Active),
+            row("no-date", "", Active),
+            row("ended", "", Ended),
+        ];
+        let cases: &[(StatusFilter, &[&str])] = &[
+            (
+                StatusFilter::Active,
+                &["bad-date", "no-date", "tie-z", "tie-a", "late"],
             ),
-            entry(
-                "paused",
-                "paused",
-                "",
-                "2099-01-01T00:00:00.000Z",
-                CatalogStatus::Paused,
-            ),
-            entry(
-                "early",
-                "early",
-                "",
-                "2099-01-02T00:00:00.000Z",
-                CatalogStatus::Active,
+            (StatusFilter::Paused, &["paused"]),
+            (StatusFilter::Ended, &["ended"]),
+            (
+                StatusFilter::All,
+                &[
+                    "bad-date", "no-date", "ended", "paused", "tie-z", "tie-a", "late",
+                ],
             ),
         ];
-        let rows = TaskSearchIndex::build(&records, StatusFilter::Active).search("");
-        assert_eq!(
-            rows.iter().map(|entry| entry.id()).collect::<Vec<_>>(),
-            ["early", "late"]
-        );
+        for &(filter, expected) in cases {
+            let borrowed = ordered_task_rows(&records, filter);
+            let index = TaskSearchIndex::build(&records, filter);
+            assert_eq!(
+                borrowed.iter().map(|entry| entry.id()).collect::<Vec<_>>(),
+                expected
+            );
+            for query in ["", " \t\n\u{2003}"] {
+                assert!(borrowed.iter().copied().eq(index.search(query).iter()));
+            }
+        }
     }
 
     #[test]
-    fn every_search_term_must_match_fuzzy_or_substring_keys() {
-        let records = vec![
-            entry(
-                "a",
-                "Compact report",
-                "monthly revenue",
-                "2099-01-02T00:00:00.000Z",
-                CatalogStatus::Active,
-            ),
-            entry(
-                "b",
-                "Refactor build",
-                "monthly revenue",
-                "2099-01-02T00:00:00.000Z",
-                CatalogStatus::Active,
-            ),
-        ];
-        let index = TaskSearchIndex::build(&records, StatusFilter::All);
-        assert_eq!(index.search("cpt").len(), 1);
-        assert!(index.search("fab").is_empty());
-        assert_eq!(index.search("compact revenue").len(), 1);
+    fn nonblank_search_ranks_titles_and_conjoins_title_prompt_and_session_terms() {
+        let prompt_match = entry(
+            "prompt-match",
+            "Refactor build",
+            "compact monthly revenue",
+            "2099-01-01T00:00:00.000Z",
+            CatalogStatus::Active,
+        );
+        let mut title_match = entry(
+            "title-match",
+            "Cómpact report",
+            "monthly revenue",
+            "2099-01-02T00:00:00.000Z",
+            CatalogStatus::Active,
+        );
+        title_match.target = ScheduleTarget::Session {
+            session_id: "finance-review".into(),
+        };
+        let records = [prompt_match, title_match];
+        let index = TaskSearchIndex::build(&records, StatusFilter::Active);
+        let ranked = index.search("  COMPACT revenue  ");
+        assert_eq!(
+            ranked.iter().map(|entry| entry.id()).collect::<Vec<_>>(),
+            ["title-match", "prompt-match"]
+        );
+        let conjunction = index.search("cpt revenue finance-review");
+        assert_eq!(conjunction.len(), 1);
+        assert_eq!(conjunction[0].id(), "title-match");
+        assert!(index.search("compact missing-term").is_empty());
     }
 
     #[test]

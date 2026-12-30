@@ -1,4 +1,4 @@
-//! Headless Automation list counts. No Host requests or installed profile.
+//! Headless Automation preparation and list counts. No Host requests or installed profile.
 
 use super::*;
 use crate::stack_segment::measurement::{current, measured};
@@ -22,6 +22,8 @@ fn catalog_entry(ix: usize) -> ScheduleCatalogEntry {
 
 #[derive(Clone, Copy, Debug, Default)]
 struct Visits {
+    indexed: usize,
+    cloned_results: usize,
     built: usize,
     paint_callbacks: usize,
     in_clip: usize,
@@ -31,8 +33,15 @@ struct Visits {
 
 thread_local! {
     static VISITS: Cell<Visits> = const { Cell::new(Visits {
-        built: 0, paint_callbacks: 0, in_clip: 0, first: None, last: None,
+        indexed: 0, cloned_results: 0, built: 0, paint_callbacks: 0, in_clip: 0, first: None, last: None,
     }) };
+}
+
+fn searched(indexed: usize, cloned_results: usize) {
+    let mut visits = VISITS.get();
+    visits.indexed += indexed;
+    visits.cloned_results += cloned_results;
+    VISITS.set(visits);
 }
 
 fn built() {
@@ -100,7 +109,11 @@ fn baseline(rows: usize, count_rows: bool) {
         Catalog::init(cx, dsh_ui_prelude::Locale::En);
         dsh_ui_prelude::components::InputModality::init(cx);
         if count_rows {
-            cx.set_global(TaskRowProbe { built, painted });
+            cx.set_global(TaskRowProbe {
+                searched,
+                built,
+                painted,
+            });
         }
     });
     let (shell, cx) = app.add_window_view(|_, _| Shell::default());
@@ -207,11 +220,36 @@ fn baseline(rows: usize, count_rows: bool) {
                     "Morning summary 0000"
                 );
             });
+            let mut search = |ms, text: &str| {
+                sample(at(ms), || {
+                    page.update(cx, |page, cx| {
+                        page.gesture(TaskManagerGesture::Search(text.into()), cx);
+                    });
+                    picture(cx);
+                })
+            };
+            let whitespace = search(772, " \t\u{2003}");
+            let nonblank = search(776, "SUMMARY 0000");
             eprintln!(
                 "Automation {rows} active tasks: open {opened:?}; wheel {moving:?}; \
                  bottom {bottom:?}; top {top:?}; idle ticks {idle_ticks:?}; \
-                 idle pictures {idle_pictures:?}; detail edit {adjacent:?}; closed {closed:?}"
+                 idle pictures {idle_pictures:?}; detail edit {adjacent:?}; closed {closed:?}; \
+                 whitespace {whitespace:?}; nonblank {nonblank:?}"
             );
+            for visits in [opened, bottom, top, adjacent, closed, whitespace]
+                .into_iter()
+                .chain(moving)
+                .chain(idle_ticks)
+                .chain(idle_pictures)
+            {
+                assert_eq!((visits.indexed, visits.cloned_results), (0, 0));
+            }
+            assert!(whitespace.built >= rows);
+            assert_eq!(whitespace.first, Some(0));
+            assert!(nonblank.cloned_results > 0);
+            assert_eq!(nonblank.indexed, rows * nonblank.cloned_results);
+            assert_eq!(nonblank.built, nonblank.cloned_results);
+            assert_eq!((nonblank.first, nonblank.last), (Some(0), Some(0)));
         }
 
         // Like the shell, hiding the page above retains it. This last sample
