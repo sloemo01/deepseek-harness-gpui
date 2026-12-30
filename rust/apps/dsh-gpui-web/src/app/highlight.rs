@@ -333,6 +333,10 @@ fn syntax<'a>(set: &'a SyntaxSet, lang: &str) -> Option<&'a SyntaxReference> {
         "rust" => "rs",
         "golang" => "go",
         "yml" => "yaml",
+        // By the grammar's name: the ending "fs" alone belongs to shader code.
+        "csharp" => "c#",
+        "fsharp" => "f#",
+        "system-verilog" => "systemverilog",
         "jsonc" | "json5" | "jsonl" | "ndjson" => "json",
         "text" | "txt" | "plain" | "plaintext" => return None,
         other => other,
@@ -528,6 +532,22 @@ mod tests {
             first_fences(text),
             [("rust", "fn a() {}\n".to_owned()), ("py", "x = 1".to_owned())]
         );
+    }
+
+    #[test]
+    fn every_language_of_a_file_name_has_colors_or_is_known_not_to() {
+        use dsh_util_code_language::units::u073c::{CODE_HIGHLIGHT_EXTENSIONS, language_for_path};
+        // The bundled grammars hold none for these.
+        const NONE: &[&str] = &["mdx", "powershell", "vb"];
+        let missing: std::collections::BTreeSet<&str> = CODE_HIGHLIGHT_EXTENSIONS
+            .iter()
+            .filter_map(|ending| language_for_path(&format!("a.{ending}")))
+            .filter(|lang| !NONE.contains(lang) && !supports(lang))
+            .collect();
+        assert!(missing.is_empty(), "no grammar for {missing:?}");
+        for (lang, name) in [("csharp", "C#"), ("fsharp", "F#"), ("system-verilog", "SystemVerilog")] {
+            assert_eq!(syntax(&grammar().syntaxes, lang).map(|found| found.name.as_str()), Some(name));
+        }
     }
 
     #[test]

@@ -21,6 +21,67 @@ const VIEWER_MENU: &str = "file-viewer";
 /// Code lines: `--dsw-font-markdown-code-block`.
 const LINE: f32 = 19.0;
 
+/// What a line of a `.diff` or `.patch` file is.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum DiffLine {
+    Added,
+    Deleted,
+    Header,
+    Hunk,
+    Other,
+}
+
+const DIFF_HEADERS: &[&str] = &[
+    "--- ", "+++ ", "index ", "old mode ", "new mode ", "new file mode ", "deleted file mode ",
+    "similarity index ", "dissimilarity index ", "rename from ", "rename to ", "copy from ", "copy to ",
+    "Binary files ", "GIT binary patch",
+];
+
+/// The source lines a `@@ -a,b +c,d @@` line announces, old and new together.
+fn hunk_size(line: &str) -> i64 {
+    let mut parts = line.split(' ').skip(1);
+    let mut side = |sign: char| -> Option<i64> {
+        let range = parts.next()?.strip_prefix(sign)?;
+        range.split_once(',').map_or(Some(1), |(_, count)| count.parse().ok())
+    };
+    match (side('-'), side('+'), parts.next()) {
+        (Some(old), Some(new), Some("@@")) => old.saturating_add(new),
+        _ => 0,
+    }
+}
+
+/// While a hunk has lines left, `--- ` and `+++ ` are changes, not headers.
+fn diff_lines<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<DiffLine> {
+    let mut left = 0;
+    lines
+        .map(|line| {
+            if line.starts_with("@@") {
+                left = hunk_size(line);
+                DiffLine::Hunk
+            } else if line.starts_with("diff --git ") {
+                left = 0;
+                DiffLine::Header
+            } else if line.starts_with("\\ No newline")
+                || (left <= 0 && DIFF_HEADERS.iter().any(|header| line.starts_with(header)))
+            {
+                DiffLine::Header
+            } else if line.starts_with('+') {
+                left -= 1;
+                DiffLine::Added
+            } else if line.starts_with('-') {
+                left -= 1;
+                DiffLine::Deleted
+            } else {
+                // A line of context is one of the old and one of the new side.
+                if left > 0 {
+                    left -= 2;
+                }
+                DiffLine::Other
+            }
+        })
+        .collect()
+}
+
 /// How a file is shown.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Viewer {
@@ -497,11 +558,13 @@ impl Hero {
             }
             _ => {
                 let numbered = viewer == Viewer::Code;
-                let spans = lang
-                    .filter(|_| numbered)
-                    .and_then(|lang| highlight::spans(&preview.text, lang));
-                highlight_failed = lang.is_some() && spans.is_none();
                 let lines: Vec<&str> = preview.text.split('\n').collect();
+                // Changes are marked by their line, not colored by a grammar.
+                let diff = (numbered && lang == Some("diff")).then(|| diff_lines(lines.iter().copied()));
+                let spans = lang
+                    .filter(|_| numbered && diff.is_none())
+                    .and_then(|lang| highlight::spans(&preview.text, lang));
+                highlight_failed = diff.is_none() && lang.is_some() && spans.is_none();
                 let digits = (preview.first as usize + lines.len())
                     .to_string()
                     .len()
@@ -512,7 +575,24 @@ impl Hero {
                 for (ix, line) in lines.into_iter().enumerate() {
                     let range = start..start + line.len();
                     start = range.end + 1;
-                    let highlights: Vec<(std::ops::Range<usize>, HighlightStyle)> = spans
+                    let kind = diff.as_ref().map(|kinds| kinds[ix]);
+                    let tint = match kind {
+                        Some(DiffLine::Added) => {
+                            Some((p.alias_file_diff_added_bg, p.alias_file_diff_added_marker))
+                        }
+                        Some(DiffLine::Deleted) => {
+                            Some((p.alias_file_diff_deleted_bg, p.alias_file_diff_deleted_marker))
+                        }
+                        _ => None,
+                    };
+                    // The sign of a change, or the whole of a header line.
+                    let diff_ink = match kind {
+                        Some(DiffLine::Added | DiffLine::Deleted) => tint.map(|(_, marker)| (0..1, marker)),
+                        Some(DiffLine::Header) => Some((0..line.len(), p.alias_label_tertiary)),
+                        Some(DiffLine::Hunk) => Some((0..line.len(), p.alias_label_secondary)),
+                        _ => None,
+                    };
+                    let mut highlights: Vec<(std::ops::Range<usize>, HighlightStyle)> = spans
                         .iter()
                         .flat_map(|spans| spans.iter())
                         .skip_while(|span| span.range.end <= range.start)
@@ -523,6 +603,9 @@ impl Hero {
                             Some((from..to, span.style(theme.appearance)?))
                         })
                         .collect();
+                    highlights.extend(diff_ink.map(|(range, color)| {
+                        (range, HighlightStyle { color: Some(color.into()), ..Default::default() })
+                    }));
                     let mut text = StyledText::new(SharedString::from(line.to_owned()));
                     let reveal = if let Some(editor) = &editor {
                         let (merged, reveal) = editor.decorate(
@@ -542,6 +625,12 @@ impl Hero {
                             .flex()
                             .min_h(px(LINE))
                             .when(!numbered, |row| row.px(px(10.0)))
+                            .when(diff.is_some(), |row| row.px(px(6.0)))
+                            .when_some(tint, |row, (fill, marker)| {
+                                row.bg(fill).child(
+                                    div().absolute().left_0().top_0().bottom_0().w(px(3.0)).bg(marker),
+                                )
+                            })
                             .when(numbered, |row| {
                                 row.child(
                                     div()
@@ -725,4 +814,27 @@ fn text_offset(text: &str, (line, index): (usize, usize)) -> Option<usize> {
     let start: usize = text.split('\n').take(line).map(|line| line.len() + 1).sum();
     let length = text.get(start..)?.split('\n').next()?.len();
     Some(start + index.min(length))
+}
+
+#[cfg(test)]
+mod diff_tests {
+    use super::{DiffLine, diff_lines, hunk_size};
+
+    #[test]
+    fn a_line_that_looks_like_a_header_inside_a_hunk_is_a_change() {
+        use DiffLine::{Added, Deleted, Header, Hunk, Other};
+        let text = "diff --git a/q.sql b/q.sql\n--- a/q.sql\n+++ b/q.sql\n@@ -1,2 +1,2 @@ select\n\
+                    --- x\n+++ y\n same\n\\ No newline at end of file\n--- a/r\n+++ b/r";
+        assert_eq!(
+            diff_lines(text.split('\n')),
+            [Header, Header, Header, Hunk, Deleted, Added, Other, Header, Header, Header]
+        );
+    }
+
+    #[test]
+    fn a_hunk_without_counts_has_one_line_on_each_side() {
+        assert_eq!(hunk_size("@@ -1 +1 @@"), 2);
+        assert_eq!(hunk_size("@@ -10,4 +12 @@ fn a()"), 5);
+        assert_eq!(hunk_size("@@ a note"), 0);
+    }
 }
