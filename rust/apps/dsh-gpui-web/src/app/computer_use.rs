@@ -48,9 +48,11 @@ pub(super) fn refresh_provider(cx: &mut Context<super::Hero>) {
         let Some(entries) = snapshot["entries"].as_array() else { return };
         let next = platform_of(entries);
         let _ = hero.update(cx, |_, cx| {
-            if cx.try_global::<Provider>().is_some_and(|current| current.generation == request.generation)
-                && next != request.platform
-            {
+            if !cx.try_global::<Provider>().is_some_and(|current| current.generation == request.generation) {
+                return;
+            }
+            super::app_chips::sync(next.is_some(), cx);
+            if next != request.platform {
                 cx.set_global(Provider { platform: next, ..request });
                 cx.notify();
             }

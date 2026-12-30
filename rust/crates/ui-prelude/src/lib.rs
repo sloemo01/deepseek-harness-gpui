@@ -14,6 +14,7 @@ pub mod generated {
     pub mod tokens;
 }
 
+pub mod app_names;
 pub mod assets;
 pub mod caret;
 pub mod components;

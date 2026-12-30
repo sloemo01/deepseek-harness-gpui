@@ -34,6 +34,7 @@ mod action_cards;
 mod activity;
 mod activity_bar;
 mod add_workspace;
+mod app_chips;
 mod greeting;
 mod approval;
 mod attachments;

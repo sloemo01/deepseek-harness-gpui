@@ -17,6 +17,7 @@ use dsh_client_ui_primitives::units::u130c::{
 use dsh_client_ui_primitives::units::u146c::file_link::{FileLink, parse_file_link};
 use dsh_ui_prelude::{
     ActiveTheme, Localize,
+    app_names::{self, AppNames},
     components::hairline,
     hint::{Side, hint},
     markdown::{self, Alignment, HeadingLevel, MarkdownKind, MarkdownNode, Tag},
@@ -432,6 +433,61 @@ fn push(out: &mut Inline<'_>, text: &str, style: HighlightStyle) {
     }
 }
 
+/// How strong the blue behind an application name is.
+const APP_FILL: f32 = 0.12;
+
+/// The box of an application name, and its icon.
+type AppMark = (Range<usize>, Option<std::sync::Arc<gpui::RenderImage>>);
+
+/// Colour the names of allowed applications in a sent message, and make room
+/// for the icon of each before it.
+fn mark_apps(
+    inline: &mut Inline<'_>,
+    stands: &mut [(Range<usize>, SharedString)],
+    eyes: &mut [(Range<usize>, bool)],
+    cx: &App,
+) -> Vec<AppMark> {
+    let mut marks: Vec<AppMark> = Vec::new();
+    let Some(names) = cx.try_global::<AppNames>() else {
+        return marks;
+    };
+    let color: Hsla = cx.theme().palette.alias_state_business_primary.into();
+    // From the back, so that the places still to do stay where they were found.
+    for found in app_names::find(&inline.text, &names.0).into_iter().rev() {
+        // Links, labels and keys keep their own look.
+        let taken = inline
+            .highlights
+            .iter()
+            .map(|(range, _)| range)
+            .chain(inline.files.iter().map(|(range, _)| range))
+            .chain(&inline.code)
+            .any(|range| range.start < found.end && found.start < range.end);
+        if taken {
+            continue;
+        }
+        let icon = super::app_chips::icon(&inline.text[found.clone()], cx);
+        let slot = if icon.is_some() { REFERENCE_SLOT } else { "" };
+        let shift = |range: &mut Range<usize>| {
+            if range.start >= found.start {
+                *range = range.start + slot.len()..range.end + slot.len();
+            }
+        };
+        inline.highlights.iter_mut().for_each(|(range, _)| shift(range));
+        inline.files.iter_mut().for_each(|(range, _)| shift(range));
+        inline.code.iter_mut().for_each(shift);
+        stands.iter_mut().for_each(|(range, _)| shift(range));
+        eyes.iter_mut().for_each(|(range, _)| shift(range));
+        marks.iter_mut().for_each(|(range, _)| shift(range));
+        inline.glyphs.iter_mut().filter(|(at, _)| *at >= found.start).for_each(|(at, _)| *at += slot.len());
+        inline.text.insert_str(found.start, slot);
+        let name = found.start + slot.len()..found.end + slot.len();
+        let at = inline.highlights.partition_point(|(range, _)| range.start < found.start);
+        inline.highlights.insert(at, (name.clone(), HighlightStyle { color: Some(color), ..Default::default() }));
+        marks.push((found.start..name.end, icon.flatten()));
+    }
+    marks
+}
+
 /// Shorten the keys of a sent message, in the code family and with an eye each.
 fn hide_secrets(
     inline: &mut Inline<'_>,
@@ -479,8 +535,10 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
     collect_inline(nodes, HighlightStyle::default(), &mut inline, cx);
     let mut stands = Vec::new();
     let mut eyes = Vec::new();
+    let mut apps = Vec::new();
     if ctx.reference {
         hide_secrets(&mut inline, ctx.id, &mut stands, &mut eyes);
+        apps = mark_apps(&mut inline, &mut stands, &mut eyes, cx);
     }
     if !inline.fades.is_empty() {
         inline.highlights = gpui::combine_highlights(inline.highlights, inline.fades).collect();
@@ -625,7 +683,7 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
             .child(text)
             .into_any_element()
     };
-    if glyphs.is_empty() && chips.is_empty() && ranges.is_empty() && formulas.is_empty() {
+    if glyphs.is_empty() && chips.is_empty() && ranges.is_empty() && formulas.is_empty() && apps.is_empty() {
         return text_element;
     }
     let p = cx.theme().palette;
@@ -641,6 +699,8 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
     let reference = ctx.reference;
     let slot_len = if reference { REFERENCE_SLOT.len() } else { ICON_SLOT.len() };
     let behind = layout.clone();
+    let app_fill = Hsla::from(p.alias_state_business_primary).opacity(APP_FILL);
+    let app_boxes: Vec<_> = apps.iter().map(|(range, _)| range.clone()).collect();
     let outlines = Rc::new(RefCell::new(Vec::new()));
     let outlined = outlines.clone();
     let color = ctx.color;
@@ -658,6 +718,15 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
                     } else {
                         (px(CHIP_HEIGHT), radius::SM)
                     };
+                    for app in &app_boxes {
+                        for mut bounds in behind.range_bounds(app.clone()) {
+                            bounds.origin.x -= px(2.0);
+                            bounds.size.width += px(4.0);
+                            bounds.origin.y += px(1.0);
+                            bounds.size.height -= px(2.0);
+                            window.paint_smooth_quad(gpui::fill(bounds, app_fill).corner_radii(px(5.0)));
+                        }
+                    }
                     for (chip, shown) in &chips {
                         let mut pieces = behind.range_bounds(chip.clone());
                         if !compact {
@@ -747,6 +816,18 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
                             link_color,
                             cx,
                         );
+                    }
+                    for (range, icon) in &apps {
+                        let Some(icon) = icon else { continue };
+                        let slot = layout.range_bounds(range.start..range.start + slot_len);
+                        let Some(origin) = slot.first().map(|slot| slot.origin) else {
+                            continue;
+                        };
+                        let bounds = gpui::Bounds {
+                            origin: gpui::point(origin.x + lead, origin.y + (line - size) / 2.0),
+                            size: gpui::size(size, size),
+                        };
+                        let _ = window.paint_image(bounds, gpui::Corners::all(px(3.0)), icon.clone(), 0, false);
                     }
                     for (eye, shown) in &eyes {
                         let color = p.alias_label_secondary.into();

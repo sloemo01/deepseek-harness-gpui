@@ -6,8 +6,8 @@ use gpui::{
     App, AvailableSpace, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId,
     ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
     GlobalElementId, Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, ScrollHandle,
-    SharedString, Style, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, WrappedLine,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, RenderImage, ScrollHandle,
+    Corners, SharedString, Style, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, WrappedLine,
     div, fill, point, px, relative, size,
 };
 
@@ -16,6 +16,7 @@ use dsh_client_ui_core::spring::Instant;
 use super::{Draft, EnterAction, EnterGesture, Motion};
 use dsh_client_ui_core::composer::draft_state::reference_chips;
 use crate::{
+    app_names::{AppIcons, AppNames, Matcher},
     caret::{Caret, paint_caret, selection_color},
     theme::Theme,
 };
@@ -59,6 +60,8 @@ pub struct ComposerInput {
     /// The scroller around the input, the caret and draft length it last moved
     /// for, and its height then.
     scroller: Option<(ScrollHandle, (usize, usize), Pixels)>,
+    /// Set in a message box, which marks application names.
+    app_names: Option<Matcher>,
 }
 
 /// Owner-supplied styling that is not part of the draft text: a leading
@@ -92,6 +95,20 @@ impl ComposerInput {
             decoration: Decoration::default(),
             fresh: None,
             scroller: None,
+            app_names: None,
+        }
+    }
+
+    /// Mark the [`AppNames`] written here; the draft text is unchanged.
+    pub fn mark_app_names(&mut self) {
+        self.app_names = Some(Matcher::default());
+    }
+
+    /// The draft ranges to mark.
+    fn named_apps(&mut self, names: Option<&std::sync::Arc<[SharedString]>>) -> Vec<Range<usize>> {
+        match (&mut self.app_names, names) {
+            (Some(matcher), Some(names)) if !self.secret => matcher.update(self.draft.text(), names).to_vec(),
+            _ => Vec::new(),
         }
     }
 
@@ -574,6 +591,11 @@ struct DraftLayout {
     text_len: usize,
     /// Draft offsets against the shown text, which draws references folded.
     folds: Folds,
+    /// Shown ranges of application names, each drawn in a box.
+    apps: Vec<Range<usize>>,
+    /// Where the room for an icon starts in the shown text, and the icon.
+    icons: Vec<(usize, std::sync::Arc<RenderImage>)>,
+    font_size: Pixels,
 }
 
 impl DraftLayout {
@@ -590,7 +612,7 @@ impl DraftLayout {
         self.folds.spans.iter().find_map(|(draft, shown)| {
             let start = shown.start.max(row.range.start);
             let end = shown.end.min(row.range.end);
-            (start < end && row.x(start) <= position.x && position.x < row.x(end))
+            (!draft.is_empty() && start < end && row.x(start) <= position.x && position.x < row.x(end))
                 .then(|| draft.clone())
         })
     }
@@ -604,6 +626,36 @@ impl DraftLayout {
     fn paint_selection(&self, range: Range<usize>, color: Hsla, window: &mut Window) {
         let range = self.folds.to_shown(range.start)..self.folds.to_shown(range.end);
         self.paint_shown_selection(range, color, window);
+    }
+
+    /// The boxes behind application names, one for each row a name is on.
+    fn paint_apps(&self, color: Hsla, window: &mut Window) {
+        for app in &self.apps {
+            for row in self.visual_rows() {
+                let start = app.start.max(row.range.start);
+                let end = app.end.min(row.range.end);
+                if start >= end {
+                    continue;
+                }
+                let bounds = Bounds::from_corners(
+                    point(row.x(start) - px(2.), row.top + px(1.)),
+                    point(row.x(end) + px(2.), row.top + self.line_height - px(1.)),
+                );
+                window.paint_smooth_quad(fill(bounds, color).corner_radii(px(5.)));
+            }
+        }
+    }
+
+    fn paint_icons(&self, window: &mut Window) {
+        for (at, icon) in &self.icons {
+            let Some(row) = self.visual_rows().find(|row| row.range.contains(at)) else {
+                continue;
+            };
+            // As in a sent message: as large as the text, 2px into its room.
+            let origin = point(row.x(*at) + px(2.), row.top + (self.line_height - self.font_size) / 2.);
+            let bounds = Bounds { origin, size: size(self.font_size, self.font_size) };
+            let _ = window.paint_image(bounds, Corners::all(px(3.)), icon.clone(), 0, false);
+        }
     }
 
     fn shown_position(&self, index: usize) -> Option<Point<Pixels>> {
@@ -755,13 +807,15 @@ impl Element for DraftElement {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
+        let names = cx.try_global::<AppNames>().map(|names| names.0.clone());
+        let apps = self.0.update(cx, |input, _| input.named_apps(names.as_ref()));
         let input = self.0.read(cx);
         let text: SharedString = if input.draft.text().is_empty() {
             input.placeholder.clone()
         } else if input.secret {
             "*".repeat(input.draft.text().len()).into()
         } else {
-            let folds = Folds::of(&input.draft);
+            let folds = Folds::with_slots(&input.draft, &slots(input.draft.text(), &apps, cx));
             match &input.decoration.ghost {
                 Some((ghost, _)) => format!("{}{ghost}", folds.display).into(),
                 None => folds.display.into(),
@@ -815,14 +869,19 @@ impl Element for DraftElement {
         window: &mut Window,
         cx: &mut App,
     ) -> Self::PrepaintState {
+        let names = cx.try_global::<AppNames>().map(|names| names.0.clone());
+        let apps = self.0.update(cx, |input, _| input.named_apps(names.as_ref()));
         let input = self.0.read(cx);
         let empty = input.draft.text().is_empty();
         let folds = if empty || input.secret {
             Folds::none(input.draft.text())
         } else {
-            Folds::of(&input.draft)
+            Folds::with_slots(&input.draft, &slots(input.draft.text(), &apps, cx))
         };
+        let icons = folds.icons(input.draft.text(), &apps, cx);
         let text_len = folds.display.len();
+        let apps: Vec<_> =
+            apps.into_iter().map(|app| folds.to_shown(app.start)..folds.to_shown(app.end)).collect();
         let (text, color) = if empty {
             let muted = cx.try_global::<Theme>().map_or_else(
                 || window.text_style().color.opacity(0.5),
@@ -876,6 +935,12 @@ impl Element for DraftElement {
         } else {
             vec![run]
         };
+        let runs = match cx.try_global::<Theme>() {
+            Some(theme) if !apps.is_empty() => {
+                tinted(runs, &apps, theme.palette.alias_state_business_primary.into())
+            }
+            _ => runs,
+        };
         let text = match (
             &input.decoration.ghost,
             empty || input.draft.marked().is_some(),
@@ -902,6 +967,9 @@ impl Element for DraftElement {
             empty,
             text_len,
             folds,
+            apps,
+            icons,
+            font_size: text_style.font_size.to_pixels(window.rem_size()),
         };
         self.0
             .update(cx, |input, _| input.scroll_to_caret(&layout, window));
@@ -932,6 +1000,7 @@ impl Element for DraftElement {
             ),
             None => (style.color.opacity(0.25), style.color),
         };
+        layout.paint_apps(accent.opacity(APP_FILL), window);
         if !selection.is_empty() {
             layout.paint_selection(selection.clone(), highlight, window);
         }
@@ -947,6 +1016,7 @@ impl Element for DraftElement {
             );
             origin.y += row.size(layout.line_height).height;
         }
+        layout.paint_icons(window);
         let position = layout.position(selection.start);
         let line_height = layout.line_height;
         let active = focused && selection.is_empty() && window.is_window_active();
@@ -998,14 +1068,25 @@ impl Folds {
 
     /// Folds of `draft`; none while an input method composes, so the marked
     /// range keeps draft offsets.
+    #[cfg(test)]
     fn of(draft: &Draft) -> Self {
+        Self::with_slots(draft, &[])
+    }
+
+    /// Also makes room for an icon at each of the draft offsets `slots`, which
+    /// are in order.
+    fn with_slots(draft: &Draft, slots: &[usize]) -> Self {
         let text = draft.text();
         if draft.marked().is_some() {
             return Self::none(text);
         }
         let mut folds = Self::default();
         let mut at = 0;
+        let mut slots = slots.iter().copied().peekable();
         for (token, label) in reference_chips(text) {
+            while let Some(slot) = slots.next_if(|slot| *slot < token.start) {
+                folds.slot(text, &mut at, slot);
+            }
             folds.display.push_str(&text[at..token.start]);
             let start = folds.display.len();
             if let Some(label) = label {
@@ -1020,16 +1101,45 @@ impl Folds {
             }
             folds.spans.push((token.clone(), start..folds.display.len()));
             at = token.end;
+            while slots.next_if(|slot| *slot < token.end).is_some() {}
+        }
+        for slot in slots {
+            folds.slot(text, &mut at, slot);
         }
         folds.display.push_str(&text[at..]);
         folds
+    }
+
+    /// A span that is empty in the draft, so no caret gets into it.
+    fn slot(&mut self, text: &str, at: &mut usize, slot: usize) {
+        self.display.push_str(&text[*at..slot]);
+        let start = self.display.len();
+        self.display.push_str(APP_SLOT);
+        self.spans.push((slot..slot, start..self.display.len()));
+        *at = slot;
+    }
+
+    /// The icons that are there, each at the shown start of its room.
+    fn icons(&self, text: &str, apps: &[Range<usize>], cx: &App) -> Vec<(usize, std::sync::Arc<RenderImage>)> {
+        let Some(icons) = cx.try_global::<AppIcons>() else {
+            return Vec::new();
+        };
+        self.spans
+            .iter()
+            .filter(|(draft, _)| draft.is_empty())
+            .filter_map(|(draft, shown)| {
+                let app = apps.iter().find(|app| app.start == draft.start)?;
+                Some((shown.start, icons.of(&text[app.clone()])??))
+            })
+            .collect()
     }
 
     /// The shown offset of draft offset `index`; inside a token it is the label's end.
     fn to_shown(&self, index: usize) -> usize {
         let mut shift = 0isize;
         for (draft, shown) in &self.spans {
-            if index >= draft.end {
+            // At the draft offset of an empty span the caret stays before it.
+            if index >= draft.end && index > draft.start {
                 shift += shown.len() as isize - draft.len() as isize;
             } else if index > draft.start {
                 return shown.end;
@@ -1093,6 +1203,47 @@ impl Folds {
         }
         out
     }
+}
+
+/// Room for an application's icon, as wide as `REFERENCE_SLOT` of a sent
+/// message. No line breaks within it, and the joiner at its end also keeps a
+/// Chinese or Japanese name beside it.
+const APP_SLOT: &str = "\u{2003}\u{2009}\u{2006}\u{200A}\u{200D}";
+
+/// The draft offsets of the names in `apps` that have room for an icon.
+fn slots(text: &str, apps: &[Range<usize>], cx: &App) -> Vec<usize> {
+    let Some(icons) = cx.try_global::<AppIcons>() else {
+        return Vec::new();
+    };
+    apps.iter().filter(|app| icons.of(&text[(*app).clone()]).is_some()).map(|app| app.start).collect()
+}
+
+/// How strong the blue behind an application name is.
+const APP_FILL: f32 = 0.12;
+
+/// Draw the text in `ranges`, which are in order, in `color`.
+fn tinted(runs: Vec<TextRun>, ranges: &[Range<usize>], color: Hsla) -> Vec<TextRun> {
+    let mut at = 0;
+    let mut out = Vec::with_capacity(runs.len() + 2 * ranges.len());
+    for run in runs {
+        let end = at + run.len;
+        for range in ranges {
+            let from = range.start.clamp(at, end);
+            let to = range.end.clamp(from, end);
+            if from < to {
+                if at < from {
+                    out.push(TextRun { len: from - at, ..run.clone() });
+                }
+                out.push(TextRun { len: to - from, color, ..run.clone() });
+                at = to;
+            }
+        }
+        if at < end {
+            out.push(TextRun { len: end - at, ..run.clone() });
+        }
+        at = end;
+    }
+    out
 }
 
 /// Multiply the opacity of the text in `range` by `shown`.
@@ -1176,6 +1327,109 @@ mod tests {
         let parts: Vec<_> = runs.iter().map(|run| (run.len, run.color.a)).collect();
         assert_eq!(parts, [(2, 1.0), (2, 0.5), (3, 0.5), (3, 1.0)]);
         assert_eq!(faded(vec![run(4)], &(4..9), 0.5).len(), 1);
+    }
+
+    #[test]
+    fn only_the_named_text_is_tinted() {
+        let run = |len| TextRun {
+            len,
+            font: gpui::font("x"),
+            color: gpui::black(),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        let runs = tinted(vec![run(4), run(8)], &[1..2, 3..6, 8..12], gpui::white());
+        let parts: Vec<_> = runs.iter().map(|run| (run.len, run.color == gpui::white())).collect();
+        assert_eq!(
+            parts,
+            [(1, false), (1, true), (1, false), (1, true), (2, true), (2, false), (4, true)]
+        );
+    }
+
+    #[gpui::test]
+    fn a_marked_name_stays_the_text_that_was_typed(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| cx.set_global(AppNames(crate::app_names::sorted([SharedString::from("Spotify")]))));
+        let typed = "use computer use spotify  now";
+        let (form, cx) = cx.add_window_view(|_, cx| Form {
+            field: cx.new(|cx| {
+                let mut field = ComposerInput::new(Draft::new(typed), "", cx);
+                field.mark_app_names();
+                field
+            }),
+            scroll: ScrollHandle::new(),
+        });
+        cx.run_until_parked();
+        cx.update(|window, cx| window.draw(cx).clear());
+        form.update(cx, |form, cx| {
+            let field = form.field.read(cx);
+            assert_eq!(field.draft().text(), typed);
+            assert_eq!(field.layout.as_ref().map(|layout| layout.apps.clone()), Some(vec![17..24]));
+        });
+    }
+
+    #[test]
+    fn the_room_for_an_icon_takes_no_caret() {
+        let text = "a Spotify b";
+        let folds = Folds::with_slots(&Draft::new(text), &[2]);
+        let room = APP_SLOT.len();
+        assert_eq!(folds.display, format!("a {APP_SLOT}Spotify b"));
+        for (draft, shown) in [(0, 0), (2, 2), (3, 3 + room), (9, 9 + room), (text.len(), text.len() + room)] {
+            assert_eq!(folds.to_shown(draft), shown);
+            assert_eq!(folds.to_draft(shown), draft);
+        }
+        // Anywhere on the icon is before the name.
+        for (inside, _) in APP_SLOT.char_indices() {
+            assert_eq!(folds.to_draft(2 + inside), 2);
+        }
+        assert_eq!(folds.to_draft(2 + room), 2);
+    }
+
+    #[gpui::test]
+    fn names_with_icons_keep_the_typed_text_and_their_line(cx: &mut gpui::TestAppContext) {
+        let names = ["Spotify", "Chrome"].map(SharedString::from);
+        cx.update(|cx| {
+            cx.set_global(AppIcons(names.iter().map(|name| (name.clone(), None)).collect()));
+            cx.set_global(AppNames(crate::app_names::sorted(names)));
+        });
+        let typed = "open Spotify Chrome";
+        let (form, cx) = cx.add_window_view(|_, cx| Form {
+            field: cx.new(|cx| {
+                let mut field = ComposerInput::new(Draft::new(typed), "", cx);
+                field.mark_app_names();
+                field
+            }),
+            scroll: ScrollHandle::new(),
+        });
+        let mut wrapped = false;
+        for width in (60..=900).rev().step_by(10) {
+            cx.simulate_resize(gpui::size(px(width as f32), px(700.0)));
+            cx.run_until_parked();
+            cx.update(|window, cx| window.draw(cx).clear());
+            form.update(cx, |form, cx| {
+                let field = form.field.read(cx);
+                assert_eq!(field.draft().text(), typed);
+                let layout = field.layout.as_ref().unwrap();
+                assert_eq!(layout.apps.len(), 2);
+                let em = layout.position(1).unwrap().x - layout.position(0).unwrap().x;
+                for (app, end) in layout.apps.iter().zip([12, 19]) {
+                    // The room and a name of seven letters fit on such a line.
+                    if layout.bounds.size.width >= em * 14. {
+                        let icon = layout.shown_position(app.start).unwrap();
+                        assert_eq!(icon.y, layout.shown_position(app.start + APP_SLOT.len() + 1).unwrap().y);
+                        assert_eq!(icon.y, layout.position(end).unwrap().y, "{width}");
+                        // A click on the icon lands before the name.
+                        let on_icon = icon + point(em, layout.line_height / 2.);
+                        assert_eq!(layout.index(on_icon), if end == 12 { 5 } else { 13 });
+                    }
+                }
+                if width == 900 {
+                    assert_eq!(layout.position(5).unwrap().y, layout.position(19).unwrap().y);
+                }
+                wrapped |= layout.position(0).unwrap().y < layout.position(19).unwrap().y;
+            });
+        }
+        assert!(wrapped, "a width was narrow enough to wrap");
     }
 
     /// A field far down in a page that scrolls.

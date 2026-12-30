@@ -728,6 +728,7 @@ impl InputBar {
         let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
         let editor = cx.new(|cx| {
             let mut input = ComposerInput::new(Draft::new(&props.facts.draft), "", cx);
+            input.mark_app_names();
             let submit_gate = Rc::clone(&can_submit);
             input.set_can_submit(move |_| submit_gate.get());
             let enter_gate = Rc::clone(&enter_claimed);

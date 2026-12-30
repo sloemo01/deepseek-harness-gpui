@@ -188,6 +188,8 @@ impl Hero {
         known.icons.extend(new.iter().map(|id| (id.clone(), None)));
         known.apps = list;
         self.follow_app_times(cx);
+        // An application worked in may have just been allowed for good.
+        super::app_chips::reload(cx);
         cx.notify();
         for id in new {
             let session = session.to_owned();

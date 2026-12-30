@@ -3181,6 +3181,7 @@ impl Hero {
             false => list.keep_items(super::stamp((
                 chat::rows_stamp(content_width, column, font_size),
                 self.mention_view.revision(self.turn.session.as_deref()),
+                super::app_chips::revision(cx),
             ))),
         };
         let list =
