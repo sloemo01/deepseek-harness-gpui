@@ -163,7 +163,7 @@ fn localized_content(content: &TranscriptRowContent, catalog: &MessageCatalog) -
         TranscriptRowContent::CommandFinished { text, .. } => text
             .clone()
             .unwrap_or_else(|| PresentationCopy::TranscriptCommandFinished.resolve(catalog)),
-        TranscriptRowContent::AgentError { message } => message
+        TranscriptRowContent::AgentError { message, .. } => message
             .clone()
             .unwrap_or_else(|| PresentationCopy::TranscriptAgentError.resolve(catalog)),
         TranscriptRowContent::ToolCalling { name, .. } => PresentationCopy::TranscriptToolCalling

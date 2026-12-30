@@ -106,6 +106,13 @@ impl Position {
             Some(ListOffset { item_ix, offset_in_item })
         })
     }
+
+    /// The row at the top, without substituting a later row.
+    pub(super) fn exact(&self, lines: &[ChatLine]) -> Option<ListOffset> {
+        let row = self.rows.first()?;
+        let item_ix = lines.iter().position(|line| row.matches(line))?;
+        Some(ListOffset { item_ix, offset_in_item: self.offset })
+    }
 }
 
 impl Follow {
@@ -178,6 +185,7 @@ impl Hero {
         self.turn.follow.restore = None;
         if delta > px(0.0) {
             self.turn.follow.active = false;
+            self.turn.rail.local_page_requested = true;
         }
         let changed = before
             != (
@@ -193,44 +201,51 @@ impl Hero {
         // classify the position it lands on, and repaint only when that
         // changes follow state, so wheeling at a list end draws nothing.
         let up = delta > px(0.0);
-        cx.on_next_frame(window, move |hero, _, cx| {
+        cx.on_next_frame(window, move |hero, window, cx| {
             let left = remaining(&hero.turn.list);
             let fits = f32::from(hero.turn.list.max_offset_for_scrollbar().height) <= 0.5;
-            let active = fits || (!up && left <= NEAR_FLOOR);
+            if !up && hero.turn.parked_reader() && left <= NEAR_FLOOR && hero.restore_local_for_reader() {
+                cx.notify();
+                return;
+            }
+            let local_history = hero.turn.transcript.dropped() || hero.turn.has_local_read_page();
+            let active = (!up && left <= NEAR_FLOOR) || fits && (!up || !local_history);
             if active && !hero.turn.follow.active {
                 hero.turn.follow.active = true;
                 cx.notify();
+            }
+            if up {
+                hero.load_older_near_top(false, window, cx);
             }
         });
     }
 
     /// Apply follow intent before the transcript lays out.
     pub(super) fn settle_transcript(&mut self, window: &Window) {
-        let count = self.turn.lines.borrow().len();
-        let list = &self.turn.list;
-        if count > 0
+        if !self.turn.lines.borrow().is_empty()
             && self.turn.snapshot_ready
             && let Some(position) = self.turn.follow.restore.take()
         {
             match position.find(&self.turn.lines.borrow()) {
-                Some(top) => list.scroll_to(top),
+                Some(top) => self.turn.list.scroll_to(top),
                 // Its history is not loaded any more.
                 None => self.turn.follow.start(),
             }
         }
         if self.turn.follow.gliding {
-            let left = remaining(list);
+            let left = remaining(&self.turn.list);
             if left <= 1.0 || super::motion::reduced() {
                 self.turn.follow.start();
             } else {
-                list.scroll_by(px((left * GLIDE).max(1.0)));
+                self.turn.list.scroll_by(px((left * GLIDE).max(1.0)));
                 window.request_motion_frame();
             }
         }
         if self.turn.follow.active {
+            self.turn.resume_bounded_follow();
             // Past the end clamps to the floor once rows are measured.
-            list.scroll_to(ListOffset {
-                item_ix: count,
+            self.turn.list.scroll_to(ListOffset {
+                item_ix: self.turn.lines.borrow().len(),
                 offset_in_item: px(0.0),
             });
         }
@@ -243,7 +258,8 @@ impl Hero {
         column: f32,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        if self.turn.follow.active || self.turn.follow.gliding || remaining(&self.turn.list) <= 1.0
+        if self.turn.follow.active || self.turn.follow.gliding
+            || remaining(&self.turn.list) <= 1.0 && !self.turn.parked_reader()
         {
             return None;
         }
@@ -349,6 +365,7 @@ impl Hero {
                         let _ = hero.update(cx, |hero, cx| {
                             hero.turn.follow.release();
                             hero.turn.rail.reader_scrolled = true;
+                            hero.turn.rail.local_page_requested = true;
                             cx.notify();
                         });
                         cx.stop_propagation();
@@ -363,6 +380,7 @@ impl Hero {
                             let floor = scroll_to(&list, event.position.y, grip);
                             let _ = hero.update(cx, |hero, cx| {
                                 hero.turn.follow.active = floor;
+                                hero.turn.rail.local_page_requested = !floor;
                                 cx.notify();
                             });
                         }

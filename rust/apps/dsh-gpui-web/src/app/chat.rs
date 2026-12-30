@@ -17,7 +17,7 @@ use dsh_client_ui_core::chat::format::{
     format_tokens_per_second,
 };
 use dsh_client_ui_core::conversation::browser::{
-    TranscriptRow, TranscriptRowContent, TranscriptRowKind,
+    DroppedTurnBoundary, TranscriptProjection, TranscriptRow, TranscriptRowContent, TranscriptRowKind,
 };
 use dsh_client_ui_core::conversation::{CommandCompaction, ConversationNode};
 use dsh_client_ui_core::interaction::question_reply_values;
@@ -421,6 +421,25 @@ pub(super) struct DeriveTail {
     after_process: bool,
 }
 
+/// The incomplete turn before the first projected row, if any.
+#[derive(Clone, Copy, Default)]
+pub(super) struct ProjectionHead {
+    pub(super) turn: Option<u64>,
+    work_from: Option<i64>,
+}
+
+impl ProjectionHead {
+    pub(super) fn read(projection: &TranscriptProjection, activity: &Activity) -> Self {
+        let turn = match projection.dropped_turn_boundary() {
+            Some(DroppedTurnBoundary::Start(seq)) => activity.turn_of_start(seq),
+            Some(DroppedTurnBoundary::End) => None,
+            None => activity.leading_turn(),
+        };
+        let work_from = projection.dropped().then(|| projection.rows.iter().find_map(|row| row.seq)).flatten();
+        Self { turn, work_from }
+    }
+}
+
 /// Fold projection rows into oracle turn order: the user bubble, then (once
 /// the turn ends) the "Completed in" disclosure with its collapsed steps, the
 /// reply text, and the action row.
@@ -436,6 +455,7 @@ pub(super) fn derive_lines(
     presented: &super::presented::PresentedUi,
     cards: Option<&super::action_cards::View>,
     echoes: &[&Echo],
+    head: ProjectionHead,
     tail: Option<DeriveTail>,
 ) -> (Vec<ChatLine>, Vec<super::turn_rail::LoadedTurn>, Option<DeriveTail>) {
     // Borrow the text already held by the previous drawing. The index does not
@@ -451,7 +471,7 @@ pub(super) fn derive_lines(
             _ => SharedString::from(text.to_owned()),
         }
     };
-    let mut groups = vec![Group { turn: if tail.is_none() { activity.leading_turn() } else { None }, ..Group::default() }];
+    let mut groups = vec![Group { turn: head.turn, ..Group::default() }];
     // `turn/start` precedes the user message it answers, so a started turn
     // belongs to the next user group, or to the current one if none follows.
     let mut pending_turn = tail.map(|cut| cut.turn);
@@ -544,7 +564,10 @@ pub(super) fn derive_lines(
                         .expect("one group exists")
                         .steering
                         .push((row, steering));
-                } else if activity.is_leading_prompt(row.seq) && groups.len() == 1 {
+                } else if groups.len() == 1 && (activity.is_leading_prompt(row.seq)
+                    || head.work_from.is_some() && head.turn.is_some() && pending_turn.is_none()
+                        && groups[0].user.is_none() && groups[0].finished.is_none() && groups[0].replies.is_empty())
+                {
                     groups[0].user = Some(row);
                 } else if let Some(group) = groups
                     .last_mut()
@@ -584,7 +607,7 @@ pub(super) fn derive_lines(
                     .live_steps
                     .push(row);
             }
-            (TranscriptRowKind::Error, TranscriptRowContent::AgentError { message }) => {
+            (TranscriptRowKind::Error, TranscriptRowContent::AgentError { message, .. }) => {
                 if let Some(message) = message {
                     let group = groups.last_mut().expect("one group exists");
                     group.errors.push((&row.key, message.clone().into()));
@@ -609,7 +632,7 @@ pub(super) fn derive_lines(
                         });
                     }
                     _ => {
-                        if let Some(clipped) = activity.leading_turn()
+                        if let Some(clipped) = head.turn
                             && groups.last().is_some_and(|group| group.turn == Some(clipped))
                         {
                             // A new promptless turn cannot take over the clipped group.
@@ -669,8 +692,9 @@ pub(super) fn derive_lines(
         }
         let steps = group.turn.map_or(&[][..], |turn| activity.steps(turn));
         let unread = group.turn.map_or(&[][..], |turn| activity.unread(turn));
+        let work_from = if ix == 0 { head.work_from } else { None };
         let visible_step = |step: &Step| {
-            !group
+            work_from.is_none_or(|from| step.seq >= from) && !group
                 .turn
                 .is_some_and(|turn| activity.is_trigger_step(turn, step))
         };
@@ -679,7 +703,9 @@ pub(super) fn derive_lines(
             (None, Some(turn)) => format!("turn:{turn}"),
             (None, None) => "turn:head".to_owned(),
         };
-        for (ordinal, step) in steps.iter().enumerate().filter(|_| tail.is_none()) {
+        for (ordinal, step) in steps.iter().enumerate()
+            .filter(|(_, step)| tail.is_none() && work_from.is_none_or(|from| step.seq >= from))
+        {
             if let Some(call) = &step.call
                 && super::plugin_bridge::may_draw_tool(call.name())
             {
@@ -896,8 +922,20 @@ pub(super) fn derive_lines(
         let flow_start = lines.len();
         lines.extend(disclosure);
         if open {
+            enum StepSource<'a> {
+                Saved(&'a Step),
+                Streaming(Step),
+            }
+            impl StepSource<'_> {
+                fn step(&self) -> &Step {
+                    match self {
+                        Self::Saved(step) => step,
+                        Self::Streaming(step) => step,
+                    }
+                }
+            }
             enum Row<'a> {
-                Step(String, Step),
+                Step(usize, StepSource<'a>),
                 Reply(&'a TranscriptRow),
                 Steering(&'a TranscriptRow, activity::Steering),
                 Answers(&'a activity::Answers),
@@ -915,13 +953,9 @@ pub(super) fn derive_lines(
                 .enumerate()
                 .filter(|(_, step)| visible_step(step))
             {
-                let mut step = step.clone();
-                if step.kind == StepKind::Thinking && prefs.detail == TranscriptViewMode::Compact {
-                    step.summary = SharedString::default();
-                }
                 rows.push((
                     (step.seq, u32::from(step.rank)),
-                    Row::Step(format!("{turn_key}:step:{ordinal}"), step),
+                    Row::Step(ordinal, StepSource::Saved(step)),
                 ));
             }
             if running_turn {
@@ -953,7 +987,7 @@ pub(super) fn derive_lines(
                     if let Some(step) = step {
                         rows.push((
                             (i64::MAX, live_index(row)),
-                            Row::Step(format!("{turn_key}:step:{ordinal}"), step),
+                            Row::Step(ordinal, StepSource::Streaming(step)),
                         ));
                         ordinal += 1;
                     }
@@ -980,26 +1014,24 @@ pub(super) fn derive_lines(
             );
             rows.extend(later_answers().map(|answers| ((answers.seq, 1), Row::Answers(answers))));
             rows.sort_by_key(|(at, _)| *at);
-            // Sub-calls follow the program that dispatched them.
-            let order = {
+            // Only sub-calls change the chronological order.
+            let nested = rows.iter().any(|(_, row)| matches!(row, Row::Step(_, source) if source.step().parent.is_some()));
+            if nested {
                 let calls: Vec<_> = rows
                     .iter()
                     .map(|(_, row)| match row {
-                        Row::Step(_, step) => (step.call_id(), step.parent.as_deref()),
+                        Row::Step(_, source) => (source.step().call_id(), source.step().parent.as_deref()),
                         _ => (None, None),
                     })
                     .collect();
-                program_call::nest_order(&calls)
-            };
-            let mut slots: Vec<_> = rows.into_iter().map(Some).collect();
-            let rows: Vec<_> = order
-                .into_iter()
-                .filter_map(|ix| slots[ix].take())
-                .collect();
+                let order = program_call::nest_order(&calls);
+                let mut slots: Vec<_> = rows.into_iter().map(Some).collect();
+                rows = order.into_iter().filter_map(|ix| slots[ix].take()).collect();
+            }
             let mut sub_calls: HashMap<String, Vec<String>> = HashMap::new();
             for (_, row) in &rows {
-                if let Row::Step(_, step) = row
-                    && let (Some(parent), Some(call)) = (&step.parent, &step.call)
+                if let Row::Step(_, source) = row
+                    && let (Some(parent), Some(call)) = (&source.step().parent, &source.step().call)
                 {
                     sub_calls
                         .entry(parent.clone())
@@ -1052,12 +1084,13 @@ pub(super) fn derive_lines(
                     .fold(None, |span: Option<(i64, i64)>, seq| {
                         Some(span.map_or((seq, seq), |(first, last)| (first.min(seq), last.max(seq))))
                     });
-                let mut members = std::mem::take(members);
-                if !is_open {
-                    members.clear();
+                let members = if is_open {
+                    super::steps::assign_guides(members);
+                    std::mem::take(members)
                 } else {
-                    super::steps::assign_guides(&mut members);
-                }
+                    members.clear();
+                    Vec::new()
+                };
                 lines.push(ChatLine::Summary {
                     key,
                     history_span,
@@ -1070,20 +1103,36 @@ pub(super) fn derive_lines(
             };
             for (_, row) in rows {
                 match row {
-                    Row::Step(key, step) => {
-                        if let Some(notice @ activity::Notice::Retry { .. }) = step.notice {
+                    Row::Step(ordinal, source) => {
+                        let key = format!("{turn_key}:step:{ordinal}");
+                        let step = match source {
+                            StepSource::Saved(step) => {
+                                let mut step = step.clone();
+                                if step.kind == StepKind::Thinking && prefs.detail == TranscriptViewMode::Compact {
+                                    step.summary = SharedString::default();
+                                }
+                                step
+                            }
+                            StepSource::Streaming(step) => step,
+                        };
+                        if let Some(notice @ activity::Notice::Retry { .. }) = &step.notice {
                             flush(&mut members, true, &mut lines);
                             let key = format!("{key}:retry");
                             lines.push(ChatLine::Retry {
                                 expanded: expanded.contains(&key),
                                 key,
                                 top: 0.0,
-                                notice,
+                                notice: notice.clone(),
                                 grouped,
                             });
                         } else {
                             let depth = step_depth(&step, steps);
-                            match place(&mut tree, &sub_calls, expanded, programs_open, &key, &step) {
+                            let place = if nested {
+                                place(&mut tree, &sub_calls, expanded, programs_open, &key, &step)
+                            } else {
+                                Place::Shown
+                            };
+                            match place {
                                 Place::Hidden => {}
                                 Place::Omitted {
                                     program,
@@ -1468,7 +1517,9 @@ fn take_pictures(lines: &mut [ChatLine], steps: &[Step]) -> Rc<[Attached]> {
             _ => continue,
         };
         for member in members {
-            member.step.generated = Rc::default();
+            if !member.step.generated.is_empty() {
+                member.step.generated = Rc::default();
+            }
         }
     }
     steps.iter().flat_map(|step| step.generated.iter().cloned()).collect()
@@ -5218,7 +5269,7 @@ fn a_clipped_turn_projects_steps_and_rejoins_its_start() {
         }
         let derive = |transcript: &TranscriptProjection, activity: &Activity| derive_lines(
             &transcript.rows, &HashSet::new(), &HashMap::new(), activity, end.is_none(),
-            &[], ChatPrefs::default(), None, &Default::default(), None, &[], None,
+            &[], ChatPrefs::default(), None, &Default::default(), None, &[], ProjectionHead::read(transcript, activity), None,
         );
         let (lines, turns, _) = derive(&transcript, &activity);
         assert_eq!(activity.steps(7).len(), 1, "tail of {end:?} preserves the work step");
@@ -5291,6 +5342,7 @@ fn rows_offering(
         &Default::default(),
         cards,
         &echoes,
+        ProjectionHead::read(&transcript, &activity),
         None,
     );
     let word = |line: &ChatLine| match line {

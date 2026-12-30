@@ -117,6 +117,7 @@ pub enum TranscriptRowContent {
     },
     AgentError {
         message: Option<String>,
+        ends_turn: bool,
     },
     ToolCalling {
         name: String,
@@ -250,7 +251,7 @@ fn content_bytes(content: &TranscriptRowContent) -> usize {
         TranscriptRowContent::CommandFinished { id, text, .. } => {
             id.as_ref().map_or(0, String::len) + text.as_ref().map_or(0, String::len)
         }
-        TranscriptRowContent::AgentError { message } => message.as_ref().map_or(0, String::len),
+        TranscriptRowContent::AgentError { message, .. } => message.as_ref().map_or(0, String::len),
         TranscriptRowContent::ToolCalling { name, arguments } => name.len() + arguments.len(),
         TranscriptRowContent::Group(entries) => entries.iter().map(content_bytes).sum(),
     }
@@ -286,6 +287,13 @@ fn truncate_utf8_bytes(text: &str, max_bytes: usize) -> (String, usize) {
     (text[..end].to_owned(), text.len() - end)
 }
 
+/// Last turn boundary removed from the front of the projected window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DroppedTurnBoundary {
+    Start(i64),
+    End,
+}
+
 /// Reconnect-safe transcript projection. A snapshot replaces durable state;
 /// event sequence numbers are never appended twice. Cursorless assistant stream
 /// rows are transient and vanish when their attempt commits or is abandoned.
@@ -299,6 +307,7 @@ pub struct TranscriptProjection {
     live_attempt_id: Option<String>,
     live_blocks: BTreeMap<usize, LiveStreamBlock>,
     dropped_rows: usize,
+    dropped_turn_boundary: Option<DroppedTurnBoundary>,
     truncated_bytes: usize,
 }
 
@@ -313,6 +322,7 @@ impl Default for TranscriptProjection {
             live_attempt_id: None,
             live_blocks: BTreeMap::new(),
             dropped_rows: 0,
+            dropped_turn_boundary: None,
             truncated_bytes: 0,
         }
     }
@@ -344,6 +354,8 @@ impl TranscriptProjection {
         self.seen_sequences.clear();
         self.turn_starts.clear();
         self.turn_ends.clear();
+        self.dropped_rows = 0;
+        self.dropped_turn_boundary = None;
         self.live_attempt_id = None;
         self.live_blocks.clear();
         for event in events {
@@ -419,12 +431,21 @@ impl TranscriptProjection {
         self.dropped_rows > 0
     }
 
+    pub fn dropped_rows(&self) -> usize {
+        self.dropped_rows
+    }
+
+    pub fn dropped_turn_boundary(&self) -> Option<DroppedTurnBoundary> {
+        self.dropped_turn_boundary
+    }
+
     /// Forget which events the rows the budget dropped came from, so
     /// [`Self::prepend_events`] can project them again.
     pub fn reopen_dropped(&mut self) {
         if std::mem::take(&mut self.dropped_rows) == 0 {
             return;
         }
+        self.dropped_turn_boundary = None;
         match self.rows.iter().find_map(|row| row.seq) {
             Some(first) => self.seen_sequences.retain(|seq| *seq >= first),
             None => self.seen_sequences.clear(),
@@ -471,15 +492,38 @@ impl TranscriptProjection {
     /// Enforce the explicit render-cache ceiling. Oldest rows leave the view;
     /// replaying the authoritative Session log reconstructs the same bounded tail.
     pub fn enforce_memory_budget(&mut self) {
-        while self.rows.len() > self.budget.max_rows
-            || projection_bytes(&self.rows) > self.budget.max_bytes
-        {
-            if self.rows.is_empty() {
+        let mut bytes = projection_bytes(&self.rows);
+        let excess = self.rows.len().saturating_sub(self.budget.max_rows);
+        if excess == 0 && bytes <= self.budget.max_bytes {
+            return;
+        }
+        let block = (self.budget.max_rows / 8).clamp(1, 256);
+        let minimum = excess.max(block).min(self.rows.len());
+        let mut drop = 0;
+        let mut last_seq = None;
+        for row in &self.rows {
+            // Replay deduplicates whole events, so never keep just the suffix
+            // of an event whose projection spans several rows.
+            if drop >= minimum && bytes <= self.budget.max_bytes
+                && (last_seq.is_none() || last_seq != row.seq)
+            {
                 break;
             }
-            self.rows.remove(0);
-            self.dropped_rows += 1;
+            match row.content {
+                TranscriptRowContent::TurnStarted => {
+                    self.dropped_turn_boundary = row.seq.map(DroppedTurnBoundary::Start);
+                }
+                TranscriptRowContent::TurnFinished | TranscriptRowContent::AgentError { ends_turn: true, .. } => {
+                    self.dropped_turn_boundary = Some(DroppedTurnBoundary::End);
+                }
+                _ => {}
+            }
+            bytes -= row_bytes(row);
+            drop += 1;
+            last_seq = row.seq;
         }
+        self.dropped_rows += drop;
+        self.rows.drain(..drop);
     }
 
     /// Fold contiguous process rows into one activity group. Individual tool
@@ -1044,6 +1088,7 @@ pub fn project_event(event: &SessionWireEvent) -> Vec<TranscriptRow> {
                     event.seq,
                     0,
                     TranscriptRowContent::AgentError {
+                        ends_turn: true,
                         message: Some(
                             data.pointer("/reason/error/message")
                                 .and_then(Value::as_str)
@@ -1101,6 +1146,7 @@ pub fn project_event(event: &SessionWireEvent) -> Vec<TranscriptRow> {
             event.seq,
             0,
             TranscriptRowContent::AgentError {
+                ends_turn: false,
                 message: data.get("message").and_then(Value::as_str).map(Into::into),
             },
         )],
@@ -1339,6 +1385,7 @@ mod tests {
         assert_eq!(
             rows[0].content,
             TranscriptRowContent::AgentError {
+                ends_turn: true,
                 message: Some("provider credential rejected".into())
             }
         );

@@ -322,11 +322,11 @@ struct Row {
     /// When it came with the running turn. Its texts start empty then.
     came: Option<Instant>,
     born: Option<Instant>,
-    height: Option<Height>,
+    height: Option<Box<Height>>,
     /// Height that rows which went away leave above this one.
-    hole: Option<Spring>,
+    hole: Option<Box<Spring>>,
     texts: Vec<(&'static str, Reveal)>,
-    preview: Option<Preview>,
+    preview: Option<Box<Preview>>,
     heading: Option<Box<GroupHeading>>,
     disclosure: Disclosure,
     retiring: bool,
@@ -582,15 +582,28 @@ impl Rows {
             .filter(|(_, line)| line.key().is_some_and(|key| !new.contains(key)))
             .collect();
         // A saved row takes over from the live one it replaces.
+        let (mut live_reply, mut user, mut turn_alias) = (false, false, false);
+        for (_, line) in &gone {
+            live_reply |= matches!(line, ChatLine::Assistant { live: true, .. });
+            user |= matches!(line, ChatLine::User { .. });
+            turn_alias |= line.key().is_some_and(|key| key.starts_with("turn:"));
+        }
         let mut taken: HashSet<&str> = HashSet::new();
         let mut arrivals: Vec<(usize, &ChatLine)> = Vec::new();
         for (ix, line) in next.iter().enumerate() {
             let Some(key) = line.key().filter(added) else {
                 continue;
             };
-            let from = gone.iter().map(|(_, line)| *line).find(|old| {
-                old.key().is_some_and(|key| !taken.contains(key)) && replaces(old, line)
-            });
+            let can_replace = live_reply && matches!(line, ChatLine::Assistant { .. })
+                || user && matches!(line, ChatLine::User { .. })
+                || turn_alias && !key.starts_with("turn:") && turn_row_suffix(key).is_some();
+            let from = if can_replace {
+                gone.iter().map(|(_, line)| *line).find(|old| {
+                    old.key().is_some_and(|key| !taken.contains(key)) && replaces(old, line)
+                })
+            } else {
+                None
+            };
             match from.and_then(ChatLine::key) {
                 Some(from) => {
                     taken.insert(from);
@@ -655,10 +668,10 @@ impl Rows {
                 let holder = after.or_else(|| prefix.iter().chain(next).rev().find_map(ChatLine::key));
                 if let Some(holder) = holder {
                     let row = state.rows.entry(holder.to_owned()).or_default();
-                    let room = room + row.hole.map_or(0.0, |hole| hole.value());
+                    let room = room + row.hole.as_ref().map_or(0.0, |hole| hole.value());
                     let mut hole = Spring::from_duration(room.min(GROW_MAX), GROW, 0.0);
                     hole.set_target(0.0);
-                    row.hole = Some(hole);
+                    row.hole = Some(Box::new(hole));
                 }
             }
         }
@@ -666,7 +679,7 @@ impl Rows {
             matches!(line, ChatLine::Live { .. } | ChatLine::Assistant { live: true, .. })
         };
         match change {
-            Change::Placed if before.is_empty() => state.still = Some(Instant::now() + SETTLING),
+            Change::Placed if prefix.is_empty() && before.is_empty() => state.still = Some(Instant::now() + SETTLING),
             Change::Placed => {}
             Change::Arrived if !new.iter().any(added) && !next.iter().any(live) => {}
             Change::Arrived | Change::Toggled | Change::Revealed => state.still = None,
@@ -921,7 +934,7 @@ impl Rows {
                 let shown = if fresh { SharedString::default() } else { next.clone() };
                 // Long ago, so nothing holds the next one back.
                 let since = now.checked_sub(Duration::from_secs_f32(LINE_HOLD_MAX)).unwrap_or(now);
-                row.preview = Some(Preview { shown, before: SharedString::default(), since });
+                row.preview = Some(Box::new(Preview { shown, before: SharedString::default(), since }));
                 state.moving |= fresh && !next.is_empty();
                 return whole(if fresh { SharedString::default() } else { next });
             }
@@ -997,6 +1010,13 @@ impl Row {
     }
 }
 
+fn turn_row_suffix(key: &str) -> Option<&str> {
+    let at = [":step:", ":live", ":trigger", ":process"]
+        .iter()
+        .find_map(|mark| key.find(mark))?;
+    Some(&key[at..])
+}
+
 /// Whether `new` shows what `old` did under another key.
 pub(super) fn replaces(old: &ChatLine, new: &ChatLine) -> bool {
     match (old, new) {
@@ -1010,15 +1030,10 @@ pub(super) fn replaces(old: &ChatLine, new: &ChatLine) -> bool {
         (ChatLine::User { text: old, .. }, ChatLine::User { text: new, .. }) => old == new,
         _ => {
             // A turn's rows are named after the turn until its message is saved.
-            let rest = |line: &ChatLine| {
-                let key = line.key()?;
-                let at = [":step:", ":live", ":trigger", ":process"]
-                    .iter()
-                    .find_map(|mark| key.find(mark))?;
-                Some((key.starts_with("turn:"), key[at..].to_owned()))
-            };
-            match (rest(old), rest(new)) {
-                (Some((true, old)), Some((false, new))) => old == new,
+            match (old.key(), new.key()) {
+                (Some(old), Some(new)) if old.starts_with("turn:") && !new.starts_with("turn:") => {
+                    turn_row_suffix(old).is_some_and(|old| turn_row_suffix(new) == Some(old))
+                }
                 _ => false,
             }
         }
@@ -1092,14 +1107,14 @@ impl Seat {
         let frame = state.frame;
         let row = state.rows.entry(self.key.clone()).or_default();
         let start = if row.born.is_some() { (natural - GROW_MAX).max(0.0) } else { natural };
-        let height = row.height.get_or_insert_with(|| Height {
+        let height = row.height.get_or_insert_with(|| Box::new(Height {
             spring: Spring::from_duration(start, GROW, 0.0),
             column: self.column,
             reflows: None,
             frame,
             visible,
             at: gpui::frame_now(),
-        });
+        }));
         height.frame = frame;
         height.visible = visible;
         if shown.is_none() {
@@ -1421,10 +1436,10 @@ mod tests {
         let after = [open_group(11)];
         rows.update(&[], &before, Change::Placed);
         let now = Instant::now();
-        rows.0.borrow_mut().rows.entry(before[0].key().unwrap().into()).or_default().height = Some(Height {
+        rows.0.borrow_mut().rows.entry(before[0].key().unwrap().into()).or_default().height = Some(Box::new(Height {
             spring: Spring::from_duration(50.0, GROW, 0.0), column: 500.0, reflows: None, frame: 0,
             visible: true, at: now,
-        });
+        }));
         assert!(rows.0.borrow().rows.get("work:step:0").is_none_or(|row| row.born.is_none()));
         rows.update(&before, &after, Change::Arrived);
         let state = rows.0.borrow();
@@ -1466,10 +1481,10 @@ mod tests {
             };
             let before = lines(members.clone());
             rows.update(&[], &before, Change::Placed);
-            rows.0.borrow_mut().rows.entry(visible.into()).or_default().height = Some(Height {
+            rows.0.borrow_mut().rows.entry(visible.into()).or_default().height = Some(Box::new(Height {
                 spring: Spring::from_duration(74.0, GROW, 0.0), column: 500.0, reflows: None,
                 frame: 0, visible: true, at: Instant::now(),
-            });
+            }));
             members[0].expanded = false;
             members.truncate(1);
             let closed = lines(members);

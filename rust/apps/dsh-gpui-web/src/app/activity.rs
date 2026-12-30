@@ -7,6 +7,7 @@
 
 use std::{
     collections::{BTreeMap, HashMap},
+    ops::{Deref, DerefMut},
     rc::Rc,
     sync::Arc,
 };
@@ -254,8 +255,32 @@ pub(super) fn compose_labels(
     }
 }
 
+/// The folded step and its displayed rows share the same content until one changes.
+#[derive(Clone, Debug)]
+pub(super) struct Step(Rc<StepContent>);
+
+impl Deref for Step {
+    type Target = StepContent;
+
+    fn deref(&self) -> &StepContent {
+        &self.0
+    }
+}
+
+impl DerefMut for Step {
+    fn deref_mut(&mut self) -> &mut StepContent {
+        Rc::make_mut(&mut self.0)
+    }
+}
+
+impl PartialEq for Step {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0) || self.0 == other.0
+    }
+}
+
 #[derive(Clone, PartialEq, Debug)]
-pub(super) struct Step {
+pub(super) struct StepContent {
     pub(super) kind: StepKind,
     /// Tool name for generic tools, used as the title.
     pub(super) tool: Option<SharedString>,
@@ -323,8 +348,8 @@ fn preview_only_uses_completed_image_results() {
     assert_eq!(shown("codex-subscription-sketch"), 0);
 }
 
-impl Step {
-    pub(super) fn new(kind: StepKind) -> Self {
+impl StepContent {
+    fn new(kind: StepKind) -> Self {
         Self {
             kind,
             tool: None,
@@ -347,6 +372,16 @@ impl Step {
         }
     }
 
+    fn shared(self) -> Step {
+        Step(Rc::new(self))
+    }
+}
+
+impl Step {
+    pub(super) fn new(kind: StepKind) -> Self {
+        StepContent::new(kind).shared()
+    }
+
     pub(super) fn live_reasoning(text: &str) -> Option<Self> {
         let text = if let Some(signature) = text.strip_prefix("<signature>") {
             signature
@@ -361,12 +396,12 @@ impl Step {
         if text.trim().is_empty() {
             return None;
         }
-        Some(Self {
+        Some(StepContent {
             summary: markdown::newest_line(text).into(),
             streaming: true,
             detail: Some(text.to_owned().into()),
-            ..Step::new(StepKind::Thinking)
-        })
+            ..StepContent::new(StepKind::Thinking)
+        }.shared())
     }
 
     /// Reasoning of an unfinished message that a later block already follows.
@@ -382,15 +417,15 @@ impl Step {
     /// A call whose arguments are still streaming.
     fn preparing(name: &str, arguments: &str, cwd: Option<&str>) -> Self {
         let args = ToolArgs::streaming(arguments);
-        Self {
+        StepContent {
             live_detail: preparing_detail(name, &args),
             tool: Some(name.to_owned().into()),
             awaiting_result: true,
             preparing: true,
             rank: 2,
             call: Some(ToolCall::preparing(name, args, cwd)),
-            ..Step::new(StepKind::of_tool(name))
-        }
+            ..StepContent::new(StepKind::of_tool(name))
+        }.shared()
     }
 
     /// Last non-empty paragraph of streaming reasoning, for a group's title.
@@ -1664,12 +1699,14 @@ impl Activity {
                     // abandoned with the turn.
                     if let Some(steps) = self.turns.get_mut(&turn) {
                         for step in steps {
-                            if std::mem::take(&mut step.awaiting_result)
-                                && let Some(call) = &step.call
-                            {
-                                step.call = Some(call.interrupted());
+                            if step.awaiting_result {
+                                step.awaiting_result = false;
+                                if let Some(call) = &step.call {
+                                    step.call = Some(call.interrupted());
+                                }
                             }
-                            if let Some(Notice::Retry {
+                            if matches!(step.notice, Some(Notice::Retry { .. }))
+                                && let Some(Notice::Retry {
                                 started,
                                 cancelled,
                                 in_flight,
@@ -1863,11 +1900,11 @@ impl Activity {
                     self.triggers.insert(turn, trigger);
                 }
                 if let Some(steps) = self.steps_mut() {
-                    steps.push(Step {
+                    steps.push(StepContent {
                         context: Some(Injected::new(data)),
                         seq,
-                        ..Step::new(StepKind::Context)
-                    });
+                        ..StepContent::new(StepKind::Context)
+                    }.shared());
                 }
             }
             "system/message" => {
@@ -1878,21 +1915,21 @@ impl Activity {
                     .and_then(|state| state.introduced.as_ref()?.message.clone());
                 let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
                 if let (Some(update), Some(steps)) = (update, self.steps_mut()) {
-                    steps.push(Step {
+                    steps.push(StepContent {
                         context: Some(Injected::system_update(update)),
                         seq,
-                        ..Step::new(StepKind::SystemPrompt)
-                    });
+                        ..StepContent::new(StepKind::SystemPrompt)
+                    }.shared());
                 }
             }
             "developer/message" => {
                 let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
                 if let (Some(message), Some(steps)) = (data.get("message"), self.steps_mut()) {
-                    steps.push(Step {
+                    steps.push(StepContent {
                         context: Some(Injected::new(message)),
                         seq,
-                        ..Step::new(StepKind::Context)
-                    });
+                        ..StepContent::new(StepKind::Context)
+                    }.shared());
                 }
             }
             "session/end-seed" => {
@@ -1952,6 +1989,7 @@ impl Activity {
                         .find(|step| step.call_id.as_deref() == Some(call_id))
                 });
                 if let Some(step) = existing {
+                    let step = &mut **step;
                     step.error = failed;
                     step.awaiting_result = !settled;
                     if settled && let Some(call) = &step.call {
@@ -1976,7 +2014,7 @@ impl Activity {
                 } else {
                     started
                 };
-                let step = Step {
+                let step = StepContent {
                     tool: Some(name.to_owned().into()),
                     summary: tool_summary(step_kind, &raw),
                     error: failed,
@@ -1988,8 +2026,8 @@ impl Activity {
                     rank: 2,
                     parent: Some(parent.to_owned()),
                     call: Some(call),
-                    ..Step::new(step_kind)
-                };
+                    ..StepContent::new(step_kind)
+                }.shared();
                 if let Some(steps) = self.steps_mut() {
                     steps.push(step);
                 }
@@ -2009,11 +2047,11 @@ impl Activity {
                             if text.trim().is_empty() {
                                 continue;
                             }
-                            Step {
+                            StepContent {
                                 summary: clip(&markdown::first_line(text)),
                                 seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
                                 detail: Some(text.trim().to_owned().into()),
-                                ..Step::new(StepKind::Thinking)
+                                ..StepContent::new(StepKind::Thinking)
                             }
                         }
                         Some("tool-call") => {
@@ -2037,7 +2075,7 @@ impl Activity {
                                 summary = relativize(path, self.cwd.as_deref()).into();
                             }
                             let call_id = block.get("id").and_then(Value::as_str);
-                            Step {
+                            StepContent {
                                 tool: Some(name.to_owned().into()),
                                 summary,
                                 call: Some(ToolCall::started(
@@ -2056,13 +2094,13 @@ impl Activity {
                                     .map(|path| SharedString::from(path.to_owned())),
                                 seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
                                 rank: 2,
-                                ..Step::new(kind)
+                                ..StepContent::new(kind)
                             }
                         }
                         _ => continue,
                     };
                     if let Some(steps) = self.steps_mut() {
-                        steps.push(step);
+                        steps.push(step.shared());
                     }
                 }
             }
@@ -2086,7 +2124,7 @@ impl Activity {
                 if let Some((turn, index)) = self.result_target(call_id) {
                     let previous_todos = self.turns[&turn][index].call.as_ref()
                         .filter(|call| call.name() == "todo_write").and_then(|_| self.latest_todos());
-                    let step = &mut self.turns.get_mut(&turn).expect("located result's turn")[index];
+                    let step = &mut *self.turns.get_mut(&turn).expect("located result's turn")[index];
                     step.error = failed;
                     step.awaiting_result = false;
                     if let Some(call) = &step.call {
@@ -2131,13 +2169,13 @@ impl Activity {
     fn push_notice(&mut self, event: &Value, notice: Notice) {
         let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
         if let Some(steps) = self.steps_mut() {
-            steps.push(Step {
+            steps.push(StepContent {
                 error: notice.is_error(),
                 seq,
                 rank: 1,
                 notice: Some(notice),
-                ..Step::new(StepKind::Notice)
-            });
+                ..StepContent::new(StepKind::Notice)
+            }.shared());
         }
     }
 

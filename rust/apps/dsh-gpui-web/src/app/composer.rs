@@ -2,7 +2,7 @@
 
 use dsh_client_ui_conversation::units::{u117c::workspace_title_of, u119c::InputBarVariant};
 use dsh_client_ui_core::composer::InputPhase;
-use dsh_client_ui_core::conversation::browser::{SessionFollowFrame, SessionWireEvent, TranscriptProjection};
+use dsh_client_ui_core::conversation::browser::{SessionFollowFrame, SessionWireEvent, TranscriptMemoryBudget, TranscriptProjection};
 use dsh_ui_prelude::{ActiveTheme, Localize, metrics::composer as cm};
 use gpui::{
     AnyElement, App, Context, IntoElement, ListAlignment, ListOffset, ListState, ParentElement, SharedString, Styled,
@@ -455,6 +455,11 @@ pub(super) struct Turn {
     submission_phase: InputPhase,
     wait_for_end: bool,
     pub(super) transcript: TranscriptProjection,
+    /// The display can stay on an older bounded drawing while the source window advances.
+    parked_reader: bool,
+    drawn_after_drop: usize,
+    /// Budget to restore after an explicit request for dropped local rows.
+    local_read_budget: Option<TranscriptMemoryBudget>,
     pub(super) lines: Rc<RefCell<Vec<ChatLine>>>,
     pub(super) list: ListState,
     pub(super) moving_rows: super::stream::Rows,
@@ -573,6 +578,9 @@ impl Turn {
             submission_phase: InputPhase::Plain,
             wait_for_end: false,
             transcript: TranscriptProjection::default(),
+            parked_reader: false,
+            drawn_after_drop: 0,
+            local_read_budget: None,
             lines,
             list,
             expanded: HashSet::new(),
@@ -702,6 +710,31 @@ impl Turn {
         self.derive_rows(change);
     }
 
+    pub(super) fn parked_reader(&self) -> bool {
+        self.parked_reader
+    }
+
+    pub(super) fn remember_local_budget(&mut self) {
+        self.local_read_budget.get_or_insert(self.transcript.budget);
+    }
+
+    pub(super) fn has_local_read_page(&self) -> bool {
+        self.local_read_budget.is_some()
+    }
+
+    pub(super) fn resume_bounded_follow(&mut self) {
+        let budget = self.local_read_budget.take();
+        if let Some(budget) = budget {
+            self.transcript.budget = budget;
+            self.transcript.enforce_memory_budget();
+            self.transcript.rows.shrink_to_fit();
+        }
+        if self.parked_reader || budget.is_some() {
+            self.parked_reader = false;
+            self.derive_rows(Change::Placed);
+        }
+    }
+
     /// The recommendation card `card` changed its height by itself.
     pub(super) fn remeasure_card(&self, card: &str) {
         let shows = |line: &ChatLine| matches!(line, ChatLine::ActionCard { card: shown, .. } if shown == card);
@@ -723,6 +756,13 @@ impl Turn {
     /// Re-derives the oracle turn layout and invalidates only the list rows
     /// whose content changed, so the list re-measures those rows.
     fn derive_rows(&mut self, change: Change) {
+        if self.parked_reader && self.transcript.dropped() && !self.follow.is_following()
+            && change == Change::Arrived
+            && matches!(self.lines.borrow().last(), Some(ChatLine::Live { .. })) == self.wait_for_end
+        {
+            self.streamed = false;
+            return;
+        }
         let started = gpui::Instant::now();
         self.derive_all_rows(change);
         self.derived = Some((gpui::Instant::now(), started.elapsed()));
@@ -733,6 +773,12 @@ impl Turn {
         self.derive_tail = None;
         self.echoes
             .retain(|echo| !self.activity.observed(&echo.request));
+        let dropped = self.transcript.dropped_rows();
+        let reading = if self.parked_reader || dropped != self.drawn_after_drop {
+            self.follow.position(&self.list, &self.lines.borrow())
+        } else {
+            None
+        };
         let transcript: Vec<_> = self.echoes.iter().filter(|echo| !echo.queued).collect();
         let (mut next, loaded_turns, tail) = chat::derive_lines(
             &self.transcript.rows,
@@ -746,8 +792,21 @@ impl Turn {
             &self.presented,
             self.projections.borrow().action_cards.as_deref(),
             &transcript,
+            chat::ProjectionHead::read(&self.transcript, &self.activity),
             None,
         );
+        if let Some(reading) = &reading
+            && dropped != 0 && reading.exact(&next).is_none()
+        {
+            // Keep the existing drawing, not another source projection. The
+            // live cache continues to advance, and local records can bridge it.
+            self.parked_reader = true;
+            self.install_parked_clock(next.last());
+            return;
+        }
+        let landed = reading.and_then(|reading| reading.find(&next));
+        self.parked_reader = false;
+        self.drawn_after_drop = dropped;
         #[cfg(test)]
         derive_tests::note_phase(0);
         self.update_row_counts(&next);
@@ -760,118 +819,90 @@ impl Turn {
         self.loaded_messages = super::turn_rail::loaded_messages(&self.transcript.rows, &next, &self.activity);
         self.sync_rail();
         self.install_rows(0, next, change);
+        if let Some(landed) = landed {
+            self.list.scroll_to(landed);
+        }
+    }
+
+    fn install_parked_clock(&self, live: Option<&ChatLine>) {
+        let live = live.filter(|line| matches!(line, ChatLine::Live { .. }));
+        let mut lines = self.lines.borrow_mut();
+        let before = lines.len();
+        match (matches!(lines.last(), Some(ChatLine::Live { .. })), live) {
+            (true, Some(line)) if lines.last() != Some(line) => {
+                lines[before - 1] = line.clone();
+                self.list.remeasure(before - 1..before);
+            }
+            (true, None) => {
+                lines.pop();
+                self.list.splice(before - 1..before, 0);
+            }
+            (false, Some(line)) => {
+                lines.push(line.clone());
+                self.list.splice(before..before, 1);
+            }
+            _ => {}
+        }
     }
 
     fn update_row_counts(&self, rows: &[ChatLine]) {
-        let count_of =
-            |matches: fn(&chat::ChatLine) -> bool| rows.iter().filter(|l| matches(l)).count();
-        crate::diagnostics::set_card_count(
-            "admittedSteeringRows",
-            count_of(|line| {
-                matches!(
-                    line,
-                    ChatLine::User {
-                        steering: Some(_),
-                        ..
+        use super::activity::StepKind::Context;
+        let (mut steering, mut compactions, mut goals, mut commands, mut open_commands) = (0, 0, 0, 0, 0);
+        let (mut context, mut context_groups, mut open_context, mut retries, mut errors) = (0, 0, 0, 0, 0);
+        let (mut stopped, mut stopped_replies, mut max_tokens, mut footers, mut plans) = (0, 0, 0, 0, 0);
+        let mut live = false;
+        for line in rows {
+            match line {
+                ChatLine::User { steering: Some(_), .. } => steering += 1,
+                ChatLine::Compact { .. } => compactions += 1,
+                ChatLine::GoalCommandInput(_) => goals += 1,
+                ChatLine::Command { expanded, .. } => {
+                    commands += 1;
+                    open_commands += usize::from(*expanded);
+                }
+                ChatLine::Step { member, .. } => context += usize::from(member.step.kind == Context),
+                ChatLine::Summary { kinds, expanded, members, .. } => {
+                    if kinds == &[Context] {
+                        context_groups += 1;
+                        open_context += usize::from(*expanded);
                     }
-                )
-            }),
-        );
-        crate::diagnostics::set_card_count(
-            "compactionMarkers",
-            count_of(|line| matches!(line, ChatLine::Compact { .. })),
-        );
-        crate::diagnostics::set_card_count(
-            "goalCommandInputs",
-            count_of(|line| matches!(line, ChatLine::GoalCommandInput(_))),
-        );
-        crate::diagnostics::set_card_count(
-            "commandRows",
-            count_of(|line| matches!(line, ChatLine::Command { .. })),
-        );
-        crate::diagnostics::set_card_count(
-            "expandedCommands",
-            count_of(|line| matches!(line, ChatLine::Command { expanded: true, .. })),
-        );
-        crate::diagnostics::set_card_count(
-            "injectedContextGroups",
-            count_of(
-                |line| matches!(line, ChatLine::Summary { kinds, .. } if kinds == &[super::activity::StepKind::Context]),
-            ),
-        );
-        crate::diagnostics::set_card_count(
-            "contextInjectionRows",
-            rows.iter()
-                .flat_map(|line| match line {
-                    ChatLine::Step { member, .. } => std::slice::from_ref(member),
-                    ChatLine::Summary { members, .. } => members,
-                    _ => &[],
-                })
-                .filter(|member| member.step.kind == super::activity::StepKind::Context)
-                .count(),
-        );
-        crate::diagnostics::set_card_count(
-            "retryRows",
-            count_of(|l| matches!(l, chat::ChatLine::Retry { .. })),
-        );
-        crate::diagnostics::set_card_count(
-            "turnErrorRows",
-            count_of(|l| matches!(l, chat::ChatLine::TurnError { .. })),
-        );
-        crate::diagnostics::set_card_count(
-            "expandedInjectedContextGroups",
-            count_of(
-                |line| matches!(line, ChatLine::Summary { kinds, expanded: true, .. } if kinds == &[super::activity::StepKind::Context]),
-            ),
-        );
-        crate::diagnostics::set_card_count(
-            "stoppedTurnRows",
-            count_of(|line| matches!(line, ChatLine::Disclosure { stopped: true, .. })),
-        );
-        crate::diagnostics::set_card_count(
-            "stoppedReplyBadges",
-            count_of(|line| matches!(line, ChatLine::Assistant { stopped: true, .. })),
-        );
-        crate::diagnostics::set_card_count(
-            "maxTokensRows",
-            count_of(|l| matches!(l, chat::ChatLine::MaxTokens { .. })),
-        );
-        crate::diagnostics::set_card_count(
-            "hoverFooters",
-            count_of(|line| {
-                matches!(
-                    line,
-                    ChatLine::Actions {
-                        hover_only: true,
-                        ..
-                    }
-                )
-            }),
-        );
-        crate::diagnostics::set_card_count(
-            "submittedPlans",
-            rows.iter()
-                .map(|line| match line {
-                    ChatLine::Plans { plans } => plans.len(),
-                    _ => 0,
-                })
-                .sum(),
-        );
-        if !rows
-            .iter()
-            .any(|line| matches!(line, ChatLine::Live { .. }))
-        {
+                    context += members.iter().filter(|member| member.step.kind == Context).count();
+                }
+                ChatLine::Retry { .. } => retries += 1,
+                ChatLine::TurnError { .. } => errors += 1,
+                ChatLine::Disclosure { stopped: true, .. } => stopped += 1,
+                ChatLine::Assistant { stopped: true, .. } => stopped_replies += 1,
+                ChatLine::MaxTokens { .. } => max_tokens += 1,
+                ChatLine::Actions { hover_only: true, .. } => footers += 1,
+                ChatLine::Plans { plans: shown } => plans += shown.len(),
+                ChatLine::Live { .. } => live = true,
+                _ => {}
+            }
+        }
+        for (name, count) in [
+            ("admittedSteeringRows", steering), ("compactionMarkers", compactions), ("goalCommandInputs", goals),
+            ("commandRows", commands), ("expandedCommands", open_commands), ("contextInjectionRows", context),
+            ("injectedContextGroups", context_groups), ("expandedInjectedContextGroups", open_context),
+            ("retryRows", retries), ("turnErrorRows", errors), ("stoppedTurnRows", stopped),
+            ("stoppedReplyBadges", stopped_replies), ("maxTokensRows", max_tokens), ("hoverFooters", footers),
+            ("submittedPlans", plans),
+        ] {
+            crate::diagnostics::set_card_count(name, count);
+        }
+        if !live {
             crate::diagnostics::set_running_status_label("");
         }
     }
 
     fn install_rows(&mut self, start: usize, next: Vec<ChatLine>, change: Change) {
         let mut lines = self.lines.borrow_mut();
-        let (prefix, before) = lines.split_at(start);
-        self.moving_rows.update_tail(prefix, before, &next, change);
+        let (_, before) = lines.split_at(start);
+        let shared = before.iter().zip(&next).take_while(|(old, new)| old == new).count();
+        let (stable, suffix) = lines.split_at(start + shared);
+        self.moving_rows.update_tail(stable, suffix, &next[shared..], change);
         let previous_len = lines.len();
         let kept = before.len().min(next.len());
-        let changed: Vec<usize> = (0..kept).filter(|&ix| before[ix] != next[ix]).map(|ix| start + ix).collect();
+        let changed: Vec<usize> = (shared..kept).filter(|&ix| before[ix] != next[ix]).map(|ix| start + ix).collect();
         if !changed.is_empty() || before.len() != next.len() {
             keep_selection(&self.selection, before, &next, start);
         }
@@ -904,6 +935,7 @@ impl Turn {
         let Some(cut) = self.derive_tail else { return false };
         let rows = &self.transcript.rows;
         if !self.wait_for_end || !self.echoes.is_empty() || !self.activity.is_current(cut.turn)
+            || !self.follow.is_following() && self.drawn_after_drop != self.transcript.dropped_rows()
             || self.moving_rows.has_retiring_programs()
             || super::plugin_bridge::may_draw_tool_calls()
             || !rows.get(cut.source).is_some_and(|row| row.seq == Some(cut.start_seq))
@@ -914,7 +946,7 @@ impl Turn {
         let (next, mut turns, _) = chat::derive_lines(
             &rows[cut.source + 1..], &self.expanded, &self.feedback, &self.activity, true,
             &self.lines.borrow()[cut.line..], self.prefs, self.session.as_deref(), &self.presented,
-            self.projections.borrow().action_cards.as_deref(), &[], Some(cut),
+            self.projections.borrow().action_cards.as_deref(), &[], chat::ProjectionHead::default(), Some(cut),
         );
         #[cfg(test)]
         derive_tests::note_phase(0);
@@ -2755,6 +2787,9 @@ impl Hero {
             compact_usage: general.performance_usage == PerformanceUsageMode::Compact,
         };
         if self.turn.prefs != prefs {
+            if self.turn.parked_reader() {
+                self.restore_local_for_reader();
+            }
             if self.turn.prefs.compact_usage != prefs.compact_usage {
                 self.turn.composer_stat = None;
             }
@@ -2778,6 +2813,9 @@ impl Hero {
     }
 
     pub(super) fn toggle_turn(&mut self, key: String, cx: &mut Context<Self>) {
+        if self.turn.parked_reader() {
+            self.restore_local_for_reader();
+        }
         if self.turn.expanded.remove(&key) {
             self.turn.moving_rows.retire_program(&key, &self.turn.lines.borrow());
         } else {
@@ -2792,6 +2830,9 @@ impl Hero {
         use super::steps::{GROUP_BODY_GAP, ROW_GAP, pin_member_header};
         if !self.turn.expanded.contains(key) {
             return;
+        }
+        if self.turn.parked_reader() {
+            self.restore_local_for_reader();
         }
         let top = self.turn.list.logical_scroll_top();
         let height = self.turn.prefs.font_size + 10.0;
@@ -2827,6 +2868,9 @@ impl Hero {
     }
 
     pub(super) fn reveal_program(&mut self, key: &str, total: usize, cx: &mut Context<Self>) {
+        if self.turn.parked_reader() {
+            self.restore_local_for_reader();
+        }
         super::program_call::reveal(key, total);
         self.turn.derive_rows(Change::Revealed);
         cx.notify();

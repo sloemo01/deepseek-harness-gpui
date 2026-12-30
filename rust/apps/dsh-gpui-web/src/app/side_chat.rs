@@ -37,6 +37,13 @@ pub(super) struct Embedding {
     pub(super) review: Option<ReviewChat>,
 }
 
+#[cfg(test)]
+impl Embedding {
+    pub(super) fn fixture(host: WeakEntity<Hero>, session: String) -> Self {
+        Self { host, session, width: 700.0, review: None }
+    }
+}
+
 /// What the review page adds to the conversation it holds.
 pub(super) struct ReviewChat {
     /// Headline until the first message.

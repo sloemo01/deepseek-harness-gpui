@@ -169,6 +169,7 @@ fn compare_full(chat: &Turn) {
         &chat.presented,
         chat.projections.borrow().action_cards.as_deref(),
         &echoes,
+        chat::ProjectionHead::read(&chat.transcript, &chat.activity),
         None,
     );
     chat.moving_rows.seat_retiring_programs(&mut right);
@@ -367,6 +368,9 @@ fn rederiving_unchanged_rows_keeps_their_text_storage() {
 #[test]
 fn projection_clipping_remeasures_shifted_rows_as_one_run() {
     let (mut chat, incoming) = history(2_500, false);
+    // A block leaves headroom; place this batch at the next clip boundary.
+    chat.transcript.budget.max_rows = chat.transcript.rows.len();
+    let prior_drop = chat.transcript.dropped_rows();
     for event in incoming {
         ingest(&mut chat, event);
     }
@@ -376,7 +380,7 @@ fn projection_clipping_remeasures_shifted_rows_as_one_run() {
         "dropping prefix rows invalidates the cut"
     );
     let [runs, rows] = REMEASURE.take().unwrap();
-    assert!(chat.transcript.dropped() && rows > 1_000);
+    assert!(chat.transcript.dropped_rows() > prior_drop && rows > 1_000);
     assert_eq!(runs, 1);
     compare_full(&chat);
 }
@@ -385,12 +389,14 @@ fn projection_clipping_remeasures_shifted_rows_as_one_run() {
 #[ignore = "history-size measurement harness; run explicitly"]
 fn arriving_step_derivation_cost_by_loaded_history_size() {
     const REPEATS: usize = 5;
-    for (events, paged) in [
-        (500, false),
-        (5_000, false),
-        (15_000, false),
-        (5_000, true),
-        (15_000, true),
+    for (events, paged, at_cut) in [
+        (500, false, false),
+        (5_000, false, false),
+        (15_000, false, false),
+        (5_000, true, false),
+        (15_000, true, false),
+        (5_000, false, true),
+        (15_000, false, true),
     ] {
         let mut ingest_us = [0; REPEATS];
         let mut derive_us = [0; REPEATS];
@@ -400,10 +406,15 @@ fn arriving_step_derivation_cost_by_loaded_history_size() {
         let mut lines = 0;
         let mut invalidated = [0; 2];
         let mut retained = [0; 2];
+        let mut crossed_cut = false;
         for repeat in 0..REPEATS {
             let mut fixture = None;
             let opened = measured(|| fixture = Some(history(events, paged)));
             let (mut chat, incoming) = fixture.unwrap();
+            if at_cut {
+                chat.transcript.budget.max_rows = chat.transcript.rows.len();
+            }
+            let prior_drop = chat.transcript.dropped_rows();
             let at = gpui::Instant::now();
             let received = measured(|| {
                 for event in incoming {
@@ -411,6 +422,8 @@ fn arriving_step_derivation_cost_by_loaded_history_size() {
                 }
             });
             ingest_us[repeat] = at.elapsed().as_micros();
+            crossed_cut = chat.transcript.dropped_rows() > prior_drop;
+            assert!(!at_cut || crossed_cut);
             assert_eq!(chat.events.len(), events + 5);
             PHASES.set(Some((gpui::Instant::now(), [0; 3])));
             REMEASURE.set(Some([0; 2]));
@@ -448,10 +461,10 @@ fn arriving_step_derivation_cost_by_loaded_history_size() {
         if paged {
             assert!(source_rows >= events - 2);
         }
-        if !paged && events >= 5_000 {
+        if crossed_cut && events >= 5_000 {
             assert!(invalidated[1] > 1_000 && invalidated[0] < invalidated[1] / 4);
         }
-        let window = if paged { "paged" } else { "default" };
+        let window = if paged { "paged" } else if crossed_cut { "default clip boundary" } else { "default" };
         eprintln!(
             "derive history {window} {events} events / {source_rows} transcript rows / {lines} lines: ingest_us={ingest_us:?} derive_us={derive_us:?} derive phases (lines, post, list) median_us={phase_medians:?} remeasure [runs, rows]={invalidated:?} derive_peak_bytes={} first_retained_delta={} first_retained_open_and_after={retained:?}",
             sampled.peak, sampled.retained

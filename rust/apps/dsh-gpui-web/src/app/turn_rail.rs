@@ -464,6 +464,8 @@ pub(super) struct TurnRail {
     /// The reader wheeled the transcript since the session opened; only then
     /// does nearing the top page older history.
     pub(super) reader_scrolled: bool,
+    /// Only a new reading gesture can expand the local projection cache.
+    pub(super) local_page_requested: bool,
     /// Frames still to draw after a landing, so the active Turn is read from
     /// the list's laid-out position rather than the previous frame's.
     settle: u8,
@@ -812,7 +814,9 @@ impl Hero {
 
     /// Check the measured list once per page, including the first one.
     pub(super) fn check_older_after_layout(&mut self, window: &Window, cx: &mut gpui::Context<Self>) {
-        if !self.turn.has_more || !self.turn.snapshot_ready || self.turn.rail.loading_older
+        let local = self.turn.rail.local_page_requested && self.turn.transcript.dropped()
+            && !self.turn.follow.is_following();
+        if (!self.turn.has_more && !local) || !self.turn.snapshot_ready || self.turn.rail.loading_older
             || self.turn.rail.older_failed || self.turn.rail.checked_fill
         {
             return;
@@ -831,9 +835,10 @@ impl Hero {
 
     /// Fill a short first screen, or page as the reader approaches the top.
     pub(super) fn load_older_near_top(&mut self, measured: bool, window: &Window, cx: &mut gpui::Context<Self>) {
-        if !self.turn.has_more
+        let local = self.turn.rail.local_page_requested && self.turn.transcript.dropped()
+            && !self.turn.follow.is_following();
+        if (!local && (!self.turn.has_more || self.turn.rail.older_failed))
             || self.turn.rail.loading_older
-            || self.turn.rail.older_failed
             || self.turn.rail.busy.is_some()
             || !self.turn.can_page_history()
         {
@@ -844,6 +849,11 @@ impl Hero {
         let offset = -f32::from(list.scroll_px_offset_for_scrollbar().y);
         let max = f32::from(list.max_offset_for_scrollbar().height);
         if !needs_older_page(!self.turn.has_rows(), measured, self.turn.rail.reader_scrolled, height, max, offset) {
+            return;
+        }
+        if local {
+            self.restore_local_for_reader();
+            cx.notify();
             return;
         }
         let (Some(session), Some(before)) = (self.turn.session.clone(), self.window_first_seq())
@@ -875,27 +885,31 @@ impl Hero {
                         return;
                     }
                 };
-                let anchor = hero.turn.list.logical_scroll_top();
-                let before_lines = hero.turn.lines.borrow().len();
-                let position = hero.turn.follow.position(&hero.turn.list, &hero.turn.lines.borrow());
                 if page.records.is_empty() {
                     hero.turn.has_more = false;
                 } else {
-                    hero.prepend_history(page.records, page.has_more, page.opening_turn);
+                    hero.prepend_keeping_place(|hero| hero.prepend_history(page.records, page.has_more, page.opening_turn));
                     hero.load_changes(window, cx);
-                }
-                if !hero.turn.follow.is_following() {
-                    let lines = hero.turn.lines.borrow();
-                    let added = lines.len().saturating_sub(before_lines);
-                    hero.turn.list.scroll_to(position.and_then(|position| position.find(&lines)).unwrap_or(gpui::ListOffset {
-                        item_ix: anchor.item_ix + added,
-                        offset_in_item: anchor.offset_in_item,
-                    }));
                 }
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    fn prepend_keeping_place(&mut self, prepend: impl FnOnce(&mut Self)) {
+        let anchor = self.turn.list.logical_scroll_top();
+        let before_lines = self.turn.lines.borrow().len();
+        let position = self.turn.follow.position(&self.turn.list, &self.turn.lines.borrow());
+        prepend(self);
+        if !self.turn.follow.is_following() {
+            let lines = self.turn.lines.borrow();
+            let added = lines.len().saturating_sub(before_lines);
+            self.turn.list.scroll_to(position.and_then(|position| position.find(&lines)).unwrap_or(gpui::ListOffset {
+                item_ix: anchor.item_ix + added,
+                offset_in_item: anchor.offset_in_item,
+            }));
+        }
     }
 
     fn window_first_seq(&self) -> Option<u64> {
@@ -932,14 +946,7 @@ impl Hero {
             opening_turn.filter(|opening| opening.start_seq < seq)
                 .or_else(|| previous.and_then(|opening| opening.before(seq)))
         });
-        // Rows a long chat dropped lie between this page and the rows left.
-        let dropped = self.turn.transcript.dropped();
-        if dropped {
-            self.turn.transcript.reopen_dropped();
-        }
-        let rebuild = self.turn.events.iter().take(if dropped { self.turn.events.len() } else { 0 });
-        self.turn.transcript.prepend_events(older.iter().chain(rebuild)
-            .filter_map(|entry| serde_json::from_str::<SessionWireEvent>(&entry.raw).ok()));
+        self.prepend_projected_history(&older);
         self.turn.history_bytes += older.iter().map(|entry| entry.raw.len()).sum::<usize>();
         older.append(&mut self.turn.events);
         self.turn.events = older;
@@ -957,6 +964,35 @@ impl Hero {
             }
         }
         self.turn.sync_lines();
+    }
+
+    /// Reopen rows from still-loaded records without refolding session state.
+    fn restore_local_rows(&mut self) {
+        self.turn.remember_local_budget();
+        self.prepend_projected_history(&[]);
+        self.turn.sync_lines();
+    }
+
+    pub(super) fn restore_local_for_reader(&mut self) -> bool {
+        if !self.turn.transcript.dropped() {
+            return false;
+        }
+        self.turn.rail.local_page_requested = false;
+        self.prepend_keeping_place(|hero| hero.restore_local_rows());
+        true
+    }
+
+    fn prepend_projected_history(&mut self, older: &[Entry]) {
+        let dropped = self.turn.transcript.dropped();
+        let first = self.turn.transcript.rows.iter().find_map(|row| row.seq);
+        if dropped {
+            self.turn.transcript.reopen_dropped();
+        }
+        let rebuild = self.turn.events.iter().take_while(|entry| {
+            dropped && first.is_none_or(|first| entry.seq.is_none_or(|seq| seq < first))
+        });
+        self.turn.transcript.prepend_events(older.iter().chain(rebuild)
+            .filter_map(|entry| serde_json::from_str::<SessionWireEvent>(&entry.raw).ok()));
     }
 
     /// Activate one mark: a loaded Turn scrolls; an unloaded one pages
@@ -1301,6 +1337,14 @@ fn preview_card(item: &RailItem, top: f32, size: gpui::Size<gpui::Pixels>, enter
 mod message_jump_tests;
 
 #[cfg(test)]
+#[path = "turn_rail/run_memory.rs"]
+mod run_memory;
+
+#[cfg(test)]
+#[path = "turn_rail/reader_tests.rs"]
+mod reader_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
@@ -1449,6 +1493,124 @@ mod tests {
             ChatLine::Assistant { text, .. } => Some(text.to_string()),
             _ => None,
         }).collect()
+    }
+
+    #[gpui::test]
+    fn a_run_that_outgrows_its_projection_keeps_visible_work_and_live_status(cx: &mut gpui::TestAppContext) {
+        init_window(cx);
+        let (view, cx) = cx.add_window_view(Hero::new);
+        let log = running_fixture();
+        view.update_in(cx, |chat, window, cx| {
+            chat.receive_session(running_snapshot(&log, 0, 2, false), window, cx);
+            chat.turn.transcript.budget.max_rows = 7;
+            for event in &log[2..LIVE_CUT] {
+                chat.receive_session(frame(event), window, cx);
+            }
+            assert!(chat.turn.transcript.dropped());
+            assert!(!chat.turn.has_more, "the entire record history is local");
+            assert!(chat.turn.running(), "the composer still offers Stop");
+            for mode in TranscriptViewMode::ALL {
+                chat.turn.prefs.detail = mode;
+                chat.turn.sync_lines();
+                let lines = chat.turn.lines.borrow();
+                let replies: Vec<_> = lines.iter().enumerate().filter_map(|(i, line)| {
+                    matches!(line, ChatLine::Assistant { .. }).then_some(i)
+                }).collect();
+                assert!(replies.len() >= 2, "the projection retains several replies in {mode:?}");
+                for pair in replies.windows(2) {
+                    assert!(lines[pair[0] + 1..pair[1]].iter().any(|line| {
+                        matches!(line, ChatLine::Step { .. } | ChatLine::Summary { .. })
+                    }), "visible replies lost their intervening work in {mode:?}");
+                }
+                assert_eq!(lines.iter().filter(|line| matches!(line, ChatLine::Live { .. })).count(), 1);
+                assert!(matches!(lines.last(), Some(ChatLine::Live { .. })));
+            }
+        });
+    }
+
+    #[gpui::test]
+    fn approaching_the_top_reopens_clipped_local_rows_without_a_host_page(cx: &mut gpui::TestAppContext) {
+        init_window(cx);
+        let (view, cx) = cx.add_window_view(Hero::new);
+        let log = running_fixture();
+        view.update_in(cx, |chat, window, cx| {
+            chat.receive_session(running_snapshot(&log, 0, 2, false), window, cx);
+            chat.turn.transcript.budget.max_rows = 7;
+            for event in &log[2..LIVE_CUT] {
+                chat.receive_session(frame(event), window, cx);
+            }
+            chat.turn.sync_lines();
+            assert!(chat.turn.transcript.dropped() && !chat.turn.has_more);
+            chat.turn.follow.release();
+            chat.turn.list.scroll_to(gpui::ListOffset { item_ix: 0, offset_in_item: px(0.0) });
+        });
+        cx.update(|window, cx| window.draw(cx).clear());
+        view.update_in(cx, |chat, window, cx| {
+            chat.turn.rail.reader_scrolled = true;
+            chat.turn.rail.local_page_requested = true;
+            chat.turn.list.scroll_to(gpui::ListOffset { item_ix: 0, offset_in_item: px(0.0) });
+            assert!(chat.turn.list.viewport_bounds().size.height > px(0.0), "the reading viewport is measured");
+            let anchor = chat.turn.follow.position(&chat.turn.list, &chat.turn.lines.borrow()).unwrap();
+            chat.load_older_near_top(true, window, cx);
+            assert!(!chat.turn.rail.loading_older && !chat.turn.has_more);
+            assert_eq!(chat.turn.lines.borrow().iter().filter(|line| matches!(line,
+                ChatLine::User { text, .. } if text.as_ref() == "Read and update the files")).count(), 1,
+                "the first prompt is recoverable from local records");
+            assert_eq!(running_rows(chat), ["work at 3", "First update", "work at 8", "Second update",
+                "work at 13", "Third update", "work at 18"]);
+            assert_eq!(chat.turn.events.len(), LIVE_CUT, "replay doesn't append records");
+            let at = |offset: gpui::ListOffset| (offset.item_ix, offset.offset_in_item);
+            let landing = anchor.find(&chat.turn.lines.borrow()).unwrap();
+            assert_eq!(at(chat.turn.list.logical_scroll_top()), at(landing));
+            for event in &log[LIVE_CUT..LIVE_CUT + 2] {
+                chat.receive_session(frame(event), window, cx);
+            }
+            chat.turn.sync_lines();
+            assert_eq!(at(chat.turn.list.logical_scroll_top()), at(anchor.find(&chat.turn.lines.borrow()).unwrap()));
+            assert!(!chat.turn.transcript.dropped());
+
+            chat.turn.follow.start();
+            chat.settle_transcript(window);
+            assert_eq!(chat.turn.transcript.budget.max_rows, 7);
+            assert!(chat.turn.transcript.rows.len() <= 7 && chat.turn.transcript.dropped());
+            assert!(!chat.turn.has_local_read_page());
+        });
+    }
+
+    #[gpui::test]
+    fn the_clipped_head_follows_the_new_turn_not_the_opening_turn(cx: &mut gpui::TestAppContext) {
+        init_window(cx);
+        let (view, cx) = cx.add_window_view(Hero::new);
+        let log = running_fixture();
+        let next_turn: Vec<_> = log[..LIVE_CUT].iter().cloned().map(|mut event| {
+            event["seq"] = json!(event["seq"].as_u64().unwrap() + log.len() as u64);
+            event["time"] = json!(event["time"].as_i64().unwrap() + 50_000);
+            if event["data"].get("turn").is_some() {
+                event["data"]["turn"] = json!(5);
+            }
+            if event["type"] == "user/message" {
+                event["data"]["id"] = json!("goal-round");
+                event["data"]["source"] = json!({"kind":"goal"});
+            }
+            event
+        }).collect();
+        view.update_in(cx, |chat, window, cx| {
+            chat.receive_session(running_snapshot(&log, CLIPPED_AT, log.len(), true), window, cx);
+            assert_eq!(chat.turn.activity.leading_turn(), Some(4));
+            chat.turn.transcript.budget.max_rows = 7;
+            for event in &next_turn {
+                chat.receive_session(frame(event), window, cx);
+            }
+            chat.turn.sync_lines();
+            assert!(chat.turn.transcript.dropped() && chat.turn.running());
+            assert_eq!(super::super::chat::ProjectionHead::read(&chat.turn.transcript, &chat.turn.activity).turn, Some(5));
+            let work: Vec<_> = running_rows(chat).into_iter().filter_map(|row| {
+                row.strip_prefix("work at ").map(|seq| seq.parse::<i64>().unwrap())
+            }).collect();
+            assert!(!work.is_empty());
+            let first = chat.turn.transcript.rows.iter().find_map(|row| row.seq).unwrap();
+            assert!(work.iter().all(|seq| *seq >= first && *seq >= log.len() as i64));
+        });
     }
 
     #[gpui::test]
