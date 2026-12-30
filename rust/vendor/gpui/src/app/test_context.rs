@@ -876,6 +876,11 @@ impl VisualTestContext {
         self.background_executor.run_until_parked();
     }
 
+    /// Deliver callbacks queued for a display frame and draw any work they request.
+    pub fn simulate_frame(&mut self) {
+        self.update(|window, cx| window.run_test_frame_callbacks(cx));
+    }
+
     /// Simulates the user blurring the window.
     pub fn deactivate_window(&mut self) {
         if Some(self.window) == self.test_platform.active_window() {

@@ -233,7 +233,7 @@ fn nested_scroll(cx: &mut TestAppContext, large: bool, input: ScrollFixture) {
             cx.notify();
         });
         gpui::at_test_frame(at, || draw(cx));
-    let settled = at + std::time::Duration::from_millis(360);
+        let settled = at + std::time::Duration::from_millis(360);
         gpui::at_test_frame(settled, || draw(cx));
         let handle = steps::fixture_scroll_handle(KEY).expect("the open group is drawn");
         let box_bounds = handle.bounds();
@@ -366,6 +366,142 @@ fn wheel_in_the_sidebar_leaves_the_chat_and_dock_still(cx: &mut TestAppContext) 
 #[gpui::test]
 fn dragging_the_dock_divider_reuses_the_chat_and_sidebar(cx: &mut TestAppContext) {
     nested_scroll(cx, false, ScrollFixture::DockSplit);
+}
+
+#[gpui::test]
+fn scrolling_draft_attachments_reuses_stationary_panes(cx: &mut TestAppContext) {
+    use super::attachments::{Attachment, Upload};
+    use gpui::{ScrollDelta, ScrollWheelEvent, TouchPhase, point};
+    cx.update(|cx| dsh_ui_prelude::init(cx, dsh_ui_prelude::Appearance::Dark, dsh_ui_prelude::Locale::En));
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let mut hero = Hero::new(window, cx);
+        hero.draft_restored = true;
+        hero.model_catalog_pending = true;
+        hero
+    });
+    cx.simulate_resize(size(px(1806.0), px(1200.0)));
+    let at = gpui::Instant::now();
+    let settled = at + std::time::Duration::from_millis(640);
+    let mut counts = [Builds::default(); 2];
+    let mut checkpoints = [0; 4];
+    let usage = measured(|| {
+        view.update_in(cx, |hero, window, cx| {
+            hero.workspace_baseline_ready = true;
+            hero.sessions.baseline_ready = true;
+            hero.sessions.view.group_by = super::sidebar_view::GroupBy::Flat;
+            hero.sessions.items = vec![serde_json::from_value(json!({"sessionId":"sidebar-0"})).unwrap()];
+            hero.receive_session(log(18, false).0, window, cx);
+            hero.sessions.open = true;
+            hero.sessions.list.update(cx, |list, cx| {
+                let rows = (0..12).map(|index| NavigationRow::Session {
+                    id: format!("sidebar-{index}").into(), title: format!("Sidebar chat {index}").into(), depth: 0,
+                    row: SessionRow { decoration: Some(Rc::new(SidebarCounter)), ..Default::default() },
+                }).collect();
+                list.replace_rows(rows, window, cx);
+            });
+            hero.panels.show_redraw_fixture();
+            hero.turn.follow.release();
+            hero.turn.list.scroll_to(ListOffset { item_ix: 0, offset_in_item: px(0.0) });
+            hero.turn.attachments = (0..24).map(|ix| Attachment {
+                id: uuid::Uuid::from_u128(ix),
+                file: crate::platform::file_from_bytes(&format!("sample-{ix}.txt"), "text/plain", vec![0]).unwrap(),
+                state: Upload::Ready(format!("synthetic-{ix}")),
+                edited: None,
+            }).collect();
+            hero.sync_composer(window, cx);
+            cx.notify();
+        });
+        gpui::at_test_frame(at, || draw(cx));
+        for frame in 1..35 {
+            gpui::at_test_frame(at + std::time::Duration::from_millis(frame * 16), || cx.simulate_frame());
+        }
+        let handle = view.read_with(cx, |hero, _| hero.attachment_strip.fixture_handle());
+        let pointer = || {
+            let bounds = handle.bounds();
+            point(bounds.left() + px(200.0), bounds.center().y)
+        };
+        let wheel = |cx: &mut VisualTestContext, delta, phase| {
+            cx.simulate_event(ScrollWheelEvent {
+                position: pointer(),
+                delta: ScrollDelta::Pixels(point(px(delta), px(0.0))),
+                touch_phase: phase,
+                wheel: true,
+                ..Default::default()
+            });
+        };
+        // Reveal both arrows and paint their assets before measuring the
+        // steady scroll. A cold icon's load completion may redraw any view.
+        gpui::at_test_frame(at + std::time::Duration::from_millis(560), || {
+            cx.simulate_mouse_move(pointer(), None, Default::default());
+            wheel(cx, -20.0, TouchPhase::Started);
+        });
+        for ms in [576, 592, 608, 624] {
+            gpui::at_test_frame(at + std::time::Duration::from_millis(ms), || {
+                cx.simulate_frame();
+                cx.run_until_parked();
+            });
+        }
+        gpui::at_test_frame(settled, || {
+            cx.simulate_frame();
+            // Renew kept drawings once outside the sample, not when their
+            // normal idle expiry first meets a wheel event.
+            cx.update(|window, _| window.refresh());
+        });
+        assert!(handle.max_offset().width > px(400.0));
+        let initial = handle.offset().x;
+        let transcript = view.read_with(cx, |hero, _| hero.turn.list.logical_scroll_top());
+        let at_frame = |ms| settled + std::time::Duration::from_millis(ms);
+        checkpoints[0] = current().retained;
+        BUILDS.set(Some(Builds::default()));
+        for frame in 0..10 {
+            gpui::at_test_frame(at_frame(8 * (frame + 1)), || {
+                wheel(cx, -10.0, if frame == 0 { TouchPhase::Started } else { TouchPhase::Moved });
+                cx.simulate_frame();
+            });
+        }
+        counts[0] = BUILDS.take().unwrap();
+        checkpoints[1] = current().retained;
+        assert_eq!(initial - handle.offset().x, px(100.0), "rail at {:?}; {:?}", handle.bounds(), counts[0]);
+
+        assert!(cx.debug_bounds("draft-attachment-right").is_some(), "the paging arrow paints");
+        let before_page = handle.offset().x;
+        gpui::at_test_frame(at_frame(88), || {
+            // Use the same paging request as the arrow with motion enabled, so
+            // the scheduled frames are independent of system motion settings.
+            view.update_in(cx, |hero, window, _| {
+                hero.attachment_strip.fixture_start_page();
+                window.refresh();
+            });
+        });
+        let page_target = view.read_with(cx, |hero, _| hero.attachment_strip.fixture_page_target());
+        assert!(page_target.is_some(), "the rail is paging from {before_page}");
+        BUILDS.set(Some(Builds::default()));
+        gpui::at_test_frame(at_frame(96), || cx.simulate_frame());
+        let first_page = handle.offset().x;
+        for frame in 0..16 {
+            gpui::at_test_frame(at_frame(104 + 8 * frame), || cx.simulate_frame());
+        }
+        counts[1] = BUILDS.take().unwrap();
+        checkpoints[2] = current().retained;
+        assert!(first_page <= before_page && handle.offset().x < first_page - px(100.0),
+            "the attachment strip advances during scheduled paging frames: {before_page:?}, {first_page:?}, {:?} towards {page_target:?}", handle.offset().x);
+        for frame in 0..32 {
+            gpui::at_test_frame(at_frame(240 + frame * 16), || cx.simulate_frame());
+        }
+        assert_eq!(handle.offset().x, px(page_target.unwrap()), "paging settles at its target");
+        assert!(view.read_with(cx, |hero, _| hero.attachment_strip.fixture_page_target()).is_none());
+        let after = view.read_with(cx, |hero, _| hero.turn.list.logical_scroll_top());
+        assert_eq!(transcript.item_ix, after.item_ix);
+        assert_eq!(transcript.offset_in_item, after.offset_in_item);
+        view.update_in(cx, |hero, window, cx| hero.open_session(None, window, cx));
+        gpui::at_test_frame(at_frame(820), || draw(cx));
+        checkpoints[3] = current().retained;
+    });
+    eprintln!("attachment wheel/paging: {counts:?}, retained={checkpoints:?}, peak={}", usage.peak);
+    for builds in counts {
+        assert!(builds.finished <= 2 && builds.sidebar <= 2 && builds.dock <= 1,
+            "attachment scroll rebuilt unrelated surface: {builds:?}");
+    }
 }
 
 fn rolling_scroll(

@@ -2375,6 +2375,13 @@ impl Window {
         crate::in_frame(None, || self.draw_frame(cx))
     }
 
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn run_test_frame_callbacks(&mut self, cx: &mut App) {
+        for callback in self.next_frame_callbacks.take() {
+            callback(self, cx);
+        }
+    }
+
     /// State-use entries the current picture needs to carry forward.
     #[cfg(feature = "test-support")]
     pub fn frame_state_uses(&self) -> usize {

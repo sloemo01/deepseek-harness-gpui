@@ -345,17 +345,27 @@ pub(super) fn over_area(key: &str) -> bool {
 /// Hover listener of an area whose content fades with the pointer.
 pub(super) fn track_area(key: SharedString) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
     move |hovering, window, _| {
-        let changed = AREA.with_borrow_mut(|area| {
-            let ours = area.as_ref() == Some(&key);
-            if ours != *hovering {
-                *area = hovering.then(|| key.clone());
-            }
-            ours != *hovering
-        });
-        if changed {
+        if set_area(&key, *hovering) {
             window.refresh();
         }
     }
+}
+
+/// Store hover for a caller using `on_hover_local`, which redraws its own part.
+pub(super) fn track_local_area(key: SharedString) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
+    move |hovering, _, _| {
+        set_area(&key, *hovering);
+    }
+}
+
+fn set_area(key: &SharedString, hovering: bool) -> bool {
+    AREA.with_borrow_mut(|area| {
+        let ours = area.as_ref() == Some(key);
+        if ours != hovering {
+            *area = hovering.then(|| key.clone());
+        }
+        ours != hovering
+    })
 }
 
 /// `draw(turn)` with `turn` running 0 to 1 as the disclosure opens, over a CSS

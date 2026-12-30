@@ -77,6 +77,36 @@ impl Strip {
 #[derive(Clone, Default)]
 pub(super) struct AttachmentStrip(Rc<RefCell<Strip>>);
 
+impl AttachmentStrip {
+    fn page(&self, direction: f32, reduced: bool) {
+        let mut strip = self.0.borrow_mut();
+        let handle = &strip.handle;
+        let page = (f32::from(handle.bounds().size.width) - CARD).max(200.0);
+        let target = (f32::from(handle.offset().x) + direction * page)
+            .clamp(-f32::from(handle.max_offset().width), 0.0);
+        if reduced {
+            scroll_to(handle, target);
+        } else {
+            strip.target = Some(target);
+        }
+    }
+}
+
+#[cfg(test)]
+impl AttachmentStrip {
+    pub(super) fn fixture_handle(&self) -> ScrollHandle {
+        self.0.borrow().handle.clone()
+    }
+
+    pub(super) fn fixture_page_target(&self) -> Option<f32> {
+        self.0.borrow().target
+    }
+
+    pub(super) fn fixture_start_page(&self) {
+        self.page(-1.0, false);
+    }
+}
+
 /// Whether content lies beyond the left and the right edge.
 fn edges(handle: &ScrollHandle) -> (bool, bool) {
     let x = f32::from(handle.offset().x);
@@ -105,16 +135,14 @@ pub(super) fn rail(
     };
     // The next frame after a step of the way.
     let next = || {
-        canvas(|_, window, _| window.on_next_frame(|window, _| window.refresh()), |_, (), _, _| {})
+        canvas(|_, window, _| window.request_frame_here(), |_, (), _, _| {})
             .absolute()
             .size_0()
     };
     if rows.is_empty() {
-        let closing = div().flex_none().h(px(RAIL * open)).child(next());
-        return (open > 0.0).then(|| closing.into_any_element());
+        return (open > 0.0).then(|| div().flex_none().h(px(RAIL * open)).child(next()).into_any_element());
     }
     let drawn = edges(&handle);
-    let (wheeled, settled) = (handle.clone(), handle.clone());
     let (wheel_state, glide_state) = (state.clone(), state.clone());
     Some(
         div()
@@ -146,9 +174,9 @@ pub(super) fn rail(
                         } else {
                             delta.x
                         };
-                        scroll_to(&wheeled, f32::from(wheeled.offset().x + step));
-                        wheel_state.0.borrow_mut().target = None;
-                        window.refresh();
+                        let mut strip = wheel_state.0.borrow_mut();
+                        scroll_to(&strip.handle, f32::from(strip.handle.offset().x + step));
+                        strip.target = None;
                         cx.stop_propagation();
                     })
                     .children(rows.iter().map(|row| match Picture::local(row) {
@@ -159,14 +187,14 @@ pub(super) fn rail(
             .child(
                 canvas(
                     move |_, window, _| {
-                        if grew {
-                            scroll_to(&settled, f32::MIN);
-                        }
                         let mut strip = glide_state.0.borrow_mut();
-                        glide(&settled, &mut strip);
+                        if grew {
+                            scroll_to(&strip.handle, f32::MIN);
+                        }
+                        glide(&mut strip);
                         let gliding = strip.target.is_some();
-                        if grew || gliding || edges(&settled) != drawn {
-                            window.on_next_frame(|window, _| window.refresh());
+                        if grew || gliding || edges(&strip.handle) != drawn {
+                            window.request_frame_here();
                         }
                     },
                     |_, (), _, _| {},
@@ -175,10 +203,10 @@ pub(super) fn rail(
                 .size_0(),
             )
             .when(drawn.0, |rail| {
-                rail.child(arrow("left", state, &handle, 1.0, cx).left(px(14.0)))
+                rail.child(arrow("left", state, 1.0, cx).left(px(14.0)))
             })
             .when(drawn.1, |rail| {
-                rail.child(arrow("right", state, &handle, -1.0, cx).right(px(14.0)))
+                rail.child(arrow("right", state, -1.0, cx).right(px(14.0)))
             })
             .into_any_element(),
     )
@@ -190,36 +218,35 @@ fn scroll_to(handle: &ScrollHandle, x: f32) {
 }
 
 /// Move one frame toward the paging target.
-fn glide(handle: &ScrollHandle, strip: &mut Strip) {
+fn glide(strip: &mut Strip) {
     let Some(target) = strip.target else {
         return;
     };
-    let x = f32::from(handle.offset().x);
+    let x = f32::from(strip.handle.offset().x);
     if (target - x).abs() < 1.0 {
-        scroll_to(handle, target);
+        scroll_to(&strip.handle, target);
         strip.target = None;
         strip.moved = None;
     } else {
-        let now = Instant::now();
-        let since = strip.moved.replace(now).map_or(1.0 / 60.0, |last| (now - last).as_secs_f32());
+        let now = gpui::frame_now();
+        let since = strip.moved.replace(now).map_or(1.0 / 60.0, |last| now.saturating_duration_since(last).as_secs_f32());
         let share = 1.0 - (1.0 - GLIDE).powf(since.min(0.1) * 60.0);
-        scroll_to(handle, x + (target - x) * share);
+        scroll_to(&strip.handle, x + (target - x) * share);
     }
 }
 
 fn arrow(
     side: &'static str,
     state: &AttachmentStrip,
-    handle: &ScrollHandle,
     direction: f32,
     cx: &App,
 ) -> gpui::Stateful<Div> {
     let theme = cx.theme();
     let p = theme.palette;
-    let handle = handle.clone();
     let state = state.clone();
     div()
         .id(side)
+        .debug_selector(move || format!("draft-attachment-{side}"))
         .absolute()
         .top(px(ABOVE + (CARD - 24.0) / 2.0))
         .flex()
@@ -234,14 +261,7 @@ fn arrow(
         .hover(|arrow| arrow.bg(p.alias_interactive_bg_hover_solid))
         .on_click(move |_, window, cx| {
             cx.stop_propagation();
-            let page = (f32::from(handle.bounds().size.width) - CARD).max(200.0);
-            let target = (f32::from(handle.offset().x) + direction * page)
-                .clamp(-f32::from(handle.max_offset().width), 0.0);
-            if motion::reduced() {
-                scroll_to(&handle, target);
-            } else {
-                state.0.borrow_mut().target = Some(target);
-            }
+            state.page(direction, motion::reduced());
             window.refresh();
         })
         .child(
@@ -284,7 +304,7 @@ fn remove(
         (p.alias_button_contrast_fill, p.alias_label_primary_inverted)
     };
     let button = div()
-        .id(SharedString::from(format!("remove-{}", row.id)))
+        .id("draft-attachment-remove")
         .absolute()
         .top(px(inset))
         .right(px(inset))
@@ -399,7 +419,7 @@ fn image_tile(
     div()
         .id(group.clone())
         .group(group.clone())
-        .on_hover(motion::track_area(group.clone()))
+        .on_hover_local(motion::track_local_area(group.clone()))
         .relative()
         .flex_none()
         .size(px(CARD))
@@ -449,7 +469,7 @@ fn file_card(row: &Attachment, locked: bool, hero: &WeakEntity<Hero>, cx: &App) 
     div()
         .id(group.clone())
         .group(group.clone())
-        .on_hover(motion::track_area(group.clone()))
+        .on_hover_local(motion::track_local_area(group.clone()))
         .relative()
         .child(places::note(place(row.id), radius::LG))
         .flex()

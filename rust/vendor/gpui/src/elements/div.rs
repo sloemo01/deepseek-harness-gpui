@@ -1127,7 +1127,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
     fn track_local_scroll(mut self, scroll_handle: &ScrollHandle) -> Self {
         let state = self.interactivity();
         state.tracked_scroll_handle = Some(scroll_handle.clone());
-        state.local_scroll = true;
+        state.local_interactions |= LOCAL_SCROLL;
         self
     }
 
@@ -1205,6 +1205,19 @@ pub trait StatefulInteractiveElement: InteractiveElement {
         Self: Sized,
     {
         self.interactivity().on_hover(listener);
+        self
+    }
+
+    /// Run a hover callback that changes only this kept part. Hover transitions
+    /// invalidate the painted owner, including when scrolling moves an element
+    /// under a stationary pointer.
+    fn on_hover_local(mut self, listener: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self
+    where
+        Self: Sized,
+    {
+        let state = self.interactivity();
+        state.on_hover(listener);
+        state.local_interactions |= LOCAL_HOVER;
         self
     }
 
@@ -1587,7 +1600,7 @@ pub struct Interactivity {
     pub(crate) focusable: bool,
     pub(crate) tracked_focus_handle: Option<FocusHandle>,
     pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
-    pub(crate) local_scroll: bool,
+    pub(crate) local_interactions: u8,
     pub(crate) scroll_anchor: Option<ScrollAnchor>,
     /// Scroll bounds measured by the last prepaint; the wheel listener clamps against them.
     pub(crate) scroll_max: std::cell::Cell<Size<Pixels>>,
@@ -1635,6 +1648,28 @@ pub struct Interactivity {
 
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) debug_selector: Option<String>,
+}
+
+const LOCAL_SCROLL: u8 = 1;
+const LOCAL_HOVER: u8 = 2;
+
+fn handle_hover(
+    window: &mut Window,
+    cx: &mut App,
+    moved_under_pointer: bool,
+    update: impl Fn(&mut Window, &mut App) + 'static,
+) {
+    let update = Rc::new(update);
+    // Layout and scrolling report hover without pointer movement, as in browsers.
+    if moved_under_pointer && window.is_window_hovered() {
+        let update = update.clone();
+        window.defer(cx, move |window, cx| update(window, cx));
+    }
+    window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
+        if phase == DispatchPhase::Bubble {
+            update(window, cx);
+        }
+    });
 }
 
 impl Interactivity {
@@ -2410,7 +2445,7 @@ impl Interactivity {
                 let moved_under_pointer = has_mouse_down.borrow().is_none()
                     && !cx.has_active_drag()
                     && hitbox.is_hovered(window) != *was_hovered.borrow();
-                let update = Rc::new(move |window: &mut Window, cx: &mut App| {
+                let update = move |window: &mut Window, cx: &mut App| {
                     let is_hovered = has_mouse_down.borrow().is_none()
                         && !cx.has_active_drag()
                         && hitbox.is_hovered(window);
@@ -2421,21 +2456,23 @@ impl Interactivity {
                         drop(was_hovered);
 
                         hover_listener(&is_hovered, window, cx);
+                        true
+                    } else {
+                        false
                     }
-                });
-
-                // Layout changes and scrolling report hover without pointer movement, as in
-                // browsers.
-                if moved_under_pointer && window.is_window_hovered() {
-                    let update = update.clone();
-                    window.defer(cx, move |window, cx| update(window, cx));
-                }
-
-                window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
-                    if phase == DispatchPhase::Bubble {
+                };
+                if self.local_interactions & LOCAL_HOVER != 0 {
+                    let scope = window.motion_scope();
+                    handle_hover(window, cx, moved_under_pointer, move |window, cx| {
+                        if update(window, cx) {
+                            scope.invalidate(window);
+                        }
+                    });
+                } else {
+                    handle_hover(window, cx, moved_under_pointer, move |window, cx| {
                         update(window, cx);
-                    }
-                });
+                    });
+                }
             }
 
             if let Some(tooltip_builder) = self.tooltip_builder.take() {
@@ -2631,7 +2668,7 @@ impl Interactivity {
                 }
                 false
             };
-            if self.local_scroll {
+            if self.local_interactions & LOCAL_SCROLL != 0 {
                 let scope = window.motion_scope();
                 window.on_mouse_event(move |event, phase, window, _| {
                     if scroll(event, phase, window) {
