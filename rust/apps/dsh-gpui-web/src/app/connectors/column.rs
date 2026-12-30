@@ -94,7 +94,11 @@ impl Controller {
             return column;
         }
         let id = page.and_then(|page| page.strip_prefix("server:"));
-        if page == Some("new") || id.is_some() {
+        if page == Some("new") {
+            column.modal = self.add_modal(window, cx);
+            return column;
+        }
+        if id.is_some() {
             column.page = Some(self.detail_view(id, window, cx));
         } else if self.failure.is_some() || self.status == Status::Error {
             column.notice = Some(self.notices(cx));

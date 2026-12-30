@@ -47,16 +47,17 @@ pub(super) enum Probe {
     Running,
     Passed { tools: usize },
     Failed(String),
+    TimedOut,
 }
 
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct ProbeReply {
-    ok: bool,
+pub(super) struct ProbeReply {
+    pub(super) ok: bool,
     #[serde(default)]
-    tool_names: Vec<String>,
+    pub(super) tool_names: Vec<String>,
     #[serde(default)]
-    message: String,
+    pub(super) message: String,
 }
 
 pub(in crate::app) struct Navigate(pub(in crate::app) Option<String>);
@@ -85,7 +86,9 @@ pub(in crate::app) struct Controller {
     pub(super) imports: ImportState,
     pub(super) saving: bool,
     pub(super) probes: HashMap<String, Probe>,
-    probe_tasks: HashMap<String, Task<()>>,
+    pub(super) probe_tasks: HashMap<String, Task<()>>,
+    /// The row and name a running save is for. No field of the form is kept.
+    pub(super) saving_for: Option<(Option<String>, String)>,
     pub(super) revision: String,
     stream: Option<Mux>,
     generation: u64,
@@ -114,6 +117,7 @@ impl Controller {
             saving: false,
             probes: HashMap::new(),
             probe_tasks: HashMap::new(),
+            saving_for: None,
             revision: String::new(),
             stream: None,
             generation: 0,
@@ -164,6 +168,7 @@ impl Controller {
             self.page_generation += 1;
             self.page = page.map(str::to_owned);
             self.detail = None;
+            self.stop_running_probes();
             self.invalidate_launch();
         }
     }
@@ -186,7 +191,9 @@ impl Controller {
         let id = page.and_then(|page| page.strip_prefix("server:"));
         if page == Some("new") || id.is_some() {
             panels.detail = Some(self.detail_view(id, window, cx));
-            panels.modal = self.detail_modal(window, cx);
+            panels.modal = self
+                .detail_modal(window, cx)
+                .or_else(|| self.enable_modal(window, cx));
         } else {
             panels.actions = Some(self.list_actions(cx));
             panels.list = Some(self.list_view(cx));
@@ -247,7 +254,7 @@ impl Controller {
         }
     }
 
-    fn receive(&mut self, frame: Result<Value, Option<Value>>) {
+    pub(super) fn receive(&mut self, frame: Result<Value, Option<Value>>) {
         let absent = match &frame {
             Ok(value) => value["available"] == false,
             Err(Some(error)) => error["code"] == "gateway/service-unavailable",
@@ -293,14 +300,18 @@ impl Controller {
         self.status = Status::Ready;
         self.revision = list.revision;
         self.servers = list.servers;
+        if let Some(detail) = &mut self.detail {
+            detail.listed();
+        }
     }
 
-    /// Save a new server, or the row `id` names; the list returns once it is stored.
+    /// Save a new server, or the row `id` names; its page stays open once it is stored.
     pub(super) fn save(&mut self, id: Option<String>, draft: Draft, cx: &mut Context<Self>) {
         if self.saving {
             return;
         }
         self.saving = true;
+        self.saving_for = Some((id.clone(), draft.name.clone()));
         let args = save_args(id, draft, &self.revision);
         self.change("connectors/saveServer", args, true, cx);
     }
@@ -330,7 +341,7 @@ impl Controller {
                     this.saving = false;
                 }
                 match result {
-                    Ok(_) if saves && page == this.page_generation => this.navigate(None, cx),
+                    Ok(_) if saves && page == this.page_generation => this.saved(cx),
                     Ok(_) => {}
                     Err(error) => {
                         let failure = rejection(error);
@@ -345,32 +356,6 @@ impl Controller {
             });
         })
         .detach();
-    }
-
-    pub(super) fn probe(&mut self, name: String, cx: &mut Context<Self>) {
-        self.probes.insert(name.clone(), Probe::Running);
-        cx.notify();
-        // Replacing the Task cancels the old consumer, even if the Host is still closing its probe.
-        self.probe_tasks.insert(
-            name.clone(),
-            cx.spawn(async move |this, cx| {
-                let result =
-                    transport::unary_result::<ProbeReply>("mcpManager/probe", json!({"name":name}))
-                        .await;
-                let _ = this.update(cx, |this, cx| {
-                    this.probe_tasks.remove(&name);
-                    let probe = match result {
-                        Ok(Some(reply)) if reply.ok => Probe::Passed {
-                            tools: reply.tool_names.len(),
-                        },
-                        Ok(reply) => Probe::Failed(reply.unwrap_or_default().message),
-                        Err(error) => Probe::Failed(message(&error)),
-                    };
-                    this.probes.insert(name, probe);
-                    cx.notify();
-                });
-            }),
-        );
     }
 }
 

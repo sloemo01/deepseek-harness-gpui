@@ -7,6 +7,7 @@ mod detail;
 mod form;
 mod import;
 mod list;
+mod server_page;
 
 pub(super) use column::Arrived;
 pub(super) use controller::{Controller, Navigate};

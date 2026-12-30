@@ -761,6 +761,8 @@ fn section_row(
             dispatch.clone(),
             cx,
         )),
+        // The open server's switch is on its page.
+        (None, Some(_)) if selected => None,
         (None, Some((checked, usable))) => {
             let on = section.on.clone();
             let key = entry.key.clone();

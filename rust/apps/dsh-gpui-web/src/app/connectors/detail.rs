@@ -2,6 +2,7 @@
 //! test and removal. A stored secret shows only as a placeholder; its editor takes
 //! a replacement and lives exactly as long as the page.
 use super::{
+    server_page::probe_text,
     controller::{Controller, Probe, Server, Status},
     fmt,
     form::{Draft, DraftRow, from_entry, validate},
@@ -26,11 +27,20 @@ use gpui::{
 };
 use std::rc::Rc;
 
+mod add_dialog;
+mod head;
+#[cfg(test)]
+mod saved_tests;
+
 type Cx<'a> = Context<'a, Controller>;
 struct Plain(Entity<TextInput>, #[allow(dead_code)] Subscription);
 struct Private(Entity<MaskedInput>, #[allow(dead_code)] Subscription);
 
 fn edited(owner: &mut Controller, cx: &mut Cx) {
+    // What is typed after a save is kept when the saved entry is read back.
+    if let Some(detail) = &mut owner.detail {
+        detail.sent = None;
+    }
     owner.invalidate_launch();
     cx.notify();
 }
@@ -162,6 +172,12 @@ pub(super) struct Detail {
     headers: Vec<Pair>,
     submitted: bool,
     dialog: Option<Dialog>,
+    /// The form as it was last sent, secrets only marked.
+    sent: Option<Draft>,
+    /// The save is done and the entry is not read back yet.
+    awaiting: bool,
+    /// A list from after the save is here.
+    reread: bool,
 }
 impl Detail {
     fn new(server: Option<&Server>, lang: &str, window: &mut Window, cx: &mut Cx) -> Self {
@@ -205,10 +221,23 @@ impl Detail {
             token_ref: initial.token_ref,
             submitted: false,
             dialog: None,
+            sent: None,
+            awaiting: false,
+            reread: false,
         }
     }
     pub(super) fn dismiss(&mut self) {
         self.dialog = None;
+    }
+    /// The save of this form is done.
+    pub(super) fn saved(&mut self) {
+        self.awaiting = true;
+    }
+    pub(super) fn listed(&mut self) {
+        if self.awaiting {
+            self.awaiting = false;
+            self.reread = true;
+        }
     }
     fn page(&self) -> EntityId {
         self.name.0.entity_id()
@@ -591,6 +620,9 @@ impl Controller {
             return;
         }
         let (id, write) = (detail.id.clone(), detail.draft(true, cx));
+        if let Some(detail) = &mut self.detail {
+            detail.sent = Some(check);
+        }
         self.save(id, write, cx);
     }
     fn detail_probe(&mut self, cx: &mut Cx) {
@@ -626,6 +658,34 @@ impl Controller {
             d.dialog = Some(Dialog::Remove);
         }
     }
+    /// The form's fields, with what is wrong with them after a try to save.
+    fn checked_fields(&self, d: &Detail, check: &Draft, window: &mut Window, cx: &mut Cx) -> Div {
+        let lang = &self.language;
+        let fields = d.fields(lang, window, cx);
+        let problems = if d.submitted {
+            self.detail_problems(d, check)
+        } else {
+            Vec::new()
+        };
+        if problems.is_empty() {
+            return fields;
+        }
+        fields.child(
+            div()
+                .flex()
+                .flex_col()
+                .pl(px(18.))
+                .text_size(px(13.))
+                .line_height(px(18.))
+                .text_color(cx.theme().palette.alias_state_error_primary)
+                .children(problems.iter().map(|problem| {
+                    div()
+                        .relative()
+                        .child(div().absolute().left(px(-12.)).child("•"))
+                        .child(t(lang, &format!("problem.{problem}")))
+                })),
+        )
+    }
     pub(super) fn detail_view(
         &mut self,
         id: Option<&str>,
@@ -652,6 +712,14 @@ impl Controller {
             }
             return root.into_any_element();
         }
+        // A saved form is filled again from the entry, which holds references where secrets were typed.
+        if self
+            .detail
+            .as_ref()
+            .is_some_and(|d| d.reread && d.sent.as_ref() == Some(&d.draft(false, cx)))
+        {
+            self.detail = None;
+        }
         // An open form keeps what was typed while the list changes under it.
         if self.detail.as_ref().is_none_or(|d| d.id.as_deref() != id) {
             self.detail = Some(Detail::new(self.detail_server(id), lang, window, cx));
@@ -662,9 +730,14 @@ impl Controller {
         let server = self.detail_server(id);
         let page = d.page();
         let check = d.draft(false, cx);
-        let title = match server {
-            Some(s) => fmt(lang, "form.editTitle", &[("name", &s.name)]),
-            None => t(lang, "form.addTitle"),
+        let header = match server {
+            Some(s) => self.server_head(s, cx),
+            None => div()
+                .text_size(px(16.))
+                .font_weight(FontWeight::MEDIUM)
+                .line_height(px(24.))
+                .child(t(lang, "form.addTitle"))
+                .into_any_element(),
         };
         let mut page_view = div()
             .flex()
@@ -674,13 +747,7 @@ impl Controller {
             .max_w(px(640.))
             .gap(px(16.))
             .text_color(p.alias_label_primary)
-            .child(
-                div()
-                    .text_size(px(16.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .line_height(px(24.))
-                    .child(title),
-            );
+            .child(header);
         if let Some(s) = server.filter(|s| s.state == "failed") {
             page_view = page_view.child(
                 div()
@@ -690,27 +757,7 @@ impl Controller {
                     .child(fmt(lang, "custom.failed", &[("message", &s.error)])),
             );
         }
-        let mut fields = d.fields(lang, window, cx);
-        if d.submitted {
-            let problems = self.detail_problems(d, &check);
-            if !problems.is_empty() {
-                fields = fields.child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .pl(px(18.))
-                        .text_size(px(13.))
-                        .line_height(px(18.))
-                        .text_color(p.alias_state_error_primary)
-                        .children(problems.iter().map(|problem| {
-                            div()
-                                .relative()
-                                .child(div().absolute().left(px(-12.)).child("•"))
-                                .child(t(lang, &format!("problem.{problem}")))
-                        })),
-                );
-            }
-        }
+        let fields = self.checked_fields(d, &check, window, cx);
         let narrow = self.narrow;
         let mut footer = div()
             .relative()
@@ -764,6 +811,7 @@ impl Controller {
                     Probe::Failed(message) => {
                         fmt(lang, "custom.probeFailed", &[("message", message)])
                     }
+                    Probe::TimedOut => probe_text(lang, "timedOut").into(),
                 };
                 // The result takes one line whatever the server answered.
                 let line = result.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -800,26 +848,30 @@ impl Controller {
                         }),
                 );
             }
-            let enabled = can_probe(
-                &s.state,
-                check != stored(Some(s)),
-                matches!(probe, Some(Probe::Running)),
-            );
+            let running = matches!(probe, Some(Probe::Running));
+            // A running test is stopped by the same button.
+            let (label, enabled, press) = if running {
+                let name = s.name.clone();
+                let stop = action(cx, page, move |this, _, cx| this.stop_probe(&name, cx));
+                (probe_text(lang, "stop").to_owned(), true, stop)
+            } else {
+                let key = if narrow {
+                    "custom.probeShort"
+                } else {
+                    "custom.probe"
+                };
+                let enabled = can_probe(&s.state, check != stored(Some(s)), false);
+                let test = action(cx, page, |this, _, cx| this.detail_probe(cx));
+                (t(lang, key), enabled, test)
+            };
             end = end.child(button(
                 "server-probe",
-                t(
-                    lang,
-                    if narrow {
-                        "custom.probeShort"
-                    } else {
-                        "custom.probe"
-                    },
-                ),
+                label,
                 ButtonVariant::Outline,
                 ButtonSize::Md,
                 None,
                 !enabled,
-                Some(action(cx, page, |this, _, cx| this.detail_probe(cx))),
+                Some(press),
                 cx,
             ));
         }
@@ -829,7 +881,7 @@ impl Controller {
             ButtonVariant::Primary,
             ButtonSize::Md,
             None,
-            self.saving,
+            self.saving || d.awaiting && self.status == Status::Loading,
             Some(action(cx, page, |this, _, cx| {
                 this.detail_submit(false, cx)
             })),
