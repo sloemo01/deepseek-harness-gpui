@@ -150,11 +150,7 @@ fn render_schema(schema: &Value, indent: usize) -> String {
             out.push('\n');
             out.push_str(&pad(indent));
             out.push('}');
-            if open {
-                format!("{out} & Record<string, JsonValue>")
-            } else {
-                out
-            }
+            out
         }
         _ => "unknown".into(),
     }
@@ -181,7 +177,7 @@ fn render_sdk_instructions(program_format: PtcProgramFormat) -> String {
 }
 
 fn render_sdk_program_instructions() -> &'static str {
-    "Inside the program:\n\n- Call tools as `await tools.name(args)` — quoted access for exotic names: `tools[\"my-tool\"](args)`. Every call resolves to its declared value, which may be an Image. Tool arguments must be lossless JSON.\n- A FAILED tool call rejects with `ToolCallError`, whose `toolName` identifies the failed tool and whose `message` is human-readable — `try/catch` it to handle and continue.\n- Independent read-only calls MAY overlap under `Promise.all` (safe calls run concurrently; mutating calls run alone, in submission order). Sequence dependent work with `await`.\n- Show selected values and images with `inspect(...values)`; every other intermediate result stays out of the conversation, so extract just what you need.\n\nProgram-only SDK bindings:"
+    "Inside the program:\n\n- Call tools as `await tools.name(args)` — quoted access for exotic names: `tools[\"my-tool\"](args)`. Every call resolves to its declared value, which may be an Image. Tool arguments must be lossless JSON.\n- A FAILED tool call rejects with `ToolCallError`, whose `toolName` identifies the failed tool and whose `message` is human-readable — `try/catch` it to handle and continue.\n- Independent read-only calls MAY overlap under `Promise.all` (safe calls run concurrently; mutating calls run alone, in submission order). Sequence dependent work with `await`.\n- Show selected values and images with `inspect(...values)`; every other intermediate result stays out of the conversation, so extract just what you need.\n- Inspecting a tool result directly shows the text that tool call returns; for example, `inspect(await tools.read({ file_path: 'README.md' }))` prints its line-numbered content.\n\nProgram-only SDK bindings:"
 }
 
 fn accepts_example_string(schema: Option<&Value>, value: &str) -> bool {
@@ -240,70 +236,69 @@ fn render_bash_example(schemas: &[ToolSdkSchema]) -> String {
     )
 }
 
+const PREAMBLE: &str = r#"```ts
+type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
+
+declare class Image { private constructor(); readonly attachmentId: string; readonly path: string; readonly width: number; readonly height: number; }
+
+declare function inspect(...values: unknown[]): void;
+
+declare class ToolCallError extends Error {
+  readonly name: "ToolCallError";
+  readonly toolName: string;
+}
+```"#;
+
+fn collapse_prose(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// One tool's description and the signature of its binding.
+fn render_tool(schema: &ToolSdkSchema) -> String {
+    let binding = if valid_identifier(&schema.name) {
+        format!("tools.{}", schema.name)
+    } else {
+        format!("tools[{}]", render_key(&schema.name))
+    };
+    let params = json_schema_to_ts(&schema.parameters, 0);
+    let output = if schema.name == "read_image" {
+        "Image".to_owned()
+    } else {
+        format!(
+            "{}{}",
+            if schema.name == "cua" { "Image | " } else { "" },
+            json_schema_to_ts(&schema.output, 0)
+        )
+    };
+    let signature = format!("```ts\n{binding}: (args: {params}) => Promise<{output}>\n```");
+    let heading = format!(
+        "Available `run_code` tool `{}`:",
+        collapse_prose(&schema.name).replace('`', "\\`")
+    );
+    let mut description = collapse_prose(&schema.description);
+    if description.is_empty() {
+        return format!("{heading}\n{signature}");
+    }
+    // A description must not open a Markdown heading or code block of its own.
+    if description.starts_with('#') || description.starts_with("```") {
+        description.insert(0, '\\');
+    }
+    format!("{heading}\n\n{description}\n{signature}")
+}
+
 /// Render the full `tools:sdk` prompt section. Tools emit in lexicographic
 /// name order, making an unchanged tool set byte-identical across assemblies.
 pub fn render_tools_sdk(schemas: &[ToolSdkSchema], program_format: PtcProgramFormat) -> String {
     let mut sorted = schemas.to_vec();
     sorted.sort_by(|a, b| a.name.cmp(&b.name));
-    let mut args_members = Vec::new();
-    let mut output_members = Vec::new();
-    for schema in &sorted {
-        args_members.extend(doc_lines(
-            Some(&Value::String(schema.description.clone())),
-            1,
-        ));
-        args_members.push(format!(
-            "{}{}: {};",
-            pad(1),
-            render_key(&schema.name),
-            json_schema_to_ts(&schema.parameters, 1)
-        ));
-        let rendered_output = if schema.name == "read_image" {
-            "Image".to_owned()
-        } else {
-            format!(
-                "{}{}",
-                if schema.name == "cua" { "Image | " } else { "" },
-                json_schema_to_ts(&schema.output, 1)
-            )
-        };
-        output_members.push(format!(
-            "{}{}: {};",
-            pad(1),
-            render_key(&schema.name),
-            rendered_output
-        ));
-    }
-    let args_map = if args_members.is_empty() {
-        "interface ToolArgsMap {}".to_owned()
-    } else {
-        format!("interface ToolArgsMap {{\n{}\n}}", args_members.join("\n"))
-    };
-    let output_map = if output_members.is_empty() {
-        "interface ToolOutputMap {}".to_owned()
-    } else {
-        format!(
-            "interface ToolOutputMap {{\n{}\n}}",
-            output_members.join("\n")
-        )
-    };
-    let declaration = [
-        "declare class Image { private constructor(); readonly attachmentId: string; readonly path: string; readonly width: number; readonly height: number; }".to_owned(),
-        "declare function inspect(...values: unknown[]): void;".to_owned(),
-        args_map,
-        output_map,
-        "type ToolName = keyof ToolOutputMap".to_owned(),
-        "declare class ToolCallError extends Error {\n  readonly name: \"ToolCallError\";\n  readonly toolName: ToolName;\n}".to_owned(),
-        "declare const tools: {\n  [K in ToolName]: (args: ToolArgsMap[K]) => Promise<ToolOutputMap[K]>;\n}".to_owned(),
-    ].join("\n\n");
-    let json_value = "type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }";
+    let mut blocks = vec![PREAMBLE.to_owned()];
+    blocks.extend(sorted.iter().map(render_tool));
     format!(
-        "{}{}\n\n{}\n\n```ts\n{}\n\n{}\n```",
+        "{}{}\n\n{}\n\n{}",
         render_sdk_instructions(program_format),
         render_bash_example(&sorted),
         render_sdk_program_instructions(),
-        json_value,
-        declaration
+        blocks.join("\n\n")
     )
 }
 
@@ -341,8 +336,55 @@ mod tests {
             PtcProgramFormat::FunctionBody,
         );
         assert!(sdk.contains("## Writing code for run_code"));
-        assert!(sdk.contains("interface ToolArgsMap"));
-        assert!(sdk.contains("bash: string;"));
+        assert!(sdk.contains("Available `run_code` tool `bash`:\n\nRun shell\n```ts\ntools.bash: (args: {"));
         assert!(sdk.contains("run_code({ code: \"inspect(await tools.bash"));
+    }
+
+    fn tool(name: &str, description: &str, parameters: Value, output: Value) -> ToolSdkSchema {
+        ToolSdkSchema { name: name.into(), description: description.into(), parameters, output }
+    }
+
+    /// Everything after the usage rules: the shared types and one part per tool.
+    fn declarations(schemas: &[ToolSdkSchema]) -> String {
+        let text = render_tools_sdk(schemas, PtcProgramFormat::FunctionBody);
+        let (rules, declarations) = text.split_once("Program-only SDK bindings:\n\n").expect("rules");
+        assert!(rules.contains(
+            "- Inspecting a tool result directly shows the text that tool call returns; for example, `inspect(await tools.read({ file_path: 'README.md' }))` prints its line-numbered content."
+        ));
+        declarations.to_owned()
+    }
+
+    const SHARED: &str = "```ts\ntype JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }\n\ndeclare class Image { private constructor(); readonly attachmentId: string; readonly path: string; readonly width: number; readonly height: number; }\n\ndeclare function inspect(...values: unknown[]): void;\n\ndeclare class ToolCallError extends Error {\n  readonly name: \"ToolCallError\";\n  readonly toolName: string;\n}\n```";
+
+    #[test]
+    fn no_tool_leaves_only_the_shared_types() {
+        assert_eq!(declarations(&[]), SHARED);
+    }
+
+    #[test]
+    fn every_tool_has_its_own_part_sorted_by_name() {
+        let open = json!({ "type": "object" });
+        let parts = declarations(&[
+            tool("read_image", "Look at\n  a picture.", json!({}), json!({ "type": "string" })),
+            tool("cua", "# not a heading", json!({}), json!({ "type": "string" })),
+            tool("my-mcp.tool", "```ts fence", open.clone(), json!({ "type": "array", "items": { "type": "string" } })),
+            tool("ping", "  ", open, json!({ "type": "boolean" })),
+            tool(
+                "bash",
+                "Run a shell command.",
+                json!({ "type": "object", "properties": { "command": { "type": "string" } }, "required": ["command"] }),
+                json!({ "type": "string" }),
+            ),
+        ]);
+        let expected = [
+            SHARED,
+            "Available `run_code` tool `bash`:\n\nRun a shell command.\n```ts\ntools.bash: (args: {\n  command: string;\n}) => Promise<string>\n```",
+            "Available `run_code` tool `cua`:\n\n\\# not a heading\n```ts\ntools.cua: (args: JsonValue) => Promise<Image | string>\n```",
+            "Available `run_code` tool `my-mcp.tool`:\n\n\\```ts fence\n```ts\ntools[\"my-mcp.tool\"]: (args: Record<string, JsonValue>) => Promise<string[]>\n```",
+            "Available `run_code` tool `ping`:\n```ts\ntools.ping: (args: Record<string, JsonValue>) => Promise<boolean>\n```",
+            "Available `run_code` tool `read_image`:\n\nLook at a picture.\n```ts\ntools.read_image: (args: JsonValue) => Promise<Image>\n```",
+        ]
+        .join("\n\n");
+        assert_eq!(parts, expected);
     }
 }
