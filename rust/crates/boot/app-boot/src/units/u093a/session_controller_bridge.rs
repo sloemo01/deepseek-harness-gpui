@@ -135,6 +135,11 @@ pub trait SessionControllerBackend: Send + Sync {
 
     async fn create(&self, request: SessionCreateRequest) -> Result<Value, String>;
 
+    /// One step of a plugin's `forkSession`: `forkSource`, `forkSession` or `forkPublish`.
+    async fn fork_step(&self, step: &str, _request: Value) -> Result<Value, String> {
+        Err(format!("sessionController {step} is not yet composed"))
+    }
+
     async fn select_model(&self, request: SessionSelectModelRequest) -> Result<Value, String>;
 
     async fn search(&self, request: SessionSearchRequest) -> Result<Value, String>;
@@ -247,6 +252,10 @@ impl SessionControllerBridgeService {
 
     pub async fn create(&self, request: SessionCreateRequest) -> Result<Value, String> {
         self.backend_parked().await.create(request).await
+    }
+
+    pub async fn fork_step(&self, step: &str, request: Value) -> Result<Value, String> {
+        self.backend_parked().await.fork_step(step, request).await
     }
 
     pub async fn select_model(&self, request: SessionSelectModelRequest) -> Result<Value, String> {
@@ -432,6 +441,7 @@ impl SessionControllerBridgeHandler {
                 let request = from_json(params, "sessionController create request")?;
                 self.service.create(request).await
             }
+            "forkSource" | "forkSession" | "forkPublish" => self.service.fork_step(method, params).await,
             "selectModel" => {
                 let request = from_json(params, "sessionController selectModel request")?;
                 self.service.select_model(request).await

@@ -9849,6 +9849,7 @@ include_str!("web_exchange.js"), "\n",
 include_str!("web_server_reads.js"), "\n",
 include_str!("workspace_registry.js"), "\n",
 include_str!("session_search.js"), "\n",
+include_str!("fork_session.js"), "\n",
 include_str!("session_log_exclusions.js"), "\n",
 include_str!("session_data_fields.js"), "\n",
 // The original's service members and their `Function.length`: measured in the
@@ -14035,6 +14036,9 @@ function makeSessionControllerProjection() {
     },
     fork(request) {
       return withItsAgent(hostServiceCall('sessionController/fork', request));
+    },
+    forkSession(sessionId, plan) {
+      return forkSessionForPlugin(agents, sessionId, plan);
     },
     create(request) {
       return withItsAgent(hostServiceCall('sessionController/create', request));
@@ -20766,7 +20770,7 @@ try {
     throw new Error('serviceNames did not lazily install one shared sessionController projection');
   }
   if (!sameJson(Object.keys(controller), ['agents'])
-      || !sameJson(Object.keys(Object.getPrototypeOf(controller)).sort(), ['attachment', 'cancel', 'control', 'create', 'events', 'follow', 'fork', 'initializeDefaultModel', 'list', 'modelCatalog', 'observeEvent', 'observeProjections', 'observeState', 'page', 'projections', 'prompt', 'rename', 'resolveAgent', 'search', 'selectModel', 'state', 'updateQueue', 'wait'])
+      || !sameJson(Object.keys(Object.getPrototypeOf(controller)).sort(), ['attachment', 'cancel', 'control', 'create', 'events', 'follow', 'fork', 'forkSession', 'initializeDefaultModel', 'list', 'modelCatalog', 'observeEvent', 'observeProjections', 'observeState', 'page', 'projections', 'prompt', 'rename', 'resolveAgent', 'search', 'selectModel', 'state', 'updateQueue', 'wait'])
       || typeof controller.list !== 'function'
       || typeof controller.projections !== 'function'
       || typeof controller.rename !== 'function'

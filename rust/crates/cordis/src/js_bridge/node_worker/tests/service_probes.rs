@@ -13,6 +13,7 @@ mod client_graph;
 mod compaction;
 mod cua_access;
 mod exec_hosts;
+mod fork_session;
 mod forge_services;
 mod host_hooks;
 mod import_limits;

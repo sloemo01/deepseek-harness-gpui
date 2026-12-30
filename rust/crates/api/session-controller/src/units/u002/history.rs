@@ -266,6 +266,7 @@ pub fn latest_completed_prefix_boundary(events: &[SessionWireEvent]) -> Option<i
     let mut boundary = events[last_turn_end].seq;
     for next in events.iter().skip(boundary as usize + 1) {
         if next.event_type == "turn/start"
+            || next.event_type == "step/start"
             || (next.event_type == "user/message"
                 && next.surface_op.as_ref().and_then(Value::as_str) == Some("append"))
             || next.event_type == "agent/inbox/spliced"

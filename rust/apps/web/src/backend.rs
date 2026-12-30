@@ -9767,6 +9767,13 @@ impl SessionControllerBackend for BrowserSessionControllerBackend {
             .map_err(remote_failure_text)
     }
 
+    async fn fork_step(&self, step: &str, request: Value) -> Result<Value, String> {
+        // A refusal crosses as data: the plugin gets it with its code.
+        Ok(self.backend.plugin_fork(step, request).await.unwrap_or_else(|error| {
+            serde_json::json!({ "error": { "code": error.code, "message": error.message, "details": error.details } })
+        }))
+    }
+
     async fn select_model(&self, request: SessionSelectModelRequest) -> Result<Value, String> {
         self.backend
             .session_select_model(request)
@@ -11066,6 +11073,7 @@ mod page_config;
 mod plugin_chats;
 mod plugin_delete;
 mod plugin_events;
+mod plugin_fork;
 mod replaced_chats;
 mod tool_results;
 mod rest_remotes;

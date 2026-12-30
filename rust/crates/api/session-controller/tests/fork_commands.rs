@@ -595,6 +595,23 @@ async fn fork_default_boundary_selects_latest_completed_turn_prefix_mid_turn() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fork_default_boundary_ends_before_the_next_step() {
+    let mut events = completed_turn_events();
+    events.push(event(6, "session/title", json!({"title": "named"})));
+    events.push(event(7, "step/start", json!({"turn": 2, "step": 1})));
+    let mut observations = BTreeMap::new();
+    observations.insert("source".to_owned(), observation("source", events, None));
+    let fixture = fixture(observations, false);
+
+    fixture
+        .controller
+        .fork(fork_request("source", None))
+        .await
+        .expect("fork succeeds");
+    assert_eq!(created_requests(&fixture.host)[0].inherited_event_count, Some(7));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fork_default_boundary_extends_through_standalone_tail_events() {
     // Oracle `latestCompletedPrefixBoundary`: standalone events after the last
     // turn/end extend the boundary until a turn/start, append user/message,

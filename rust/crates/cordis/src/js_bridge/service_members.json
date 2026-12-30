@@ -88,7 +88,7 @@
 "sandboxPolicy":{"overrideOf":1,"registerWritableRoot":2,"resolve":0},
 "schedule":{"borrowSessionController":0,"catalog":0,"create":3,"deleteInactive":0,"deliveryLimits":0,"edit":3,"emitChanged":0,"entries":0,"entry":1,"getDomain":0,"history":1,"initialized":0,"list":0,"notify":3,"queueNotification":3,"remoteCreate":2,"remoteEdit":2,"remoteHistory":1,"remoteList":1,"removeRows":3,"requireSessionCreation":0,"resolveTarget":2,"run":2,"serialize":1,"stopSessionTasks":1,"submit":2,"validateTarget":2,"view":1},
 "sessionAutoResume":{"decide":1,"watch":1},
-"sessionController":{"attachment":1,"cancel":1,"control":1,"create":1,"events":2,"follow":2,"fork":1,"list":2,"observeEvent":2,"observeProjections":2,"observeState":2,"page":2,"projections":2,"prompt":2,"rename":1,"resolveAgent":1,"search":2,"selectModel":1,"state":2,"updateQueue":1,"wait":2},
+"sessionController":{"attachment":1,"cancel":1,"control":1,"create":1,"events":2,"follow":2,"fork":1,"forkSession":2,"list":2,"observeEvent":2,"observeProjections":2,"observeState":2,"page":2,"projections":2,"prompt":2,"rename":1,"resolveAgent":1,"search":2,"selectModel":1,"state":2,"updateQueue":1,"wait":2},
 "sessionData":{"create":3,"getState":2,"getStates":2,"getStatesFromCache":3,"open":2,"register":1},
 "sessionFeedback":{"record":1},
 "sessionLogDeepSeek":{"registerExclusion":1},
