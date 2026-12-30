@@ -930,7 +930,7 @@ mod tests {
     fn geometry_derives_oracle_css_variables() {
         let wide = ApprovalCardGeometry::for_composer_column(2000.0);
         assert_eq!(wide.side_padding, 32.0);
-        assert_eq!(wide.chat_content_width, 880.0);
+        assert_eq!(wide.chat_content_width, conversation::CHAT_CONTENT_MAX);
         assert_eq!(wide.body_max_height, 336.0);
         assert_eq!(
             ApprovalCardGeometry::for_composer_column(1000.0).chat_content_width,

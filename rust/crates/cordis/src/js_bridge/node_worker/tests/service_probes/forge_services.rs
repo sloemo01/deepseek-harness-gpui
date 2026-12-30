@@ -182,14 +182,14 @@ export async function apply(ctx) {
     repositoryFromRemote: () => undefined, changeRequestFromUrl: () => undefined, changeRequestUrl: () => 'url',
     readiness: async () => ({ready:true})});
   class Old {
-    constructor() { Object.assign(this, base('old')); this.answer = 'old'; }
+    constructor() { Object.assign(this, base('old')); this.answer = {text:'old'}; }
     async readReview() { return this.answer; }
     async findByHead() { return []; }
     async fetch() { return new Map(); }
   }
-  const grouped = (answer) => ({...base('new'),
+  const grouped = (text, answer = {text}) => ({...base('new'),
     status: {fetch: async () => new Map()},
-    actions: {answer, async markReady() { return {code:'failed', message:this.answer}; },
+    actions: {text, async markReady() { return {code:'failed', message:this.text}; },
       reviewers: {requestReviews: async () => undefined, reviewerCandidates: async () => [answer]}},
     code: {diff: async () => answer, history: {commits: async () => answer, compare: async () => answer}},
     review: {answer, async read() { return this.answer; }},
@@ -211,15 +211,16 @@ export async function apply(ctx) {
   const { handle, grouped, repository } = globalThis.forgeForms;
   const signal = new AbortController().signal;
   const ref = (name) => ({repository: repository(name), number: 1});
-  assert.equal(await forge.readReview(ref('old'), 'sha', signal), 'old');
-  assert.equal(await forge.review.read(ref('old'), 'sha', signal), 'old');
-  const check = async (answer) => {
-    assert.equal(await forge.readReview(ref('new'), 'sha', signal), answer);
-    assert.equal(await forge.review.read(ref('new'), 'sha', signal), answer);
-    assert.deepEqual(await forge.actions.markReady(ref('new'), signal), {code:'failed', message:answer});
+  assert.deepEqual(await forge.readReview(ref('old'), 'sha', signal), {text:'old'});
+  assert.deepEqual(await forge.review.read(ref('old'), 'sha', signal), {text:'old'});
+  const check = async (text) => {
+    const answer = {text};
+    assert.deepEqual(await forge.readReview(ref('new'), 'sha', signal), answer);
+    assert.deepEqual(await forge.review.read(ref('new'), 'sha', signal), answer);
+    assert.deepEqual(await forge.actions.markReady(ref('new'), signal), {code:'failed', message:text});
     assert.deepEqual(await forge.reviewerCandidates(ref('new'), '', signal), [answer]);
-    assert.equal(await forge.code.commits(ref('new'), signal), answer);
-    assert.equal(await forge.viewer.list('new', {host:'new.invalid'}, signal), answer);
+    assert.deepEqual(await forge.code.commits(ref('new'), signal), answer);
+    assert.deepEqual(await forge.viewer.list('new', {host:'new.invalid'}, signal), answer);
     assert.equal(forge.viewer.sources().length, 1);
   };
   await check('first');

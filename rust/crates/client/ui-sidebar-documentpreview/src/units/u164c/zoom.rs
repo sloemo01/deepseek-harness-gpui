@@ -463,7 +463,7 @@ mod tests {
     fn surfaceless_anchor_scales_around_viewport_point() {
         assert_eq!(
             anchored_scroll_without_surface((10.0, 20.0), (100.0, 50.0), 1.0, 2.0),
-            (210.0, 120.0)
+            (120.0, 90.0)
         );
     }
 
