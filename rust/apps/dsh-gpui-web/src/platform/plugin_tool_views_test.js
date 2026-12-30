@@ -84,6 +84,21 @@ assert.deepEqual([...found].sort(), [NOTIFICATIONS, 'settings.general.item', ICO
 for (const slot of [...found, 'conversation.composer.dock']) assert.ok(drawn[slot], `${slot} is not drawn`)
 assert.equal(entries.get(PANEL)?.length, 1, 'a plugin adds its section to the session panel')
 
+// A button beside "Add workspace" hands its folder to the window, one at a time.
+const HEADER = 'sidebar.workspaces.header.action'
+assert.ok(declared.has(HEADER), 'the page declares the header\'s place itself')
+assert.ok(drawn[HEADER])
+const header = window.__dshToolViews.headerOwner
+const folders = () => posted.filter(({ kind }) => kind === 'addWorkspace')
+assert.equal(header().busy, false)
+const first = header().addWorkspace('/tmp/x')
+assert.equal(header().busy, true)
+header().addWorkspace('/tmp/y').then(added => { assert.equal(added, false) })
+assert.deepEqual(folders(), [{ kind: 'addWorkspace', path: '/tmp/x' }])
+window.__dshToolViews.added(true)
+assert.equal(header().busy, false)
+first.then(added => { assert.equal(added, true) })
+
 // The window gets one picture of an icon per state, and only when it changes.
 const pictures = () => posted.filter(({ kind }) => kind === 'sectionIcon')
 const settled = () => new Promise(resolve => { setImmediate(resolve) })

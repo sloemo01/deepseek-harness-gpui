@@ -159,13 +159,14 @@ const COPIED_SLOTS: [&str; 25] = [
 
 /// Slots the native window draws in other ways: settings sections, tool views
 /// and `PLACES` of `plugin_tool_views.js`.
-const PLACED_SLOTS: [&str; 7] = [
+const PLACED_SLOTS: [&str; 8] = [
     "conversation.chat.assistant-actions",
     "conversation.composer.dock",
     "conversation.session.header.actions",
     "settings.general.group.notifications.item",
     "settings.general.item",
     "settings.section",
+    "sidebar.workspaces.header.action",
     "tool.call.toolview",
 ];
 

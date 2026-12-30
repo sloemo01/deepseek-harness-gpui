@@ -37,7 +37,7 @@ pub const BINARY_FILE: &str = "plugin-tier-index.rkyv";
 
 pub const SCHEMA_VERSION: u32 = 10;
 /// Revision of the classification rules; a change reclassifies every package.
-const CLASSIFIER_REVISION: &[u8] = b"12";
+const CLASSIFIER_REVISION: &[u8] = b"13";
 /// Entry of [`PluginTier::dom_anchors`] for a client that looks for the code
 /// blocks of replies, which the native shell gives it.
 pub const CODE_BLOCK_ANCHOR: &str = ".md-code-block";

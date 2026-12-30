@@ -20,6 +20,11 @@ use serde_json::{Value, json};
 use super::Hero;
 use crate::transport;
 
+thread_local! {
+    /// A folder is being chosen or adopted, so a plugin's is refused meanwhile.
+    static ADDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 #[derive(Deserialize)]
 struct WireEntry {
     name: String,
@@ -89,7 +94,7 @@ impl Hero {
                     cx.notify();
                 }
                 Selection::Open(path) => {
-                    hero.create_workspace(path.clone(), dialog.clone(), false, window, cx)
+                    hero.create_workspace(path.clone(), dialog.clone(), false, false, window, cx)
                 }
             },
         )
@@ -109,13 +114,15 @@ impl Hero {
     /// chooser (Finder on macOS); a Host composed with the browse picker
     /// answers `directory-picker/unavailable`, which opens the in-page dialog.
     pub(super) fn open_add_workspace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        ADDING.set(true);
         cx.spawn_in(window, async move |owner, cx| {
             let picked =
                 transport::unary_optional::<String>("directoryPicker/pick", json!({})).await;
+            ADDING.set(false);
             let _ = owner.update_in(cx, |hero, window, cx| match picked {
                 Ok(Some(path)) => {
                     let dialog = hero.directory.clone();
-                    hero.create_workspace(path, dialog, true, window, cx);
+                    hero.create_workspace(path, dialog, true, false, window, cx);
                 }
                 Ok(None) => {}
                 Err(error) => {
@@ -130,6 +137,17 @@ impl Hero {
             });
         })
         .detach();
+    }
+
+    /// The folder a plugin's button beside "Add workspace" names. Its button
+    /// hears whether it became a workspace.
+    pub(super) fn add_workspace_for_plugins(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
+        if self.adding_workspace || ADDING.get() {
+            super::plugin_bridge::workspace_added(false);
+            return;
+        }
+        let dialog = self.directory.clone();
+        self.create_workspace(path, dialog, false, true, window, cx);
     }
 
     fn list_directory_for_picker(
@@ -193,9 +211,11 @@ impl Hero {
         path: String,
         dialog: Entity<DirectoryDialog>,
         chooser: bool,
+        for_plugin: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        ADDING.set(true);
         dialog.update(cx, |dialog, cx| dialog.set_busy(true, cx));
         cx.spawn_in(window, async move |owner, cx| {
             let result = transport::unary::<CreatedWorkspace>(
@@ -203,6 +223,10 @@ impl Hero {
                 json!({ "request": { "path": path } }),
             )
             .await;
+            ADDING.set(false);
+            if for_plugin {
+                super::plugin_bridge::workspace_added(result.is_ok());
+            }
             let _ = owner.update_in(cx, |hero, window, cx| {
                 dialog.update(cx, |dialog, cx| dialog.set_busy(false, cx));
                 match result {

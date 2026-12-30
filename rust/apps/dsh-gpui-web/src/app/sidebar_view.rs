@@ -747,6 +747,13 @@ impl Hero {
         let width = HEADER_WIDTH.get();
         let slot_max = if width > 0.0 { 28.0 + (width - 28.0).max(0.0) * grow } else if expanded { f32::MAX } else { 28.0 };
         let collapsed = expanded && grow >= 1.0;
+        // Plugins' own ways to add a workspace, after the window's buttons.
+        const PLACE: &str = "sidebar.workspaces.header.action";
+        let closed = !expanded && fade == 0.0;
+        let plugins = super::plugin_bridge::row_place(PLACE, &serde_json::Value::Null, 28.0, 4.0, closed);
+        let wide = plugins.as_ref().map_or(0.0, |_| super::plugin_bridge::row_place_width(PLACE));
+        // What the buttons take with the gap before them; nothing without any.
+        let extra = if wide >= 1.0 { wide + 4.0 } else { 0.0 };
         // `.search` transitions only its border colour, from `currentColor`;
         // the border, height and radius of `.searchExpanded` apply at once.
         let (from, to) = (p.alias_label_secondary, p.alias_border_l4);
@@ -893,6 +900,8 @@ impl Hero {
                         .whitespace_nowrap()
                         .line_height(px(20.0))
                         .opacity(enter_opacity * (1.0 - fade))
+                        // Plugins' buttons take their room from the label.
+                        .when(extra > 0.0, |label| label.flex_shrink().text_ellipsis())
                         .child(title),
                 )
             })
@@ -903,6 +912,7 @@ impl Hero {
                     .items_center()
                     .min_w_0()
                     .max_w(px(slot_max))
+                    .when(extra > 0.0, |slot| slot.min_w(px(28.0 * (1.0 - grow))))
                     .ml_auto()
                     .child(pill),
             )
@@ -916,10 +926,11 @@ impl Hero {
                         .flex_none()
                         .items_center()
                         .gap(px(4.0))
-                        .max_w(px(60.0 * (1.0 - grow)))
+                        .max_w(px((60.0 + extra) * (1.0 - grow)))
                         .overflow_hidden()
                         .opacity(1.0 - fade)
-                        .children(actions),
+                        .children(actions)
+                        .children(plugins),
                 )
             })
             .into_any_element()

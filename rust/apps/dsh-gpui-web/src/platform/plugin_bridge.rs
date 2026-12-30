@@ -306,6 +306,12 @@ mod page_loader_tests {
     }
 
     #[test]
+    fn a_folder_of_a_header_button_reaches_the_window() {
+        let folder = r#"{"kind":"addWorkspace","path":"/tmp/x"}"#;
+        assert!(matches!(serde_json::from_str(folder), Ok(super::BridgePush::AddWorkspace { path }) if path == "/tmp/x"));
+    }
+
+    #[test]
     fn the_browser_tab_of_the_original_gets_a_view_of_the_window() {
         run("PAGE_GUESTS", include_str!("plugin_guests.js"), include_str!("plugin_guests_test.js"));
         let place = r#"{"kind":"guestPlace","lease":"a","at":[1,2,30,40.5],"covers":[[1,2,3,4,5]],"passive":false}"#;
@@ -700,6 +706,7 @@ thread_local! {
     static OPEN_FILE: RefCell<Option<FileOpener>> = const { RefCell::new(None) };
     static OPEN_PLUGINS: RefCell<Option<PluginsOpener>> = const { RefCell::new(None) };
     static OPEN_SETTINGS: RefCell<Option<SettingsOpener>> = const { RefCell::new(None) };
+    static ADD_WORKSPACE: RefCell<Option<WorkspaceAdder>> = const { RefCell::new(None) };
     static SIDEBAR_CALLER: RefCell<Option<SidebarCaller>> = const { RefCell::new(None) };
     /// The right sidebar as the page was last told; empty before that.
     static SIDE_PANEL: RefCell<String> = const { RefCell::new(String::new()) };
@@ -767,6 +774,23 @@ pub(crate) fn on_open_plugins(open: PluginsOpener) {
 /// How a plugin's page half opens the window's Settings dialog.
 pub(crate) fn on_open_settings(open: SettingsOpener) {
     OPEN_SETTINGS.with_borrow_mut(|known| *known = Some(open));
+}
+
+/// Adds the folder a plugin names as a workspace.
+pub(crate) type WorkspaceAdder = Rc<dyn Fn(String, &mut gpui::App)>;
+
+/// How a plugin's button beside "Add workspace" adds one.
+pub(crate) fn on_add_workspace(add: WorkspaceAdder) {
+    ADD_WORKSPACE.with_borrow_mut(|known| *known = Some(add));
+}
+
+/// Tells that button whether the folder became a workspace.
+pub(crate) fn workspace_added(added: bool) {
+    RUNTIME.with_borrow(|slot| {
+        if let Some(runtime) = slot.as_ref() {
+            evaluate(runtime, EvalKind::Ignore, format!("window.__dshToolViews?.added({added})"));
+        }
+    });
 }
 
 /// How the window carries out what a plugin asks of the right sidebar.
@@ -1446,6 +1470,13 @@ pub(crate) fn ensure_mounted() {
                             open(section, cx);
                         }
                     }
+                    BridgePush::AddWorkspace { path } => {
+                        let add = ADD_WORKSPACE.with_borrow(Clone::clone);
+                        match add {
+                            Some(add) => add(path, cx),
+                            None => workspace_added(false),
+                        }
+                    }
                     BridgePush::Sidebar { call } => {
                         let caller = SIDEBAR_CALLER.with_borrow(Clone::clone);
                         if let Some(caller) = caller {
@@ -1535,6 +1566,8 @@ enum BridgePush {
     OpenFile { path: String, line: Option<u64> },
     OpenPlugins { target: PluginsTarget },
     OpenSettings { section: String },
+    /// A button beside "Add workspace" has a folder for the window.
+    AddWorkspace { path: String },
     Sidebar { call: SidebarCall },
     ClientReady,
     OpenChat { session: String, blank: bool, draft: String, files: usize },

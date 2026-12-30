@@ -238,6 +238,7 @@ pub(super) enum PluginSidebarAction {
     },
     OpenPlugins(super::plugin_bridge::PluginsTarget),
     OpenSettings(String),
+    AddWorkspace(String),
     Page {
         id: Option<String>,
     },
@@ -2128,6 +2129,16 @@ impl Hero {
             });
         }));
         let hero = cx.weak_entity();
+        super::plugin_bridge::on_add_workspace(Rc::new(move |path, cx| {
+            let queued = hero.update(cx, |hero, cx| {
+                hero.plugin_sidebar_actions.push(PluginSidebarAction::AddWorkspace(path));
+                cx.notify();
+            });
+            if queued.is_err() {
+                super::plugin_bridge::workspace_added(false);
+            }
+        }));
+        let hero = cx.weak_entity();
         super::plugin_bridge::on_sidebar_call(Rc::new(move |call, cx| {
             let _ = hero.update(cx, |hero, cx| {
                 cx.notify();
@@ -2338,6 +2349,7 @@ impl Hero {
                 PluginSidebarAction::OpenFile { path, line } => self.open_workspace_file(path, line, window, cx),
                 PluginSidebarAction::OpenPlugins(target) => self.open_plugins_at(target, window, cx),
                 PluginSidebarAction::OpenSettings(section) => self.open_settings_at(&section, window, cx),
+                PluginSidebarAction::AddWorkspace(path) => self.add_workspace_for_plugins(path, window, cx),
                 PluginSidebarAction::Page { id: None } => self.close_panel(window, cx),
                 PluginSidebarAction::Page { id: Some(id) } => match super::pages::Panel::named(&id) {
                     Some(panel) => self.open_panel(panel, window, cx),

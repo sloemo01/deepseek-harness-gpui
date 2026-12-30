@@ -18,11 +18,22 @@
     'settings.general.item': { scope: 'root' },
     'settings.general.group.notifications.item': { scope: 'root', declare: true },
     'settings.section.icon': { scope: 'root', icon: true },
+    'sidebar.workspaces.header.action': { scope: 'root', gap: 4, declare: true },
   }
   // Nobody declares this place either; the page's bridge draws it.
   const DECLARED = { 'conversation.session.panel.section': { kind: 'list', scope: 'session' } }
   const SECTION = 'settings.section'
   const ICON = 'settings.section.icon'
+  // Buttons beside "Add workspace" in the window's sidebar. They look like the
+  // header's own.
+  const HEADER = 'sidebar.workspaces.header.action'
+  const BUTTON = `.dsh-plugin-shared-surface[data-plugin-shared-surface="place:${HEADER}"] button`
+  const HEADER_STYLE = `
+    ${BUTTON} { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer }
+    ${BUTTON}:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover) }
+    ${BUTTON}:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -2px }
+    ${BUTTON}:disabled { opacity: 0.4; cursor: default }
+  `
   const PLACE = 'place:'
   // The window's seat of a plugin's icon in the left sidebar.
   const LAUNCHER = 'sidebar-panel-icon:'
@@ -44,6 +55,18 @@
     version += 1
     for (const listener of listeners) listener()
   }
+
+  // One folder at a time: the window answers through `added`.
+  let adding
+  const addWorkspace = (path) => {
+    if (adding !== undefined) return Promise.resolve(false)
+    return new Promise((resolve) => {
+      adding = resolve
+      post({ kind: 'addWorkspace', path: String(path) })
+      changed()
+    })
+  }
+  const headerOwner = () => ({ busy: adding !== undefined, addWorkspace })
 
   /** Text of a JSON string's inside, without an escape that is still coming in. */
   const decoded = (raw) => {
@@ -164,7 +187,7 @@
       }, () => version)
       const icons = [...cards].map(([element, { Icon, size, key }]) => ReactDOM.createPortal(h(Alone, null, h(Icon, { size })), element, key))
       const at = scope => [...places].filter(([, { slot }]) => PLACES[slot].scope === scope).map(([element, { slot, only, owner, key }]) =>
-        ReactDOM.createPortal(h(Place, { slot, only, owner, renderSlot, version }), element, key))
+        ReactDOM.createPortal(h(Place, { slot, only, owner: slot === HEADER ? headerOwner() : owner, renderSlot, version }), element, key))
       if (reference === undefined) return [...icons, ...at('root')]
       const views = [...calls].map(([key, call]) => ReactDOM.createPortal(h(Call, { call, renderSlot }), call.element, key))
       return [...icons, ...at('root'), h(SessionProvider, { key: 'session', session: reference.value, children: [...views, ...at('session')] })]
@@ -388,6 +411,9 @@
     adopt(ctx, require) {
       const React = require('react')
       const ReactDOM = require('react-dom')
+      const style = document.createElement('style')
+      style.textContent = HEADER_STYLE
+      document.head?.append(style)
       ctx.inject(['slots', 'sessions'], (ready) => {
         const slots = ready.get('slots')
         sessions = ready.get('sessions')
@@ -447,6 +473,14 @@
       calls.set(key, { element, data, ready })
     },
     hide: key => calls.delete(key),
+    headerOwner,
+    /** Whether the folder a button asked for is a workspace now. */
+    added(ok) {
+      const resolve = adding
+      adding = undefined
+      resolve?.(ok === true)
+      changed()
+    },
     /** The icons of the Start page's cards: `{ id, Icon, size }`. */
     cards: poseCards,
     changed,
