@@ -343,7 +343,6 @@ pub(crate) struct Hero {
     /// The original's page had the window before, since DSH started.
     full_page_entered: bool,
     panel_focus: [gpui::FocusHandle; 2],
-    floating_focus: gpui::FocusHandle,
     composer_preset: composer_preset::ComposerPreset,
     preset: Entity<AgentPresetSeatView>,
     presets: AgentPresetSeatState,
@@ -884,7 +883,6 @@ impl Hero {
             full_page_visit: None,
             full_page_entered: false,
             panel_focus: [cx.focus_handle(), cx.focus_handle()],
-            floating_focus: cx.focus_handle(),
             preset,
             composer_preset: Default::default(),
             presets: AgentPresetSeatState::default(),

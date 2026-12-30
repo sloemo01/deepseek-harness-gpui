@@ -1,16 +1,17 @@
 //! The right sidebar's layout of each session in the browser's storage, so that
-//! a reload brings back its tabs, split and floating panel.
+//! a reload brings back its tabs, split and floating windows.
 //!
 //! Plans and compaction summaries hold text of this window only and are left
 //! out. The original client keeps its own layouts under another key.
 
-use gpui::{App, AppContext, Context, Window, point, px};
+use gpui::{App, AppContext, Context, Window};
 use serde::{Deserialize, Serialize};
 
 use dsh_client_ui_subagent::units::u156a::SubagentAddress;
 
 use super::super::subagents::{mode_of, mode_tag};
 use super::super::forge_panel;
+use super::float::Rect;
 use super::{BrowserPane, Hero, Pane, Panels, Tab, TerminalPane, WebTerminalInfo};
 
 const PREFIX: &str = "dsh.sidebar-right.gpui.v1.";
@@ -24,8 +25,42 @@ struct SavedPanels {
     split_fraction: Option<f32>,
     selected: usize,
     panes: Vec<SavedPane>,
+    #[serde(default)]
+    floats: Vec<SavedFloat>,
+    /// The one floating file preview of an earlier layout.
+    #[serde(default, skip_serializing)]
     float: Option<String>,
+    #[serde(default, skip_serializing)]
     float_position: Option<(f32, f32)>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct SavedFloat {
+    tab: SavedTab,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+}
+
+impl SavedPanels {
+    /// The floating windows, the one of an earlier layout among them.
+    fn take_floats(&mut self) -> Vec<SavedFloat> {
+        let mut floats = std::mem::take(&mut self.floats);
+        if let Some(path) = self.float.take() {
+            let name = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_owned();
+            let (x, y) = self.float_position.unwrap_or((160.0, 120.0));
+            let rect = Rect::at(x, y);
+            floats.push(SavedFloat {
+                tab: SavedTab::File { path, name },
+                x,
+                y,
+                width: rect.width,
+                height: rect.height,
+            });
+        }
+        floats
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -88,6 +123,8 @@ enum SavedTab {
 /// A terminal of a saved layout. Its tab shows the Start page until the Host
 /// lists the terminals it still runs.
 pub(super) struct SavedTerminal {
+    /// The window that waits for it, in place of a pane's tab.
+    float: Option<u64>,
     pane: usize,
     tab: usize,
     id: String,
@@ -104,20 +141,12 @@ pub(in crate::app) fn forget(session: &str) {
     }
 }
 
-impl SavedPane {
-    fn of(pane: &Pane, waiting: &[SavedTerminal], index: usize, cx: &App) -> Self {
-        let mut saved = Self {
-            tabs: Vec::new(),
-            active: 0,
-        };
-        for (ix, tab) in pane.tabs.iter().enumerate() {
-            let waits = waiting
-                .iter()
-                .find(|terminal| terminal.pane == index && terminal.tab == ix);
-            let tab = match tab {
-                Tab::Start => waits.map_or(SavedTab::Start, |terminal| SavedTab::Terminal {
-                    id: terminal.id.clone(),
-                }),
+impl SavedTab {
+    /// `None` for a tab that is not stored. `waiting` names the saved terminal
+    /// whose tab this still is.
+    fn of(tab: &Tab, waiting: Option<&str>, cx: &App) -> Option<Self> {
+        Some(match tab {
+                Tab::Start => waiting.map_or(SavedTab::Start, |id| SavedTab::Terminal { id: id.to_owned() }),
                 Tab::Files => SavedTab::Files,
                 Tab::Plugin { key, title, kind } => SavedTab::Plugin {
                     key: key.clone(),
@@ -150,9 +179,9 @@ impl SavedPane {
                 },
                 // Live state is never stored; a restart shows no viewer.
                 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
-                Tab::Live(_) => continue,
+                Tab::Live(_) => return None,
                 // The panel belongs to the open Session; it opens again from the dock.
-                Tab::Timeline(_) => continue,
+                Tab::Timeline(_) => return None,
                 Tab::Browser(browser) => SavedTab::Browser {
                     url: browser.read(cx).url(),
                 },
@@ -161,7 +190,7 @@ impl SavedPane {
                 },
                 Tab::Chat(chat) => {
                     let Some((session, address)) = chat.read(cx).side_session() else {
-                        continue;
+                        return None;
                     };
                     SavedTab::Chat {
                         session,
@@ -173,7 +202,7 @@ impl SavedPane {
                 Tab::Changes { key, view } => {
                     let view = view.read(cx);
                     let Some(session) = view.session_id() else {
-                        continue;
+                        return None;
                     };
                     SavedTab::Changes {
                         key: key.clone(),
@@ -181,7 +210,24 @@ impl SavedPane {
                         source: view.source().encode(),
                     }
                 }
-                Tab::Plan { .. } | Tab::Compaction { .. } => continue,
+                Tab::Plan { .. } | Tab::Compaction { .. } => return None,
+            })
+    }
+}
+
+impl SavedPane {
+    fn of(pane: &Pane, waiting: &[SavedTerminal], index: usize, cx: &App) -> Self {
+        let mut saved = Self {
+            tabs: Vec::new(),
+            active: 0,
+        };
+        for (ix, tab) in pane.tabs.iter().enumerate() {
+            let waits = waiting
+                .iter()
+                .find(|terminal| terminal.float.is_none() && terminal.pane == index && terminal.tab == ix);
+            let id = waits.map(|terminal| terminal.id.as_str());
+            let Some(tab) = SavedTab::of(tab, id, cx) else {
+                continue;
             };
             if ix <= pane.active {
                 saved.active = saved.tabs.len();
@@ -199,7 +245,7 @@ impl Hero {
         let Some(session) = &self.turn.session else {
             return;
         };
-        if panels.split_drag.is_some() || panels.float_drag.is_some() {
+        if panels.split_drag.is_some() || panels.floats.dragging() {
             return;
         }
         let mut panes: Vec<SavedPane> = panels
@@ -216,7 +262,7 @@ impl Hero {
             selected = 0;
         }
         let empty = panes[0].tabs.is_empty();
-        if empty && panels.float.is_none() && panels.stored.is_empty() {
+        if empty && panels.floats.list.is_empty() && panels.stored.is_empty() {
             return;
         }
         let saved = SavedPanels {
@@ -226,10 +272,22 @@ impl Hero {
             split_fraction: panels.split_fraction,
             selected,
             panes,
-            float: panels.float.clone(),
-            float_position: panels
-                .float_pos
-                .map(|at| (f32::from(at.x), f32::from(at.y))),
+            floats: panels
+                .floats
+                .list
+                .iter()
+                .filter_map(|float| {
+                    let waiting = panels
+                        .saved_terminals
+                        .iter()
+                        .find(|terminal| terminal.float == Some(float.id));
+                    let tab = SavedTab::of(&float.tab, waiting.map(|terminal| terminal.id.as_str()), cx)?;
+                    let Rect { x, y, width, height } = float.rect;
+                    Some(SavedFloat { tab, x, y, width, height })
+                })
+                .collect(),
+            float: None,
+            float_position: None,
         };
         let Ok(text) = serde_json::to_string(&saved) else {
             return;
@@ -245,33 +303,8 @@ impl Hero {
         self.panels.stored = text;
     }
 
-    /// The saved layout of `session`. `None` when there is none to read.
-    pub(super) fn stored_panels(
-        &mut self,
-        session: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Option<Panels> {
-        let text = storage()?
-            .get_item(&format!("{PREFIX}{session}"))
-            .ok()
-            .flatten()?;
-        let Ok(saved) = serde_json::from_str::<SavedPanels>(&text) else {
-            forget(session);
-            return None;
-        };
-        let mut panels = Panels {
-            stored: text,
-            fullscreen: saved.fullscreen,
-            split_fraction: saved.split_fraction,
-            float: saved.float,
-            float_pos: saved.float_position.map(|(x, y)| point(px(x), px(y))),
-            ..Panels::default()
-        };
-        for (index, pane) in saved.panes.into_iter().take(panels.panes.len()).enumerate() {
-            let mut tabs = Vec::with_capacity(pane.tabs.len());
-            for tab in pane.tabs {
-                tabs.push(match tab {
+    fn load_tab(&mut self, tab: SavedTab, window: &mut Window, cx: &mut Context<Self>) -> Option<Tab> {
+        Some(match tab {
                     SavedTab::Start => Tab::Start,
                     SavedTab::Files => Tab::Files,
                     SavedTab::Plugin { key, title, tab_kind } => Tab::Plugin {
@@ -321,7 +354,7 @@ impl Hero {
                     }
                     SavedTab::Changes { session, source, .. } => {
                         let Some(source) = forge_panel::Source::decode(&source) else {
-                            continue;
+                            return None;
                         };
                         Tab::Changes {
                             key: source.tab(),
@@ -336,18 +369,79 @@ impl Hero {
                         });
                         Tab::Chat(Self::new_side_chat(session, address, window, cx))
                     }
-                    SavedTab::Terminal { id } => {
-                        panels.saved_terminals.push(SavedTerminal {
-                            pane: index,
-                            tab: tabs.len(),
-                            id,
-                        });
-                        Tab::Start
-                    }
-                });
+                    // The Start page until the Host lists it.
+                    SavedTab::Terminal { .. } => Tab::Start,
+        })
+    }
+
+    /// The saved layout of `session`. `None` when there is none to read.
+    pub(super) fn stored_panels(
+        &mut self,
+        session: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Panels> {
+        let text = storage()?
+            .get_item(&format!("{PREFIX}{session}"))
+            .ok()
+            .flatten()?;
+        let Ok(mut saved) = serde_json::from_str::<SavedPanels>(&text) else {
+            forget(session);
+            return None;
+        };
+        let mut panels = Panels {
+            stored: text,
+            fullscreen: saved.fullscreen,
+            split_fraction: saved.split_fraction,
+            ..Panels::default()
+        };
+        let floats = saved.take_floats();
+        for (index, pane) in saved.panes.into_iter().take(panels.panes.len()).enumerate() {
+            let mut tabs = Vec::with_capacity(pane.tabs.len());
+            for tab in pane.tabs {
+                let terminal = match &tab {
+                    SavedTab::Terminal { id } => Some(id.clone()),
+                    _ => None,
+                };
+                let Some(tab) = self.load_tab(tab, window, cx) else {
+                    continue;
+                };
+                if let Some(id) = terminal {
+                    panels.saved_terminals.push(SavedTerminal {
+                        float: None,
+                        pane: index,
+                        tab: tabs.len(),
+                        id,
+                    });
+                }
+                tabs.push(tab);
             }
             panels.panes[index].active = pane.active.min(tabs.len().saturating_sub(1));
             panels.panes[index].tabs = tabs;
+        }
+        for float in floats {
+            let terminal = match &float.tab {
+                SavedTab::Terminal { id } => Some(id.clone()),
+                _ => None,
+            };
+            let Some(tab) = self.load_tab(float.tab, window, cx) else {
+                continue;
+            };
+            let rect = Rect {
+                x: float.x,
+                y: float.y,
+                width: float.width,
+                height: float.height,
+            };
+            let window_id = panels.floats.add(tab, rect, Some(cx.focus_handle()));
+            if let Some(id) = terminal {
+                panels.saved_terminals.push(SavedTerminal {
+                    float: Some(window_id),
+                    pane: 0,
+                    tab: 0,
+                    id,
+                });
+            }
         }
         panels.open = saved.open && !panels.panes[0].tabs.is_empty();
         panels.split = saved.split && !panels.panes[1].tabs.is_empty();
@@ -373,6 +467,23 @@ impl Hero {
             .into_iter()
             .rev()
         {
+            if let Some(float) = saved.float {
+                if !matches!(self.panels.floats.get(float), Some(open) if open.tab == Tab::Start) {
+                    continue;
+                }
+                if let Some(info) = terminals.iter().find(|info| info.id == saved.id) {
+                    let (session, info) = (session.to_owned(), info.clone());
+                    let terminal = cx.new(|cx| TerminalPane::attach(session, info, cx));
+                    self.follow_terminal(&terminal, window, cx);
+                    if let Some(open) = self.panels.floats.list.iter_mut().find(|open| open.id == float) {
+                        open.tab = Tab::Terminal(terminal);
+                    }
+                } else {
+                    self.panels.floats.remove(float);
+                }
+                cx.notify();
+                continue;
+            }
             if self.panels.panes[saved.pane].tabs.get(saved.tab) != Some(&Tab::Start) {
                 continue;
             }
@@ -386,5 +497,26 @@ impl Hero {
             }
             cx.notify();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_floating_file_of_an_earlier_layout_opens_as_a_window() {
+        let old = r#"{"open":false,"fullscreen":false,"split":false,"splitFraction":null,"selected":0,
+            "panes":[{"tabs":[],"active":0}],"float":"notes/a.md","floatPosition":[40.0,50.0]}"#;
+        let mut saved: SavedPanels = serde_json::from_str(old).unwrap();
+        let floats = saved.take_floats();
+        assert_eq!(floats.len(), 1);
+        assert!(matches!(&floats[0].tab, SavedTab::File { path, name } if path == "notes/a.md" && name == "a.md"));
+        assert_eq!((floats[0].x, floats[0].y, floats[0].width, floats[0].height), (40.0, 50.0, 380.0, 300.0));
+        saved.floats = floats;
+        let text = serde_json::to_string(&saved).unwrap();
+        assert!(!text.contains("floatPosition"));
+        let mut again: SavedPanels = serde_json::from_str(&text).unwrap();
+        assert_eq!(again.take_floats().len(), 1);
     }
 }

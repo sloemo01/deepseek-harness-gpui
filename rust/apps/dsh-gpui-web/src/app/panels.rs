@@ -43,6 +43,7 @@ use gpui::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+mod float;
 mod placement;
 pub(super) mod store;
 mod strip;
@@ -66,7 +67,7 @@ const FLASH_MS: f64 = (motion::SLOW.as_millis() * 2) as f64;
 #[derive(Clone, Copy, PartialEq)]
 enum FlashTarget {
     Dock(usize),
-    Floating,
+    Floating(u64),
 }
 
 fn flash_shadows(color: gpui::Rgba, opacity: f32) -> Vec<gpui::BoxShadow> {
@@ -1195,12 +1196,8 @@ pub(super) struct Panels {
     pub(super) sheets: Vec<super::file_sheet::SheetFile>,
     /// Reading places of files whose tab is behind another.
     pub(super) places: HashMap<String, super::file_read::Kept>,
-    /// File shown in the floating panel (`Open in floating panel`).
-    float: Option<String>,
-    /// Top-left of the floating panel; `None` uses the default seat.
-    float_pos: Option<gpui::Point<gpui::Pixels>>,
-    /// Pointer offset inside the panel while its title bar is dragged.
-    float_drag: Option<gpui::Point<gpui::Pixels>>,
+    /// Tabs in windows of their own over the app.
+    floats: float::Floats,
     diffs: Vec<DiffView>,
     /// Pane and menu of the open Start page menu.
     guide_menu: Option<(usize, GuideMenu)>,
@@ -1269,8 +1266,10 @@ impl Panels {
     pub(super) fn side_chats(&self) -> impl Iterator<Item = Entity<Hero>> + '_ {
         self.panes
             .iter()
-            .filter_map(|pane| match pane.active_tab() {
-                Some(Tab::Chat(chat)) if self.open => Some(chat.clone()),
+            .filter_map(|pane| pane.active_tab().filter(|_| self.open))
+            .chain(self.floats.tabs())
+            .filter_map(|tab| match tab {
+                Tab::Chat(chat) => Some(chat.clone()),
                 _ => None,
             })
     }
@@ -1307,7 +1306,7 @@ impl Panels {
     #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     pub(super) fn open_live(&mut self, screen: Entity<super::live_view::Screen>) {
         self.drop_live_tabs();
-        self.panes[self.selected].open(Tab::Live(screen), true);
+        self.open(Tab::Live(screen), true);
     }
 
     /// Remove every Live View tab. Returns whether one was removed.
@@ -1320,11 +1319,21 @@ impl Panels {
                 removed = true;
             }
         }
+        #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+        {
+            let before = self.floats.list.len();
+            self.floats.list.retain(|float| !matches!(float.tab, Tab::Live(_)));
+            removed |= self.floats.list.len() != before;
+        }
         removed
     }
 
     /// Whether the dock is open with a Live View tab in front of its pane.
     pub(super) fn live_tab_showing(&self) -> bool {
+        #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+        if self.floats.tabs().any(|tab| matches!(tab, Tab::Live(_))) {
+            return true;
+        }
         #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
         if self.open {
             let shown = if self.split {
@@ -1351,7 +1360,7 @@ impl Panels {
         parked.slide = None;
         parked.split_drag = None;
         parked.navigator_drag = None;
-        parked.float_drag = None;
+        parked.floats.end_drag();
         parked.tab_drop_hint = None;
         parked.flash = None;
         parked.guide_menu = None;
@@ -1393,15 +1402,13 @@ impl Panels {
         self.slide = (!super::motion::reduced()).then(|| (now, self.visible_fraction(now)));
     }
 
-    /// Files in the floating panel and in front in a pane.
+    /// Files in a floating window or in front in a pane.
     pub(super) fn shown_files(&self) -> HashSet<String> {
-        self.panes
-            .iter()
-            .filter_map(|pane| match pane.active_tab() {
-                Some(Tab::File { path, .. }) => Some(path.clone()),
+        self.front_tabs()
+            .filter_map(|tab| match tab {
+                Tab::File { path, .. } => Some(path.clone()),
                 _ => None,
             })
-            .chain(self.float.clone())
             .collect()
     }
 
@@ -1428,24 +1435,20 @@ impl Panels {
 
     /// Whether `path` is in front in two places at once.
     pub(super) fn shown_twice(&self, path: &str) -> bool {
-        let front = |pane: &Pane| matches!(pane.active_tab(), Some(Tab::File { path: open, .. }) if open == path);
-        let docked = self.panes.iter().filter(|pane| self.open && front(pane)).count();
-        docked + usize::from(self.float.as_deref() == Some(path)) > 1
+        let file = |tab: &Tab| matches!(tab, Tab::File { path: open, .. } if open == path);
+        let docked = self.panes.iter().filter(|pane| self.open && pane.active_tab().is_some_and(file)).count();
+        docked + self.floats.tabs().filter(|tab| file(tab)).count() > 1
     }
 
-    /// Whether a tab or the floating panel holds `path`, in front or not.
+    /// Whether a tab or a floating window holds `path`, in front or not.
     pub(super) fn has_file_tab(&self, path: &str) -> bool {
-        self.float.as_deref() == Some(path)
-            || self.panes.iter().any(|pane| {
-                pane.tabs.iter().any(|tab| matches!(tab, Tab::File { path: open, .. } if open == path))
-            })
+        let file = |tab: &Tab| matches!(tab, Tab::File { path: open, .. } if open == path);
+        self.floats.tabs().any(file) || self.panes.iter().any(|pane| pane.tabs.iter().any(file))
     }
 
     pub(super) fn shows_file(&self, path: &str) -> bool {
-        self.float.as_deref() == Some(path)
-            || self.panes.iter().any(|pane| {
-                matches!(pane.active_tab(), Some(Tab::File { path: open, .. }) if open == path)
-            })
+        self.front_tabs()
+            .any(|tab| matches!(tab, Tab::File { path: open, .. } if open == path))
     }
 
     /// Whether `viewer` has its content of `path`.
@@ -1523,12 +1526,9 @@ impl Panels {
         self.places = places;
         let watched = self.watched_files();
         self.watches.retain(|(path, _)| watched.contains(path));
-        let panes = &self.panes;
-        self.diffs.retain(|diff| {
-            panes
-                .iter()
-                .any(|pane| pane.active_tab().is_some_and(|tab| diff.belongs_to(tab)))
-        });
+        let mut diffs = std::mem::take(&mut self.diffs);
+        diffs.retain(|diff| self.front_tabs().any(|tab| diff.belongs_to(tab)));
+        self.diffs = diffs;
         self.publish();
     }
 
@@ -1599,7 +1599,7 @@ impl Hero {
         ) {
             files.update(cx, |files, _| files.park());
         }
-        for tab in parked.panes.iter().flat_map(|pane| &pane.tabs) {
+        for tab in parked.panes.iter().flat_map(|pane| &pane.tabs).chain(parked.floats.tabs()) {
             if let Tab::Chat(chat) = tab {
                 self.leave_side_chat(chat, cx);
             }
@@ -1615,8 +1615,9 @@ impl Hero {
             }
         }
         self.panels.selected = selected;
-        if let Some(path) = self.panels.float.clone() {
-            self.preview_file(path, window, cx);
+        let floating: Vec<u64> = self.panels.floats.list.iter().map(|float| float.id).collect();
+        for id in floating {
+            self.load_float(id, window, cx);
         }
         // Restored images and HTML can already be present and skip preview_file.
         self.watch_files(window, cx);
@@ -1702,7 +1703,17 @@ impl Hero {
                     Some((pane, tab))
                 })
         };
+        let floating = |hero: &Self, id: &str, cx: &App| {
+            hero.panels.floats.holding(
+                |tab| matches!(tab, Tab::Terminal(view) if view.read(cx).terminal_id() == id),
+            )
+        };
         for id in before {
+            if terminals.iter().all(|info| info.id != id)
+                && let Some(float) = floating(self, &id, cx)
+            {
+                self.close_float(float, window, cx);
+            }
             if terminals.iter().all(|info| info.id != id)
                 && let Some((pane, tab)) = shown(self, &id, cx)
             {
@@ -1718,6 +1729,7 @@ impl Hero {
             if agent(&info)
                 && info.state == TerminalProcessState::Running
                 && shown(self, &info.id, cx).is_none()
+                && floating(self, &info.id, cx).is_none()
             {
                 let session = session.to_owned();
                 self.open_right();
@@ -1735,16 +1747,24 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if let Some(path) = self.panels.float.clone()
-            && self.floating_focus.contains_focused(window, cx)
-        {
-            return match command {
-                "page.close" => {
-                    self.close_floating_panel(window, cx);
+        if let Some((id, tab)) = self.focused_float(window, cx) {
+            return match (command, tab) {
+                ("page.close", _) => {
+                    self.close_float(id, window, cx);
                     true
                 }
-                "page.refresh" => {
+                ("page.refresh", Tab::File { path, .. }) => {
                     self.preview_file(path, window, cx);
+                    true
+                }
+                ("page.refresh", Tab::Files) => {
+                    if let Some(files) = self.panels.files.clone() {
+                        files.update(cx, |files, cx| files.refresh(window, cx));
+                    }
+                    true
+                }
+                ("page.refresh", Tab::Browser(pane)) => {
+                    pane.update(cx, |pane, cx| pane.reload(cx));
                     true
                 }
                 _ => false,
@@ -1942,6 +1962,14 @@ impl Hero {
             return;
         };
         // The Start page opens the same tab without naming its type.
+        let floating = self.panels.floats.holding(|tab| matches!(tab, Tab::Plugin { key: open, .. } if *open == key));
+        if let Some(id) = floating {
+            if !background {
+                self.panels.show_float(id);
+                cx.notify();
+            }
+            return;
+        }
         let known = self.panels.tabs.iter().find(|tab| matches!(tab, Tab::Plugin { key: open, .. } if *open == key)).cloned();
         let tab = known.unwrap_or_else(|| {
             let title = title.unwrap_or_else(|| key.clone().into());
@@ -1979,6 +2007,18 @@ impl Hero {
             return;
         };
         let key = source.tab();
+        let floating = self
+            .panels
+            .floats
+            .holding(|tab| matches!(tab, Tab::Changes { key: open, .. } if *open == key));
+        if let Some(id) = floating {
+            self.panels.show_float(id);
+            if let Some(Tab::Changes { view, .. }) = self.panels.floats.get(id).map(|float| &float.tab) {
+                view.update(cx, |view, cx| view.refresh(cx));
+            }
+            cx.notify();
+            return;
+        }
         self.open_right();
         if let Some((pane, index)) = self.changes_tab(&key) {
             self.panels.select_pane(pane);
@@ -2180,7 +2220,7 @@ impl Hero {
         self.panels.plugin_types = types;
         for entry in super::plugin_bridge::catalog() {
             let Some(name) = self.plugin_tab_title(&entry).filter(|_| entry.slot == "sidebar.right.pane.tab") else { continue };
-            for tab in self.panels.panes.iter_mut().flat_map(|pane| &mut pane.tabs) {
+            for tab in self.panels.all_tabs_mut() {
                 if let Tab::Plugin { key, title, .. } = tab
                     && Some(&*key) == entry.key.as_ref()
                 {
@@ -2490,10 +2530,16 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let found = self.panels.tabs.iter().position(|tab| {
+        let chat_of = |tab: &Tab| {
             matches!(tab, Tab::Chat(chat)
                 if chat.read(cx).side_session().is_some_and(|(id, _)| id == session))
-        });
+        };
+        if let Some(id) = self.panels.floats.holding(chat_of) {
+            self.panels.show_float(id);
+            cx.notify();
+            return true;
+        }
+        let found = self.panels.tabs.iter().position(chat_of);
         let Some(index) = found else {
             return false;
         };
@@ -2550,6 +2596,13 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         let tab = Tab::Terminal(ended.clone());
+        if let Some(id) = self.panels.floats.holding(|open| *open == tab) {
+            // The fresh one opens in the sidebar, where new terminals go.
+            self.close_float(id, window, cx);
+            self.open_right();
+            self.open_terminal(None, window, cx);
+            return;
+        }
         let Some((pane, ix)) = self
             .panels
             .panes
@@ -2682,9 +2735,9 @@ impl Hero {
 
     /// Whether a terminal screen has the keyboard.
     pub(super) fn terminal_focused(&self, window: &Window, cx: &App) -> bool {
-        self.panels.panes.iter().any(|pane| {
-            matches!(pane.active_tab(), Some(Tab::Terminal(pane)) if pane.read(cx).takes_keys(window))
-        })
+        self.panels
+            .front_tabs()
+            .any(|tab| matches!(tab, Tab::Terminal(pane) if pane.read(cx).takes_keys(window)))
     }
 
     /// Open the right sidebar on the turn's review tab at one changed file.
@@ -2723,8 +2776,7 @@ impl Hero {
         self.open_right();
         // A turn has one review tab; another file of it moves that tab.
         let (mut split, mut wrap) = (true, false);
-        for pane in &mut self.panels.panes {
-            for tab in &mut pane.tabs {
+        for tab in self.panels.all_tabs_mut() {
                 if let Tab::Diff {
                     session: open,
                     seq: open_seq,
@@ -2739,7 +2791,6 @@ impl Hero {
                     *selected = index;
                     (split, wrap) = (*open_split, *open_wrap);
                 }
-            }
         }
         self.panels.review_menu = false;
         let tab = Tab::Diff {
@@ -2781,9 +2832,7 @@ impl Hero {
                 owner.update(cx, |hero, cx| {
                     if hero.panels.generation != generation
                         || result.as_ref().is_ok_and(|diff| {
-                            !hero.panels.panes.iter().any(|pane| {
-                                pane.active_tab().is_some_and(|tab| diff.belongs_to(tab))
-                            })
+                            !hero.panels.front_tabs().any(|tab| diff.belongs_to(tab))
                         })
                     {
                         return;
@@ -2960,8 +3009,13 @@ impl Hero {
         if ix >= self.panels.tabs.len() {
             return;
         }
-        let closed = self.panels.remove(ix);
-        self.release_tab(closed, cx);
+        let tab = self.panels.remove(ix);
+        self.release_tab(tab, cx);
+        self.after_tab_left(window, cx);
+    }
+
+    /// Fill or close the selected pane after a tab left it.
+    fn after_tab_left(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.panels.tabs.is_empty() {
             if self.panels.split {
                 let remaining = 1 - self.panels.selected;
@@ -3325,6 +3379,16 @@ impl Hero {
             }
         }
         let path = self.workspace_relative(path);
+        let floating = self
+            .panels
+            .floats
+            .holding(|tab| matches!(tab, Tab::File { path: open, .. } if *open == path));
+        if let Some(id) = floating {
+            self.panels.show_float(id);
+            self.preview_file_at(path, line, window, cx);
+            cx.notify();
+            return;
+        }
         let already_open = self.panels.open;
         if !already_open {
             self.toggle_right(window, cx);
@@ -3353,206 +3417,6 @@ impl Hero {
         );
         self.panels.prune_previews();
         self.preview_file_at(path, line, window, cx);
-    }
-
-    /// The file menu's "Open in floating panel": previews `path` in a window
-    /// over the chat instead of a sidebar tab.
-    pub(super) fn open_floating_panel(
-        &mut self,
-        path: String,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        {
-            let path = path.clone();
-            if self.in_host(window, cx, move |hero, window, cx| {
-                hero.open_floating_panel(path, window, cx);
-            }) {
-                return;
-            }
-        }
-        let path = self.workspace_relative(path);
-        if self.panels.float.as_ref() == Some(&path) {
-            self.panels.flash = Some((FlashTarget::Floating, crate::platform::date_now()));
-        } else if matches!(self.panels.flash, Some((FlashTarget::Floating, _))) {
-            self.panels.flash = None;
-        }
-        self.panels.float = Some(path.clone());
-        self.panels.prune_previews();
-        self.floating_focus.focus(window);
-        self.preview_file(path, window, cx);
-        cx.notify();
-    }
-
-    fn close_floating_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(_) = self.panels.float.take() else {
-            return;
-        };
-        if matches!(self.panels.flash, Some((FlashTarget::Floating, _))) {
-            self.panels.flash = None;
-        }
-        self.panels.float_drag = None;
-        self.panels.prune_previews();
-        if self.panels.open {
-            self.panel_focus[self.panels.selected].focus(window);
-        }
-        cx.notify();
-    }
-
-    /// The floating preview window, when one is open.
-    pub(super) fn floating_panel(
-        &self,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let path = self.panels.float.clone()?;
-        let theme = cx.theme();
-        let p = theme.palette;
-        let name: SharedString = path
-            .rsplit(['/', '\\'])
-            .next()
-            .unwrap_or(&path)
-            .to_owned()
-            .into();
-        let dock_path = path.clone();
-        let origin = self
-            .panels
-            .float_pos
-            .unwrap_or_else(|| gpui::point(px(160.0), px(120.0)));
-        let dragging = self.panels.float_drag.is_some();
-        let hero = cx.weak_entity();
-        let down_hero = hero.clone();
-        let move_hero = hero.clone();
-        let up_hero = hero.clone();
-        let dock_hero = hero.clone();
-        let floating_focus = self.floating_focus.clone();
-        let panel = div()
-            .id("floating-panel")
-            .track_focus(&self.floating_focus)
-            .on_mouse_down(gpui::MouseButton::Left, move |_, window, _| {
-                floating_focus.focus(window)
-            })
-            .absolute()
-            .left(origin.x)
-            .top(origin.y)
-            .w(px(380.0))
-            .h(px(300.0))
-            .flex()
-            .flex_col()
-            .rounded(px(24.0))
-            .bg(p.alias_bg_layer_2)
-            .border_1()
-            .border_color(p.alias_border_l2)
-            .shadow({
-                let mut shadows = Vec::new();
-                if let Some(opacity) = self.panels.flash_opacity(FlashTarget::Floating) {
-                    shadows.extend(
-                        flash_shadows(p.specific_sidebar_right_flash, opacity)
-                            .into_iter()
-                            .rev(),
-                    );
-                }
-                shadows.extend(
-                    theme
-                        .elevation_prominent(p.alias_border_l2)
-                        .into_iter()
-                        .rev(),
-                );
-                shadows
-            })
-            .occlude()
-            .overflow_hidden()
-            .text_color(p.alias_label_primary)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .h(px(40.0))
-                    .px(px(20.0))
-                    .text_size(px(13.0))
-                    .cursor_grab()
-                    .on_mouse_down(gpui::MouseButton::Left, move |event, _, cx| {
-                        let position = event.position;
-                        let _ = down_hero.update(cx, |hero, _| {
-                            let at = hero
-                                .panels
-                                .float_pos
-                                .unwrap_or_else(|| gpui::point(px(160.0), px(120.0)));
-                            hero.panels.float_drag = Some(position - at);
-                        });
-                    })
-                    .child(
-                        dsh_client_ui_primitives::units::u129a::FileTypeIcon::path(path.clone())
-                            .size(16.0)
-                            .render(cx),
-                    )
-                    .child(div().flex_1().min_w_0().truncate().child(name))
-                    .child(
-                        div()
-                            .id("float-dock")
-                            .hit_slop(px(dsh_ui_prelude::touch::pick(0.0, 4.0)), dsh_ui_prelude::touch::slop(16.0))
-                            .cursor_pointer()
-                            .on_click(move |_, window, cx| {
-                                let path = dock_path.clone();
-                                let _ = dock_hero.update(cx, |hero, cx| {
-                                    hero.panels.float = None;
-                                    if matches!(hero.panels.flash, Some((FlashTarget::Floating, _)))
-                                    {
-                                        hero.panels.flash = None;
-                                    }
-                                    hero.open_workspace_path(path, window, cx);
-                                });
-                            })
-                            .child(
-                                icon("panel-left-outline")
-                                    .size(16.0)
-                                    .color(p.alias_label_secondary),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .id("float-close")
-                            .hit_slop(px(dsh_ui_prelude::touch::pick(0.0, 12.0)), dsh_ui_prelude::touch::slop(16.0))
-                            .cursor_pointer()
-                            .on_click(move |_, window, cx| {
-                                let _ = hero.update(cx, |hero, cx| {
-                                    hero.close_floating_panel(window, cx);
-                                });
-                            })
-                            .child(
-                                icon("close-outline")
-                                    .size(16.0)
-                                    .color(p.alias_label_secondary),
-                            ),
-                    ),
-            )
-            .child(self.file_body(&path, None, window, cx));
-        if !dragging {
-            return Some(panel.into_any_element());
-        }
-        Some(
-            div()
-                .absolute()
-                .inset_0()
-                .on_mouse_move(move |event, _, cx| {
-                    let position = event.position;
-                    let _ = move_hero.update(cx, |hero, cx| {
-                        // The release went elsewhere.
-                        if event.pressed_button != Some(gpui::MouseButton::Left) {
-                            if hero.panels.float_drag.take().is_some() { cx.notify(); }
-                        } else if let Some(grab) = hero.panels.float_drag {
-                            hero.panels.float_pos = Some(position - grab);
-                            cx.notify();
-                        }
-                    });
-                })
-                .on_mouse_up(gpui::MouseButton::Left, move |_, _, cx| {
-                    let _ = up_hero.update(cx, |hero, _| hero.panels.float_drag = None);
-                })
-                .child(panel)
-                .into_any_element(),
-        )
     }
 
     /// `path` relative to the workspace root when it lies under it.
@@ -3914,23 +3778,21 @@ impl Hero {
             .into_any_element()
     }
 
-    fn dock_pane(
+    /// What a tab shows, in a pane (`docked` with its width) or in a window.
+    fn tab_body(
         &self,
-        ix: usize,
-        count: usize,
-        width: f32,
-        hint_opacity: Option<f32>,
+        tab: Option<Tab>,
+        docked: Option<(usize, f32)>,
+        float: Option<u64>,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        #[cfg(test)]
-        super::redraw_tests::note_dock_pane();
-        let pane = &self.panels.panes[ix];
         let p = cx.theme().palette;
-        let body = match pane.active_tab().cloned() {
+        let ix = docked.map_or(0, |(ix, _)| ix);
+        match tab {
             Some(Tab::Files) => self.files_body(window, cx),
             Some(Tab::File { path, .. }) => self
-                .file_body(&path, Some((ix, width)), window, cx)
+                .file_body(&path, docked, window, cx)
                 .into_any_element(),
             Some(Tab::Plan { text, .. }) => div()
                 .id("plan-full")
@@ -3984,7 +3846,7 @@ impl Hero {
                 .min_h_0()
                 .w_full()
                 .child(super::plugin_bridge::surface_with_callbacks(
-                    format!("pane-{ix}-{key}"),
+                    float.map_or_else(|| format!("pane-{ix}-{key}"), |id| format!("float-{id}-{key}")),
                     plugin_sidebar_content({
                         let mut content = serde_json::json!({ "kind": "slot", "slot": "sidebar.right.pane.tab", "key": key });
                         if let Some(kind) = kind {
@@ -4016,7 +3878,23 @@ impl Hero {
                     self.start_body(ix, cx).into_any_element()
                 }
             }
-        };
+        }
+    }
+
+    fn dock_pane(
+        &self,
+        ix: usize,
+        count: usize,
+        width: f32,
+        hint_opacity: Option<f32>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        #[cfg(test)]
+        super::redraw_tests::note_dock_pane();
+        let pane = &self.panels.panes[ix];
+        let p = cx.theme().palette;
+        let body = self.tab_body(pane.active_tab().cloned(), Some((ix, width)), None, window, cx);
         div()
             .id(("dock-pane", ix))
             .relative()
@@ -4116,6 +3994,90 @@ impl Hero {
             .into_any_element()
     }
 
+    /// The icon and title of a tab.
+    fn tab_face(&self, tab: &Tab, cx: &mut Context<Self>) -> (AnyElement, SharedString) {
+        let p = cx.theme().palette;
+            let changes_mark = match tab {
+                Tab::Changes { view, .. } => Some(format!("changes-tab:{:?}", view.entity_id())),
+                _ => None,
+            };
+        match tab {
+                Tab::Start => (
+                    icon("compass-outline")
+                        .size(16.0)
+                        .color(p.alias_label_tertiary)
+                        .into_any_element(),
+                    cx.t("sidebarRight", "tab.guide.title"),
+                ),
+                Tab::Files => (
+                    FileTypeIcon::kind(FileTypeKind::Folder)
+                        .size(16.0)
+                        .render(cx)
+                        .into_any_element(),
+                    cx.t("sidebarFiles", "type.label"),
+                ),
+                Tab::Plan { title, .. } => (
+                    FileTypeIcon::kind(FileTypeKind::Other)
+                        .size(16.0)
+                        .render(cx)
+                        .into_any_element(),
+                    title.clone(),
+                ),
+                Tab::Compaction { .. } => (
+                    FileTypeIcon::path("summary.md")
+                        .size(16.0)
+                        .render(cx)
+                        .into_any_element(),
+                    DocumentCopy::new("documentMarkdown", cx.global::<Catalog>().locale())
+                        .t("summary.title"),
+                ),
+                Tab::Diff { turn, .. } => (
+                    div().into_any_element(),
+                    cx.t_with("deliverables", "review.title", &[("turn", &turn.to_string())]),
+                ),
+                Tab::Terminal(pane) => (
+                    icon("api-outline").size(16.0).into_any_element(),
+                    pane.read(cx)
+                        .title()
+                        .unwrap_or_else(|| cx.t("sidebarTerminal", "title")),
+                ),
+                Tab::Browser(pane) => (
+                    div()
+                        .w(px(18.0))
+                        .child(icon("globe-outline").size(14.0))
+                        .into_any_element(),
+                    pane.read(cx)
+                        .title()
+                        .unwrap_or_else(|| cx.t("sidebarBrowser", "type.label")),
+                ),
+                Tab::Chat(chat) => (div().into_any_element(), chat.read(cx).side_title(cx)),
+                #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+                Tab::Live(screen) => (
+                    icon("eye-outline").size(16.0).into_any_element(),
+                    SharedString::from(screen.read(cx).app().to_owned()),
+                ),
+                Tab::Changes { view, .. } => {
+                    let key = changes_mark.as_deref().expect("a changes tab has a mark");
+                    let view = view.read(cx);
+                    (
+                        super::live_mark::live_mark(key, "files-diff-outline", view.tab_moves(key), 16.0,
+                            p.alias_label_secondary.into()).into_any_element(),
+                        forge_panel::model::changes_title(view.source(), forge_panel::copy(cx)),
+                    )
+                }
+                Tab::Timeline(_) => (super::timeline_ui::tab_icon(cx), super::timeline_ui::tab_title(cx)),
+                // Its title says it all, as in the original.
+                Tab::Plugin { title, .. } => (div().into_any_element(), title.clone()),
+                Tab::File { name, .. } => (
+                    FileTypeIcon::path(name.to_string())
+                        .size(16.0)
+                        .render(cx)
+                        .into_any_element(),
+                    name.clone(),
+                ),
+            }
+    }
+
     fn tab_strip(
         &self,
         pane_ix: usize,
@@ -4208,81 +4170,7 @@ impl Hero {
                 Tab::Changes { view, .. } => Some(format!("changes-tab:{:?}", view.entity_id())),
                 _ => None,
             };
-            let (glyph, label): (AnyElement, SharedString) = match tab {
-                Tab::Start => (
-                    icon("compass-outline")
-                        .size(16.0)
-                        .color(p.alias_label_tertiary)
-                        .into_any_element(),
-                    cx.t("sidebarRight", "tab.guide.title"),
-                ),
-                Tab::Files => (
-                    FileTypeIcon::kind(FileTypeKind::Folder)
-                        .size(16.0)
-                        .render(cx)
-                        .into_any_element(),
-                    cx.t("sidebarFiles", "type.label"),
-                ),
-                Tab::Plan { title, .. } => (
-                    FileTypeIcon::kind(FileTypeKind::Other)
-                        .size(16.0)
-                        .render(cx)
-                        .into_any_element(),
-                    title.clone(),
-                ),
-                Tab::Compaction { .. } => (
-                    FileTypeIcon::path("summary.md")
-                        .size(16.0)
-                        .render(cx)
-                        .into_any_element(),
-                    DocumentCopy::new("documentMarkdown", cx.global::<Catalog>().locale())
-                        .t("summary.title"),
-                ),
-                Tab::Diff { turn, .. } => (
-                    div().into_any_element(),
-                    cx.t_with("deliverables", "review.title", &[("turn", &turn.to_string())]),
-                ),
-                Tab::Terminal(pane) => (
-                    icon("api-outline").size(16.0).into_any_element(),
-                    pane.read(cx)
-                        .title()
-                        .unwrap_or_else(|| cx.t("sidebarTerminal", "title")),
-                ),
-                Tab::Browser(pane) => (
-                    div()
-                        .w(px(18.0))
-                        .child(icon("globe-outline").size(14.0))
-                        .into_any_element(),
-                    pane.read(cx)
-                        .title()
-                        .unwrap_or_else(|| cx.t("sidebarBrowser", "type.label")),
-                ),
-                Tab::Chat(chat) => (div().into_any_element(), chat.read(cx).side_title(cx)),
-                #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
-                Tab::Live(screen) => (
-                    icon("eye-outline").size(16.0).into_any_element(),
-                    SharedString::from(screen.read(cx).app().to_owned()),
-                ),
-                Tab::Changes { view, .. } => {
-                    let key = changes_mark.as_deref().expect("a changes tab has a mark");
-                    let view = view.read(cx);
-                    (
-                        super::live_mark::live_mark(key, "files-diff-outline", view.tab_moves(key), 16.0,
-                            p.alias_label_secondary.into()).into_any_element(),
-                        forge_panel::model::changes_title(view.source(), forge_panel::copy(cx)),
-                    )
-                }
-                Tab::Timeline(_) => (super::timeline_ui::tab_icon(cx), super::timeline_ui::tab_title(cx)),
-                // Its title says it all, as in the original.
-                Tab::Plugin { title, .. } => (div().into_any_element(), title.clone()),
-                Tab::File { name, .. } => (
-                    FileTypeIcon::path(name.to_string())
-                        .size(16.0)
-                        .render(cx)
-                        .into_any_element(),
-                    name.clone(),
-                ),
-            };
+            let (glyph, label) = self.tab_face(tab, cx);
             let closeable = count > 1 || *tab != Tab::Start || pane.tabs.len() > 1;
             let text_style = window.text_style();
             let title_size = px(13.0);
@@ -5221,8 +5109,7 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         let mut load = None;
-        for pane in &mut self.panels.panes {
-            for tab in &mut pane.tabs {
+        for tab in self.panels.all_tabs_mut() {
                 if let Tab::Diff {
                     session,
                     seq,
@@ -5236,7 +5123,6 @@ impl Hero {
                     change(index, split, wrap);
                     load = Some((session.clone(), *seq, *index));
                 }
-            }
         }
         if let Some((session, seq, index)) = load
             && !self
@@ -5253,7 +5139,7 @@ impl Hero {
     fn file_body(
         &self,
         path: &str,
-        // The pane and its width; `None` in the floating panel.
+        // The pane and its width; `None` in a floating window.
         docked: Option<(usize, f32)>,
         window: &Window,
         cx: &mut Context<Self>,
@@ -5325,7 +5211,9 @@ impl Hero {
                             .min_h_0()
                             .text_size(px(13.0))
                             .when_some(preview, |body, preview| {
-                                body.child(self.file_content(preview, docked.is_some(), cx))
+                                // The line a jump goes to shows in one place only.
+                                let mark = docked.is_some() || !self.panels.shown_twice(path);
+                                body.child(self.file_content(preview, mark, cx))
                             })
                             .children(rendered)
                             .children(empty)
