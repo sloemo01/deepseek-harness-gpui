@@ -541,6 +541,9 @@ const COMPLETIONS_OFFERED: &[&str] = &[
     "requiresToolResultName",
     "requiresAssistantAfterToolResult",
     "requiresThinkingAsText",
+    "requiresNonNullAssistantContent",
+    "requiresToolsWithToolHistory",
+    "promptCacheKeyMode",
     "requiresReasoningContentOnAssistantMessages",
     "thinkingFormat",
     "chatTemplateKwargs",
@@ -565,6 +568,7 @@ const COMPLETIONS_WITHHELD: &[&str] = &[
 const RESPONSES_OFFERED: &[&str] = &[
     "supportsDeveloperRole",
     "supportsMaxOutputTokens",
+    "promptCacheKeyMode",
     "supportsStrictMode",
     "supportsLongCacheRetention",
 ];
@@ -595,6 +599,8 @@ const ANTHROPIC_WITHHELD: &[&str] = &[
     "allowedFallbackModels",
 ];
 const BEDROCK_OFFERED: &[&str] = &["supportsStrictMode"];
+const BEDROCK_WITHHELD: &[&str] = &["supportsReasoningReplay"];
+const GOOGLE_OFFERED: &[&str] = &["supportsStrictMode", "thinkingConfig", "requiresToolCallId"];
 const MISTRAL_WITHHELD: &[&str] = &["supportsMidConvoSystemMessages"];
 
 fn compat_gate(api: &str) -> Option<(&'static [&'static str], &'static [&'static str])> {
@@ -604,7 +610,8 @@ fn compat_gate(api: &str) -> Option<(&'static [&'static str], &'static [&'static
             Some((RESPONSES_OFFERED, RESPONSES_WITHHELD))
         }
         "anthropic-messages" => Some((ANTHROPIC_OFFERED, ANTHROPIC_WITHHELD)),
-        "bedrock-converse-stream" => Some((BEDROCK_OFFERED, &[])),
+        "bedrock-converse-stream" => Some((BEDROCK_OFFERED, BEDROCK_WITHHELD)),
+        "google-generative-ai" | "google-vertex" => Some((GOOGLE_OFFERED, &[])),
         "mistral-conversations" => Some((&[], MISTRAL_WITHHELD)),
         _ => None,
     }
@@ -620,6 +627,8 @@ pub fn compat_protocols(field: &str) -> Vec<&'static str> {
         "openai-codex-responses",
         "anthropic-messages",
         "bedrock-converse-stream",
+        "google-generative-ai",
+        "google-vertex",
     ]
     .into_iter()
     .filter(|api| compat_gate(api).is_some_and(|(offered, _)| offered.contains(&field)))
@@ -644,6 +653,8 @@ pub fn all_offered_compat_fields() -> Vec<&'static str> {
         "openai-codex-responses",
         "anthropic-messages",
         "bedrock-converse-stream",
+        "google-generative-ai",
+        "google-vertex",
     ] {
         for field in offered_compat_fields(api) {
             if !fields.contains(&field) {
@@ -663,6 +674,8 @@ fn compat_declared_anywhere(field: &str) -> bool {
         ANTHROPIC_OFFERED,
         ANTHROPIC_WITHHELD,
         BEDROCK_OFFERED,
+        BEDROCK_WITHHELD,
+        GOOGLE_OFFERED,
         MISTRAL_WITHHELD,
     ]
     .iter()
@@ -1730,6 +1743,22 @@ mod tests {
         assert!(resolved["bad"].pi_provider.is_none());
         assert!(resolved["good"].catalog_error.is_none() && resolved["good"].pi_provider.is_some());
         assert!(resolve_profiles(&providers, "strict").unwrap_err().contains("no-such-api"));
+    }
+
+    #[test]
+    fn gemini_and_completions_switches_of_a_profile_are_accepted() {
+        let providers: IndexMap<String, PiAiProviderProfile> = serde_json::from_value(serde_json::json!({
+            "google": { "compat": { "thinkingConfig": "budget", "requiresToolCallId": false } },
+            "deepseek": { "compat": {
+                "requiresNonNullAssistantContent": true,
+                "requiresToolsWithToolHistory": false,
+                "promptCacheKeyMode": "enabled",
+            } },
+        }))
+        .unwrap();
+        let resolved = resolve_profiles(&providers, "strict").unwrap();
+        let gemini = &resolved["google"].pi_provider.as_ref().unwrap().models[0];
+        assert_eq!(gemini.compat.as_ref().unwrap()["thinkingConfig"], "budget");
     }
 
     #[test]

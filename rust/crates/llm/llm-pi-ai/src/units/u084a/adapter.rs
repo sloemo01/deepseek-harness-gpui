@@ -465,7 +465,10 @@ impl PiAiAdapter {
             .find(|entry| entry.id == model)
             .ok_or_else(|| {
                 LlmError::new(
-                    format!("pi-ai provider \"{provider}\" has no configured model \"{model}\""),
+                    format!(
+                        "The model \"{model}\" is not in the model list of \"{provider}\". It may have been removed. \
+                         Choose another model."
+                    ),
                     "UNKNOWN_MODEL",
                 )
             })
@@ -782,6 +785,16 @@ mod tests {
     }
 
     #[test]
+    fn a_model_that_left_the_list_is_named_as_gone() {
+        let adapter = test_adapter(Arc::new(CaptureRuntime { seen: Default::default() }));
+        let error = adapter.model_info(&adapter.current(), "p", "retired").unwrap_err();
+        assert_eq!(error.failure.code, "UNKNOWN_MODEL");
+        assert!(error.failure.message.contains("\"retired\" is not in the model list"));
+        assert!(error.failure.message.contains("Choose another model."));
+        assert!(adapter.model_info(&adapter.current(), "p", "m").is_ok());
+    }
+
+    #[test]
     fn unsupported_effort_is_exact_error() {
         let error = resolve_reasoning_level(&model(true), Some("xhigh")).unwrap_err();
         assert_eq!(error.failure.code, "UNSUPPORTED_REASONING_EFFORT");
@@ -970,7 +983,7 @@ mod tests {
         .unwrap();
         assert_eq!(headers.get("x-test").map(String::as_str), Some("one"));
         let agent = &headers["user-agent"];
-        assert_eq!(agent.split_whitespace().next(), Some("deepseek-harness/0.3.0-rc.4"));
+        assert_eq!(agent.split_whitespace().next(), Some("deepseek-harness/0.4.0-rc.2"));
         assert_eq!(agent, &dsh_llm_llm::units::u085a::harness_user_agent());
     }
 }

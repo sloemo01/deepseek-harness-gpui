@@ -177,6 +177,9 @@ const COMPLETIONS_COMPAT_GATE: &[(&str, CompatDisposition)] = &[
     ("requiresToolResultName", CompatDisposition::Offer),
     ("requiresAssistantAfterToolResult", CompatDisposition::Offer),
     ("requiresThinkingAsText", CompatDisposition::Offer),
+    ("requiresNonNullAssistantContent", CompatDisposition::Offer),
+    ("requiresToolsWithToolHistory", CompatDisposition::Offer),
+    ("promptCacheKeyMode", CompatDisposition::Offer),
     (
         "requiresReasoningContentOnAssistantMessages",
         CompatDisposition::Offer,
@@ -206,6 +209,7 @@ const COMPLETIONS_COMPAT_GATE: &[(&str, CompatDisposition)] = &[
 const RESPONSES_COMPAT_GATE: &[(&str, CompatDisposition)] = &[
     ("supportsDeveloperRole", CompatDisposition::Offer),
     ("supportsMaxOutputTokens", CompatDisposition::Offer),
+    ("promptCacheKeyMode", CompatDisposition::Offer),
     ("supportsStrictMode", CompatDisposition::Offer),
     ("supportsLongCacheRetention", CompatDisposition::Offer),
     ("sessionAffinityFormat", CompatDisposition::Withhold),
@@ -242,8 +246,16 @@ const ANTHROPIC_COMPAT_GATE: &[(&str, CompatDisposition)] = &[
     ("allowedFallbackModels", CompatDisposition::Withhold),
 ];
 
-const BEDROCK_COMPAT_GATE: &[(&str, CompatDisposition)] =
-    &[("supportsStrictMode", CompatDisposition::Offer)];
+const BEDROCK_COMPAT_GATE: &[(&str, CompatDisposition)] = &[
+    ("supportsStrictMode", CompatDisposition::Offer),
+    ("supportsReasoningReplay", CompatDisposition::Withhold),
+];
+
+const GOOGLE_COMPAT_GATE: &[(&str, CompatDisposition)] = &[
+    ("supportsStrictMode", CompatDisposition::Offer),
+    ("thinkingConfig", CompatDisposition::Offer),
+    ("requiresToolCallId", CompatDisposition::Offer),
+];
 
 const MISTRAL_COMPAT_GATE: &[(&str, CompatDisposition)] = &[(
     "supportsMidConvoSystemMessages",
@@ -258,6 +270,8 @@ const COMPAT_GATES: &[(&str, &[(&str, CompatDisposition)])] = &[
     ("openai-codex-responses", RESPONSES_COMPAT_GATE),
     ("anthropic-messages", ANTHROPIC_COMPAT_GATE),
     ("bedrock-converse-stream", BEDROCK_COMPAT_GATE),
+    ("google-generative-ai", GOOGLE_COMPAT_GATE),
+    ("google-vertex", GOOGLE_COMPAT_GATE),
 ];
 
 /// The compat gate of one resolved protocol.

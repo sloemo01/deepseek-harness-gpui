@@ -151,6 +151,9 @@ struct OpenAiCompat {
     max_tokens_field: &'static str,
     requires_tool_result_name: bool,
     requires_assistant_after_tool_result: bool,
+    requires_non_null_assistant_content: bool,
+    requires_tools_with_tool_history: bool,
+    prompt_cache_key_always: bool,
     requires_reasoning_content_on_assistant_messages: bool,
     thinking_format: String,
     chat_template_kwargs: Map<String, Value>,
@@ -255,6 +258,14 @@ fn openai_compat(model: &PiAiModel) -> OpenAiCompat {
             _ => "max_completion_tokens",
         },
         requires_tool_result_name: compat_bool(model, "requiresToolResultName", false),
+        requires_non_null_assistant_content: compat_bool(model, "requiresNonNullAssistantContent", false),
+        // Sent unless a profile says the endpoint needs no empty list.
+        requires_tools_with_tool_history: compat_bool(model, "requiresToolsWithToolHistory", true),
+        prompt_cache_key_always: model
+            .compat()
+            .and_then(|compat| compat.get("promptCacheKeyMode"))
+            .and_then(Value::as_str)
+            == Some("enabled"),
         requires_assistant_after_tool_result: compat_bool(
             model,
             "requiresAssistantAfterToolResult",
@@ -1568,7 +1579,12 @@ fn openai_messages_from_transcript(
                 if text.is_empty() && tool_calls.is_empty() {
                     continue;
                 }
-                let mut wire = json!({"role":"assistant","content":if text.is_empty() { Value::Null } else { Value::String(text) }});
+                let content = if !text.is_empty() || compat.requires_non_null_assistant_content {
+                    Value::String(text)
+                } else {
+                    Value::Null
+                };
+                let mut wire = json!({"role":"assistant","content":content});
                 if !tool_calls.is_empty() {
                     wire["tool_calls"] = Value::Array(tool_calls);
                 }
@@ -1671,8 +1687,15 @@ pub fn openai_request_body(
     }
     if !transcript.request_tools.is_empty() {
         body["tools"] = Value::Array(convert_tools(&transcript.request_tools, &compat));
-    } else if has_tool_history(&transcript.messages) {
+    } else if compat.requires_tools_with_tool_history && has_tool_history(&transcript.messages) {
         body["tools"] = Value::Array(Vec::new());
+    }
+    if compat.prompt_cache_key_always
+        && options.cache_retention.as_deref() != Some("none")
+        && let Some(session) = options.session_id.as_deref()
+    {
+        // OpenAI takes at most 64 characters.
+        body["prompt_cache_key"] = Value::String(session.chars().take(64).collect());
     }
     apply_reasoning_fields(&mut body, model, &compat, options);
     // Last, so model sampling parameters override named request fields.
@@ -2791,6 +2814,33 @@ mod tests {
             json!([a, b, bridge, first, next, c, bridge, last])
         );
         assert_eq!(messages(strict, false), json!([a, b, bridge, next, c]));
+    }
+
+    #[test]
+    fn profile_switches_change_tool_history_empty_content_and_the_cache_key() {
+        let history = || {
+            vec![PiMessage::ToolResult {
+                tool_call_id: "call_1".into(),
+                tool_name: "read".into(),
+                content: vec![],
+                is_error: false,
+                timestamp: 0.0,
+            }]
+        };
+        let options = PiAiStreamOptions {
+            session_id: Some("s".repeat(80)),
+            ..Default::default()
+        };
+        let body = |compat: Value| {
+            let model = compat_model("acme", "m", compat);
+            openai_request_body(&model, &request_context(None, Vec::new(), history()), &options)
+        };
+        let plain = body(json!({}));
+        assert_eq!(plain["tools"], json!([]));
+        assert!(plain.get("prompt_cache_key").is_none());
+        let changed = body(json!({"requiresToolsWithToolHistory":false,"promptCacheKeyMode":"enabled"}));
+        assert!(changed.get("tools").is_none());
+        assert_eq!(changed["prompt_cache_key"], json!("s".repeat(64)));
     }
 
     #[test]

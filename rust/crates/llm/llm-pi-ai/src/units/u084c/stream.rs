@@ -67,6 +67,14 @@ pub fn classify_pi_ai_error(message: &str) -> &'static str {
     if regex_matches(r"\b5\d\d\b", status_source) {
         return "SERVER";
     }
+    let has_status = regex_matches(r"^[45]\d\d\b", message);
+    if !has_status && regex_matches(r"(?i)returned an empty response", message) {
+        return EMPTY_RESPONSE_CODE;
+    }
+    // Ends a generation that could not match a strict tool schema; the request itself is valid.
+    if !has_status && regex_matches(r"(?i)schema_enforcement_failed", message) {
+        return "SERVER";
+    }
     if regex_matches(r"(?i)\btime(?:d)?\s*out\b|timeout", message) {
         return "TIMEOUT";
     }
@@ -589,6 +597,14 @@ mod tests {
             "TRANSPORT"
         );
         assert_eq!(classify_pi_ai_error("mystery"), "PI_AI_ERROR");
+    }
+
+    #[test]
+    fn a_failed_schema_and_an_empty_answer_without_a_status_are_retried() {
+        assert_eq!(classify_pi_ai_error("stop reason: schema_enforcement_failed"), "SERVER");
+        assert_eq!(classify_pi_ai_error("Provider returned an empty response"), EMPTY_RESPONSE_CODE);
+        assert_eq!(classify_pi_ai_error("404 schema_enforcement_failed"), "PI_AI_ERROR");
+        assert_eq!(classify_pi_ai_error("404 returned an empty response"), "PI_AI_ERROR");
     }
 
     #[test]

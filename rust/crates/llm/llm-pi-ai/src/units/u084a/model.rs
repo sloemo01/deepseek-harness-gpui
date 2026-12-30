@@ -530,20 +530,26 @@ pub fn provider_data() -> Vec<PiAiProviderInfo> {
         ),
         info(
             "qwen-token-plan",
-            &["QWEN_TOKEN_PLAN_API_KEY"],
-            Some("https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1"),
+            &["QWEN_TOKEN_PLAN_TEAM_API_KEY", "QWEN_TOKEN_PLAN_API_KEY"],
+            Some("https://token-plan.maas.qwencloudapi.com/compatible-mode/v1"),
             &[],
         ),
         info(
             "qwen-token-plan-cn",
-            &["QWEN_TOKEN_PLAN_CN_API_KEY"],
-            Some("https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"),
+            &["QWEN_TOKEN_PLAN_TEAM_CN_API_KEY", "QWEN_TOKEN_PLAN_CN_API_KEY"],
+            Some("https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1"),
             &[],
         ),
         info(
             "qwen-token-plan-individual",
-            &["QWEN_TOKEN_PLAN_API_KEY"],
-            Some("https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1"),
+            &["QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY", "QWEN_TOKEN_PLAN_API_KEY"],
+            Some("https://token-plan.maas.qwencloudapi.com/compatible-mode/v1"),
+            &[],
+        ),
+        info(
+            "qwen-token-plan-individual-cn",
+            &["QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY", "QWEN_TOKEN_PLAN_CN_API_KEY"],
+            Some("https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1"),
             &[],
         ),
         info(
@@ -638,6 +644,31 @@ pub fn provider_defaults_of(provider: &PiAiCatalogProvider) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// pi-ai 1.11.0's chat models per route, and DSH's own GMI Cloud.
+    #[test]
+    fn every_route_lists_the_shipped_number_of_models() {
+        let listed: Vec<(&str, usize)> = catalog_providers()
+            .iter()
+            .map(|provider| (provider.id.as_str(), provider.chat_models.len()))
+            .collect();
+        let mut expected = vec![
+            ("amazon-bedrock", 215), ("ant-ling", 5), ("anthropic", 18), ("azure", 40), ("baseten", 16),
+            ("cerebras", 3), ("cloudflare-ai-gateway", 50), ("cloudflare-workers-ai", 14), ("deepseek", 2),
+            ("fireworks", 73), ("github-copilot", 30), ("gmi-cloud", 87), ("google", 25),
+            ("google-vertex", 14), ("groq", 4), ("huggingface", 94), ("kimi-coding", 6), ("meta", 6),
+            ("minimax", 7), ("minimax-cn", 7), ("mistral", 24), ("moonshotai", 6), ("moonshotai-cn", 6),
+            ("nvidia", 13), ("openai", 39), ("openai-codex", 11), ("opencode", 94), ("opencode-go", 32),
+            ("openrouter", 432), ("qwen-token-plan", 20), ("qwen-token-plan-cn", 20),
+            ("qwen-token-plan-individual", 13), ("qwen-token-plan-individual-cn", 13), ("radius", 41),
+            ("together", 22), ("typesafe", 0), ("vercel-ai-gateway", 310), ("xai", 4), ("xiaomi", 3),
+            ("xiaomi-token-plan-ams", 3), ("xiaomi-token-plan-cn", 3), ("xiaomi-token-plan-sgp", 3),
+            ("zai", 3), ("zai-coding-cn", 3),
+        ];
+        // A route without a chat model is not served.
+        expected.retain(|(_, count)| *count > 0);
+        assert_eq!(listed, expected);
+    }
 
     #[test]
     fn served_catalog_preserves_chat_providers_and_their_metadata() {
