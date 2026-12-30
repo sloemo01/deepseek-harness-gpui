@@ -13,7 +13,7 @@ pub fn builtin_titles(locale: dsh_ui_prelude::Locale) -> (&'static str, &'static
 use dsh_ui_prelude::{
     ActiveTheme, Catalog, Locale, div,
     gpui::prelude::*,
-    gpui::{self, App, Context, Entity, FocusHandle, Render, Window},
+    gpui::{self, App, Context, Entity, FocusHandle, FontWeight, Render, Window},
     metrics::radius,
     px,
     serde_json::{self, Value, json},
@@ -21,7 +21,7 @@ use dsh_ui_prelude::{
 use texts::Texts;
 
 use crate::section::{HostRpc, HostRpcFailure};
-use crate::units::u150c::controls::{SelectInput, Selected, control, error, field};
+use crate::units::u150c::controls::{SelectInput, Selected, control, error};
 
 const SHARED_NS: &str = "auxiliary-model";
 const PRIMARY: &str = "primary";
@@ -147,6 +147,9 @@ impl AuxiliaryModelCard {
                     card.save(kind, effort_ops(value), cx);
                 })
                 .detach();
+                for menu in [&model, &effort] {
+                    menu.update(cx, |menu, _| menu.fill());
+                }
                 Row { kind, model, effort, saving: false, trouble: None, retry: cx.focus_handle().tab_stop(true) }
             })
             .collect();
@@ -291,6 +294,19 @@ async fn load(rpc: &HostRpc, catalog: Option<Value>) -> Result<Option<Loaded>, H
         None => rpc("session/modelCatalog", json!({})).await?,
     };
     Ok(Some(Loaded { catalog, views }))
+}
+
+/// The level menu of a row, and whether it is switched off: with the primary
+/// model and no saved level, or with a model that has none.
+fn level_menu(
+    chosen: &str,
+    levels: Option<(String, Vec<(String, String)>)>,
+    texts: &Texts,
+) -> (String, Vec<(String, String)>, bool) {
+    match levels {
+        Some((value, options)) if chosen != PRIMARY || !value.is_empty() => (value, options, false),
+        _ => (String::new(), vec![(String::new(), texts.default.to_owned())], true),
+    }
 }
 
 /// Whether the Models page lists this task: its plugin is on.
@@ -536,35 +552,35 @@ impl Render for AuxiliaryModelCard {
         let texts = texts::texts(locale);
         let p = cx.theme().palette;
         let page = self.scope == Scope::Page;
-        let mut card = div().flex().flex_col().gap(px(12.)).max_w(px(720.)).w_full();
+        let mut card = div().flex().flex_col().gap(px(10.));
         if self.loaded.is_none() && !self.load_failed {
             return card;
         }
         let (title, hint) = if page { (texts.heading, texts.hint) } else { (texts.models, texts.task_hint) };
+        // The Models page sets its rows a step larger than a plugin's page.
+        let size = px(if page { 14. } else { 13. });
         card = card
-            // On the Models page the group is a card like the providers above it.
-            .when(page, |card| {
-                card.mt(px(24.))
-                    .border(dsh_ui_prelude::components::hairline())
-                    .border_color(p.alias_border_l4)
-                    .bg(p.alias_bg_layer_2)
-                    .rounded(px(radius::XL))
-                    .p(px(16.))
-            })
+            .when(page, |card| card.mt(px(24.)))
+            .border(dsh_ui_prelude::components::hairline())
+            .border_color(p.alias_border_l4)
+            .bg(p.alias_bg_layer_2)
+            .rounded(px(radius::XL))
+            .py(px(12.))
+            .px(px(14.))
             .text_color(p.alias_label_primary)
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(4.))
-                    .child(div().text_size(px(16.)).line_height(px(24.)).child(title))
+                    .gap(px(2.))
                     .child(
                         div()
-                            .text_size(px(14.))
-                            .line_height(px(22.))
-                            .text_color(p.alias_label_tertiary)
-                            .child(hint),
-                    ),
+                            .text_size(size)
+                            .line_height(px(20.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(title),
+                    )
+                    .child(muted(hint, cx)),
             );
         if let Some(loaded) = &self.loaded {
             let shared = loaded.shared();
@@ -586,18 +602,26 @@ impl Render for AuxiliaryModelCard {
                     select.configure(value, options, disabled, cx)
                 });
                 let name = task_label(row.kind, texts);
-                let mut line = div().flex().flex_wrap().gap(px(16.)).child(field(
-                    name.to_owned(),
-                    row.model.clone(),
-                    cx,
-                ));
-                if let Some((value, options)) = effort_menu(&loaded.catalog, row.kind, saved, shared, texts) {
-                    row.effort.update(cx, |select, cx| {
-                        select.configure(value, options, disabled, cx)
-                    });
-                    line = line.child(field(texts.effort.to_owned(), row.effort.clone(), cx));
-                }
-                let mut block = div().flex().flex_col().gap(px(6.)).child(line);
+                let effort = effort_menu(&loaded.catalog, row.kind, saved, shared, texts);
+                let (value, options, off) = level_menu(&chosen, effort, texts);
+                row.effort.update(cx, |select, cx| {
+                    select.configure(value, options, disabled || off, cx)
+                });
+                let line = div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(8.))
+                    .text_size(size)
+                    .line_height(px(20.))
+                    .child(div().flex_1().min_w(px(120.)).child(task_label(row.kind, texts)))
+                    .child({
+                        let mut model = div().flex_1().min_w(px(160.)).child(row.model.clone());
+                        model.style().flex_grow = Some(1.55);
+                        model
+                    })
+                    .child(div().w(px(136.)).flex_none().child(row.effort.clone()));
+                let mut block = div().flex().flex_col().gap(px(10.)).child(line);
                 if row.kind == Kind::Shared && chosen == AUTOMATIC {
                     block = block.child(muted(texts.automatic_hint, cx));
                 }
@@ -744,6 +768,20 @@ mod tests {
         assert_eq!(model_edits(Kind::Shared, PRIMARY)[0], json!({ "op": "unset", "path": ["model"] }));
         assert_eq!(model_edits(Kind::Shared, AUTOMATIC)[0]["value"], AUTOMATIC);
         assert_eq!(model_edits(REVIEW_ROW, PRIMARY)[0]["value"], PRIMARY);
+    }
+
+    #[test]
+    fn the_level_menu_is_off_while_the_primary_model_is_chosen() {
+        let texts = texts::texts(Locale::En);
+        let saved = json!({ "model": "primary" });
+        let levels = effort_menu(&catalog(), TITLE_ROW, &saved, &Value::Null, texts);
+        let (value, options, off) = level_menu(PRIMARY, levels, texts);
+        assert!(off && value.is_empty());
+        assert_eq!(options, [(String::new(), "Default".to_owned())]);
+
+        // A level saved with the primary model can still be taken back.
+        let kept = Some(("high".to_owned(), vec![("high".to_owned(), "High".to_owned())]));
+        assert!(!level_menu(PRIMARY, kept, texts).2);
     }
 
     #[test]

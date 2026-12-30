@@ -383,19 +383,42 @@ impl Settings {
     }
 }
 
-fn section(label: impl Into<SharedString>) -> Div {
+fn section(label: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(px(10.))
+        .gap(px(16.))
         .min_w_0()
-        .pt(px(8.))
-        .child(
-            div()
-                .font_weight(FontWeight::MEDIUM)
-                .text_size(px(15.))
-                .child(Into::<SharedString>::into(label)),
-        )
+        .py(px(20.))
+        .border_t(dsh_ui_prelude::components::hairline())
+        .border_color(cx.theme().palette.alias_border_l1)
+        .children(Some(label.into()).filter(|label: &SharedString| !label.is_empty()).map(
+            |label| {
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_size(px(16.))
+                    .child(label)
+            },
+        ))
+}
+/// Settings side by side, each with its control under its name. Where the next
+/// one has no room, a new line starts.
+fn columns() -> Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .items_start()
+        .gap_x(px(40.))
+        .gap_y(px(24.))
+}
+fn column(id: &'static str) -> Div {
+    div()
+        .debug_selector(move || id.to_owned())
+        .flex_none()
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .text_size(px(13.))
 }
 fn row() -> Div {
     div()
@@ -652,9 +675,13 @@ impl PluginManagerSurface {
             .id(SharedString::from(format!("timeline-{field:?}")))
             .w_full()
             .min_w_0()
-            .h(px(if field.multiline() { 126. } else { 32. }))
-            .px(px(8.))
-            .py(px(5.))
+            .h(px(match field {
+                Field::Task => 120.,
+                _ if field.multiline() => 260.,
+                _ => 34.,
+            }))
+            .px(px(if field.multiline() { 16. } else { 8. }))
+            .py(px(if field.multiline() { 14. } else { 6. }))
             .border(px(0.5))
             .border_color(p.alias_border_l4)
             .bg(p.alias_bg_base)
@@ -667,14 +694,18 @@ impl PluginManagerSurface {
         }
         let mut field_box = div().min_w_0().flex().flex_col().gap(px(4.)).child(body);
         if field.multiline() {
-            field_box = field_box.child(note(
-                format!(
-                    "{} / {}",
-                    prompt_count(self.locale, text.encode_utf16().count()),
-                    prompt_count(self.locale, PROMPT_LIMIT)
-                ),
-                cx,
-            ));
+            field_box = field_box.child(
+                note(
+                    format!(
+                        "{} / {}",
+                        prompt_count(self.locale, text.encode_utf16().count()),
+                        prompt_count(self.locale, PROMPT_LIMIT)
+                    ),
+                    cx,
+                )
+                .flex()
+                .justify_end(),
+            );
         }
         field_box
     }
@@ -695,12 +726,14 @@ impl PluginManagerSurface {
             .id(SharedString::from(format!("timeline-{choice:?}")))
             .flex()
             .items_center()
+            .justify_between()
             .gap(px(6.))
             .px(px(10.))
             .h(px(32.))
             .rounded(px(radius::MD))
             .border(px(0.5))
             .border_color(cx.theme().palette.alias_border_l4)
+            .flex_grow()
             .child(label)
             .child(icon("chevron-down-outline").size(12.))
             .when(!enabled, |el| el.opacity(0.5))
@@ -757,16 +790,19 @@ impl PluginManagerSurface {
                 }
             });
         };
-        row()
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(6.))
             .child(label(self.locale, title, hint, cx))
-            .child(switch(
+            .child(div().h(px(34.)).flex().items_center().child(switch(
                 title,
                 checked,
                 self.timeline
                     .writable(self.settings_writable)
                     .then_some(change),
                 cx,
-            ))
+            )))
     }
     fn timeline_card(&self, cx: &mut Context<Self>) -> AnyElement {
         let state = &self.timeline;
@@ -781,19 +817,20 @@ impl PluginManagerSurface {
         } else {
             "upToDate"
         });
-        let mut header = row().flex_wrap().child(
+        let header = row().flex_wrap().pb(px(20.)).child(
             div()
                 .font_weight(FontWeight::MEDIUM)
                 .text_size(px(16.))
                 .child(tr("settings")),
         );
+        let mut saving = div().flex().items_center().gap(px(10.));
         if form.is_some() {
-            header = header.child(note(tr(status), cx).when(status == "saveFailed", |el| {
+            saving = saving.child(note(tr(status), cx).when(status == "saveFailed", |el| {
                 el.text_color(p.alias_state_error_primary)
             }));
         }
         if state.draft.is_some() {
-            header = header.child(action(
+            saving = saving.child(action(
                 "timeline-discard",
                 tr("discard"),
                 !state.saving,
@@ -802,7 +839,7 @@ impl PluginManagerSurface {
                 |page, _| page.timeline.discard(),
             ));
         }
-        header = header.child(action(
+        saving = saving.child(action(
             "timeline-save",
             tr(if state.saving { "saving" } else { "save" }),
             writable && state.draft.is_some() && problem.is_none(),
@@ -815,10 +852,9 @@ impl PluginManagerSurface {
             .min_w_0()
             .flex()
             .flex_col()
-            .gap(px(16.))
             .text_size(px(14.))
             .line_height(px(20.))
-            .child(header);
+            .child(header.child(saving));
         if state.loading || state.accepted.is_none() {
             body = body.child(note(
                 tr(if state.loading {
@@ -842,63 +878,65 @@ impl PluginManagerSurface {
             })
             .collect();
         let language = serde_json::to_value(config.language).unwrap_or_default();
-        let general = section(tr("general"))
-            .child(
-                row()
-                    .child(label(locale, "language", "languageHint", cx))
-                    .child(self.timeline_choice(
-                        Choice::Language,
-                        language.as_str().unwrap_or_default(),
-                        languages,
-                        cx,
-                    )),
-            )
-            .child(
-                row()
-                    .child(label(
-                        locale,
-                        "progressDecimals",
-                        "progressDecimalsHint",
-                        cx,
-                    ))
-                    .child(self.timeline_choice(
-                        Choice::Decimals,
-                        &config.progress_decimals.to_string(),
-                        vec![("0", "0"), ("1", "1"), ("2", "2"), ("3", "3")],
-                        cx,
-                    )),
-            )
-            .child(self.timeline_switch(
-                "segmentedProgress",
-                "segmentedProgressHint",
-                config.segmented_progress,
-                |c, on| c.segmented_progress = on,
-                cx,
-            ));
-        let tracking = section(tr("taskTracking"))
-            .child(self.timeline_switch(
-                "replaceTodo",
-                "replaceTodoHint",
-                !config.allow_todo,
-                |c, on| c.allow_todo = !on,
-                cx,
-            ))
-            .child(self.timeline_switch(
-                "autoOpenSidebar",
-                "autoOpenSidebarHint",
-                config.auto_open_sidebar,
-                |c, on| c.auto_open_sidebar = on,
-                cx,
-            ))
-            .child(
-                row()
-                    .child(label(locale, "reminderIterations", "reminderHint", cx))
-                    .child(
-                        row()
-                            .child(self.timeline_input(Field::Reminder, cx).w(px(120.)))
-                            .child(tr("iterations")),
-                    ),
-            );
+        let general = section(tr("general"), cx).child(
+            columns()
+                .child(
+                    column("timeline-language")
+                        .child(label(locale, "language", "languageHint", cx))
+                        .child(self.timeline_choice(
+                            Choice::Language,
+                            language.as_str().unwrap_or_default(),
+                            languages,
+                            cx,
+                        )),
+                )
+                .child(
+                    column("timeline-decimals")
+                        .child(label(locale, "progressDecimals", "progressDecimalsHint", cx))
+                        .child(self.timeline_choice(
+                            Choice::Decimals,
+                            &config.progress_decimals.to_string(),
+                            vec![("0", "0"), ("1", "1"), ("2", "2"), ("3", "3")],
+                            cx,
+                        )),
+                )
+                .child(column("timeline-segmented").child(self.timeline_switch(
+                    "segmentedProgress",
+                    "segmentedProgressHint",
+                    config.segmented_progress,
+                    |c, on| c.segmented_progress = on,
+                    cx,
+                ))),
+        );
+        let tracking = section(tr("taskTracking"), cx).child(
+            columns()
+                .child(column("timeline-todo").child(self.timeline_switch(
+                    "replaceTodo",
+                    "replaceTodoHint",
+                    !config.allow_todo,
+                    |c, on| c.allow_todo = !on,
+                    cx,
+                )))
+                .child(column("timeline-sidebar").child(self.timeline_switch(
+                    "autoOpenSidebar",
+                    "autoOpenSidebarHint",
+                    config.auto_open_sidebar,
+                    |c, on| c.auto_open_sidebar = on,
+                    cx,
+                )))
+                .child(
+                    column("timeline-reminder")
+                        .child(label(locale, "reminderIterations", "reminderHint", cx))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(10.))
+                                .child(self.timeline_input(Field::Reminder, cx).w(px(110.)))
+                                .child(tr("iterations")),
+                        ),
+                ),
+        );
         body = body.child(general).child(tracking);
         if let Some(error) = problem {
             body = body.child(note(tr(error), cx).text_color(p.alias_state_error_primary));
@@ -906,64 +944,162 @@ impl PluginManagerSurface {
         if !self.settings_writable && state.accepted.is_some() {
             body = body.child(note(tr("settingsReadOnly"), cx));
         }
-        let mut reports = section(tr("progressReports"))
-            .child(self.timeline_switch(
-                "reportsEnabled",
-                "reportsEnabledHint",
-                config.reports_enabled,
-                |c, on| c.reports_enabled = on,
-                cx,
-            ))
-            .child(label(locale, "hierarchy", "hierarchyHint", cx))
-            .child(
-                row()
-                    .child(action(
-                        "timeline-global",
-                        tr("globalPrompt"),
-                        true,
-                        state.selected.is_none(),
-                        cx,
-                        |page, _| page.timeline.selected = None,
-                    ))
-                    .child(note(tr("globalPromptHint"), cx)),
-            );
-        reports = reports.child(
-            row()
-                .child(note(tr("level"), cx))
-                .child(note(tr("period"), cx))
-                .child(note(tr("unit"), cx)),
-        );
+        let selected = state.selected.filter(|i| *i < form.levels.len());
+        let global = div()
+            .id("timeline-global")
+            .tab_index(0)
+            .cursor_pointer()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .px(px(16.))
+            .py(px(14.))
+            .rounded(px(radius::MD))
+            .border(px(1.))
+            .border_color(p.alias_border_l3)
+            .when(selected.is_none(), |el| {
+                el.bg(p.alias_bg_layer_2)
+                    .border_color(p.alias_state_business_primary)
+            })
+            .on_click(cx.listener(|page, _, _, cx| {
+                page.timeline.selected = None;
+                cx.notify();
+            }))
+            .child(div().font_weight(FontWeight::MEDIUM).child(tr("globalPrompt")))
+            .child(note(tr("globalPromptHint"), cx));
+        let colors = [
+            p.alias_chart_messages,
+            p.alias_state_success_primary,
+            p.alias_state_business_primary,
+            p.alias_state_warn_primary,
+            p.alias_state_error_primary,
+        ];
+        let mut cards: Vec<Div> = Vec::new();
         for (i, level) in form.levels.iter().enumerate() {
-            let caption = format!("{} {} · {}", tr("level"), i + 1, format_period(level.ms()));
-            reports = reports.child(
-                row()
-                    .flex_wrap()
-                    .child(action(
-                        format!("timeline-level-{i}"),
-                        caption,
-                        true,
-                        state.selected == Some(i),
-                        cx,
-                        move |page, _| page.timeline.selected = Some(i),
-                    ))
-                    .child(self.timeline_input(Field::Period(i), cx).w(px(110.)))
-                    .child(self.timeline_choice(
+            let color = colors[i % colors.len()];
+            let removable = writable && form.levels.len() > 1;
+            let choice = div()
+                .id(SharedString::from(format!("timeline-level-{i}")))
+                .tab_index(0)
+                .cursor_pointer()
+                .flex_1()
+                .min_w(px(72.))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .on_click(cx.listener(move |page, _, _, cx| {
+                    page.timeline.selected = Some(i);
+                    cx.notify();
+                }))
+                .child(
+                    div()
+                        .size(px(28.))
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_full()
+                        .border(px(0.5))
+                        .border_color(gpui::Hsla::from(color).opacity(0.55))
+                        .bg(gpui::Hsla::from(color).opacity(0.1))
+                        .text_size(px(11.))
+                        .child((i + 1).to_string()),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(format_period(level.ms())),
+                        )
+                        .child(note(format!("{} {}", tr("level"), i + 1), cx)),
+                );
+            let remove = div()
+                .id(SharedString::from(format!("timeline-remove-{i}")))
+                .size(px(30.))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(radius::SM))
+                .child(icon("trash-outline").size(16.).color(p.alias_state_error_primary))
+                .when(!removable, |el| el.opacity(0.4))
+                .when(removable, |el| {
+                    el.tab_index(0)
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |page, _, _, cx| {
+                            page.timeline.remove(page.settings_writable, i);
+                            cx.notify();
+                        }))
+                });
+            cards.push(
+                div()
+                    .debug_selector(move || format!("timeline-level-card-{i}"))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .min_h(px(72.))
+                    .p(px(12.))
+                    .rounded(px(radius::MD))
+                    .border(px(1.))
+                    .border_color(p.alias_border_l3)
+                    .when(selected == Some(i), |el| {
+                        el.bg(p.alias_bg_layer_1).border_color(color)
+                    })
+                    .child(choice)
+                    .child(self.timeline_input(Field::Period(i), cx).w(px(70.)).flex_none())
+                    .child(div().w(px(90.)).flex_none().child(self.timeline_choice(
                         Choice::Unit(i),
                         if level.hours { "hour" } else { "minute" },
                         vec![("minute", tr("minutes")), ("hour", tr("hours"))],
                         cx,
-                    ))
-                    .child(action(
-                        format!("timeline-remove-{i}"),
-                        tr("removeLevel"),
-                        writable && form.levels.len() > 1,
-                        false,
-                        cx,
-                        move |page, _| page.timeline.remove(page.settings_writable, i),
-                    )),
+                    )))
+                    .child(remove),
             );
         }
-        let selected = state.selected.filter(|i| *i < form.levels.len());
+        let addable = writable && form.can_add();
+        cards.push(
+            div().child(
+                div()
+                    .id("timeline-add")
+                    .h(px(72.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(radius::MD))
+                    .border(px(1.5))
+                    .border_dashed()
+                    .border_color(p.alias_border_l3)
+                    .child(icon("plus-outline").size(20.).color(p.alias_label_secondary))
+                    .when(!addable, |el| el.opacity(0.4))
+                    .when(addable, |el| {
+                        el.tab_index(0)
+                            .cursor_pointer()
+                            .on_click(cx.listener(|page, _, _, cx| {
+                                page.timeline.add(page.settings_writable);
+                                cx.notify();
+                            }))
+                    }),
+            ),
+        );
+        // Two cards a row, as long as both have room.
+        let mut levels = div().flex().flex_col().gap(px(4.));
+        // The basis counts a card's padding, so that all are as wide as each other.
+        let share = |card: Div| card.flex_1().flex_basis(px(310.)).min_w(px(310.));
+        let mut cards = cards.into_iter();
+        while let Some(first) = cards.next() {
+            let second = cards.next().unwrap_or_else(div);
+            levels = levels.child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(4.))
+                    .child(share(first))
+                    .child(share(second)),
+            );
+        }
         let prompt = selected.map_or(Field::Summary, Field::Prompt);
         let title = selected.map_or_else(
             || tr("globalPrompt").to_owned(),
@@ -982,46 +1118,49 @@ impl PluginManagerSurface {
                 )
             },
         );
-        reports = reports
+        let reset = div()
+            .relative()
             .child(action(
-                "timeline-add",
-                tr("addLevel"),
-                writable && form.can_add(),
+                "timeline-reset-summary",
+                tr("resetPrompt"),
+                writable,
                 false,
                 cx,
-                |page, _| page.timeline.add(page.settings_writable),
-            ))
-            .child(
-                row().child(title).child(
-                    div()
-                        .relative()
-                        .child(action(
-                            "timeline-reset-summary",
-                            tr("resetPrompt"),
-                            writable,
-                            false,
-                            cx,
-                            move |page, _| {
-                                if let Some(form) = page.timeline.edit(page.settings_writable) {
-                                    form.write(
-                                        prompt,
-                                        if selected.is_some() {
-                                            String::new()
-                                        } else {
-                                            default_summary_prompt()
-                                        },
-                                    );
-                                }
+                move |page, _| {
+                    if let Some(form) = page.timeline.edit(page.settings_writable) {
+                        form.write(
+                            prompt,
+                            if selected.is_some() {
+                                String::new()
+                            } else {
+                                default_summary_prompt()
                             },
-                        ))
-                        .when(selected.is_some(), |el| {
-                            el.child(dsh_ui_prelude::hint::hint(
-                                "timeline-reset-level",
-                                tr("resetLevelHint"),
-                                dsh_ui_prelude::hint::Side::Top,
-                            ))
-                        }),
-                ),
+                        );
+                    }
+                },
+            ))
+            .when(selected.is_some(), |el| {
+                el.child(dsh_ui_prelude::hint::hint(
+                    "timeline-reset-level",
+                    tr("resetLevelHint"),
+                    dsh_ui_prelude::hint::Side::Top,
+                ))
+            });
+        let reports = section(tr("progressReports"), cx)
+            .child(self.timeline_switch(
+                "reportsEnabled",
+                "reportsEnabledHint",
+                config.reports_enabled,
+                |c, on| c.reports_enabled = on,
+                cx,
+            ))
+            .child(label(locale, "hierarchy", "hierarchyHint", cx))
+            .child(global)
+            .child(levels)
+            .child(
+                row()
+                    .child(div().font_weight(FontWeight::MEDIUM).child(title))
+                    .child(reset),
             )
             .child(note(
                 tr(if selected.is_some() {
@@ -1031,32 +1170,28 @@ impl PluginManagerSurface {
                 }),
                 cx,
             ))
-            .child(note(tr("prompt"), cx))
             .child(self.timeline_input(prompt, cx));
-        body.child(reports)
-            .child(
-                row()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(tr("taskPrompt")),
-                    )
-                    .child(action(
-                        "timeline-reset-task",
-                        tr("resetPrompt"),
-                        writable,
-                        false,
-                        cx,
-                        |page, _| {
-                            if let Some(form) = page.timeline.edit(page.settings_writable) {
-                                form.config.task_prompt = default_task_prompt();
-                            }
-                        },
-                    )),
-            )
+        let task = section("", cx)
+            .child(row().child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_size(px(16.))
+                    .child(tr("taskPrompt")),
+            ).child(action(
+                "timeline-reset-task",
+                tr("resetPrompt"),
+                writable,
+                false,
+                cx,
+                |page, _| {
+                    if let Some(form) = page.timeline.edit(page.settings_writable) {
+                        form.config.task_prompt = default_task_prompt();
+                    }
+                },
+            )))
             .child(note(tr("taskPromptHint"), cx))
-            .child(self.timeline_input(Field::Task, cx))
-            .into_any_element()
+            .child(self.timeline_input(Field::Task, cx));
+        body.child(reports).child(task).into_any_element()
     }
 }
 

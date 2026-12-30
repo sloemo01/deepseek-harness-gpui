@@ -133,6 +133,8 @@ pub(crate) struct SelectInput {
     options: Vec<(String, String)>,
     value: String,
     disabled: bool,
+    /// A filled trigger over the whole width of its place, in the text size around it.
+    filled: bool,
     active: Option<usize>,
     /// Where the press that dismissed the menu landed; the click completing
     /// that press on the trigger closes the menu instead of reopening it.
@@ -164,11 +166,16 @@ impl SelectInput {
             options: Vec::new(),
             value: String::new(),
             disabled: false,
+            filled: false,
             active: None,
             dismissed_at: None,
             typed: (String::new(), None),
             _blur: blur,
         }
+    }
+
+    pub(crate) fn fill(&mut self) {
+        self.filled = true;
     }
 
     pub(crate) fn configure(
@@ -232,8 +239,6 @@ impl Render for SelectInput {
             .border_color(p.alias_border_l4)
             .bg(p.alias_bg_layer_1)
             .text_color(p.alias_label_primary)
-            .text_size(px(14.))
-            .line_height(px(22.))
             .child(div().min_w(px(0.)).truncate().child(title))
             .child(
                 icon("chevron-down-outline")
@@ -241,6 +246,17 @@ impl Render for SelectInput {
                     .size(12.)
                     .color(gpui::rgb(0x81858c)),
             );
+        if self.filled {
+            trigger = trigger
+                .w_full()
+                .max_w_full()
+                .h(px(36.))
+                .px(px(14.))
+                .border_color(gpui::transparent_black())
+                .bg(p.alias_bg_module_platform);
+        } else {
+            trigger = trigger.text_size(px(14.)).line_height(px(22.));
+        }
         if self.disabled || self.options.is_empty() {
             trigger = trigger.opacity(0.6);
         } else {
