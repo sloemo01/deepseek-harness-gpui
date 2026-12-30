@@ -12,6 +12,7 @@ use crate::units::u094b::install_spec::{
     ParsedInstallSpec, dependency_spec, parse_install_spec, ssh_git_spec,
 };
 use crate::units::u094b::official_install_target::official_bundle_install_target;
+use crate::units::u094b::update_record::{self, UpdateRecord};
 use crate::units::u094c::operations::{
     OperationCancellation, PackageOperationContext, PackageOperationOptions, PackageViewOptions,
     anchor_path_spec, direct_dependencies, read_profile_registry, registry_arguments,
@@ -240,7 +241,7 @@ fn read_restored_files(profile_dir: &Path) -> Result<Vec<(PathBuf, Option<String
 }
 
 /// Put the profile files back; pnpm has exited by the time this runs.
-async fn restore_profile_files(files: &[(PathBuf, Option<String>)]) -> Result<(), String> {
+pub(super) async fn restore_profile_files(files: &[(PathBuf, Option<String>)]) -> Result<(), String> {
     for (path, content) in files {
         match content {
             Some(content) => {
@@ -962,7 +963,11 @@ impl PluginManager {
     {
         with_file_lock(
             self.config.profile_dir.join("package.json"),
-            operation,
+            || {
+                // Every change under this lock ends what an earlier update left.
+                update_record::discard(&self.config.profile_dir);
+                operation()
+            },
             FileLockOptions {
                 wait_ms: Some(self.config.lock_wait_ms),
             },
@@ -1906,6 +1911,7 @@ impl PluginManager {
         &self,
         spec: &str,
         options: Option<InstallBundleOptions>,
+        holds_lock: bool,
     ) -> Result<ChangeResult, String> {
         let options = options.unwrap_or_default();
         let requested_enabled = options.enabled != Some(false);
@@ -1938,7 +1944,7 @@ impl PluginManager {
         let this = self;
         // One lock for the whole installation: undoing it puts back the profile
         // files read here, which nothing else may have changed since.
-        let mut outcome = self.locked(move || async move {
+        let installation = async move {
             let running = cancellation.begin();
             let before_disk = this.disk_state().unwrap_or_default();
             // A stop that landed before the operation starts no run with a dead signal.
@@ -2081,9 +2087,13 @@ impl PluginManager {
             if result.application != ChangeApplication::RestartRequired {
                 result.restart_reason = None;
             }
-            Ok(result)
-        })
-        .await;
+            Ok::<ChangeResult, String>(result)
+        };
+        let mut outcome = if holds_lock {
+            installation.await
+        } else {
+            self.locked(move || installation).await
+        };
         if let Ok(result) = &mut outcome {
             result.enabled = Some(requested_enabled);
         }
@@ -2425,8 +2435,12 @@ impl PluginManager {
     /// write lock, so no second manager operation can observe the half-removed
     /// state. No payload bytes, generations, or routes are cached here; HMR and
     /// the Loader remain their owners.
-    pub(super) async fn apply_remove_bundle(&self, name: &str) -> Result<ChangeResult, String> {
-        self.locked(|| async {
+    pub(super) async fn apply_remove_bundle(
+        &self,
+        name: &str,
+        holds_lock: bool,
+    ) -> Result<ChangeResult, String> {
+        let removal = async {
             let before = match self.disk_state() {
                 Ok(before) => before,
                 Err(error) => {
@@ -2545,11 +2559,15 @@ impl PluginManager {
                     result.application = ChangeApplication::Failed;
                     result.restart_reason = None;
                     result.error = Some(ManagementError::operation(error));
-                    Ok(self.finish_remove_result(before, result))
+                    Ok::<ChangeResult, String>(self.finish_remove_result(before, result))
                 }
             }
-        })
-        .await
+        };
+        if holds_lock {
+            removal.await
+        } else {
+            self.locked(|| removal).await
+        }
     }
 
     /// List newer versions of an installed registry bundle.
@@ -2852,25 +2870,20 @@ impl PluginManager {
         // Asked before removal forgets where the installed version came from.
         let target_registry = self.registry_for(name, options.registry.clone());
         let previous_registry = self.registry_for(name, None);
-        let install_target = || {
-            self.install_bundle(
-                &spec,
-                Some(InstallBundleOptions {
-                    enabled: Some(bundle.enabled),
-                    save_exact: Some(save_exact),
-                    request_id: options.request_id.clone(),
-                    approved_builds: None,
-                    registry: target_registry.clone(),
-                    expected: Some(ExpectedPackage {
-                        name: name.to_owned(),
-                        version: version.to_owned(),
-                    }),
-                }),
-            )
+        let target_options = InstallBundleOptions {
+            enabled: Some(bundle.enabled),
+            save_exact: Some(save_exact),
+            request_id: options.request_id.clone(),
+            approved_builds: None,
+            registry: target_registry,
+            expected: Some(ExpectedPackage {
+                name: name.to_owned(),
+                version: version.to_owned(),
+            }),
         };
         if !self.config.hmr {
             announce("installing");
-            return match install_target().await {
+            return match self.install_bundle(&spec, Some(target_options)).await {
                 Ok(result) => PluginUpdateResult {
                     from,
                     to: version.to_owned(),
@@ -2905,89 +2918,172 @@ impl PluginManager {
                 restore: None,
             };
         }
-        announce("removing");
-        let removal = match self.remove_bundle(name).await {
-            Ok(result) => result,
-            Err(error) => {
-                return failed(
-                    PluginUpdateResultStep::Remove,
-                    ManagementError::operation(error),
-                    from,
-                );
-            }
-        };
-        if matches!(
-            removal.application,
-            ChangeApplication::Failed | ChangeApplication::Cancelled
-        ) {
-            return PluginUpdateResult {
-                from,
-                to: version.to_owned(),
-                step: PluginUpdateResultStep::Remove,
-                result: removal,
-                restore: None,
-            };
-        }
-        announce("installing");
-        let result = match install_target().await {
-            Ok(result) => result,
-            Err(error) => {
-                return failed(
-                    PluginUpdateResultStep::Install,
-                    ManagementError::operation(error),
-                    from,
-                );
-            }
-        };
-        if !matches!(
-            result.application,
-            ChangeApplication::Failed | ChangeApplication::Cancelled
-        ) {
-            return PluginUpdateResult {
-                from,
-                to: version.to_owned(),
-                step: PluginUpdateResultStep::Install,
-                result,
-                restore: None,
-            };
-        }
-        announce("restoring");
-        // A target that installed but failed to start is still a dependency;
-        // it goes before the removed version returns.
-        if result.stage == ChangeStage::Enable {
-            let _ = self.remove_bundle(name).await;
-        }
-        let previous = bundle
-            .source
-            .clone()
-            .unwrap_or_else(|| format!("{name}@{from}"));
-        let restore = self
-            .install_bundle(
-                &previous,
-                Some(InstallBundleOptions {
-                    enabled: Some(bundle.enabled),
-                    save_exact: Some(save_exact),
-                    request_id: None,
-                    approved_builds: None,
-                    registry: previous_registry,
-                    expected: None,
-                }),
+        // One lock from reading the profile files until the update or its
+        // undoing has ended.
+        let replaced = self
+            .locked(|| async {
+                let record = match self.update_record(name, &from, &spec, version) {
+                    Ok(record) => record,
+                    Err(error) => {
+                        return Ok(failed(
+                            PluginUpdateResultStep::Check,
+                            ManagementError::operation(error),
+                            from.clone(),
+                        ));
+                    }
+                };
+                if let Err(error) = record.write(&self.config.profile_dir).await {
+                    return Ok(failed(
+                        PluginUpdateResultStep::Check,
+                        ManagementError::operation(error),
+                        from.clone(),
+                    ));
+                }
+                announce("removing");
+                let running = self.lifetime.begin();
+                let removal = self.remove_bundle_held(name).await;
+                drop(running);
+                let removal = removal.unwrap_or_else(|error| {
+                    self.failed_result(ChangeStage::Remove, name, ManagementError::operation(error))
+                });
+                if matches!(
+                    removal.application,
+                    ChangeApplication::Failed | ChangeApplication::Cancelled
+                ) {
+                    let restore = self
+                        .put_back(&record, bundle.enabled, previous_registry.clone())
+                        .await;
+                    let mut result = removal;
+                    let undone = restore.application != ChangeApplication::Failed;
+                    result.changed = result.changed && !undone;
+                    return Ok(PluginUpdateResult {
+                        from: from.clone(),
+                        to: version.to_owned(),
+                        step: PluginUpdateResultStep::Remove,
+                        result,
+                        restore: (!undone).then(|| Box::new(restore)),
+                    });
+                }
+                announce("installing");
+                let result = self
+                    .install_bundle_held(&spec, target_options)
+                    .await
+                    .unwrap_or_else(|error| {
+                        self.failed_result(
+                            ChangeStage::Install,
+                            name,
+                            ManagementError::operation(error),
+                        )
+                    });
+                let mut restore = None;
+                if matches!(
+                    result.application,
+                    ChangeApplication::Failed | ChangeApplication::Cancelled
+                ) {
+                    announce("restoring");
+                    // A target that installed but failed to start stops
+                    // before its files are replaced.
+                    if result.stage == ChangeStage::Enable {
+                        let _ = self.persist_bundle_selection(name, false);
+                        let mut stopped = result.clone();
+                        self.apply_reload(&mut stopped, &[]).await;
+                    }
+                    restore = Some(Box::new(
+                        self.put_back(&record, bundle.enabled, previous_registry.clone())
+                            .await,
+                    ));
+                } else {
+                    update_record::discard(&self.config.profile_dir);
+                }
+                Ok(PluginUpdateResult {
+                    from: from.clone(),
+                    to: version.to_owned(),
+                    step: PluginUpdateResultStep::Install,
+                    result,
+                    restore,
+                })
+            })
+            .await;
+        replaced.unwrap_or_else(|error| {
+            failed(
+                PluginUpdateResultStep::Remove,
+                ManagementError::operation(error),
+                from.clone(),
             )
-            .await
-            .unwrap_or_else(|error| {
-                self.failed_result(
-                    ChangeStage::Install,
-                    previous.clone(),
-                    ManagementError::operation(error),
-                )
-            });
-        PluginUpdateResult {
-            from,
-            to: version.to_owned(),
-            step: PluginUpdateResultStep::Install,
-            result,
-            restore: Some(Box::new(restore)),
+        })
+    }
+
+    /// What a live update of `name` has to put back if it fails. The caller
+    /// holds the profile's write lock.
+    fn update_record(
+        &self,
+        name: &str,
+        from: &str,
+        spec: &str,
+        version: &str,
+    ) -> Result<UpdateRecord, String> {
+        let installed = self
+            .list_bundles()?
+            .into_iter()
+            .find(|bundle| bundle.name == name)
+            .and_then(|bundle| bundle.version);
+        if installed.as_deref() != Some(from) {
+            return Err(format!("{name} is no longer at {from}"));
         }
+        let mut files = read_restored_files(&self.config.profile_dir)?
+            .into_iter()
+            .map(|(_, content)| content);
+        // A registry version is saved exactly; a Git spec as it was asked for.
+        let target = if spec == format!("{name}@{version}") {
+            version
+        } else {
+            spec
+        };
+        Ok(UpdateRecord {
+            name: name.to_owned(),
+            from: from.to_owned(),
+            target: target.to_owned(),
+            manifest: files.next().flatten(),
+            lockfile: files.next().flatten(),
+        })
+    }
+
+    /// Put the replaced version back and load it, answering as its
+    /// installation would. The record stays while the files or packages do not.
+    async fn put_back(
+        &self,
+        record: &UpdateRecord,
+        enabled: bool,
+        registry: Option<RegistryValue>,
+    ) -> ChangeResult {
+        let name = record.name.as_str();
+        let mut result = ChangeResult::initial(ChangeStage::Enable, name, self.config.hmr);
+        result.bundle = Some(name.to_owned());
+        result.enabled = Some(enabled);
+        let running = self.lifetime.begin();
+        let restored = record
+            .restore(&self.config.profile_dir, &self.operation_options())
+            .await;
+        drop(running);
+        if let Err(error) = restored {
+            result.application = ChangeApplication::Failed;
+            result.restart_reason = None;
+            result.error = Some(ManagementError::operation(error));
+            return result;
+        }
+        update_record::discard(&self.config.profile_dir);
+        result.version = Some(record.from.clone());
+        if let (Ok(mut installed), Some(registry)) = (self.installed_from.lock(), registry) {
+            installed.insert(name.to_owned(), registry);
+        }
+        let required = if enabled {
+            self.bundle_row_ids(name)
+        } else {
+            Vec::new()
+        };
+        self.apply_reload(&mut result, &required).await;
+        self.emit_changed(&result, PluginChangeReason::Install);
+        result
     }
 
     fn local_detail_dir(&self, name: &str) -> Result<Option<PathBuf>, String> {
@@ -5482,5 +5578,221 @@ exit 1
                 .join("extra")
                 .exists()
         );
+    }
+
+    // ---- A live update that fails or is cut off ----
+
+    /// Removes, adds `extra@2.0.0` and installs what the lockfile names. Files
+    /// beside the profile say which of these fail.
+    const UPDATE_PNPM: &str = r#"#!/usr/bin/env python3
+import json, os, shutil, sys
+
+args = sys.argv[1:]
+with open("../calls", "a") as log:
+    log.write(" ".join(args) + "\n")
+
+def manifest():
+    with open("package.json") as source:
+        return json.load(source)
+
+def save(value):
+    with open("package.json", "w") as target:
+        json.dump(value, target)
+
+def lock(version):
+    text = "lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n"
+    if version:
+        text += "    dependencies:\n      extra:\n        specifier: x\n        version: " + version + "\n"
+    with open("pnpm-lock.yaml", "w") as target:
+        target.write(text)
+
+def payload(version):
+    os.makedirs("node_modules/extra", exist_ok=True)
+    with open("node_modules/extra/package.json", "w") as target:
+        json.dump({"name": "extra", "version": version, "dsh": {"bundle": {"patch": "cordis.yml"}}}, target)
+    with open("node_modules/extra/cordis.yml", "w") as target:
+        target.write("- insert:\n  - id: bundle-row\n    name: bundle-module\n")
+
+if args[0] == "remove":
+    value = manifest()
+    value["dependencies"].pop("extra")
+    save(value)
+    lock(None)
+    shutil.rmtree("node_modules/extra")
+elif args[0] == "add":
+    if os.path.exists("../fail-add"):
+        print("ERR_PNPM_TARBALL_INTEGRITY")
+        sys.exit(1)
+    value = manifest()
+    value.setdefault("dependencies", {})["extra"] = "2.0.0"
+    save(value)
+    lock("2.0.0")
+    payload("2.0.0")
+elif args[0] == "install":
+    if os.path.exists("../fail-install") or ("--offline" in args and os.path.exists("../fail-offline")):
+        sys.exit(1)
+    with open("pnpm-lock.yaml") as source:
+        payload(source.read().split("version: ")[1].split()[0])
+else:
+    sys.exit(1)
+"#;
+
+    const SAVED_LOCK: &str = "lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies:\n      extra:\n        specifier: ^1.0.0\n        version: 1.0.0\n";
+
+    /// `extra` 1.0.0 installed with `^1.0.0` saved.
+    fn update_fixture(enabled: bool) -> (tempfile::TempDir, PluginManagerConfig, String) {
+        let (root, mut config) = fixture();
+        let bundles = if enabled { r#"["extra"]"# } else { "[]" };
+        let manifest = format!(
+            "{{\n  \"name\": \"test-profile\",\n  \"dependencies\": {{\"extra\": \"^1.0.0\"}},\n  \"dsh\": {{\"profile\": {{\"bundles\": {bundles}}}}}\n}}\n"
+        );
+        fs::write(config.profile_dir.join("package.json"), &manifest).unwrap();
+        fs::write(config.profile_dir.join("pnpm-lock.yaml"), SAVED_LOCK).unwrap();
+        write_bundle(&root, "extra");
+        write_profile_payload(&root, "extra");
+        // Only the profile holds it, as after a real removal.
+        fs::remove_dir_all(root.path().join("node_modules/extra")).unwrap();
+        let installed = config.profile_dir.join("node_modules/extra/package.json");
+        let text = fs::read_to_string(&installed).unwrap().replace("0.1.0", "1.0.0");
+        fs::write(installed, text).unwrap();
+        config.hmr = true;
+        config.registry = Some("https://registry.example/".into());
+        config.fallback_registries = Vec::new();
+        config.pnpm_command = write_executable(&root, "pnpm-update", UPDATE_PNPM).display().to_string();
+        (root, config, manifest)
+    }
+
+    fn installed_version(profile: &Path) -> Option<String> {
+        let text = fs::read_to_string(profile.join("node_modules/extra/package.json")).ok()?;
+        serde_json::from_str::<Value>(&text).ok()?["version"].as_str().map(str::to_owned)
+    }
+
+    fn assert_as_before(root: &tempfile::TempDir, manifest: &str) {
+        let profile = root.path().join("profile");
+        assert_eq!(fs::read_to_string(profile.join("package.json")).unwrap(), manifest);
+        assert_eq!(fs::read_to_string(profile.join("pnpm-lock.yaml")).unwrap(), SAVED_LOCK);
+        assert_eq!(installed_version(&profile).as_deref(), Some("1.0.0"));
+        assert!(!profile.join(".plugin-manager/update.json").exists());
+    }
+
+    /// The new version installs and its rows do not start.
+    struct FailingStart(PathBuf);
+
+    #[dsh_prelude::async_trait]
+    impl PluginHmrFacade for FailingStart {
+        async fn reconcile_profile(
+            &self,
+            required: &[String],
+        ) -> Result<(Vec<String>, Option<RestartReason>), String> {
+            if !required.is_empty() && installed_version(&self.0).as_deref() == Some("2.0.0") {
+                return Err("bundle-row did not start".into());
+            }
+            Ok((Vec::new(), None))
+        }
+    }
+
+    async fn update(config: PluginManagerConfig, hmr: Arc<dyn PluginHmrFacade>) -> PluginUpdateResult {
+        PluginManager::new(config).with_hmr(hmr).update_bundle("extra", "2.0.0", None).await
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn a_failed_update_puts_the_locked_version_back_without_asking_for_another() {
+        let (root, config, manifest) = update_fixture(true);
+        fs::write(root.path().join("fail-add"), "").unwrap();
+        let answer = update(config, recording_hmr(false)).await;
+        assert_eq!(answer.step, PluginUpdateResultStep::Install, "{answer:?}");
+        assert_eq!(answer.result.application, ChangeApplication::Failed);
+        let restore = answer.restore.expect("restoration");
+        assert_eq!(restore.application, ChangeApplication::Applied, "{restore:?}");
+        assert_eq!(restore.version.as_deref(), Some("1.0.0"));
+        assert_as_before(&root, &manifest);
+        let calls = fs::read_to_string(root.path().join("calls")).unwrap();
+        assert!(calls.contains("install --frozen-lockfile --offline"), "{calls}");
+        let added: Vec<&str> = calls.lines().filter(|line| line.starts_with("add ")).collect();
+        assert!(added.len() == 1 && added[0].starts_with("add extra@2.0.0"), "{calls}");
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn a_new_version_that_does_not_start_gives_way_to_the_old_one() {
+        let (root, config, manifest) = update_fixture(true);
+        let hmr = Arc::new(FailingStart(config.profile_dir.clone()));
+        let answer = update(config, hmr).await;
+        assert_eq!(answer.result.stage, ChangeStage::Enable, "{answer:?}");
+        assert_eq!(answer.result.application, ChangeApplication::Failed);
+        assert_eq!(answer.restore.expect("restoration").application, ChangeApplication::Applied);
+        assert_as_before(&root, &manifest);
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn a_disabled_plugin_stays_disabled_after_a_failed_update() {
+        let (root, config, manifest) = update_fixture(false);
+        fs::write(root.path().join("fail-add"), "").unwrap();
+        let answer = update(config, recording_hmr(false)).await;
+        assert_eq!(answer.restore.expect("restoration").enabled, Some(false));
+        assert_as_before(&root, &manifest);
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn a_restoration_asks_the_registry_only_when_the_store_is_not_enough() {
+        let (root, config, manifest) = update_fixture(true);
+        fs::write(root.path().join("fail-add"), "").unwrap();
+        fs::write(root.path().join("fail-offline"), "").unwrap();
+        let answer = update(config, recording_hmr(false)).await;
+        assert_eq!(answer.restore.expect("restoration").application, ChangeApplication::Applied);
+        assert_as_before(&root, &manifest);
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn a_restoration_that_fails_is_reported_and_keeps_its_record() {
+        let (root, config, manifest) = update_fixture(true);
+        fs::write(root.path().join("fail-add"), "").unwrap();
+        fs::write(root.path().join("fail-install"), "").unwrap();
+        let profile = config.profile_dir.clone();
+        let answer = update(config, recording_hmr(false)).await;
+        let restore = answer.restore.expect("restoration");
+        assert_eq!(restore.application, ChangeApplication::Failed, "{restore:?}");
+        assert!(restore.error.is_some());
+        assert_eq!(fs::read_to_string(profile.join("package.json")).unwrap(), manifest);
+        assert!(profile.join(".plugin-manager/update.json").exists());
+    }
+
+    /// DSH ends after the old package is removed.
+    async fn cut_off_update(config: PluginManagerConfig) -> PackageOperationOptions {
+        let manager = PluginManager::new(config).with_hmr(recording_hmr(false));
+        let record = manager.update_record("extra", "1.0.0", "extra@2.0.0", "2.0.0").unwrap();
+        record.write(&manager.config.profile_dir).await.unwrap();
+        let removal = manager.remove_bundle_held("extra").await.unwrap();
+        assert_eq!(removal.application, ChangeApplication::Applied, "{removal:?}");
+        manager.operation_options()
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn the_next_start_undoes_an_update_that_was_cut_off() {
+        let (root, config, manifest) = update_fixture(true);
+        let profile = config.profile_dir.clone();
+        let options = cut_off_update(config).await;
+        assert_eq!(installed_version(&profile), None);
+        update_record::recover_with(&profile, &options).await;
+        assert_as_before(&root, &manifest);
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn a_profile_changed_after_a_cut_off_update_is_left_alone() {
+        let changes: [(&str, &str, &str); 2] = [
+            ("package.json", "\"name\"", "\"private\":true,\"name\""),
+            ("pnpm-lock.yaml", "  .:\n", "  .:\n    dependencies:\n      other:\n        version: 3.0.0\n"),
+        ];
+        for (file, from, to) in changes {
+            let (_root, config, _manifest) = update_fixture(true);
+            let profile = config.profile_dir.clone();
+            let options = cut_off_update(config).await;
+            let path = profile.join(file);
+            let changed = fs::read_to_string(&path).unwrap().replacen(from, to, 1);
+            fs::write(&path, &changed).unwrap();
+            update_record::recover_with(&profile, &options).await;
+            assert_eq!(fs::read_to_string(&path).unwrap(), changed, "{file}");
+            assert_eq!(installed_version(&profile), None, "{file}");
+            assert!(!profile.join(".plugin-manager/update.json").exists(), "{file}");
+        }
     }
 }

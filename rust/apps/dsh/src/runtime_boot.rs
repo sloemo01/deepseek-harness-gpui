@@ -1200,6 +1200,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         Some(dir) => dir.clone(),
         None => app_boot::profile_directory(&options.home, &options.profile_name)?,
     };
+    dsh_boot_plugin_manager::units::u094b::recover_interrupted_update(&dir).await;
     let probe = app_boot::startup_links::Probe::discover(&dir, &options.home);
     let (checked_links, early_environment) = if probe.has_external() {
         let (checked, environment) = tokio::join!(probe.check(), async { launch_environment(&options) });

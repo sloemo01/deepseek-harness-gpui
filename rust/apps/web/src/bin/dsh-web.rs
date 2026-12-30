@@ -378,6 +378,9 @@ async fn open_profile(
         .or_else(|| env::var_os("DSH_INSTALL_DIR"))
         .map(PathBuf::from)
         .unwrap_or_else(|| root.parent().unwrap_or(&root).to_path_buf());
+    if let Ok(dir) = dsh_boot_app_boot::units::u093a::profile_directory(&home, "web") {
+        dsh_boot_plugin_manager::units::u094b::recover_interrupted_update(&dir).await;
+    }
     let admission = dsh_boot_app_boot::units::u093a::CompatibilityAdmission::for_profile(
         dsh_boot_app_boot::units::u093a::profile_directory(&home, "web")
             .map_err(|error| error.to_string())?,

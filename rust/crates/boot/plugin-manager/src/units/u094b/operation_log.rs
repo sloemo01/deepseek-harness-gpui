@@ -72,14 +72,33 @@ impl PluginManager {
         let enabled = options.as_ref().and_then(|options| options.enabled) != Some(false);
         let mut facts = self.operation(PluginChangeReason::Install, ChangeStage::Install, Some(enabled));
         facts.target = package_target(spec);
-        self.recorded(facts, self.apply_install_bundle(spec, options)).await
+        self.recorded(facts, self.apply_install_bundle(spec, options, false)).await
+    }
+
+    /// [`Self::install_bundle`] for a caller that holds the profile's write lock.
+    pub(super) async fn install_bundle_held(
+        &self,
+        spec: &str,
+        options: InstallBundleOptions,
+    ) -> Result<ChangeResult, String> {
+        let mut facts =
+            self.operation(PluginChangeReason::Install, ChangeStage::Install, Some(options.enabled != Some(false)));
+        facts.target = package_target(spec);
+        self.recorded(facts, self.apply_install_bundle(spec, Some(options), true)).await
     }
 
     /// Unload and remove a bundle of the profile. See `apply_remove_bundle`.
     pub async fn remove_bundle(&self, name: &str) -> Result<ChangeResult, String> {
         let mut facts = self.operation(PluginChangeReason::Remove, ChangeStage::Remove, None);
         self.name_bundle(&mut facts, name);
-        self.recorded(facts, self.apply_remove_bundle(name)).await
+        self.recorded(facts, self.apply_remove_bundle(name, false)).await
+    }
+
+    /// [`Self::remove_bundle`] for a caller that holds the profile's write lock.
+    pub(super) async fn remove_bundle_held(&self, name: &str) -> Result<ChangeResult, String> {
+        let mut facts = self.operation(PluginChangeReason::Remove, ChangeStage::Remove, None);
+        self.name_bundle(&mut facts, name);
+        self.recorded(facts, self.apply_remove_bundle(name, true)).await
     }
 
     fn operation(&self, reason: PluginChangeReason, stage: ChangeStage, enabled: Option<bool>) -> PluginOperation {

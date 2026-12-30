@@ -283,6 +283,48 @@ async fn active_recorded_run(dir: &Path) -> Result<Option<String>, String> {
     Ok(None)
 }
 
+/// Whether a package run that was started in this profile is still going.
+pub(crate) async fn recorded_run_active(dir: &Path) -> Result<bool, String> {
+    Ok(active_recorded_run(dir).await?.is_some())
+}
+
+/// `pnpm install` of the profile files as they are. With a lockfile pnpm
+/// installs exactly what it names.
+pub(crate) async fn install_saved_files(
+    dir: &Path,
+    options: &PackageOperationOptions,
+    had_lockfile: bool,
+    offline: bool,
+) -> bool {
+    let mut args = vec![
+        "install".to_owned(),
+        if had_lockfile {
+            "--frozen-lockfile".into()
+        } else {
+            "--config.lockfile=false".into()
+        },
+    ];
+    if offline {
+        args.push("--offline".into());
+    }
+    // As for any run of the bundled pnpm: no hard-linked plugin files.
+    if options.command.is_none() {
+        args.push("--config.package-import-method=copy".into());
+    }
+    execute_view(
+        dir,
+        &command_name(options),
+        &options.args,
+        &operation_environment(options),
+        &args,
+        options.idle_timeout_ms.unwrap_or(LOOKUP_TIMEOUT_MS),
+        options.cancellation.as_ref(),
+    )
+    .await
+    .map(|output| output.status.success())
+    .unwrap_or(false)
+}
+
 /// pnpm can install plugins through any direct-dependency field.
 pub fn direct_dependencies(manifest: &ProfileManifest) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
@@ -1148,28 +1190,7 @@ pub async fn run_profile_pnpm(
         let had_lockfile = saved_files
             .iter()
             .any(|(path, text)| path.ends_with("pnpm-lock.yaml") && text.is_some());
-        let repair = vec![
-            "install".to_owned(),
-            if had_lockfile {
-                "--frozen-lockfile".into()
-            } else {
-                "--config.lockfile=false".into()
-            },
-        ];
-        let repair_output = execute_view(
-            &dir,
-            &command_name(options),
-            &options.args,
-            &environment,
-            &repair,
-            options.idle_timeout_ms.unwrap_or(LOOKUP_TIMEOUT_MS),
-            options.cancellation.as_ref(),
-        )
-        .await;
-        let restoration = if repair_output
-            .map(|output| output.status.success())
-            .unwrap_or(false)
-        {
+        let restoration = if install_saved_files(&dir, options, had_lockfile, false).await {
             "restored package.json, pnpm-lock.yaml, and node_modules"
         } else {
             "restored package.json and pnpm-lock.yaml, but node_modules could not be reinstalled; run 'dsh plugin install'"
@@ -1268,6 +1289,7 @@ pub async fn run_plugin_command(
     with_file_lock(
         lock_path,
         || async {
+            crate::units::u094b::update_record::discard(&dir);
             run_locked_plugin_command(context, args, options).await
         },
         FileLockOptions { wait_ms: wait },
