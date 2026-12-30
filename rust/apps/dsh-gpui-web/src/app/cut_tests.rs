@@ -1933,11 +1933,11 @@ fn a_chat_loaded_from_any_position_shows_what_a_watched_one_shows(cx: &mut gpui:
         eprintln!("returns done at {:?}", started.elapsed());
     });
     eprintln!("{total} events, {:?}", started.elapsed());
-    // No Host starts a page at a raw record. And what was queued before a page
-    // is not in it: such a steered message has the row of a plain one.
+    // A Host does not start a page at a raw record. Real cuts in this fixture
+    // have a complete inbox prefix; prepends restore the whole log.
     let (known, new): (Vec<_>, Vec<_>) = std::mem::take(&mut found.0)
         .into_iter()
-        .partition(|(name, _)| name.contains("raw record probe") || name.starts_with("W1 queues"));
+        .partition(|(name, _)| name.contains("raw record probe"));
     found.0 = known.into_iter().collect();
     eprintln!("known differences\n{}", found.report());
     found.0 = new.into_iter().collect();
