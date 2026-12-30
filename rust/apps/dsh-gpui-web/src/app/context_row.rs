@@ -25,10 +25,15 @@ pub(super) fn is_progress_source(kind: Option<&str>) -> bool {
     matches!(kind, Some("progress-reminder" | "progress-continuation"))
 }
 
-/// One logged message, compared by identity. A system prompt update also
-/// carries its reading by source.
+/// One logged message, compared by identity.
 #[derive(Clone, Debug)]
-pub(super) struct Injected(Rc<Value>, Option<Rc<SystemMessageSections>>);
+pub(super) struct Injected(Rc<Value>, Option<SystemPromptView>);
+
+#[derive(Clone, Debug)]
+enum SystemPromptView {
+    Fragment,
+    Update(Rc<SystemMessageSections>),
+}
 
 impl PartialEq for Injected {
     fn eq(&self, other: &Self) -> bool {
@@ -57,7 +62,12 @@ impl Injected {
 
     /// `SystemPromptRow` of an update that names its sources.
     pub(super) fn system_update(message: SystemMessageSections) -> Self {
-        Self(Rc::default(), Some(Rc::new(message)))
+        Self(Rc::default(), Some(SystemPromptView::Update(Rc::new(message))))
+    }
+
+    /// The loaded message, when no earlier prompt is available for comparison.
+    pub(super) fn system_fragment(message: &Value) -> Self {
+        Self(Rc::new(message.clone()), Some(SystemPromptView::Fragment))
     }
 
     fn source(&self) -> &Value {
@@ -86,11 +96,17 @@ impl Injected {
     }
 
     pub(super) fn head(&self, cx: &App) -> Head {
-        if let Some(update) = &self.1 {
+        if let Some(prompt) = &self.1 {
+            let (title, details) = match prompt {
+                SystemPromptView::Fragment => ("message.systemPrompt", Vec::new()),
+                SystemPromptView::Update(update) => (
+                    "message.systemPromptUpdate", section_summary(update, cx).into_iter().collect(),
+                ),
+            };
             return Head {
-                title: cx.t("chat", "message.systemPromptUpdate"),
+                title: cx.t("chat", title),
                 glyph: "browse-outline",
-                details: section_summary(update, cx).into_iter().collect(),
+                details,
                 expandable: true,
             };
         }
@@ -137,7 +153,8 @@ impl Injected {
     pub(super) fn body(&self, key: &str, indent: f32, cx: &App) -> AnyElement {
         let p = cx.theme().palette;
         let parts = match (&self.1, self.tool_changes()) {
-            (Some(update), _) => system_sections(update, cx),
+            (Some(SystemPromptView::Update(update)), _) => system_sections(update, cx),
+            (Some(SystemPromptView::Fragment), _) => self.model_text(cx),
             (None, Some(changes)) => changes.body(cx),
             (None, None) => self.parts(cx),
         };

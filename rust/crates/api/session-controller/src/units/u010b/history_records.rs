@@ -1,7 +1,10 @@
 //! Client range access and type narrowing for aligned Session history records.
 
 use crate::units::u003::events::SessionEventLikeEntry;
-use crate::units::u003::wire::{HistoryOpeningTurn, HistoryUsageRecord, SessionHistoryRecord, SessionTurnWindow, SessionWireEvent};
+use crate::units::u003::wire::{
+    HistoryOpeningTurn, HistorySteeringTime, HistoryUsageRecord, SessionHistoryRecord,
+    SessionTurnWindow, SessionWireEvent,
+};
 use dsh_llm_token_meter::units::u090b::stream_usage_value;
 use serde_json::{Value, json};
 
@@ -158,6 +161,7 @@ impl<'a> HistoryCut<'a> {
 #[derive(Default)]
 pub struct OpeningTurnScan {
     usage: Vec<HistoryUsageRecord>,
+    last_steering: Option<HistorySteeringTime>,
     pub opening: Option<HistoryOpeningTurn>,
 }
 
@@ -168,6 +172,13 @@ impl OpeningTurnScan {
         for (kind, seq, time, data) in newest_first {
             if kind == "turn/end" {
                 return true;
+            }
+            if self.last_steering.is_none() && kind == "agent/inbox/spliced" && data["target"] == "next-step"
+                && data["inserted"].as_array().is_some_and(|messages| {
+                    messages.iter().any(|message| message["source"]["kind"] == "user")
+                })
+            {
+                self.last_steering = Some(HistorySteeringTime { seq, time });
             }
             if matches!(kind, "turn/start" | "step/start" | "step/end" | "assistant/attempt"
                 | "assistant/message" | "llm/retry" | "llm/retry-started")
@@ -191,11 +202,58 @@ impl OpeningTurnScan {
                 self.opening = data["turn"].as_u64().map(|turn| {
                     let mut usage_prefix = std::mem::take(&mut self.usage);
                     usage_prefix.reverse();
-                    HistoryOpeningTurn { turn, start_seq: seq, started_at: time, usage_prefix }
+                    HistoryOpeningTurn {
+                        turn, start_seq: seq, started_at: time, usage_prefix,
+                        last_steering: self.last_steering.take(),
+                    }
                 });
                 return true;
             }
         }
         false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clipped_turn_waits_from_the_latest_human_steer() {
+        let splice = |target, source| json!({"target": target, "inserted": [{"source": {"kind": source}}]});
+        let queued = splice("next-turn", "user");
+        let progress = splice("next-step", "progress-reminder");
+        let steered = splice("next-step", "user");
+        let delivered = json!({"target": "next-step", "removedCount": 1, "inserted": []});
+        let start = json!({"turn": 2});
+        let mut scan = OpeningTurnScan::default();
+        assert!(!scan.visit([
+            ("agent/inbox/spliced", 14, 240, &queued),
+            ("agent/inbox/spliced", 13, 230, &progress),
+            ("agent/inbox/spliced", 12, 220, &delivered),
+            ("agent/inbox/spliced", 11, 210, &steered),
+        ]));
+        assert!(scan.visit([
+            ("agent/inbox/spliced", 10, 200, &steered),
+            ("turn/start", 9, 190, &start),
+        ]));
+        let wire = serde_json::to_value(scan.opening.unwrap()).unwrap();
+        assert_eq!(wire["lastSteering"], json!({"seq": 11, "time": 210}));
+        assert_eq!(wire["startedAt"], 190);
+    }
+
+    #[test]
+    fn steering_from_an_earlier_turn_does_not_set_the_current_wait() {
+        let start = json!({"turn": 2});
+        let old_steer = json!({"target": "next-step", "inserted": [{"source": {"kind": "user"}}]});
+        let mut scan = OpeningTurnScan::default();
+        assert!(scan.visit([
+            ("turn/start", 9, 190, &start),
+            ("agent/inbox/spliced", 8, 180, &old_steer),
+        ]));
+        let wire = serde_json::to_value(scan.opening.unwrap()).unwrap();
+        assert!(wire.get("lastSteering").is_none(), "keep the old wire shape");
+        let old: HistoryOpeningTurn = serde_json::from_value(wire).unwrap();
+        assert!(old.last_steering.is_none());
     }
 }

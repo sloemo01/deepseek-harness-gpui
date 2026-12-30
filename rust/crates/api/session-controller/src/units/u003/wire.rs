@@ -978,6 +978,15 @@ pub struct HistoryOpeningTurn {
     pub started_at: i64,
     /// Only the facts needed to account for model attempts before the page.
     pub usage_prefix: Vec<HistoryUsageRecord>,
+    /// Latest human steering send before the page starts, within this turn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_steering: Option<HistorySteeringTime>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HistorySteeringTime {
+    pub seq: i64,
+    pub time: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

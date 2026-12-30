@@ -669,7 +669,9 @@ pub(super) fn derive_lines(
 
     if let Some(turn) = pending_turn {
         let group = groups.last_mut().expect("one group exists");
-        if group.finished.is_some() {
+        if group.finished.is_some() || group.failed.is_some()
+            || group.turn.is_some_and(|previous| previous != turn)
+        {
             groups.push(Group {
                 turn: Some(turn),
                 ..Group::default()

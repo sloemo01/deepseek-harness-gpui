@@ -1060,10 +1060,10 @@ fn a_prompt_update_adds_one_row_and_the_first_prompt_none() {
                 "source": {"kind": "system-prompt", "sections": [
                     {"name": "tools:sdk", "state": "active", "order": 5000, "contentIndex": 0}]}}}})
     };
-    activity.apply(&json!({"seq": 1, "type": "turn/start", "data": {"turn": 1}}));
-    activity.apply(&system(2, "old"));
+    activity.apply(&json!({"seq": 0, "type": "turn/start", "data": {"turn": 1}}));
+    activity.apply(&system(1, "old"));
     assert!(activity.steps(1).is_empty());
-    activity.apply(&system(3, "new"));
+    activity.apply(&system(2, "new"));
     assert_eq!(activity.steps(1).len(), 1);
     assert!(activity.steps(1)[0].kind == StepKind::SystemPrompt);
 }
@@ -1322,8 +1322,17 @@ pub(super) struct OpeningTurn {
     turn: u64,
     pub(super) start_seq: i64,
     started_at: i64,
+    /// The person's last steering message before the page, while the turn ran.
+    #[serde(default)]
+    last_steering: Option<OpeningSteeringTime>,
     #[serde(default)]
     usage_prefix: Vec<UsageRecord>,
+}
+
+#[derive(Clone, serde::Deserialize)]
+struct OpeningSteeringTime {
+    seq: i64,
+    time: i64,
 }
 
 #[derive(Clone, serde::Deserialize)]
@@ -1347,6 +1356,7 @@ impl OpeningTurn {
             return None;
         }
         self.usage_prefix.retain(|record| record.seq.is_some_and(|record| record < seq));
+        self.last_steering = self.last_steering.filter(|steering| steering.seq < seq);
         Some(self)
     }
 }
@@ -1384,6 +1394,8 @@ pub(super) struct Activity {
     /// Turn already in progress at the history cut, even once it finishes.
     leading_turn: Option<u64>,
     saw_turn_boundary: bool,
+    /// Position of the first event of the page that was read.
+    first_record_seq: Option<i64>,
     leading_prompt: Option<i64>,
     steering_inbox: SteeringInbox,
     queue: super::queue::Queue,
@@ -1513,6 +1525,11 @@ impl Activity {
         let Some(opening) = opening else { return };
         self.begin_leading_turn(opening.turn);
         self.started_at.insert(opening.turn, opening.started_at);
+        self.asked_at = opening.last_steering.as_ref().map(|steering| steering.time);
+        self.latest_step = opening.usage_prefix.iter().rev()
+            .find(|record| record.kind == "step/start")
+            .and_then(|record| record.data["step"].as_u64())
+            .unwrap_or_default();
         self.turn_by_start_seq.insert(opening.start_seq, opening.turn);
         self.usage_events.extend(opening.usage_prefix.iter()
             .filter_map(|record| usage_event(&record.kind, &record.data)));
@@ -1568,6 +1585,7 @@ impl Activity {
             .and_then(Value::as_str)
             .unwrap_or_default();
         let data = event.get("data").unwrap_or(&Value::Null);
+        self.first_record_seq = self.first_record_seq.or_else(|| event["seq"].as_i64());
         self.adopt_inbox(event);
         // Old Hosts do not send the opening turn. Infer it from a turn-local
         // record, but never reopen an ended turn because a late event cites it.
@@ -1692,6 +1710,7 @@ impl Activity {
                 }
                 self.current = Some(turn);
                 self.asked_at = None;
+                self.latest_step = 0;
                 self.steering_inbox.taken.clear();
                 self.opening.clear();
                 self.unopened = true;
@@ -1955,15 +1974,19 @@ impl Activity {
                 }
             }
             "system/message" => {
+                let missing_prior = self.first_record_seq.is_some_and(|seq| seq > 0)
+                    && self.system.as_ref().is_none_or(|state| state.uncertain);
                 self.system = Some(inspect_system_prompt(self.system.as_ref(), event));
-                let update = self
-                    .system
-                    .as_ref()
-                    .and_then(|state| state.introduced.as_ref()?.message.clone());
+                let update = self.system.as_ref()
+                    .and_then(|state| state.introduced.as_ref()?.message.clone())
+                    .map(Injected::system_update)
+                    .or_else(|| data.get("message")
+                        .filter(|message| missing_prior && message.get("content").is_some())
+                        .map(Injected::system_fragment));
                 let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
                 if let (Some(update), Some(steps)) = (update, self.steps_mut()) {
                     steps.push(StepContent {
-                        context: Some(Injected::system_update(update)),
+                        context: Some(update),
                         seq,
                         ..StepContent::new(StepKind::SystemPrompt)
                     }.shared());

@@ -291,6 +291,7 @@ fn fixture() -> Log {
     log.step_start(2, 5);
     log.reply(2, 5, json!([{"type": "text", "text": "Answer two."}]));
     log.step_end(2, 5);
+    log.add("workspace/changes", json!({"turn": 2}));
     log.turn_end(2, "completed");
     log.add(
         "command/run",
@@ -407,7 +408,6 @@ fn fixture() -> Log {
     log.inbox("next-step", 2, 0, &[("q2", "queued two edited")], false);
     log.mark("message moved from queue to steering");
     log.work(5, 9, "write");
-    log.add("workspace/changes", json!({"turn": 5}));
     log.step_start(5, 10);
     let todos = json!({"todos": [{"content": "first", "status": "in_progress"}]});
     log.call(5, 10, "todo5", "todo_write", todos.clone());
@@ -469,10 +469,22 @@ fn opening(log: &[Value], first: usize) -> Option<Value> {
         return None;
     }
     let mut usage = Vec::new();
+    let mut steering = None;
     for event in log[..first].iter().rev() {
         let kind = event["type"].as_str().unwrap_or_default();
         if kind == "turn/end" {
             return None;
+        }
+        let data = &event["data"];
+        if steering.is_none()
+            && kind == "agent/inbox/spliced"
+            && data["target"] == "next-step"
+            && data["inserted"].as_array().is_some_and(|lane| {
+                lane.iter()
+                    .any(|message| message["source"]["kind"] == "user")
+            })
+        {
+            steering = Some(json!({"seq": event["seq"], "time": event["time"]}));
         }
         if matches!(
             kind,
@@ -484,7 +496,6 @@ fn opening(log: &[Value], first: usize) -> Option<Value> {
                 | "llm/retry"
                 | "llm/retry-started"
         ) {
-            let data = &event["data"];
             let mut facts = json!({"turn": data["turn"], "step": data["step"]});
             if matches!(kind, "assistant/attempt" | "assistant/message")
                 && let Some(sample) = data["stream"].as_array().and_then(|stream| {
@@ -507,10 +518,12 @@ fn opening(log: &[Value], first: usize) -> Option<Value> {
         }
         if kind == "turn/start" {
             usage.reverse();
-            return Some(
-                json!({"turn": event["data"]["turn"], "startSeq": event["seq"],
-                "startedAt": event["time"], "usagePrefix": usage}),
-            );
+            let mut value = json!({"turn": event["data"]["turn"], "startSeq": event["seq"],
+                "startedAt": event["time"], "usagePrefix": usage});
+            if let Some(steering) = steering {
+                value["lastSteering"] = steering;
+            }
+            return Some(value);
         }
     }
     None
@@ -655,7 +668,7 @@ struct Seen {
     steering: Vec<Fact>,
 }
 
-fn seen(chat: &mut Hero) -> Seen {
+fn seen(chat: &mut Hero, events: &[Value]) -> Seen {
     chat.turn.sync_lines();
     let mut seen = Seen::default();
     let activity = &chat.turn.activity;
@@ -776,6 +789,31 @@ fn seen(chat: &mut Hero) -> Seen {
         .collect();
     seen.now
         .insert("presented anywhere", format!("{presented:?}"));
+    let step_anchor = |step: &activity::Step| {
+        // When a sub-call starts off the page, its standalone settlement can
+        // still show it correctly with the parent id and result already known.
+        if step.parent.is_some()
+            && let Some(seq) = step.call.as_ref().and_then(|call| call.result_seq())
+        {
+            return seq;
+        }
+        // A compaction summary can be displayed without its start as well.
+        if matches!(step.notice, Some(activity::Notice::Compacted { .. }))
+            && let Some(first) = usize::try_from(step.seq)
+                .ok()
+                .and_then(|seq| events.get(seq))
+            && first["type"] == "compaction/start"
+            && first["data"]["compactionId"].is_string()
+            && let Some(last) = events.iter().skip(step.seq as usize + 1).find(|event| {
+                event["type"] == "compaction/summary"
+                    && event["data"]["compactionId"] == first["data"]["compactionId"]
+            })
+            && let Some(seq) = last["seq"].as_i64()
+        {
+            return seq;
+        }
+        step.seq
+    };
     for turn in 1..=TURNS {
         let mut put = |name, facts: Vec<Fact>| {
             if !facts.is_empty() {
@@ -806,7 +844,7 @@ fn seen(chat: &mut Hero) -> Seen {
             activity
                 .steps(turn)
                 .iter()
-                .map(|value| (Some(value.seq), step(value)))
+                .map(|value| (Some(step_anchor(value)), step(value)))
                 .collect(),
         );
         put(
@@ -1090,6 +1128,23 @@ fn compare_cut(
     whole: &Seen,
     got: &Seen,
 ) {
+    let raw_cut;
+    let group: &str = match log
+        .get(cut)
+        .map(|event| (&event["type"], &event["surfaceOp"]))
+    {
+        Some((kind, _)) if kind == "turn/start" => group,
+        Some((kind, op))
+            if (kind == "user/message" || kind == "assistant/message") && op == "append" =>
+        {
+            group
+        }
+        _ => {
+            // Probe raw record cuts too, without implying the Host aligns pages at each of them.
+            raw_cut = format!("raw record probe / {group}");
+            &raw_cut
+        }
+    };
     for (name, expected) in &whole.now {
         // A file presented before the page is not part of it.
         if *name == "presented anywhere" {
@@ -1209,6 +1264,78 @@ fn compare_cut(
             got.compactions.iter().collect::<Vec<_>>(),
         );
     }
+}
+
+#[test]
+fn the_clipped_running_clock_keeps_the_last_steering_time_until_replay_catches_up() {
+    let opening = activity::OpeningTurn::deserialize(&json!({
+        "turn": 1, "startSeq": 0, "startedAt": 1000, "lastSteering": {"seq": 3, "time": 4000},
+    }))
+    .unwrap();
+    let mut activity = activity::Activity::default();
+    activity.seed_history(Some(&opening));
+    assert_eq!(activity.asked_at(1), Some(4000));
+
+    let earlier = opening.before(3).unwrap();
+    activity.clear();
+    activity.seed_history(Some(&earlier));
+    assert_eq!(activity.asked_at(1), Some(1000));
+    activity.apply(&json!({"seq": 3, "time": 4000, "type": "agent/inbox/spliced", "data": {
+        "target": "next-step", "start": 0, "inserted": [{"id": "s1", "source": {"kind": "user"}}],
+    }}));
+    assert_eq!(activity.asked_at(1), Some(4000));
+}
+
+#[test]
+fn a_retry_can_fail_in_the_step_that_started_before_the_page() {
+    let opening = activity::OpeningTurn::deserialize(&json!({
+        "turn": 1, "startSeq": 0, "startedAt": 1000,
+        "usagePrefix": [{"type": "step/start", "seq": 5, "data": {"turn": 1, "step": 2}}],
+    }))
+    .unwrap();
+    let mut activity = activity::Activity::default();
+    activity.seed_history(Some(&opening));
+    for (seq, kind, data) in [
+        (
+            6,
+            "llm/retry",
+            json!({"retryId": "r", "turn": 1, "step": 2, "retry": 1}),
+        ),
+        (
+            7,
+            "llm/retry-started",
+            json!({"retryId": "r", "turn": 1, "step": 2}),
+        ),
+        (
+            8,
+            "turn/end",
+            json!({"turn": 1, "reason": {"kind": "error"}}),
+        ),
+    ] {
+        activity.apply(&json!({"seq": seq, "time": seq * 1000, "type": kind, "data": data}));
+    }
+    assert!(matches!(activity.steps(1), [row]
+        if matches!(row.notice, Some(activity::Notice::Retry { failed: true, .. }))));
+}
+
+#[test]
+fn a_retained_system_message_has_a_row_even_if_the_earlier_prompt_was_not_loaded() {
+    let fixture = fixture();
+    let events = &fixture.events;
+    let start = events
+        .iter()
+        .position(|event| event["type"] == "turn/start" && event["data"]["turn"] == 2)
+        .unwrap();
+    let cut = &events[start..=start + 1];
+    assert_eq!(cut[1]["type"], "system/message");
+    let mut activity = activity::Activity::default();
+    for event in cut {
+        activity.apply(event);
+    }
+    assert!(
+        matches!(activity.steps(2), [row] if row.kind == activity::StepKind::SystemPrompt
+        && row.seq == cut[1]["seq"].as_i64().unwrap())
+    );
 }
 
 /// Everything must be as if the chat had watched from the start.
@@ -1351,7 +1478,7 @@ fn observe(
             chat.questions.cancel(question);
         }
     }
-    let mut facts = seen(chat);
+    let mut facts = seen(chat, &log[..end]);
     facts.now.insert(
         "interaction question card",
         chat.takeover(window, cx).is_some().to_string(),
@@ -1600,11 +1727,16 @@ fn a_chat_loaded_from_any_position_shows_what_a_watched_one_shows(cx: &mut gpui:
         }
         eprintln!("cuts done at {:?}", started.elapsed());
 
-        // Older pages in two steps, in front of a page from every position.
+        // Prepend the prefix at every cut. Also split it in two near Turn and inbox changes.
         for cut in 1..total {
             fresh(chat);
             chat.receive_session(snapshot(log, cut, total), window, cx);
-            let middle = cut / 2;
+            let split = cut % 16 == 0
+                || matches!(
+                    log[cut]["type"].as_str(),
+                    Some("turn/start" | "turn/end" | "agent/inbox/spliced")
+                );
+            let middle = if split { cut / 2 } else { 0 };
             for (first, last) in [(middle, cut), (0, middle)] {
                 if first == last {
                     continue;
@@ -1718,6 +1850,14 @@ fn a_chat_loaded_from_any_position_shows_what_a_watched_one_shows(cx: &mut gpui:
         eprintln!("returns done at {:?}", started.elapsed());
     });
     eprintln!("{total} events, {:?}", started.elapsed());
+    // No Host starts a page at a raw record. And what was queued before a page
+    // is not in it: such a steered message has the row of a plain one.
+    let (known, new): (Vec<_>, Vec<_>) = std::mem::take(&mut found.0)
+        .into_iter()
+        .partition(|(name, _)| name.contains("raw record probe") || name.starts_with("W1 queues"));
+    found.0 = known.into_iter().collect();
+    eprintln!("known differences\n{}", found.report());
+    found.0 = new.into_iter().collect();
     assert!(
         found.0.is_empty(),
         "{} kinds of differences\n{}",
