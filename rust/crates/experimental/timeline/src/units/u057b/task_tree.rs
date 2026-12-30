@@ -1,6 +1,6 @@
 //! Expandable task hierarchy, tree navigation, overview statistics, and transfer chrome.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
@@ -19,8 +19,12 @@ use dsh_ui_prelude::theme::ActiveTheme;
 use crate::units::u053b::periods::format_duration;
 use crate::units::u053b::policy::MINUTE_MS;
 use crate::units::u053b::records::{ControlAction, Priority, TaskStatus, TimelineView, Tree};
-use crate::units::u053b::tasks::{Measure, ProgressParts, measure_all, priorities_of};
+#[cfg(not(feature = "test-support"))]
+use crate::units::u053b::tasks::measure_all;
+use crate::units::u053b::tasks::{Measure, ProgressParts, priorities_of};
 use crate::units::u057b::actions::{TaskAction, TaskReference, TaskRequest, TaskTreeReference};
+#[cfg(feature = "test-support")]
+use crate::units::u057b::measurement::measure_task_progress as measure_all;
 use crate::units::u057b::progress::{
     Fill, Moves, format_progress, progress_bar, progress_breakdown,
 };
@@ -63,6 +67,8 @@ pub fn selected_tree<'a>(view: &'a TimelineView, state: &ViewState) -> Option<&'
         .find(|item| Some(&item.id) == state.tree.as_ref().or(view.active_tree_id.as_ref()))
 }
 
+type Measures = HashMap<Option<String>, Measure>;
+
 pub fn derive_task_tree(
     view: &TimelineView,
     state: &ViewState,
@@ -71,6 +77,19 @@ pub fn derive_task_tree(
     segmented: bool,
 ) -> TaskTreeDerived {
     let tree = selected_tree(view, state);
+    let measures = tree.map(|tree| measure_all(&tree.tasks, segmented));
+    let overall = measures.as_ref().and_then(|measures| measures.get(&None));
+    derive_with_progress(view, state, tree, now, running, overall)
+}
+
+fn derive_with_progress(
+    view: &TimelineView,
+    state: &ViewState,
+    tree: Option<&Tree>,
+    now: f64,
+    running: bool,
+    overall: Option<&Measure>,
+) -> TaskTreeDerived {
     let missing = state.tree.is_some() && tree.is_none();
     let tree_index = tree.and_then(|tree| view.trees.iter().position(|item| item.id == tree.id));
     let single = view.trees.len() == 1 && tree.is_some();
@@ -95,11 +114,6 @@ pub fn derive_task_tree(
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
-    let measures = measure_all(
-        tree.map(|tree| tree.tasks.as_slice()).unwrap_or(&[]),
-        segmented,
-    );
-    let overall = measures.get(&None);
     let working = overall.is_some_and(|measure| measure.status == TaskStatus::Active) && running;
     let observed_at = if !working {
         tree.map(|tree| {
@@ -161,6 +175,10 @@ pub struct TaskRowModel {
 /// Flatten visible hierarchy in source order while preserving collapsed branches.
 pub fn task_rows(tree: &Tree, state: &ViewState, segmented: bool) -> Vec<TaskRowModel> {
     let measures = measure_all(&tree.tasks, segmented);
+    rows_with_progress(tree, state, &measures)
+}
+
+fn rows_with_progress(tree: &Tree, state: &ViewState, measures: &Measures) -> Vec<TaskRowModel> {
     let priorities = priorities_of(&tree.tasks);
     let parents: HashSet<String> = tree
         .tasks
@@ -176,8 +194,8 @@ pub fn task_rows(tree: &Tree, state: &ViewState, segmented: bool) -> Vec<TaskRow
         depth: usize,
         parents: &HashSet<String>,
         collapsed: Option<&Vec<String>>,
-        measures: &std::collections::HashMap<Option<String>, Measure>,
-        priorities: &std::collections::HashMap<String, Option<Priority>>,
+        measures: &Measures,
+        priorities: &HashMap<String, Option<Priority>>,
         rows: &mut Vec<TaskRowModel>,
     ) {
         for item in tree
@@ -223,7 +241,7 @@ pub fn task_rows(tree: &Tree, state: &ViewState, segmented: bool) -> Vec<TaskRow
         0,
         &parents,
         collapsed,
-        &measures,
+        measures,
         &priorities,
         &mut rows,
     );
@@ -323,7 +341,11 @@ impl TaskTreeView {
     }
 
     pub fn remaining_text(&self) -> String {
-        match self.derived().remaining_ms {
+        self.format_remaining(self.derived().remaining_ms)
+    }
+
+    fn format_remaining(&self, remaining_ms: Option<f64>) -> String {
+        match remaining_ms {
             None => copy::translate(&self.language, "unknown", &[]),
             Some(ms) => format!(
                 "≈{}",
@@ -853,7 +875,11 @@ impl TaskTreeView {
                 })
                 .collect();
         }
-        let nested = !self.derived().parents.is_empty();
+        let nested = tree.is_some_and(|tree| {
+            tree.tasks
+                .iter()
+                .any(|task| task.status != TaskStatus::Retired && task.parent.is_some())
+        });
         [
             ("expand", "expandAll", "chevron-down-outline", nested, true),
             (
@@ -1307,11 +1333,10 @@ impl TaskTreeView {
         &self,
         tree: &Tree,
         derived: &TaskTreeDerived,
+        overall: Option<&Measure>,
         cx: &mut gpui::Context<Self>,
     ) -> gpui::Div {
         let language = &self.language;
-        let measures = measure_all(&tree.tasks, self.segmented);
-        let overall = measures.get(&None);
         let status = overall.map_or(TaskStatus::Pending, |measure| measure.status);
         let progress = overall.map_or(0.0, |measure| measure.progress);
         let parts = overall.and_then(|measure| measure.parts.as_ref());
@@ -1331,7 +1356,7 @@ impl TaskTreeView {
                 copy::translate(language, "elapsed", &[])
             ))
             .when(derived.working, |line| {
-                let remaining = self.remaining_text();
+                let remaining = self.format_remaining(derived.remaining_ms);
                 let tip = format!(
                     "{}: {remaining}\n\n{}",
                     copy::translate(language, "estimateCalculated", &[]),
@@ -1403,7 +1428,7 @@ impl TaskTreeView {
                         "timeline-progress-plan".into(),
                         fill,
                         status,
-                        overall.and_then(|measure| measure.parts.as_ref()),
+                        parts,
                         style::OVERVIEW_PROGRESS_HEIGHT,
                         derived.working,
                         self.decimals,
@@ -1535,7 +1560,12 @@ impl Render for TaskTreeView {
         window: &mut Window,
         cx: &mut gpui::Context<Self>,
     ) -> impl gpui::IntoElement {
-        let derived = self.derived();
+        let view = self.view.clone();
+        let tree = selected_tree(&view, &self.state);
+        let measures = tree.map(|tree| measure_all(&tree.tasks, self.segmented));
+        let overall = measures.as_ref().and_then(|measures| measures.get(&None));
+        let derived =
+            derive_with_progress(&view, &self.state, tree, self.now, self.running, overall);
         let p = cx.theme().palette;
         let root = div()
             .flex()
@@ -1559,15 +1589,13 @@ impl Render for TaskTreeView {
                         .child(message),
                 )
             });
-        let view = self.view.clone();
-        let Some(tree) = selected_tree(&view, &self.state) else {
+        let (Some(tree), Some(measures)) = (tree, measures.as_ref()) else {
             return root.child(self.empty(derived.missing, cx));
         };
         #[cfg(feature = "test-support")]
         super::measurement::count(|counts| counts.task_inputs += tree.tasks.len());
-        let rows = Rc::new(self.rows());
-        let measures = measure_all(&tree.tasks, self.segmented);
-        let whole = measures.get(&None).map_or(Fill::default(), |measure| {
+        let rows = Rc::new(rows_with_progress(tree, &self.state, measures));
+        let whole = overall.map_or(Fill::default(), |measure| {
             Fill::new(measure.progress, measure.parts.as_ref())
         });
         let targets = rows.iter().map(|row| {
@@ -1578,7 +1606,7 @@ impl Render for TaskTreeView {
         if self.moves.follow(targets.chain([plan])) {
             window.request_frame_here();
         }
-        let overview = self.overview(tree, &derived, cx);
+        let overview = self.overview(tree, &derived, overall, cx);
         let draw = Rows {
             tree_id: &tree.id,
             decimals: self.decimals,

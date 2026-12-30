@@ -50,14 +50,23 @@ fn projected(tasks: usize, reports: usize, events: usize) -> TimelineView {
     projected
 }
 
-fn run(cx: &mut TestAppContext, events: usize, tasks: usize, reports: usize) {
+fn run(
+    cx: &mut TestAppContext,
+    events: usize,
+    tasks: usize,
+    reports: usize,
+    last_task: &'static str,
+) {
     setup(cx);
     let view = projected(tasks, reports, events);
+    let task_inputs = view.trees[0].tasks.len();
+    assert_eq!(task_inputs, tasks + 3);
+    assert_eq!(view.reports.len(), reports);
     let (panel, cx) = cx.add_window_view(|_, cx| panel(TimelineView::default(), cx));
     cx.simulate_resize(size(px(460.0), px(700.0)));
     cx.run_until_parked();
-    let mut samples = [counts::Counts::default(); 4];
-    let mut retained = [0; 4];
+    let mut samples = [counts::Counts::default(); 5];
+    let mut retained = [0; 7];
     let at = gpui::Instant::now();
     let picture = |cx: &mut VisualTestContext| cx.update(|window, cx| window.draw(cx).clear());
     let wheel = |cx: &mut VisualTestContext, position, dy| {
@@ -101,6 +110,7 @@ fn run(cx: &mut TestAppContext, events: usize, tasks: usize, reports: usize) {
             picture(cx);
         });
         samples[1] = counts::take();
+        seen(cx, "timeline-estimate-help");
         counts::start();
         panel.update(cx, |panel, cx| {
             panel.state.tab = TimelineTab::Timeline;
@@ -118,29 +128,109 @@ fn run(cx: &mut TestAppContext, events: usize, tasks: usize, reports: usize) {
         }
         samples[3] = counts::take();
         retained[2] = current().retained;
+
+        panel.update(cx, |panel, cx| {
+            panel.state.tab = TimelineTab::Tasks;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let task_list = point(px(180.0), px(300.0));
+        for _ in 0..3 {
+            wheel(cx, task_list, -20_000.0);
+        }
+        let last = seen(cx, last_task);
+        assert!(
+            last.top() >= px(0.0) && last.bottom() <= px(700.0),
+            "{last:?}"
+        );
+        retained[3] = current().retained;
+        for _ in 0..3 {
+            wheel(cx, task_list, 20_000.0);
+        }
+        let first = seen(cx, "timeline-row-group");
+        assert!(
+            first.top() >= px(0.0) && first.bottom() <= px(700.0),
+            "{first:?}"
+        );
+        retained[4] = current().retained;
+
+        // The Actions popup needs group information but must not remeasure progress.
+        let actions = seen(cx, "timeline-tree-actions").center();
+        counts::start();
+        press(cx, actions);
+        picture(cx);
+        samples[4] = counts::take();
+        seen(cx, "timeline-popup-collapse");
+        assert!(panel.update(cx, |panel, cx| panel.close_menu(cx)));
+        cx.run_until_parked();
+        picture(cx);
+        retained[5] = current().retained;
+
         panel.update(cx, |panel, cx| {
             panel.view = None;
             panel.playback.trees = Default::default();
             cx.notify();
         });
         picture(cx);
-        retained[3] = current().retained;
+        retained[6] = current().retained;
     });
     eprintln!(
-        "Timeline {events} conversation events; {tasks} additional tasks, {reports} reports: tasks wheel/4 {:?}, running {:?}, reports open {:?}, reports wheel/4 {:?}, retained={retained:?} peak={}",
-        samples[0], samples[1], samples[2], samples[3], mem.peak
+        "Timeline {events} conversation events; {task_inputs} tasks, {reports} reports: tasks wheel/4 {:?}, running {:?}, reports open {:?}, reports wheel/4 {:?}, actions {:?}; retained (open/wheel/reports/bottom/top/before clear/cleared)={retained:?} peak={}",
+        samples[0], samples[1], samples[2], samples[3], samples[4], mem.peak
     );
-    assert!(samples[0].tasks_painted > 0 && samples[0].tasks_in_clip > 0);
-    assert!(samples[2].reports_built > 0 && samples[2].reports_in_clip > 0);
+    for (phase, sample) in [
+        ("running", samples[1]),
+        ("wheel", samples[0]),
+        ("actions", samples[4]),
+    ] {
+        let pictures = sample.task_inputs / task_inputs;
+        assert!(
+            pictures > 0 && sample.task_inputs % task_inputs == 0,
+            "{phase}: {sample:?}"
+        );
+        assert_eq!(
+            sample.progress_passes, pictures,
+            "one progress pass per {phase} picture"
+        );
+        assert_eq!(sample.progress_inputs, sample.task_inputs, "{phase}");
+        assert!(
+            sample.tasks_built <= pictures * 22,
+            "only build nearby rows: {phase}: {sample:?}"
+        );
+        assert!(
+            sample.tasks_in_clip > 0 && sample.tasks_in_clip <= sample.tasks_painted,
+            "{phase}: {sample:?}"
+        );
+    }
+    for sample in [samples[2], samples[3]] {
+        assert_eq!(
+            sample.progress_passes, 0,
+            "report pictures do not measure tasks"
+        );
+        assert_eq!(sample.progress_inputs, 0);
+        assert!(
+            sample.reports_built > 0 && sample.reports_in_clip > 0,
+            "{sample:?}"
+        );
+    }
+    assert!(
+        retained[6] < retained[5],
+        "clearing the panel releases live data: {retained:?}"
+    );
 }
 
 #[gpui::test]
 fn timeline_panel_counts_a_small_chat(cx: &mut TestAppContext) {
-    run(cx, 100, 20, 5);
+    run(cx, 100, 20, 5, "timeline-row-more-19");
+}
+
+#[gpui::test]
+fn timeline_panel_counts_a_5000_event_chat_with_matching_rows(cx: &mut TestAppContext) {
+    run(cx, 5_000, 20, 5, "timeline-row-more-19");
 }
 
 #[gpui::test]
 #[ignore = "heavy Timeline panel baseline; run explicitly"]
 fn timeline_panel_counts_a_5000_event_chat(cx: &mut TestAppContext) {
-    run(cx, 5_000, 200, 80);
+    run(cx, 5_000, 200, 80, "timeline-row-more-199");
 }
