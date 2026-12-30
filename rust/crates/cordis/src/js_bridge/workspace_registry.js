@@ -156,6 +156,25 @@ function routeWorkspacesThroughHost(registry) {
   route('pinSession', 1, async (_, sessionId) => { await change('pinSession', { sessionId }); });
   route('unpinSession', 1, async (_, sessionId) => { await change('unpinSession', { sessionId }); });
 
+  // A chat is deleted for good by the application, with its subagents and side
+  // conversations.
+  Object.defineProperty(registry, 'deleteSession', {
+    configurable: true,
+    writable: true,
+    value: withShape(async function deleteSession(sessionId) {
+      let answer;
+      try {
+        answer = await hostServiceCall('chats/delete', { id: sessionId });
+      } finally {
+        forget();
+      }
+      if (answer.error !== undefined) {
+        throw Object.assign(new Error(answer.error.message), { name: answer.error.name, sessionId });
+      }
+      return answer.sessionIds;
+    }, 'deleteSession', 1),
+  });
+
   // Plugins that extend the registry also use what it stores. The bundled
   // registry reads and fills a storage of its own while it starts; from then
   // on these are the application's state and records.

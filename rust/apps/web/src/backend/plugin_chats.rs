@@ -1,6 +1,7 @@
 //! Chats a plugin ends: `sessions.liveEntryFor(…).detach()` lets go of one, as
 //! a plugin that deletes chats does before it removes their files, and
-//! `ctx.parallel('workspace/session-stop', …)` stops the work of one.
+//! `ctx.parallel('workspace/session-stop', …)` stops the work of one, and
+//! `workspaceRegistry.deleteSession(…)` deletes one for good.
 use std::sync::Weak;
 use std::time::Duration;
 
@@ -31,6 +32,13 @@ impl JsHostServiceHandler for Handler {
         };
         let id = params["id"].as_str().ok_or("a chat request names its chat")?;
         match request {
+            "delete" => {
+                // The refusals cross as data: plugins tell them apart by name.
+                return Ok(Some(match backend.delete_for_plugin(id).await {
+                    Ok(ids) => json!({ "sessionIds": ids }),
+                    Err(refusal) => json!({ "error": { "name": refusal.name, "message": refusal.message } }),
+                }));
+            }
             "detach" => backend.detach_chat(id).await,
             "stop" => {
                 ArchiveAdmission::stop_running(&backend, id).await;

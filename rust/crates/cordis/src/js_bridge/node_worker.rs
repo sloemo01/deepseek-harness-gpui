@@ -5154,6 +5154,7 @@ const SERVICE_EVENTS = new Set([
   'working-directory/access',
   'workspace/session-activity',
   'workspace/session-archived',
+  'workspace/session-deleted',
   'workspace/session-stop',
   'workspace/session-unarchiving',
 ]);
@@ -25220,6 +25221,12 @@ export async function apply(ctx, { id }) {
                     assert_eq!(params["after"]["workspaceIds"], json!(["w1"]));
                     return Ok(Some(Value::Null));
                 }
+                if service == "chats/delete" {
+                    return Ok(Some(match params["id"].as_str().unwrap() {
+                        "s1" => json!({ "sessionIds": ["s1", "s1-child"] }),
+                        _ => json!({ "error": { "name": "WorkspaceUnknownSessionError", "message": "cannot delete" } }),
+                    }));
+                }
                 if service != "remote/invoke" {
                     return Ok(None);
                 }
@@ -25292,6 +25299,10 @@ export async function apply(ctx, { home, hosted }) {
   const [first] = registry.list();
   same([first.id, first.title, first.sessionIds, registry.archivedSessionIds], ['w1', 'one', ['s1'], ['old']]);
   same(first.getSessionHeaders(), [{ id: 'header of w1' }]);
+  same(await registry.deleteSession('s1'), ['s1', 's1-child']);
+  await registry.deleteSession('gone').then(() => { throw new Error('deleted'); }, (error) => {
+    same([error.name, error.message, error.sessionId], ['WorkspaceUnknownSessionError', 'cannot delete', 'gone']);
+  });
   if (registry.get('w1') !== first || registry.get('none') !== undefined) throw new Error('one object per workspace');
   if (await registry.resolveByPath(home) !== undefined) throw new Error('nobody owns this directory');
   const made = await registry.create(home, 'Named');

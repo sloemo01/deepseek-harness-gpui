@@ -8747,9 +8747,14 @@ impl BrowserBackend {
     /// Purge one session without the attachment sweep, which batch callers
     /// run once at the end.
     async fn purge_one(&self, session_id: &str) -> Result<Value, RemoteFailure> {
-        let _create_guard = self.session_create_lock.lock().await;
-        let _mutation = self.workspace_mutations.lock().await;
-        self.purge_locked(session_id).await
+        let mut gone = Vec::new();
+        let outcome = {
+            let _create_guard = self.session_create_lock.lock().await;
+            let _mutation = self.workspace_mutations.lock().await;
+            self.purge_locked(session_id, &mut gone).await
+        };
+        self.announce_deleted(&gone);
+        outcome
     }
 
     /// Delete attachment objects that no session log references, trashed
@@ -8857,7 +8862,7 @@ impl BrowserBackend {
     ///   is deleted again;
     /// - the trash entry is removed only after every other store is cleaned,
     ///   so an interrupted purge is resumed by the next purge of the same id.
-    async fn purge_locked(&self, session_id: &str) -> Result<Value, RemoteFailure> {
+    async fn purge_locked(&self, session_id: &str, gone: &mut Vec<String>) -> Result<Value, RemoteFailure> {
         const MAX_ROUNDS: usize = 8;
         if !self.trash.contains(session_id) {
             return Err(failure_with_details(
@@ -8961,6 +8966,7 @@ impl BrowserBackend {
             .map(|id| id.as_str().to_owned())
             .collect::<Vec<_>>();
         self.purge_session_data(&deleted_ids).await;
+        gone.extend_from_slice(&deleted_ids);
         if outcome.is_ok() {
             if let Err(error) = self.trash.remove(&[session_id.to_owned()]) {
                 tracing::warn!("removing purged session \"{session_id}\" from the trash failed: {error}");
@@ -11058,6 +11064,7 @@ mod page_framing;
 mod plain_calls;
 mod page_config;
 mod plugin_chats;
+mod plugin_delete;
 mod plugin_events;
 mod replaced_chats;
 mod tool_results;
