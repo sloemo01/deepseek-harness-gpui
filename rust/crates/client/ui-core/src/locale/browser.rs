@@ -1247,6 +1247,14 @@ pub const BROWSER_MESSAGES: &[(&str, &str, &str, &str)] = &[
     ("conversation", "de", "detail.subagents.count.other", "{count} Subagenten"),
     ("conversation", "ru", "detail.subagents.count.other", "Субагентов: {count}"),
     ("conversation", "pt", "detail.subagents.count.other", "{count} subagentes"),
+    ("conversation", "en", "tool.title.listAgents", "List agents"),
+    ("conversation", "zh", "tool.title.listAgents", "查看智能体"),
+    ("conversation", "ja", "tool.title.listAgents", "エージェントを一覧表示"),
+    ("conversation", "es", "tool.title.listAgents", "Listar agentes"),
+    ("conversation", "fr", "tool.title.listAgents", "Liste des agents"),
+    ("conversation", "de", "tool.title.listAgents", "Agenten auflisten"),
+    ("conversation", "ru", "tool.title.listAgents", "Список агентов"),
+    ("conversation", "pt", "tool.title.listAgents", "Listar agentes"),
     // The Tab key, not a tab of a window.
     ("slash.menu", "ru", "drill.key", "Tab"),
     ("slash.menu", "ru", "suggestions.aria", "Варианты автодополнения"),
@@ -1265,6 +1273,12 @@ pub fn lookup(namespace: &str, locale: &str, key: &str) -> Option<&'static str> 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_tool_that_lists_agents_names_all_agents() {
+        assert_eq!(super::lookup("conversation", "en", "tool.title.listAgents"), Some("List agents"));
+        assert_eq!(super::lookup("conversation", "de", "tool.title.listAgents"), Some("Agenten auflisten"));
+    }
+
     #[test]
     fn overlay_rows_are_complete_for_shipped_locales() {
         let locales = ["en", "zh", "ja", "es", "fr", "de", "ru", "pt"];
