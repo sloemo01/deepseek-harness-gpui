@@ -58,7 +58,7 @@ fn open(hero: &Hero) -> (bool, bool) {
 }
 
 #[gpui::test]
-fn only_seven_distinct_nonempty_text_replies_keep_a_complete_run_open(cx: &mut gpui::TestAppContext) {
+fn a_complete_run_stays_open_from_two_replies_and_in_compact_from_seven(cx: &mut gpui::TestAppContext) {
     use dsh_ui_prelude::{Appearance, Locale};
     cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Dark, Locale::En));
     let (view, cx) = cx.add_window_view(Hero::new);
@@ -72,7 +72,8 @@ fn only_seven_distinct_nonempty_text_replies_keep_a_complete_run_open(cx: &mut g
                     let log = finished_log(text_count, 3);
                     hero.receive_session(snapshot(&log, 0), window, cx);
                     let verbose = mode == TranscriptViewMode::Verbose;
-                    assert_eq!(open(hero), (verbose || text_count > 6 && !final_reply_only, !verbose),
+                    let kept = !final_reply_only && (text_count > 6 || mode != TranscriptViewMode::Compact);
+                    assert_eq!(open(hero), (verbose || kept, !verbose),
                         "{mode:?}, {text_count} nonempty replies, final-only {final_reply_only}");
                 }
             }
@@ -176,5 +177,105 @@ fn a_manual_fold_survives_leaving_and_reopening_the_chat(cx: &mut gpui::TestAppC
         hero.open_session(Some("reader-fold"), window, cx);
         hero.receive_session(snapshot(&log, 0), window, cx);
         assert_eq!(open(hero), (false, true));
+    });
+}
+
+fn work_rows(hero: &Hero) -> Vec<String> {
+    hero.turn.lines.borrow().iter()
+        .filter(|line| matches!(line, ChatLine::Step { .. } | ChatLine::Summary { .. } | ChatLine::Assistant { .. }))
+        .filter_map(|line| line.key().map(str::to_owned))
+        .collect()
+}
+
+#[gpui::test]
+fn the_end_of_a_run_with_two_replies_leaves_its_rows_alone(cx: &mut gpui::TestAppContext) {
+    use dsh_ui_prelude::{Appearance, Locale};
+    cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Dark, Locale::En));
+    let (view, cx) = cx.add_window_view(Hero::new);
+    view.update_in(cx, |hero, window, cx| {
+        for mode in [TranscriptViewMode::Standard, TranscriptViewMode::Detailed] {
+            hero.turn = Turn::new();
+            hero.turn.prefs.detail = mode;
+            let log = finished_log(2, 0);
+            hero.receive_session(snapshot(&log[..log.len() - 1], 0), window, cx);
+            hero.turn.sync_lines();
+            assert!(matches!(hero.turn.lines.borrow().last(), Some(ChatLine::Live { .. })), "{mode:?}");
+            let running = work_rows(hero);
+            assert!(running.len() > 2, "{mode:?}");
+            hero.receive_session(log.last().unwrap().clone(), window, cx);
+            hero.turn.sync_lines();
+            assert_eq!(open(hero), (true, true), "{mode:?}");
+            assert_eq!(work_rows(hero), running, "{mode:?}");
+        }
+    });
+}
+
+#[gpui::test]
+fn one_answer_after_work_folds_and_an_answered_question_keeps_the_rows(cx: &mut gpui::TestAppContext) {
+    use dsh_ui_prelude::{Appearance, Locale};
+    cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Dark, Locale::En));
+    let (view, cx) = cx.add_window_view(Hero::new);
+    let log = |asked: bool| {
+        let arguments = json!({"questions":[{"id":"a","question":"Which one?"}]}).to_string();
+        let name = if asked { "ask_user_question" } else { "read" };
+        let result = if asked { json!({"answers":[{"id":"a","selected":["Table"]}]}).to_string() }
+            else { "synthetic output".to_owned() };
+        let mut log = vec![
+            event(0, "turn/start", json!({"turn":1})),
+            event(1, "user/message", json!({"id":"input","role":"user","source":{"kind":"user"},
+                "content":[{"type":"text","text":"Check the fixture"}]})),
+        ];
+        for (step, call, name, arguments, result) in [
+            (1, "work", "read", "{}".to_owned(), "synthetic output".to_owned()),
+            (2, "second", name, arguments, result),
+        ] {
+            log.push(event(log.len(), "assistant/message", json!({"turn":1,"step":step,"stream":[],"message":{
+                "id":format!("a{step}"),"role":"assistant","source":{"kind":"model"},
+                "content":[{"type":"tool-call","id":call,"name":name,"arguments":arguments}]}})));
+            log.push(event(log.len(), "tool/call",
+                json!({"turn":1,"step":step,"callId":call,"name":name,"arguments":arguments})));
+            log.push(event(log.len(), "tool/result", json!({"turn":1,"step":step,"message":{
+                "id":format!("r{step}"),"role":"tool","source":{"kind":"tool","callId":call},
+                "content":[{"type":"text","text":result}]}})));
+        }
+        // Two text blocks of one message are still one reply.
+        log.push(event(log.len(), "assistant/message", json!({"turn":1,"step":3,"stream":[],"message":{
+            "id":"a3","role":"assistant","source":{"kind":"model"},
+            "content":[{"type":"text","text":"Done."},{"type":"text","text":"Nothing else."}]}})));
+        log.push(event(log.len(), "turn/end", json!({"turn":1,"reason":{"kind":"completed"}})));
+        log
+    };
+    view.update_in(cx, |hero, window, cx| {
+        for mode in [TranscriptViewMode::Compact, TranscriptViewMode::Standard, TranscriptViewMode::Detailed] {
+            for asked in [false, true] {
+                hero.turn = Turn::new();
+                hero.turn.prefs.detail = mode;
+                hero.receive_session(snapshot(&log(asked), 0), window, cx);
+                let answered = hero.turn.lines.borrow().iter().any(|line| matches!(line, ChatLine::Answers { .. }));
+                assert_eq!(answered, asked, "{mode:?}");
+                let kept = asked && mode != TranscriptViewMode::Compact;
+                assert_eq!(open(hero), (kept, true), "{mode:?}, question {asked}");
+            }
+        }
+    });
+}
+
+#[gpui::test]
+fn a_kept_run_folded_by_hand_stays_folded(cx: &mut gpui::TestAppContext) {
+    use dsh_ui_prelude::{Appearance, Locale};
+    cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Dark, Locale::En));
+    let (view, cx) = cx.add_window_view(Hero::new);
+    view.update_in(cx, |hero, window, cx| {
+        let log = finished_log(2, 0);
+        hero.receive_session(snapshot(&log, 0), window, cx);
+        for expected in [false, true] {
+            let toggle = hero.turn.lines.borrow().iter().find_map(|line| match line {
+                ChatLine::Disclosure { toggle, .. } => Some(toggle.clone()),
+                _ => None,
+            }).unwrap();
+            hero.toggle_turn(toggle, cx);
+            hero.turn.sync_lines();
+            assert_eq!(open(hero), (expected, true));
+        }
     });
 }

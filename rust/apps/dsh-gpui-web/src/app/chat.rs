@@ -911,18 +911,20 @@ pub(super) fn derive_lines(
             || duration_ms.is_none();
         // Count replies, not their text blocks. A clipped head can hide replies
         // but must not collapse the visible work before its first page arrives.
+        let compact = prefs.detail == TranscriptViewMode::Compact;
         let long_open = !always_open && !prefs.final_reply_only && (
-            head.turn.is_some() && head.turn == group.turn || {
-                let mut prior = None;
-                group.replies.iter().filter(|reply| {
-                    if let Some(seq) = reply.seq && prior != Some(seq)
-                        && matches!(&reply.content, TranscriptRowContent::Raw(text) if !text.trim().is_empty())
-                    {
-                        prior = Some(seq);
-                        true
-                    } else { false }
-                }).nth(6).is_some()
-            }
+            head.turn.is_some() && head.turn == group.turn
+                || (compact || steps.iter().any(visible_step)) && (!compact && later_answers().next().is_some() || {
+                    let mut prior = None;
+                    group.replies.iter().filter(|reply| {
+                        if let Some(seq) = reply.seq && prior != Some(seq)
+                            && matches!(&reply.content, TranscriptRowContent::Raw(text) if !text.trim().is_empty())
+                        {
+                            prior = Some(seq);
+                            true
+                        } else { false }
+                    }).nth(if compact { 6 } else { 1 }).is_some()
+                })
         );
         // The collapse choice survives both a new turn and paging in the user
         // row that ordinarily supplies the turn's display key.
@@ -1070,7 +1072,9 @@ pub(super) fn derive_lines(
             let mut tree: HashMap<String, Branch> = HashMap::new();
             // Verbose work details shows program rows open without a toggle.
             let programs_open = prefs.detail == TranscriptViewMode::Verbose;
-            let grouped = prefs.group_steps(!running_turn, latest && !long_open);
+            // Detailed shows single rows while a turn runs, so one that stays open keeps them.
+            let grouped = prefs.group_steps(!running_turn, latest)
+                && !(long_open && prefs.detail == TranscriptViewMode::Detailed);
             let mut members: Vec<Member> = Vec::new();
             let flush = |members: &mut Vec<Member>, closed: bool, lines: &mut Vec<ChatLine>| {
                 if members.is_empty() {
