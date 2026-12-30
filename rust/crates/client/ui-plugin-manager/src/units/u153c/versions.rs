@@ -478,8 +478,10 @@ pub fn render_section(
     let expandable = result.count > 0
         || matches!(check, Check::Refused { attempts, .. } if !attempts.is_empty());
     let expanded = expandable && disclosure.open;
+    // In a narrow column the count goes to a line of its own.
     let mut row = div()
         .flex()
+        .flex_wrap()
         .items_center()
         .gap(px(12.))
         .min_h(px(64.))
@@ -487,7 +489,7 @@ pub fn render_section(
         .py(px(12.))
         .when(expanded, |row| row.bg(p.alias_bg_module_platform))
         .child(glyph(result.tone, cx))
-        .child(summary_text(result.title, result.detail, cx));
+        .child(summary_text(result.title, result.detail, cx).flex_basis(px(120.)));
     let disclosure_label = |text| {
         div()
             .flex()
@@ -596,6 +598,7 @@ fn render_expanded(
     let row = || {
         div()
             .flex()
+            .flex_wrap()
             .items_center()
             .gap(px(12.))
             .py(px(12.))
@@ -672,6 +675,7 @@ fn render_expanded(
                 };
                 let main = div()
                     .flex_1()
+                    .flex_basis(px(100.))
                     .min_w_0()
                     .flex()
                     .flex_col()

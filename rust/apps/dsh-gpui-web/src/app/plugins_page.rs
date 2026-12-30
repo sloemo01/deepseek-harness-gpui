@@ -12,11 +12,13 @@
 mod translation;
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 mod cast;
+mod detail;
 mod forge;
 mod inspector;
 #[cfg(test)]
 mod list_baseline;
 mod mine;
+mod preview;
 mod scroll_places;
 mod timeline;
 
@@ -680,6 +682,8 @@ pub struct PluginManagerSurface {
     scroll_places: scroll_places::ScrollPlaces,
     scrollbar: Scrollbar,
     mine: mine::MineState,
+    detail: dsh_client_ui_plugin_manager::units::u151a::detail_plan::DetailState,
+    previews: preview::Previews,
     presets: AgentPresetSettingsState,
 }
 
@@ -813,6 +817,8 @@ impl PluginManagerSurface {
             scroll_places: Default::default(),
             scrollbar: Scrollbar::default(),
             mine: Default::default(),
+            detail: Default::default(),
+            previews: Default::default(),
             presets: Default::default(),
         };
         let effects = this.manager.act(Action::Load, now_ms());
@@ -2472,6 +2478,7 @@ impl PluginManagerSurface {
         self.document_key = None;
         self.document_read = None;
         self.documents.clear();
+        self.previews.clear();
     }
 
     pub(super) fn leave_page(&mut self) {
@@ -2503,7 +2510,6 @@ impl PluginManagerSurface {
     fn render_bundle_document(
         &mut self,
         slots: &mut SlotContent,
-        window: &Window,
         cx: &mut Context<Self>,
     ) {
         let key = match &self.navigation.view {
@@ -2545,11 +2551,9 @@ impl PluginManagerSurface {
             }));
         }
         let element = match self.documents.get(&key) {
-            Some(DocumentRead::Found(document)) => Some(document.render(
-                self.locale,
-                window.viewport_size().height.into(),
-                cx,
-            )),
+            // A document that is only the picture in the head adds nothing.
+            Some(DocumentRead::Found(document)) => (slots.preview.is_none() || !document.only_picture())
+                .then(|| document.render_page(self.locale, cx)),
             Some(DocumentRead::Absent) => None,
             Some(DocumentRead::Failed(failure)) => {
                 let failure = *failure;
@@ -2754,6 +2758,7 @@ impl PluginManagerSurface {
                     }
                     _ => {}
                 }
+                self.detail_follow(&action);
                 // Closing the dialog after an install opens what it added.
                 let added = (action == Action::CloseInstall)
                     .then(|| self.manager.snapshot().install.installed.clone())
@@ -2768,6 +2773,7 @@ impl PluginManagerSurface {
                 if matches!(view, View::Package { .. }) {
                     self.activated = None;
                 }
+                self.detail.close();
                 self.navigation.set_view(view);
                 cx.notify();
                 self.ensure_inputs(cx);
@@ -3330,8 +3336,10 @@ impl PluginManagerSurface {
             self.notice_started = None;
             return None;
         }
-        let text = self.notice_copy(&notice);
-        let hold = Duration::from_millis(toast_hold_ms(&text));
+        let (text, failure) = detail::toast_text(&notice.kind, self.notice_copy(&notice), self.locale);
+        // A toast with something to press stays long enough to reach it.
+        let shortest = if failure.is_some() { 6000 } else { 0 };
+        let hold = Duration::from_millis(toast_hold_ms(&text).max(shortest));
         self.arm_notice_timer(notice.seq, hold, cx);
         let (_, started) = self.notice_started.expect("notice timer armed");
         let elapsed = Duration::from_millis((clock_ms() - started).max(0.0) as u64);
@@ -3384,7 +3392,8 @@ impl PluginManagerSurface {
                         .line_height(px(22.0))
                         .opacity(entrance * exit)
                         .child(icon("warning-outline").color(p.alias_state_warn_label))
-                        .child(dsh_ui_prelude::div().min_w_0().child(text)),
+                        .child(dsh_ui_prelude::div().min_w_0().child(text))
+                        .children(failure.map(|failure| self.details_button(failure, cx))),
                 )
                 .into_any_element(),
         )
@@ -3505,6 +3514,7 @@ impl PluginManagerSurface {
             .iter()
             .map(|package| package.name.as_str())
             .collect();
+        self.detail.tabs.retain(|package, _| names.contains(package.as_str()));
         self.row_filter_editors
             .retain(|package, _| names.contains(package.as_str()));
         self.row_filter_subscriptions
@@ -3760,7 +3770,8 @@ impl Render for PluginManagerSurface {
             self.connectors = None;
         }
         self.ensure_versions(cx);
-        self.render_bundle_document(&mut slots, window, cx);
+        self.package_preview(&mut slots, cx);
+        self.render_bundle_document(&mut slots, cx);
         let theme = cx.theme();
         let body_scrollbar = self
             .scrollbar
@@ -3772,6 +3783,7 @@ impl Render for PluginManagerSurface {
             .right(px(2.0))
             .into_any_element();
         let mine = self.mine_input(cx);
+        let detail = self.detail_input(cx);
         let input = PageInput {
             snapshot: self.manager.snapshot(),
             navigation: &self.navigation,
@@ -3795,6 +3807,7 @@ impl Render for PluginManagerSurface {
             row_filter_editors: &self.row_filter_editors,
             activated: self.activated.as_deref(),
             mine,
+            detail,
         };
         let refresh_sequence = self
             .manager

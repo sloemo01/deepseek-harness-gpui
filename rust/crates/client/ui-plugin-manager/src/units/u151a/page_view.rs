@@ -58,7 +58,9 @@ use super::{
     style,
 };
 
+mod detail_view;
 mod mine_view;
+pub use detail_view::DetailInput;
 pub use mine_view::{MineGesture, MineInput};
 
 /// Gesture emitted by the page. `Manager` payloads are exactly the reducer's actions;
@@ -184,6 +186,8 @@ pub struct SlotContent {
     pub settings_sections: HashMap<String, Vec<AnyElement>>,
     pub bundle_documents: HashMap<String, Vec<AnyElement>>,
     pub package_switch_overlays: HashMap<String, AnyElement>,
+    /// The open plugin's picture and its width over its height, shown in the page's head.
+    pub preview: Option<(AnyElement, f32)>,
 }
 
 /// Inputs normally assembled from the framework seats.
@@ -220,6 +224,8 @@ pub struct PageInput<'a> {
     pub activated: Option<&'a str>,
     /// The left column of "My plugins".
     pub mine: MineInput,
+    /// What the person chose on the plugin pages.
+    pub detail: DetailInput,
 }
 
 pub(crate) fn tr(locale: Locale, key: &str, params: &[(&str, &str)]) -> String {
@@ -660,51 +666,6 @@ pub(crate) fn button(
     )
 }
 
-fn icon_button(
-    id: impl Into<ElementId>,
-    glyph: &'static str,
-    _label: String,
-    enabled: bool,
-    gesture: PageGesture,
-    dispatch: Dispatch,
-    cx: &App,
-) -> AnyElement {
-    let ink = cx.theme().palette.alias_label_caption;
-    let glyph = icon(glyph).size(14.0).color(ink);
-    ghost_button(id, glyph, enabled, gesture, dispatch, cx)
-}
-
-/// The primitive's 28px ghost button around a glyph.
-fn ghost_button(
-    id: impl Into<ElementId>,
-    glyph: impl IntoElement,
-    enabled: bool,
-    gesture: PageGesture,
-    dispatch: Dispatch,
-    cx: &App,
-) -> AnyElement {
-    let p = cx.theme().palette;
-    clickable(
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .size(px(28.0))
-            .rounded(px(radius::SM))
-            .when(enabled, |el| {
-                el.hover(move |style| style.bg(p.alias_interactive_bg_hover))
-            })
-            .child(glyph),
-        id.into(),
-        enabled,
-        gesture,
-        dispatch,
-        cx,
-    )
-    .into_any_element()
-}
-
 fn switch(
     id: impl Into<ElementId>,
     checked: bool,
@@ -993,60 +954,6 @@ fn can_switch(pkg: &PackageView, busy: bool) -> bool {
                 error.code == crate::units::u153b::protocol::ErrorCode::UnsupportedPlatform
                     || !(pkg.availability == Availability::Missing && pkg.install_target.is_some())
             })))
-}
-
-fn enable_switch(
-    pkg: &PackageView,
-    _title: &str,
-    busy: bool,
-    _locale: Locale,
-    dispatch: Dispatch,
-    cx: &App,
-    overlay: Option<AnyElement>,
-) -> AnyElement {
-    let enabled = can_switch(pkg, busy);
-    let name = pkg.name.clone();
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap(px(style::cards::TOGGLE_GAP))
-        // The surrounding card opens the plugin; the switch does not.
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(style::cards::PROGRESS))
-                .when(busy, |el| {
-                    el.child(state_dot(
-                        page_model::DotState::Ongoing,
-                        ElementId::Name(SharedString::from(format!(
-                            "package-progress-{}",
-                            pkg.name
-                        ))),
-                        cx,
-                    ))
-                }),
-        )
-        .child(
-            div()
-                .relative()
-                .child(switch(
-                    ElementId::Name(SharedString::from(format!("enable-{}", pkg.name))),
-                    pkg.enabled,
-                    enabled,
-                    PageGesture::Manager(ManagerAction::SetEnabled {
-                        package: name,
-                        enabled: !pkg.enabled,
-                    }),
-                    dispatch,
-                    cx,
-                ))
-                .children(overlay),
-        )
-        .into_any_element()
 }
 
 /// An official item's on/off switch for the row that registers it, laid out
@@ -1594,419 +1501,6 @@ pub fn detail_section_plan(inputs: DetailSectionInputs) -> Vec<DetailSectionKind
     }
     plan.push(DetailSectionKind::Contributed);
     plan
-}
-
-#[allow(clippy::too_many_arguments)]
-fn package_detail(
-    pkg: &PackageView,
-    snapshot: &Snapshot,
-    ledger: &ConfigLedger,
-    row_filters: &HashMap<String, String>,
-    row_filter_editors: &HashMap<String, Entity<ComposerInput>>,
-    version_disclosures: &HashMap<String, crate::units::u153c::versions::Disclosure>,
-    locale: Locale,
-    busy: bool,
-    return_tab: Option<String>,
-    slots: &mut SlotContent,
-    dispatch: Dispatch,
-    cx: &App,
-) -> AnyElement {
-    let p = cx.theme().palette;
-    let (title, description, beta) = display_package(pkg, |text| resolve_text(text, locale));
-    let status = package_status(pkg);
-    let newer = version_update(snapshot.versions.get(&pkg.name));
-    let mut actions = slots.detail_actions.remove(&pkg.name).unwrap_or_default();
-    if update_available(pkg) {
-        actions.push(icon_text_button(
-            ElementId::Name(SharedString::from(format!("update-{}", pkg.name))),
-            "refresh-outline",
-            tr0(locale, "update"),
-            false,
-            ButtonSize::Small,
-            ButtonTone::Normal,
-            !busy,
-            PageGesture::Manager(ManagerAction::UpdateCatalog(pkg.name.clone())),
-            dispatch.clone(),
-            cx,
-        ));
-    }
-    if let Some(version) = newer {
-        actions.push(icon_text_button(
-            ElementId::Name(SharedString::from(format!("update-version-{}", pkg.name))),
-            "refresh-outline",
-            tr(locale, "versionsUpdateLabel", &[("version", version)]),
-            true,
-            ButtonSize::Small,
-            ButtonTone::Normal,
-            !busy,
-            PageGesture::Manager(ManagerAction::OpenUpdate {
-                package: pkg.name.clone(),
-                version: version.to_owned(),
-            }),
-            dispatch.clone(),
-            cx,
-        ));
-    }
-    if pkg.installed || pkg.removable {
-        actions.push(icon_text_button(
-            ElementId::Name(SharedString::from(format!("uninstall-{}", pkg.name))),
-            "trash-outline",
-            tr0(locale, "uninstall"),
-            false,
-            ButtonSize::Small,
-            ButtonTone::Danger,
-            !busy && pkg.removable && pkg.read_only_reason.is_none(),
-            PageGesture::Manager(ManagerAction::Uninstall(pkg.name.clone())),
-            dispatch.clone(),
-            cx,
-        ));
-    }
-    actions.push(enable_switch(
-        pkg,
-        &title,
-        busy,
-        locale,
-        dispatch.clone(),
-        cx,
-        None,
-    ));
-
-    let mut tags = Vec::new();
-    if let Some(version) = &pkg.version {
-        // Oracle `.versionTag`: tabular numerals.
-        let mut font = dsh_ui_prelude::gpui::font(cx.theme().typography.text_family.clone());
-        font.features =
-            dsh_ui_prelude::gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
-        tags.push(
-            div()
-                .flex_none()
-                .font(font)
-                .child(tag(tr(locale, "versionTag", &[("version", version)]), None, cx))
-                .into_any_element(),
-        );
-    }
-    if beta {
-        tags.push(tag(
-            tr0(locale, "statusBeta"),
-            Some(p.alias_state_business_primary),
-            cx,
-        ));
-    }
-    tags.extend(status_tag(status, locale, cx));
-    if pkg.availability == Availability::Missing {
-        tags.push(tag(
-            tr0(
-                locale,
-                if pkg.installed {
-                    "statusMissingFiles"
-                } else {
-                    "statusNotInstalled"
-                },
-            ),
-            None,
-            cx,
-        ));
-    }
-    if update_available(pkg) || newer.is_some() {
-        tags.push(tag(
-            tr0(locale, "statusUpdateAvailable"),
-            Some(p.alias_state_business_primary),
-            cx,
-        ));
-    }
-    tags.extend(slots.detail_badges.remove(&pkg.name).unwrap_or_default());
-
-    let crumb_root = tr0(locale, "crumbRoot");
-    let back = return_tab.map(PageGesture::Tab);
-    let mut documents = slots.bundle_documents.remove(&pkg.name).unwrap_or_default();
-    let mut bundle_configs = if ledger.bundles.contains(&pkg.name) {
-        slots.bundle_configs.remove(&pkg.name).unwrap_or_default()
-    } else {
-        Vec::new()
-    };
-    let mut settings_sections = Vec::new();
-    for section in ledger
-        .sections
-        .iter()
-        .filter(|s| s.module.as_deref() == Some(pkg.name.as_str()))
-    {
-        settings_sections.extend(
-            slots
-                .settings_sections
-                .remove(&section.id)
-                .unwrap_or_default(),
-        );
-    }
-    let mut contributions = slots.detail_sections.remove(&pkg.name).unwrap_or_default();
-    let plan = detail_section_plan(DetailSectionInputs {
-        availability: pkg.availability,
-        error: pkg.error.is_some(),
-        row_count: pkg.rows.len(),
-        configured: ledger.bundles.contains(&pkg.name),
-        settings_sections: !settings_sections.is_empty(),
-        update: pkg.update,
-        source: pkg.source.is_some(),
-        installed: pkg.installed,
-        optional: pkg.optional,
-    });
-    let mut sections = Vec::new();
-    for kind in plan {
-        match kind {
-            DetailSectionKind::Document => sections.append(&mut documents),
-            DetailSectionKind::BundleConfig => sections.append(&mut bundle_configs),
-            DetailSectionKind::Settings => sections.append(&mut settings_sections),
-            DetailSectionKind::Rows => {
-                let key = pkg.name.clone();
-                sections.push(rows_section(
-                    pkg,
-                    &pkg.rows,
-                    row_filters.get(&key).map(String::as_str),
-                    row_filter_editors.get(&key).cloned(),
-                    locale,
-                    pkg.enabled,
-                    busy,
-                    |row| {
-                        row.declared
-                            .entry_id
-                            .as_ref()
-                            .is_some_and(|id| snapshot.busy.contains(&row_key(id)))
-                    },
-                    |row| {
-                        ledger
-                            .rows
-                            .contains(&row_config_key(&pkg.name, &row.declared.row_id))
-                            || ledger
-                                .sections
-                                .iter()
-                                .any(|s| s.module.as_deref() == Some(row.declared.module_name.as_str()))
-                    },
-                    dispatch.clone(),
-                    cx,
-                ));
-            }
-            DetailSectionKind::Versions => {
-                // A registry bundle's page mounts the list before its check answers, as
-                // the section does on mount; the Host reports a check once it starts.
-                let view_check = snapshot.versions.get(&pkg.name).map_or(
-                    crate::units::u153c::versions::Check::Checking,
-                    super::version_bridge::check,
-                );
-                let disclosure =
-                    version_disclosures
-                        .get(&pkg.name)
-                        .map_or_else(Default::default, |state| {
-                            crate::units::u153c::versions::Disclosure {
-                                open: state.open,
-                                prereleases: state.prereleases,
-                            }
-                        });
-                let version_dispatch =
-                    super::version_bridge::dispatch(pkg.name.clone(), dispatch.clone());
-                sections.push(
-                    crate::units::u153c::versions::render_section(
-                        &view_check,
-                        &disclosure,
-                        busy,
-                        &super::version_bridge::VersionCopy { locale },
-                        &version_dispatch,
-                        cx,
-                    )
-                    .into_any_element(),
-                );
-            }
-            DetailSectionKind::Source => {
-                if let Some(source) = source_section(pkg, locale, cx) {
-                    sections.push(source);
-                }
-            }
-            DetailSectionKind::Contributed => sections.append(&mut contributions),
-        }
-    }
-
-    div()
-        .flex()
-        .flex_col()
-        .child(detail_top(
-            crumb_root,
-            artwork(
-                pkg.meta.as_ref().and_then(|meta| meta.icon.as_deref()),
-                PluginArtworkKind::Default,
-                CARD_ARTWORK_SIZE,
-                false,
-                cx,
-            ),
-            actions,
-            back,
-            dispatch,
-            cx,
-        ))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(style::detail::MAIN_GAP))
-                .mt(px(style::detail::MAIN_TOP_MARGIN))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .flex_wrap()
-                        .gap(px(8.0))
-                        .child(
-                            text(
-                                title,
-                                style::detail::TITLE_FONT,
-                                style::detail::TITLE_LINE,
-                                p.alias_label_primary,
-                            )
-                            .font_weight(FontWeight::MEDIUM),
-                        )
-                        .children(tags),
-                )
-                .child(
-                    text(
-                        pkg.name.clone(),
-                        style::detail::NAME_FONT,
-                        style::detail::NAME_LINE,
-                        p.alias_label_tertiary,
-                    )
-                    .font_family(cx.theme().typography.code_family.clone()),
-                )
-                .children(description.map(|d| {
-                    text(
-                        d,
-                        style::detail::DESCRIPTION_FONT,
-                        style::detail::DESCRIPTION_LINE,
-                        p.alias_label_secondary,
-                    )
-                    .into_any_element()
-                })),
-        )
-        .children(
-            pkg.meta
-                .as_ref()
-                .and_then(|meta| meta.error.as_ref())
-                .map(|error| reason_line(tr(locale, "metadataError", &[("error", error)]), cx)),
-        )
-        .children(pkg.error.as_ref().map(|error| {
-            reason_line(
-                format!(
-                    "{}: {}",
-                    tr0(locale, "reasonLabel"),
-                    management_text(
-                        error.code,
-                        error.diagnostic.as_deref(),
-                        &error.incompatible,
-                        &error.platforms,
-                        false,
-                        &|key, params| tr(locale, key, params)
-                    )
-                ),
-                cx,
-            )
-        }))
-        .children(pkg.read_only_reason.map(|reason| {
-            let code = match reason {
-                crate::units::u153b::protocol::ReadOnlyReason::ManagementRequired => {
-                    crate::units::u153b::protocol::ErrorCode::ManagementRequired
-                }
-                crate::units::u153b::protocol::ReadOnlyReason::Unaddressable => {
-                    crate::units::u153b::protocol::ErrorCode::Unaddressable
-                }
-            };
-            reason_line(
-                management_text(code, None, &[], &[], false, &|key, params| {
-                    tr(locale, key, params)
-                }),
-                cx,
-            )
-        }))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(style::detail::SECTIONS_GAP))
-                .mt(px(style::detail::SECTIONS_TOP_MARGIN))
-                .children(sections),
-        )
-        .into_any_element()
-}
-
-fn item_detail(
-    item: &OfficialItem,
-    locale: Locale,
-    slots: &mut SlotContent,
-    dispatch: Dispatch,
-    cx: &App,
-) -> AnyElement {
-    let p = cx.theme().palette;
-    let subject = format!("item:{}", item.id);
-    let mut actions = slots.item_controls.remove(&item.id).unwrap_or_default();
-    actions.extend(slots.detail_actions.remove(&subject).unwrap_or_default());
-    let summary = slots.item_summaries.remove(&item.id).unwrap_or_default();
-    let page = slots.item_pages.remove(&item.id).unwrap_or_default();
-    let badges = slots.detail_badges.remove(&subject).unwrap_or_default();
-    let sections = slots.detail_sections.remove(&subject).unwrap_or_default();
-    div()
-        .flex()
-        .flex_col()
-        .child(detail_top(
-            tr0(locale, "crumbRoot"),
-            artwork(
-                item.icon.as_deref(),
-                item_artwork_kind(&item.id),
-                CARD_ARTWORK_SIZE,
-                false,
-                cx,
-            ),
-            actions,
-            None,
-            dispatch,
-            cx,
-        ))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(style::detail::MAIN_GAP))
-                .mt(px(style::detail::MAIN_TOP_MARGIN))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .flex_wrap()
-                        .gap(px(8.0))
-                        .child(
-                            text(
-                                item.label.clone(),
-                                style::detail::TITLE_FONT,
-                                style::detail::TITLE_LINE,
-                                p.alias_label_primary,
-                            )
-                            .font_weight(FontWeight::MEDIUM),
-                        )
-                        .children(badges),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .text_size(px(style::detail::DESCRIPTION_FONT))
-                        .line_height(px(style::detail::DESCRIPTION_LINE))
-                        .text_color(p.alias_label_secondary)
-                        .children(summary),
-                ),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(style::detail::SECTIONS_GAP))
-                .mt(px(style::detail::SECTIONS_TOP_MARGIN))
-                .children(page)
-                .children(sections),
-        )
-        .into_any_element()
 }
 
 fn add_existing_menu_item(
@@ -2671,13 +2165,16 @@ pub fn render_plugin_manager_page(
 ) -> AnyElement {
     let p = cx.theme().palette;
     let snapshot = input.snapshot;
+    // Read from here on, so that a page can take the whole input.
+    let navigation = input.navigation;
+    let ledger = input.ledger;
     let lists = derive_lists(&snapshot.packages);
     let selected_tab_exists = input.tabs.iter().any(|tab| tab.id == input.navigation.tab);
     let derived = derive_page(
         snapshot,
         &lists,
-        &input.navigation.view,
-        &input.navigation.tab,
+        &navigation.view,
+        &navigation.tab,
         selected_tab_exists,
     );
     #[cfg(feature = "test-support")]
@@ -2943,31 +2440,17 @@ pub fn render_plugin_manager_page(
                     ),
             );
         } else if let Some(pkg) = derived.open_package {
-            let busy = snapshot.bundle_busy(&pkg.name);
-            body = body.child(package_detail(
+            body = body.child(detail_view::package_page(
                 pkg,
-                snapshot,
-                input.ledger,
-                input.row_filters,
-                input.row_filter_editors,
-                input.version_disclosures,
-                input.locale,
-                busy,
+                &mut input,
                 derived.return_tab.clone(),
-                &mut input.slots,
                 dispatch.clone(),
                 cx,
             ));
-        } else if let View::Item { id } = &input.navigation.view
-            && let Some(item) = input.ledger.items.iter().find(|item| &item.id == id)
+        } else if let View::Item { id } = &navigation.view
+            && let Some(item) = ledger.items.iter().find(|item| &item.id == id)
         {
-            body = body.child(item_detail(
-                item,
-                input.locale,
-                &mut input.slots,
-                dispatch.clone(),
-                cx,
-            ));
+            body = body.child(detail_view::item_page(item, &mut input, dispatch.clone(), cx));
         }
     }
 
@@ -2989,6 +2472,27 @@ pub fn render_plugin_manager_page(
     }
     if mine && !one_column && loaded && !has_detail {
         body = body.child(mine_view::nothing_open(&input, &lists, cx));
+    }
+
+    if mine {
+        // A plugin's page lays itself out by the width of this column.
+        let width = input.detail.state.width.clone();
+        body = body.relative().child(
+            canvas(
+                move |bounds, window, _| {
+                    let measured = f32::from(bounds.size.width);
+                    if (width.replace(measured) - measured).abs() > 0.5 && has_detail {
+                        window.request_animation_frame();
+                    }
+                },
+                |_, (), _, _| {},
+            )
+            .absolute()
+            .top_0()
+            .left_0()
+            .w_full()
+            .h(px(0.0)),
+        );
     }
 
     // Full width, so a card's highlight can reach past the column.
@@ -3096,19 +2600,28 @@ pub fn render_plugin_manager_page(
         .child(content)
         .children(bar);
 
-    if snapshot.add_menu_open {
+    let add_menu_open = snapshot.add_menu_open;
+    let detail_menu_open = input.detail.state.menu.is_some();
+    if add_menu_open || detail_menu_open {
         let close_dispatch = dispatch.clone();
+        let close_detail = input.detail.on.clone();
         root = root.on_click(move |_, window, cx| {
-            emit(
-                &close_dispatch,
-                PageGesture::Manager(ManagerAction::CloseAddMenu),
-                window,
-                cx,
-            );
+            if add_menu_open {
+                emit(
+                    &close_dispatch,
+                    PageGesture::Manager(ManagerAction::CloseAddMenu),
+                    window,
+                    cx,
+                );
+            }
+            if detail_menu_open {
+                close_detail(crate::units::u151a::detail_plan::DetailGesture::CloseMenu, window, cx);
+            }
         });
     }
 
     let viewport = (input.viewport_width, input.viewport_height);
+    root = root.children(detail_view::failure_dialog(&input, viewport, cx));
     if snapshot.install.open {
         root = root.child(super::install_view::install_dialog(
             &snapshot.install,

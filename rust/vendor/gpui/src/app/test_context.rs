@@ -842,6 +842,17 @@ impl VisualTestContext {
         self.update(|window, _| window.rendered_frame.debug_bounds.get(selector).copied())
     }
 
+    /// Forget where all elements are and draw again. The bounds of an element
+    /// that is no longer drawn are kept otherwise.
+    pub fn redraw_debug_bounds(&mut self) {
+        self.update(|window, _| {
+            window.rendered_frame.debug_bounds.clear();
+            window.next_frame.debug_bounds.clear();
+            window.refresh();
+        });
+        self.run_until_parked();
+    }
+
     /// Draw an element to the window. Useful for simulating events or actions
     pub fn draw<E>(
         &mut self,

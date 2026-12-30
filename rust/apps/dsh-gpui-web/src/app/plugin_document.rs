@@ -120,7 +120,40 @@ impl PluginDocument {
         Ok(Some(Self { nodes, images }))
     }
 
+    /// Whether the document is one picture and nothing else.
+    pub(super) fn only_picture(&self) -> bool {
+        fn bare(node: &MdNode) -> bool {
+            match &node.kind {
+                MdKind::Image { .. } => true,
+                MdKind::Text(text) => text.trim().is_empty(),
+                MdKind::Root | MdKind::Paragraph => node.children.iter().all(bare),
+                _ => false,
+            }
+        }
+        image_destinations(&self.nodes).len() == 1 && self.nodes.iter().all(bare)
+    }
+
+    /// The document in a scroll region of its own.
     pub(super) fn render(&self, locale: Locale, viewport_height: f32, cx: &App) -> AnyElement {
+        let labels = DetailDocumentLabels::new(locale, cx);
+        // Oracle `DetailDocument.module.css` `.document`: a scroll region capped
+        // at `min(560px, 60vh)` between two hairlines, 12px of vertical padding.
+        div()
+            .id(labels.title)
+            .w_full()
+            .min_w_0()
+            .max_h(px((viewport_height * 0.6).min(560.0)))
+            .py(px(12.0))
+            .overflow_y_scroll()
+            .border_t(px(0.5))
+            .border_b(px(0.5))
+            .border_color(cx.theme().palette.alias_border_l1)
+            .child(self.render_page(locale, cx))
+            .into_any_element()
+    }
+
+    /// The whole document, scrolled by the page it is on.
+    pub(super) fn render_page(&self, locale: Locale, cx: &App) -> AnyElement {
         let labels = DetailDocumentLabels::new(locale, cx);
         let images = self.images.clone();
         let delegate = MarkdownDelegate {
@@ -144,18 +177,9 @@ impl PluginDocument {
             delegate,
         );
         context.omit_html = true;
-        // Oracle `DetailDocument.module.css` `.document`: a scroll region capped
-        // at `min(560px, 60vh)` between two hairlines, 12px of vertical padding.
         div()
-            .id(labels.title)
             .w_full()
             .min_w_0()
-            .max_h(px((viewport_height * 0.6).min(560.0)))
-            .py(px(12.0))
-            .overflow_y_scroll()
-            .border_t(px(0.5))
-            .border_b(px(0.5))
-            .border_color(cx.theme().palette.alias_border_l1)
             .child(render_document(&self.nodes, &mut context, cx))
             .into_any_element()
     }

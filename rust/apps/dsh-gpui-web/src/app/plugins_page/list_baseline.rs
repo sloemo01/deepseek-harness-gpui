@@ -4,7 +4,8 @@ use super::*;
 use crate::stack_segment::measurement::{current, measured};
 use dsh_client_ui_plugin_manager::units::{
     u151a::{
-        INSTALLED_TAB, MineInput,
+        DetailInput, INSTALLED_TAB, MineInput,
+        detail_plan::DetailState,
         mine_model::GroupId,
         page_view::InstalledCardProbe,
     },
@@ -140,6 +141,7 @@ impl Render for Installed {
                 install_registry_editor: None,
                 row_filter_editors: &HashMap::new(),
                 activated: None,
+                detail: Default::default(),
             },
             self.dispatch.clone(),
             cx,
@@ -416,6 +418,102 @@ fn baseline(rows: usize, probe: bool) {
             open/wheel/bottom/top/closed-retained {bytes:?}"
         );
     }
+    app.quit();
+}
+
+/// One installed plugin's page, with what its buttons sent.
+struct Opened {
+    manager: Manager,
+    detail: DetailState,
+    sent: Rc<RefCell<Vec<PageGesture>>>,
+}
+
+impl Render for Opened {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let viewport = window.viewport_size();
+        let page = cx.weak_entity();
+        let sent = self.sent.clone();
+        let navigation = Navigation {
+            view: View::Package {
+                name: format!("{PREFIX}0000"),
+                origin: Default::default(),
+            },
+            ..Navigation::default()
+        };
+        render_plugin_manager_page(
+            PageInput {
+                snapshot: self.manager.snapshot(),
+                navigation: &navigation,
+                ledger: &ConfigLedger::default(),
+                tabs: &[],
+                locale: Locale::En,
+                animate_loading: false,
+                viewport_width: viewport.width.into(),
+                viewport_height: viewport.height.into(),
+                install_spec_focused: false,
+                scroll: Default::default(),
+                body_scrollbar: None,
+                mine: MineInput::default(),
+                slots: SlotContent::default(),
+                row_filters: &HashMap::new(),
+                version_disclosures: &HashMap::new(),
+                install_guide_open: false,
+                install_spec_editor: None,
+                install_registry_editor: None,
+                row_filter_editors: &HashMap::new(),
+                activated: None,
+                detail: DetailInput {
+                    state: self.detail.clone(),
+                    on: Rc::new(move |gesture, _, cx| {
+                        let _ = page.update(cx, |page, cx| {
+                            page.detail.apply(gesture);
+                            cx.notify();
+                        });
+                    }),
+                },
+            },
+            Rc::new(move |gesture, _, _| sent.borrow_mut().push(gesture)),
+            cx,
+        )
+    }
+}
+
+#[test]
+fn a_plugin_page_keeps_uninstall_in_its_menu_and_moves_the_facts_into_a_tab() {
+    let mut app = TestAppContext::single();
+    app.update(|cx| dsh_ui_prelude::init(cx, dsh_ui_prelude::Appearance::Dark, Locale::En));
+    let sent = Rc::new(RefCell::new(Vec::new()));
+    let (_, cx) = app.add_window_view({
+        let sent = sent.clone();
+        move |_, _| Opened {
+            manager: loaded_manager(1),
+            detail: DetailState::default(),
+            sent,
+        }
+    });
+    cx.simulate_resize(size(px(1280.0), px(900.0)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("plugin-detail-enable").is_some());
+    assert!(cx.debug_bounds("plugin-detail-information").is_some());
+    assert!(cx.debug_bounds("plugin-detail-tab-information").is_none());
+    assert!(cx.debug_bounds("plugin-detail-uninstall").is_none());
+    let more = cx.debug_bounds("plugin-detail-more").expect("the menu button");
+    cx.simulate_click(more.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    let uninstall = cx.debug_bounds("plugin-detail-uninstall").expect("the menu");
+    cx.simulate_click(uninstall.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    let name = format!("{PREFIX}0000");
+    assert!(sent.borrow().contains(&PageGesture::Manager(Action::Uninstall(name))));
+
+    cx.simulate_resize(size(px(390.0), px(900.0)));
+    cx.run_until_parked();
+    cx.redraw_debug_bounds();
+    assert!(cx.debug_bounds("plugin-detail-information").is_none());
+    let tab = cx.debug_bounds("plugin-detail-tab-information").expect("the third tab");
+    cx.simulate_click(tab.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("plugin-detail-information").is_some());
     app.quit();
 }
 

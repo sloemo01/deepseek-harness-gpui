@@ -2211,6 +2211,7 @@ impl Render for PluginManagerSurface {
             row_filter_editors: &self.row_filter_editors,
             activated: self.activated.as_deref(),
             mine: Default::default(),
+            detail: Default::default(),
         };
         let refresh_sequence = self
             .manager
