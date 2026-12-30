@@ -185,6 +185,19 @@ fn trajectory_ledger_and_timeline_5000_events(cx: &mut TestAppContext) {
     run(cx, 5_000);
 }
 
+/// Every event of a turn names the turn. If each had a copy of it, the work
+/// would grow with the square of the steps, and the click on the tab would hang.
+#[gpui::test]
+fn a_turn_with_twice_the_steps_takes_twice_the_work(_: &mut TestAppContext) {
+    let peak = |steps: usize| {
+        let mut feed = Feed::default();
+        assert!(feed.receive(&json!({"type": "snapshot", "records": log(2 + steps * 4)})));
+        measured(|| drop(feed.snapshot())).peak
+    };
+    let (one, two) = (peak(150), peak(300));
+    assert!(two * 10 < one * 25, "{one} B for 150 steps, {two} B for 300");
+}
+
 #[derive(Default)]
 struct ReleasePage(Option<gpui::AnyView>);
 

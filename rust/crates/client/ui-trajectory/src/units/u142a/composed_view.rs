@@ -227,6 +227,12 @@ impl TrajectoryView {
         self.table.update(cx, |table, cx| table.set_quiet(quiet, cx));
     }
 
+    /// See [`TrajectoryTable::set_bottom_clearance`].
+    pub fn set_bottom_clearance(&mut self, clearance: f32, cx: &mut Context<Self>) {
+        self.input.bottom_clearance = clearance;
+        self.table.update(cx, |table, cx| table.set_bottom_clearance(clearance, cx));
+    }
+
     /// Where the ledger was laid out last.
     pub fn ledger_place(&self) -> Rc<Cell<Bounds<Pixels>>> {
         self.ledger_place.clone()

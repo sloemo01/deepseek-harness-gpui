@@ -13,6 +13,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use dsh_prelude::serde::{Deserialize, Serialize};
 use dsh_prelude::serde_json::Value;
@@ -172,22 +173,23 @@ pub struct TurnLocation {
     pub end: Option<SessionEventLike>,
     pub status: LocationStatus,
     #[serde(default)]
-    pub steps: Vec<StepLocation>,
+    pub steps: Vec<Arc<StepLocation>>,
     #[serde(default)]
     pub data: LocationDataValues,
 }
 
-/// Engine-owned placement of one matched event in the Session hierarchy.
+/// Engine-owned placement of one matched event in the Session hierarchy. The
+/// events of a turn share its location: a long turn has thousands of them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum ConversationLocation {
     Session,
     Turn {
-        turn: Box<TurnLocation>,
+        turn: Arc<TurnLocation>,
     },
     Step {
-        turn: Box<TurnLocation>,
-        step: Box<StepLocation>,
+        turn: Arc<TurnLocation>,
+        step: Arc<StepLocation>,
     },
     Unresolved,
 }
@@ -202,7 +204,7 @@ impl Default for ConversationLocation {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ConversationTimelineSnapshot {
     pub turn_order: Vec<u64>,
-    pub turns: BTreeMap<u64, TurnLocation>,
+    pub turns: BTreeMap<u64, Arc<TurnLocation>>,
 }
 
 /// One definition-owned value attached to a turn or step.
@@ -367,16 +369,17 @@ impl ConversationLocationIndex {
         for turn in self.timeline.turns.values_mut() {
             let next = turn_values.remove(&turn.turn).unwrap_or_default();
             if turn.data != next {
-                turn.data = next;
+                Arc::make_mut(turn).data = next;
                 self.changed_turns.insert(turn.turn);
                 changed = true;
             }
-            for step in &mut turn.steps {
+            for at in 0..turn.steps.len() {
+                let step = &turn.steps[at];
                 let next = step_values
                     .remove(&(step.turn, step.step))
                     .unwrap_or_default();
                 if step.data != next {
-                    step.data = next;
+                    Arc::make_mut(&mut Arc::make_mut(turn).steps[at]).data = next;
                     self.changed_turns.insert(turn.turn);
                     changed = true;
                 }
@@ -408,7 +411,7 @@ impl ConversationLocationIndex {
         let _ = owner;
         match data {
             ConversationLocationData::Turn { turn, key, .. } => {
-                if let Some(location) = self.timeline.turns.get_mut(turn) {
+                if let Some(location) = self.timeline.turns.get_mut(turn).map(Arc::make_mut) {
                     let changed = location.data.remove(key).is_some();
                     if changed {
                         self.changed_turns.insert(*turn);
@@ -420,9 +423,11 @@ impl ConversationLocationIndex {
                 turn, step, key, ..
             } => {
                 if let Some(location) = self.timeline.turns.get_mut(turn).and_then(|turn| {
-                    turn.steps
+                    Arc::make_mut(turn)
+                        .steps
                         .iter_mut()
                         .find(|candidate| candidate.step == *step)
+                        .map(Arc::make_mut)
                 }) {
                     let changed = location.data.remove(key).is_some();
                     if changed {
@@ -443,7 +448,7 @@ impl ConversationLocationIndex {
         let _ = owner;
         match data {
             ConversationLocationData::Turn { turn, key, value } => {
-                if let Some(location) = self.timeline.turns.get_mut(turn) {
+                if let Some(location) = self.timeline.turns.get_mut(turn).map(Arc::make_mut) {
                     let old = location.data.insert(key.clone(), value.clone());
                     let changed = old.as_ref() != Some(value);
                     if changed {
@@ -459,9 +464,11 @@ impl ConversationLocationIndex {
                 value,
             } => {
                 if let Some(location) = self.timeline.turns.get_mut(turn).and_then(|turn| {
-                    turn.steps
+                    Arc::make_mut(turn)
+                        .steps
                         .iter_mut()
                         .find(|candidate| candidate.step == *step)
+                        .map(Arc::make_mut)
                 }) {
                     let old = location.data.insert(key.clone(), value.clone());
                     let changed = old.as_ref() != Some(value);
@@ -606,7 +613,7 @@ impl ConversationLocationIndex {
             steps.sort_by(|left, right| compare_seq(left.first_seq, right.first_seq));
             let steps = steps
                 .into_iter()
-                .map(|step| StepLocation {
+                .map(|step| Arc::new(StepLocation {
                     turn: step.turn,
                     step: step.step,
                     start: step.start.clone(),
@@ -626,11 +633,11 @@ impl ConversationLocationIndex {
                         })
                         .map(|step| step.data.clone())
                         .unwrap_or_default(),
-                })
+                }))
                 .collect();
             next_turns.insert(
                 draft.turn,
-                TurnLocation {
+                Arc::new(TurnLocation {
                     turn: draft.turn,
                     start: draft.start.clone(),
                     end: draft.end.clone(),
@@ -645,7 +652,7 @@ impl ConversationLocationIndex {
                     data: previous_turn
                         .map(|turn| turn.data.clone())
                         .unwrap_or_default(),
-                },
+                }),
             );
         }
         let turn_order: Vec<u64> = ordered.iter().map(|draft| draft.turn).collect();
@@ -792,17 +799,17 @@ impl ConversationLocationIndex {
         };
         let Some(step_number) = step_number else {
             return ConversationLocation::Turn {
-                turn: Box::new(turn.clone()),
+                turn: turn.clone(),
             };
         };
         if let Some(step) = turn.steps.iter().find(|step| step.step == step_number) {
             ConversationLocation::Step {
-                turn: Box::new(turn.clone()),
-                step: Box::new(step.clone()),
+                turn: turn.clone(),
+                step: step.clone(),
             }
         } else {
             ConversationLocation::Turn {
-                turn: Box::new(turn.clone()),
+                turn: turn.clone(),
             }
         }
     }

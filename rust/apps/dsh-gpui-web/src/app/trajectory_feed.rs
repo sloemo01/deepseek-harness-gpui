@@ -383,29 +383,29 @@ fn location(wire: WireLocation) -> ConversationLocation {
         WireStatus::Closed => LocationStatus::Closed,
         WireStatus::Unknown => LocationStatus::Unknown,
     };
-    let boundary = |event: Option<SessionEventLike>| {
-        event.map(|event| LocationBoundary {
+    let boundary = |event: &Option<SessionEventLike>| {
+        event.as_ref().map(|event| LocationBoundary {
             seq: event.seq,
             time: event.time as f64,
         })
     };
-    let turn_of = |turn: dsh_client_ui_conversation::units::u118b::TurnLocation| TurnLocation {
+    let turn_of = |turn: &dsh_client_ui_conversation::units::u118b::TurnLocation| TurnLocation {
         turn: turn.turn as u32,
-        end: boundary(turn.end),
+        end: boundary(&turn.end),
         status: status(turn.status),
     };
     match wire {
         WireLocation::Session => ConversationLocation::Session,
         WireLocation::Unresolved => ConversationLocation::Unresolved,
         WireLocation::Turn { turn } => ConversationLocation::Turn {
-            turn: turn_of(*turn),
+            turn: turn_of(&turn),
         },
         WireLocation::Step { turn, step } => ConversationLocation::Step {
-            turn: turn_of(*turn),
+            turn: turn_of(&turn),
             step: StepLocation {
                 turn: step.turn as u32,
                 step: step.step as u32,
-                end: boundary(step.end),
+                end: boundary(&step.end),
                 status: status(step.status),
             },
         },

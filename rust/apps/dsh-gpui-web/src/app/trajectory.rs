@@ -424,7 +424,7 @@ impl Hero {
             && (trajectory.clearance - clearance).abs() > 0.5
         {
             trajectory.clearance = clearance;
-            self.schedule_trajectory(cx);
+            trajectory.view.update(cx, |view, cx| view.set_bottom_clearance(clearance, cx));
         }
     }
 }
@@ -442,6 +442,24 @@ mod tests {
                 div().flex_1().min_h_0().w_full().child(self.0.clone()),
             )
         }
+    }
+
+    #[gpui::test]
+    fn the_composers_height_does_not_derive_the_trajectory_again(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::init(cx, dsh_ui_prelude::Appearance::Dark, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (hero, cx) = cx.add_window_view(Hero::new);
+        hero.update_in(cx, |hero, window, cx| {
+            hero.load_fixture(window, cx);
+            hero.open_trajectory(window, cx);
+            hero.trajectory.as_mut().unwrap().scheduled = false;
+            hero.set_trajectory_clearance(321.0, cx);
+            let trajectory = hero.trajectory.as_ref().unwrap();
+            assert_eq!(trajectory.clearance, 337.0);
+            assert!(!trajectory.scheduled, "a second pass over the whole chat");
+        });
     }
 
     /// The place of an open entry, 402 px being the width of a phone.

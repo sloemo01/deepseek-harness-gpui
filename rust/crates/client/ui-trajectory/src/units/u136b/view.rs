@@ -280,6 +280,13 @@ impl TrajectoryTable {
         }
     }
 
+    /// Leave room at the ledger's end for what floats over it.
+    pub fn set_bottom_clearance(&mut self, clearance: f32, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.snapshot.bottom_clearance, clearance) != clearance {
+            cx.notify();
+        }
+    }
+
     /// Replace host-owned inputs. External selection/focus/inspect requests
     /// are consumed exactly once per generation or call id.
     pub fn update_snapshot(&mut self, snapshot: TrajectoryTableSnapshot, cx: &mut Context<Self>) {
