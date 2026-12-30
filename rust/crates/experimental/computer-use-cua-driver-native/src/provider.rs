@@ -2567,6 +2567,9 @@ fn title(tool: &Tool, arguments: &Value) -> String {
     let detail = match tool.name {
         "launch_app" | "list_windows" => arguments["app"].as_str().map(str::to_owned),
         "type_text" => arguments["text"].as_str().map(str::to_owned),
+        "set_value" if arguments["select"].is_object() => {
+            arguments["value"].as_str().map(|text| format!("select {text}"))
+        }
         "set_value" => arguments["value"].as_str().map(str::to_owned),
         "click" => arguments["action"].as_str().map(str::to_owned),
         "press_key" => arguments["key"].as_str().map(str::to_owned),

@@ -51,6 +51,7 @@ Reapply these DSH changes when updating the vendor tree:
 
 - `cua-driver-core/src/interactive_input.rs` and `platform-macos/src/input/interactive.rs`: the event `RelativeMove` sets a mouse event's delta fields without moving the pointer, for games that capture the mouse.
 - `platform-macos/src/input/ax_actions.rs`: `click` also takes the actions `increment` and `decrement`, which element rows list.
+- `platform-macos/src/tools/select_text.rs` and `set_value.rs`: `set_value` with `select` selects a passage in an element's text, or puts the cursor beside it, and reads the selection back.
 - `platform-macos/src/focus_arbiter.rs`: `key_and_mouse_ages` tells the host, apart from each other, how long ago the person last pressed a key and used the mouse.
 
 Build and package the native client and helper together. The Live View bridge is local to an embedded host, not the remote or separate-process backend. Tests can run without screen or input access with `cargo test --locked -p dsh-computer-use` from this directory.

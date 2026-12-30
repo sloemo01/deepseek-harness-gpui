@@ -74,6 +74,10 @@ fn def() -> &'static ToolDef {
                     "description": "Window ID. Omit with element_token."
                 },
                 "element_token": cua_driver_core::tool_schema::element_token_schema(),
+                "select": {
+                    "type": "object",
+                    "description": "Select `value` in the element's text instead of replacing its text. `prefix` and `suffix` pick one of several matches; `type` is text, cursor_before or cursor_after."
+                },
                 "value": {
                     "type": "string",
                     "description": "New value, coerced to the element's type."
@@ -144,6 +148,20 @@ impl Tool for SetValueTool {
             super::refuse_if_disabled(pid, window_id, &element_guard, "set_value", false).await
         {
             return refusal;
+        }
+
+        // With `select`, `value` is a passage to select: nothing is written.
+        if let Some(options) = args.get("select").cloned() {
+            let (guard, text) = (element_guard.clone(), value.to_string());
+            let done = tokio::task::spawn_blocking(move || unsafe {
+                super::select_text::select(guard.as_ptr() as AXUIElementRef, &text, &options)
+            })
+            .await;
+            return match done {
+                Ok(Ok(())) => ToolResult::text("Selected; the selection reads back as asked."),
+                Ok(Err(error)) => ToolResult::error(format!("set_value select: {error}")),
+                Err(error) => ToolResult::error(format!("task error: {error}")),
+            };
         }
 
         // A file's name as Finder lists it takes an AXValue write and reads it

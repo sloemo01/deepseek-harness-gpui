@@ -1640,6 +1640,9 @@
     ],
     "type": "string"
    },
+   "select": {
+    "type": "object"
+   },
    "session": {
     "type": "string"
    },

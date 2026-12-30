@@ -282,6 +282,16 @@ pub const TOOLS: &[Tool] = &[
             "pid": element_pid(),
             "element_token": { "type": "string", "required": true },
             "value": { "type": "string", "required": true },
+            "select": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Select value inside a text element instead of replacing its text.",
+                "properties": {
+                    "prefix": { "type": "string", "description": "Text just before value, when it appears more than once." },
+                    "suffix": { "type": "string" },
+                    "type": { "type": "string", "enum": ["text", "cursor_before", "cursor_after"], "description": "Default text; the others only place the cursor." },
+                },
+            },
             "picture": picture(),
         }),
     },
@@ -513,6 +523,12 @@ mod tests {
     fn click_can_do_any_listed_action() {
         let parameters = (tool("click").unwrap().parameters)();
         assert_eq!(parameters["action"]["type"], "string");
+    }
+
+    #[test]
+    fn set_value_can_select_text_instead() {
+        let parameters = (tool("set_value").unwrap().parameters)();
+        assert_eq!(parameters["select"]["properties"]["type"]["enum"][1], "cursor_before");
     }
 
     /// DSH refuses to mount the whole computer-use plugin when one tool's
