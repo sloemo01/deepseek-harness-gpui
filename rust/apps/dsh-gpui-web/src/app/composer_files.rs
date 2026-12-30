@@ -224,6 +224,9 @@ fn glide(strip: &mut Strip) {
     let Some(target) = strip.target else {
         return;
     };
+    // The viewport or file list may have changed since the arrow was pressed.
+    let target = target.clamp(-f32::from(strip.handle.max_offset().width), 0.0);
+    strip.target = Some(target);
     let x = f32::from(strip.handle.offset().x);
     if (target - x).abs() < 1.0 {
         scroll_to(&strip.handle, target);
@@ -1177,6 +1180,15 @@ mod tests {
     use dsh_client_ui_subagent::units::u156a::{SubagentAddress, SubagentMode};
     use gpui::TestAppContext;
     use serde_json::json;
+
+    #[test]
+    fn paging_settles_if_the_remaining_attachments_now_fit() {
+        let mut strip = Strip { target: Some(-240.0), ..Strip::default() };
+        assert_eq!(strip.handle.max_offset().width, px(0.0));
+        glide(&mut strip);
+        assert_eq!(strip.handle.offset().x, px(0.0));
+        assert!(strip.target.is_none(), "request no more frames for an unreachable offset");
+    }
 
     #[gpui::test]
     fn a_populated_attachment_strip_leaves_an_empty_composer_closed(cx: &mut TestAppContext) {
