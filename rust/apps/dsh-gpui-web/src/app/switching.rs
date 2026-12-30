@@ -47,6 +47,37 @@ impl Known {
     }
 }
 
+/// Retain only explicit turn folds; work groups and old transcript rows are
+/// never part of this cache. Keep the newest choices when a chat has many.
+#[derive(Default)]
+pub(super) struct KnownFolds(Vec<(String, Box<[u64]>)>);
+
+impl KnownFolds {
+    pub(super) fn keep(&mut self, id: &str, expanded: &std::collections::HashSet<String>) {
+        use std::{cmp::Reverse, collections::BinaryHeap};
+        const PER_CHAT: usize = 128;
+        let mut newest = BinaryHeap::<Reverse<u64>>::new();
+        for turn in expanded.iter().filter_map(|key| key.strip_prefix("turn:")?.strip_suffix(":closed")?.parse::<u64>().ok()) {
+            if newest.len() < PER_CHAT {
+                newest.push(Reverse(turn));
+            } else if let Some(mut oldest) = newest.peek_mut() && turn > oldest.0 {
+                *oldest = Reverse(turn);
+            }
+        }
+        self.0.retain(|(kept, _)| kept != id);
+        if newest.is_empty() { return; }
+        if self.0.len() == KNOWN { self.0.remove(0); }
+        self.0.push((id.to_owned(), newest.into_iter().map(|turn| turn.0).collect()));
+    }
+
+    pub(super) fn restore(&mut self, id: &str, expanded: &mut std::collections::HashSet<String>) {
+        if let Some(ix) = self.0.iter().position(|(kept, _)| kept == id) {
+            let (_, turns) = self.0.remove(ix);
+            expanded.extend(turns.iter().map(|turn| format!("turn:{turn}:closed")));
+        }
+    }
+}
+
 /// The way from one conversation to the next.
 pub(super) struct Switch {
     /// The conversation being left, and its opacity when it was left.

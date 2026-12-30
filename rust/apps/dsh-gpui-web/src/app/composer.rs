@@ -805,7 +805,23 @@ impl Turn {
             self.install_parked_clock(next.last());
             return;
         }
-        let landed = reading.and_then(|reading| reading.find(&next));
+        let landed = reading.or_else(|| {
+            // A completion inserts the duration row and can regroup work
+            // above the reader without changing the reply they are reading.
+            if self.follow.is_following() || matches!(next.last(), Some(ChatLine::Live { .. })) {
+                return None;
+            }
+            let previous = self.lines.borrow();
+            if !matches!(previous.last(), Some(ChatLine::Live { .. }))
+                || !next.iter().rev().find_map(|line| match line {
+                    ChatLine::Disclosure { expanded, .. } => Some(*expanded),
+                    _ => None,
+                }).unwrap_or(false)
+            {
+                return None;
+            }
+            self.follow.position(&self.list, &previous)
+        }).and_then(|reading| reading.find(&next));
         self.parked_reader = false;
         self.drawn_after_drop = dropped;
         #[cfg(test)]
@@ -998,6 +1014,7 @@ impl Hero {
             let prefs = self.turn.prefs;
             let previous_session = self.turn.session.clone();
             if let Some(previous) = previous_session.clone() {
+                self.known_folds.keep(&previous, &self.turn.expanded);
                 match self.turn.follow.position(&self.turn.list, &self.turn.lines.borrow()) {
                     Some(position) => self.reading_positions.insert(previous, position),
                     None => self.reading_positions.remove(&previous),
@@ -1029,6 +1046,7 @@ impl Hero {
             self.restore_draft(id);
             self.sync_quote_chips(cx);
             if let Some(id) = id {
+                self.known_folds.restore(id, &mut self.turn.expanded);
                 super::message_images::files_changed(id);
                 self.turn.session = Some(id.to_owned());
                 if self.turn.opening {

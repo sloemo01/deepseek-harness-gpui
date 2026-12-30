@@ -897,10 +897,25 @@ pub(super) fn derive_lines(
             || failed_turn
             || !prefs.folds_turns()
             || duration_ms.is_none();
-        // "On next message" keeps the newest finished turn open; a click there
-        // records a collapse, which outlives the next message.
-        let closed_key = format!("{turn_key}:closed");
-        let auto_open = prefs.collapse_on_next_input && latest;
+        // Count replies, not their text blocks. A clipped head can hide replies
+        // but must not collapse the visible work before its first page arrives.
+        let long_open = !always_open && !prefs.final_reply_only && (
+            head.turn.is_some() && head.turn == group.turn || {
+                let mut prior = None;
+                group.replies.iter().filter(|reply| {
+                    if let Some(seq) = reply.seq && prior != Some(seq)
+                        && matches!(&reply.content, TranscriptRowContent::Raw(text) if !text.trim().is_empty())
+                    {
+                        prior = Some(seq);
+                        true
+                    } else { false }
+                }).nth(6).is_some()
+            }
+        );
+        // The collapse choice survives both a new turn and paging in the user
+        // row that ordinarily supplies the turn's display key.
+        let closed_key = group.turn.map_or_else(|| format!("{turn_key}:closed"), |turn| format!("turn:{turn}:closed"));
+        let auto_open = long_open || prefs.collapse_on_next_input && latest;
         let stored_closed = expanded.contains(&closed_key);
         let stored_open = expanded.contains(&turn_key);
         let open = always_open || !stored_closed && (auto_open || stored_open);
@@ -909,7 +924,7 @@ pub(super) fn derive_lines(
                 || (prefs.final_reply_only && group.replies.len() > 1));
         let disclosure = duration_ms.map(|duration_ms| ChatLine::Disclosure {
             key: group.turn.map_or_else(|| format!("{turn_key}:process"), |turn| format!("turn:{turn}:process")),
-            toggle: if open && !stored_open || stored_closed {
+            toggle: if open && auto_open || stored_closed {
                 closed_key
             } else {
                 turn_key.clone()
@@ -1043,7 +1058,7 @@ pub(super) fn derive_lines(
             let mut tree: HashMap<String, Branch> = HashMap::new();
             // Verbose work details shows program rows open without a toggle.
             let programs_open = prefs.detail == TranscriptViewMode::Verbose;
-            let grouped = prefs.group_steps(!running_turn, latest);
+            let grouped = prefs.group_steps(!running_turn, latest && !long_open);
             let mut members: Vec<Member> = Vec::new();
             let flush = |members: &mut Vec<Member>, closed: bool, lines: &mut Vec<ChatLine>| {
                 if members.is_empty() {
@@ -5059,6 +5074,10 @@ fn whale_tail(color: gpui::Rgba, font_size: f32, key: &str) -> AnyElement {
     ));
     gpui::img(image).flex_none().size(size).into_any_element()
 }
+
+#[cfg(test)]
+#[path = "chat/long_run_tests.rs"]
+mod long_run_tests;
 
 #[cfg(test)]
 #[test]

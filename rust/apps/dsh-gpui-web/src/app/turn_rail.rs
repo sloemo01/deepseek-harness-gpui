@@ -1044,7 +1044,7 @@ impl Hero {
     }
 
     /// Fold an older history page ahead of the loaded window.
-    fn prepend_history(
+    pub(super) fn prepend_history(
         &mut self, older: Vec<Value>, has_more: bool, opening_turn: Option<super::activity::OpeningTurn>,
     ) {
         let entries = HistoryEntries::from(HistoryPage { records: older, has_more, opening_turn });

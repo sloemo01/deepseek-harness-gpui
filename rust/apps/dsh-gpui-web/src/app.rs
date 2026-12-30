@@ -289,6 +289,8 @@ pub(crate) struct Hero {
     composer_restyle: Option<plugin_bridge::ComposerStyle>,
     /// Where the reader left each session that was not following its floor.
     reading_positions: std::collections::HashMap<String, follow::Position>,
+    /// Explicitly folded turns in recently left conversations.
+    known_folds: switching::KnownFolds,
     /// What the conversations left last showed over the message box.
     known_projections: switching::Known,
     /// The cards below answers of the open conversation.
@@ -848,6 +850,7 @@ impl Hero {
             plugin_activity_shown: false,
             composer_restyle: None,
             reading_positions: Default::default(),
+            known_folds: Default::default(),
             known_projections: Default::default(),
             action_cards: Default::default(),
             prompt_suggestions: Default::default(),
