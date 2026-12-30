@@ -1235,6 +1235,9 @@ impl Render for ChangesView {
 }
 
 #[cfg(test)]
+mod heavy;
+
+#[cfg(test)]
 pub(super) mod tests {
     use super::*;
     use dsh_experimental_client_ui_forge::units::u050c::review_threads::ThreadPlace;

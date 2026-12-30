@@ -210,8 +210,12 @@ impl ChangesView {
             cx,
         );
         let rows = list(self.list.clone(), move |ix, _, cx| {
-            view.update(cx, |view, cx| view.item(ix, cx))
-                .unwrap_or_else(|_| div().into_any_element())
+            let row = view
+                .update(cx, |view, cx| view.item(ix, cx))
+                .unwrap_or_else(|_| div().into_any_element());
+            #[cfg(test)]
+            let row = super::heavy::row_probe(ix, row);
+            row
         })
         .size_full()
         .pb(px(self.inset()));
