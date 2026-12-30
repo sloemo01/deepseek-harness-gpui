@@ -187,6 +187,14 @@ impl Turn {
         match event.kind.as_str() {
             "step/start" => self.step = event.data.get("step").and_then(Value::as_u64),
             "step/end" => self.step = None,
+            "agent/inbox/spliced" if event.data["target"] == "next-step" => {
+                // Count scheduled continuations even if pre-step replaces their input.
+                for message in event.data["inserted"].as_array().into_iter().flatten() {
+                    if is_continuation(message) && message["source"]["turn"].as_u64() == Some(self.number) {
+                        self.continuations = self.continuations.saturating_add(1);
+                    }
+                }
+            }
             "user/message" => {
                 let Some(step) = self.step else { return };
                 let kind = event
@@ -202,9 +210,6 @@ impl Turn {
                             silent_replies: self.silent_replies,
                         });
                         self.notes = (self.notes + 1).min(NOTES_BEFORE_BACKOFF);
-                    }
-                    Some(CONTINUATION_SOURCE) => {
-                        self.continuations = self.continuations.saturating_add(1);
                     }
                     _ => {}
                 }
@@ -302,6 +307,7 @@ impl ProgressHooks {
                     | "turn/end"
                     | "step/start"
                     | "step/end"
+                    | "agent/inbox/spliced"
                     | "assistant/message"
                     | "user/message"
             ) {
@@ -517,6 +523,35 @@ mod tests {
         let mut idle = Silence::default();
         idle.seed(&log.events);
         assert!(idle.due(StepPosition { turn: 1, step: 6 }, || 7).is_none());
+    }
+
+    #[test]
+    fn commentary_stops_after_two_scheduled_continuations_even_if_input_was_replaced() {
+        let mut log = Log::start();
+        for step in 1..=3 {
+            log.event("assistant/message", json!({"turn": 1, "step": step,
+                "message": {
+                    "content": [{"type": "text", "text": "Still looking"}],
+                    "source": {"replayState": {
+                        "response": {"kind": "openai-codex"},
+                        "blocks": [{"type": "text", "phase": "commentary"}],
+                    }},
+                },
+                "stream": [{"chunk": {"reason": {"kind": "stop"}}}],
+            }), step);
+            if step <= 2 {
+                assert!(log.silence.needs_continuation(1));
+                log.event("agent/inbox/spliced", json!({"target": "next-step", "inserted": [
+                    {"source":{"kind": CONTINUATION_SOURCE, "turn":1}},
+                ]}), step);
+                log.event("step/start", json!({"turn":1,"step":step+1}), step);
+                log.event("user/message", json!({"source":{"kind":"replacement"}}), step);
+            }
+        }
+        assert!(!log.silence.needs_continuation(1));
+        let mut restored = Silence::default();
+        restored.seed(&log.events);
+        assert!(!restored.needs_continuation(1));
     }
 
     #[test]
