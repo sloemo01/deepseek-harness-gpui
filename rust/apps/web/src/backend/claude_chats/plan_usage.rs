@@ -28,7 +28,8 @@ struct State {
 
 struct ReadingRequest {
     generation: u64,
-    done: watch::Sender<()>,
+    /// Whether the completed request actually obtained a reading.
+    done: watch::Sender<bool>,
 }
 
 struct Reading {
@@ -71,7 +72,7 @@ impl PlanUsage {
         {
             return None;
         }
-        let request = Arc::new(ReadingRequest { generation, done: watch::Sender::new(()) });
+        let request = Arc::new(ReadingRequest { generation, done: watch::Sender::new(false) });
         state.in_flight = Some(Arc::downgrade(&request));
         if live {
             state.last_live_attempt = Some(Instant::now());
@@ -98,7 +99,7 @@ impl PlanUsage {
                 true
             }
         };
-        request.done.send_replace(());
+        request.done.send_replace(!failed);
         state.answer(failed)
     }
 
@@ -119,8 +120,29 @@ impl PlanUsage {
         fresh: bool,
         ask: impl Future<Output = Result<Option<Vec<Window>>, String>>,
     ) -> Value {
-        let Some(request) = self.claim(self.generation(), fresh, false) else { return self.cached().await };
-        self.finish(&request, ask.await, false)
+        let generation = self.generation();
+        loop {
+            if let Some(request) = self.claim(generation, fresh, false) {
+                return self.finish(&request, ask.await, false);
+            }
+            if !fresh {
+                return self.cached().await;
+            }
+            let waiting = {
+                let state = self.state();
+                if state.generation != generation {
+                    return state.answer(false);
+                }
+                state.in_flight.as_ref().and_then(Weak::upgrade).map(|request| request.done.subscribe())
+            };
+            if let Some(mut waiting) = waiting
+                && waiting.changed().await.is_ok()
+                && *waiting.borrow()
+            {
+                return self.state().answer(false);
+            }
+            // A failed or cancelled live probe must not consume a manual refresh.
+        }
     }
 
     /// Ask the reporting program only after a reply, and only for its account.
@@ -165,7 +187,7 @@ impl PlanUsage {
     pub fn forget(&self) {
         let mut state = self.state();
         if let Some(reading) = state.in_flight.take().and_then(|request| request.upgrade()) {
-            reading.done.send_replace(());
+            reading.done.send_replace(false);
         }
         *state = State { generation: state.generation + 1, ..State::default() };
     }
@@ -275,5 +297,34 @@ mod tests {
         assert_eq!(usage.cached().await["windows"][0]["used"], 8.0);
         usage.after_reply(usage.generation(), Box::pin(unasked()));
         assert_eq!(usage.cached().await["windows"][0]["used"], 8.0);
+    }
+
+    #[tokio::test]
+    async fn a_manual_refresh_retries_after_a_failed_live_probe() {
+        let usage = PlanUsage::default();
+        let live = usage.claim(usage.generation(), false, true).unwrap();
+        let mut refresh = Box::pin(usage.read(true, told(20.)));
+        assert!(futures::poll!(refresh.as_mut()).is_pending());
+        usage.finish(&live, Err("fixture timed out".into()), true);
+        let answer = refresh.await;
+        assert_eq!(answer["windows"][0]["used"], 20.);
+        assert_eq!(answer["failed"], false);
+    }
+
+    #[tokio::test]
+    async fn a_manual_refresh_shares_a_success_but_cannot_cross_accounts() {
+        let usage = PlanUsage::default();
+        let live = usage.claim(usage.generation(), false, true).unwrap();
+        let mut refresh = Box::pin(usage.read(true, unasked()));
+        assert!(futures::poll!(refresh.as_mut()).is_pending());
+        let success = usage.finish(&live, Ok(None), true);
+        assert_eq!(refresh.await, success);
+
+        let live = usage.claim(usage.generation(), true, false).unwrap();
+        let mut refresh = Box::pin(usage.read(true, unasked()));
+        assert!(futures::poll!(refresh.as_mut()).is_pending());
+        usage.forget();
+        assert_eq!(refresh.await["cleared"], true);
+        drop(live);
     }
 }
