@@ -1774,7 +1774,7 @@ impl Hero {
         // Truncation prevents soft wrapping, not explicit line breaks. Keep those
         // producer strings and expanded output in the ordinary flow.
         !self.activity.expanded.contains(&job.id)
-            && !job.label.contains('\n')
+            && !job.name().contains('\n')
             && !job.kind.contains('\n')
             && job.detail.as_ref().is_none_or(|detail| !detail.contains('\n'))
     }

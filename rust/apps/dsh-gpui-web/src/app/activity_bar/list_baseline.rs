@@ -313,14 +313,21 @@ fn baseline(n: usize, count_rows: bool, check_details: bool) {
 
             // GPUI's truncation still lays out explicit newlines. A producer's
             // multiline row must contribute its real, taller height.
-            let multiline = sample(cx, 608, Some(index), &mut |cx| {
-                let mut rows = roster(n, now, 2);
-                rows[index].kind = "first\nsecond".into();
-                hero.update(cx, |hero, cx| hero.publish_jobs_fixture(SESSION, rows, cx));
-            });
-            assert!(multiline.changed_in_clip > 0 && multiline.variable_finished);
-            assert!(scroll.max_offset().height > max.height);
-            assert_eq!(scroll.offset().y, px(0.0));
+            for (ms, description) in [(608, false), (616, true)] {
+                let multiline = sample(cx, ms, Some(index), &mut |cx| {
+                    let mut rows = roster(n, now, 2);
+                    if description {
+                        assert!(!rows[index].label.contains('\n'));
+                        rows[index].description = Some("first\nsecond".into());
+                    } else {
+                        rows[index].kind = "first\nsecond".into();
+                    }
+                    hero.update(cx, |hero, cx| hero.publish_jobs_fixture(SESSION, rows, cx));
+                });
+                assert!(multiline.changed_in_clip > 0 && multiline.variable_finished);
+                assert!(scroll.max_offset().height > max.height);
+                assert_eq!(scroll.offset().y, px(0.0));
+            }
         }
         let closing_at = if check_details { 624 } else { 576 };
         let closed = sample(cx, closing_at, None, &mut |cx| {
