@@ -5,7 +5,7 @@ use std::sync::{Arc, Weak};
 
 use super::*;
 use dsh_api_job_controller::units::u008a::JobRegistryFacade as _;
-use dsh_cordis::js_bridge::{JS_BRIDGE_SERVICE_KEY, JsBridge, JsCompatFacade};
+use dsh_cordis::js_bridge::{JS_BRIDGE_SERVICE_KEY, JsCompatFacade};
 use dsh_core_agent::units::u031b::AgentRuntimeStatus;
 use dsh_core_agent::{Agent, CancelCause};
 use dsh_workspace_workspace::units::u036b::{

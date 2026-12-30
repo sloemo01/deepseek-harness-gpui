@@ -2,7 +2,7 @@
 //! with its subagents and side conversations. Forks and rewound copies stay.
 //! The person's own delete still moves a chat to the trash.
 use super::*;
-use dsh_cordis::js_bridge::{JS_BRIDGE_SERVICE_KEY, JsBridge, JsCompatFacade};
+use dsh_cordis::js_bridge::{JS_BRIDGE_SERVICE_KEY, JsCompatFacade};
 
 /// How long the plugins get to let go of the chats before nothing is deleted.
 const RELEASE_TIMEOUT: Duration = Duration::from_secs(3);
