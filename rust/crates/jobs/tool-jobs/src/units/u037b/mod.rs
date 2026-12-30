@@ -217,6 +217,9 @@ pub struct JobView {
     pub output_limit_bytes: Option<u64>,
     /// Current lifecycle state.
     pub status: JobStatus,
+    /// A caller still waits for this job in the foreground.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub attached: bool,
     /// The producer's live progress line; cleared at settlement.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub progress: Option<String>,

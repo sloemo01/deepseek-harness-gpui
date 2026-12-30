@@ -14,6 +14,7 @@ fn job(status: JobStatus) -> JobView {
         owner: None,
         output_limit_bytes: None,
         status,
+        attached: false,
         progress: None,
         detail: None,
         exit_code: None,

@@ -358,7 +358,7 @@ fn archive_stop_uses_the_exact_reason_and_continues_after_a_refusing_producer() 
     assert_eq!(kills.len(), 1);
     assert_eq!(kills[0].0.as_str(), "bash-2");
     assert_eq!(kills[0].1, Some(owner.clone()));
-    assert_eq!(kills[0].2.as_deref(), Some("session archived"));
+    assert_eq!(kills[0].2.as_deref(), Some("session stopped"));
     drop(kills);
     assert_eq!(warnings.len(), 1);
     assert!(warnings[0].contains("killing \"bash-1\""));

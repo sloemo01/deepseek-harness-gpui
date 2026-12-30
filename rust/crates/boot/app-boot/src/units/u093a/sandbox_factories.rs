@@ -1575,6 +1575,8 @@ fn start_bash_job(
     executor: Arc<SandboxBashExecutor>,
     mut spec: BashExecSpec,
     exec: &ToolRunContext,
+    description: Option<&str>,
+    attached: bool,
 ) -> std::result::Result<StartedBashJob, dsh_jobs_jobs_local::units::u039c::JobError> {
     let cancellation = CancellationToken::default();
     spec.cancellation = cancellation.clone();
@@ -1676,6 +1678,8 @@ fn start_bash_job(
         ))
     });
     job_spec.owner = bash_job_owner(exec);
+    job_spec.description = description.map(str::to_owned);
+    job_spec.attached = attached;
     job_spec.tool_call = Some(JobToolCall {
         call_id: exec.call_id.clone(),
         root_call_id: exec.root_call_id.clone(),
@@ -1773,6 +1777,9 @@ async fn stop_bash_job(
         .map_err(job_error_harness)?;
     if settled.status.is_terminal() {
         let _ = jobs.registry().remove(id, owner);
+    } else {
+        // It outlived the call: without a row nobody could see or stop it.
+        let _ = jobs.registry().detach(id, owner);
     }
     Ok(settled)
 }
@@ -1816,6 +1823,7 @@ async fn wait_on_bash_job(
                     dsh_core_tools::units::u022b::TOOL_ABORTED,
                 ));
             }
+            let _ = jobs.registry().detach(&attached.id, owner.as_ref());
             return Err(job_error_harness(error));
         }
     };
@@ -1851,6 +1859,9 @@ async fn wait_on_bash_job(
                 "sandbox":{"mode":sandbox_mode.as_str(),"denied":false}
             }));
         }
+        jobs.registry()
+            .detach(&attached.id, owner.as_ref())
+            .map_err(job_error_harness)?;
         let read = jobs
             .registry()
             .read(&attached.id, owner.as_ref())
@@ -2101,6 +2112,7 @@ async fn execute_composed_shell(
         forward_cancellation.cancel();
     });
 
+    let description = args.get("description").and_then(Value::as_str);
     let result = match (kind, shell.as_ref()) {
         (ShellToolKind::Bash, ComposedShell::Bash(executor)) => {
             if run_in_background {
@@ -2132,6 +2144,8 @@ async fn execute_composed_shell(
                     executor.clone(),
                     spec,
                     &exec,
+                    description,
+                    false,
                 )
                 .map_err(job_error_harness)?;
                 forward.abort();
@@ -2164,6 +2178,8 @@ async fn execute_composed_shell(
                     executor.clone(),
                     spec,
                     &exec,
+                    description,
+                    true,
                 ) {
                     forward.abort();
                     return wait_on_bash_job(

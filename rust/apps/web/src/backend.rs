@@ -8571,8 +8571,7 @@ impl BrowserBackend {
             if let Some(jobs) = self.background_jobs.get() {
                 use dsh_api_job_controller::units::u008a::JobRegistryFacade as _;
                 for job in jobs.list(id.as_str()) {
-                    // A finished job answers `AlreadyFinished`.
-                    let _ = jobs.kill(id.as_str(), job.id.as_str());
+                    jobs.stop_with_session(id.as_str(), job.id.as_str());
                 }
             }
         }

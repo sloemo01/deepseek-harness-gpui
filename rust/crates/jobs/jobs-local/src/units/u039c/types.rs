@@ -184,10 +184,14 @@ pub struct JobView {
     pub kind: String,
     pub label: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<SessionId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_limit_bytes: Option<u64>,
     pub status: JobStatus,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub attached: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub progress: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -351,6 +355,10 @@ pub enum JobEvent {
     Stopping {
         job: JobView,
     },
+    /// The caller stopped waiting: the job is background work from here on.
+    Detached {
+        job: JobView,
+    },
     Removed {
         job: JobView,
     },
@@ -373,6 +381,7 @@ impl JobEvent {
             Self::Registered { .. } => "registered",
             Self::Progress { .. } => "progress",
             Self::Stopping { .. } => "stopping",
+            Self::Detached { .. } => "detached",
             Self::Removed { .. } => "removed",
             Self::Settled { .. } => "settled",
             Self::Output { .. } => "output",
@@ -384,6 +393,7 @@ impl JobEvent {
             Self::Registered { job }
             | Self::Progress { job }
             | Self::Stopping { job }
+            | Self::Detached { job }
             | Self::Removed { job }
             | Self::Settled { job, .. } => job.owner.as_ref(),
             Self::Output { owner, .. } => owner.as_ref(),

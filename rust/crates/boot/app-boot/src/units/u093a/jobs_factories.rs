@@ -309,6 +309,7 @@ fn convert_view(view: jobs_local::JobView) -> JobView {
         owner: view.owner.map(|owner| owner.as_str().to_owned()),
         output_limit_bytes: view.output_limit_bytes,
         status: convert_status(view.status),
+        attached: view.attached,
         progress: view.progress,
         detail: view.detail,
         exit_code: view.exit_code.map(|code| code as i64),

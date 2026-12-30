@@ -128,7 +128,8 @@ pub async fn execute_job_list(
     jobs: &dyn JobsFacade,
     caller: Option<&str>,
 ) -> Vec<PublicJobSnapshot> {
-    jobs.list(caller).await.iter().map(public_job).collect()
+    // A job a call still waits for is that call, not a background job.
+    jobs.list(caller).await.iter().filter(|job| !job.attached).map(public_job).collect()
 }
 
 /// The `job_kill` result value: `{ outcome, job }`.

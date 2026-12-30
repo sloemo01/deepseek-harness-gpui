@@ -169,6 +169,25 @@ async fn a_plugin_job_is_one_job_for_everyone() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_plugin_names_its_job_and_detaches_it() {
+    let f = Fixture::new().await;
+    let _controller = f.jobs.registry.attach_controller(None, "tool-jobs");
+    f.run("start.mjs", r#"
+  globalThis.named = ctx.jobs.start({kind:'probe', label:'x', description:' Watch the build ', attached:true, owner:'chat',
+    run: () => ({done: new Promise(() => {}), cancel() {}})});
+  const view = ctx.jobs.get(globalThis.named, 'chat');
+  assert.deepEqual([view.description, view.attached], ['Watch the build', true]);
+"#).await;
+    assert!(f.only().attached);
+    f.run("detach.mjs", r#"
+  ctx.jobs.detach(globalThis.named, 'chat');
+  assert.equal('attached' in ctx.jobs.get(globalThis.named, 'chat'), false);
+"#).await;
+    assert!(!f.only().attached);
+    f.bridge.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_wait_cancelled_before_it_arrives_ends_at_once() {
     let f = Fixture::new().await;
     let _controller = f.jobs.registry.attach_controller(None, "tool-jobs");

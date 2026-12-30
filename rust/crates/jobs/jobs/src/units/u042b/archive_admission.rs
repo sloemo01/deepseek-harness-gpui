@@ -129,14 +129,14 @@ fn panic_payload_message(payload: &(dyn Any + Send)) -> String {
 /// Kill every owned live job for an archived Session.
 ///
 /// A producer throwing on cancel is reported through `warn` and does not keep
-/// the Session's other jobs running. The reason is verbatim `session archived`.
+/// the Session's other jobs running. The reason is verbatim `session stopped`.
 pub fn stop_archived_session_jobs<R>(registry: &R, owner: &SessionId, mut warn: impl FnMut(String))
 where
     R: JobRegistry + ?Sized,
 {
     for job in running_jobs(registry, owner) {
         let kill = catch_unwind(AssertUnwindSafe(|| {
-            registry.kill(&job.id, Some(owner), Some("session archived"))
+            registry.kill(&job.id, Some(owner), Some("session stopped"))
         }));
         let failure = match kill {
             Ok(Ok(_)) => None,

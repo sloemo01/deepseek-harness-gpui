@@ -65,10 +65,15 @@ pub struct JobView {
     pub kind: String,
     pub label: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<SessionId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_limit_bytes: Option<u64>,
     pub status: JobStatus,
+    /// A caller still waits for this job in the foreground.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub attached: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub progress: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -194,7 +199,14 @@ pub fn stream_job_rows(
     let mut events = registry.subscribe();
     async_stream::stream! {
         if signal.is_cancelled() { return; }
-        yield JobListFrame::Rows { jobs: registry.list(&request.session_id) };
+        // A job someone still waits for is part of that call, not background work:
+        // it gets no row, and what happens to it wakes nobody.
+        let visible = || {
+            let mut jobs = registry.list(&request.session_id);
+            jobs.retain(|job| !job.attached);
+            jobs
+        };
+        yield JobListFrame::Rows { jobs: visible() };
         loop {
             let relevant = loop {
                 let received = tokio::select! {
@@ -204,6 +216,7 @@ pub fn stream_job_rows(
                 match received {
                     Ok(JobRegistryEvent::Output { .. }) => continue,
                     Ok(JobRegistryEvent::Changed { job }) | Ok(JobRegistryEvent::Removed { job }) => {
+                        if job.attached { continue; }
                         if job.owner.as_deref().is_none_or(|owner| owner == request.session_id) { break true; }
                     }
                     Err(broadcast::error::RecvError::Lagged(_)) => break true,
@@ -211,7 +224,7 @@ pub fn stream_job_rows(
                 }
             };
             if !relevant || !sleep(options.flush_ms, &signal).await { return; }
-            yield JobListFrame::Rows { jobs: registry.list(&request.session_id) };
+            yield JobListFrame::Rows { jobs: visible() };
         }
     }
 }

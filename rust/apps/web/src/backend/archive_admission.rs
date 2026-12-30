@@ -48,7 +48,7 @@ impl ArchiveAdmission {
         if let Some(jobs) = backend.background_jobs.get() {
             for job in jobs.list(id) {
                 if !job.status.terminal() {
-                    let _ = jobs.kill(id, job.id.as_str());
+                    jobs.stop_with_session(id, job.id.as_str());
                 }
             }
         }

@@ -31,6 +31,7 @@ impl Registry {
                     local::JobEvent::Registered { job }
                     | local::JobEvent::Progress { job }
                     | local::JobEvent::Stopping { job }
+                    | local::JobEvent::Detached { job }
                     | local::JobEvent::Settled { job, .. } => {
                         wire::JobRegistryEvent::Changed { job: view(job) }
                     }
@@ -46,6 +47,18 @@ impl Registry {
     }
 }
 
+impl Registry {
+    /// End `id` because its chat stopped, so the job says that instead of
+    /// claiming the user ended it. A finished job answers `AlreadyFinished`.
+    pub(crate) fn stop_with_session(&self, session: &str, id: &str) {
+        let _ = self.registry.kill(
+            &local::JobId::from(id),
+            Some(&local::SessionId::from(session)),
+            Some("session stopped".into()),
+        );
+    }
+}
+
 impl Drop for Registry {
     fn drop(&mut self) {
         self.subscription.dispose();
@@ -57,6 +70,7 @@ fn view(job: local::JobView) -> wire::JobView {
         id: job.id.as_str().to_owned(),
         kind: job.kind,
         label: job.label,
+        description: job.description,
         owner: job.owner.map(|id| id.as_str().to_owned()),
         output_limit_bytes: job.output_limit_bytes,
         status: match job.status {
@@ -66,6 +80,7 @@ fn view(job: local::JobView) -> wire::JobView {
             local::JobStatus::Killed => wire::JobStatus::Killed,
             local::JobStatus::Failed => wire::JobStatus::Failed,
         },
+        attached: job.attached,
         progress: job.progress,
         detail: job.detail,
         exit_code: job.exit_code.map(|code| code as i32),
@@ -192,5 +207,55 @@ mod tests {
         assert_eq!(jobs[0].status, wire::JobStatus::Running);
         cancellation.cancel();
         assert_eq!(rows.next().await, None);
+    }
+
+    #[tokio::test]
+    async fn an_attached_job_gets_its_row_when_the_call_stops_waiting() {
+        let local = local::LocalJobRegistry::new(Default::default()).unwrap();
+        let _controller = local.attach_controller(None, "tool-jobs");
+        let registry = Registry::new(local.clone());
+        let cancellation = tokio_util::sync::CancellationToken::new();
+        let mut rows = Box::pin(wire::stream_job_rows(
+            registry.clone(),
+            wire::JobListRequest {
+                session_id: "session-a".into(),
+            },
+            wire::RowsOptions { flush_ms: 1 },
+            cancellation.clone(),
+        ));
+        assert_eq!(
+            rows.next().await,
+            Some(wire::JobListFrame::Rows { jobs: vec![] })
+        );
+        let reason = Arc::new(std::sync::Mutex::new(None));
+        let heard = reason.clone();
+        let mut spec = local::JobSpec::new("bash", "npm start", move |_| {
+            Ok(local::JobHooks::new(
+                move |given| {
+                    *heard.lock().unwrap() = given;
+                    Ok(())
+                },
+                std::future::pending(),
+            ))
+        });
+        spec.attached = true;
+        spec.description = Some("  Start the server  ".into());
+        let id = local.start(spec).unwrap();
+        // The row is missing, but the job is there for following and for stopping.
+        assert!(wire::JobRegistryFacade::get(&*registry, id.as_str(), None).unwrap().attached);
+        local.detach(&id, None).unwrap();
+        let Some(wire::JobListFrame::Rows { jobs }) =
+            tokio::time::timeout(Duration::from_secs(20), rows.next())
+                .await
+                .unwrap()
+        else {
+            panic!("the detached job got no row");
+        };
+        assert_eq!(jobs.len(), 1);
+        assert_eq!(jobs[0].description.as_deref(), Some("Start the server"));
+        assert!(!jobs[0].attached);
+        registry.stop_with_session("session-a", id.as_str());
+        assert_eq!(reason.lock().unwrap().as_deref(), Some("session stopped"));
+        cancellation.cancel();
     }
 }

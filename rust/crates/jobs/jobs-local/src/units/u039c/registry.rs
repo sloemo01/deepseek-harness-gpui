@@ -215,6 +215,10 @@ pub struct JobSpec {
     /// The owner hears of the end from the producer, so its settlement counts as
     /// awaited.
     pub reported: bool,
+    /// What the job does, in the words of whoever started it.
+    pub description: Option<String>,
+    /// A caller still waits for the result: not background work until [`LocalJobRegistry::detach`].
+    pub attached: bool,
     pub run: Box<dyn FnOnce(JobHandle) -> Result<JobHooks, String> + Send>,
 }
 
@@ -233,6 +237,8 @@ impl JobSpec {
             output_limit_bytes: None,
             output: Vec::new(),
             reported: false,
+            description: None,
+            attached: false,
             run: Box::new(run),
         }
     }
@@ -244,6 +250,8 @@ struct JobShared {
     tool_call: Option<JobToolCall>,
     kind: String,
     label: String,
+    description: Option<String>,
+    attached: bool,
     output_limit_bytes: Option<u64>,
     owner: Option<JobOwner>,
     status: JobStatus,
@@ -287,9 +295,11 @@ fn job_view(job: &JobShared) -> JobView {
         id: job.id.clone(),
         kind: job.kind.clone(),
         label: job.label.clone(),
+        description: job.description.clone(),
         owner: job.owner.as_ref().map(|owner| owner.id.clone()),
         output_limit_bytes: job.output_limit_bytes,
         status: job.status,
+        attached: job.attached,
         progress: job.progress.clone(),
         detail: job.detail.clone(),
         exit_code: job.exit_code,
@@ -590,6 +600,8 @@ impl LocalJobRegistry {
             tool_call: spec.tool_call.clone(),
             kind: spec.kind.clone(),
             label: spec.label.clone(),
+            description: spec.description.as_deref().map(str::trim).filter(|text| !text.is_empty()).map(str::to_owned),
+            attached: spec.attached,
             output_limit_bytes: spec.output_limit_bytes,
             owner: owner.clone(),
             status: JobStatus::Running,
@@ -801,6 +813,22 @@ impl LocalJobRegistry {
             )));
         }
         Ok(lock_shared(&tracked.shared).ring.read_from(from))
+    }
+
+    /// Nobody waits for this job any more: it is background work from here on.
+    /// Says so once; a job that was never attached stays as it is.
+    pub fn detach(&self, id: &JobId, caller: Option<&SessionId>) -> Result<(), JobError> {
+        let tracked = self.expect(id, caller)?;
+        let (view, owner) = {
+            let mut job = lock_shared(&tracked.shared);
+            if !job.attached {
+                return Ok(());
+            }
+            job.attached = false;
+            (job_view(&job), job.owner.clone())
+        };
+        self.emit(JobEvent::Detached { job: view }, owner.as_ref());
+        Ok(())
     }
 
     /// Request cancellation and mark the job stopping.

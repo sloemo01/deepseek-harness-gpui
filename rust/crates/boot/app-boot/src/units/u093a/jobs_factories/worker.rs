@@ -133,6 +133,8 @@ impl WorkerJobs {
         spec.owner = sid(owner.as_deref());
         spec.output_limit_bytes = field(p, "outputLimitBytes")?;
         spec.tool_call = field::<Option<JobToolCall>>(p, "toolCall")?;
+        spec.description = field(p, "description")?;
+        spec.attached = field::<Option<bool>>(p, "attached")?.unwrap_or(false);
         spec.output = sources
             .iter()
             .map(|(channel, fed)| {
@@ -247,6 +249,7 @@ impl WorkerJobs {
                     jobs_local::KillResult::AlreadyFinished => "already-finished",
                 }))
             }
+            "detach" => registry.detach(&jid(&id_of(p)?), caller().as_ref()).map(|()| Value::Null).map_err(refused),
             "remove" => registry.remove(&jid(&id_of(p)?), caller().as_ref()).map(|()| Value::Null).map_err(refused),
             "cancelWait" => {
                 let wait = id_of(p)?;

@@ -71,6 +71,8 @@ function startJob(generation, spec) {
     owner: jobOwner(spec.owner),
     outputLimitBytes: spec.outputLimitBytes ?? null,
     toolCall: spec.toolCall ?? null,
+    description: spec.description ?? null,
+    attached: spec.attached === true,
   };
   const sources = [...spec.output ?? []].map((source) => ({ source, cursor: 0 }));
   const { id, pollMs } = jobCall(generation, 'prepare', facts);
@@ -232,6 +234,9 @@ function makeJobsProjection() {
       } finally {
         signal?.removeEventListener('abort', onAbort);
       }
+    },
+    detach(id, caller) {
+      jobCall(jobGeneration(this.ctx), 'detach', { id, caller });
     },
     remove(id, caller) {
       jobCall(jobGeneration(this.ctx), 'remove', { id, caller });

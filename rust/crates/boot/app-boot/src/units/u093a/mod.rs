@@ -977,6 +977,65 @@ mod boot_tests {
     }
 
     #[tokio::test]
+    async fn a_command_the_call_waits_for_is_listed_only_after_it_moves_to_the_background() {
+        let temp = tempfile::tempdir().unwrap();
+        let booted = boot_shell_chain_sandbox_jobs_inner(
+            temp.path(),
+            "danger-full-access",
+            false,
+            json!({}),
+            true,
+        )
+        .await;
+        let tools = booted
+            .runtime
+            .get::<ToolRegistry>("tools")
+            .expect("tools service");
+        let jobs = booted
+            .runtime
+            .get::<jobs_factories::JobsService>("jobs")
+            .expect("jobs service");
+        let call = |id: &'static str, name: &'static str, args: Value| {
+            tools.execute_input(dsh_core_tools::units::u022b::ToolExecutionInput::root(
+                id,
+                name,
+                args,
+                dsh_core_tools::units::u022b::ToolSignal::new(),
+            ))
+        };
+        let bash = call(
+            "attached-call",
+            "bash",
+            json!({"description":"  Wait for the probe  ","command":"sleep 30","timeoutMs":3000}),
+        );
+        let meanwhile = async {
+            let job = tokio::time::timeout(std::time::Duration::from_secs(20), async {
+                loop {
+                    if let Some(job) = jobs.registry().list(None).pop() {
+                        break job;
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .expect("the command is registered");
+            (job, call("while-waiting", "job_list", json!({})).await)
+        };
+        let (result, (waited, listed)) = tokio::join!(bash, meanwhile);
+        assert!(waited.attached);
+        assert_eq!(waited.description.as_deref(), Some("Wait for the probe"));
+        assert_eq!(listed.value.expect("job list"), json!([]));
+        assert_eq!(result.value.expect("promoted value")["kind"], "promoted");
+        let promoted = jobs.registry().get(&waited.id, None).expect("job kept");
+        assert!(!promoted.attached);
+        assert_eq!(promoted.label, "sleep 30");
+        let listed = call("after", "job_list", json!({})).await.value.expect("job list");
+        assert_eq!(listed.as_array().map(Vec::len), Some(1), "{listed}");
+        jobs.registry().kill(&waited.id, None, None).expect("stop the probe");
+        booted.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
     async fn composed_bash_runs_without_a_description_but_rejects_an_empty_one() {
         let temp = tempfile::tempdir().unwrap();
         if !workspace_write_sandbox_usable(temp.path()) {
