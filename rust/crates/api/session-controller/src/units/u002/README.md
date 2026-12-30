@@ -35,6 +35,7 @@ oracle; this directory intentionally does not embed or execute TypeScript.
   (`sequenced` wins by higher seq; `cached` yields; baselines clear stale rows).
 - Progress reminders in eligible main chats are logged once as the last input of an ongoing tool step. The counter follows committed replies and admitted user steering; retries reuse the logged message without changing the earlier request.
 - A GPT reply with only commentary text and no tool calls can continue an eligible turn before its finalizers run. A tool call resets the two-continuation budget. A stopped or replaced turn cannot use a pending continuation note.
+- To preserve the provider's cache, native compaction uses the latest request's thinking level only when the summary uses the same provider and model and the model still supports that level. Otherwise the summary uses the model's usual defaults.
 - Package locale metadata preserved as Rust constants in `locale.rs`.
 
 ## Integration contracts owned by neighboring units

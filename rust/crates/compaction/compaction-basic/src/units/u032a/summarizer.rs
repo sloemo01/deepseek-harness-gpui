@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use thiserror::Error;
 
 use super::output_cap::{fitted_output_cap, input_budget};
+use super::session::Session;
 use super::types::RouteTarget;
 
 /// Exact provider/model pair that receives one summarization request.
@@ -213,6 +214,9 @@ impl CancellationToken {
 pub struct GenerateOptions {
     pub provider: String,
     pub model: String,
+    /// Matching chat effort to reuse only if the stream provider still supports it on this route.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reasoning_effort: Option<String>,
     pub messages: Vec<Message>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tools: Option<Vec<Value>>,
@@ -622,20 +626,22 @@ pub struct SummaryResult {
 /// provider implementations to this exact chunk vocabulary; returning a stream
 /// preserves incremental consumption and cancellation behavior.
 pub trait LlmStreamProvider: Send + Sync {
+    /// Open the summary stream. Reuse a requested effort only if the target
+    /// model advertises that exact id; otherwise apply normal model defaults.
     fn stream(&self, options: GenerateOptions) -> BoxStream<'static, StreamChunk>;
 }
 
 /// Run the default cache-reusing summarization call: replay the conversation
 /// prefix, then append the compaction instruction as the final user message so
-/// the provider's warm prefix cache is reused.
+/// the provider's warm prefix cache is reused. Offer the latest request's effort
+/// to the stream provider only when both provider and model match.
 pub async fn summarize_with_llm(
     llm: &dyn LlmStreamProvider,
     summarization_provider: &str,
     summarization_model: &str,
     max_tokens: u64,
     input: &SummarizationInput,
-    tool_history: Option<Value>,
-    session_id: Option<String>,
+    session: &Session,
     conversation: Option<&SummaryRoute>,
     signal: Option<CancellationToken>,
 ) -> Result<SummaryResult, HarnessError> {
@@ -645,6 +651,11 @@ pub async fn summarize_with_llm(
         signal.throw_if_cancelled()?;
     }
 
+    let reasoning_effort = session
+        .request_header()
+        .map(|header| header.config)
+        .filter(|route| route.provider == target.provider && route.model == target.model)
+        .and_then(|route| route.reasoning_effort);
     let mut messages = input.messages.clone();
     messages.push(Message::user(vec![ContentBlock::text(
         COMPACTION_INSTRUCTION,
@@ -652,11 +663,12 @@ pub async fn summarize_with_llm(
     let options = GenerateOptions {
         provider: target.provider.clone(),
         model: target.model.clone(),
+        reasoning_effort,
         messages,
         tools: input.tools.clone(),
-        tool_history,
+        tool_history: session.tool_history(),
         max_tokens: Some(max_tokens),
-        session_id,
+        session_id: Some(session.id()),
         purpose: Some("compaction".into()),
         signal: signal.clone(),
         ..GenerateOptions::default()

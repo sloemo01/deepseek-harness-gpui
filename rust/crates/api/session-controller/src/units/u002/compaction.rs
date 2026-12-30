@@ -499,7 +499,13 @@ impl LlmStreamProvider for AdapterStreamProvider {
                 }])
                 .boxed()
             };
-            let prepared = match model.prepare(&route, &signal).await {
+            let prepared = if let Some(effort) = options.reasoning_effort.clone() {
+                let select = move |supported: &[String]| supported.contains(&effort).then(|| effort.clone());
+                model.prepare_selecting_effort(&route, &select, &signal).await
+            } else {
+                model.prepare(&route, &signal).await
+            };
+            let prepared = match prepared {
                 Ok(prepared) => prepared,
                 Err(error) => return failed(error),
             };
@@ -536,7 +542,12 @@ impl LlmStreamProvider for AdapterStreamProvider {
                 session_id,
                 position: StepPosition { turn: 0, step: 0 },
                 header: RequestHeader {
-                    config: route,
+                    config: ModelRoute {
+                        reasoning_effort: options.reasoning_effort.filter(|effort| {
+                            prepared.route().reasoning_effort.as_ref() == Some(effort)
+                        }),
+                        ..route
+                    },
                     adapter_defaults: None,
                     tools,
                 },

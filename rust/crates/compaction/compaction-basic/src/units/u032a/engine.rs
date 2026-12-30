@@ -161,8 +161,7 @@ impl CompactionSummarizer for DefaultCompactionSummarizer {
             &policy.1,
             max_tokens,
             &input,
-            session.tool_history(),
-            Some(session.id()),
+            &session,
             target.as_ref(),
             signal,
         )

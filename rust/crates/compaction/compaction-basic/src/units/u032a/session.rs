@@ -99,6 +99,8 @@ pub struct RequestConfig {
     pub provider: String,
     pub model: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub reasoning_effort: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub max_tokens: Option<u64>,
     #[serde(flatten)]
     pub extra: std::collections::BTreeMap<String, Value>,

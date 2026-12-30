@@ -13,12 +13,13 @@ use dsh_compaction_compaction_tool_result_pruner::units::u025a::ToolResultPruneC
 use dsh_core::events::{EventEnvelope, SESSION_FORMAT_VERSION};
 use dsh_core::ids::SessionId;
 use dsh_core::session_header::SessionHeader;
-use dsh_core_agent::units::u031b::AgentOptions;
+use dsh_core_agent::units::u031b::{AgentOptions, ModelSelection};
 use dsh_core_agent::{Agent, LiveAgentRegistry, UserMessage};
 use dsh_core_session::units::u023a::LiveSession;
 use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_llm_llm::units::u085b::types::{
-    FinishReason, GenerateOptions, LlmModelContext, LlmResolvedModelInfo, StreamChunk,
+    FinishReason, GenerateOptions, LlmCallConfig, LlmModelContext, LlmModelReasoningInfo, LlmReasoningEffortInfo,
+    LlmResolvedModelInfo, StreamChunk,
 };
 use dsh_llm_llm::units::u085c::error::LlmError;
 use dsh_llm_llm::units::u085c::runtime::{AdapterRegistrationHandle, LlmAdapter, LlmRuntime, LlmStream};
@@ -33,6 +34,8 @@ struct Provider {
     output: f64,
     replies: Mutex<VecDeque<Value>>,
     summaries: Mutex<VecDeque<Value>>,
+    efforts: Mutex<Vec<&'static str>>,
+    summary_calls: Mutex<Vec<LlmCallConfig>>,
     /// Output limit of each request, and whether it asked for a summary.
     sent: Mutex<Vec<(bool, f64)>>,
 }
@@ -48,6 +51,17 @@ impl LlmAdapter for Provider {
         let info = json!({ "provider": provider, "id": model, "name": model, "defaultMaxTokens": self.output });
         let mut info: LlmResolvedModelInfo = from_value(info).unwrap();
         info.context = Some(LlmModelContext { context_window: self.window });
+        let efforts = self.efforts.lock().unwrap();
+        if !efforts.is_empty() {
+            info.reasoning = Some(LlmModelReasoningInfo {
+                efforts: efforts.iter().map(|&id| LlmReasoningEffortInfo {
+                    id: id.into(),
+                    name: id.into(),
+                    description: None,
+                }).collect(),
+                default_effort: None,
+            });
+        }
         Ok(info)
     }
 
@@ -55,6 +69,9 @@ impl LlmAdapter for Provider {
         let last = to_string(options.messages.last().unwrap().content()).unwrap();
         let summary = last.contains(&COMPACTION_INSTRUCTION[..40]);
         self.sent.lock().unwrap().push((summary, options.max_tokens.unwrap()));
+        if summary {
+            self.summary_calls.lock().unwrap().push(options.call_config());
+        }
         let script = if summary { &self.summaries } else { &self.replies };
         let reason = script.lock().unwrap().pop_front();
         let text = match (summary, &reason) {
@@ -74,12 +91,17 @@ struct Chat {
     agent: Arc<Agent>,
     provider: Arc<Provider>,
     turns: Mutex<usize>,
+    settings: Arc<CompactionSettings>,
     _composer: Arc<AgentTurnComposer>,
     _registration: AdapterRegistrationHandle,
 }
 
 impl Chat {
     fn new(id: &str, window: f64, output: f64) -> Self {
+        Self::with_config(id, window, output, BasicCompactionConfig::default())
+    }
+
+    fn with_config(id: &str, window: f64, output: f64, config: BasicCompactionConfig) -> Self {
         let header = SessionHeader {
             version: SESSION_FORMAT_VERSION,
             id: SessionId::from(id),
@@ -104,17 +126,19 @@ impl Chat {
             output,
             replies: Mutex::default(),
             summaries: Mutex::default(),
+            efforts: Mutex::default(),
+            summary_calls: Mutex::default(),
             sent: Mutex::default(),
         });
         let runtime = Arc::new(LlmRuntime::new());
-        let registration = runtime.register_adapter(&["fixture".to_owned()], provider.clone()).unwrap();
-        let settings = Arc::new(CompactionSettings::new(BasicCompactionConfig::default()));
+        let registration = runtime.register_adapter(&["fixture".into(), "alternate".into()], provider.clone()).unwrap();
+        let settings = Arc::new(CompactionSettings::new(config));
         settings.set_prune(ToolResultPruneConfig { threshold_chars: None, head_chars: None, tail_chars: None });
         let model = llm_runtime_model(runtime, OpenAiCompletionsModelAdapter::nvidia_nim());
         let services =
-            TurnCompositionServices::new(model, Arc::new(ToolRegistry::new())).with_compaction(settings);
+            TurnCompositionServices::new(model, Arc::new(ToolRegistry::new())).with_compaction(settings.clone());
         let composer = AgentTurnComposer::install(agent.clone(), services);
-        Self { agent, provider, turns: Mutex::new(0), _composer: composer, _registration: registration }
+        Self { agent, provider, turns: Mutex::new(0), settings, _composer: composer, _registration: registration }
     }
 
     /// Send a message of about `tokens` tokens and wait for the turn's end.
@@ -149,6 +173,61 @@ impl Chat {
 
     fn summary_limits(&self) -> Vec<f64> {
         self.provider.sent.lock().unwrap().iter().filter(|(summary, _)| *summary).map(|(_, limit)| *limit).collect()
+    }
+}
+
+#[dsh_prelude::tokio::test]
+async fn summary_reuses_only_the_latest_supported_effort_on_its_exact_route() {
+    let supported = &["low", "high", "off"][..];
+    for (name, target, last_effort, current_efforts, expected) in [
+        ("inherited-route", None, Some("high"), supported, Some("high")),
+        ("configured-same-route", Some(("fixture", "model")), Some("high"), supported, Some("high")),
+        ("off-is-a-level", None, Some("off"), supported, Some("off")),
+        ("different-model", Some(("fixture", "summary")), Some("high"), supported, None),
+        ("different-provider", Some(("alternate", "model")), Some("high"), supported, None),
+        ("removed-effort", None, Some("high"), &["low"], None),
+        ("no-reasoning-metadata", None, Some("high"), &[], None),
+        ("latest-effort-absent", None, None, supported, None),
+    ] {
+        let mut config = BasicCompactionConfig::default();
+        if let Some((provider, model)) = target {
+            config.policy.summarization_provider = Some(provider.into());
+            config.policy.summarization_model = Some(model.into());
+        }
+        let chat = Chat::with_config(name, 131_072.0, 8_192.0, config);
+        let select = |effort: Option<&str>| {
+            chat.agent.select_model(&ModelSelection {
+                provider: "fixture".into(),
+                model: "model".into(),
+                reasoning_effort: effort.map(str::to_owned),
+            }).unwrap();
+        };
+        *chat.provider.efforts.lock().unwrap() = supported.to_vec();
+        select(Some("low"));
+        chat.say(400).await;
+        select(last_effort);
+        chat.say(400).await;
+        assert_eq!(
+            chat.agent.request_header().unwrap()["config"]["reasoningEffort"].as_str(),
+            last_effort,
+            "{name}"
+        );
+        *chat.provider.efforts.lock().unwrap() = current_efforts.to_vec();
+        select(Some("low")); // Selected, but not used by a chat request yet.
+
+        let compaction = chat.settings.engine_for_live_agent(&chat.agent).unwrap();
+        assert!(
+            compaction.compact_now(None, CancellationToken::new()).await.unwrap().is_some(),
+            "{name}"
+        );
+        let calls = chat.provider.summary_calls.lock().unwrap();
+        let [call] = calls.as_slice() else { panic!("{name}: {calls:?}") };
+        assert_eq!(
+            (call.provider.as_str(), call.model.as_str()),
+            target.unwrap_or(("fixture", "model")),
+            "{name}"
+        );
+        assert_eq!(call.reasoning_effort.as_deref(), expected, "{name}");
     }
 }
 
