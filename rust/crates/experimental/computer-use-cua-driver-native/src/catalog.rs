@@ -46,6 +46,8 @@ pub const PARK: &str = "park_window";
 pub const GESTURE: &str = "gesture";
 pub const SYSTEM_GESTURE: &str = "system_gesture";
 pub const SYSTEM_KEY: &str = "system_key";
+/// DSH's own answer about what it may do; no application.
+pub const CAPABILITIES: &str = "get_capabilities";
 
 /// The actions a batch runs as a step. The driver runs all but `gesture`.
 pub const STEP_TOOLS: &[&str] =
@@ -78,6 +80,14 @@ pub const TOOLS: &[Tool] = &[
         kind: ToolCallKind::Read,
         target: Target::None,
         description: "List installed applications, with the pid of each running one.",
+        parameters: || json!({}),
+    },
+    Tool {
+        name: CAPABILITIES,
+        title: "Check abilities",
+        kind: ToolCallKind::Read,
+        target: Target::None,
+        description: "Tell what computer use may do on this Mac now. systemInput false: foreground input cannot be asked for, so use background input. fullControl: this chat has it. parkWindows: park_window works.",
         parameters: || json!({}),
     },
     Tool {
@@ -575,7 +585,7 @@ mod tests {
         // requests, not driver tools.
         for tool in TOOLS
             .iter()
-            .filter(|tool| ![PARK, GESTURE, SYSTEM_GESTURE, SYSTEM_KEY].contains(&tool.name))
+            .filter(|tool| ![PARK, GESTURE, SYSTEM_GESTURE, SYSTEM_KEY, CAPABILITIES].contains(&tool.name))
         {
             let schema = &driver[tool.name];
             assert!(schema.is_object(), "the driver has no tool {}", tool.name);

@@ -22,7 +22,7 @@ use crate::access::{
     Application, ApplicationAccess, AskFailure, confirm_foreground, confirm_full_control,
 };
 use crate::catalog::{
-    self, GESTURE, PARK, PREFIX, STEP_TOOLS, STEPS, SYSTEM_GESTURE, SYSTEM_KEY, TOOLS, Target, Tool,
+    self, CAPABILITIES, GESTURE, PARK, PREFIX, STEP_TOOLS, STEPS, SYSTEM_GESTURE, SYSTEM_KEY, TOOLS, Target, Tool,
 };
 use crate::gestures;
 use crate::grants::Foreground;
@@ -37,6 +37,7 @@ use crate::timing::{self, Stage};
 use crate::windows::{self, Views, Window};
 
 pub mod apps;
+mod capabilities;
 mod hint;
 pub mod live;
 mod normalized;
@@ -391,6 +392,11 @@ impl ComputerUse {
         // Each chat keeps its own element tokens and cursor in the driver. The
         // whole id: chats of one schedule share its first characters.
         arguments["session"] = json!(session);
+        if tool.name == CAPABILITIES {
+            clock.ready();
+            let abilities = self.capabilities(&session).await;
+            return Ok(json!({ "content": [text(&abilities.to_string())] }));
+        }
         if tool.name == SYSTEM_GESTURE || tool.name == SYSTEM_KEY {
             let content = self
                 .system_gesture(&call, &session, &arguments, agent, exec, clock)

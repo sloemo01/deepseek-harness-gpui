@@ -179,3 +179,20 @@ async fn turning_the_switch_off_ends_what_was_approved_before() {
     drop(call);
     agent.end_driver_turn(1);
 }
+
+#[tokio::test]
+async fn the_model_can_ask_what_it_may_do() {
+    let _live = LIVE.lock().await;
+    let provider = provider();
+    let agent = live_session("test-abilities");
+    begin_turn(&agent, 1);
+    let read = async || {
+        let result = act(&provider, &agent, "get_capabilities", json!({})).await;
+        assert!(!result.is_error, "{:?}", result.content);
+        format!("{:?}", result.content).replace('\\', "")
+    };
+    assert!(read().await.contains("systemInput\":true"));
+    provider.set_system_input_blocked(true).unwrap();
+    assert!(read().await.contains("systemInput\":false"));
+    end_turn(&agent, 1, "completed");
+}
