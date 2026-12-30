@@ -47,7 +47,7 @@ pub struct PluginCompatibilityIssue {
 }
 
 fn satisfies(runtime_version: &str, range: &str) -> bool {
-    !range.trim().is_empty() && npmsemver::satisfies_include_prerelease(runtime_version, range)
+    !range.trim().is_empty() && dsh_boot_app_boot::units::u093a::compatibility::serves_plugin_range(runtime_version, range)
 }
 
 /// Evaluate the plugin's dsh requirements against the runtime.

@@ -17,6 +17,20 @@
 (desktop) => {
   const style = document.createElement('style')
   const room = 34
+  // Marks of a View of a plugin for 0.3, which the client of 0.4 no longer
+  // reads inside the View. `data-conversation-composer-overlay` lets the View
+  // reach the lower edge of the window, below the composer.
+  const scroll = '[data-conversation-scroll]'
+  const over = ':has([data-conversation-composer-overlay])'
+  const marks = `
+    ${scroll}:has([data-conversation-overscroll=none]) { overscroll-behavior-y: none }
+    ${scroll}:has([data-conversation-scroll-anchor=none]) { overflow-anchor: none }
+    ${scroll}${over} { scrollbar-gutter: auto; position: relative; overflow: hidden auto }
+    ${scroll} > [data-slot="conversation.session"] > [class*=_viewArea]${over},
+    ${scroll} > [data-slot-factory-children="conversation.content:views"] > [data-slot="conversation.session"] > [class*=_viewArea]${over} { flex: 1 1 0; min-height: 0; overflow: hidden }
+    ${scroll}${over} > [class*=_composerSeat] { right: var(--dsh-scrollbar-width); position: absolute; bottom: 0; left: 0 }
+    [data-conversation-region]${over} [data-width-handle] { display: none }
+  `
   // The client's own clearances: 160px beside the window's buttons, 84px in full
   // screen; 88px and 10px for the tabs of a right panel that fills the window.
   // WebKit puts the caret before the command when a press meets the hint after it.
@@ -33,6 +47,7 @@
     html:not([data-platform]) [data-sidebar-right-panel=fullscreen] [data-dockkit-host=dock][data-dockkit-column="0"] { --dsh-dockkit-strip-inline-start: ${10 + room}px !important }
     html:not([data-platform]) [data-shortcut-modal=settings] > :first-child { padding-left: ${16 + room}px !important }
     [data-composer-input] p:last-child::after { pointer-events: none }
+    ${marks}
   `
   // The window's button on a phone, in pixels: `app/full_page.rs` has the same.
   const button = { left: 12, top: 11, size: 26 }

@@ -18,7 +18,7 @@
     'settings.general.item': { scope: 'root' },
     'settings.general.group.notifications.item': { scope: 'root', declare: true },
     'settings.section.icon': { scope: 'root', icon: true },
-    'sidebar.workspaces.header.action': { scope: 'root', gap: 4, declare: true },
+    'sidebar.workspaces.header.action': { scope: 'root', gap: 4 },
   }
   // Nobody declares this place either; the page's bridge draws it.
   const DECLARED = { 'conversation.session.panel.section': { kind: 'list', scope: 'session' } }

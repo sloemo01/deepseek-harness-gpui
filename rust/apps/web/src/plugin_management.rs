@@ -470,7 +470,9 @@ mod tests {
         for (bundle, version) in installation["dependencies"].as_object().unwrap() {
             let path = root.join("installation/node_modules").join(bundle).join("package.json");
             let package: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-            assert_eq!(version, "0.3.0-rc.4", "{bundle}");
+            // 0.4.0 no longer has this bundle; the app keeps its last release.
+            let kept = bundle == "@deepseek-ai/dsh-experimental-ralph-bundle";
+            assert_eq!(version, if kept { "0.3.0-rc.4" } else { "0.4.0-rc.2" }, "{bundle}");
             assert_eq!(&package["version"], version, "{bundle}");
         }
         let base_patch = std::fs::read_to_string(

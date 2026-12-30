@@ -2069,7 +2069,7 @@ mod tests {
     #[test]
     fn native_release_default_provider_attribution() {
         let adapter = DeepSeekAdapter::new(Arc::new(|| None));
-        assert_eq!(adapter.user_agent.split_whitespace().next(), Some("deepseek-harness/0.3.0-rc.4"));
+        assert_eq!(adapter.user_agent.split_whitespace().next(), Some("deepseek-harness/0.4.0-rc.2"));
     }
 
     #[tokio::test]

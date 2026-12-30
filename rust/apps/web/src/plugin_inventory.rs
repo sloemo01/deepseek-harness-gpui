@@ -842,11 +842,14 @@ mod tests {
                 let name = row["name"].as_str().unwrap();
                 assert_eq!(
                     row["installTarget"],
-                    json!({ "spec": format!("{name}@0.3.0-rc.4"), "version": "0.3.0-rc.4" })
+                    json!({ "spec": format!("{name}@0.4.0-rc.2"), "version": "0.4.0-rc.2" })
                 );
             } else {
                 assert!(row.get("installTarget").is_none(), "{}", row["name"]);
-                assert_eq!(row["version"], "0.3.0-rc.4", "{}", row["name"]);
+                // 0.4.0 no longer has this bundle; the app keeps its last release.
+                let kept = row["name"] == "@deepseek-ai/dsh-experimental-ralph-bundle";
+                let version = if kept { "0.3.0-rc.4" } else { "0.4.0-rc.2" };
+                assert_eq!(row["version"], version, "{}", row["name"]);
             }
         }
     }
@@ -1007,7 +1010,7 @@ mod tests {
         );
         assert_eq!(bundles[2]["rows"].as_array().expect("market rows").len(), 2);
         let expected_rows = [
-            103, 117, 2, 2, 4, 2, 20, 38, 5, 4, 1, 2, 1, 2, 1, 3, 1, 2, 2, 27, 1, 7, 1, 1, 1, 0, 0, 0,
+            103, 117, 2, 2, 4, 2, 20, 38, 5, 4, 1, 2, 1, 2, 1, 3, 1, 1, 2, 27, 1, 8, 1, 1, 1, 0, 0, 0,
         ];
         for (bundle, expected) in bundles.iter().zip(expected_rows) {
             assert_eq!(

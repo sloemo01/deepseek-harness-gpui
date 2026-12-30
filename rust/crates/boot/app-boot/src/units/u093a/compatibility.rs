@@ -78,6 +78,17 @@ fn resolve_runtime_version(explicit: Option<String>, installed: impl FnOnce() ->
 pub const DEFAULT_RUNTIME_VERSION: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../VERSION")).trim_ascii();
 
+/// The last release of the line before this one. Its plugin interfaces are
+/// still answered beside the current ones.
+const EARLIER_RUNTIME_VERSION: &str = "0.3.0-rc.4";
+
+/// Whether a plugin that asks for `range` runs on `runtime_version`, or on the
+/// earlier line that the release this build ships still serves.
+pub fn serves_plugin_range(runtime_version: &str, range: &str) -> bool {
+    satisfies_include_prerelease(runtime_version, range)
+        || (runtime_version == DEFAULT_RUNTIME_VERSION && satisfies_include_prerelease(EARLIER_RUNTIME_VERSION, range))
+}
+
 fn installed_runtime_version() -> Option<String> {
     let mut anchors: Vec<PathBuf> = ["DSH_DESKTOP_RUNTIME_DIR", "DSH_RUNTIME_DIR", "DSH_INSTALL_DIR"]
         .iter()
@@ -110,7 +121,7 @@ fn unmet_requirements(
             let Some(range) = range_value.as_str() else {
                 return Err("Plugin manifest engines.dsh must be a string".into());
             };
-            return Ok(if satisfies_include_prerelease(runtime_version, range) {
+            return Ok(if serves_plugin_range(runtime_version, range) {
                 BTreeMap::new()
             } else {
                 [("engines.dsh".to_owned(), range.to_owned())]
@@ -139,7 +150,7 @@ fn unmet_requirements(
         } else {
             range
         };
-        if !satisfies_include_prerelease(runtime_version, requirement) {
+        if !serves_plugin_range(runtime_version, requirement) {
             unmet.insert(name.clone(), range.to_owned());
         }
     }
@@ -395,8 +406,8 @@ mod tests {
     #[test]
     fn native_release_fallback_keeps_override_and_installation_precedence() {
         let fallback = resolve_runtime_version(None, || None);
-        assert_eq!(fallback, "0.3.0-rc.4");
-        let manifest = json!({"name":"fixture","version":"1.0.0","engines":{"dsh":"0.3.0-rc.4"}});
+        assert_eq!(fallback, "0.4.0-rc.2");
+        let manifest = json!({"name":"fixture","version":"1.0.0","engines":{"dsh":"0.4.0-rc.2"}});
         assert!(evaluate_plugin_compatibility(&manifest, &BTreeMap::new(), &fallback).unwrap().is_none());
         let installed = resolve_runtime_version(Some("  ".into()), || Some("0.2.3".into()));
         assert_eq!(installed, "0.2.3");
@@ -429,6 +440,26 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(issue.requirements["engines.dsh"], "^1.0.0");
+    }
+
+    #[test]
+    fn a_plugin_for_the_earlier_line_still_counts_as_compatible() {
+        let fits = |engines: Option<&str>, peer: &str, runtime: &str| {
+            let mut manifest = json!({"name":"x","version":"1.0.0","peerDependencies":{"@deepseek-ai/dsh-session":peer}});
+            if let Some(range) = engines {
+                manifest["engines"] = json!({"dsh": range});
+            }
+            evaluate_plugin_compatibility(&manifest, &BTreeMap::new(), runtime).unwrap().is_none()
+        };
+        let shipped = DEFAULT_RUNTIME_VERSION;
+        assert!(fits(None, "0.3.0-rc.4", shipped));
+        assert!(fits(None, "^0.3.0-rc.1", shipped));
+        assert!(fits(Some(">=0.3.0-alpha.1 <0.3.1-0"), "*", shipped));
+        assert!(fits(Some(">=0.4.0-rc.1"), "*", shipped));
+        assert!(!fits(None, "^0.2.0", shipped));
+        assert!(!fits(Some("^0.5.0"), "*", shipped));
+        // Another release than the one this build ships answers for itself.
+        assert!(!fits(None, "^0.3.0-rc.1", "0.5.0"));
     }
 
     #[test]

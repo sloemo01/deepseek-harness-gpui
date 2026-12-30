@@ -43,7 +43,7 @@ let moved
 class MutationObserver { constructor (heard) { changed === undefined ? changed = heard : moved = heard } observe () {} disconnect () {} }
 
 // The slot service, as far as a plugin and the page need it.
-const declared = new Set(['gpui.bridge.outlet', 'settings.general.item'])
+const declared = new Set(['gpui.bridge.outlet', 'settings.general.item', 'sidebar.workspaces.header.action'])
 const entries = new Map()
 const waiting = new Map()
 let drawn
@@ -86,8 +86,7 @@ assert.equal(entries.get(PANEL)?.length, 1, 'a plugin adds its section to the se
 
 // A button beside "Add workspace" hands its folder to the window, one at a time.
 const HEADER = 'sidebar.workspaces.header.action'
-assert.ok(declared.has(HEADER), 'the page declares the header\'s place itself')
-assert.ok(drawn[HEADER])
+assert.ok(drawn[HEADER], 'the page draws the place that the workspace list declares')
 const header = window.__dshToolViews.headerOwner
 const folders = () => posted.filter(({ kind }) => kind === 'addWorkspace')
 assert.equal(header().busy, false)

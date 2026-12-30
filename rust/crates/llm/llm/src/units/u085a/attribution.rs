@@ -84,13 +84,13 @@ pub fn harness_user_agent() -> String {
 #[test]
 fn native_release_attribution_preserves_suffix_and_custom_identity() {
     let mut identity = AttributionIdentity::harness(Some("desktop/1".into()));
-    assert_eq!(identity.version, "0.3.0-rc.4");
+    assert_eq!(identity.version, "0.4.0-rc.2");
     assert!(valid_product_suffix("desktop"));
     for invalid in ["", "a/", "/b", "a/b/c", "a b", "a\r\nb"] {
         assert!(!valid_product_suffix(invalid));
     }
     assert_eq!(attribution_user_agent(&identity),
-        "deepseek-harness/0.3.0-rc.4 (+https://github.com/deepseek-ai/deepseek-harness) desktop/1");
+        "deepseek-harness/0.4.0-rc.2 (+https://github.com/deepseek-ai/deepseek-harness) desktop/1");
     identity.product = "custom".into();
     identity.version = "1.2.3".into();
     identity.url = "https://example.invalid".into();

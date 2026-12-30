@@ -43,7 +43,7 @@ mod page_clock_tests;
 #[test]
 fn native_release_labels_agree_with_the_target_package() {
     let version = env!("DSH_PACKAGE_VERSION");
-    assert_eq!(version, "0.3.0-rc.4");
+    assert_eq!(version, "0.4.0-rc.2");
     let label = env!("DSH_BUILD_LABEL");
     assert!(label == version || label.starts_with(&format!("{version}-")));
 }
