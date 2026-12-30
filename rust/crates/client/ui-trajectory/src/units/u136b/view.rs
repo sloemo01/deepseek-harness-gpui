@@ -2725,6 +2725,7 @@ impl TrajectoryTable {
         record: TableRecord,
         position: usize,
         terminal_boundary: bool,
+        selected_index: Option<u32>,
         active_turn: Option<u32>,
         active_section: Option<usize>,
         request_boundaries: &BTreeMap<String, u32>,
@@ -2739,7 +2740,7 @@ impl TrajectoryTable {
         let presentation = record_presentation(&record.cell, t);
         let is_summary = record.collapsed_summary_kind.is_some();
         let is_request_only = record.cell.request_only;
-        let selected = !is_summary && self.selected_index() == Some(record.cell.index);
+        let selected = !is_summary && selected_index == Some(record.cell.index);
         let key = request_key(record.turn, &record.group);
         let request = (!is_summary
             && request_boundaries.get(&key) == Some(&record.cell.index)
@@ -4303,41 +4304,52 @@ impl Render for TrajectoryTable {
         let all_records = self.all_records();
         #[cfg(feature = "test-support")]
         crate::measurement::record(|counts| counts.ledger_inputs += all_records.len());
-        let records = self.projected_records();
         let streaming = self.streaming_map();
         let request_groups = self.request_groups();
+        let records: std::borrow::Cow<'_, [TableRecord]> = if self.snapshot.search_match_indexes.is_none()
+            && self.snapshot.collapsed_turns.is_empty()
+            && self.snapshot.collapsed_assistants.is_empty()
+            && self.snapshot.collapsed_tools.is_empty()
+        {
+            std::borrow::Cow::Borrowed(&all_records)
+        } else {
+            std::borrow::Cow::Owned(project_records(
+                &all_records, self.snapshot.search_match_indexes.as_ref(), &self.snapshot.collapsed_turns,
+                &self.snapshot.collapsed_assistants, &self.snapshot.collapsed_tools, &request_groups, self.translator,
+            ))
+        };
         let request_boundaries = index_request_boundaries(&all_records, &request_groups);
         let request_numbers = index_request_numbers(Some(&self.snapshot.request_numbers));
         let request_runs = index_request_boundary_runs(&records, &request_groups);
-        let selected = self.selected_record();
+        let selected_template = self.selected_record_id.as_deref().and_then(|id| {
+            all_records.iter().find(|record| trajectory_record_id(&record.cell) == id)
+        });
+        let selected_index = selected_template.map(|record| record.cell.index);
+        let selected = selected_template.map(|record| self.current_record(record, &streaming));
         let selected_request_info = self.selected_request_info();
         let active_turn = selected_request_info
             .as_ref()
             .and_then(|request| request.turn)
             .or_else(|| selected.as_ref().and_then(|record| record.turn));
-        let active_section = if selected_request_info.is_some() {
-            selected_request_info.as_ref().and_then(|request| {
-                self.request_records(request)
-                    .first()
-                    .map(|record| record.section)
-            })
+        let active_section = if let Some(request) = &selected_request_info {
+            all_records.iter().find(|record| record.turn == request.turn && record.group == request.group).map(|record| record.section)
         } else {
             selected.as_ref().map(|record| record.section)
         };
 
         let virtualization_enabled =
             self.snapshot.has_older_records || records.len() > VIRTUALIZATION_THRESHOLD;
-        let virtualizable: Vec<_> = records.iter().map(TableRecord::virtualizable).collect();
-        let virtual_rows = group_trajectory_virtual_rows(virtualizable);
         let viewport = f32::from(self.table_scroll.bounds().size.height).max(1.0);
         let scroll_top = -f32::from(self.table_scroll.offset().y);
         let mut row_entries: Vec<(TableRecord, usize, bool)> = Vec::new();
         if virtualization_enabled {
+            let virtual_rows = dsh_client_ui_core::trajectory::trajectory_virtual_spans(records.iter()
+                .map(|record| (record.cell.request_only, record.collapsed_summary_kind.is_some())));
             let mut offsets = Vec::with_capacity(virtual_rows.len() + 1);
             let mut acc = 0.0f32;
             offsets.push(0.0);
-            for row in &virtual_rows {
-                acc += row.height as f32;
+            for (_, height) in &virtual_rows {
+                acc += height;
                 offsets.push(acc);
             }
             let overscan_px = VIRTUAL_OVERSCAN_ROWS as f32 * 30.0;
@@ -4376,20 +4388,13 @@ impl Render for TrajectoryTable {
                     false,
                 ));
             }
-            for row in &virtual_rows[start..end] {
-                for (entry_index, entry) in row.entries.iter().enumerate() {
-                    let terminal = entry.record.cell.request_only
-                        && row
-                            .entries
-                            .last()
-                            .is_some_and(|last| last.record.cell.request_only)
-                        && entry_index + 1 == row.entries.len();
-                    let Some(original) = records.get(entry.logical_index) else {
-                        continue;
-                    };
+            for (span, _) in &virtual_rows[start..end] {
+                for index in span.clone() {
+                    let original = &records[index];
+                    let terminal = original.cell.request_only && index + 1 == span.end;
                     row_entries.push((
                         self.current_record(original, &streaming),
-                        entry.logical_index,
+                        index,
                         terminal,
                     ));
                 }
@@ -4504,6 +4509,7 @@ impl Render for TrajectoryTable {
                 record,
                 position,
                 terminal,
+                selected_index,
                 active_turn,
                 active_section,
                 &request_boundaries,

@@ -74,6 +74,28 @@ fn encode_uri_component(input: &str) -> String {
     out
 }
 
+/// Geometry-only ledger rows from `(request_only, is_summary)` flags. The
+/// ranges index the original records, so measuring offscreen rows doesn't
+/// copy their payloads or allocate record identity strings.
+pub fn trajectory_virtual_spans(
+    records: impl IntoIterator<Item = (bool, bool)>,
+) -> Vec<(std::ops::Range<usize>, f32)> {
+    let mut spans = Vec::new();
+    let (mut start, mut end) = (0, 0);
+    for (request_only, summary) in records {
+        end += 1;
+        if !request_only {
+            let height = if summary { COLLAPSED_SUMMARY_HEIGHT } else { CONTENT_ROW_HEIGHT };
+            spans.push((start..end, height as f32));
+            start = end;
+        }
+    }
+    if start < end {
+        spans.push((start..end, TERMINAL_BOUNDARY_HEIGHT as f32));
+    }
+    spans
+}
+
 /// Derive the DOM-safe row identity shared by the view, the virtualizer, and
 /// scroll contracts: stable record identity with a suffix for synthetic fold
 /// summaries.
@@ -132,4 +154,24 @@ pub fn group_trajectory_virtual_rows(
     }
 
     rows
+}
+
+#[cfg(test)]
+#[test]
+fn geometry_only_spans_match_payload_rows_and_terminal_boundaries() {
+    use super::types::TrajectoryCellKind;
+
+    let flags = [(true, false), (true, false), (false, false), (false, true), (true, false)];
+    let records = flags.iter().enumerate().map(|(ix, &(request_only, summary))| {
+        let mut cell = TrajectoryCellProps::new(ix as u32, TrajectoryCellKind::System, "fixture".into());
+        cell.request_only = request_only;
+        VirtualizableTrajectoryRecord { cell, collapsed_summary_kind: summary.then_some(CollapsedSummaryKind::Tool) }
+    }).collect();
+    let payload = group_trajectory_virtual_rows(records);
+    let layout = trajectory_virtual_spans(flags);
+    assert_eq!(layout.len(), payload.len());
+    for ((indices, height), row) in layout.into_iter().zip(payload) {
+        assert_eq!(height, row.height as f32);
+        assert!(indices.eq(row.entries.into_iter().map(|entry| entry.logical_index)));
+    }
 }
