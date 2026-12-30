@@ -17,6 +17,9 @@ use std::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+#[cfg(test)]
+mod derive_tests;
+
 use super::activity::Activity;
 use super::attachments::{self, Attachment, Upload};
 use super::composer_files;
@@ -83,6 +86,20 @@ fn keep_selection(selection: &gpui::TextSelection, old: &[ChatLine], new: &[Chat
     if moved {
         selection.move_rows(to);
     }
+}
+
+/// Consecutive changes share a list-tree edit; unchanged rows between runs keep
+/// their cached layout and drawing.
+fn changed_runs(indices: impl Iterator<Item = usize>) -> impl Iterator<Item = std::ops::Range<usize>> {
+    let mut indices = indices.peekable();
+    std::iter::from_fn(move || {
+        let start = indices.next()?;
+        let mut end = start + 1;
+        while indices.next_if_eq(&end).is_some() {
+            end += 1;
+        }
+        Some(start..end)
+    })
 }
 
 /// If the reader is already below the header, put that header at the top
@@ -722,6 +739,8 @@ impl Turn {
             self.projections.borrow().action_cards.as_deref(),
             &transcript,
         );
+        #[cfg(test)]
+        derive_tests::note_phase(0);
         let count_of =
             |matches: fn(&chat::ChatLine) -> bool| next.iter().filter(|l| matches(l)).count();
         crate::diagnostics::set_card_count(
@@ -837,12 +856,18 @@ impl Turn {
         *lines = next;
         let count = lines.len();
         drop(lines);
-        for &ix in &changed {
-            self.list.remeasure(ix..ix + 1);
+        #[cfg(test)]
+        derive_tests::note_phase(1);
+        for range in changed_runs(changed.into_iter()) {
+            #[cfg(test)]
+            derive_tests::note_remeasure(range.len());
+            self.list.remeasure(range);
         }
         if count != previous_len {
             self.list.splice(kept..previous_len, count - kept);
         }
+        #[cfg(test)]
+        derive_tests::note_phase(2);
     }
 }
 
