@@ -4,6 +4,7 @@
 use super::*;
 use crate::grants::{Foreground, Grants};
 use dsh_core_agent::CancelCause;
+pub use super::hint::set_language;
 use std::collections::HashMap;
 use std::sync::{
     LazyLock, OnceLock, Weak,
@@ -590,6 +591,7 @@ pub fn take_over(session: &str, target: &Target) -> bool {
         return false;
     }
     c.paused.get_or_insert_with(|| watch::channel(()).0);
+    hint::wait(session, "takeover", true);
     // A person who takes over ends any foreground control they granted.
     c.grants.clear();
     end_full(|id| id == session);
@@ -661,6 +663,7 @@ pub fn resume(session: &str, expected: &Target) -> bool {
         return false;
     };
     c.manual = None;
+    hint::wait(session, "takeover", false);
     c.paused.take().is_some()
 }
 
@@ -853,7 +856,7 @@ pub(super) fn revoke(provider: &ComputerUse, app: Option<&str>) {
     let mut chats = CHATS.lock().unwrap();
     // Revoked access is never covered by full control: ask again.
     end_full(|_| true);
-    for c in chats.values_mut() {
+    for (session, c) in chats.iter_mut() {
         if !std::ptr::eq(c.provider.as_ptr(), provider) {
             continue;
         }
@@ -865,6 +868,7 @@ pub(super) fn revoke(provider: &ComputerUse, app: Option<&str>) {
         }
         if app.is_none_or(|id| c.view.as_ref().is_some_and(|v| v.application.id() == id)) {
             c.disarm();
+            hint::end(session);
         }
     }
 }

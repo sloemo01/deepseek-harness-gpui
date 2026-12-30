@@ -37,6 +37,7 @@ use crate::timing::{self, Stage};
 use crate::windows::{self, Views, Window};
 
 pub mod apps;
+mod hint;
 pub mod live;
 pub mod web;
 
@@ -259,7 +260,7 @@ impl ComputerUse {
             helper,
             board,
             access,
-            host,
+            host: Arc::new(hint::Waiting(host)),
             permitted: AtomicBool::new(false),
             blind: AtomicBool::new(false),
             pictures: AtomicBool::new(crate::rollout::rollout().pictures),
@@ -548,10 +549,18 @@ impl ComputerUse {
             .await;
         clock.ready();
         let place = json!({ "window_id": arguments["window_id"], "session": arguments["session"] });
+        let shown = place["window_id"].as_i64().filter(|id| *id > 0 && tool.name != "list_windows");
+        if let Some(window) = shown {
+            hint::work(self, agent, window);
+        }
         let content = self
             .access
             .during(&session, &current, self.reach(tool, &current, arguments, Some(&call), check.as_ref()))
             .await;
+        // The border's minute counts from the end of the action.
+        if let Some(window) = shown {
+            hint::work(self, agent, window);
+        }
         let mut content = match content {
             Err(error)
                 if foreground.is_none()

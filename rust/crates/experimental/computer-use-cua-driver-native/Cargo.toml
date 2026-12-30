@@ -9,6 +9,7 @@ publish = false
 base64 = "0.22"
 dsh-attachment-attachment = { path = "../../attachment/attachment" }
 dsh-core-agent = { path = "../../core/agent" }
+dsh-core-session = { path = "../../core/session" }
 dsh-core-tools = { path = "../../core/tools" }
 dsh-experimental-cua = { path = "../cua" }
 dsh-prelude = { path = "../../prelude" }
@@ -20,4 +21,3 @@ objc2 = "0.6"
 
 [dev-dependencies]
 dsh-core = { path = "../../core" }
-dsh-core-session = { path = "../../core/session" }

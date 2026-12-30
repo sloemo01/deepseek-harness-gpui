@@ -774,6 +774,9 @@ fn fold_namespace(state: &mut GeneralControlsState, ns: &str, value: &Value) {
 
 /// Switch the interface language; false for a code without a translation.
 fn set_language(code: &str, cx: &mut App) -> bool {
+    // Computer use says in the same language which window it works in.
+    #[cfg(target_os = "macos")]
+    crate::platform::live::set_language(code);
     let locale = dsh_ui_prelude::Locale::ALL
         .into_iter()
         .find(|locale| locale.code() == code);

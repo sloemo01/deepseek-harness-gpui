@@ -128,6 +128,11 @@ static REPIN_REQUESTED: AtomicBool = AtomicBool::new(false);
 /// cursor's parked render loop would otherwise leave it covered.
 pub(crate) fn request_repin() {
     REPIN_REQUESTED.store(true, Ordering::Release);
+    wake();
+}
+
+/// Let a parked render loop look at what changed outside its messages.
+pub(super) fn wake() {
     if let Some(tx) = CMD_TX.get() {
         let _ = tx.try_send(OverlayMsg::Wake);
     }
@@ -231,11 +236,22 @@ pub(crate) fn overlay_window_id() -> Option<u32> {
 /// frame that just cleared is still treated as visible for a short grace.
 static OVERLAY_FRAME_PAINTS: AtomicBool = AtomicBool::new(false);
 static OVERLAY_LAST_PAINT: Mutex<Option<Instant>> = Mutex::new(None);
+/// The window border is on screen, also while the pointer is not.
+static OVERLAY_BORDER_SHOWN: AtomicBool = AtomicBool::new(false);
 const OVERLAY_CLEAR_GRACE: Duration = Duration::from_millis(250);
 /// Cursor art and click effects fit within this many points of the anchor.
 const CURSOR_TILE_MARGIN: f64 = 64.0;
 /// The session badge's glow reaches this far past its pill.
 const BADGE_GLOW_PAD: f64 = cursor_overlay::session_badge_extents().above as f64;
+
+fn note_overlay_border(shown: bool) {
+    OVERLAY_BORDER_SHOWN.store(shown, Ordering::Release);
+    if shown {
+        if let Ok(mut last) = OVERLAY_LAST_PAINT.lock() {
+            *last = Some(Instant::now());
+        }
+    }
+}
 
 fn note_overlay_frame(paints: bool) {
     OVERLAY_FRAME_PAINTS.store(paints, Ordering::Release);
@@ -247,10 +263,10 @@ fn note_overlay_frame(paints: bool) {
 }
 
 /// Whether overlay pixels may be on screen right now: a cursor, its session
-/// pill, a fade, or a focus rect. Desktop captures only need to exclude the
+/// pill, a fade, a focus rect, or the window border. Desktop captures only need to exclude the
 /// overlay window when this is true.
 pub(crate) fn overlay_may_show_pixels() -> bool {
-    if OVERLAY_FRAME_PAINTS.load(Ordering::Acquire) {
+    if OVERLAY_FRAME_PAINTS.load(Ordering::Acquire) || OVERLAY_BORDER_SHOWN.load(Ordering::Acquire) {
         return true;
     }
     OVERLAY_LAST_PAINT
@@ -998,6 +1014,7 @@ struct DisplaySurface {
     geometry: SurfaceGeometry,
     win_ptr: usize,
     layer_ptr: usize,
+    hint: super::window_hint::Layers,
     window_id: u32,
 }
 
@@ -1052,6 +1069,8 @@ unsafe fn create_surface(
     let _: () = msg_send![content_view, setWantsLayer: true];
     let layer: *mut AnyObject = msg_send![content_view, layer];
 
+    // Added first, so that the pointer paints over the border.
+    let hint = super::window_hint::create_layers(layer);
     let tile_layer: *mut AnyObject = msg_send![class!(CALayer), new];
     let _: () = msg_send![layer, addSublayer: tile_layer];
 
@@ -1064,6 +1083,7 @@ unsafe fn create_surface(
         geometry: d.surface_geometry(),
         win_ptr: win as usize,
         layer_ptr: tile_layer as usize,
+        hint,
         window_id,
     })
 }
@@ -1219,6 +1239,7 @@ fn render_loop(
     let mut owner: Option<CursorKey> = None;
     let mut repin_frames: u32 = 0;
     let mut last_display_check = Instant::now();
+    let mut hint = super::window_hint::Follow::default();
 
     loop {
         // When no cursor animation/fade is active, block until the MCP side
@@ -1233,7 +1254,12 @@ fn render_loop(
                 Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
             }
         } else {
-            match rx.recv_timeout(Duration::from_millis(250)) {
+            let rest = if hint.following() {
+                super::window_hint::FOLLOW_EVERY
+            } else {
+                Duration::from_millis(250)
+            };
+            match rx.recv_timeout(rest) {
                 Ok(msg) => (Some(msg), false),
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => (None, false),
                 Err(_) => break,
@@ -1272,6 +1298,9 @@ fn render_loop(
                     }
                 }
             }
+        }
+        if refit {
+            hint.redraw();
         }
 
         // ── Phase 1: drain + tick all cursors (one lock acquisition) ──────
@@ -1385,6 +1414,23 @@ fn render_loop(
             arrival_fire(k);
         }
 
+        // The border goes to the layers before the windows are ordered in.
+        let step = hint.step(now);
+        note_overlay_border(hint.on_screen());
+        let border_changed = step.change.is_some();
+        if let Some(view) = step.change {
+            let targets = surfaces
+                .iter()
+                .map(|s| (s.hint, (s.geometry.frame.x, s.geometry.frame.y), s.geometry.scale))
+                .collect();
+            super::window_hint::dispatch(targets, view, step.fade);
+        }
+        // The window the border is around is the window the overlay sits on.
+        if let Some(window) = hint.window() {
+            pinned_wid = Some(window);
+            raise_unpinned = false;
+        }
+
         // ── Phase 2: composite one tile per display ─────────────────
         // Render only when a command arrived or the previous/next tick can
         // change pixels. A final frame is emitted as animations/fades finish so
@@ -1410,6 +1456,7 @@ fn render_loop(
             }
         }
 
+        let has_pixels = has_pixels || hint.on_screen();
         let ordered_in = order_state() != ORDERED_OUT;
         if (ordered_in || may_be_ordered_in) && !has_pixels {
             OVERLAY_ORDER.store(ORDERED_OUT, Ordering::Release);
@@ -1461,13 +1508,14 @@ fn render_loop(
         // display, and ordering the windows in follows it.
         let pin_changed = pinned_wid != last_pinned;
         last_pinned = pinned_wid;
-        if show_pending || (has_pixels && (frame_tick_needed || had_msg || refit)) {
+        let border_moved = border_changed || step.behind;
+        if show_pending || (has_pixels && (frame_tick_needed || had_msg || refit || border_moved)) {
             let request = show_pending.then_some(show_request);
             repin_frames += 1;
             let requested = REPIN_REQUESTED.swap(false, Ordering::AcqRel);
             if should_repin(
                 pinned_wid,
-                show_pending || pin_changed || refit,
+                show_pending || pin_changed || refit || step.behind,
                 requested,
                 repin_frames,
             ) {
@@ -1806,7 +1854,7 @@ impl ZOrderEnforcer for MacZOrderEnforcer {
 
 /// Create a `CGImage` from a `tiny_skia::Pixmap` (premultiplied RGBA).
 /// Returns a `+1` retained pointer that the caller must release.
-fn pixmap_to_cgimage(pixmap: &tiny_skia::Pixmap) -> Option<usize> {
+pub(super) fn pixmap_to_cgimage(pixmap: &tiny_skia::Pixmap) -> Option<usize> {
     let w = pixmap.width() as usize;
     let h = pixmap.height() as usize;
     if w == 0 || h == 0 {

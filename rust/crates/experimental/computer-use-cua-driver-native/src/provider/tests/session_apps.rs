@@ -345,3 +345,47 @@ async fn the_chat_of_a_subagent_lists_what_the_subagent_uses() {
         "its chat still names the application"
     );
 }
+
+/// The helper draws the window's border from these: where the chat works, when
+/// it waits for the person and when its turn is over.
+#[tokio::test]
+async fn the_helper_hears_where_a_chat_works_waits_and_ends() {
+    let _live = LIVE.lock().await;
+    let mut provider = provider();
+    let sent = Arc::new(Mutex::new(Vec::new()));
+    let heard = sent.clone();
+    let helper = &mut Arc::get_mut(&mut provider).unwrap().helper;
+    let answer = helper.respond.take().unwrap();
+    helper.respond = Some(Box::new(move |call| {
+        if call["method"] == "window_hint" {
+            heard.lock().unwrap().push(call.clone());
+        }
+        answer(call)
+    }));
+    let agent = live_session("test-hint");
+    begin_turn(&agent, 1);
+    act(&provider, &agent, "get_window_state", json!({ "pid": 1, "window_id": 70 })).await;
+    let append = |kind: &str, data: Value| {
+        let event = json!({ "type": kind, "data": data });
+        let event: SessionEventInput = dsh_prelude::serde_json::from_value(event).unwrap();
+        agent.session().append(event).unwrap();
+    };
+    let told = || {
+        sent.lock()
+            .unwrap()
+            .drain(..)
+            .map(|call| (call["action"].as_str().unwrap().to_owned(), call["waiting"].as_bool()))
+            .collect::<Vec<_>>()
+    };
+    assert!(told().iter().any(|(action, _)| action == "work"));
+    append("approval/asked", json!({ "id": "one", "toolName": "bash" }));
+    assert_eq!(told(), [("wait".to_owned(), Some(true))]);
+    append("approval/decided", json!({ "id": "one", "outcome": "allowed-once" }));
+    assert_eq!(told(), [("wait".to_owned(), Some(false))]);
+    // A wait that was broken off stays grey until the turn ends.
+    append("approval/asked", json!({ "id": "two", "toolName": "bash" }));
+    append("approval/decided", json!({ "id": "two", "outcome": "cancelled" }));
+    assert_eq!(told(), [("wait".to_owned(), Some(true))]);
+    end_turn(&agent, 1, "completed");
+    assert_eq!(told(), [("end".to_owned(), None)]);
+}

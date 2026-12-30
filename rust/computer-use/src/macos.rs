@@ -215,6 +215,12 @@ fn answer(ready: &SyncSender<()>) -> i32 {
             reply(id, Ok(json!({})));
             continue;
         }
+        // The border and hint on the window the agent works in.
+        if request["method"] == "window_hint" {
+            platform_macos::cursor::window_hint::request(&request);
+            reply(id, Ok(json!({})));
+            continue;
+        }
         // Mission Control, Spaces, Spotlight, system shortcuts and the special
         // keys, for an agent with full control. It reports whether the screen
         // changed within a second.
