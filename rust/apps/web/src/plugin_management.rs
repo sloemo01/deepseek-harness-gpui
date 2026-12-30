@@ -464,7 +464,7 @@ mod tests {
                 .as_object()
                 .expect("deps")
                 .len(),
-            25,
+            26,
             "the oracle web installation ships every installation-availability bundle"
         );
         for (bundle, version) in installation["dependencies"].as_object().unwrap() {
