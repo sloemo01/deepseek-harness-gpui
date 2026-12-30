@@ -42,6 +42,7 @@ pub(crate) const LOG_ONLY_SUMMARY_KEYS: &[&str] = &[
     "modelSelection",
     "plan",
     "sessionListMetadata",
+    "sessionWorktree",
     "subagent",
     "subagentCatalog",
     "subagentTiming",

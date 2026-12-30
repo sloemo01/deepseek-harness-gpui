@@ -170,3 +170,91 @@ async fn live_forge_services() {
     })
     .await;
 }
+
+// An old provider and one in the 0.4.0 form, which can also swap itself.
+const BOTH_PROVIDERS: &str = r#"
+import assert from 'node:assert/strict';
+export const inject = ['forge'];
+export async function apply(ctx) {
+  const state = globalThis.forgeForms = {};
+  const repository = (forge) => ({forge, host:`${forge}.invalid`, owner:'a', name:'b'});
+  const base = (forge) => ({forge, label:forge, changeRequestNoun:'request', hosts:[`${forge}.invalid`],
+    repositoryFromRemote: () => undefined, changeRequestFromUrl: () => undefined, changeRequestUrl: () => 'url',
+    readiness: async () => ({ready:true})});
+  class Old {
+    constructor() { Object.assign(this, base('old')); this.answer = 'old'; }
+    async readReview() { return this.answer; }
+    async findByHead() { return []; }
+    async fetch() { return new Map(); }
+  }
+  const grouped = (answer) => ({...base('new'),
+    status: {fetch: async () => new Map()},
+    actions: {answer, async markReady() { return {code:'failed', message:this.answer}; },
+      reviewers: {requestReviews: async () => undefined, reviewerCandidates: async () => [answer]}},
+    code: {diff: async () => answer, history: {commits: async () => answer, compare: async () => answer}},
+    review: {answer, async read() { return this.answer; }},
+    viewer: {hosts:['new.invalid'], filters:[], maxItems:1, list: async () => answer, count: async () => answer},
+    findByHead: async () => ({code:'unavailable', message:'no answer'}),
+  });
+  ctx.forge.register(new Old());
+  state.handle = ctx.forge.register(grouped('first'));
+  state.grouped = grouped;
+  state.repository = repository;
+}
+"#;
+
+const BOTH_CALLERS: &str = r#"
+import assert from 'node:assert/strict';
+export const inject = ['forge'];
+export async function apply(ctx) {
+  const { forge } = ctx;
+  const { handle, grouped, repository } = globalThis.forgeForms;
+  const signal = new AbortController().signal;
+  const ref = (name) => ({repository: repository(name), number: 1});
+  assert.equal(await forge.readReview(ref('old'), 'sha', signal), 'old');
+  assert.equal(await forge.review.read(ref('old'), 'sha', signal), 'old');
+  const check = async (answer) => {
+    assert.equal(await forge.readReview(ref('new'), 'sha', signal), answer);
+    assert.equal(await forge.review.read(ref('new'), 'sha', signal), answer);
+    assert.deepEqual(await forge.actions.markReady(ref('new'), signal), {code:'failed', message:answer});
+    assert.deepEqual(await forge.reviewerCandidates(ref('new'), '', signal), [answer]);
+    assert.equal(await forge.code.commits(ref('new'), signal), answer);
+    assert.equal(await forge.viewer.list('new', {host:'new.invalid'}, signal), answer);
+    assert.equal(forge.viewer.sources().length, 1);
+  };
+  await check('first');
+  await assert.rejects(forge.findByHead(repository('new'), 'topic', signal), /no answer/);
+  assert.throws(() => handle.replace({...grouped('taken'), hosts:['OLD.invalid']}), /already served/);
+  await check('first');
+  handle.replace(grouped('second'));
+  await check('second');
+  await handle();
+  assert.equal(forge.describe('new'), undefined);
+  assert.throws(() => handle.replace(grouped('third')), /withdrawn/);
+}
+"#;
+
+#[tokio::test]
+async fn a_grouped_forge_provider_serves_old_and_new_callers() {
+    isolated(
+        "forge_services::a_grouped_forge_provider_serves_old_and_new_callers",
+        async {
+            let f = Fixture::new();
+            // The application knows the forge package by its name.
+            let package = "@deepseek-ai/dsh-experimental-forge";
+            fs::create_dir_all(f.dir.path().join(package)).unwrap();
+            let source = host(
+                source!("forge/src/index.ts"),
+                "const changeRequestKey = ref => JSON.stringify(ref);",
+            );
+            let forge = f.activate(&format!("{package}/index.mts"), &source).await;
+            let providers = f.activate("providers.mjs", BOTH_PROVIDERS).await;
+            let callers = f.activate("callers.mjs", BOTH_CALLERS).await;
+            for id in [callers, providers, forge] {
+                f.dispose(&id).await;
+            }
+            f.bridge.shutdown().await.unwrap();
+        },
+    )
+    .await;
+}

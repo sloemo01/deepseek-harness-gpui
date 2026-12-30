@@ -9856,6 +9856,7 @@ include_str!("web_server_reads.js"), "\n",
 include_str!("workspace_registry.js"), "\n",
 include_str!("session_search.js"), "\n",
 include_str!("fork_session.js"), "\n",
+include_str!("forge_providers.js"), "\n",
 include_str!("session_log_exclusions.js"), "\n",
 include_str!("session_data_fields.js"), "\n",
 // The original's service members and their `Function.length`: measured in the
@@ -12642,6 +12643,7 @@ const FORGE_PARTS = {
 };
 
 function nameForgeParts(service) {
+  takeGroupedForgeProviders(service);
   for (const part of Object.keys(FORGE_PARTS)) {
     Object.defineProperty(service.prototype, part, { configurable: true, get() { return this.ctx.get(`forge.${part}`); } });
   }

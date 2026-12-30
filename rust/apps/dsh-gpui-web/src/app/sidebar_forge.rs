@@ -26,6 +26,8 @@ use crate::transport::Mux;
 const STATES: &str = "forgePanel/changeRequestStates";
 const CONTROL: &str = "session/control";
 const WORKTREE: &str = "forgeWorktree";
+/// What newer packages call the same projection; read first.
+const SESSION_WORKTREE: &str = "sessionWorktree";
 const REQUESTS: &str = "forgeChangeRequests";
 type States = Rc<RefCell<HashMap<String, ForgeChangeRequestListState>>>;
 
@@ -80,9 +82,10 @@ impl SessionDecoration for ForgeRow {
 }
 
 fn projection(row: &SessionSummary) -> Option<SessionProjectionForgeValues> {
-    let forge_worktree = row
-        .listed_value(WORKTREE)
-        .and_then(|v| ForgeSessionWorktree::deserialize(v).ok());
+    let forge_worktree = [SESSION_WORKTREE, WORKTREE].into_iter().find_map(|name| {
+        row.listed_value(name)
+            .and_then(|v| ForgeSessionWorktree::deserialize(v).ok())
+    });
     let forge_change_requests: Vec<_> = row
         .listed_value(REQUESTS)
         .and_then(Value::as_array)
@@ -121,7 +124,7 @@ fn needs_listing(frame: &Value, rows: &[SessionSummary]) -> bool {
             };
             rows.iter().any(|row| {
                 blocks.get(row.session_id.as_ref()).is_some_and(|block| {
-                    [WORKTREE, REQUESTS].iter().any(|name| {
+                    [SESSION_WORKTREE, WORKTREE, REQUESTS].iter().any(|name| {
                         block["values"]
                             .get(*name)
                             .is_some_and(|next| row.listed_value(name) != Some(next))
@@ -130,12 +133,14 @@ fn needs_listing(frame: &Value, rows: &[SessionSummary]) -> bool {
             })
         }
         Some("projection") => frame["changes"].as_array().is_some_and(|changes| {
-            changes
+            changes.iter().any(|change| {
+                matches!(
+                    change["key"].as_str(),
+                    Some(SESSION_WORKTREE | WORKTREE | REQUESTS)
+                )
+            }) && rows
                 .iter()
-                .any(|change| matches!(change["key"].as_str(), Some(WORKTREE | REQUESTS)))
-                && rows
-                    .iter()
-                    .any(|row| Some(row.session_id.as_ref()) == frame["sessionId"].as_str())
+                .any(|row| Some(row.session_id.as_ref()) == frame["sessionId"].as_str())
         }),
         _ => false,
     }
@@ -409,6 +414,27 @@ mod tests {
         let baseline = |tree: Value| json!({"type":"baseline","value":{"projections":{"one":{"values":{"forgeWorktree":tree}}}}});
         assert!(!needs_listing(&baseline(worktree()), &rows));
         assert!(needs_listing(&baseline(Value::Null), &rows));
+    }
+
+    #[test]
+    fn the_worktree_is_read_under_either_name() {
+        let other = json!({"path":"/repo/newer","branch":"newer","from":null,"baseCommit":"fedcba9876","repositoryRoot":"/repo"});
+        let base = |values: Value| {
+            projection(&listed("one", values))
+                .unwrap()
+                .forge_worktree
+                .unwrap()
+        };
+        let old = base(json!({"forgeWorktree":worktree()}));
+        assert_eq!(base(json!({"sessionWorktree":worktree()})), old);
+        let new = base(json!({"sessionWorktree":other.clone()}));
+        assert_eq!(
+            base(json!({"sessionWorktree":other,"forgeWorktree":worktree()})),
+            new
+        );
+        let rows = [listed("one", json!({}))];
+        let update = json!({"type":"projection","sessionId":"one","seq":1,"changes":[{"key":"sessionWorktree","val":null}]});
+        assert!(needs_listing(&update, &rows));
     }
 
     // GPUI's debug bounds survive frame reuse. Count actual draw requests to
