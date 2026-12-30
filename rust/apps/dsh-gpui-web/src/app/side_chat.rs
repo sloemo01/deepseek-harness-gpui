@@ -53,6 +53,14 @@ pub(super) struct ReviewChat {
 }
 
 impl Hero {
+    fn build_embedded(embedding: Embedding, window: &mut Window, cx: &mut Context<Self>) -> Entity<Self> {
+        cx.new(|cx| {
+            let owner = cx.weak_entity();
+            cx.on_release(move |_, _| super::chat::forget_stats(&owner)).detach();
+            Hero::build(Some(embedding), None, window, cx)
+        })
+    }
+
     /// Width of the chat column.
     ///
     /// Computed live from the same inputs as the layout solve rather than the
@@ -173,7 +181,7 @@ impl Hero {
             review: None,
         };
         let address = address.or_else(|| self.subagents.address_of(&session));
-        let chat = cx.new(|cx| Hero::build(Some(embedding), None, window, cx));
+        let chat = Self::build_embedded(embedding, window, cx);
         chat.update(cx, |chat, cx| {
             if let Some(address) = &address {
                 for ancestor in self.subagents.addresses_to(&address.parent_session_id) {
@@ -212,7 +220,7 @@ impl Hero {
             let holds = |row: &&super::Workspace| row.session_ids.contains(&session);
             self.workspaces.iter().find(holds).map(|row| row.workspace_id.clone())
         });
-        let chat = cx.new(|cx| Hero::build(Some(embedding), None, window, cx));
+        let chat = Self::build_embedded(embedding, window, cx);
         chat.update(cx, |chat, cx| {
             chat.selected_workspace = workspace;
             chat.forge_enabled = forge;

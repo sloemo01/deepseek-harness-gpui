@@ -165,6 +165,7 @@ impl SavedTab {
                     files,
                     split,
                     wrap,
+                    ..
                 } => SavedTab::Diff {
                     session: session.clone(),
                     seq: *seq,
@@ -343,6 +344,7 @@ impl Hero {
                         ),
                         split: split.unwrap_or(true),
                         wrap,
+                        scroll: Default::default(),
                     },
                     SavedTab::Browser { url } => {
                         let browser = cx.new(|cx| BrowserPane::new(window, cx));

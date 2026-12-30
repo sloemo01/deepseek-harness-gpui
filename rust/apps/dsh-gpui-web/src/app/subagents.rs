@@ -76,6 +76,7 @@ impl Reads {
 pub(super) struct Subagents {
     /// Bumped when another conversation tree opens, so late reads are dropped.
     tree: u64,
+    session: Option<String>,
     projections: BTreeMap<String, ProjectionSnapshot>,
     /// Held usage/timing plus the activity timestamp from the same projection.
     values: HashMap<String, (SummaryProjections, Option<i64>)>,
@@ -93,8 +94,8 @@ pub(super) struct Subagents {
     gathering: bool,
     /// How long the last rebuild took, which grows with the number of children.
     rebuild: Duration,
-    pub(super) catalogs: Catalogs,
-    summaries: Summaries,
+    pub(super) catalogs: Rc<Catalogs>,
+    summaries: Rc<Summaries>,
     section: Option<(String, Entity<SubagentsSectionView>)>,
     /// The header pill's list: the same tree the breadcrumb switcher shows,
     /// rooted at the open session.
@@ -263,12 +264,23 @@ impl Subagents {
         let known = id.is_some_and(|id| {
             self.projections.contains_key(id) || self.address_of(id).is_some()
         });
-        if !known {
+        let other_tree = self.session.as_deref().zip(id).is_some_and(|(previous, next)| {
+            let root = |session: &str| self.root_of(session).unwrap_or_else(|| session.to_owned());
+            root(previous) != root(next)
+        });
+        if !known || other_tree {
+            // A link from outside this tree may already have supplied the new address.
+            let addresses: Vec<_> = id.into_iter().flat_map(|id| self.ancestry(id))
+                .filter_map(|id| self.address_of(&id)).collect();
             *self = Self {
                 tree: self.tree + 1,
                 ..Self::default()
             };
+            for address in addresses {
+                self.know(&address);
+            }
         }
+        self.session = id.map(str::to_owned);
     }
 
     fn is_open(&self, id: &str) -> bool {
@@ -600,26 +612,26 @@ impl Hero {
             }
         }
         let state = &mut self.subagents;
-        state.catalogs = derive_catalogs(&state.projections, &summaries, &Statuses::new());
-        state.summaries = summaries;
+        state.catalogs = Rc::new(derive_catalogs(&state.projections, &summaries, &Statuses::new()));
+        state.summaries = Rc::new(summaries);
         if let Some((_, view)) = &state.section {
             view.update(cx, |view, cx| {
-                view.set_data(state.catalogs.clone(), state.summaries.clone(), cx)
+                view.set_shared_data(state.catalogs.clone(), state.summaries.clone(), cx)
             });
         }
         if let Some((_, tree)) = &state.pill {
             tree.update(cx, |tree, cx| {
-                tree.set_data(state.catalogs.clone(), state.summaries.clone(), None, None, cx)
+                tree.set_shared_data(state.catalogs.clone(), state.summaries.clone(), None, None, cx)
             });
         }
         for (id, view) in &state.crumbs {
             let address = state.address_of(id);
             view.update(cx, |view, cx| {
-                view.set_data(
+                view.set_shared_data(
                     address.as_ref(),
                     &state.projections,
+                    state.catalogs.clone(),
                     state.summaries.clone(),
-                    &Statuses::new(),
                     cx,
                 )
             });
@@ -834,6 +846,32 @@ mod activity_tests {
         assert_eq!(state.titles["child"], "Count the files");
         state.adopt("child", serde_json::from_value(json!({"title": null})).unwrap());
         assert_eq!(state.titles["child"], "Count the files");
+    }
+
+    #[test]
+    fn another_trees_child_does_not_keep_the_previous_catalog() {
+        let mut state = Subagents::default();
+        state.enter(Some("first"));
+        state.adopt("first", serde_json::from_value(json!({
+            "subagentCatalog": [{"id": "old-child", "mode": "continuable"}]
+        })).unwrap());
+        state.adopt("old-child", serde_json::from_value(json!({"title": "A long-running first tree"})).unwrap());
+        state.enter(Some("old-child"));
+        let generation = state.tree;
+        assert!(state.values.contains_key("old-child"));
+
+        let next = SubagentAddress {
+            parent_session_id: "other-root".into(),
+            child_session_id: "new-child".into(),
+            mode: SubagentMode::Continuable,
+        };
+        state.know(&next);
+        state.enter(Some("new-child"));
+        assert_eq!(state.tree, generation + 1);
+        assert_eq!(state.address_of("new-child"), Some(next));
+        assert!(state.address_of("old-child").is_none());
+        assert!(state.values.is_empty() && state.titles.is_empty());
+        assert!(!state.projections.contains_key("first"));
     }
 
     #[test]

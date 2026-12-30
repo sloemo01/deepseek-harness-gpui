@@ -22,10 +22,7 @@ function makeAgentLoopProjection() {
         if (!created) return;
         await hostServiceCall('agentLoop/dispose', { lease: created.lease });
         if (agent && agentMirror.get(id) === agent) {
-          disposeMirroredAgent(agent);
-          agentMirror.delete(id);
-          agentFactsById.delete(id);
-          inboxMirror.delete(id);
+          dropMirroredAgent(id, agent);
         }
       }, 'agentLoop.create()');
       try {

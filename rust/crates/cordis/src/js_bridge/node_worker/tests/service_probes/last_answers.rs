@@ -62,11 +62,59 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(heard, [['new', 'm1', 1]]);
   assert.equal(agentMirror.has('gone'), false, 'a chat that is not live is not made up');
+  assert.equal(inboxMirror.has('gone'), false, 'the unowned queue must not keep the inserted message');
   assert.deepEqual(asked.filter(([service]) => service === 'agents/facts').map(([, id]) => id), ['new', 'gone']);
   console.log('first-message-ok'); process.exit(0);
 } catch (error) { console.error(error?.stack ?? error); process.exit(1); }
 "#,
         "first-message-ok",
+    );
+}
+
+#[test]
+fn closing_a_chat_releases_pending_retry_state_and_drops_late_callbacks() {
+    run_worker_module_driver(
+        "closed-retry",
+        r#"
+try {
+  const assert = (await import('node:assert/strict')).default;
+  const id = 'same-chat';
+  const make = (scopeKey) => {
+    applyAgentFacts({ id, scopeKey });
+    return mirrorAgent(id);
+  };
+  const signal = new AbortController().signal;
+  const start = () => finishRequest({ agentId: id }, null, signal);
+  let calls = 0;
+  const retry = { kind: 'retry', beforeResend: () => { calls += 1; } };
+  const remove = registerEventListener('agent/request-finish', () => retry);
+  const first = make('one');
+  assert.deepEqual(await start(), { kind: 'retry', beforeResend: true });
+  modelRequestControllers.set(id, new AbortController());
+  dropMirroredAgent(id, first);
+  assert.equal(modelRequestControllers.has(id), false);
+  make('two');
+  await runBeforeResend({ agentId: id, run: true });
+  assert.equal(calls, 0, 'a reopened chat must not run the earlier agent’s callback');
+  remove();
+
+  let resolve, entered;
+  const wait = new Promise((ready) => { entered = ready; });
+  const stop = registerEventListener('agent/request-finish', () => new Promise((done) => { resolve = done; entered(); }));
+  const second = agentMirror.get(id);
+  const stale = start();
+  await wait;
+  dropMirroredAgent(id, second);
+  make('three');
+  resolve(retry);
+  assert.equal(await stale, null, 'a finishing hook must not make another retry after close');
+  await runBeforeResend({ agentId: id, run: true });
+  assert.equal(calls, 0);
+  stop();
+  console.log('closed-retry-ok'); process.exit(0);
+} catch (error) { console.error(error?.stack ?? error); process.exit(1); }
+"#,
+        "closed-retry-ok",
     );
 }
 

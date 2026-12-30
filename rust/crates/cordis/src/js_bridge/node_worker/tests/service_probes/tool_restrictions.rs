@@ -2,6 +2,38 @@
 
 use super::*;
 
+#[test]
+fn native_tool_schemas_share_live_entries_and_release_closed_chats() {
+    run_worker_module_driver(
+        "native-tool-schemas",
+        r#"
+try {
+  const assert = (await import('node:assert/strict')).default;
+  const v8 = await import('node:v8');
+  v8.setFlagsFromString('--expose-gc');
+  const collect = (await import('node:vm')).runInNewContext('gc');
+  const turn = () => new Promise((resolve) => setImmediate(resolve));
+  const tools = () => [{ name: 'probe', description: 'A tool', parameters: { description: 'x'.repeat(50_000) } }];
+  const first = mirrorAgent('first-chat');
+  const second = mirrorAgent('second-chat');
+  applyNativeToolCatalog(first.id, tools());
+  const retained = new WeakRef(nativeToolCatalog.get(first.id).get('probe').parameters);
+  await turn(); collect(); await turn();
+  applyNativeToolCatalog(second.id, tools());
+  assert.equal(nativeToolCatalog.get(second.id).get('probe').parameters, retained.deref(),
+    'the live tool holds a shared schema even after collection');
+
+  dropMirroredAgent(first.id, first);
+  dropMirroredAgent(second.id, second);
+  await turn(); collect(); await turn(); collect(); await turn();
+  assert.equal(retained.deref(), undefined, 'the interner does not own the schema');
+  console.log('native-tool-schemas-ok'); process.exit(0);
+} catch (error) { console.error(error?.stack ?? error); process.exit(1); }
+"#,
+        "native-tool-schemas-ok",
+    );
+}
+
 /// The answers rc.4's `ToolsService` gives for the same registrations.
 #[test]
 fn a_restriction_hides_what_a_scope_inherits() {

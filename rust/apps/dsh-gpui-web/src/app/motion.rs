@@ -1,6 +1,6 @@
 //! Motion of the page: surfaces over it, values that follow a spring, and toasts.
 
-use std::time::Duration;
+use std::{cell::Cell, rc::Rc, time::Duration};
 
 use dsh_client_ui_core::{layout::metrics::motion::cubic_bezier, spring::Spring};
 use dsh_ui_prelude::{FluentBuilder, surface::{From, surface}};
@@ -70,35 +70,33 @@ pub(super) fn begin(key: SharedString, value: f32, seconds: f32) {
     });
 }
 
-thread_local! {
-    /// Widths that the items of [`row_item`] take at rest.
-    static WIDTHS: std::cell::RefCell<std::collections::HashMap<SharedString, Pixels>> =
-        std::cell::RefCell::default();
-}
-
 /// An item of a row with a `gap` between its items. It makes room for itself when
 /// it comes and gives the room back when it goes; `item` is drawn until then.
 pub(super) fn row_item(key: SharedString, shown: bool, gap: f32, shrinks: bool, item: AnyElement) -> AnyElement {
-    let name = key.clone();
-    sprung(key, if shown { 1.0 } else { 0.0 }, 0.34, move |t| {
-        let width = WIDTHS.with_borrow(|widths| widths.get(&name).copied());
-        let seat = div()
-            .flex()
-            .map(|seat| if shrinks { seat.min_w_0() } else { seat.flex_none() })
-            .on_children_prepainted(move |bounds, _, _| {
-                if shown && let Some(bounds) = bounds.first() {
-                    WIDTHS.with_borrow_mut(|widths| widths.insert(name.clone(), bounds.size.width));
-                }
-            });
-        if t >= 1.0 {
-            return seat.child(item).into_any_element();
-        }
-        if t <= 0.0 {
-            return div().hidden().into_any_element();
-        }
-        coming(seat, f32::from(width.unwrap_or_default()) * t, gap, t, shrinks)
-            .child(div().flex().flex_none().child(item))
-            .into_any_element()
+    stateful(format!("{key}:width").into(), move |width: Option<Rc<Cell<Pixels>>>, _| {
+        let width = width.unwrap_or_default();
+        let measured = width.clone();
+        let row = sprung(key, if shown { 1.0 } else { 0.0 }, 0.34, move |t| {
+            let width = measured.get();
+            let seat = div()
+                .flex()
+                .map(|seat| if shrinks { seat.min_w_0() } else { seat.flex_none() })
+                .on_children_prepainted(move |bounds, _, _| {
+                    if shown && let Some(bounds) = bounds.first() {
+                        measured.set(bounds.size.width);
+                    }
+                });
+            if t >= 1.0 {
+                return seat.child(item).into_any_element();
+            }
+            if t <= 0.0 {
+                return div().hidden().into_any_element();
+            }
+            coming(seat, f32::from(width) * t, gap, t, shrinks)
+                .child(div().flex().flex_none().child(item))
+                .into_any_element()
+        });
+        (row, width)
     })
 }
 
@@ -283,29 +281,121 @@ pub(super) fn toast_motion<E: IntoElement + Styled + 'static>(
         .into_any_element()
 }
 
-thread_local! {
-    /// Last drawn state of each disclosure mark and when it last flipped.
-    static FLIPS: std::cell::RefCell<std::collections::HashMap<String, (bool, f64)>> =
-        std::cell::RefCell::default();
-}
-
-/// Whether `key` flipped to `open` within the last `ms`. A mark drawn for the
-/// first time has not flipped, so scrolling a row into view never animates it.
-fn flipping(key: &str, open: bool, ms: u64) -> bool {
-    let now = crate::platform::date_now();
-    FLIPS.with_borrow_mut(|flips| {
-        let (was, at) = flips.entry(key.to_owned()).or_insert((open, 0.0));
-        if *was != open {
-            (*was, *at) = (open, now);
-        }
-        now - *at < ms as f64
-    }) && !reduced()
-}
-
 /// CSS `ease`.
 pub(super) const EASE: (f32, f32, f32, f32) = (0.25, 0.1, 0.25, 1.0);
 /// CSS `ease-in-out`.
 pub(super) const EASE_IN_OUT: (f32, f32, f32, f32) = (0.42, 0.0, 0.58, 1.0);
+
+/// State follows the painted row, including when GPUI replays a kept paint.
+struct StatefulMotion<S, F> {
+    key: SharedString,
+    draw: Option<F>,
+    state: std::marker::PhantomData<S>,
+}
+
+fn stateful<S: 'static>(
+    key: SharedString,
+    draw: impl FnOnce(Option<S>, &mut Window) -> (AnyElement, S) + 'static,
+) -> AnyElement {
+    StatefulMotion::<S, _> { key, draw: Some(draw), state: std::marker::PhantomData }.into_any_element()
+}
+
+impl<S: 'static, F> IntoElement for StatefulMotion<S, F>
+where
+    F: FnOnce(Option<S>, &mut Window) -> (AnyElement, S) + 'static,
+{
+    type Element = Self;
+    fn into_element(self) -> Self {
+        self
+    }
+}
+
+impl<S: 'static, F> Element for StatefulMotion<S, F>
+where
+    F: FnOnce(Option<S>, &mut Window) -> (AnyElement, S) + 'static,
+{
+    type RequestLayoutState = AnyElement;
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        Some(self.key.clone().into())
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, AnyElement) {
+        let draw = self.draw.take().expect("an element is laid out once");
+        let mut element = window.with_element_state(id.unwrap(), draw);
+        (element.request_layout(window, cx), element)
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        element: &mut AnyElement,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        element.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        element: &mut AnyElement,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        element.paint(window, cx);
+    }
+}
+
+struct FlipState {
+    on: bool,
+    changed: Option<gpui::Instant>,
+}
+
+fn flip(
+    key: SharedString,
+    on: bool,
+    ms: u64,
+    curve: (f32, f32, f32, f32),
+    draw: impl FnOnce(f32) -> AnyElement + 'static,
+) -> AnyElement {
+    stateful(key, move |state: Option<FlipState>, window| {
+        let now = gpui::frame_now();
+        let mut state = state.unwrap_or(FlipState { on, changed: None });
+        if state.on != on {
+            state = FlipState { on, changed: Some(now) };
+        }
+        let elapsed = state.changed.map(|at| now.saturating_duration_since(at));
+        let duration = Duration::from_millis(ms);
+        let eased = match elapsed {
+            Some(elapsed) if elapsed < duration && !reduced() => {
+                window.request_frame_here();
+                cubic_bezier(curve, elapsed.as_secs_f32() / duration.as_secs_f32())
+            }
+            _ => {
+                state.changed = None;
+                1.0
+            }
+        };
+        (draw(if on { eased } else { 1.0 - eased }), state)
+    })
+}
 
 /// `element` with an opacity transition of `ms` whenever `shown` changes.
 pub(super) fn fading<E: IntoElement + Styled + 'static>(
@@ -315,20 +405,7 @@ pub(super) fn fading<E: IntoElement + Styled + 'static>(
     curve: (f32, f32, f32, f32),
     element: E,
 ) -> AnyElement {
-    let rest = if shown { 1.0 } else { 0.0 };
-    if !flipping(&format!("{key}:fade"), shown, ms) {
-        return element.opacity(rest).into_any_element();
-    }
-    element
-        .with_animation(
-            SharedString::from(format!("{key}:fade:{shown}")),
-            Animation::new(Duration::from_millis(ms)),
-            move |element, t| {
-                let t = cubic_bezier(curve, t);
-                element.opacity(if shown { t } else { 1.0 - t })
-            },
-        )
-        .into_any_element()
+    flip(format!("{key}:fade").into(), shown, ms, curve, move |value| element.opacity(value).into_any_element())
 }
 
 thread_local! {
@@ -376,20 +453,7 @@ fn turning(
     ms: u64,
     draw: impl Fn(f32) -> AnyElement + 'static,
 ) -> AnyElement {
-    let rest = if open { 1.0 } else { 0.0 };
-    if !flipping(key, open, ms) {
-        return draw(rest);
-    }
-    div()
-        .with_animation(
-            SharedString::from(format!("{key}:turn:{open}")),
-            Animation::new(Duration::from_millis(ms)),
-            move |seat, t| {
-                let t = cubic_bezier(EASE, t);
-                seat.child(draw(if open { t } else { 1.0 - t }))
-            },
-        )
-        .into_any_element()
+    flip(format!("{key}:turn").into(), open, ms, EASE, draw)
 }
 
 /// Chevron that points down while its group is open and to the right while it
@@ -446,6 +510,32 @@ pub(super) fn turning_chevron(
 mod tests {
     use super::*;
     use gpui::InteractiveElement as _;
+
+    struct Disclosure(Option<bool>, Rc<Cell<f32>>);
+
+    impl gpui::Render for Disclosure {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            let sampled = self.1.clone();
+            div().children(self.0.map(|open| turning("row", open, 120, move |progress| {
+                sampled.set(progress);
+                div().into_any_element()
+            })))
+        }
+    }
+
+    #[gpui::test]
+    fn reopening_an_unmounted_disclosure_does_not_animate_from_its_old_choice(cx: &mut gpui::TestAppContext) {
+        let sampled = Rc::new(Cell::new(-1.0));
+        let (view, cx) = cx.add_window_view(|_, _| Disclosure(Some(false), sampled.clone()));
+        cx.update(|window, cx| { window.refresh(); window.draw(cx).clear(); });
+        assert_eq!(sampled.get(), 0.0);
+
+        view.update(cx, |view, cx| { view.0 = None; cx.notify(); });
+        cx.update(|window, cx| { window.refresh(); window.draw(cx).clear(); });
+        view.update(cx, |view, cx| { view.0 = Some(true); cx.notify(); });
+        cx.update(|window, cx| { window.refresh(); window.draw(cx).clear(); });
+        assert_eq!(sampled.get(), 1.0);
+    }
 
     const MARKS: [f32; 3] = [13.0, 14.0, 14.0];
 

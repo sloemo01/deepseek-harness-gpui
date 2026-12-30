@@ -5,8 +5,9 @@
 //! fills over the oracle's 120 ms `ease` curve, in both directions, so
 //! leaving a control fades it back out.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use dsh_client_ui_core::layout::metrics::motion::cubic_bezier;
@@ -143,7 +144,8 @@ where
     let duration = Duration::from_millis(millis);
     let now = gpui::frame_now();
     let reduced = REDUCED.get();
-    let mut fade = FADES.with_borrow(|fades| fades.get(&id).copied().unwrap_or_default());
+    let seat = fade_seat(&id);
+    let mut fade = seat.as_ref().map(|seat| seat.fade.get()).unwrap_or_default();
     fade.duration = duration;
     let progress = if reduced {
         if fade.hovered { 1.0 } else { 0.0 }
@@ -153,15 +155,7 @@ where
     if !reduced && fade.animating(now) {
         PENDING.set(true);
     }
-    element.bg(mix(rest, hover, progress)).on_hover(move |hovered, window, _| {
-        FADES.with_borrow_mut(|fades| {
-            fades
-                .entry(id.clone())
-                .or_insert(HoverFade { duration, ..HoverFade::default() })
-                .set_hovered(*hovered, Instant::now());
-        });
-        window.refresh();
-    })
+    element.bg(mix(rest, hover, progress)).on_hover(watch_hover(id, seat, duration))
 }
 
 /// Request another frame when a [`fade_bg_detached`] fade drew last frame mid-way.
@@ -174,9 +168,49 @@ pub fn pump(window: &Window) {
 }
 
 thread_local! {
-    /// Fade state of every element drawn through [`hover_fade_bg`], by id. Ids are
-    /// static per control, so the map is bounded by the number of distinct controls.
-    static FADES: RefCell<HashMap<SharedString, HoverFade>> = RefCell::default();
+    static FADES: RefCell<HashMap<SharedString, Weak<FadeSeat>>> = RefCell::default();
+}
+
+/// A hovered control's paint listener owns its fade, including kept rows.
+struct FadeSeat {
+    id: SharedString,
+    fade: Cell<HoverFade>,
+}
+
+impl Drop for FadeSeat {
+    fn drop(&mut self) {
+        let _ = FADES.try_with(|fades| fades.borrow_mut().remove(&self.id));
+    }
+}
+
+fn fade_seat(id: &SharedString) -> Option<Rc<FadeSeat>> {
+    FADES.with_borrow(|fades| fades.get(id).and_then(Weak::upgrade))
+}
+
+fn begin_fade(id: &SharedString) -> Rc<FadeSeat> {
+    if let Some(seat) = fade_seat(id) {
+        return seat;
+    }
+    let seat = Rc::new(FadeSeat { id: id.clone(), fade: Cell::default() });
+    FADES.with_borrow_mut(|fades| fades.insert(id.clone(), Rc::downgrade(&seat)));
+    seat
+}
+
+fn watch_hover(id: SharedString, seat: Option<Rc<FadeSeat>>, duration: Duration)
+    -> impl Fn(&bool, &mut Window, &mut gpui::App) + 'static
+{
+    let seat = RefCell::new(seat);
+    move |hovered, window, _| {
+        {
+            let mut seat = seat.borrow_mut();
+            let seat = seat.get_or_insert_with(|| begin_fade(&id));
+            let mut fade = seat.fade.get();
+            fade.duration = duration;
+            fade.set_hovered(*hovered, Instant::now());
+            seat.fade.set(fade);
+        }
+        window.refresh();
+    }
 }
 
 /// Apply a background that fades between `rest` and `hover` as the pointer
@@ -231,7 +265,8 @@ where
 {
     let id: SharedString = id.into();
     let now = gpui::frame_now();
-    let mut fade = FADES.with_borrow(|fades| fades.get(&id).copied().unwrap_or_default());
+    let seat = fade_seat(&id);
+    let mut fade = seat.as_ref().map(|seat| seat.fade.get()).unwrap_or_default();
     fade.duration = duration;
     let progress = if reduced {
         if fade.hovered { 1.0 } else { 0.0 }
@@ -241,15 +276,7 @@ where
     if !reduced && fade.animating(now) {
         window.request_frame_here();
     }
-    element.bg(mix(rest, hover, progress)).on_hover(move |hovered, window, _| {
-        FADES.with_borrow_mut(|fades| {
-            fades
-                .entry(id.clone())
-                .or_insert(HoverFade { duration, ..HoverFade::default() })
-                .set_hovered(*hovered, Instant::now());
-        });
-        window.refresh();
-    })
+    element.bg(mix(rest, hover, progress)).on_hover(watch_hover(id, seat, duration))
 }
 
 /// One eased transition between two values of up to four channels.
@@ -320,6 +347,20 @@ pub fn tween_color(id: impl Into<SharedString>, target: Hsla, millis: u64) -> Hs
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kept_hover_state_is_shared_by_paints_then_dropped_on_unmount() {
+        for index in 0..5_000 {
+            let id: SharedString = format!("test-hover-{index}").into();
+            let previous_paint = begin_fade(&id);
+            let current_paint = fade_seat(&id).unwrap();
+            assert!(Rc::ptr_eq(&previous_paint, &current_paint));
+            drop(previous_paint);
+            assert!(fade_seat(&id).is_some());
+            drop(current_paint);
+            assert!(!FADES.with_borrow(|fades| fades.contains_key(&id)));
+        }
+    }
 
     #[test]
     fn fade_runs_over_120ms_in_both_directions() {

@@ -2,13 +2,14 @@
 //! keyed sibling switcher for the addressed subagent.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{Context, Entity, Render, Window, div};
 
 use super::copy::SubagentCopy;
 use super::model::{
-    ProjectionSnapshot, SessionId, Statuses, SubagentAddress, Summaries, derive_catalogs,
+    Catalogs, ProjectionSnapshot, SessionId, Statuses, SubagentAddress, Summaries, derive_catalogs,
     lineage_parent,
 };
 use super::switcher::SubagentSwitcherView;
@@ -57,6 +58,19 @@ impl SubagentHeaderLineageView {
         statuses: &Statuses,
         cx: &mut Context<Self>,
     ) {
+        let catalogs = derive_catalogs(projections, &summaries, statuses);
+        self.set_shared_data(address, projections, Rc::new(catalogs), Rc::new(summaries), cx);
+    }
+
+    /// The shell can pass the catalogs it has already derived for the other views.
+    pub fn set_shared_data(
+        &mut self,
+        address: Option<&SubagentAddress>,
+        projections: &BTreeMap<SessionId, ProjectionSnapshot>,
+        catalogs: Rc<Catalogs>,
+        summaries: Rc<Summaries>,
+        cx: &mut Context<Self>,
+    ) {
         let parent = lineage_parent(&self.lineage_session_id, address, projections, &summaries);
         if parent != self.parent_id || self.switcher.is_none() != parent.is_none() {
             self.parent_id = parent.clone();
@@ -74,10 +88,9 @@ impl SubagentHeaderLineageView {
                 })
             });
         }
-        let catalogs = derive_catalogs(projections, &summaries, statuses);
         if let Some(switcher) = &self.switcher {
             switcher.update(cx, |switcher, cx| {
-                switcher.set_data(catalogs, summaries, cx)
+                switcher.set_shared_data(catalogs, summaries, cx)
             });
         }
         cx.notify();

@@ -7046,6 +7046,8 @@ function dropMirroredAgent(id, agent) {
 
 function disposeMirroredAgent(agent) {
   agentCreationAborts.get(agent)?.abort(new Error(`agent "${agent.id}" lifecycle disposed`));
+  beforeResends.delete(agent);
+  modelRequestControllers.delete(agent.id);
   startedChildren.delete(agent.id);
   nativeToolCatalog.delete(agent.id);
   nativeToolOutputs.delete(agent.id);
@@ -7129,13 +7131,22 @@ async function hostRequest(service, params, signal, abort = 'tools/abortHost') {
     signal?.removeEventListener?.('abort', stop);
   }
 }
-// What the Host says about its tools, one object for all agents it says the
-// same of.
+// Share equal schemas without retaining the schemas of closed agents or old tool revisions.
 const nativeToolFacts = new Map();
+const toolFactsReleased = new FinalizationRegistry(({ text, reference }) => {
+  if (nativeToolFacts.get(text) === reference) nativeToolFacts.delete(text);
+});
+const nativeToolInputs = Symbol('native tool inputs');
+
 function sharedToolFacts(facts) {
+  if (facts === null || typeof facts !== 'object') return facts;
   const text = JSON.stringify(facts);
-  if (!nativeToolFacts.has(text)) nativeToolFacts.set(text, facts);
-  return nativeToolFacts.get(text);
+  const known = nativeToolFacts.get(text)?.deref();
+  if (known !== undefined) return known;
+  const reference = new WeakRef(facts);
+  nativeToolFacts.set(text, reference);
+  toolFactsReleased.register(facts, { text, reference });
+  return facts;
 }
 // A catalog of a `layer`, not of an agent, runs a tool for the agent its caller
 // names.
@@ -7155,9 +7166,10 @@ function applyNativeToolCatalog(catalog, list, layer) {
   for (const entry of list) {
     if (!entry || typeof entry.name !== 'string') continue;
     const name = entry.name;
-    const { description, parameters } = sharedToolFacts({
+    const inputs = sharedToolFacts({
       description: typeof entry.description === 'string' ? entry.description : '', parameters: entry.parameters ?? {},
     });
+    const { description, parameters } = inputs;
     const old = previous.get(name);
     if (old !== undefined && old.description === description && old.parameters === parameters) {
       next.set(name, old);
@@ -7178,7 +7190,7 @@ function applyNativeToolCatalog(catalog, list, layer) {
       if (result && Object.hasOwn(result, 'value')) return result.value;
       return (result?.content ?? []).filter((block) => block?.type === 'text').map((block) => block.text).join('');
     };
-    next.set(name, {
+    const tool = {
       name,
       description,
       parameters,
@@ -7235,7 +7247,9 @@ function applyNativeToolCatalog(catalog, list, layer) {
           signal?.removeEventListener?.('abort', onAbort);
         }
       },
-    });
+    };
+    Object.defineProperty(tool, nativeToolInputs, { value: inputs });
+    next.set(name, tool);
   }
   if (next.size !== previous.size || [...next].some(([name, tool]) => previous.get(name) !== tool)) nativeToolOutputs.delete(catalog);
   nativeToolCatalog.set(catalog, next);
@@ -7402,7 +7416,12 @@ function makeInboxMirror(agentId) {
 // `agent/inbox/inserted` event. `appended` is the place of a message that came
 // alone, at the end of its queue.
 function applyAgentInbox(args) {
-  if (!args || typeof args.agentId !== 'string') return;
+  if (!args || typeof args.agentId !== 'string' || closingChats.has(args.agentId)) return;
+  const inserted = args.inserted !== undefined && args.inserted !== null;
+  const known = agentMirror.has(args.agentId) || (inserted && factsOfNewAgent(args.agentId).id === args.agentId);
+  // An insertion can miss the last roster. Don't keep its message if the Host
+  // no longer has that agent; replay baselines still arrive without inserts.
+  if (inserted && !known) return;
   const view = inboxMirrorOf(args.agentId);
   const { appended } = args;
   // A new worker gets the last change of each chat again, without its message.
@@ -7416,10 +7435,8 @@ function applyAgentInbox(args) {
     const { nextStep, nextTurn } = hostRowsSync('agents/inboxNow', { agentId: args.agentId }) ?? view;
     Object.assign(view, { nextStep, nextTurn });
   }
-  const inserted = args.inserted !== undefined && args.inserted !== null;
-  const known = agentMirror.has(args.agentId) || (inserted && factsOfNewAgent(args.agentId).id === args.agentId);
-  const agent = known ? mirrorAgent(args.agentId) : undefined;
-  if (agent !== undefined && inserted) {
+  if (inserted) {
+    const agent = mirrorAgent(args.agentId);
     void workerEvents.parallel(agentEventReceiver(agent), 'agent/inbox/inserted', { agent, message: args.inserted })
       .catch((error) => console.error('agent/inbox/inserted', error));
   }
@@ -18798,25 +18815,26 @@ const workspaceHook = (name) => async (input) => {
   }
 };
 
-// The `beforeResend` of each agent's pending retry. It stays here until the
-// Host has logged the discarded attempt and asks for it.
-const beforeResends = new Map();
+// The pending retry belongs to the live agent, not to a later opening of that chat.
+const beforeResends = new WeakMap();
 
 async function finishRequest(input, _fallback, signal) {
   const { agent, payload } = hookAgentPayload(input, signal);
-  beforeResends.delete(agent.id);
+  beforeResends.delete(agent);
   const action = await workerEvents.waterfall(agentEventReceiver(agent), 'agent/request-finish', payload,
     () => Promise.resolve(undefined));
   if (action?.kind !== 'retry') return null;
+  if (agentMirror.get(agent.id) !== agent || signal?.aborted) return null;
   if (typeof action.beforeResend !== 'function') return { kind: 'retry' };
-  beforeResends.set(agent.id, action.beforeResend);
+  beforeResends.set(agent, action.beforeResend);
   return { kind: 'retry', beforeResend: true };
 }
 
 async function runBeforeResend({ agentId, sessionEvents, run }) {
   if (sessionEvents !== undefined) applySessionEventsToMirror(agentId, { sessionEvents });
-  const callback = beforeResends.get(agentId);
-  beforeResends.delete(agentId);
+  const agent = agentMirror.get(agentId);
+  const callback = beforeResends.get(agent);
+  beforeResends.delete(agent);
   if (run) await callback?.();
   return null;
 }

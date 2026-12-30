@@ -43,8 +43,8 @@ pub struct SubagentsSectionView {
     hidden_count: usize,
     hidden: bool,
     progress: String,
-    catalogs: Catalogs,
-    summaries: Summaries,
+    catalogs: Rc<Catalogs>,
+    summaries: Rc<Summaries>,
 }
 
 impl SubagentsSectionView {
@@ -66,14 +66,19 @@ impl SubagentsSectionView {
             hidden_count: 0,
             hidden: true,
             progress: String::new(),
-            catalogs: Catalogs::new(),
-            summaries: Summaries::new(),
+            catalogs: Rc::default(),
+            summaries: Rc::default(),
         }
     }
 
     /// Publish projection-derived catalogs. Ordering is the web section order:
     /// running first by active-turn start, then inactive by latest activity.
     pub fn set_data(&mut self, catalogs: Catalogs, summaries: Summaries, cx: &mut Context<Self>) {
+        self.set_shared_data(Rc::new(catalogs), Rc::new(summaries), cx);
+    }
+
+    /// Publish an immutable snapshot without copying the rows of other views.
+    pub fn set_shared_data(&mut self, catalogs: Rc<Catalogs>, summaries: Rc<Summaries>, cx: &mut Context<Self>) {
         self.catalogs = catalogs;
         self.summaries = summaries;
         self.publish(cx);
@@ -98,11 +103,13 @@ impl SubagentsSectionView {
         catalog.entries = section_order(&catalog.entries, &self.summaries);
         if self.foldable && !self.unfolded {
             catalog.entries.truncate(FOLD_LIMIT);
+            paths.retain(|id, _| catalog.entries.iter().any(|entry| entry.id == *id));
+            paths.shrink_to_fit();
         }
-        let catalogs = Catalogs::from([(self.session_id.clone(), catalog)]);
+        let catalogs = Rc::new(Catalogs::from([(self.session_id.clone(), catalog)]));
         self.tree.update(cx, |tree, cx| {
             tree.activity_paths = paths;
-            tree.set_data(catalogs, self.summaries.clone(), None, None, cx);
+            tree.set_shared_data(catalogs, self.summaries.clone(), None, None, cx);
             if self.hidden {
                 tree.clear_expanded(cx);
             }

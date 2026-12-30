@@ -702,7 +702,7 @@ mod tests {
                 error: None,
                 entries: vec![child],
             };
-            hero.subagents.catalogs.insert("chat".into(), children);
+            std::rc::Rc::make_mut(&mut hero.subagents.catalogs).insert("chat".into(), children);
             cx.notify();
         });
         cx.run_until_parked();

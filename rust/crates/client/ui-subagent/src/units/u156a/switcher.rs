@@ -150,8 +150,13 @@ impl SubagentSwitcherView {
 
     /// Republish catalogs and summaries in both the switcher title and its tree.
     pub fn set_data(&mut self, catalogs: Catalogs, summaries: Summaries, cx: &mut Context<Self>) {
+        self.set_shared_data(Rc::new(catalogs), Rc::new(summaries), cx);
+    }
+
+    /// Publish a snapshot shared with the other sibling switchers.
+    pub(super) fn set_shared_data(&mut self, catalogs: Rc<Catalogs>, summaries: Rc<Summaries>, cx: &mut Context<Self>) {
         self.tree.update(cx, |tree, cx| {
-            tree.set_data(
+            tree.set_shared_data(
                 catalogs,
                 summaries,
                 Some(self.current_session_id.clone()),

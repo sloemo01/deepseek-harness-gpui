@@ -199,10 +199,10 @@ fn chevron(size: f32, open: bool, color: impl Into<gpui::Hsla>) -> AnyElement {
 pub struct CatalogTreeView {
     root_session_id: SessionId,
     current_session_id: Option<SessionId>,
-    pub(crate) catalogs: Catalogs,
+    pub(crate) catalogs: Rc<Catalogs>,
     /// Immediate parent and hover lines for the flat Session activity list.
     pub(super) activity_paths: HashMap<SessionId, (SessionId, Vec<String>)>,
-    summaries: Summaries,
+    summaries: Rc<Summaries>,
     expanded: BTreeSet<SessionId>,
     root_order: Option<Vec<SessionId>>,
     dense: bool,
@@ -227,9 +227,9 @@ impl CatalogTreeView {
         Self {
             root_session_id,
             current_session_id,
-            catalogs: Catalogs::new(),
+            catalogs: Rc::default(),
             activity_paths: HashMap::new(),
-            summaries: Summaries::new(),
+            summaries: Rc::default(),
             expanded: BTreeSet::new(),
             root_order: None,
             dense,
@@ -250,6 +250,18 @@ impl CatalogTreeView {
         &mut self,
         catalogs: Catalogs,
         summaries: Summaries,
+        current_session_id: Option<SessionId>,
+        root_order: Option<Vec<SessionId>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.set_shared_data(Rc::new(catalogs), Rc::new(summaries), current_session_id, root_order, cx);
+    }
+
+    /// Show an immutable catalog snapshot shared with the other tree views.
+    pub fn set_shared_data(
+        &mut self,
+        catalogs: Rc<Catalogs>,
+        summaries: Rc<Summaries>,
         current_session_id: Option<SessionId>,
         root_order: Option<Vec<SessionId>>,
         cx: &mut Context<Self>,

@@ -187,6 +187,7 @@ pub(super) enum Tab {
         /// Side by side; a one-sided comparison stays unified.
         split: bool,
         wrap: bool,
+        scroll: SplitScroll,
     },
     Terminal(Entity<TerminalPane>),
     Browser(Entity<BrowserPane>),
@@ -739,21 +740,31 @@ fn diff_row(line: &DiffRow, spans: &[super::highlight::Span], wrap: bool, cx: &A
         .child(diff_text(&line.text, spans, tint.is_none(), wrap, cx))
 }
 
-/// The comparison of one file: unified, or side by side when `split` and the
-/// change has both sides; long lines wrap when `wrap`.
-thread_local! {
-    /// Horizontal scroll offset of each comparison's two split-diff columns,
-    /// shared by the pair so they scroll together as in the oracle
-    /// `FileDiff`, and kept per comparison so each tab keeps its own offset.
-    static SPLIT_SCROLL: std::cell::RefCell<std::collections::HashMap<String, gpui::ScrollHandle>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+/// Both columns of one file scroll together. An open tab remembers each file's offset.
+#[derive(Clone, Default)]
+pub(super) struct SplitScroll(Rc<std::cell::RefCell<std::collections::HashMap<usize, ScrollHandle>>>);
+
+impl PartialEq for SplitScroll {
+    fn eq(&self, _: &Self) -> bool {
+        // Scroll position does not determine whether two tabs show the same comparison.
+        true
+    }
 }
 
+impl SplitScroll {
+    fn for_file(&self, index: usize) -> ScrollHandle {
+        self.0.borrow_mut().entry(index).or_default().clone()
+    }
+}
+
+/// The comparison of one file: unified, or side by side when `split` and the
+/// change has both sides; long lines wrap when `wrap`.
 fn diff_lines(
     diff: Option<&DiffView>,
     hover: bool,
     split: bool,
     wrap: bool,
+    scroll: Option<&SplitScroll>,
     cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
     let p = cx.theme().palette;
@@ -790,8 +801,7 @@ fn diff_lines(
     };
     // Side by side without wrapping: each side is a column of its own.
     let columns = (split && !wrap).then(|| {
-        let key = format!("{:?}/{}/{}", diff.session, diff.seq, diff.index);
-        let shared = SPLIT_SCROLL.with_borrow_mut(|handles| handles.entry(key).or_default().clone());
+        let shared = scroll.map(|scroll| scroll.for_file(diff.index)).unwrap_or_default();
         let column = |old_side: bool| {
             div()
                 .id(if old_side { "diff-left" } else { "diff-right" })
@@ -999,6 +1009,7 @@ impl gpui::Render for DiffHover {
                     true,
                     false,
                     false,
+                    None,
                     cx,
                 ),
             });
@@ -2776,6 +2787,7 @@ impl Hero {
         self.open_right();
         // A turn has one review tab; another file of it moves that tab.
         let (mut split, mut wrap) = (true, false);
+        let mut scroll = None;
         for tab in self.panels.all_tabs_mut() {
                 if let Tab::Diff {
                     session: open,
@@ -2783,6 +2795,7 @@ impl Hero {
                     index: selected,
                     split: open_split,
                     wrap: open_wrap,
+                    scroll: open_scroll,
                     ..
                 } = tab
                     && *open == session
@@ -2790,6 +2803,7 @@ impl Hero {
                 {
                     *selected = index;
                     (split, wrap) = (*open_split, *open_wrap);
+                    scroll = Some(open_scroll.clone());
                 }
         }
         self.panels.review_menu = false;
@@ -2801,6 +2815,7 @@ impl Hero {
             files,
             split,
             wrap,
+            scroll: scroll.unwrap_or_default(),
         };
         self.panels.reveal(tab, true, already_open);
         self.panels.prune_previews();
@@ -4894,9 +4909,9 @@ impl Hero {
 
     fn diff_body(&self, tab: &Tab, cx: &mut Context<Self>) -> impl IntoElement {
         let diff = self.panels.diffs.iter().find(|diff| diff.belongs_to(tab));
-        let (split, wrap) = match tab {
-            Tab::Diff { split, wrap, .. } => (*split, *wrap),
-            _ => (false, false),
+        let (split, wrap, scroll) = match tab {
+            Tab::Diff { split, wrap, scroll, .. } => (*split, *wrap, Some(scroll)),
+            _ => (false, false, None),
         };
         div()
             .flex()
@@ -4906,7 +4921,7 @@ impl Hero {
             .child(self.review_header(tab, cx))
             .child(match self.failed_diff(tab).filter(|_| diff.is_none()) {
                 Some(key) => self.diff_failure(key, cx),
-                None => diff_lines(diff, false, split, wrap, cx),
+                None => diff_lines(diff, false, split, wrap, scroll, cx),
             })
     }
 
@@ -5279,6 +5294,24 @@ fn guide_artwork(glyph: &'static str, size: f32) -> gpui::Img {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn closing_a_review_tab_drops_the_split_files_scroll_state() {
+        let mut panels = super::Panels::default();
+        let scroll = super::SplitScroll::default();
+        let weak = std::rc::Rc::downgrade(&scroll.0);
+        let offset = gpui::point(gpui::px(-80.0), gpui::px(0.0));
+        scroll.for_file(0).set_offset(offset);
+        assert_eq!(scroll.for_file(0).offset(), offset);
+        assert_ne!(scroll.for_file(1).offset(), offset);
+        panels.panes[0].open(super::Tab::Diff {
+            session: None, seq: 6, turn: 1, index: 0, files: Default::default(),
+            split: true, wrap: false, scroll,
+        }, false);
+        assert!(weak.upgrade().is_some());
+        panels.panes[0].remove(0);
+        assert!(weak.upgrade().is_none());
+    }
+
     #[test]
     fn a_tab_behind_another_keeps_its_place_until_it_is_closed() {
         use super::super::file_read::Kept;

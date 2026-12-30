@@ -186,6 +186,35 @@ fn a_list_of_thousands_of_subagents_draws_the_rows_in_view(cx: &mut TestAppConte
     assert!(cx.debug_bounds("subagent-row-child-2300").is_none());
 }
 
+#[gpui::test]
+fn two_open_catalog_views_share_one_large_snapshot(cx: &mut TestAppContext) {
+    let entries = (0..5_000).map(|index| CatalogRow {
+        id: format!("child-{index}"), created_at: index, mode: SubagentMode::Continuable,
+        label: None, name: None, activity: Activity::Inactive,
+    }).collect();
+    let catalogs = Rc::new(Catalogs::from([("root".to_owned(), SubagentCatalogSnapshot {
+        state: ProjectionState::Ready, error: None, entries,
+    })]));
+    let summaries = Rc::new(Summaries::new());
+    let (a, b) = cx.update(|cx| {
+        let mut make = || cx.new(|cx| {
+            let actions = CatalogActions {
+                open_child: Rc::new(|_, _, _| ()), open_child_aside: Rc::new(|_, _, _| ()),
+                prepare_level: Rc::new(|_, _, _| ()), on_opened: Rc::new(|_, _| ()),
+            };
+            let copy = SubagentCopy::new(dsh_ui_prelude::Locale::En);
+            let mut view = CatalogTreeView::new("root".to_owned(), None, false, copy, actions);
+            view.set_shared_data(catalogs.clone(), summaries.clone(), None, None, cx);
+            assert_eq!(view.visible_row_ids().len(), 5_000);
+            view
+        });
+        (make(), make())
+    });
+    assert_eq!(Rc::strong_count(&catalogs), 3);
+    assert_eq!(Rc::strong_count(&summaries), 3);
+    drop((a, b));
+}
+
 struct StableList(gpui::ListState, Rc<Cell<usize>>);
 
 impl Render for StableList {
