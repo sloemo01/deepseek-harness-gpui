@@ -39,6 +39,7 @@ use crate::windows::{self, Views, Window};
 pub mod apps;
 mod hint;
 pub mod live;
+mod normalized;
 mod quiet;
 mod system_input;
 pub mod web;
@@ -353,6 +354,9 @@ impl ComputerUse {
             gestures::action_modifiers(tool.name, arguments)
                 .map_err(|error| dsh_core_tools::units::u022b::tool_args_error(&[error]))?;
         }
+        let picture = |window: i64| self.frames.lock().unwrap().get(&window).map(|frame| frame.picture);
+        normalized::to_pixels(tool.name, &mut arguments, &picture)
+            .map_err(|error| dsh_core_tools::units::u022b::tool_args_error(&[error]))?;
         let agent = exec.agent.as_ref().ok_or_else(|| {
             HarnessError::harness("Computer use needs a chat.", "TOOL_CONTEXT_UNAVAILABLE")
         })?;

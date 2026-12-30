@@ -25,6 +25,7 @@ The `cua_driver_native__` tools act on one application window at a time. The per
 - Diff reads (`since`) and queries have no picture: add `picture: true` whenever the rows may miss or misplace what is drawn, before clicking by position, or to check a result. Do not rely on the rows alone when the screen matters.
 - In a window with few controls, the picture also comes with the text on it and each label's centre in picture pixels. Click a label there by that `x` and `y`.
 - Click, drag and scroll by `x` and `y` in pixels of the latest picture of that same window only where nothing is marked, such as a 3D viewport.
+- `normalized: true` on `click`, `drag`, `scroll`, `move_cursor` or `gesture` reads positions as 0 to 999 thousandths of the window instead of pixels. The window must have been read once.
 - Pictures come only from these tools. Never take screenshots with shell commands such as `screencapture`, and never read screen captures from temporary files.
 
 ## Input modes

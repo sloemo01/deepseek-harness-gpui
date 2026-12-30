@@ -181,6 +181,7 @@ pub const TOOLS: &[Tool] = &[
         parameters: || with_place(json!({
             "button": { "type": "string", "enum": ["left", "right", "middle"] },
             "count": { "type": "integer", "description": "2 for a double click. Needs x and y." },
+            "normalized": normalized(),
             "action": { "type": "string", "description": "With element_token: an action from the element's actions or custom_actions, done instead of a click." },
             "modifier": modifiers(),
             "delivery_mode": delivery(),
@@ -199,6 +200,7 @@ pub const TOOLS: &[Tool] = &[
             "from_y": { "type": "number", "required": true },
             "to_x": { "type": "number", "required": true },
             "to_y": { "type": "number", "required": true },
+            "normalized": normalized(),
             "picture": picture(),
             "duration_ms": { "type": "integer", "description": "Default 500." },
             "button": { "type": "string", "enum": ["left", "right", "middle"], "description": "Default left. A canvas such as Blender's viewport orbits with middle." },
@@ -214,6 +216,7 @@ pub const TOOLS: &[Tool] = &[
         description: "Scroll the area under an element or point. Without one, scroll the focused area with the keyboard.",
         parameters: || with_place(json!({
             "direction": { "type": "string", "enum": ["up", "down", "left", "right"], "required": true },
+            "normalized": normalized(),
             "by": { "type": "string", "enum": ["line", "page"], "description": "Default line." },
             "amount": { "type": "integer", "description": "1 to 50, default 3." },
             "delivery_mode": delivery(),
@@ -230,6 +233,7 @@ pub const TOOLS: &[Tool] = &[
             "window_id": { "type": "integer", "required": true },
             "x": { "type": "number", "required": true },
             "y": { "type": "number", "required": true },
+            "normalized": normalized(),
             "delivery_mode": delivery(),
         }),
     },
@@ -340,6 +344,7 @@ pub const TOOLS: &[Tool] = &[
             "window_id": { "type": "integer", "required": true },
             "delivery_mode": delivery(),
             "picture": picture(),
+            "normalized": normalized(),
             "events": {
                 "type": "array",
                 "required": true,
@@ -464,6 +469,10 @@ fn delivery() -> Value {
     })
 }
 
+fn normalized() -> Value {
+    json!({ "type": "boolean", "description": "True: positions are 0 to 999 thousandths of the window, not pixels." })
+}
+
 /// Add the process and the place in it: an element, or a point of a window.
 fn with_place(mut parameters: Value) -> Value {
     let mut all = json!({
@@ -573,8 +582,9 @@ mod tests {
             let parameters = (tool.parameters)();
             for (name, parameter) in parameters.as_object().unwrap() {
                 // `app` is resolved by DSH and replaced by the driver's fields;
-                // DSH turns an available `picture` into the driver's screenshot.
-                if name == "app" || name == "picture" {
+                // DSH turns an available `picture` into the driver's screenshot,
+                // and `normalized` positions into pixels.
+                if ["app", "picture", "normalized"].contains(&name.as_str()) {
                     continue;
                 }
                 let known = &schema["properties"][name];
