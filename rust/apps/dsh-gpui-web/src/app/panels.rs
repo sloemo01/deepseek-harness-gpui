@@ -1426,6 +1426,13 @@ impl Panels {
             .collect()
     }
 
+    /// Whether `path` is in front in two places at once.
+    pub(super) fn shown_twice(&self, path: &str) -> bool {
+        let front = |pane: &Pane| matches!(pane.active_tab(), Some(Tab::File { path: open, .. }) if open == path);
+        let docked = self.panes.iter().filter(|pane| self.open && front(pane)).count();
+        docked + usize::from(self.float.as_deref() == Some(path)) > 1
+    }
+
     /// Whether a tab or the floating panel holds `path`, in front or not.
     pub(super) fn has_file_tab(&self, path: &str) -> bool {
         self.float.as_deref() == Some(path)
@@ -1475,7 +1482,7 @@ impl Panels {
         let kept = super::file_read::Kept::Text {
             first: preview.first,
             next: preview.next,
-            offset: preview.scroll.offset(),
+            offset: preview.source.kept_offset(&preview.scroll),
         };
         self.places.insert(preview.path.clone(), kept);
     }

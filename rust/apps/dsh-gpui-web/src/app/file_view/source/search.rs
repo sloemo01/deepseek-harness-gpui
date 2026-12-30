@@ -66,6 +66,18 @@ impl Search {
         }
     }
 
+    /// Take over matches found on another thread, keeping the chosen one.
+    pub(super) fn adopt(&mut self, found: Search) {
+        let previous = self.current();
+        *self = found;
+        if let Some(previous) = previous
+            && let Ok(i) = self.hits.binary_search_by_key(&previous.start, |hit| hit.start)
+            && self.hits[i] == previous
+        {
+            self.selection = i..i + 1;
+        }
+    }
+
     fn collect(&mut self, text: &str, regex: Regex) {
         let mut region = Region::new();
         let mut at = 0;

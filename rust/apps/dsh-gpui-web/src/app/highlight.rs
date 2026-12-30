@@ -417,6 +417,26 @@ impl Tokenizer {
     }
 }
 
+/// Colors a file line by line. A copy taken between two lines goes on from
+/// there.
+#[derive(Clone)]
+pub(super) struct Colorer(Tokenizer);
+
+impl Colorer {
+    /// `None` without a grammar for `lang`.
+    pub(super) fn new(lang: &str) -> Option<Self> {
+        Tokenizer::new(lang).map(Self)
+    }
+
+    /// The tokens of the next line, given with its line break; `None` when the
+    /// grammar fails.
+    pub(super) fn line(&mut self, line: &str) -> Option<Vec<Span>> {
+        self.0.end = 0;
+        self.0.spans.clear();
+        self.0.read(line).then(|| std::mem::take(&mut self.0.spans))
+    }
+}
+
 /// The tokens of `code`, and the tokenizer after its complete lines. `before`
 /// has read lines that `code` starts with.
 fn tokenize(code: &str, lang: &str, before: Option<Tokenizer>) -> Option<(Vec<Span>, Tokenizer)> {

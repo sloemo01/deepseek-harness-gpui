@@ -2,12 +2,15 @@
 //! file's preview keeps the scroll position, pointer selection, line marks and
 //! incremental loading.
 mod caret;
+mod index;
 mod search;
+mod store;
 mod texts;
 
 use std::cell::{Cell, RefCell};
 use std::ops::Range;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use dsh_client_ui_primitives::units::u146c::{
     TextInput, TextInputEvent, text_input_mouse_handlers,
@@ -28,21 +31,53 @@ use gpui::{
 use super::Viewer;
 use crate::app::live_mark::{Moves, live_mark};
 use crate::app::{Hero, clip};
-use caret::{Caret, Move, Rows};
+use caret::{Caret, Move};
+pub(in crate::app) use index::Index;
 use search::{Options, SELECTED_MATCH_LIMIT, Search};
+pub(in crate::app) use store::{Ask, Frame};
+use store::Store;
 
 const NS: &str = "sidebarSourcePreview";
 /// Matches the count numbers; more show as this number and a plus sign.
 const COUNT_LIMIT: usize = 10_000;
 
+/// Larger texts are searched beside the drawing thread.
+const SEARCH_AT_ONCE: usize = 256 * 1024;
+
 /// Owned by a single loaded file, including while another pane is focused.
 /// Only the source view has an editor.
 #[derive(Default)]
-pub(in crate::app) struct Slot(RefCell<Option<Editor>>);
+pub(in crate::app) struct Slot {
+    editor: RefCell<Option<Editor>>,
+    store: Rc<RefCell<Store>>,
+}
 
 impl Slot {
-    pub(super) fn mount(&self, viewer: Viewer, text: &SharedString, cx: &App) -> Option<Editor> {
-        let mut slot = self.0.borrow_mut();
+    /// The rows of the plain or source view for one frame.
+    pub(in crate::app) fn frame(&self, ask: &Ask<'_>, cx: &mut Context<Hero>) -> Frame {
+        store::frame(&self.store, ask, cx)
+    }
+
+    pub(super) fn measure(&self, row: usize) -> AnyElement {
+        store::measure(&self.store, row)
+    }
+
+    /// Let the rows go while another viewer shows the file.
+    pub(super) fn rest(&self) {
+        *self.store.borrow_mut() = Store::default();
+    }
+
+    pub(super) fn index(&self) -> Option<Arc<Index>> {
+        self.store.borrow().index().cloned()
+    }
+
+    /// Where the reader is, in the measure of a file read again.
+    pub(in crate::app) fn kept_offset(&self, scroll: &ScrollHandle) -> gpui::Point<gpui::Pixels> {
+        self.store.borrow().kept_offset(scroll)
+    }
+
+    pub(super) fn mount(&self, viewer: Viewer, cx: &App) -> Option<Editor> {
+        let mut slot = self.editor.borrow_mut();
         if viewer != Viewer::Code {
             *slot = None;
             return None;
@@ -51,7 +86,6 @@ impl Slot {
             focus: cx.focus_handle().tab_stop(true),
             doc: Rc::new(RefCell::new(Document::default())),
         });
-        editor.doc.borrow_mut().set_text(text);
         Some(editor.clone())
     }
 }
@@ -69,9 +103,8 @@ struct Field {
 
 #[derive(Default)]
 struct Document {
-    text: SharedString,
-    /// Where each line starts.
-    starts: Vec<usize>,
+    /// The text as the rows show it.
+    index: Arc<Index>,
     field: Option<Field>,
     query: String,
     options: Options,
@@ -81,44 +114,59 @@ struct Document {
     /// The revealed place only has to be in view, as after a caret key.
     nearby: bool,
     whole_document: bool,
-}
-
-impl Rows for Document {
-    fn count(&self) -> usize {
-        self.starts.len()
-    }
-
-    fn range(&self, row: usize) -> Range<usize> {
-        self.starts[row]..self.starts.get(row + 1).map_or(self.text.len(), |next| next - 1)
-    }
-
-    fn row_at(&self, at: usize) -> usize {
-        self.starts.partition_point(|&start| start <= at).saturating_sub(1)
-    }
+    /// The matches are still to be found, beside the drawing thread.
+    stale: bool,
+    searching: bool,
+    /// Changes with every new thing to search for or in.
+    asked: u64,
+    /// Go to the first match once it is known.
+    seeking: bool,
 }
 
 impl Document {
-    fn set_text(&mut self, text: &SharedString) {
-        if self.text.as_ptr() == text.as_ptr() && self.text.len() == text.len() {
+    fn set_index(&mut self, index: Arc<Index>) {
+        if Arc::ptr_eq(&self.index, &index) {
             return;
         }
-        let appended = text.starts_with(self.text.as_str());
-        self.text = text.clone();
-        self.starts = std::iter::once(0)
-            .chain(text.match_indices('\n').map(|(at, _)| at + 1))
-            .collect();
+        let appended = index.extends == Some(self.index.id);
+        self.index = index;
         if !appended {
             self.search.clear_selection();
             self.caret.clear();
         }
-        self.caret.fit(&self.text);
-        self.refresh();
+        self.caret.fit(&self.index.text);
+        self.refresh(appended);
     }
 
-    fn refresh(&mut self) {
+    #[cfg(test)]
+    fn set_text(&mut self, text: &SharedString) {
+        let before = Some((self.index.id, self.index.text.clone()));
+        self.set_index(Arc::new(Index::build(text.clone(), false, before)));
+    }
+
+    /// Search again. `valid` says that the matches found before still lie in
+    /// the text.
+    fn refresh(&mut self, valid: bool) {
         self.reveal.set(None);
         self.whole_document = false;
-        self.search.update(&self.text, &self.query, self.options);
+        self.asked += 1;
+        self.stale = !self.query.is_empty() && self.index.text.len() > SEARCH_AT_ONCE;
+        if !self.stale {
+            self.search.update(&self.index.text, &self.query, self.options);
+        } else if !valid {
+            self.search = Search::default();
+        }
+    }
+
+    fn searched(&mut self, asked: u64, found: Search) {
+        if asked != self.asked {
+            return;
+        }
+        self.stale = false;
+        self.search.adopt(found);
+        if std::mem::take(&mut self.seeking) {
+            self.seek();
+        }
     }
 
     fn clear(&mut self) {
@@ -129,11 +177,11 @@ impl Document {
 
     fn selected_text(&self) -> Option<String> {
         if self.whole_document {
-            return Some(self.text.to_string());
+            return Some(self.index.text.to_string());
         }
-        self.search.selected_text(&self.text).or_else(|| {
+        self.search.selected_text(&self.index.text).or_else(|| {
             self.caret.selected().next()?;
-            self.caret.copy(&self.text)
+            self.caret.copy(&self.index.text)
         })
     }
 
@@ -161,7 +209,14 @@ impl Document {
 
     /// After the query changed: the first match from the caret on.
     fn find(&mut self) {
-        self.refresh();
+        self.refresh(false);
+        self.seeking = self.stale;
+        if !self.stale {
+            self.seek();
+        }
+    }
+
+    fn seek(&mut self) {
         if self.search.current().is_none() {
             let at = self.caret.range().map_or(0, |range| range.start);
             let hit = self.search.next_from(at, false);
@@ -171,6 +226,9 @@ impl Document {
 
     /// What stands beside the search field.
     fn count_label(&self, language: &str) -> String {
+        if self.stale {
+            return "…".to_owned();
+        }
         let total = self.search.matches().len();
         if total == 0 {
             return texts::copy(language, "noResults").to_owned();
@@ -191,7 +249,7 @@ impl Document {
     /// A key that moves the caret or takes text with it.
     fn caret_key(&mut self, to: Move, extend: bool, page: usize) {
         let mut caret = std::mem::take(&mut self.caret);
-        caret.step(to, extend, page, &self.text, self);
+        caret.step(to, extend, page, &self.index.text, &*self.index);
         self.caret = caret;
         self.clear();
         self.nearby = true;
@@ -201,16 +259,67 @@ impl Document {
     fn next_same(&mut self) {
         self.clear();
         self.nearby = true;
-        let found = self.caret.next_same(&self.text);
+        let found = self.caret.next_same(&self.index.text);
         self.reveal.set(found);
     }
 }
 
 impl Editor {
+    /// Follow the rows the preview shows.
+    pub(super) fn show(&self, index: Arc<Index>) {
+        self.doc.borrow_mut().set_index(index);
+    }
+
+    /// What a frame has to bring into view.
+    pub(super) fn reveal(&self) -> Option<(usize, bool)> {
+        let doc = self.doc.borrow();
+        doc.reveal.get().map(|at| (at, doc.nearby))
+    }
+
+    /// Find the matches of a large text on another thread.
+    pub(super) fn search_beside(&self, cx: &mut Context<Hero>) {
+        {
+            let mut doc = self.doc.borrow_mut();
+            if !doc.stale || doc.searching {
+                return;
+            }
+            doc.searching = true;
+        }
+        let doc = Rc::downgrade(&self.doc);
+        cx.spawn(async move |hero, cx| {
+            loop {
+                let Some(held) = doc.upgrade() else { return };
+                let (asked, text, query, options) = {
+                    let mut held = held.borrow_mut();
+                    if !held.stale {
+                        held.searching = false;
+                        return;
+                    }
+                    (held.asked, held.index.text.clone(), held.query.clone(), held.options)
+                };
+                drop(held);
+                let found = cx
+                    .background_executor()
+                    .spawn(async move {
+                        let mut search = Search::default();
+                        search.update(&text, &query, options);
+                        search
+                    })
+                    .await;
+                let Some(held) = doc.upgrade() else { return };
+                held.borrow_mut().searched(asked, found);
+                if hero.update(cx, |_, cx| cx.notify()).is_err() {
+                    return;
+                }
+            }
+        })
+        .detach();
+    }
+
     fn open(&self, window: &mut Window, cx: &mut Context<Hero>) {
         let mut doc = self.doc.borrow_mut();
         if doc.field.is_none() {
-            doc.refresh();
+            doc.refresh(false);
             let language = cx.global::<Catalog>().locale().code();
             let input = cx.new(|cx| {
                 let mut input = TextInput::new(&doc.query, 13., window, cx);
@@ -314,7 +423,7 @@ impl Editor {
                         }) {
                             return;
                         }
-                        let line = || in_text.then(|| doc.caret.copy(&doc.text)).flatten();
+                        let line = || in_text.then(|| doc.caret.copy(&doc.index.text)).flatten();
                         let Some(text) = doc.selected_text().or_else(line) else {
                             return;
                         };
@@ -371,7 +480,7 @@ impl Editor {
         let open = doc.field.is_some();
         let copy_id = format!("source:{:?}", self.focus);
         let copied = clip::copied(&copy_id);
-        let text = doc.text.clone();
+        let text = doc.index.text.clone();
         let action = |id: &'static str, glyph: &'static str, label: &'static str| {
             let key = if id == "source-copy" { copy_id.as_str() } else { id };
             div()
@@ -447,7 +556,10 @@ impl Editor {
                                     texts::copy(language, if copied { "copied" } else { "copy" }),
                                 )
                                 .on_click(move |_, window, cx| {
-                                    clip::copy(&copy_id, text.to_string(), window, cx)
+                                    // Nothing yet while a large file is first read.
+                                    if !text.is_empty() {
+                                        clip::copy(&copy_id, text.to_string(), window, cx)
+                                    }
                                 }),
                             ),
                     ),
@@ -526,6 +638,7 @@ impl Editor {
                     if id == "source-all" {
                         doc.whole_document = false;
                         doc.nearby = false;
+                        doc.seeking = false;
                         doc.search.select_all();
                         doc.reveal.set(doc.search.current().map(|hit| hit.start));
                         // So that the copy key finds them.
@@ -832,10 +945,10 @@ mod tests {
         cx.run_until_parked();
         assert!(cx.debug_bounds("source-find").is_some());
         let editor = fixture.update_in(cx, |fixture, _, cx| {
-            let editor = fixture.preview.source.0.borrow().clone().unwrap();
+            let editor = fixture.preview.source.editor.borrow().clone().unwrap();
             let other = Slot::default();
-            assert!(other.mount(Viewer::Text, &fixture.preview.text, cx).is_none());
-            let sibling = other.mount(Viewer::Code, &fixture.preview.text, cx).unwrap();
+            assert!(other.mount(Viewer::Text, cx).is_none());
+            let sibling = other.mount(Viewer::Code, cx).unwrap();
             assert_ne!(editor.focus, sibling.focus);
             editor
         });
@@ -868,7 +981,7 @@ mod tests {
         let (fixture, cx) = window(cx);
         let primary = |key: &str| format!("{}-{key}", if gpui::is_macos() { "cmd" } else { "ctrl" });
         let editor = fixture.update_in(cx, |fixture, window, _| {
-            let editor = fixture.preview.source.0.borrow().clone().unwrap();
+            let editor = fixture.preview.source.editor.borrow().clone().unwrap();
             editor.focus.focus(window);
             editor
         });
@@ -887,5 +1000,59 @@ mod tests {
         assert_eq!(copied(cx).as_deref(), Some("let\nlet"));
         cx.simulate_keystrokes(&primary("a"));
         assert_eq!(editor.doc.borrow().selected_text().as_deref(), Some("let first = 1;\nlet last = 2;\nlet third = 3;"));
+    }
+
+    #[gpui::test]
+    fn a_long_file_builds_only_the_rows_in_view_and_colors_them(cx: &mut TestAppContext) {
+        let (fixture, cx) = window(cx);
+        fixture.update(cx, |fixture, cx| {
+            fixture.preview.text = "let a = 1;\n".repeat(200_000).into();
+            cx.notify();
+        });
+        cx.run_until_parked();
+        fixture.update(cx, |fixture, cx| {
+            fixture.preview.scroll.set_offset(point(px(0.), px(-14_999. * 19.)));
+            cx.notify();
+        });
+        cx.redraw_debug_bounds();
+        assert!(cx.debug_bounds("file-row-15000").is_some());
+        assert!(cx.debug_bounds("file-row-0").is_none());
+        assert!(cx.debug_bounds("file-row-16000").is_none());
+        let frame = fixture.update(cx, |fixture, cx| {
+            let preview = &fixture.preview;
+            fixture.hero.update(cx, |_, cx| {
+                let ask = Ask {
+                    text: &preview.text,
+                    scroll: &preview.scroll,
+                    diff: false,
+                    language: Some("rust"),
+                    wrapped: true,
+                    line_height: 19.,
+                    padding: 12.,
+                    advance: 8.,
+                    first: 1,
+                    digit: 8.,
+                    chrome: 44.,
+                    mark: None,
+                    reveal: None,
+                    shared: false,
+                };
+                preview.source.frame(&ask, cx)
+            })
+        });
+        assert!(frame.rows.len() < 100, "{:?}", frame.rows);
+        assert!(!frame.colors[15_000 - frame.rows.start].is_empty());
+        // The matches of a large file are found beside the drawing.
+        let editor = fixture.update(cx, |fixture, cx| {
+            let editor = fixture.preview.source.editor.borrow().clone().unwrap();
+            editor.doc.borrow_mut().query = "a = 1".into();
+            editor.doc.borrow_mut().find();
+            cx.notify();
+            editor
+        });
+        assert_eq!(editor.doc.borrow().count_label("en"), "…");
+        fixture.update(cx, |fixture, cx| fixture.hero.update(cx, |_, cx| editor.search_beside(cx)));
+        cx.run_until_parked();
+        assert!(editor.doc.borrow().count_label("en").ends_with("of 10000+"));
     }
 }

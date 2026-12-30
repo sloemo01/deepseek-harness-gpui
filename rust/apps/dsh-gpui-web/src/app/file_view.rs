@@ -15,7 +15,7 @@ use gpui::{
 };
 
 use super::panels::Preview;
-use super::{Hero, highlight, md, menu, press};
+use super::{Hero, md, menu, press};
 
 const VIEWER_MENU: &str = "file-viewer";
 /// Code lines: `--dsw-font-markdown-code-block`.
@@ -23,7 +23,7 @@ const LINE: f32 = 19.0;
 
 /// What a line of a `.diff` or `.patch` file is.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum DiffLine {
+pub(in crate::app) enum DiffLine {
     Added,
     Deleted,
     Header,
@@ -513,14 +513,50 @@ impl Hero {
     ) -> AnyElement {
         let failure = self.page_failure(&preview.path, cx);
         let halted = failure.is_some();
+        let viewer = self.file_viewer(&preview.path);
+        let editor = preview.source.mount(viewer, cx);
+        let wrapped = !self.panels.unwrapped.contains(&preview.path);
+        let lang = dsh_util_code_language::units::u073c::language_for_path(&preview.path);
+        let numbered = viewer == Viewer::Code;
+        // Changes are marked by their line, not colored by a grammar.
+        let diff = numbered && lang == Some("diff");
+        let size = cx.theme().typography.code_font_size;
+        // The rows come first: finding them may start work on the file.
+        let frame = if viewer == Viewer::Markdown {
+            preview.source.rest();
+            Default::default()
+        } else {
+            let font = gpui::font(cx.theme().typography.code_family.clone());
+            let text_system = cx.text_system();
+            let font = text_system.resolve_font(&font);
+            let advance = text_system.em_advance(font, px(size)).map_or(size * 0.6, f32::from);
+            // Sides of the column, then what a row keeps from its text.
+            let sides = if numbered { 2.0 * 16.0 + 12.0 } else { 2.0 * 8.0 + 20.0 };
+            let ask = source::Ask {
+                text: &preview.text,
+                scroll: &preview.scroll,
+                diff,
+                language: lang.filter(|_| numbered && !diff),
+                wrapped,
+                line_height: LINE,
+                padding: if numbered { 12.0 } else { 8.0 },
+                advance,
+                first: preview.first,
+                digit: if numbered { size * 0.6 } else { 0.0 },
+                chrome: sides + if diff { 12.0 } else { 0.0 },
+                mark: preview.mark.as_ref().filter(|_| mark),
+                reveal: editor.as_ref().and_then(source::Editor::reveal),
+                shared: self.panels.shown_twice(&preview.path),
+            };
+            let frame = preview.source.frame(&ask, cx);
+            if let (Some(editor), Some(index)) = (&editor, &frame.index) {
+                editor.show(index.clone());
+                editor.search_beside(cx);
+            }
+            frame
+        };
         let theme = cx.theme();
         let p = theme.palette;
-        let viewer = self.file_viewer(&preview.path);
-        let editor = preview.source.mount(viewer, &preview.text, cx);
-        let mut highlight_failed = false;
-        let wrapped = !self.panels.unwrapped.contains(&preview.path);
-        let size = theme.typography.code_font_size;
-        let lang = dsh_util_code_language::units::u073c::language_for_path(&preview.path);
         let mut scroller = div()
             .id("file-preview")
             .size_full()
@@ -556,30 +592,21 @@ impl Hero {
                 gpui::selectable_row(&preview.selection, 0, document).into_any_element()
             }
             _ => {
-                let numbered = viewer == Viewer::Code;
-                let lines: Vec<&str> = preview.text.split('\n').collect();
-                // Changes are marked by their line, not colored by a grammar.
-                let diff = (numbered && lang == Some("diff")).then(|| diff_lines(lines.iter().copied()));
-                let spans = lang
-                    .filter(|_| numbered && diff.is_none())
-                    .and_then(|lang| highlight::spans(&preview.text, lang));
-                // A file without a grammar, or a large one, is plain text, not a failure.
-                highlight_failed = numbered
-                    && diff.is_none()
-                    && spans.is_none()
-                    && preview.text.len() <= highlight::MAX_HIGHLIGHT_BYTES
-                    && lang.is_some_and(highlight::supports);
-                let digits = (preview.first as usize + lines.len())
-                    .to_string()
-                    .len()
-                    .max(2);
-                let gutter = digits as f32 * size * 0.6;
-                let mut start = 0;
-                let mut rows = Vec::with_capacity(lines.len());
-                for (ix, line) in lines.into_iter().enumerate() {
-                    let range = start..start + line.len();
-                    start = range.end + 1;
-                    let kind = diff.as_ref().map(|kinds| kinds[ix]);
+                let gutter = frame.gutter;
+                let mut rows: Vec<AnyElement> = Vec::with_capacity(frame.rows.len() + 3);
+                let spacer = |height: f32| div().flex_none().h(px(height)).into_any_element();
+                rows.push(spacer(frame.above));
+                let index = frame.index.clone().unwrap_or_default();
+                let marked_row = preview
+                    .mark
+                    .as_ref()
+                    .filter(|_| mark && frame.index.is_some())
+                    .map(|target| (index.row_of_line(target.index), target));
+                for (ix, spans) in frame.rows.clone().zip(&frame.colors) {
+                    let range = index.range(ix);
+                    let line = index.part(ix);
+                    let continues = index.continues(ix);
+                    let kind = index.diff_line(ix);
                     let tint = match kind {
                         Some(DiffLine::Added) => {
                             Some((p.alias_file_diff_added_bg, p.alias_file_diff_added_marker))
@@ -591,20 +618,19 @@ impl Hero {
                     };
                     // The sign of a change, or the whole of a header line.
                     let diff_ink = match kind {
-                        Some(DiffLine::Added | DiffLine::Deleted) => tint.map(|(_, marker)| (0..1, marker)),
+                        Some(DiffLine::Added | DiffLine::Deleted) if !continues && !line.is_empty() => {
+                            tint.map(|(_, marker)| (0..1, marker))
+                        }
                         Some(DiffLine::Header) => Some((0..line.len(), p.alias_label_tertiary)),
                         Some(DiffLine::Hunk) => Some((0..line.len(), p.alias_label_secondary)),
                         _ => None,
                     };
                     let mut highlights: Vec<(std::ops::Range<usize>, HighlightStyle)> = spans
                         .iter()
-                        .flat_map(|spans| spans.iter())
-                        .skip_while(|span| span.range.end <= range.start)
-                        .take_while(|span| span.range.start < range.end)
                         .filter_map(|span| {
-                            let from = span.range.start.max(range.start) - range.start;
-                            let to = span.range.end.min(range.end) - range.start;
-                            Some((from..to, span.style(theme.appearance)?))
+                            let range = span.range.start..span.range.end.min(line.len());
+                            (range.start < range.end).then_some(())?;
+                            Some((range, span.style(theme.appearance)?))
                         })
                         .collect();
                     highlights.extend(diff_ink.map(|(range, color)| {
@@ -625,53 +651,85 @@ impl Hero {
                         Some(editor) => editor.row_press(div(), &range, text.layout()),
                         None => div(),
                     };
-                    rows.push(gpui::selectable_row(
-                        &preview.selection,
-                        ix,
-                        row
-                            .relative()
-                            .flex()
-                            .min_h(px(LINE))
-                            .when(!numbered, |row| row.px(px(10.0)))
-                            .when(diff.is_some(), |row| row.px(px(6.0)))
-                            .when_some(tint, |row, (fill, marker)| {
-                                row.bg(fill).child(
-                                    div().absolute().left_0().top_0().bottom_0().w(px(3.0)).bg(marker),
-                                )
-                            })
-                            .when(numbered, |row| {
-                                row.child(
-                                    div()
-                                        .flex()
-                                        .flex_none()
-                                        .justify_end()
-                                        .w(px(gutter))
-                                        .mr(px(12.0))
-                                        .text_color(p.alias_label_tertiary)
-                                        .child(gpui::unselectable(
-                                            (preview.first + ix as u64).to_string(),
-                                        )),
-                                )
-                            })
-                            .child(
-                                div().min_w_0().when(wrapped, |text| text.flex_1()).child(text),
+                    let number = if continues {
+                        String::new()
+                    } else {
+                        (preview.first + index.line_of(ix) as u64).to_string()
+                    };
+                    let built = row
+                        .debug_selector(move || format!("file-row-{ix}"))
+                        .relative()
+                        .flex()
+                        .flex_none()
+                        .min_h(px(LINE))
+                        .when(!numbered, |row| row.px(px(10.0)))
+                        .when(diff, |row| row.px(px(6.0)))
+                        .when_some(tint, |row, (fill, marker)| {
+                            row.bg(fill).child(
+                                div().absolute().left_0().top_0().bottom_0().w(px(3.0)).bg(marker),
                             )
-                            .children(marks)
-                            .children(
-                                preview
-                                    .mark
-                                    .as_ref()
-                                    .filter(|target| mark && target.index == ix)
-                                    .map(|target| self.line_mark(target, &preview.scroll, cx)),
-                            ),
-                    ));
+                        })
+                        .when(numbered, |row| {
+                            row.child(
+                                div()
+                                    .flex()
+                                    .flex_none()
+                                    .justify_end()
+                                    .w(px(gutter))
+                                    .mr(px(12.0))
+                                    .text_color(p.alias_label_tertiary)
+                                    .child(gpui::unselectable(number)),
+                            )
+                        })
+                        .child(
+                            div().min_w_0().when(wrapped, |text| text.flex_1()).child(text),
+                        )
+                        .children(marks)
+                        .children(
+                            marked_row
+                                .filter(|(row, _)| *row == ix)
+                                .map(|(_, target)| self.line_mark(target, &preview.scroll, cx)),
+                        )
+                        .when(frame.measures, |row| row.child(preview.source.measure(ix)));
+                    rows.push(gpui::selectable_row(&preview.selection, ix, built).into_any_element());
                 }
+                rows.push(spacer(frame.below));
+                // The widest row is laid out unseen, so that the view can be
+                // scrolled sideways to its end wherever the reader is.
+                if !wrapped && frame.index.is_some() {
+                    let widest = SharedString::from(index.part(index.widest()).to_owned());
+                    rows.push(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .h(px(0.0))
+                            .invisible()
+                            .when(numbered, |row| row.child(div().flex_none().w(px(gutter + 12.0))))
+                            .when(!numbered, |row| row.px(px(10.0)))
+                            .when(diff, |row| row.px(px(6.0)))
+                            .child(gpui::unselectable(widest))
+                            .into_any_element(),
+                    );
+                }
+                let (scroll, used) = (preview.scroll.clone(), frame.used);
+                let shared = self.panels.shown_twice(&preview.path);
+                let resized = gpui::canvas(
+                    move |_, window, _| {
+                        if !shared && scroll.bounds().size != used {
+                            window.request_animation_frame();
+                        }
+                    },
+                    |_, (), _, _| {},
+                )
+                .absolute()
+                .size_0();
                 let column = div()
                     .flex()
                     .flex_col()
                     .p(px(if numbered { 16.0 } else { 8.0 }))
-                    .when(editor.is_some(), |column| column.py(px(12.0)))
-                    .children(rows);
+                    .when(numbered, |column| column.py(px(12.0)))
+                    .children(rows)
+                    .child(resized);
                 let mut body = div()
                     .font_family(theme.typography.code_family.clone())
                     .text_size(px(size))
@@ -691,6 +749,7 @@ impl Hero {
                 .into_any_element()
             }
         };
+        let highlight_failed = frame.failed;
         let loading = self.panels.pending;
         let more = (!eof && !halted).then(|| {
             let path = path.clone();
@@ -780,7 +839,7 @@ impl Hero {
                     }))
                     .child(bar)
                     .children(super::selection::knobs(&preview.selection, cx))
-                    .children(super::selection::copy_action(&preview.selection, *preview.text_bounds.borrow(), cx)),
+                    .children(self.preview_copy_action(preview, viewer, cx)),
             )
             .into_any_element()
     }
@@ -790,23 +849,31 @@ impl Hero {
         self.panels
             .previews
             .iter()
-            .find_map(|preview| match self.file_viewer(&preview.path) {
-                Viewer::Markdown => Some(md::without_padding(&preview.selection.text()?)),
-                _ => {
-                    let range = preview.selection.rows()?;
-                    let from = text_offset(&preview.text, range.start)?;
-                    let to = text_offset(&preview.text, range.end)?;
-                    preview.text.get(from..to).map(str::to_owned)
-                }
-            })
+            .find_map(|preview| selected_in(preview, self.file_viewer(&preview.path)))
+    }
+
+    /// What a finger copies a selection with. It takes the text of the file,
+    /// which also holds the lines that were scrolled past unbuilt.
+    fn preview_copy_action(&self, preview: &Preview, viewer: Viewer, cx: &App) -> Option<AnyElement> {
+        let layer = *preview.text_bounds.borrow();
+        if viewer == Viewer::Markdown {
+            return super::selection::copy_action(&preview.selection, layer, cx);
+        }
+        let touch = dsh_ui_prelude::touch::is();
+        let bounds = touch.then(|| super::selection::reach(&preview.selection, layer)).flatten()?;
+        let text = selected_in(preview, viewer)?;
+        super::quotes::finger_actions(bounds, layer, text, preview.selection.clone(), None, cx)
     }
 }
 
-/// Byte offset in `text` of a line index and a byte index in that line.
-fn text_offset(text: &str, (line, index): (usize, usize)) -> Option<usize> {
-    let start: usize = text.split('\n').take(line).map(|line| line.len() + 1).sum();
-    let length = text.get(start..)?.split('\n').next()?.len();
-    Some(start + index.min(length))
+fn selected_in(preview: &Preview, viewer: Viewer) -> Option<String> {
+    if viewer == Viewer::Markdown {
+        return Some(md::without_padding(&preview.selection.text()?));
+    }
+    let range = preview.selection.rows()?;
+    let index = preview.source.index()?;
+    let (from, to) = (index.offset(range.start)?, index.offset(range.end)?);
+    index.text.get(from..to).map(str::to_owned)
 }
 
 #[cfg(test)]

@@ -238,14 +238,17 @@ impl Hero {
                     page = read_page(&session, &path, first).await;
                 }
                 let mut page = page?;
-                let mut text = SharedString::from(std::mem::take(&mut page.text));
+                let mut text = std::mem::take(&mut page.text);
                 let mut next = first + page.lines;
                 while !page.eof && page.lines > 0 && next < through {
                     page = read_page(&session, &path, next).await?;
-                    text = join(&text, &page);
+                    if page.lines > 0 {
+                        text.push('\n');
+                        text.push_str(&page.text);
+                    }
                     next += page.lines;
                 }
-                Ok::<_, ReadFailure>((text, next, page.eof))
+                Ok::<_, ReadFailure>((SharedString::from(text), next, page.eof))
             }
             .await;
             let _ = owner.update_in(cx, |hero, window, cx| {
@@ -303,13 +306,13 @@ impl Hero {
 
     /// Append the next page of a previewed file.
     pub(super) fn preview_more(&mut self, path: String, window: &Window, cx: &mut Context<Self>) {
-        let offset = self
+        let held = self
             .panels
             .previews
             .iter()
             .find(|preview| preview.path == path && !preview.eof)
-            .map(|preview| preview.next);
-        let (Some(session), Some(offset)) = (self.file_scope(), offset) else {
+            .map(|preview| (preview.next, preview.text.clone()));
+        let (Some(session), Some((offset, before))) = (self.file_scope(), held) else {
             return;
         };
         if self.panels.pending {
@@ -318,9 +321,17 @@ impl Hero {
         self.panels.pending = true;
         self.panels.failures.remove(&path);
         let generation = self.panels.generation;
+        let shown = before.clone();
         cx.notify();
         cx.spawn_in(window, async move |owner, cx| {
-            let result = read_page(&session, &path, offset).await;
+            // Joining copies the whole text, so it happens beside the drawing.
+            let result = match read_page(&session, &path, offset).await {
+                Ok(page) => Ok(cx
+                    .background_executor()
+                    .spawn(async move { (join(&before, &page), page.lines, page.eof) })
+                    .await),
+                Err(failure) => Err(failure),
+            };
             let _ = owner.update_in(cx, |hero, window, cx| {
                 if !hero.finish_file_request(generation, window, cx) {
                     return;
@@ -329,12 +340,15 @@ impl Hero {
                     .panels
                     .previews
                     .iter_mut()
-                    .find(|preview| preview.path == path && preview.next == offset);
+                    .find(|preview| {
+                        // A file read again meanwhile has another text.
+                        preview.path == path && preview.next == offset && preview.text.as_ptr() == shown.as_ptr()
+                    });
                 match (result, preview) {
-                    (Ok(page), Some(preview)) => {
-                        preview.text = join(&preview.text, &page);
-                        preview.next = offset + page.lines;
-                        preview.eof = page.eof || page.lines == 0;
+                    (Ok((text, lines, eof)), Some(preview)) => {
+                        preview.text = text;
+                        preview.next = offset + lines;
+                        preview.eof = eof || lines == 0;
                     }
                     (Err(failure), Some(_)) => {
                         log::warn!("{failure:?}");
