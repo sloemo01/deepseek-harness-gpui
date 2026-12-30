@@ -10,6 +10,7 @@
 
 #[path = "cot_translation/settings.rs"]
 mod translation;
+mod auxiliary;
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 mod cast;
 mod detail;
@@ -625,6 +626,7 @@ pub(super) type CuaSetupFactory = Rc<
 pub struct PluginManagerSurface {
     translation: translation::Settings,
     timeline: timeline::Settings,
+    auxiliary_cards: auxiliary::Cards,
     voice_card: Option<Entity<super::voice_settings::VoiceSettingsCard>>,
     read_aloud_card: Option<Entity<super::read_aloud::ReadAloudSettings>>,
     /// The Computer Use permission panel, set by the Hero that owns its state.
@@ -770,6 +772,7 @@ impl PluginManagerSurface {
         let mut this = Self {
             translation: translation::Settings::default(),
             timeline: timeline::Settings::default(),
+            auxiliary_cards: Default::default(),
             voice_card: None,
             read_aloud_card: None,
             cua_card: None,
@@ -2473,6 +2476,7 @@ impl PluginManagerSurface {
         }
         self.translation_slot(&mut slots, window, cx);
         self.timeline_slot(&mut slots, cx);
+        self.auxiliary_slot(&mut slots, window, cx);
         if let Some(card) = &self.voice_card {
             slots.bundle_configs.insert(
                 super::voice_settings::BUNDLE.to_owned(),

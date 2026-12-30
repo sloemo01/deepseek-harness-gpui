@@ -43,7 +43,7 @@ use dsh_session_session_title_first_prompt_llm::units::u025c::{
 use dsh_experimental_session_title_all_prompts_llm::units::u081a as all_prompts;
 
 use crate::backend::BackendModelApiKeyResolver;
-use crate::title_model::TitleChoice;
+use crate::auxiliary_model::{self, Rows};
 
 /// Shipped oracle config of the `session-title` plugin
 /// (`packages/bundle/base/cordis.patch.yml`).
@@ -343,7 +343,7 @@ struct FirstPromptTitleProvider {
 }
 
 /// The model the person named for titles, asked for each title.
-type Choice = Box<dyn Fn() -> Option<TitleChoice> + Send + Sync>;
+type Choice = Box<dyn Fn() -> Rows + Send + Sync>;
 
 /// The model that writes the titles for chats of a provider that answers chats only.
 type StandIn = Box<dyn Fn(&str) -> Option<(String, String)> + Send + Sync>;
@@ -601,9 +601,18 @@ impl FirstPromptTitleProvider {
                 self.config.max_input_bytes
             ));
         }
-        let chosen = self.choice.get().and_then(|choice| choice());
-        let route = match (&chosen, &self.config.provider, &self.config.model) {
-            (Some(choice), ..) => (choice.provider.clone(), choice.model.clone()),
+        let rows = self.choice.get().map(|choice| choice()).unwrap_or_default();
+        let llm = self.llm.get().map(|llm| &**llm);
+        let chosen = tokio::time::timeout(
+            Duration::from_millis(self.config.timeout_ms),
+            auxiliary_model::select(auxiliary_model::TITLES, &rows, llm),
+        )
+        .await
+        .map_err(|_| "session-title-llm: SESSION_TITLE_TIMEOUT".to_owned())?
+        .map_err(|error| format!("session-title-llm: {error}"))?;
+        let chosen_route = chosen.as_ref().and_then(|chosen| chosen.route.clone());
+        let route = match (chosen_route, &self.config.provider, &self.config.model) {
+            (Some(route), ..) => route,
             (None, Some(provider), Some(model)) => (provider.clone(), model.clone()),
             _ => {
                 let route = request.route.clone().ok_or_else(|| {
@@ -614,7 +623,7 @@ impl FirstPromptTitleProvider {
             }
         };
         let efforts = self.title_efforts(&route).await?;
-        let attempts = match chosen.and_then(|choice| choice.effort) {
+        let attempts = match chosen.and_then(|chosen| chosen.effort) {
             Some(effort) => vec![named_attempt(&route, &efforts, effort, max_tokens, self.config.max_output_tokens)?],
             None => title_attempts(&efforts, max_tokens, self.config.max_output_tokens),
         };
@@ -980,7 +989,7 @@ impl TitlePlane {
     }
 
     /// Lets `choice` name the title model; only the first call takes effect.
-    pub(crate) fn set_choice(&self, choice: impl Fn() -> Option<TitleChoice> + Send + Sync + 'static) {
+    pub(crate) fn set_choice(&self, choice: impl Fn() -> Rows + Send + Sync + 'static) {
         let _ = self.choice.set(Box::new(choice));
     }
 

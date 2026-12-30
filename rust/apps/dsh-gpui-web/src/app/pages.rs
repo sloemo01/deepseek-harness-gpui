@@ -578,7 +578,9 @@ impl Hero {
                 page.update(cx, |page, cx| page.translation_event(name, args[0].as_str(), cx));
             }
         }
+        self.settings.auxiliary_model_event(name, args[0].as_str(), cx);
         if let Some(page) = &self.pages.plugins {
+            page.update(cx, |page, cx| page.auxiliary_event(name, args[0].as_str(), cx));
             page.update(cx, |page, cx| match name {
                 name if name.starts_with("plugin-manager/")
                     || matches!(name, "plugin-market/changed" | "connection/reset") =>

@@ -1437,7 +1437,7 @@ pub struct NativeModelsSection {
     store: Arc<ModelsSettingsStore>,
     section: Option<Entity<ModelsSection>>,
     sign_in: Rc<SignInSlots>,
-    titles: Option<Entity<crate::title_model::TitleModelCard>>,
+    titles: Option<Entity<crate::title_model::AuxiliaryModelCard>>,
     _published: crate::units::u155c::Subscription,
 }
 
@@ -1501,6 +1501,13 @@ impl NativeModelsSection {
             card.update(cx, |card, cx| card.load_authorization(cx));
         }
     }
+
+    /// Keep the auxiliary model rows in step with another place that edits them.
+    pub fn auxiliary_event(&mut self, name: &str, ns: Option<&str>, cx: &mut Context<Self>) {
+        if let Some(titles) = &self.titles {
+            titles.update(cx, |titles, cx| titles.host_event(name, ns, cx));
+        }
+    }
 }
 
 impl Render for NativeModelsSection {
@@ -1533,7 +1540,10 @@ impl Render for NativeModelsSection {
         let rpc = self.host.rpc.clone();
         let titles = self
             .titles
-            .get_or_insert_with(|| cx.new(|cx| crate::title_model::TitleModelCard::new(rpc, window, cx)))
+            .get_or_insert_with(|| {
+                let scope = crate::title_model::Scope::Page;
+                cx.new(|cx| crate::title_model::AuxiliaryModelCard::new(rpc, scope, window, cx))
+            })
             .clone();
         div().child(section).child(titles)
     }

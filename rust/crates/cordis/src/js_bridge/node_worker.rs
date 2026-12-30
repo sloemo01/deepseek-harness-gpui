@@ -9866,6 +9866,7 @@ include_str!("terminal_controller.js"), "\n",
 include_str!("jobs.js"), "\n",
 include_str!("newer_names.js"), "\n",
 include_str!("llm_request_extensions.js"), "\n",
+include_str!("llm_auxiliary.js"), "\n",
 include_str!("page_config.js"), "\n",
 include_str!("plan_mode.js"), "\n",
 include_str!("subagent_providers.js"), "\n",
@@ -11762,6 +11763,7 @@ function makeLlmProjection() {
       return streamWithRegistration(options);
     },
   };
+  routeAuxiliaryModels(runtime);
   applyLlmHostRoutes = applyHostRoutes;
   void hostReady();
   return runtime;

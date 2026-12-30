@@ -11,6 +11,7 @@ pub(crate) const NAMESPACE: &str = "auxiliary-model-session-title";
 pub(crate) struct TitleChoice {
     pub provider: String,
     pub model: String,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub effort: Option<String>,
 }
 
@@ -29,17 +30,27 @@ pub(crate) fn choice(saved: &Value) -> Option<TitleChoice> {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn validate(next: &Value) -> Result<(), String> {
+    validate_task(NAMESPACE, next)
+}
+
+/// A task's own row, under its namespace.
+pub(crate) fn validate_task(namespace: &str, next: &Value) -> Result<(), String> {
     let model = &next["model"];
     let named = choice(next).is_some() && model.as_object().is_some_and(|model| model.len() == 2);
-    if !(model.is_null() || model == "primary" || named) {
+    if !(model.is_null() || model == "primary" || model == "auxiliary" || named) {
         return Err(format!(
-            "{NAMESPACE}.model must be \"primary\" or a provider and a model"
+            "{namespace}.model must be \"primary\", \"auxiliary\" or a provider and a model"
         ));
     }
+    validate_effort(namespace, next)
+}
+
+pub(crate) fn validate_effort(namespace: &str, next: &Value) -> Result<(), String> {
     let effort = &next["reasoningEffort"];
     if !(effort.is_null() || effort.as_str().is_some_and(|effort| !effort.is_empty())) {
-        return Err(format!("{NAMESPACE}.reasoningEffort must be a text"));
+        return Err(format!("{namespace}.reasoningEffort must be a text"));
     }
     Ok(())
 }

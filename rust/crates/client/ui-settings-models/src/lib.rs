@@ -6,4 +6,5 @@
 
 pub mod section;
 mod title_model;
+pub use title_model::{AuxiliaryModelCard, Scope as AuxiliaryScope};
 pub mod units;

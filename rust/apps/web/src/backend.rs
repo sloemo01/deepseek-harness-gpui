@@ -1872,7 +1872,7 @@ fn validate_source_preview(value: &Value) -> Result<(), String> {
 }
 
 fn settings_defaults() -> Value {
-    json!({
+    crate::auxiliary_model::with_rows(json!({
         "ui-settings-general": {"welcomeNoticeVersion": null},
         "ui-settings-models": {"credentialOnboarding": null},
         "ui-settings-account": {"version": 1, "step": "welcome", "purpose": null, "process": null, "completion": null, "usage": "compact", "developerTools": false},
@@ -1912,7 +1912,7 @@ fn settings_defaults() -> Value {
         "ui-context-menu": {},
         "ui-cua": {},
         "ui-workspace": {},
-    })
+    }))
 }
 
 /// Configuration of the plugin row a settings namespace edits, before any saved
@@ -2685,7 +2685,7 @@ impl SettingsBackend {
                 crate::session_trash::SETTINGS_NAMESPACE => crate::session_trash::validate_settings(&next),
                 UI_PREFERENCES_NAMESPACE => validate_ui_preferences(&next),
                 SOURCE_PREVIEW_SETTINGS => validate_source_preview(&next),
-                crate::title_model::NAMESPACE => crate::title_model::validate(&next),
+                ns if crate::auxiliary_model::owns(ns) => crate::auxiliary_model::validate(ns, &next),
                 _ => forge_settings::validate(&namespace, &next),
             };
             valid.and_then(|()| original_settings::validate(&namespace, &before, &next)).map_err(|message| {
@@ -5337,11 +5337,13 @@ impl BrowserBackend {
         {
             let saved = settings.state.clone();
             title_plane.set_choice(move || {
-                crate::title_model::choice(&saved.lock().ok()?[crate::title_model::NAMESPACE]["value"])
+                use crate::auxiliary_model::{Rows, TITLES};
+                saved.lock().map(|saved| Rows::of(&saved, TITLES)).unwrap_or_default()
             });
         }
         if let Some(runtime) = &profile_llm {
             title_plane.set_llm(runtime.clone());
+            crate::auxiliary_model::serve_worker(booted.as_ref(), settings.state.clone(), runtime.clone());
         }
         turn_composition =
             turn_composition.with_system_prompt(system_prompt_composition.system_prompt.clone());
@@ -13678,14 +13680,17 @@ fn finish_dispatcher(
         let model_registry = backend.model_registry.clone();
         let browser_default_model = backend.default_model_service.clone();
         let codex = backend.codex_subscription.clone();
+        let profile_dir = backend.plugin_profile_dir.clone();
         Arc::new(move |_args, _invocation| {
             let codex = codex.clone();
+            let profile_dir = profile_dir.clone();
             let model_registry = model_registry.clone();
             let browser_default_model = browser_default_model.clone();
             Box::pin(async move {
                 let default = browser_default_model.current_model();
                 let mut catalog = encode(build_model_catalog(model_registry.as_ref(), &default).await)?;
                 if let Some(subscription) = codex { subscription.enrich(&mut catalog).await; }
+                crate::auxiliary_model::add_tasks(&mut catalog, &profile_dir);
                 Ok(catalog)
             })
         })

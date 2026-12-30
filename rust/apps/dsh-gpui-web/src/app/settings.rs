@@ -540,6 +540,10 @@ pub(super) struct Settings {
 }
 
 impl Settings {
+    pub(super) fn auxiliary_model_event(&self, name: &str, ns: Option<&str>, cx: &mut gpui::App) {
+        self.models.update(cx, |models, cx| models.auxiliary_event(name, ns, cx));
+    }
+
     pub(super) fn general_active(&self) -> bool {
         self.open && self.plugin.is_none() && self.section == Section::General
     }
