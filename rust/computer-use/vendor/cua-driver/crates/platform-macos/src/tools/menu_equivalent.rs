@@ -57,11 +57,18 @@ impl Combo {
             match modifier.to_ascii_lowercase().as_str() {
                 "cmd" | "command" | "super" | "meta" | "win" => cmd = true,
                 "shift" => combo.shift = true,
-                "option" | "alt" => combo.option = true,
+                "option" | "alt" | "opt" => combo.option = true,
                 "ctrl" | "control" => combo.control = true,
                 _ => return None,
             }
         }
+        let key = if key.eq_ignore_ascii_case("plus") {
+            "+"
+        } else if key.eq_ignore_ascii_case("minus") {
+            "-"
+        } else {
+            key
+        };
         let mut chars = key.chars();
         let (Some(ch), None) = (chars.next(), chars.next()) else {
             return None;
@@ -538,6 +545,15 @@ mod tests {
         assert_eq!(combo(&["cmd"], "return"), None);
         assert_eq!(combo(&["cmd"], "up"), None);
         assert_eq!(combo(&["cmd", "hyper"], "s"), None);
+    }
+
+    #[test]
+    fn alias_spellings_take_the_same_menu_route_as_their_keys() {
+        for (key, alias) in [("+", "PLUS"), ("-", "Minus")] {
+            let original = combo(&["cmd", "option"], key).unwrap();
+            assert_eq!(combo(&["Command", "OPT"], alias), Some(original));
+        }
+        assert_eq!(combo(&["cmd"], "NumpadAdd"), None);
     }
 
     #[test]

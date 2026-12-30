@@ -101,6 +101,7 @@ fn step_of(step: &Value, place: &Place<'_>) -> Result<Value, String> {
                 known.map(|window| window.id).ok_or_else(|| format!("window_id {id} is not a window of the application"))
             });
             only(&arguments, &allowed)?;
+            gestures::action_modifiers(name, &mut arguments)?;
             if name == GESTURE {
                 let events = arguments.get("events").unwrap_or(&Value::Null);
                 if place.window.is_none() {
@@ -236,6 +237,23 @@ mod tests {
         );
         assert!(refused(json!({ "tool": "hotkey", "args": { "key": "cmd+" } })).contains("unknown field key"));
         assert!(refused(json!({ "tool": "press_key", "args": { "app": "a" }, "expect": { "text": "a" } })).contains("app"));
+    }
+
+    #[test]
+    fn batched_modifier_aliases_keep_the_requested_delivery_mode() {
+        let steps = json!([
+            { "tool": "press_key", "args": { "key": "a", "modifiers": ["Command"], "delivery_mode": "foreground" } },
+            { "tool": "click", "args": { "modifier": ["ALT", "Control"], "delivery_mode": "background" } },
+            { "tool": "hotkey", "args": { "keys": ["Control", "KP_5"] } },
+        ]);
+        let steps = confined(&steps, &Place { window: Some(70), ..PLACE }).unwrap();
+        assert_eq!(steps[0]["args"]["modifiers"], json!(["cmd"]));
+        assert_eq!(steps[0]["args"]["delivery_mode"], "foreground");
+        assert_eq!(steps[1]["args"]["modifier"], json!(["option", "ctrl"]));
+        assert_eq!(steps[1]["args"]["delivery_mode"], "background");
+        assert_eq!(steps[2]["args"]["keys"], json!(["Control", "KP_5"]));
+        assert!(refused(json!({ "tool": "press_key", "args": { "key": "a", "modifiers": ["Hyper"] } }))
+            .contains("unknown modifier"));
     }
 
     #[test]

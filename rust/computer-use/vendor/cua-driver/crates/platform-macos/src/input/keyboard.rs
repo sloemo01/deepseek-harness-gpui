@@ -88,20 +88,8 @@ pub fn press_key_while(
     // that process, not in the app that owns the frame.
     let pid =
         crate::windows::PanelRoute::find(pid, None, true).map_or(pid, |route| route.recipient);
-    // Handle "+" / "plus" → Shift+= (US keyboard layout).
-    let (key_code, flags) = if key == "+" || key.to_lowercase() == "plus" {
-        (
-            target_key_code(pid, "=", modifiers)?,
-            modifier_flags(modifiers) | modifier_flags(&["shift"]),
-        )
-    } else {
-        (
-            target_key_code(pid, key, modifiers)?,
-            modifier_flags(modifiers),
-        )
-    };
-
-    let [down, up] = pid_key_press(key_code, flags);
+    let chord = target_chord(pid, key, modifiers)?;
+    let [down, up] = pid_key_press(chord.code, chord.flags());
     let (down, up) = (
         key_event(down.0, down.1, down.2)?,
         key_event(up.0, up.1, up.2)?,
@@ -409,8 +397,8 @@ pub fn hotkey(pid: i32, key: &str, modifiers: &[&str]) -> anyhow::Result<()> {
 /// The events are PID-routed like the background path, so the key-up drops
 /// Command the same way: see [`pid_key_press`].
 pub fn press_key_no_auth(pid: i32, key: &str, modifiers: &[&str]) -> anyhow::Result<()> {
-    let key_code = target_key_code(pid, key, modifiers)?;
-    let [down, up] = pid_key_press(key_code, modifier_flags(modifiers));
+    let chord = target_chord(pid, key, modifiers)?;
+    let [down, up] = pid_key_press(chord.code, chord.flags());
     post_key_no_auth(pid, down.0, down.1, down.2)?;
     key_gap_sleep();
     post_key_no_auth(pid, up.0, up.1, up.2)?;
@@ -427,7 +415,7 @@ pub fn press_key_global(prompt: PromptInput, key: &str, modifiers: &[&str]) -> a
     crate::security_prompt::refuse_frontmost_keys(prompt)?;
 
     // The HID queue reaches the frontmost app, which may be Screen Sharing.
-    let key_code = target_key_code(crate::apps::frontmost_pid(), key, modifiers)?;
+    let chord = target_chord(crate::apps::frontmost_pid(), key, modifiers)?;
     let source = CGEventSource::new(CGEventSourceStateID::HIDSystemState)
         .map_err(|_| anyhow::anyhow!("CGEventSource::new failed"))?;
     let mut active_flags = CGEventFlags::CGEventFlagNull;
@@ -437,16 +425,7 @@ pub fn press_key_global(prompt: PromptInput, key: &str, modifiers: &[&str]) -> a
     // macOS. Model a physical chord instead: modifier downs in caller order,
     // base down/up, then modifier ups in reverse order. This also matches the
     // Windows SendInput and Linux XTest implementations.
-    for modifier in modifiers {
-        let Some((modifier_code, modifier_flag)) = modifier_key_code_and_flag(modifier) else {
-            continue;
-        };
-        if pressed_modifiers
-            .iter()
-            .any(|(pressed_code, _)| *pressed_code == modifier_code)
-        {
-            continue;
-        }
+    for (modifier_code, modifier_flag) in chord.held {
         active_flags |= modifier_flag;
         if let Err(error) = post_global_key(&source, modifier_code, true, active_flags) {
             release_global_modifiers(&source, &pressed_modifiers, active_flags);
@@ -457,9 +436,9 @@ pub fn press_key_global(prompt: PromptInput, key: &str, modifiers: &[&str]) -> a
     }
 
     let result = (|| {
-        post_global_key(&source, key_code, true, active_flags)?;
+        post_global_key(&source, chord.code, true, active_flags)?;
         key_gap_sleep();
-        post_global_key(&source, key_code, false, active_flags)
+        post_global_key(&source, chord.code, false, active_flags)
     })();
 
     release_global_modifiers(&source, &pressed_modifiers, active_flags);
@@ -591,11 +570,16 @@ fn modifier_key_code_and_flag(modifier: &str) -> Option<(u16, CGEventFlags)> {
             Some((55, CGEventFlags::CGEventFlagCommand))
         }
         "shift" => Some((56, CGEventFlags::CGEventFlagShift)),
-        "option" | "alt" => Some((58, CGEventFlags::CGEventFlagAlternate)),
+        "option" | "alt" | "opt" => Some((58, CGEventFlags::CGEventFlagAlternate)),
         "ctrl" | "control" => Some((59, CGEventFlags::CGEventFlagControl)),
         "fn" => Some((63, CGEventFlags::CGEventFlagSecondaryFn)),
         _ => None,
     }
+}
+
+/// Whether a chord name stands for a held modifier rather than its base key.
+pub(crate) fn is_chord_modifier(key: &str) -> bool {
+    modifier_key_code_and_flag(key).is_some()
 }
 
 /// Hold PID-routed modifier keys around one pointer gesture and release them in
@@ -726,18 +710,8 @@ pub fn press_key_bare_global(
 ) -> anyhow::Result<()> {
     crate::security_prompt::refuse_frontmost_keys(prompt)?;
 
-    let key_code = target_key_code(pid, key, modifiers)?;
-    let mut modifier_keys = Vec::new();
-    for modifier in modifiers {
-        let Some((modifier_code, flag)) = modifier_key_code_and_flag(modifier) else {
-            continue;
-        };
-        if !modifier_keys.iter().any(|&(code, _)| code == modifier_code) {
-            modifier_keys.push((modifier_code, flag));
-        }
-    }
-
-    let events = bare_chord_transitions(key_code, &modifier_keys)
+    let chord = target_chord(pid, key, modifiers)?;
+    let events = bare_chord_transitions(chord.code, &chord.held)
         .into_iter()
         .map(|(code, down, flags)| {
             let event = create_bare_keyboard_event(code, down)?;
@@ -883,6 +857,9 @@ fn physical_text_events(ch: char) -> anyhow::Result<Vec<PhysicalTextEvent>> {
 /// layout. The Screen Sharing path intentionally sends only the returned
 /// keycode and the required bare Shift transitions.
 fn physical_key_for_char(ch: char) -> Option<(u16, bool)> {
+    if !ch.is_ascii() {
+        return None;
+    }
     let lower = ch.to_ascii_lowercase();
     if ch.is_ascii_alphabetic() {
         return key_name_to_code(&lower.to_string())
@@ -895,45 +872,47 @@ fn physical_key_for_char(ch: char) -> Option<(u16, bool)> {
             .map(|code| (code, false));
     }
 
-    let (base, shift) = match ch {
-        ' ' => ("space", false),
-        '\t' => ("tab", false),
-        '\n' | '\r' => ("return", false),
-        '-' => ("-", false),
-        '_' => ("-", true),
-        '=' => ("=", false),
-        '+' => ("=", true),
-        '[' => ("[", false),
-        '{' => ("[", true),
-        ']' => ("]", false),
-        '}' => ("]", true),
-        '\\' => ("\\", false),
-        '|' => ("\\", true),
-        ';' => (";", false),
-        ':' => (";", true),
-        '\'' => ("'", false),
-        '"' => ("'", true),
-        ',' => (",", false),
-        '<' => (",", true),
-        '.' => (".", false),
-        '>' => (".", true),
-        '/' => ("/", false),
-        '?' => ("/", true),
-        '`' => ("`", false),
-        '~' => ("`", true),
-        '!' => ("1", true),
-        '@' => ("2", true),
-        '#' => ("3", true),
-        '$' => ("4", true),
-        '%' => ("5", true),
-        '^' => ("6", true),
-        '&' => ("7", true),
-        '*' => ("8", true),
-        '(' => ("9", true),
-        ')' => ("0", true),
-        _ => return None,
+    let mut utf8 = [0; 4];
+    let key = ch.encode_utf8(&mut utf8);
+    if let Some(base) = shifted_symbol_base(key) {
+        return key_name_to_code(base).ok().map(|code| (code, true));
+    }
+    let base = match ch {
+        ' ' => "space",
+        '\t' => "tab",
+        '\n' | '\r' => "return",
+        _ => key,
     };
-    key_name_to_code(base).ok().map(|code| (code, shift))
+    key_name_to_code(base).ok().map(|code| (code, false))
+}
+
+/// The unshifted key of punctuation that needs Shift on a US keyboard.
+pub(crate) fn shifted_symbol_base(key: &str) -> Option<&'static str> {
+    Some(match key.trim() {
+        "~" => "`",
+        "!" => "1",
+        "@" => "2",
+        "#" => "3",
+        "$" => "4",
+        "%" => "5",
+        "^" => "6",
+        "&" => "7",
+        "*" => "8",
+        "(" => "9",
+        ")" => "0",
+        "_" => "-",
+        "+" => "=",
+        "{" => "[",
+        "}" => "]",
+        "|" => "\\",
+        ":" => ";",
+        "\"" => "'",
+        "<" => ",",
+        ">" => ".",
+        "?" => "/",
+        name if name.eq_ignore_ascii_case("plus") => "=",
+        _ => return None,
+    })
 }
 
 /// Post a keyboard event to `pid` via SLEventPostToPid (with auth message for
@@ -997,21 +976,12 @@ fn post_key_no_auth(
     Ok(())
 }
 
+#[cfg(test)]
 fn modifier_flags(modifiers: &[&str]) -> CGEventFlags {
-    let mut flags = CGEventFlags::CGEventFlagNull;
-    for m in modifiers {
-        match m.to_lowercase().as_str() {
-            "cmd" | "command" | "super" | "meta" | "win" => {
-                flags |= CGEventFlags::CGEventFlagCommand
-            }
-            "shift" => flags |= CGEventFlags::CGEventFlagShift,
-            "option" | "alt" => flags |= CGEventFlags::CGEventFlagAlternate,
-            "ctrl" | "control" => flags |= CGEventFlags::CGEventFlagControl,
-            "fn" => flags |= CGEventFlags::CGEventFlagSecondaryFn,
-            _ => {}
-        }
-    }
-    flags
+    modifiers
+        .iter()
+        .filter_map(|name| modifier_key_code_and_flag(name))
+        .fold(CGEventFlags::CGEventFlagNull, |flags, (_, flag)| flags | flag)
 }
 
 /// Whether pressing `key` with `modifiers` on a focused, closed AppKit popup
@@ -1024,10 +994,9 @@ pub fn opens_popup_menu(key: &str, modifiers: &[&str]) -> bool {
     if key == " " {
         return true;
     }
-    matches!(
-        canonical_key_name(key).as_str(),
-        "up" | "down" | "space" | "return" | "enter"
-    )
+    let name = canonical_key_name(key);
+    matches!(name.as_str(), "up" | "down" | "space" | "return" | "enter")
+        || keypad_key_code(&name) == Some(76)
 }
 
 /// A multi-character key name as `key_name_to_code` matches it: lower case
@@ -1053,14 +1022,44 @@ fn canonical_key_name(key: &str) -> String {
         "forwarddelete" | "fwddelete" | "deleteforward" => "forward_delete",
         "bksp" => "backspace",
         "escape" => "escape",
-        "kpenter" | "numpadenter" => "enter",
+        "minus" => "-",
         _ => return compact,
     }
     .to_owned()
 }
 
+fn keypad_key_code(name: &str) -> Option<u16> {
+    let key = name
+        .strip_prefix("numpad")
+        .or_else(|| name.strip_prefix("keypad"))
+        .or_else(|| name.strip_prefix("kp"))?;
+    Some(match key {
+        "0" => 82,
+        "1" => 83,
+        "2" => 84,
+        "3" => 85,
+        "4" => 86,
+        "5" => 87,
+        "6" => 88,
+        "7" => 89,
+        "8" => 91,
+        "9" => 92,
+        "decimal" => 65,
+        "multiply" => 67,
+        "add" => 69,
+        "clear" => 71,
+        "divide" => 75,
+        "enter" => 76,
+        "subtract" => 78,
+        "equal" => 81,
+        "separator" => 95,
+        _ => return None,
+    })
+}
+
 pub(super) fn key_name_to_code(key: &str) -> anyhow::Result<u16> {
-    let code = match canonical_key_name(key).as_str() {
+    let name = canonical_key_name(key);
+    let code = match name.as_str() {
         "return" | "enter" => 36,
         "tab" => 48,
         "space" => 49,
@@ -1069,7 +1068,7 @@ pub(super) fn key_name_to_code(key: &str) -> anyhow::Result<u16> {
         "command" | "cmd" | "super" | "meta" | "win" => 55,
         "shift" => 56,
         "capslock" => 57,
-        "option" | "alt" => 58,
+        "option" | "alt" | "opt" => 58,
         "control" | "ctrl" => 59,
         "fn" => 63,
         "home" => 115,
@@ -1140,7 +1139,9 @@ pub(super) fn key_name_to_code(key: &str) -> anyhow::Result<u16> {
         "m" => 46,
         "." => 47,
         "`" => 50,
-        _ => anyhow::bail!("{}", unknown_key_message(key)),
+        _ => {
+            return keypad_key_code(&name).ok_or_else(|| anyhow::anyhow!("{}", unknown_key_message(key)));
+        }
     };
     Ok(code)
 }
@@ -1246,24 +1247,48 @@ fn chord_key_code(
     }
 }
 
-/// The virtual key a chord aimed at `pid` presses, on the current keyboard
-/// layout. Every chord path resolves its key here. Screen Sharing forwards key
+struct Chord {
+    code: u16,
+    held: Vec<(u16, CGEventFlags)>,
+}
+
+impl Chord {
+    fn flags(&self) -> CGEventFlags {
+        self.held
+            .iter()
+            .fold(CGEventFlags::CGEventFlagNull, |flags, &(_, flag)| flags | flag)
+    }
+}
+
+fn resolve_chord(key: &str, modifiers: &[&str], layout: Option<&KeyLayout>) -> anyhow::Result<Chord> {
+    let base = shifted_symbol_base(key);
+    let code = chord_key_code(base.unwrap_or(key), modifiers, layout)?;
+    let mut held = Vec::new();
+    for (modifier, flag) in modifiers.iter().filter_map(|name| modifier_key_code_and_flag(name)) {
+        if !held.iter().any(|&(code, _)| code == modifier) {
+            held.push((modifier, flag));
+        }
+    }
+    if base.is_some() && !held.iter().any(|&(code, _)| code == SHIFT_KEY_CODE) {
+        held.push((SHIFT_KEY_CODE, CGEventFlags::CGEventFlagShift));
+    }
+    Ok(Chord { code, held })
+}
+
+/// The chord aimed at `pid` on the current keyboard layout. Every press
+/// resolves the base key and implicit Shift here. Screen Sharing forwards key
 /// positions to a guest whose layout this host cannot read, so it keeps the US
 /// positions its text path (`physical_key_for_char`) assumes too: the host
 /// layout would press AZERTY's A key (US Q) for `cmd+a` on a US guest.
-fn target_key_code(
-    pid: impl Into<Option<i32>>,
-    key: &str,
-    modifiers: &[&str],
-) -> anyhow::Result<u16> {
+fn target_chord(pid: impl Into<Option<i32>>, key: &str, modifiers: &[&str]) -> anyhow::Result<Chord> {
     let screen_sharing = pid.into().is_some_and(is_screen_sharing_pid);
-    chord_key_code(key, modifiers, target_layout(screen_sharing).as_deref())
+    resolve_chord(key, modifiers, target_layout(screen_sharing).as_deref())
 }
 
 /// The virtual key `key` with `modifiers` presses on the current keyboard
 /// layout, as `press_key` and `hotkey` resolve it for a local app.
 pub fn layout_key_code(key: &str, modifiers: &[&str]) -> anyhow::Result<u16> {
-    target_key_code(None, key, modifiers)
+    Ok(target_chord(None, key, modifiers)?.code)
 }
 
 fn target_layout(screen_sharing: bool) -> Option<Arc<KeyLayout>> {
@@ -1445,6 +1470,7 @@ mod tests {
             "return",
             "enter",
             "kp_enter",
+            "NumpadEnter",
             "ArrowDown",
         ] {
             assert!(opens_popup_menu(key, &[]), "{key}");
@@ -1508,7 +1534,8 @@ mod tests {
             ("left_arrow", "left"),
             ("Forward_Delete", "del"),
             ("ESC", "escape"),
-            ("KP_Enter", "return"),
+            ("KP_Enter", "NumpadEnter"),
+            ("MiNuS", "-"),
         ] {
             assert_eq!(
                 super::key_name_to_code(spelling).unwrap(),
@@ -1519,6 +1546,69 @@ mod tests {
         // Single characters are keys in their own right.
         assert_eq!(super::key_name_to_code("-").unwrap(), 27);
         assert!(super::key_name_to_code("asterisk").is_err());
+    }
+
+    #[test]
+    fn keypad_spellings_use_the_distinct_physical_keys() {
+        let french = layout(FRENCH);
+        for (digit, code) in [82, 83, 84, 85, 86, 87, 88, 89, 91, 92].into_iter().enumerate() {
+            for alias in ["Numpad", "KP_", "KeyPad", "kp"] {
+                let key = format!("{alias}{digit}");
+                assert_eq!(resolve_chord(&key, &["Control"], Some(&french)).unwrap().code, code);
+                assert_eq!(key_name_to_code(&key).unwrap(), code);
+            }
+        }
+        for (numpad, kp, code) in [
+            ("NumpadDecimal", "KP_Decimal", 65),
+            ("NumpadMultiply", "KP_Multiply", 67),
+            ("NumpadAdd", "KP_Add", 69),
+            ("NumpadClear", "KP_Clear", 71),
+            ("NumpadDivide", "KP_Divide", 75),
+            ("NumpadEnter", "KP_Enter", 76),
+            ("NumpadSubtract", "KP_Subtract", 78),
+            ("NumpadEqual", "KP_Equal", 81),
+            ("NumpadSeparator", "KP_Separator", 95),
+        ] {
+            for key in [numpad, kp] {
+                let chord = resolve_chord(key, &[], Some(&french)).unwrap();
+                assert_eq!(chord.code, code, "{key}");
+                assert!(chord.held.is_empty(), "{key}");
+            }
+        }
+        assert_eq!(key_name_to_code("Return").unwrap(), 36);
+        assert!(key_name_to_code("KP_99").is_err());
+    }
+
+    #[test]
+    fn shifted_symbols_resolve_to_the_us_base_keys_with_shift() {
+        let symbols = [
+            ("~", 50), ("!", 18), ("@", 19), ("#", 20), ("$", 21), ("%", 23), ("^", 22),
+            ("&", 26), ("*", 28), ("(", 25), (")", 29), ("_", 27), ("+", 24), ("{", 33),
+            ("}", 30), ("|", 42), (":", 41), ("\"", 39), ("<", 43), (">", 47), ("?", 44),
+        ];
+        for (key, code) in symbols {
+            let chord = resolve_chord(key, &[], None).unwrap();
+            assert_eq!(chord.code, code, "{key}");
+            assert_eq!(chord.held, [(SHIFT_KEY_CODE, CGEventFlags::CGEventFlagShift)], "{key}");
+        }
+        let french = layout(FRENCH);
+        assert_eq!(resolve_chord("Plus", &["cmd"], Some(&french)).unwrap().code, 44);
+        assert_eq!(resolve_chord("Minus", &["cmd"], Some(&french)).unwrap().code, 24);
+    }
+
+    #[test]
+    fn plus_keeps_shift_in_background_and_foreground_event_sequences() {
+        let cmd = CGEventFlags::CGEventFlagCommand;
+        let shift = CGEventFlags::CGEventFlagShift;
+        let none = CGEventFlags::CGEventFlagNull;
+        for (key, modifiers) in [("+", &["cmd"][..]), ("PLUS", &["Command", "SHIFT"][..])] {
+            let chord = resolve_chord(key, modifiers, None).unwrap();
+            assert_eq!(pid_key_press(chord.code, chord.flags()), [(24, true, cmd | shift), (24, false, shift)]);
+            assert_eq!(bare_chord_transitions(chord.code, &chord.held), [
+                (55, true, cmd), (56, true, cmd | shift), (24, true, cmd | shift),
+                (24, false, cmd | shift), (56, false, cmd), (55, false, none),
+            ]);
+        }
     }
 
     #[test]

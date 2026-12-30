@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use crate::apps;
 use crate::focus_guard;
+use crate::input::keyboard::{is_chord_modifier, shifted_symbol_base};
 use crate::window_change_detector::WindowChangeDetector;
 use cua_driver_core::security_prompt::PromptInput;
 
@@ -116,24 +117,6 @@ fn is_paste_combo(modifiers: &[String], key: &str) -> bool {
         })
 }
 
-/// Modifier key names — split the keys array into modifiers + base key.
-fn is_modifier(k: &str) -> bool {
-    matches!(
-        k.to_lowercase().as_str(),
-        "cmd"
-            | "command"
-            | "super"
-            | "meta"
-            | "win"
-            | "shift"
-            | "option"
-            | "alt"
-            | "ctrl"
-            | "control"
-            | "fn"
-    )
-}
-
 const HOTKEY_FOCUS_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(200);
 const HOTKEY_FOCUS_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(10);
 
@@ -201,10 +184,10 @@ impl Tool for HotkeyTool {
             }
             let modifiers: Vec<String> = raw_keys
                 .iter()
-                .filter(|key| is_modifier(key))
+                .filter(|key| is_chord_modifier(key))
                 .cloned()
                 .collect();
-            let Some(key) = raw_keys.iter().rev().find(|key| !is_modifier(key)).cloned() else {
+            let Some(key) = raw_keys.iter().rev().find(|key| !is_chord_modifier(key)).cloned() else {
                 return ToolResult::error(
                     "keys must include at least one non-modifier key for desktop hotkey",
                 );
@@ -251,12 +234,12 @@ impl Tool for HotkeyTool {
         // Typically: last non-modifier is the key; all others are modifiers.
         let modifiers: Vec<String> = raw_keys
             .iter()
-            .filter(|k| is_modifier(k))
+            .filter(|k| is_chord_modifier(k))
             .cloned()
             .collect();
         let non_modifiers: Vec<String> = raw_keys
             .iter()
-            .filter(|k| !is_modifier(k))
+            .filter(|k| !is_chord_modifier(k))
             .cloned()
             .collect();
 
@@ -298,7 +281,7 @@ impl Tool for HotkeyTool {
         let screen_sharing_target = crate::input::keyboard::is_screen_sharing_pid(pid);
         if let Some(error) = screen_sharing_modifier_delivery_error(
             screen_sharing_target,
-            !modifiers.is_empty(),
+            !modifiers.is_empty() || shifted_symbol_base(&key).is_some(),
             fg,
             window_id,
         ) {
@@ -717,6 +700,19 @@ mod tests {
         assert!(is_paste_combo(&m(&["Command", "shift"]), "V"));
         assert!(!is_paste_combo(&m(&["ctrl"]), "v"));
         assert!(!is_paste_combo(&m(&["cmd"]), "c"));
+    }
+
+    #[test]
+    fn modifier_aliases_are_not_mistaken_for_hotkey_base_keys() {
+        for (keys, modifier, base) in [
+            (["Control", "KP_5"], "Control", "KP_5"),
+            (["OPT", "NumpadAdd"], "OPT", "NumpadAdd"),
+            (["cmd", "+"], "cmd", "+"),
+        ] {
+            let (held, keys): (Vec<_>, Vec<_>) = keys.into_iter().partition(|key| is_chord_modifier(key));
+            assert_eq!(held, [modifier]);
+            assert_eq!(keys, [base]);
+        }
     }
 
     #[test]

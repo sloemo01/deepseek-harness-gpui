@@ -922,6 +922,9 @@ fn interactive_key_code(key: &str) -> anyhow::Result<u16> {
     if key.trim().eq_ignore_ascii_case("delete") {
         return super::keyboard::key_name_to_code("forward_delete");
     }
+    if let Some(base) = super::keyboard::shifted_symbol_base(key) {
+        anyhow::bail!("Key {key:?} needs Shift. Use {base:?} with Shift, or use press_key.");
+    }
     super::keyboard::key_name_to_code(key)
 }
 
@@ -968,6 +971,15 @@ mod tests {
         assert_eq!(interactive_key_code("Delete").unwrap(), 117);
         assert_eq!(interactive_key_code("backspace").unwrap(), 51);
         assert_eq!(interactive_key_code("enter").unwrap(), 36);
+        assert_eq!(interactive_key_code("KP_Enter").unwrap(), 76);
+    }
+
+    #[test]
+    fn raw_key_events_do_not_add_an_implicit_modifier() {
+        let error = interactive_key_code("PLUS").unwrap_err().to_string();
+        assert!(error.contains("needs Shift"), "{error}");
+        assert!(error.contains("\"=\""), "{error}");
+        assert_eq!(interactive_key_code("=").unwrap(), 24);
     }
 
     #[test]

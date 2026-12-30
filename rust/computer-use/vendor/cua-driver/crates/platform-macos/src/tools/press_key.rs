@@ -410,7 +410,7 @@ impl Tool for PressKeyTool {
             Ok(v) => v,
             Err(e) => return e,
         };
-        let mut modifiers: Vec<String> = args.str_array("modifiers");
+        let modifiers: Vec<String> = args.str_array("modifiers");
         let window_id_arg = args.opt_u64("window_id");
         let resolved = match self.state.snapshots.resolve(pid, &args) {
             Ok(r) => r,
@@ -426,16 +426,8 @@ impl Tool for PressKeyTool {
             return delivery_failed(error);
         }
 
-        // Remap "+" / "plus" → "=" + Shift (same physical key on US layout).
-        let key = if key_raw == "+" || key_raw == "plus" {
-            if !modifiers.iter().any(|m| m.eq_ignore_ascii_case("shift")) {
-                modifiers.push("shift".to_string());
-            }
-            "=".to_string()
-        } else {
-            key_raw.clone()
-        };
-        let display_key = key_raw.clone();
+        let key = key_raw;
+        let display_key = key.clone();
         // delivery_mode gates the raise: background (default) never fronts the
         // window (auth-envelope post, even with window_id); foreground is the
         // explicit NSMenu-activation rung. Matches click/type_text/hotkey.
@@ -493,15 +485,26 @@ impl Tool for PressKeyTool {
         let mut key_scope: Option<crate::input::skylight::WindowKeyScope> = None;
         if should_route_background_menu_equivalent(fg, locked_input, window_id) {
             if let Some(wid) = window_id {
-                let chord_display = super::menu_equivalent::format_chord_display(&modifiers, &key);
+                // The press_key menu route also recognizes Shift+= as Plus.
+                let mut plus_modifiers;
+                let (menu_key, menu_modifiers) = if key == "+" || key.eq_ignore_ascii_case("plus") {
+                    plus_modifiers = modifiers.clone();
+                    if !plus_modifiers.iter().any(|name| name.eq_ignore_ascii_case("shift")) {
+                        plus_modifiers.push("shift".into());
+                    }
+                    ("=", plus_modifiers.as_slice())
+                } else {
+                    (key.as_str(), modifiers.as_slice())
+                };
+                let chord_display = super::menu_equivalent::format_chord_display(menu_modifiers, menu_key);
                 match super::menu_equivalent::try_run_background_menu_equivalent(
                     super::menu_equivalent::BackgroundMenuTarget {
                         state: &self.state,
                         args: &args,
                         pid,
                         window_id: wid,
-                        modifiers: &modifiers,
-                        key: &key,
+                        modifiers: menu_modifiers,
+                        key: menu_key,
                         key_display: chord_display,
                         px,
                         py,

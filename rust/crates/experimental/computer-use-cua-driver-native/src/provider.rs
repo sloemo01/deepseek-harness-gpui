@@ -336,9 +336,13 @@ impl ComputerUse {
     async fn call(
         self: &Arc<Self>,
         tool: &Tool,
-        arguments: Value,
+        mut arguments: Value,
         exec: &ToolRunContext,
     ) -> Result<Value, HarnessError> {
+        if let Some(arguments) = arguments.as_object_mut() {
+            gestures::action_modifiers(tool.name, arguments)
+                .map_err(|error| dsh_core_tools::units::u022b::tool_args_error(&[error]))?;
+        }
         let agent = exec.agent.as_ref().ok_or_else(|| {
             HarnessError::harness("Computer use needs a chat.", "TOOL_CONTEXT_UNAVAILABLE")
         })?;

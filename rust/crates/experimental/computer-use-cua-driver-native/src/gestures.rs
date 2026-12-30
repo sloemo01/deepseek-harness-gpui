@@ -8,7 +8,7 @@
 
 use std::time::Duration;
 
-use dsh_prelude::serde_json::{Value, json};
+use dsh_prelude::serde_json::{Map, Value, json};
 
 /// Events between two waits of one plan.
 pub const BATCH: usize = 128;
@@ -298,23 +298,62 @@ pub fn paced(pieces: Vec<Piece>) -> Vec<Value> {
     parts.collect()
 }
 
-fn modifiers(value: &Value) -> Result<Vec<&'static str>, String> {
-    let Some(names) = value.as_array() else {
-        return Ok(Vec::new());
+fn plain_modifier(name: &Value, allow_fn: bool) -> Result<&'static str, String> {
+    let plain = match name.as_str().map(str::to_ascii_lowercase).as_deref() {
+        Some("cmd" | "command") => "cmd",
+        Some("shift") => "shift",
+        Some("option" | "alt" | "opt") => "option",
+        Some("ctrl" | "control") => "ctrl",
+        Some("fn") if allow_fn => "fn",
+        _ => {
+            let extra = if allow_fn { " or fn" } else { "" };
+            return Err(format!("unknown modifier {name}; use cmd, shift, option, ctrl{extra}"));
+        }
     };
-    names
-        .iter()
-        .map(|name| match name.as_str() {
-            Some("cmd") => Ok("command"),
-            Some("shift") => Ok("shift"),
-            Some("option") => Ok("option"),
-            Some("ctrl") => Ok("control"),
-            Some("fn") => Ok("function"),
-            _ => Err(format!(
-                "unknown modifier {name}; use cmd, shift, option, ctrl or fn"
-            )),
+    Ok(plain)
+}
+
+fn modifiers(value: &Value) -> Result<Vec<&'static str>, String> {
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|name| {
+            Ok(match plain_modifier(name, true)? {
+                "cmd" => "command",
+                "ctrl" => "control",
+                "fn" => "function",
+                other => other,
+            })
         })
         .collect()
+}
+
+/// Validate modifier aliases before delivery and use the driver's spellings
+/// for click, drag, and press_key. Gesture events are translated by `plan_in`.
+pub fn action_modifiers(tool: &str, arguments: &mut Map<String, Value>) -> Result<(), String> {
+    let field = match tool {
+        "click" | "drag" => "modifier",
+        "press_key" => "modifiers",
+        "gesture" => {
+            if let Some(events) = arguments.get("events").and_then(Value::as_array) {
+                for (index, event) in events.iter().enumerate() {
+                    modifiers(&event["modifiers"])
+                        .map_err(|error| format!("event {}: {error}", index + 1))?;
+                }
+            }
+            return Ok(());
+        }
+        _ => return Ok(()),
+    };
+    if let Some(value) = arguments.get_mut(field) {
+        let names = value.as_array_mut()
+            .ok_or_else(|| format!("{field} must be an array of strings"))?;
+        for name in names {
+            *name = Value::from(plain_modifier(name, tool == "press_key")?);
+        }
+    }
+    Ok(())
 }
 
 /// Where the left button goes down before a move, in the call's window.
@@ -380,6 +419,36 @@ mod tests {
                 (&wait, &Value::Null)
             ]
         );
+    }
+
+    #[test]
+    fn modifier_aliases_reach_the_gesture_stream() {
+        let pieces = plan(
+            &json!([
+                { "do": "move", "x": 5, "y": 5, "modifiers": ["Alt"] },
+                { "do": "key_down", "key": "KP_5", "modifiers": ["Command", "Fn", "Control", "OPT"] },
+            ]),
+            SIZE,
+        )
+        .unwrap();
+        let (events, _) = flat(&pieces);
+        assert_eq!(events[0]["m"], json!(["option"]));
+        assert_eq!(events[1]["key"], "KP_5");
+        assert_eq!(events[1]["m"], json!(["command", "function", "control", "option"]));
+    }
+
+    #[test]
+    fn action_modifiers_keep_driver_spellings_and_refuse_unknown_names() {
+        let normalize = |tool, args: &mut Value| action_modifiers(tool, args.as_object_mut().unwrap());
+        let mut press = json!({ "key": "a", "modifiers": ["Command", "Fn"] });
+        normalize("press_key", &mut press).unwrap();
+        assert_eq!(press, json!({ "key": "a", "modifiers": ["cmd", "fn"] }));
+        let mut click = json!({ "modifier": ["Control", "Alt"] });
+        normalize("click", &mut click).unwrap();
+        assert_eq!(click["modifier"], json!(["ctrl", "option"]));
+        for invalid in [json!(["Hyper"]), json!(["fn"]), json!("alt"), json!([2])] {
+            assert!(normalize("drag", &mut json!({ "modifier": invalid })).is_err());
+        }
     }
 
     #[test]
