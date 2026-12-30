@@ -222,10 +222,12 @@ struct Window {
     left: f64,
     /// Seconds since 1970, and how long the window is.
     resets: Option<(i64, i64)>,
+    observed_at: i64,
+    length: i64,
 }
 
 impl Window {
-    fn read(value: &Value) -> Option<Self> {
+    fn read(value: &Value, reading_at: i64) -> Option<Self> {
         let (kind, name, length) = match value["kind"].as_str()? {
             "session" => ("session", SESSION, 5 * HOUR),
             "week" => ("week", WEEK, 7 * 24 * HOUR),
@@ -240,6 +242,8 @@ impl Window {
             model: value["model"].as_str().map(|name| name.to_owned().into()),
             left: 100. - value["used"].as_f64()?.clamp(0., 100.),
             resets: resets.map(|at| (at.as_second(), length)),
+            observed_at: value["observedAt"].as_i64().unwrap_or(reading_at),
+            length,
         })
     }
 
@@ -250,7 +254,14 @@ impl Window {
     }
 
     fn live(&self, now: i64) -> bool {
-        self.resets.is_none_or(|(at, _)| at > now)
+        self.expiry().is_none_or(|at| at > now)
+    }
+
+    /// A quota without a reported reset is not current for longer than its window.
+    fn expiry(&self) -> Option<i64> {
+        self.resets.map(|(at, _)| at).or_else(|| {
+            (self.length > 0).then(|| self.observed_at.saturating_add(self.length))
+        })
     }
 
     fn for_model(&self, model: &str, label: &str) -> bool {
@@ -321,8 +332,9 @@ impl Usage {
             return;
         }
         self.at = usage["at"].as_i64();
+        let reading_at = self.at.unwrap_or_default();
         let windows = usage["windows"].as_array().into_iter().flatten();
-        self.windows = windows.filter_map(Window::read).collect();
+        self.windows = windows.filter_map(|window| Window::read(window, reading_at)).collect();
         if self.windows.is_empty() {
             self.popup = Popup::default();
         }
@@ -333,7 +345,7 @@ impl Usage {
         let windows: Vec<_> = self.windows.iter().filter(|window| window.live(now)).map(|window| {
             let reset = window.resets.and_then(|(at, _)| jiff::Timestamp::from_second(at).ok());
             json!({"kind": window.kind, "model": window.model, "used": 100.0 - window.left,
-                "resetsAt": reset.map(|at| at.to_string())})
+                "resetsAt": reset.map(|at| at.to_string()), "observedAt": window.observed_at})
         }).collect();
         (!windows.is_empty()).then(|| json!({"at":at,"windows":windows}))
     }
@@ -428,7 +440,7 @@ impl Hero {
 
     pub(crate) fn schedule_claude_usage_expiry(&mut self, window: &GpuiWindow, cx: &mut Context<Self>) {
         self.claude_usage_expiry = None;
-        let next = self.settings.claude_code.usage.windows.iter().filter_map(|w| w.resets.map(|(at, _)| at)).min();
+        let next = self.settings.claude_code.usage.windows.iter().filter_map(Window::expiry).min();
         let Some(next) = next else { return };
         let delay = Duration::from_secs(next.saturating_sub(now()).max(1) as u64);
         self.claude_usage_expiry = Some(cx.spawn_in(window, async move |this, cx| {
@@ -702,6 +714,22 @@ mod tests {
         assert!(read(json!({"at": 1, "windows": null})).for_chip("opus", "Opus", 11).is_empty());
     }
 
+    #[test]
+    fn limits_without_a_reported_reset_expire_independently_after_restore() {
+        let state = read(json!({"at": 6 * HOUR, "windows": [
+            {"kind": "session", "used": 42.0, "observedAt": 2 * HOUR},
+            {"kind": "week", "used": 9.0},
+            {"kind": "spend", "used": 25.0},
+        ]}));
+        let cache = state.cache(6 * HOUR).unwrap();
+        assert!(cache["windows"][0]["resetsAt"].is_null());
+        let mut reopened = Usage::default();
+        reopened.restore(Some(&cache), 7 * HOUR);
+        assert_eq!(reopened.windows.iter().map(|w| w.kind).collect::<Vec<_>>(), ["week", "spend"]);
+        reopened.expire(6 * HOUR + 7 * 24 * HOUR);
+        assert_eq!(reopened.windows.iter().map(|w| w.kind).collect::<Vec<_>>(), ["spend"]);
+    }
+
     #[gpui::test]
     fn the_week_gives_way_and_display_mode_survives_account_changes(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
@@ -711,7 +739,7 @@ mod tests {
         });
         let (hero, cx) = cx.add_window_view(Hero::new);
         hero.update_in(cx, |hero, window, cx| {
-            let state = read(json!({ "at": 1, "windows": [
+            let state = read(json!({ "at": now(), "windows": [
                 {"kind": "week", "used": 9.0}, {"kind": "session", "used": 42.0},
             ] }));
             let width = |room| state.chip(DisplayMode::Percent, "opus", "Opus", room, &cx.weak_entity(), cx).unwrap().0;

@@ -8,6 +8,7 @@ use std::{
 };
 
 use dsh_subagent_subagent_claude_code::chat::{usage::{Kind, Request, Window}, wire::Limit};
+use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
@@ -36,7 +37,15 @@ struct Reading {
     /// The same moment as seconds since 1970.
     at: i64,
     /// `None` for an account without limits.
-    windows: Option<Vec<Window>>,
+    windows: Option<Vec<ObservedWindow>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ObservedWindow {
+    #[serde(flatten)]
+    window: Window,
+    observed_at: i64,
 }
 
 impl State {
@@ -89,7 +98,10 @@ impl PlanUsage {
         let failed = match answer {
             Ok(windows) => {
                 state.full = Some(Instant::now());
-                state.reading = Some(Reading { at: chrono::Utc::now().timestamp(), windows });
+                let at = chrono::Utc::now().timestamp();
+                let windows = windows.map(|windows| windows.into_iter()
+                    .map(|window| ObservedWindow { window, observed_at: at }).collect());
+                state.reading = Some(Reading { at, windows });
                 false
             }
             Err(error) => {
@@ -172,14 +184,18 @@ impl PlanUsage {
         let reading = state.reading.get_or_insert(Reading { at: now.timestamp(), windows: None });
         let windows = reading.windows.get_or_insert_with(Vec::new);
         reading.at = now.timestamp();
-        if let Some(window) = windows.iter_mut().find(|window| window.kind == kind && window.model.is_none()) {
-            window.used = fraction * 100.0;
-            let old_reset = window.resets_at.take().filter(|at| {
+        if let Some(observed) = windows.iter_mut().find(|sample| sample.window.kind == kind && sample.window.model.is_none()) {
+            observed.observed_at = now.timestamp();
+            observed.window.used = fraction * 100.0;
+            let old_reset = observed.window.resets_at.take().filter(|at| {
                 chrono::DateTime::parse_from_rfc3339(at).is_ok_and(|at| at.timestamp() > now.timestamp())
             });
-            window.resets_at = reset.or(old_reset);
+            observed.window.resets_at = reset.or(old_reset);
         } else {
-            windows.push(Window { kind, model: None, used: fraction * 100.0, resets_at: reset });
+            windows.push(ObservedWindow {
+                window: Window { kind, model: None, used: fraction * 100.0, resets_at: reset },
+                observed_at: now.timestamp(),
+            });
         }
     }
 
@@ -216,7 +232,7 @@ mod tests {
         let first = usage.read(false, told(10.)).await;
         assert_eq!(
             first["windows"],
-            json!([{ "kind": "session", "model": null, "used": 10.0, "resetsAt": null }])
+            json!([{ "kind": "session", "model": null, "used": 10.0, "resetsAt": null, "observedAt": first["at"] }])
         );
         assert_eq!(usage.read(false, unasked()).await, first);
         let second = usage.read(true, told(20.)).await;
@@ -274,6 +290,7 @@ mod tests {
         let week = usage.cached().await;
         assert_eq!(week["windows"][0], first["windows"][0]);
         assert_eq!(week["windows"][1]["used"], 9.0);
+        assert_eq!(week["windows"][1]["observedAt"], week["at"]);
     }
 
     #[tokio::test]
