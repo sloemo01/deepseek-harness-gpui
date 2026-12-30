@@ -29,6 +29,12 @@ impl Hero {
         cx.intercept_keystrokes(
             move |event: &KeystrokeEvent, window: &mut Window, cx: &mut App| {
                 let keystroke = &event.keystroke;
+                // Before every other owner of Escape, so it can't stop a turn.
+                let asked = owner.update(cx, |hero, cx| hero.quit_question_key(keystroke, window, cx));
+                if asked.unwrap_or(false) {
+                    cx.stop_propagation();
+                    return;
+                }
                 if super::codex::sketch::has_keys(window) {
                     return;
                 }
@@ -189,6 +195,7 @@ impl Hero {
             || self.sessions.rename.is_some()
             || self.sessions.search.as_ref().is_some_and(|search| search.expanded())
             || self.adding_workspace
+            || self.quit_question_open()
             || self.folder_error.is_some()
             || self.phone.is_some()
             || self.workspace_open

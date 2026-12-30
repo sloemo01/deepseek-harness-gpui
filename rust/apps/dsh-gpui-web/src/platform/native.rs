@@ -276,7 +276,7 @@ fn ns_string(text: &str) -> *mut Object {
 /// is the Dock.
 fn install_app_menu(cx: &mut gpui::App) {
     use gpui::{KeyBinding, Menu, MenuItem, OsAction};
-    cx.on_action(|_: &QuitApp, cx| cx.quit());
+    cx.on_action(|_: &QuitApp, cx| crate::app::quit_asked(MAIN_WINDOW.get(), cx));
     cx.on_action(|_: &UseNativeInterface, cx| super::plugin_bridge::use_native_interface(cx));
     cx.on_action(|_: &UseOriginalInterface, cx| super::plugin_bridge::use_original_interface(cx));
     cx.on_action(|_: &HideApp, cx| cx.hide());

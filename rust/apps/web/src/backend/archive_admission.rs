@@ -158,7 +158,7 @@ impl BrowserBackend {
     }
 
     /// Call one `schedule` method of the profile's scheduler.
-    async fn ask_schedule_row(&self, method: &str, args: Vec<Value>) -> Result<Value, String> {
+    pub(super) async fn ask_schedule_row(&self, method: &str, args: Vec<Value>) -> Result<Value, String> {
         use dsh_cordis::js_bridge::{JsRemoteReply, JsRemoteRequest};
         let entry = JS_SCHEDULE_METHODS
             .iter()

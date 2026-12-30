@@ -564,6 +564,32 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
         Ok(self.terminal(session, id)?.inspect_activity().await)
     }
 
+    /// Whether the shell of any Session's terminal is running a command.
+    pub async fn any_busy(&self) -> bool {
+        let owners: Vec<_> = self
+            .owners
+            .lock()
+            .expect("terminal controller owners poisoned")
+            .values()
+            .cloned()
+            .collect();
+        for owner in owners {
+            let terminals: Vec<_> = owner
+                .terminals
+                .lock()
+                .expect("terminal session terminals poisoned")
+                .values()
+                .cloned()
+                .collect();
+            for terminal in terminals {
+                if terminal.inspect_activity().await == SubprocessTerminalActivityState::Busy {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
     /// Attach terminal input and output to one physical Remote stream.
     pub async fn attach(
         &self,

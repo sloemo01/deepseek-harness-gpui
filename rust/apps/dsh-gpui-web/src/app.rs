@@ -107,6 +107,9 @@ mod math;
 mod md;
 mod mentions;
 mod quotes;
+mod quit_question;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use quit_question::quit_asked;
 mod menu;
 mod mic;
 mod microphone_notice;
@@ -371,6 +374,7 @@ pub(crate) struct Hero {
     permission_display: permission::DisplayMemory,
     directory: Entity<dsh_client_ui_directory_picker_browse::units::u145b::DirectoryDialog>,
     adding_workspace: bool,
+    quit_question: quit_question::QuitQuestion,
     folder_error: Option<add_workspace::FolderError>,
     greeting: greeting::Greeting,
     workspace_search: Entity<dsh_client_ui_primitives::units::u146c::TextInput>,
@@ -909,6 +913,7 @@ impl Hero {
             permission_display: Default::default(),
             directory,
             adding_workspace: false,
+            quit_question: Default::default(),
             folder_error: None,
             greeting: Default::default(),
             workspace_search,
@@ -1631,6 +1636,7 @@ impl Render for Hero {
             .children(self.closed_aside_target(window, cx))
             .children(self.voice_setup_over_page())
             .children(self.rename_dialog(cx))
+            .children(self.quit_question(cx))
             .children(self.worktree_name_dialog(window, cx))
             .children(self.timeline_transfer_dialog(window, cx))
             .children(self.view_menu(cx))

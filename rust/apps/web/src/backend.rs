@@ -11107,6 +11107,7 @@ mod plugin_chats;
 mod plugin_delete;
 mod plugin_events;
 mod plugin_fork;
+mod quit_inspection;
 mod replaced_chats;
 mod tool_results;
 mod rest_remotes;
@@ -13202,6 +13203,7 @@ fn finish_dispatcher(
     if !dispatcher.claims_endpoint("schedule/catalog") {
         register_native_schedule(&mut dispatcher, &backend);
     }
+    quit_inspection::register(&mut dispatcher, &backend);
     register_unary(
         &mut dispatcher,
         "terminal",
