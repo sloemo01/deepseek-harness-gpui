@@ -176,6 +176,7 @@ impl Hero {
     fn forget_rows(&self) {
         if !self.embedded() {
             super::steps::reset();
+            super::secrets::reset();
             super::tool_cards::reset();
         }
     }

@@ -573,7 +573,7 @@ impl Hero {
                 });
             }
         };
-        let preview = row.text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let preview = super::secrets::shortened(&row.text).split_whitespace().collect::<Vec<_>>().join(" ");
         let edited = Rc::new(row.clone());
         line.when(!row.images.is_empty() || !row.files.is_empty(), |line| {
             line.child(

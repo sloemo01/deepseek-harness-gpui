@@ -152,12 +152,20 @@ pub struct StyledText {
     layout: TextLayout,
     glyph_highlight: Option<(crate::Hsla, f32)>,
     label: usize,
+    stands: Option<Rc<[(Range<usize>, SharedString)]>>,
 }
 
 impl StyledText {
     /// Leave the first `bytes` of the text, a label, out of selections and copies.
     pub fn unselectable_prefix(mut self, bytes: usize) -> Self {
         self.label = bytes;
+        self
+    }
+
+    /// Let selections and copies take, for each of these byte ranges they
+    /// touch, the string beside it. The ranges are in order and apart.
+    pub fn stands_for(mut self, stands: Vec<(Range<usize>, SharedString)>) -> Self {
+        self.stands = (!stands.is_empty()).then(|| stands.into());
         self
     }
 
@@ -170,6 +178,7 @@ impl StyledText {
             layout: TextLayout::default(),
             glyph_highlight: None,
             label: 0,
+            stands: None,
         }
     }
 
@@ -320,12 +329,13 @@ impl Element for StyledText {
             window.text_scope = scope;
             return;
         }
-        if self.label == 0 {
+        if self.label == 0 && self.stands.is_none() {
             return self.layout.paint(&self.text, window, cx);
         }
         let scope = window.text_scope.clone();
         if let Some(scope) = &mut window.text_scope {
             scope.label = self.label;
+            scope.stands = self.stands.clone();
         }
         self.layout.paint(&self.text, window, cx);
         window.text_scope = scope;

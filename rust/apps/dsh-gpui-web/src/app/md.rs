@@ -43,6 +43,8 @@ thread_local! {
 enum Target {
     File(FileLink),
     Url(String),
+    /// The eye of a hidden value.
+    Secret((SharedString, SharedString)),
 }
 
 /// Opens a workspace path from a file chip.
@@ -112,7 +114,7 @@ const CHIP_HEIGHT: f32 = 20.0;
 const ICON_SLOT: &str = "\u{2003}\u{2009}\u{2009}\u{2006}";
 /// The same for a user message reference (oracle `.refChip` 2px margin, 1em
 /// icon and 4px gap).
-const REFERENCE_SLOT: &str = "\u{2003}\u{2009}\u{2006}\u{200A}";
+pub(super) const REFERENCE_SLOT: &str = "\u{2003}\u{2009}\u{2006}\u{200A}";
 
 /// Selected text without the spaces that make room for chips and icons, and
 /// with the TeX of its formulas.
@@ -430,6 +432,33 @@ fn push(out: &mut Inline<'_>, text: &str, style: HighlightStyle) {
     }
 }
 
+/// Shorten the keys of a sent message, in the code family and with an eye each.
+fn hide_secrets(
+    inline: &mut Inline<'_>,
+    id: &str,
+    stands: &mut Vec<(Range<usize>, SharedString)>,
+    eyes: &mut Vec<(Range<usize>, bool)>,
+) {
+    // Link text and folder labels are highlighted, and stay whole.
+    let links: Vec<_> = inline.highlights.iter().map(|(range, _)| range.clone())
+        .chain(inline.files.iter().map(|(range, _)| range.clone()))
+        .collect();
+    let Some(masked) = super::secrets::mask(id, &inline.text, &links, REFERENCE_SLOT) else {
+        return;
+    };
+    let moved = |range: &Range<usize>| masked.moved(range.start)..masked.moved(range.end);
+    inline.highlights.iter_mut().for_each(|(range, _)| *range = moved(range));
+    inline.files.iter_mut().for_each(|(range, _)| *range = moved(range));
+    inline.glyphs.iter_mut().for_each(|(at, _)| *at = masked.moved(*at));
+    *stands = masked.stands();
+    for value in &masked.values {
+        inline.code.push(value.at.clone());
+        inline.files.push((value.eye.clone(), Target::Secret(value.key.clone())));
+        eyes.push((value.eye.clone(), value.shown));
+    }
+    inline.text = masked.text;
+}
+
 fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement {
     let mut inline = Inline {
         text: String::new(),
@@ -448,6 +477,11 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
         boxes: Vec::new(),
     };
     collect_inline(nodes, HighlightStyle::default(), &mut inline, cx);
+    let mut stands = Vec::new();
+    let mut eyes = Vec::new();
+    if ctx.reference {
+        hide_secrets(&mut inline, ctx.id, &mut stands, &mut eyes);
+    }
     if !inline.fades.is_empty() {
         inline.highlights = gpui::combine_highlights(inline.highlights, inline.fades).collect();
     }
@@ -509,6 +543,7 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
         }
         StyledText::new(text).with_runs(split)
     };
+    let styled = styled.stands_for(stands);
     let glyphs = inline.glyphs;
     let formulas = inline.formulas;
     let scale = formula_scale(ctx.compact);
@@ -549,6 +584,7 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
                     }
                 }
                 Some(Target::Url(url)) => super::account::open_url(url),
+                Some(Target::Secret(key)) => super::secrets::toggle(key, window),
                 None => {}
             })
             .on_hover(move |index, _, window, _| {
@@ -564,6 +600,15 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
                     }
                 });
             });
+        let text = if eyes.is_empty() {
+            text
+        } else {
+            let eyes = eyes.clone();
+            text.tooltip(move |index, _, cx| {
+                let (_, shown) = eyes.iter().find(|(eye, _): &&(Range<usize>, bool)| eye.contains(&index))?;
+                Some(super::secrets::tooltip(*shown, cx))
+            })
+        };
         div()
             .on_mouse_down(gpui::MouseButton::Right, move |event, _, cx| {
                 let link = HOVERED_LINK.with_borrow(|link| {
@@ -573,7 +618,7 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
                 let object = match link.and_then(|ix| menu_targets.get(ix)) {
                     Some(Target::File(file)) => Object::File(file.path.clone()),
                     Some(Target::Url(url)) => Object::Url(url.clone()),
-                    None => return,
+                    Some(Target::Secret(_)) | None => return,
                 };
                 super::object_menu::open(object, event, cx);
             })
@@ -703,11 +748,17 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
                             cx,
                         );
                     }
+                    for (eye, shown) in &eyes {
+                        let color = p.alias_label_secondary.into();
+                        super::secrets::paint_eye(&layout, eye.clone(), *shown, color, window, cx);
+                    }
                     let hovered = HOVERED_LINK.with_borrow(|hovered| {
                         hovered.as_ref().filter(|(hovered, _)| *hovered == id).map(|(_, ix)| *ix)
                     });
                     // Links in a Think body are always underlined.
-                    let lined = ranges.iter().enumerate().filter(|(ix, _)| compact || hovered == Some(*ix));
+                    let lined = ranges.iter().enumerate().filter(|(ix, range)| {
+                        (compact || hovered == Some(*ix)) && !eyes.iter().any(|(eye, _)| eye == *range)
+                    });
                     for (_, range) in lined {
                         let mut range = range.clone();
                         if glyphs.iter().any(|(index, _)| *index == range.start) {

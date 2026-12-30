@@ -3,6 +3,7 @@ use crate::{
     IntoElement, LayoutId, Pixels, Point, ScrollHandle, SharedString, TextLayout, Window, point,
 };
 use std::{
+    borrow::Cow,
     cell::{Cell, RefCell},
     collections::BTreeMap,
     ops::Range,
@@ -119,6 +120,8 @@ struct Seen {
     table: bool,
     /// Bytes of a label at the start of the text, which are never selected.
     label: usize,
+    /// See [`crate::StyledText::stands_for`].
+    stands: Option<Rc<[(Range<usize>, SharedString)]>>,
     /// The painted text, for the bounds of a selected part of it.
     layout: TextLayout,
 }
@@ -358,10 +361,12 @@ impl TextSelection {
         let last = (range.end.0, range.end.1);
         for (key, seen) in state.seen.range(first..=last) {
             let part = seen.without_label(covered(&range, *key, seen.shown.len()));
-            let Some(text) = (if part == (0..seen.shown.len()) {
-                Some(seen.source.as_str())
+            let Some(text) = (if seen.stands.is_some() {
+                Some(seen.standing(part))
+            } else if part == (0..seen.shown.len()) {
+                Some(Cow::Borrowed(seen.source.as_str()))
             } else {
-                seen.shown.get(part)
+                seen.shown.get(part).map(Cow::Borrowed)
             }) else {
                 continue;
             };
@@ -386,7 +391,7 @@ impl TextSelection {
                     "\n\n"
                 });
             }
-            out.push_str(text);
+            out.push_str(&text);
             previous = Some((key.0, seen));
         }
         (!out.is_empty()).then_some(out)
@@ -423,7 +428,7 @@ impl TextSelection {
             let after: String = seen.shown[covered.end..].chars().take(AROUND).collect();
             let before = seen.shown[..covered.start].char_indices().rev().take(AROUND).last();
             let before = before.map_or("", |(at, _)| &seen.shown[at..covered.start]).to_owned();
-            let text = seen.shown[covered].trim_end_matches('\n').to_owned();
+            let text = seen.standing(covered).trim_end_matches('\n').to_owned();
             match rows.last_mut() {
                 Some(row) if row.row == key.0 => {
                     row.after = after;
@@ -573,8 +578,28 @@ impl Seen {
             line_height: layout.line_height(),
             table: scope.table,
             label: scope.label,
+            stands: scope.stands.clone(),
             layout: layout.clone(),
         }
+    }
+
+    /// The text of `range`, with what stands for a part of it taken whole.
+    fn standing(&self, range: Range<usize>) -> Cow<'_, str> {
+        let Some(stands) = &self.stands else {
+            return Cow::Borrowed(&self.shown[range]);
+        };
+        let mut out = String::new();
+        let mut at = range.start;
+        for (drawn, meant) in stands.iter() {
+            if drawn.end <= range.start || drawn.start >= range.end {
+                continue;
+            }
+            out.push_str(&self.shown[at..drawn.start.max(at)]);
+            out.push_str(meant);
+            at = drawn.end;
+        }
+        out.push_str(&self.shown[at.min(range.end)..range.end]);
+        Cow::Owned(out)
     }
 
     /// What `range` covers of the text after its label.
@@ -651,6 +676,8 @@ pub(crate) struct TextScope {
     collect: bool,
     /// See [`crate::StyledText::unselectable_prefix`]; set for one text at a time.
     pub(crate) label: usize,
+    /// Set like `label`.
+    pub(crate) stands: Option<Rc<[(Range<usize>, SharedString)]>>,
 }
 
 impl TextScope {
@@ -768,6 +795,7 @@ impl SelectableRow {
                 table: false,
                 collect: false,
                 label: 0,
+                stands: None,
             }),
             Cover::Member { index, scroll, .. } => window.text_scope.clone().map(|scope| {
                 scope.next.set(scope.next.get().max(MEMBER_END));

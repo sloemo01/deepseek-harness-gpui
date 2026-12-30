@@ -136,6 +136,7 @@ mod press;
 mod qr;
 mod queue;
 mod queue_resume;
+mod secrets;
 mod selection;
 mod session_apps;
 mod session_menu;

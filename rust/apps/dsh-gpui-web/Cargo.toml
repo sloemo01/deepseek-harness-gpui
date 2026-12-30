@@ -89,6 +89,7 @@ dsh-client-ui-session-panel = { path = "../../crates/client/ui-session-panel" }
 dsh-client-ui-subagent = { path = "../../crates/client/ui-subagent" }
 dsh-client-ui-jobs = { path = "../../crates/client/ui-jobs" }
 dsh-client-ui-goal = { path = "../../crates/client/ui-goal" }
+dsh-client-ui-secret-mask = { path = "../../crates/client/ui-secret-mask" }
 dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }
 dsh-client-ui-primitives = { path = "../../crates/client/ui-primitives" }
 dsh-util-code-language = { path = "../../crates/util/code-language" }
