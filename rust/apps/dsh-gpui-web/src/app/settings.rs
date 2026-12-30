@@ -35,35 +35,6 @@ use super::{Hero, plugin_bridge::PluginSection, press, shared_preferences};
 use crate::transport;
 
 const THEME_NAMESPACE: &str = "ui-theme";
-const SOURCE_PREVIEW: &str = "ui-sidebar-documentpreview";
-
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-enum PreviewWrite {
-    #[default]
-    Idle,
-    Pending,
-    Failed,
-}
-
-/// A missing form contributes neither a switch nor a renderer. An explicitly
-/// served form without an override uses the original default (Code).
-fn preview_setting(namespaces: &[Value]) -> Option<(u64, bool)> {
-    let view = namespaces.iter().find(|view| view["ns"] == SOURCE_PREVIEW)?;
-    let revision = view["revision"].as_u64()?;
-    Some((revision, view["value"]["newFilePreview"].as_bool().unwrap_or(false)))
-}
-
-/// A describe in flight before an accepted mutation cannot roll it back.
-/// Do not keep a removed form alive across a new configuration snapshot.
-fn retain_newer_preview(previous: &[Value], incoming: &mut [Value]) {
-    if let (Some((old, _)), Some((new, _))) = (preview_setting(previous), preview_setting(incoming))
-        && old > new
-        && let Some(source) = previous.iter().find(|view| view["ns"] == SOURCE_PREVIEW)
-        && let Some(target) = incoming.iter_mut().find(|view| view["ns"] == SOURCE_PREVIEW)
-    {
-        target.clone_from(source);
-    }
-}
 /// Oracle option menu width.
 const MENU_WIDTH: f32 = 144.0;
 /// Right inset of the settings content column.
@@ -204,31 +175,6 @@ mod tests {
         // The row was left at its end; the first tab comes back into view.
         assert!(offset(Section::General) > px(-13.0));
         dsh_ui_prelude::touch::set(false);
-    }
-
-    #[test]
-    fn source_preview_is_opt_in_and_uses_only_the_served_boolean() {
-        assert_eq!(preview_setting(&[]), None);
-        let mut rows = [json!({"ns": SOURCE_PREVIEW, "revision": 3, "value": {}})];
-        assert_eq!(preview_setting(&rows), Some((3, false)));
-        rows[0]["value"]["newFilePreview"] = json!("true");
-        assert_eq!(preview_setting(&rows), Some((3, false)));
-        rows[0]["value"]["newFilePreview"] = json!(true);
-        assert_eq!(preview_setting(&rows), Some((3, true)));
-    }
-
-    #[test]
-    fn preview_resists_stale_reads_but_follows_newer_changes_and_removal() {
-        let current = [json!({"ns":SOURCE_PREVIEW, "revision":2, "value":{"newFilePreview":true}})];
-        let mut snapshot = [json!({"ns":SOURCE_PREVIEW, "revision":1, "value":{}})];
-        retain_newer_preview(&current, &mut snapshot);
-        assert_eq!(preview_setting(&snapshot), Some((2, true)));
-        snapshot[0] = json!({"ns":SOURCE_PREVIEW, "revision":3, "value":{"newFilePreview":false}});
-        retain_newer_preview(&current, &mut snapshot);
-        assert_eq!(preview_setting(&snapshot), Some((3, false)));
-        snapshot[0] = json!({"ns":"other", "revision":1});
-        retain_newer_preview(&current, &mut snapshot);
-        assert_eq!(preview_setting(&snapshot), None);
     }
 
     fn plugin_section(id: &str) -> PluginSection {
@@ -561,7 +507,6 @@ pub(super) struct Settings {
     reread: bool,
     writable: bool,
     failed: bool,
-    preview_write: PreviewWrite,
     pub(super) section: Section,
     /// Selected plugin-registered section; overrides `section` while set.
     plugin: Option<String>,
@@ -670,7 +615,6 @@ impl Settings {
             reread: false,
             writable: false,
             failed: false,
-            preview_write: PreviewWrite::Idle,
             section: Section::General,
             plugin: None,
             content_scroll: ScrollHandle::new(),
@@ -870,16 +814,12 @@ impl Hero {
                             .get("writable")
                             .and_then(Value::as_bool)
                             .unwrap_or(false);
-                        let mut namespaces = snapshot
+                        let namespaces = snapshot
                             .get("namespaces")
                             .and_then(Value::as_array)
                             .cloned()
                             .unwrap_or_default();
                         hero.settings.failed = namespaces.is_empty();
-                        retain_newer_preview(&hero.settings.namespaces, &mut namespaces);
-                        if preview_setting(&namespaces).is_none() {
-                            hero.settings.preview_write = PreviewWrite::Idle;
-                        }
                         hero.settings.namespaces.clone_from(&namespaces);
                         for namespace in &namespaces {
                             let (Some(ns), Some(revision)) = (
@@ -963,15 +903,6 @@ impl Hero {
         if !self.settings.writable {
             return;
         }
-        if ns == SOURCE_PREVIEW {
-            if self.settings.preview_write == PreviewWrite::Pending || self.settings.pending
-                || preview_setting(&self.settings.namespaces).is_none()
-            {
-                return;
-            }
-            self.settings.preview_write = PreviewWrite::Pending;
-            cx.notify();
-        }
         self.settings.failed = false;
         cx.spawn_in(window, async move |owner, cx| {
             let result = transport::unary::<Value>(
@@ -984,26 +915,6 @@ impl Hero {
             )
             .await;
             let _ = owner.update_in(cx, |hero, window, cx| {
-                if ns == SOURCE_PREVIEW {
-                    if hero.settings.preview_write != PreviewWrite::Pending {
-                        return;
-                    }
-                    hero.settings.preview_write = PreviewWrite::Idle;
-                    match (preview_setting(&hero.settings.namespaces), &result) {
-                        (Some((known, _)), Ok(view)) if view["ns"] == SOURCE_PREVIEW
-                            && view["revision"].as_u64().is_some_and(|revision| revision >= known)
-                            && view["value"]["newFilePreview"].is_boolean() => {
-                            hero.adopt_settings_view(view, window, cx);
-                        }
-                        (_, Err(_)) => {
-                            hero.settings.preview_write = PreviewWrite::Failed;
-                            hero.load_settings(window, cx);
-                        }
-                        _ => hero.load_settings(window, cx),
-                    }
-                    cx.notify();
-                    return;
-                }
                 match result {
                     Ok(namespace) => {
                         hero.adopt_settings_view(&namespace, window, cx);
@@ -1644,35 +1555,6 @@ impl Hero {
         })
     }
 
-    /// The live, accepted setting shadows Code; a pending write does not.
-    pub(super) fn new_file_preview(&self, _cx: &App) -> bool {
-        matches!(preview_setting(&self.settings.namespaces), Some((_, true)))
-    }
-
-    fn preview_switch(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (_, checked) = preview_setting(&self.settings.namespaces)?;
-        let disabled = self.settings.preview_write == PreviewWrite::Pending
-            || self.settings.pending || !self.settings.writable;
-        let owner = cx.weak_entity();
-        let change: SwitchChange = Rc::new(move |next, window, cx| {
-            let _ = owner.update(cx, |hero, cx| {
-                hero.write_setting(SOURCE_PREVIEW, vec!["newFilePreview"], json!(next), window, cx);
-            });
-        });
-        let label = div().flex().flex_col().flex_1().min_w_0().gap(px(4.))
-            .text_size(px(14.)).line_height(px(20.))
-            .child(cx.t("sidebarSourcePreview", "settings.title"))
-            .when(self.settings.preview_write == PreviewWrite::Failed, |label| {
-                label.child(div().text_size(px(12.)).line_height(px(18.))
-                    .text_color(cx.theme().palette.alias_state_error_primary)
-                    .child(cx.t("sidebarSourcePreview", "settings.error")))
-            });
-        Some(div().flex().items_center().gap(px(24.)).py(px(16.))
-            .child(label)
-            .child(switch_control("new-file-preview", checked, disabled, change, cx))
-            .into_any_element())
-    }
-
     fn general_section(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let availability = GeneralControlAvailability {
             action_cards_served: self.settings.served.contains("action-cards"),
@@ -1702,7 +1584,6 @@ impl Hero {
                 .collect();
             // Display order 35, after performance (30).
             if group == GeneralGroup::Display {
-                controls.extend(self.preview_switch(cx));
                 controls.extend(self.safari_settings_row(cx));
             }
             if group == GeneralGroup::Preferences {
