@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use dsh_ui_prelude::{ActiveTheme, Localize, icon, metrics::radius};
-use gpui::{AnyElement, App, Context, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, Pixels, Point, SharedString, Window, div, prelude::*, px};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -45,6 +45,16 @@ struct FilePage {
     text: String,
     eof: bool,
     lines: u64,
+}
+
+/// Where the reader was in a file whose tab is behind another. The text and
+/// the pictures themselves are let go.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Kept {
+    Text { first: u64, next: u64, offset: Point<Pixels> },
+    Picture { scale: Option<f32>, offset: Point<Pixels> },
+    Pages { scale: Option<f32>, place: super::file_pdf::Place },
+    Sheet(super::file_sheet::Kept),
 }
 
 /// Why a file could not be read.
@@ -203,11 +213,30 @@ impl Hero {
             .previews
             .iter()
             .find(|preview| preview.path == path && line.is_none());
-        let (first, through) = shown.map_or((first, 0), |shown| (shown.first, shown.next));
+        // A tab that comes back reads as far as before; a jump to a line wins.
+        let kept = match self.panels.places.get(&path) {
+            Some(&Kept::Text { first, next, offset }) if line.is_none() && shown.is_none() => {
+                Some((first, next, offset))
+            }
+            _ => None,
+        };
+        let (first, through) = match (shown, kept) {
+            (Some(shown), _) => (shown.first, shown.next),
+            (None, Some((first, next, _))) => (first, next),
+            (None, None) => (first, 0),
+        };
+        let offset = kept.map(|(_, _, offset)| offset);
         cx.notify();
         cx.spawn_in(window, async move |owner, cx| {
+            let mut first = first;
             let result = async {
-                let mut page = read_page(&session, &path, first).await?;
+                let mut page = read_page(&session, &path, first).await;
+                // The file got shorter than the place kept in it.
+                if offset.is_some() && first > 1 && !matches!(&page, Ok(page) if page.lines > 0) {
+                    first = 1;
+                    page = read_page(&session, &path, first).await;
+                }
+                let mut page = page?;
                 let mut text = SharedString::from(std::mem::take(&mut page.text));
                 let mut next = first + page.lines;
                 while !page.eof && page.lines > 0 && next < through {
@@ -240,6 +269,11 @@ impl Hero {
                         let (scroll, bar, source) = old
                             .map(|preview| (preview.scroll, preview.bar, preview.source))
                             .unwrap_or_default();
+                        hero.panels.places.remove(&path);
+                        if let Some(offset) = offset {
+                            // Layout keeps it inside what the file holds now.
+                            scroll.set_offset(offset);
+                        }
                         hero.panels.previews.push(Preview {
                             source,
                             path,

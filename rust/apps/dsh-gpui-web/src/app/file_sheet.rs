@@ -43,6 +43,14 @@ const LINE: u32 = 0xdfdfdf;
 const EDGE: u32 = 0xd4d4d4;
 const ACCENT: u32 = 0x0188fb;
 
+/// Where a workbook was left: its sheet, zoom and each sheet's scroll.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Kept {
+    active: usize,
+    zoom: f32,
+    scrolls: Vec<(f32, f32)>,
+}
+
 pub(super) struct SheetFile {
     pub(super) path: String,
     content: Content,
@@ -793,7 +801,29 @@ fn bottom(area: Bounds<Pixels>, wide: f32) -> Bounds<Pixels> {
     bounds(origin, size(area.size.width, px(wide)))
 }
 
+impl SheetFile {
+    pub(super) fn kept(&self) -> Option<Kept> {
+        let Content::Ready(book) = &self.content else {
+            return None;
+        };
+        Some(Kept {
+            active: book.active,
+            zoom: book.zoom,
+            scrolls: book.sheets.iter().map(|sheet| sheet.scroll).collect(),
+        })
+    }
+}
+
 impl Workbook {
+    /// Go back to where `kept` was taken, as far as the file still reaches.
+    fn restore(&mut self, kept: &Kept) {
+        self.zoom = kept.zoom;
+        self.active = kept.active.min(self.sheets.len() - 1);
+        for (sheet, &(x, y)) in self.sheets.iter_mut().zip(&kept.scrolls) {
+            sheet.scroll = (x.min(sheet.grid.columns.limit(1.0)), y.min(sheet.grid.rows.limit(1.0)));
+        }
+    }
+
     fn new(preview: ExcelPreview, cx: &App) -> Option<Self> {
         let formulas = preview
             .sheets
@@ -998,8 +1028,14 @@ impl Hero {
                         .map_or(Content::Failed(ExcelFailureCode::Invalid), Content::Ready),
                     Err(code) => Content::Failed(code),
                 };
+                let mut content = content;
                 let open = &mut hero.panels.sheets;
                 if let Some(file) = open.iter_mut().find(|file| file.path == path) {
+                    if let (Content::Loading, Content::Ready(book)) = (&file.content, &mut content)
+                        && let Some(super::file_read::Kept::Sheet(kept)) = hero.panels.places.get(&path)
+                    {
+                        book.restore(kept);
+                    }
                     file.content = content;
                     cx.notify();
                 }

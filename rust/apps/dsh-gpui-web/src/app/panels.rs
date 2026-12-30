@@ -1189,6 +1189,8 @@ pub(super) struct Panels {
     pub(super) images: Vec<super::file_image::ImageFile>,
     pub(super) pages: Vec<super::file_html::HtmlFile>,
     pub(super) sheets: Vec<super::file_sheet::SheetFile>,
+    /// Reading places of files whose tab is behind another.
+    pub(super) places: HashMap<String, super::file_read::Kept>,
     /// File shown in the floating panel (`Open in floating panel`).
     float: Option<String>,
     /// Top-left of the floating panel; `None` uses the default seat.
@@ -1356,7 +1358,9 @@ impl Panels {
         for image in &mut parked.images {
             image.park_pages(&mut release);
         }
-        parked.previews.clear();
+        for preview in std::mem::take(&mut parked.previews) {
+            parked.keep_text(&preview);
+        }
         parked.diffs.clear();
         parked.failed_diffs.clear();
         parked.compactions.clear();
@@ -1440,22 +1444,72 @@ impl Panels {
     /// Take out the image files that are not shown any more.
     pub(super) fn take_hidden_images(&mut self) -> Vec<super::file_image::ImageFile> {
         let images = std::mem::take(&mut self.images);
-        let (shown, hidden) = images
+        let (shown, hidden): (Vec<_>, Vec<_>) = images
             .into_iter()
             .partition(|image| self.shows_file(&image.path));
         self.images = shown;
+        for image in &hidden {
+            // A closed tab's image gets here too; its place is not kept.
+            if self.has_tab(&image.path)
+                && let Some(kept) = image.kept()
+            {
+                self.places.insert(image.path.clone(), kept);
+            }
+        }
         hidden
     }
 
+    /// Whether a tab or the floating panel still holds `path`, in front or not.
+    fn has_tab(&self, path: &str) -> bool {
+        self.float.as_deref() == Some(path)
+            || self.panes.iter().flat_map(|pane| &pane.tabs).any(|tab| {
+                matches!(tab, Tab::File { path: open, .. } if open == path)
+            })
+    }
+
+    fn keep_text(&mut self, preview: &Preview) {
+        let kept = super::file_read::Kept::Text {
+            first: preview.first,
+            next: preview.next,
+            offset: preview.scroll.offset(),
+        };
+        self.places.insert(preview.path.clone(), kept);
+    }
+
+    /// A viewer for the image or PDF at `path`, where it was left if its tab
+    /// was behind another.
+    pub(super) fn open_image(&mut self, path: &str) {
+        if self.images.iter().any(|image| image.path == path) {
+            return;
+        }
+        let mut image = super::file_image::ImageFile::new(path.to_owned());
+        if let Some(kept) = self.places.get(path) {
+            image.restore(kept);
+        }
+        self.images.push(image);
+    }
+
     fn prune_previews(&mut self) {
-        let mut previews = std::mem::take(&mut self.previews);
-        previews.retain(|preview| self.shows_file(&preview.path));
-        self.previews = previews;
+        for preview in std::mem::take(&mut self.previews) {
+            if self.shows_file(&preview.path) {
+                self.previews.push(preview);
+            } else {
+                self.keep_text(&preview);
+            }
+        }
         let shown = self.shown_files();
         self.failures.retain(|path, _| shown.contains(path));
         self.stale.retain(|path, _| shown.contains(path));
         self.pages.retain(|page| shown.contains(&page.path));
+        for sheet in self.sheets.iter().filter(|sheet| !shown.contains(&sheet.path)) {
+            if let Some(kept) = sheet.kept() {
+                self.places.insert(sheet.path.clone(), super::file_read::Kept::Sheet(kept));
+            }
+        }
         self.sheets.retain(|sheet| shown.contains(&sheet.path));
+        let mut places = std::mem::take(&mut self.places);
+        places.retain(|path, _| self.has_tab(path));
+        self.places = places;
         let watched = self.watched_files();
         self.watches.retain(|(path, _)| watched.contains(path));
         let panes = &self.panes;
@@ -5296,6 +5350,37 @@ fn guide_artwork(glyph: &'static str, size: f32) -> gpui::Img {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_tab_behind_another_keeps_its_place_until_it_is_closed() {
+        use super::super::file_read::Kept;
+        let tab = |path: &str| super::Tab::File { path: path.into(), name: path.to_owned().into() };
+        let mut panels = super::Panels::default();
+        panels.panes[0].open(tab("long.rs"), false);
+        let scroll = gpui::ScrollHandle::new();
+        scroll.set_offset(gpui::point(gpui::px(0.0), gpui::px(-900.0)));
+        panels.previews.push(super::Preview {
+            source: Default::default(),
+            path: "long.rs".into(),
+            text: "fn main() {}".into(),
+            first: 1,
+            next: 2001,
+            eof: false,
+            mark: None,
+            scroll,
+            bar: Default::default(),
+            selection: Default::default(),
+            text_bounds: Default::default(),
+        });
+        panels.panes[0].open(tab("other.rs"), false);
+        panels.prune_previews();
+        assert!(panels.previews.is_empty());
+        let kept = Kept::Text { first: 1, next: 2001, offset: gpui::point(gpui::px(0.0), gpui::px(-900.0)) };
+        assert_eq!(panels.places.get("long.rs"), Some(&kept));
+        panels.panes[0].remove(0);
+        panels.prune_previews();
+        assert!(panels.places.is_empty());
+    }
+
     use super::*;
     use dsh_experimental_client_ui_forge::units::u048a::review::ReviewSelection;
     use gpui::{TestAppContext, px, size};

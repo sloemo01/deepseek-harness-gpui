@@ -18,6 +18,7 @@ use gpui::{
 };
 
 use super::object_menu::{self, ImageObject, Object};
+use super::file_read::Kept;
 use super::{Hero, file_pdf, menu, motion, photo, press};
 use crate::transport;
 
@@ -53,6 +54,13 @@ pub(super) enum Content {
     Unreadable(file_pdf::Failure),
 }
 
+/// Where to scroll once the pane is measured.
+#[derive(Clone, Copy)]
+pub(super) enum Anchor {
+    Offset(Point<Pixels>),
+    Place(file_pdf::Place),
+}
+
 /// One open image or PDF file.
 pub(super) struct ImageFile {
     pub(super) path: String,
@@ -71,6 +79,7 @@ pub(super) struct ImageFile {
     pub(super) pages_open: bool,
     /// Pane width and device scale of the last layout.
     pub(super) laid: Cell<(f32, f32)>,
+    pub(super) anchor: Cell<Option<Anchor>>,
     /// The scale of a pinch before it was rounded to whole percent.
     pinched: Option<f32>,
     /// Sharp parts over the pages of a PDF zoomed in far.
@@ -103,9 +112,55 @@ impl ImageFile {
             fonts_open: false,
             pages_open: false,
             laid: Cell::new((0.0, 1.0)),
+            anchor: Cell::new(None),
             pinched: None,
             details: Vec::new(),
         }
+    }
+
+    /// The page point at the top left of the pane, as last laid out.
+    fn top_left(&self) -> Option<file_pdf::Place> {
+        let Content::Pages(pages) = &self.content else {
+            return None;
+        };
+        let (width, device) = self.laid.get();
+        if width <= 0.0 {
+            return None;
+        }
+        let offset = self.scroll.offset();
+        file_pdf::Layout::of(pages, self.scale, width, device).place((offset.x.into(), offset.y.into()), (0.0, 0.0))
+    }
+
+    /// What to keep when the file's tab goes behind another; `None` while
+    /// there is nothing newer than what was kept before.
+    pub(super) fn kept(&self) -> Option<Kept> {
+        if self.anchor.get().is_some() || self.laid.get().0 <= 0.0 {
+            return None;
+        }
+        let scale = self.scale;
+        match &self.content {
+            Content::Ready { .. } => Some(Kept::Picture { scale, offset: self.scroll.offset() }),
+            Content::Pages(_) => Some(Kept::Pages { scale, place: self.top_left()? }),
+            _ => None,
+        }
+    }
+
+    pub(super) fn restore(&mut self, kept: &Kept) {
+        let (scale, anchor) = match *kept {
+            Kept::Picture { scale, offset } => (scale, Anchor::Offset(offset)),
+            Kept::Pages { scale, place } => (scale, Anchor::Place(place)),
+            _ => return,
+        };
+        self.scale = scale;
+        self.anchor.set(Some(anchor));
+    }
+
+    /// Follow the pane's width again, at the same place of a document.
+    fn fit_width(&mut self) {
+        if let Some(place) = self.top_left() {
+            self.anchor.set(Some(Anchor::Place(place)));
+        }
+        self.scale = None;
     }
 
     /// The scale that fits the pane's width. Each page of a document fits by
@@ -194,10 +249,7 @@ impl Hero {
         let (Some(session), Some(media)) = (self.file_scope(), media_type(&path)) else {
             return;
         };
-        let images = &mut self.panels.images;
-        if !images.iter().any(|image| image.path == path) {
-            images.push(ImageFile::new(path.clone()));
-        }
+        self.panels.open_image(&path);
         cx.notify();
         cx.spawn(async move |hero, cx| {
             let content = async {
@@ -375,6 +427,12 @@ impl Hero {
         }
         let zoom = image.zoom(natural.0, pane.size.width.into());
         let device = window.scale_factor();
+        if pane.size.width > px(0.0) {
+            image.laid.set((pane.size.width.into(), device));
+            if let Some(Anchor::Offset(offset)) = image.anchor.take() {
+                image.scroll.set_offset(offset);
+            }
+        }
         let snap = |length: f32| (length * device).round().max(1.0) / device;
         let (width, height) = (snap(natural.0 * zoom), snap(natural.1 * zoom));
         let overflows = px(width + 2.0 * INSET) > pane.size.width
@@ -595,7 +653,7 @@ impl Hero {
                         Some(scale) => hero.zoom_image_file(&path, |_| scale, None, cx),
                         None => {
                             if let Some(image) = hero.image_file(&path) {
-                                image.scale = None;
+                                image.fit_width();
                             }
                         }
                     }

@@ -18,7 +18,7 @@ use gpui::{
 };
 use serde::Deserialize;
 
-use super::file_image::{Content, INSET, ImageFile, loading, status};
+use super::file_image::{Anchor, Content, INSET, ImageFile, loading, status};
 use super::{Hero, file_read, file_view, photo, press};
 use crate::transport;
 
@@ -191,6 +191,39 @@ impl Layout {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod sharp_tests {
     use super::*;
+
+    #[test]
+    fn a_document_comes_back_at_the_same_page_and_zoom() {
+        let page = |size| Page { size, picture: None, drawn: 0, failure: None, text: None };
+        let pages = || Content::Pages((0..20).map(|_| page((800.0, 1000.0))).collect());
+        let mut file = ImageFile::new("a.pdf".into());
+        file.content = pages();
+        file.scale = Some(1.5);
+        file.laid.set((600.0, 2.0));
+        // Page 12, 300 pixels down.
+        let top = Layout::new((0..20).map(|_| (800.0, 1000.0)), Some(1.5), 600.0, 2.0).pages[11].origin.y;
+        file.scroll.set_offset(point(px(0.0), px(-(top + 300.0))));
+        let kept = file.kept().unwrap();
+        let mut again = ImageFile::new("a.pdf".into());
+        again.restore(&kept);
+        assert_eq!(again.scale, Some(1.5));
+        let Some(Anchor::Place(place)) = again.anchor.get() else { panic!("no place to go to") };
+        assert_eq!(place.page, 11);
+        assert!((place.y - 0.2).abs() < 0.001, "{place:?}");
+        // Not laid out yet: the place kept before stays.
+        assert_eq!(again.kept(), None);
+    }
+
+    #[test]
+    fn the_top_of_the_pane_stays_while_the_width_changes() {
+        let sizes = || (0..8).map(|_| (800.0, 1000.0));
+        let narrow = Layout::new(sizes(), None, 424.0, 2.0);
+        let offset = (0.0, -(narrow.pages[4].origin.y + 100.0));
+        let wide = Layout::new(sizes(), None, 624.0, 2.0);
+        let moved = wide.offset(narrow.place(offset, (0.0, 0.0)).unwrap(), (0.0, 0.0), (624.0, 600.0));
+        assert!((-moved.1 - (wide.pages[4].origin.y + 150.0)).abs() < 1.0, "{moved:?}");
+        assert_eq!(wide.offset(narrow.place((0.0, 0.0), (0.0, 0.0)).unwrap(), (0.0, 0.0), (624.0, 600.0)), (0.0, 0.0));
+    }
 
     fn rect(x: f32, y: f32, width: f32, height: f32) -> Bounds<f32> {
         bounds(point(x, y), size(width, height))
@@ -467,9 +500,7 @@ impl Hero {
         let Some(session) = self.file_scope() else {
             return;
         };
-        if self.image_file(&path).is_none() {
-            self.panels.images.push(ImageFile::new(path.clone()));
-        }
+        self.panels.open_image(&path);
         let revision = Rc::new(());
         self.image_file(&path).unwrap().pdf_revision = Some(revision.clone());
         cx.notify();
@@ -1041,8 +1072,26 @@ impl Hero {
         }
         let device = window.scale_factor();
         let snap = |length: f32| (length * device).round().max(1.0) / device;
-        file.laid.set((pane.width.into(), device));
         let layout = Layout::of(pages, file.scale, pane.width.into(), device);
+        if pane.width > px(0.0) {
+            // A kept place, or the one at the top left while the width changes.
+            let (width, height) = (f32::from(pane.width), f32::from(pane.height));
+            let (before, _) = file.laid.get();
+            let place = match file.anchor.take() {
+                Some(Anchor::Place(place)) => Some(place),
+                _ if file.scale.is_none() && before > 0.0 && before != width => {
+                    let offset = file.scroll.offset();
+                    let offset = (offset.x.into(), offset.y.into());
+                    Layout::of(pages, None, before, device).place(offset, (0.0, 0.0))
+                }
+                _ => None,
+            };
+            if let Some(place) = place {
+                let (x, y) = layout.offset(place, (0.0, 0.0), (width, height));
+                file.scroll.set_offset(point(px(x), px(y)));
+            }
+            file.laid.set((width, device));
+        }
         let zoom = file.scale.or_else(|| file.fitted()).unwrap_or(1.0);
         let scrolled = file.scroll.offset();
         let view = (f32::from(-scrolled.y), f32::from(pane.height));
@@ -1239,7 +1288,20 @@ impl Hero {
                     });
                 }),
             )
-            .children(sheets);
+            .children(sheets)
+            .child({
+                let (scroll, used) = (file.scroll.clone(), pane.width);
+                gpui::canvas(
+                    move |_, window, _| {
+                        if scroll.bounds().size.width != used {
+                            window.on_next_frame(|window, _| window.refresh());
+                        }
+                    },
+                    |_, (), _, _| {},
+                )
+                .absolute()
+                .size_0()
+            });
         self.zoom_frame(path, zoom, div().child(content), cx)
             .bg(p.alias_bg_document_preview)
             .into_any_element()
