@@ -312,6 +312,7 @@ pub(crate) struct Hero {
     /// Transcript selection action state.
     selection_quotes: quotes::SelectionState,
     turn: Turn,
+    mention_view: mentions::View,
     #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     live_view: Option<live_view::LiveView>,
     #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
@@ -867,6 +868,7 @@ impl Hero {
             drafts: Default::default(),
             selection_quotes: Default::default(),
             turn: Turn::new(),
+            mention_view: Default::default(),
             #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
             live_view: None,
             #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
@@ -1492,7 +1494,7 @@ impl Render for Hero {
             return self.full_page(window, cx);
         }
         self.send_shared_preferences(window, cx);
-        self.probe_mentions(window, cx);
+        self.sync_mention_view(cx);
         self.sync_composer_plugins(window, cx);
         if !self.draft_restored {
             // The first composer restores what was being typed before the last

@@ -2,7 +2,9 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Duration;
 
+use futures::future::{Either, select};
 use js_sys::{JsString, Uint8Array};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -10,8 +12,8 @@ use serde_json::{Value, json};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
-    CloseEvent, Event, MessageEvent, Request, RequestCredentials, RequestInit, RequestMode,
-    Response, WebSocket,
+    AbortController, AbortSignal, CloseEvent, Event, MessageEvent, Request, RequestCredentials,
+    RequestInit, RequestMode, Response, WebSocket,
 };
 
 const MAX_RPC_BYTES: u32 = 1024 * 1024;
@@ -201,6 +203,34 @@ pub(crate) async fn unary_result_within<T: DeserializeOwned>(
     args: Value,
     limit: u32,
 ) -> Result<Option<T>, UnaryFailure> {
+    unary_result_with_signal(method, args, limit, None).await
+}
+
+/// Abort fetch and body reading when the deadline expires.
+pub(crate) async fn unary_result_timed<T: DeserializeOwned>(
+    method: &'static str,
+    args: Value,
+    timeout: Duration,
+    executor: &gpui::BackgroundExecutor,
+) -> Result<Option<T>, UnaryFailure> {
+    let controller = AbortController::new().map_err(js_error)?;
+    let signal = controller.signal();
+    let call = Box::pin(unary_result_with_signal(method, args, MAX_RPC_BYTES, Some(&signal)));
+    match select(call, Box::pin(executor.timer(timeout))).await {
+        Either::Left((result, _)) => result,
+        Either::Right(((), _)) => {
+            controller.abort();
+            Err(format!("{method} timed out").into())
+        }
+    }
+}
+
+async fn unary_result_with_signal<T: DeserializeOwned>(
+    method: &'static str,
+    args: Value,
+    limit: u32,
+    signal: Option<&AbortSignal>,
+) -> Result<Option<T>, UnaryFailure> {
     let rpc_id = uuid::Uuid::new_v4().to_string();
     let body = json!({
         "type": "client-request",
@@ -213,6 +243,9 @@ pub(crate) async fn unary_result_within<T: DeserializeOwned>(
     options.set_mode(RequestMode::SameOrigin);
     options.set_credentials(RequestCredentials::SameOrigin);
     options.set_body(&JsValue::from_str(&body.to_string()));
+    if let Some(signal) = signal {
+        options.set_signal(Some(signal));
+    }
     let request =
         Request::new_with_str_and_init(&format!("/api/{method}"), &options).map_err(js_error)?;
     request

@@ -1067,6 +1067,7 @@ impl Hero {
                 self.sync_codex_choices(window, cx);
             }
             self.switch_from(left, window, cx);
+            self.mentions_reopened(cx);
             if let Some(known) = id.and_then(|id| self.known_projections.of(id)) {
                 *self.turn.projections.borrow_mut() = known;
                 self.sync_action_cards(cx);
@@ -2168,6 +2169,7 @@ impl Hero {
         };
         let ended = matches!(&frame, Some(SessionFollowFrame::Event { event })
             if event.event_type == "turn/end");
+        self.mention_event(frame.as_ref(), cx);
         let sidebar_turn = match &frame {
             Some(SessionFollowFrame::Event { event }) if event.event_type == "turn/start" || ended => {
                 Some((event.time, !ended))
@@ -3165,7 +3167,10 @@ impl Hero {
         // A selection reads where its text is from the rows as they paint.
         let list = match selects {
             true => list,
-            false => list.keep_items(chat::rows_stamp(content_width, column, font_size)),
+            false => list.keep_items(super::stamp((
+                chat::rows_stamp(content_width, column, font_size),
+                self.mention_view.revision(self.turn.session.as_deref()),
+            ))),
         };
         let list =
             flight::glide(self.turn.list.clone(), list.size_full().into_any_element(), added);

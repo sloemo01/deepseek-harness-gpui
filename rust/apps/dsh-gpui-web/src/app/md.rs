@@ -1516,7 +1516,7 @@ pub(super) fn render_user(text: &str, session: Option<&str>, id: &str, open: Ope
         let Some(session) = session else {
             continue;
         };
-        if !super::mentions::present(session, &mention.path) {
+        if !super::mentions::present(session, &mention.path, cx) {
             continue;
         }
         let dest = if mention.folder {

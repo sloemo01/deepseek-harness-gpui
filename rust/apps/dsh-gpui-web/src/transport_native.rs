@@ -5,6 +5,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::OnceLock;
+use std::time::Duration;
 
 use futures::{SinkExt as _, StreamExt as _};
 use serde::Deserialize;
@@ -155,6 +156,21 @@ async fn send(
     limit: u32,
 ) -> Result<(u16, String, Vec<u8>), String> {
     let (connection, client) = connection().await?;
+    connection
+        .runtime
+        .spawn(send_connected(connection, client, method, url, body, limit))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+async fn send_connected(
+    connection: &Connection,
+    client: &reqwest::Client,
+    method: reqwest::Method,
+    url: String,
+    body: Option<String>,
+    limit: u32,
+) -> Result<(u16, String, Vec<u8>), String> {
     let mut request = client
         .request(method, absolute(&connection.base_url, &url))
         .header(reqwest::header::COOKIE, &connection.cookie)
@@ -164,25 +180,19 @@ async fn send(
             .header(reqwest::header::CONTENT_TYPE, "application/json")
             .body(body);
     }
-    connection
-        .runtime
-        .spawn(async move {
-            let response = request.send().await.map_err(|error| error.to_string())?;
-            let status = response.status().as_u16();
-            let content_type = response
-                .headers()
-                .get(reqwest::header::CONTENT_TYPE)
-                .and_then(|value| value.to_str().ok())
-                .unwrap_or_default()
-                .to_owned();
-            let bytes = response.bytes().await.map_err(|error| error.to_string())?;
-            if bytes.len() > limit as usize {
-                return Err(format!("{url} response exceeded {limit} bytes"));
-            }
-            Ok((status, content_type, bytes.to_vec()))
-        })
-        .await
-        .map_err(|error| error.to_string())?
+    let response = request.send().await.map_err(|error| error.to_string())?;
+    let status = response.status().as_u16();
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_owned();
+    let bytes = response.bytes().await.map_err(|error| error.to_string())?;
+    if bytes.len() > limit as usize {
+        return Err(format!("{url} response exceeded {limit} bytes"));
+    }
+    Ok((status, content_type, bytes.to_vec()))
 }
 
 /// The importer must stream on the Host runtime, with the same origin and
@@ -353,6 +363,25 @@ pub(crate) async fn unary_result_within<T: DeserializeOwned>(
     args: Value,
     limit: u32,
 ) -> Result<Option<T>, UnaryFailure> {
+    unary_result_with_deadline(method, args, limit, None).await
+}
+
+/// The deadline covers waiting for the Host, the HTTP request, and reading its body.
+pub(crate) async fn unary_result_timed<T: DeserializeOwned>(
+    method: &'static str,
+    args: Value,
+    timeout: Duration,
+    _executor: &gpui::BackgroundExecutor,
+) -> Result<Option<T>, UnaryFailure> {
+    unary_result_with_deadline(method, args, MAX_RPC_BYTES, Some(timeout)).await
+}
+
+async fn unary_result_with_deadline<T: DeserializeOwned>(
+    method: &'static str,
+    args: Value,
+    limit: u32,
+    timeout: Option<Duration>,
+) -> Result<Option<T>, UnaryFailure> {
     let rpc_id = uuid::Uuid::new_v4().to_string();
     let body = json!({
         "type": "client-request",
@@ -360,13 +389,24 @@ pub(crate) async fn unary_result_within<T: DeserializeOwned>(
         "method": method,
         "payload": {"args": args},
     });
-    let (status, _, bytes) = send(
-        reqwest::Method::POST,
-        format!("/api/{method}"),
-        Some(body.to_string()),
-        limit,
-    )
-    .await?;
+    let url = format!("/api/{method}");
+    let body = Some(body.to_string());
+    let (status, _, bytes) = if let Some(timeout) = timeout {
+        let runtime = RUNTIME.get().ok_or("desktop Host transport is not prepared")?;
+        runtime
+            .spawn(async move {
+                tokio::time::timeout(timeout, async move {
+                    let (connection, client) = connection().await?;
+                    send_connected(connection, client, reqwest::Method::POST, url, body, limit).await
+                })
+                .await
+                .map_err(|_| format!("{method} timed out"))?
+            })
+            .await
+            .map_err(|error| error.to_string())??
+    } else {
+        send(reqwest::Method::POST, url, body, limit).await?
+    };
     if trace_rpc() {
         log::info!("rpc {method} -> {status} {} bytes", bytes.len());
     }
