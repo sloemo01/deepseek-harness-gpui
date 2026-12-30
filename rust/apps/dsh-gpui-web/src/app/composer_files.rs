@@ -44,6 +44,8 @@ const ABOVE: f32 = 2.0;
 const RAIL: f32 = ABOVE + CARD - 6.0 + composer_metrics::CARD_GAP;
 /// Seconds the row takes to open and to close.
 const OPEN: f32 = 0.34;
+#[cfg(not(target_arch = "wasm32"))]
+const NATIVE_DROP_LIMIT: Duration = Duration::from_secs(10);
 
 // --- Strip -----------------------------------------------------------------
 
@@ -731,31 +733,53 @@ impl Hero {
 
         #[cfg(not(target_arch = "wasm32"))]
         if !local.is_empty() {
-            let draft = self.draft_address();
-            draft.reading.set(draft.reading.get() + 1);
             let scan = cx.background_executor().spawn(async move { classify_drop(local) });
-            cx.spawn_in(window, async move |hero, cx| {
-                let result = match scan.await {
-                    Ok((mentions, files)) if files.iter().any(|file| picture_kinds::foreign(&file.type_())) => {
-                        Ok((mentions, picture_kinds::for_model(files, cx).await))
-                    }
-                    result => result,
-                };
-                let _ = hero.update_in(cx, |hero, window, cx| {
-                    draft.reading.set(draft.reading.get() - 1);
-                    match result {
-                        Ok((mentions, files)) => hero.deliver_native_drop(&draft, mentions, files, window, cx),
-                        Err(()) if hero.owns_draft(&draft) => {
-                            hero.show_composer_toast(cx.t(NS, "attachment.pathUnsupported").into(), window, cx);
-                        }
-                        Err(()) => {}
-                    }
-                    hero.sync_composer(window, cx);
-                    cx.notify();
-                });
-            }).detach();
+            self.read_native_drop(scan, window, cx);
         }
         self.sync_composer(window, cx);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn read_native_drop(
+        &mut self,
+        scan: impl std::future::Future<Output = Result<ClassifiedDrop, ()>> + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use futures::future::{Either, select};
+        let draft = self.draft_address();
+        let hold = NativeReadHold::new(&draft.reading);
+        cx.spawn_in(window, async move |hero, cx| {
+            let result = {
+                let limit = Box::pin(cx.background_executor().timer(NATIVE_DROP_LIMIT));
+                let read = Box::pin(async {
+                    match scan.await {
+                        Ok((mentions, files)) if files.iter().any(|file| picture_kinds::foreign(&file.type_())) => {
+                            Ok((mentions, picture_kinds::for_model(files, cx).await))
+                        }
+                        other => other,
+                    }
+                });
+                match select(read, limit).await {
+                    Either::Left((result, _)) => Some(result),
+                    Either::Right(_) => None,
+                }
+            };
+            // A blocked filesystem call may still finish. Its result cannot reach this draft.
+            drop(hold);
+            let _ = hero.update_in(cx, |hero, window, cx| {
+                match result {
+                    Some(Ok((mentions, files))) => hero.deliver_native_drop(&draft, mentions, files, window, cx),
+                    other if hero.owns_draft(&draft) => {
+                        let key = if other.is_none() { "attachment.dropBlocked" } else { "attachment.pathUnsupported" };
+                        hero.show_composer_toast(cx.t(NS, key).into(), window, cx);
+                    }
+                    _ => {}
+                }
+                hero.sync_composer(window, cx);
+                cx.notify();
+            });
+        }).detach();
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -1129,6 +1153,24 @@ struct DraftAddress {
     session: String,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+struct NativeReadHold(Rc<Cell<usize>>);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl NativeReadHold {
+    fn new(reading: &Rc<Cell<usize>>) -> Self {
+        reading.set(reading.get() + 1);
+        Self(reading.clone())
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Drop for NativeReadHold {
+    fn drop(&mut self) {
+        self.0.set(self.0.get() - 1);
+    }
+}
+
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
@@ -1196,6 +1238,24 @@ mod tests {
             dsh_ui_prelude::components::InputModality::init(cx);
         });
         cx.add_window_view(Hero::new)
+    }
+
+    #[gpui::test]
+    fn a_stalled_native_drop_stops_blocking_the_original_draft(cx: &mut TestAppContext) {
+        let (chat, cx) = attachment_test_chat(cx);
+        chat.update_in(cx, |chat, window, cx| {
+            chat.turn.draft = "keep typing".into();
+            chat.read_native_drop(std::future::pending(), window, cx);
+            assert_eq!(chat.turn.reading.get(), 1);
+        });
+        cx.run_until_parked();
+        cx.executor().advance_clock(NATIVE_DROP_LIMIT);
+        cx.run_until_parked();
+        chat.update_in(cx, |chat, _, _| {
+            assert_eq!(chat.turn.reading.get(), 0);
+            assert_eq!(chat.turn.draft, "keep typing");
+            assert!(chat.turn.attachments.is_empty());
+        });
     }
 
     fn show_started(chat: &mut Hero, id: &str, window: &mut Window, cx: &mut Context<Hero>) {
