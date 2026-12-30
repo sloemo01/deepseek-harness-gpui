@@ -291,6 +291,13 @@ impl Call {
         }
     }
 
+    /// Whether the person still lets this chat's computer use take the front.
+    pub(super) fn system_input_allowed(&self) -> bool {
+        let chats = CHATS.lock().unwrap();
+        let provider = chats.get(&self.session).and_then(|c| c.provider.upgrade());
+        provider.is_none_or(|provider| provider.system_input_allowed())
+    }
+
     pub(super) fn authorize(&self, app: &Application) -> Result<(), HarnessError> {
         let chats = CHATS.lock().unwrap();
         if !chats
@@ -386,7 +393,9 @@ impl Call {
             .get_mut(&self.session)
             .filter(|c| c.id == self.chat && !c.stopped && c.paused.is_none())
             .is_some_and(|c| {
-                c.provider.upgrade().is_some_and(|provider| !provider.access.denied(&self.session, app))
+                c.provider.upgrade().is_some_and(|provider| {
+                    provider.system_input_allowed() && !provider.access.denied(&self.session, app)
+                })
                     && (full_control(&self.session) || c.grants.covers(&app.id(), pid, window, now))
             })
     }
@@ -404,7 +413,9 @@ impl Call {
         };
         // A refusal in another chat can race this reply. Check under the same
         // lock as revoke so a late reply cannot restore a retired live grant.
-        if c.provider.upgrade().is_none_or(|provider| provider.access.denied(&self.session, app)) {
+        if c.provider.upgrade().is_none_or(|provider| {
+            !provider.system_input_allowed() || provider.access.denied(&self.session, app)
+        }) {
             return;
         }
         if answer == Foreground::Chat {
@@ -422,7 +433,8 @@ impl Call {
         let chats = CHATS.lock().unwrap();
         if chats
             .get(&self.session)
-            .is_some_and(|c| c.id == self.chat && c.input_generation == self.input_generation && !c.stopped && c.current() && c.paused.is_none())
+            .is_some_and(|c| c.id == self.chat && c.input_generation == self.input_generation && !c.stopped && c.current() && c.paused.is_none()
+                && c.provider.upgrade().is_some_and(|provider| provider.system_input_allowed()))
         {
             FULL.lock().unwrap().insert(self.session.clone(), now);
         }
@@ -850,6 +862,18 @@ pub(super) fn stop_chats(pick: impl Fn(&str) -> bool) -> usize {
         let _ = agent.cancel(CancelCause::User, true);
     }
     agents.len()
+}
+
+/// The person turned off system mouse and keyboard requests: every approval
+/// of the real pointer ends, and turning it on again asks anew.
+pub(super) fn withdraw_system_input(provider: &ComputerUse) {
+    let mut chats = CHATS.lock().unwrap();
+    end_full(|_| true);
+    for chat in chats.values_mut().filter(|chat| std::ptr::eq(chat.provider.as_ptr(), provider)) {
+        chat.grants.clear();
+    }
+    drop(chats);
+    armed_changed();
 }
 
 pub(super) fn revoke(provider: &ComputerUse, app: Option<&str>) {

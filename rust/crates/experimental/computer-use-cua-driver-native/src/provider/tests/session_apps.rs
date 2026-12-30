@@ -29,7 +29,7 @@ impl Host for Agrees {
 }
 
 /// A provider with the applications "One" (process 1) and "Two" (2).
-fn provider() -> Arc<ComputerUse> {
+pub(super) fn provider() -> Arc<ComputerUse> {
     let mut helper = Helper::new(PathBuf::new(), PathBuf::new());
     helper.respond = Some(Box::new(|call| {
         if call["method"] == "application" {
@@ -60,7 +60,7 @@ fn provider() -> Arc<ComputerUse> {
 }
 
 /// Run a tool as the model does, through every check.
-async fn act(
+pub(super) async fn act(
     provider: &Arc<ComputerUse>,
     agent: &Arc<Agent>,
     tool: &str,
@@ -105,7 +105,7 @@ fn rows(rows: &[(&str, &str)]) -> Vec<(String, String)> {
         .collect()
 }
 
-fn end_turn(agent: &Arc<Agent>, turn: u64, kind: &str) {
+pub(super) fn end_turn(agent: &Arc<Agent>, turn: u64, kind: &str) {
     let mut reason = json!({ "kind": kind });
     if kind == "aborted" {
         reason["reason"] = json!({ "kind": "user" });
@@ -116,7 +116,7 @@ fn end_turn(agent: &Arc<Agent>, turn: u64, kind: &str) {
     agent.end_driver_turn(turn);
 }
 
-fn begin_turn(agent: &Arc<Agent>, turn: u64) {
+pub(super) fn begin_turn(agent: &Arc<Agent>, turn: u64) {
     let start = json!({ "type": "turn/start", "data": { "turn": turn } });
     let start: SessionEventInput = dsh_prelude::serde_json::from_value(start).unwrap();
     agent.session().append(start).unwrap();

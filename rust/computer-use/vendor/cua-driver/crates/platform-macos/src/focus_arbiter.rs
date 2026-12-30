@@ -220,6 +220,24 @@ pub fn user_activity() -> cua_driver_core::user_activity::Activity {
     }
 }
 
+/// The time since the last key or modifier event, and since the last mouse
+/// button, drag or scroll event, both from the hardware as in
+/// [`user_activity`].
+pub fn key_and_mouse_ages() -> (Option<std::time::Duration>, Option<std::time::Duration>) {
+    const HID_SYSTEM_STATE: i32 = 1;
+    const KEYS: [u32; 3] = [10, 11, 12];
+    let age = |keys: bool| {
+        USER_INPUT_EVENTS
+            .into_iter()
+            .filter(|kind| KEYS.contains(kind) == keys)
+            .map(|kind| unsafe { CGEventSourceSecondsSinceLastEventType(HID_SYSTEM_STATE, kind) })
+            .filter(|since| since.is_finite() && *since >= 0.0)
+            .min_by(f64::total_cmp)
+            .map(std::time::Duration::from_secs_f64)
+    };
+    (age(true), age(false))
+}
+
 /// Whether the user pressed a mouse button or a modifier key on the real
 /// hardware just now. Events the driver posts to a pid do not count.
 fn user_switched_recently() -> bool {

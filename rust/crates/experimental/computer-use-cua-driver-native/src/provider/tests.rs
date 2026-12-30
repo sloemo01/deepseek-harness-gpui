@@ -3,6 +3,7 @@ use super::*;
 use dsh_experimental_cua::units::u045b::CuaPermissionStore;
 
 mod session_apps;
+mod switch_off;
 
 struct NoImages;
 

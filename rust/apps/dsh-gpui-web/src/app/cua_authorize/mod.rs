@@ -21,6 +21,7 @@ mod guide;
 pub(super) mod locales;
 pub(super) mod model;
 pub(super) mod setup;
+mod system_input;
 
 use std::collections::BTreeMap;
 
@@ -751,6 +752,8 @@ impl Hero {
                 }
             }
         }
+
+        rows.extend((!windows).then(|| system_input::row(window, cx)));
 
         if windows {
             // Without the engine row the first separator has nothing above it.

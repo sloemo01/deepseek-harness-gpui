@@ -215,6 +215,11 @@ fn answer(ready: &SyncSender<()>) -> i32 {
             reply(id, Ok(json!({})));
             continue;
         }
+        // How long the person has left the keyboard and mouse alone.
+        if request["method"] == "user_activity" {
+            reply(id, Ok(user_activity()));
+            continue;
+        }
         // The border and hint on the window the agent works in.
         if request["method"] == "window_hint" {
             platform_macos::cursor::window_hint::request(&request);
@@ -283,6 +288,20 @@ fn answer(ready: &SyncSender<()>) -> i32 {
     }));
     _ = runtime.block_on(driver.shutdown());
     0
+}
+
+/// Ages in milliseconds of the person's last key, mouse button or scroll, and
+/// pointer movement.
+fn user_activity() -> Value {
+    let activity = platform_macos::focus_arbiter::user_activity();
+    let (key, mouse) = platform_macos::focus_arbiter::key_and_mouse_ages();
+    let ms = |age: Option<std::time::Duration>| age.map(|age| age.as_millis() as u64);
+    json!({
+        "button_held": activity.button_held,
+        "key_ms": ms(key),
+        "mouse_ms": ms(mouse),
+        "pointer_ms": ms(activity.since_pointer_motion),
+    })
 }
 
 /// What a request is told that was stopped before it did anything.

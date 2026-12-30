@@ -39,6 +39,8 @@ use crate::windows::{self, Views, Window};
 pub mod apps;
 mod hint;
 pub mod live;
+mod quiet;
+mod system_input;
 pub mod web;
 
 #[cfg(test)]
@@ -149,6 +151,9 @@ fn expired_approval() -> HarnessError {
 impl InputCheck<'_> {
     fn validate(&self, access: &ApplicationAccess, now: Instant) -> Result<(), HarnessError> {
         self.call.ready_for_input()?;
+        if !self.call.system_input_allowed() {
+            return Err(system_input::refused());
+        }
         self.call.authorize(self.app)?;
         access.generation(self.session, self.app)?;
         for destination in self.destinations {
@@ -183,6 +188,8 @@ pub struct ComputerUse {
     blind: AtomicBool,
     /// Every full read includes a picture; see `Rollout::pictures`.
     pictures: AtomicBool,
+    /// Whether the person lets the model ask for the front and the pointer.
+    system_input: system_input::SystemInput,
     /// The icon of the application the user allows. The permission page reads
     /// the status every second or two while the user is in System Settings.
     icon: tokio::sync::OnceCell<Value>,
@@ -256,7 +263,9 @@ impl Frame {
 impl ComputerUse {
     pub fn new(helper: Helper, access: ApplicationAccess, host: Arc<dyn Host>) -> Self {
         let board = timing::Board::new(helper.beside_home("timings.json"));
+        let system_input = system_input::SystemInput::load(helper.beside_home("settings.json"));
         Self {
+            system_input,
             helper,
             board,
             access,
@@ -441,6 +450,11 @@ impl ComputerUse {
             });
             clock.asking(admitted).await?;
         }
+        // Before anything that asks or aims. `scope` is no parameter of DSH's,
+        // but the driver would move the real pointer for it.
+        if foreground_actions(tool.name, &arguments).is_some() || arguments["scope"] == "desktop" {
+            self.check_system_input()?;
+        }
         let destinations = if tool.name == GESTURE {
             self.reach_across(&call, &session, &arguments, agent, exec).await?
         } else {
@@ -453,20 +467,16 @@ impl ComputerUse {
         // there rarely lands: its actions use the real pointer when the
         // person allows it, and fall back to background input if they decline.
         let background = arguments.clone();
-        let switched = crate::rollout::rollout().foreground
+        let switched = self.system_input_allowed()
             && observation::canvas_app(&application.name)
             && !call.declined()
             && arguments["window_id"].as_i64().is_some_and(|id| id > 0)
             && to_foreground(tool.name, &mut arguments);
         let mut foreground = foreground_actions(tool.name, &arguments);
-        if foreground.is_some() && !crate::rollout::rollout().foreground {
-            return Err(failed(
-                "Foreground control is turned off on this Mac. Use background input.".into(),
-            ));
-        }
         // An approval of this call alone must be used promptly.
         let mut approved_once = None;
         let mut full_given = false;
+        let mut answered = None;
         if let Some(actions) = &foreground {
             let Some(window) = arguments["window_id"].as_i64().filter(|id| *id > 0) else {
                 return Err(dsh_core_tools::units::u022b::tool_args_error(&[
@@ -478,6 +488,7 @@ impl ComputerUse {
                 let answer = clock.asking(self.access.during(&session, &application, confirm_foreground(
                     &application, window, actions, lasting, |question| self.host.ask(agent, exec, question),
                 ))).await;
+                answered = Some(Instant::now());
                 match answer {
                     Ok(Foreground::Once) => approved_once = Some(Instant::now()),
                     Ok(answer) => {
@@ -531,6 +542,10 @@ impl ComputerUse {
         if tool.name == PARK {
             let content = self.park(&call, &current, &arguments, agent, exec, clock).await;
             return Ok(json!({ "content": content?, "application": current.name }));
+        }
+        // Under full control the person gave the Mac away.
+        if foreground.is_some() && !call.full() {
+            self.wait_for_quiet(tool.name != "bring_to_front", answered).await?;
         }
         let _foreground = foreground
             .is_some()
@@ -614,7 +629,7 @@ impl ComputerUse {
         let failures = self.failures.lock().unwrap().count(session, pid, window);
         if !acts
             || failures < ESCALATE_AFTER
-            || !crate::rollout::rollout().foreground
+            || !self.system_input_allowed()
             || call.declined()
         {
             return error;
@@ -1571,11 +1586,7 @@ impl ComputerUse {
         clock: &mut timing::Clock<'_>,
     ) -> Result<Vec<Value>, HarnessError> {
         let (request, name) = system_request(arguments).map_err(failed)?;
-        if !crate::rollout::rollout().foreground {
-            return Err(failed(
-                "Foreground control is turned off on this Mac.".into(),
-            ));
-        }
+        self.check_system_input()?;
         self.check_permissions().await?;
         self.whole_mac(
             call,

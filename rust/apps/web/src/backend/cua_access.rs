@@ -20,7 +20,7 @@ use super::{
 
 const NAMESPACE: &str = "cuaAccess";
 
-const METHODS: [(&str, &[&str]); 7] = [
+const METHODS: [(&str, &[&str]); 9] = [
     ("systemStatus", &[]),
     ("applications", &[]),
     ("applicationIcons", &[]),
@@ -28,6 +28,8 @@ const METHODS: [(&str, &[&str]); 7] = [
     ("openSettings", &["permission", "locale"]),
     ("revoke", &["id"]),
     ("retryApproval", &["id"]),
+    ("systemInputConfiguration", &[]),
+    ("setSystemInputBlocked", &["blocked"]),
 ];
 
 fn permission(args: &[Value]) -> Result<&str, RemoteFailure> {
@@ -69,6 +71,11 @@ async fn answer(provider: &ComputerUse, method: &str, args: &[Value]) -> Result<
         "openSettings" => provider.open_settings(permission(args)?).await.map(done),
         "revoke" => provider.revoke(text()?).await.map(done),
         "retryApproval" => provider.retry_approval(text()?).map(done),
+        "systemInputConfiguration" => Ok(provider.system_input_configuration()),
+        "setSystemInputBlocked" => {
+            let blocked = args.first().and_then(Value::as_bool).ok_or_else(|| bad_request("expected true or false"))?;
+            provider.set_system_input_blocked(blocked).map(done)
+        }
         _ => return Err(bad_request("unknown computer use method")),
     }
     .map_err(internal)
