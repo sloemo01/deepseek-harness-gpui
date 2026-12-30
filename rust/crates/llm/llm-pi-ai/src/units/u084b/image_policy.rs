@@ -5,7 +5,10 @@ use serde_json::Value;
 
 use dsh_llm_llm::units::u085a::LlmError;
 
-use super::config::{DEFAULT_REQUEST_IMAGE_MAX_BYTES, ResolvedPiAiProviderProfile};
+use super::config::{
+    DEFAULT_REQUEST_IMAGE_MAX_BYTES, DEFAULT_REQUEST_IMAGE_MAX_HEIGHT,
+    DEFAULT_REQUEST_IMAGE_MAX_WIDTH, ResolvedPiAiProviderProfile,
+};
 use super::context::PiImageRequestBudget;
 use crate::units::u084c::pi::PiModel;
 
@@ -44,12 +47,12 @@ pub fn resolve_image_request_budget_parts(
     let resize = input_limits
         .and_then(|limits| limits.get("images"))
         .and_then(|images| images.get("resize"));
-    let max_width = request_image_max_dimension.or_else(|| {
-        resize.and_then(|resize| positive_u64(resize.get("maxWidth")).map(|v| v as u64))
-    });
-    let max_height = request_image_max_dimension.or_else(|| {
-        resize.and_then(|resize| positive_u64(resize.get("maxHeight")).map(|v| v as u64))
-    });
+    let max_width = request_image_max_dimension
+        .or_else(|| resize.and_then(|resize| positive_u64(resize.get("maxWidth"))))
+        .or(Some(DEFAULT_REQUEST_IMAGE_MAX_WIDTH));
+    let max_height = request_image_max_dimension
+        .or_else(|| resize.and_then(|resize| positive_u64(resize.get("maxHeight"))))
+        .or(Some(DEFAULT_REQUEST_IMAGE_MAX_HEIGHT));
     let catalog_bytes = resize
         .and_then(|resize| positive_u64(resize.get("maxBytes")))
         .map(|bytes| bytes / 4 * 3);

@@ -17,6 +17,10 @@ pub const DEFAULT_MAX_REQUEST_IMAGES: u64 = 50;
 pub const DEFAULT_IMAGE_OFFLOAD_COUNT_QUANTUM: u64 = 10;
 pub const DEFAULT_REQUEST_IMAGE_BUDGET_COUNT: u64 = 20;
 pub const DEFAULT_REQUEST_IMAGE_PIXEL_BUDGET: u64 = 2048 * 2048;
+/// Request image width limit in pixels when neither the profile nor the catalog specifies it.
+pub const DEFAULT_REQUEST_IMAGE_MAX_WIDTH: u64 = 2000;
+/// Request image height limit in pixels when neither the profile nor the catalog specifies it.
+pub const DEFAULT_REQUEST_IMAGE_MAX_HEIGHT: u64 = 2000;
 pub const DEFAULT_REQUEST_IMAGE_MAX_BYTES: u64 = 1024 * 1024;
 pub const DEFAULT_CONTEXT_WINDOW: u64 = 1_000_000;
 pub const DEFAULT_MAX_TOKENS: u64 = 128_000;

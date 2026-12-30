@@ -15,6 +15,8 @@ pub mod login;
 pub mod login_executor;
 pub mod plugin;
 mod request_headers;
+#[cfg(test)]
+mod request_image_tests;
 
 pub use config::*;
 pub use context::*;

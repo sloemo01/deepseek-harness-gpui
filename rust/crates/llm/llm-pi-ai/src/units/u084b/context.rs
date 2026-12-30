@@ -19,7 +19,10 @@ use crate::units::u084c::pi::{PiContext, PiMessage};
 use crate::units::u084c::prefix_binding::PrefixDigests;
 use crate::units::u084c::replay::{HarnessAssistantMessage, to_pi_assistant};
 
-use super::config::{DEFAULT_REQUEST_IMAGE_MAX_BYTES, DEFAULT_REQUEST_IMAGE_PIXEL_BUDGET};
+use super::config::{
+    DEFAULT_REQUEST_IMAGE_MAX_BYTES, DEFAULT_REQUEST_IMAGE_MAX_HEIGHT,
+    DEFAULT_REQUEST_IMAGE_MAX_WIDTH, DEFAULT_REQUEST_IMAGE_PIXEL_BUDGET,
+};
 
 fn text_block_values(content: &[ContentBlock]) -> Vec<Value> {
     content
@@ -571,6 +574,7 @@ pub struct PiImageRequestContext {
     pub max_request_image_bytes: Option<u64>,
     pub max_request_images: Option<u64>,
     pub image_offload_count_quantum: Option<u64>,
+    /// Resolved route limits. Omission uses the adapter defaults without catalog limits.
     pub request_image_policy: Option<PiImageRequestBudget>,
 }
 
@@ -601,8 +605,8 @@ pub async fn to_pi_context_with_images(
 ) -> Result<PiContext, LlmError> {
     let policy = images.request_image_policy.unwrap_or(PiImageRequestBudget {
         max_pixels: DEFAULT_REQUEST_IMAGE_PIXEL_BUDGET,
-        max_width: None,
-        max_height: None,
+        max_width: Some(DEFAULT_REQUEST_IMAGE_MAX_WIDTH),
+        max_height: Some(DEFAULT_REQUEST_IMAGE_MAX_HEIGHT),
         max_image_bytes: DEFAULT_REQUEST_IMAGE_MAX_BYTES,
     });
     assert_supported_history(&options.messages)?;
