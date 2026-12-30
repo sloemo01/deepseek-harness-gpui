@@ -88,3 +88,42 @@ try {
         "agent-setup-passed",
     );
 }
+
+/// 0.4.0 lets a plugin start an empty chat without naming it or saying a mode,
+/// and go on with a stopped one.
+#[test]
+fn a_plugin_starts_an_empty_chat_and_wakes_a_stopped_one() {
+    run_worker_module_driver(
+        "agent-start-wake",
+        r#"
+try {
+  const assert = (await import('node:assert/strict')).default;
+  const created = [], woken = [];
+  hostServiceCall = async (op, params) => {
+    if (op !== 'agentLoop/create') return null;
+    created.push([params.id, params.new]);
+    return { lease: params.id, agent: { id: params.id, scopeKey: params.id, header: params.header, options: {} } };
+  };
+  hostServiceCallSync = (op, params) => {
+    if (op === 'agents/wake') woken.push(params.agentId);
+    return op === 'agents/facts' ? { id: params.agentId, scopeKey: params.agentId, options: {} } : null;
+  };
+  announceAgent = async () => {}; catchUpMirror = async () => {};
+  const data = (id) => ({ header: { id }, inheritedEventCount: 0, isEmpty: true, flush: async () => {}, close: async () => {} });
+  serviceRegistry.sessionData = { create: async (id) => data(id), open: async (id) => data(id) };
+  const agents = makeAgentsProjection();
+  serviceRegistry.agents = agents;
+  const { agent } = await agents.create({});
+  assert.match(agent.id, /^session-[0-9a-f-]{36}$/);
+  await agents.create({ sessionId: 'named' });
+  await agents.createFromData(data('no-mode'), {});
+  await agents.createFromData(data('old-form'), { mode: 'restore' });
+  assert.deepEqual(created, [[agent.id, true], ['named', true], ['no-mode', true], ['old-form', false]]);
+  assert.equal(agent.wake(), undefined);
+  assert.deepEqual(woken, [agent.id]);
+  console.error('agent-start-wake-passed'); process.stderr.write('\n', () => process.exit(0));
+} catch (error) { console.error(error?.stack ?? error); process.stderr.write('\n', () => process.exit(1)); }
+"#,
+        "agent-start-wake-passed",
+    );
+}

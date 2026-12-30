@@ -594,6 +594,12 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler 
         if service == "agents/settleOffer" {
             return Some(settle_offer(&self.agents, params));
         }
+        if service == "agents/wake" {
+            return Some(live_agent(&self.agents, params).map(|agent| {
+                agent.wake();
+                Value::Null
+            }));
+        }
         if service == "agents/cancel" {
             return Some(cancel_agent(&self.agents, params));
         }

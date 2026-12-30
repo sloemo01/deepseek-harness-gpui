@@ -6853,6 +6853,9 @@ function mirrorAgent(id) {
     send(message, target, wakeup) {
       return deliverAgentMessage(id, 'send', message, { target, wakeup });
     },
+    wake() {
+      hostServiceCallSync('agents/wake', { agentId: id });
+    },
     cancel(cause, options) {
       const queues = hostServiceCallSync('agents/cancel', { agentId: id, cause, keepInbox: options?.keepInbox === true });
       Object.assign(inboxMirrorOf(id), { nextStep: queues.nextStep, nextTurn: queues.nextTurn });
@@ -7643,7 +7646,9 @@ function makeAgentsProjection() {
       const { sessionId, meta, seed, inheritedEventCount, parentSource, signal, ...request } = options ?? {};
       signal?.throwIfAborted?.();
       checkedAgentOptions(request.agentOptions);
-      const data = await requireSessionData().create(sessionId, meta, { seed, inheritedEventCount, parentSource, signal });
+      // As 0.4.0 does: a chat without a given id gets one of the form the app makes.
+      const id = sessionId ?? `session-${crypto.randomUUID()}`;
+      const data = await requireSessionData().create(id, meta, { seed, inheritedEventCount, parentSource, signal });
       return this.createFromData(data, { ...request, signal, mode: 'create' });
     },
     async resume(options) {
@@ -7668,7 +7673,8 @@ function makeAgentsProjection() {
       const { header, inheritedEventCount } = data;
       if (request.mode === 'restore' || header.delegationDepth !== undefined) bornWithoutDepth.delete(header.id);
       else bornWithoutDepth.add(header.id);
-      return composedAgentHandle({ id: header.id, header, stored: !data.isEmpty, new: request.mode === 'create' },
+      // Without a mode the Session is new, as all of them are in 0.4.0.
+      return composedAgentHandle({ id: header.id, header, stored: !data.isEmpty, new: request.mode !== 'restore' },
         { ...request, inheritedEventCount }, this?.ctx);
     },
     register() {

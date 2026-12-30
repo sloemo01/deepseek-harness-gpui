@@ -2436,6 +2436,22 @@ mod tests {
     }
 
     #[test]
+    fn wake_asks_for_a_turn_only_while_something_waits() {
+        let agent = compose("stopped");
+        let wakes = Arc::new(AtomicUsize::new(0));
+        let seen = wakes.clone();
+        agent.observe_wake(move || {
+            seen.fetch_add(1, Ordering::SeqCst);
+        });
+        agent.wake();
+        assert_eq!(wakes.load(Ordering::SeqCst), 0);
+        agent.inject(UserMessage::new_text("left behind", "user")).unwrap();
+        agent.wake();
+        assert_eq!(wakes.load(Ordering::SeqCst), 1);
+        assert!(agent.inbox_state().has_pending());
+    }
+
+    #[test]
     fn scheduled_driver_wake_excludes_maintenance_until_phase_handoff() {
         let agent = compose("scheduled");
         agent.inject(UserMessage::new_text("context", "plugin")).unwrap();
