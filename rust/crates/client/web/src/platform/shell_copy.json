@@ -1300,11 +1300,11 @@
       "en": "Archive session",
       "zh": "归档会话",
       "ja": "セッションをアーカイブ",
-      "es": "Sesión de archivo",
+      "es": "Archivar sesión",
       "fr": "Archive session",
-      "de": "Archivsitzung",
+      "de": "Sitzung archivieren",
       "ru": "Архив сеанса",
-      "pt": "Sessão de arquivamento"
+      "pt": "Arquivar sessão"
     },
     "menu.fork": {
       "en": "Fork session",
@@ -2336,11 +2336,11 @@
       "en": "No shells available",
       "zh": "没有可用的 Shell",
       "ja": "利用可能なシェルがありません",
-      "es": "No hay conchas disponibles",
-      "fr": "Aucune coquille disponible",
-      "de": "Keine Muscheln verfügbar",
+      "es": "No hay shells disponibles",
+      "fr": "Aucun shell disponible",
+      "de": "Keine Shells verfügbar",
       "ru": "Нет доступных ракушек",
-      "pt": "Não há conchas disponíveis"
+      "pt": "Não há shells disponíveis"
     },
     "missingTerminal": {
       "en": "This terminal no longer exists. Open a new terminal.",
@@ -3868,21 +3868,21 @@
       "en": "Choose shell",
       "zh": "选择 Shell",
       "ja": "シェルを選択",
-      "es": "Elige concha",
+      "es": "Elige un shell",
       "fr": "Choisissez la coque",
       "de": "Wählen Sie Shell",
       "ru": "Выбрать оболочку",
-      "pt": "Escolha a concha"
+      "pt": "Escolha o shell"
     },
     "shellEmpty": {
       "en": "No shells available",
       "zh": "没有可用的 Shell",
       "ja": "利用可能なシェルがありません",
-      "es": "No hay conchas disponibles",
-      "fr": "Aucune coquille disponible",
-      "de": "Keine Muscheln verfügbar",
+      "es": "No hay shells disponibles",
+      "fr": "Aucun shell disponible",
+      "de": "Keine Shells verfügbar",
       "ru": "Нет доступных ракушек",
-      "pt": "Não há conchas disponíveis"
+      "pt": "Não há shells disponíveis"
     },
     "shellLoading": {
       "en": "Loading shells…",
@@ -3892,7 +3892,7 @@
       "fr": "Chargement des obus…",
       "de": "Granaten werden geladen…",
       "ru": "Загрузка снарядов…",
-      "pt": "Carregando conchas…"
+      "pt": "Carregando shells…"
     },
     "shortcut.noSession": {
       "en": "Select a session first",

@@ -4160,7 +4160,7 @@ pub const es: Dictionary = &[
     (ConversationKey::ShortcutMention, "Abrir menú de referencia"),
     (
         ConversationKey::HintPlan,
-        "describe your task to generate plan",
+        "Describe tu tarea para generar un plan",
     ),
     (
         ConversationKey::HintGoal,
@@ -4172,7 +4172,7 @@ pub const es: Dictionary = &[
     ),
     (
         ConversationKey::PlaceholderPlan,
-        "describe your task to generate plan",
+        "Describe tu tarea para generar un plan",
     ),
     (
         ConversationKey::PlaceholderDefault,
@@ -5033,7 +5033,7 @@ pub const fr: Dictionary = &[
     ),
     (
         ConversationKey::HintPlan,
-        "describe your task to generate plan",
+        "Décrivez votre tâche pour générer un plan",
     ),
     (
         ConversationKey::HintGoal,
@@ -5045,7 +5045,7 @@ pub const fr: Dictionary = &[
     ),
     (
         ConversationKey::PlaceholderPlan,
-        "describe your task to generate plan",
+        "Décrivez votre tâche pour générer un plan",
     ),
     (
         ConversationKey::PlaceholderDefault,
@@ -5936,7 +5936,7 @@ pub const de: Dictionary = &[
     (ConversationKey::ShortcutMention, "Referenzmenü öffnen"),
     (
         ConversationKey::HintPlan,
-        "describe your task to generate plan",
+        "Beschreiben Sie Ihre Aufgabe, um einen Plan zu erstellen",
     ),
     (
         ConversationKey::HintGoal,
@@ -5948,7 +5948,7 @@ pub const de: Dictionary = &[
     ),
     (
         ConversationKey::PlaceholderPlan,
-        "describe your task to generate plan",
+        "Beschreiben Sie Ihre Aufgabe, um einen Plan zu erstellen",
     ),
     (
         ConversationKey::PlaceholderDefault,
@@ -6791,7 +6791,7 @@ pub const ru: Dictionary = &[
     (ConversationKey::ShortcutMention, "Открыть меню ссылок"),
     (
         ConversationKey::HintPlan,
-        "describe your task to generate plan",
+        "Опишите задачу, чтобы составить план",
     ),
     (
         ConversationKey::HintGoal,
@@ -6803,7 +6803,7 @@ pub const ru: Dictionary = &[
     ),
     (
         ConversationKey::PlaceholderPlan,
-        "describe your task to generate plan",
+        "Опишите задачу, чтобы составить план",
     ),
     (
         ConversationKey::PlaceholderDefault,
@@ -7601,7 +7601,7 @@ pub const pt: Dictionary = &[
     (ConversationKey::ShortcutMention, "Abrir menu de referência"),
     (
         ConversationKey::HintPlan,
-        "describe your task to generate plan",
+        "Descreva sua tarefa para gerar um plano",
     ),
     (
         ConversationKey::HintGoal,
@@ -7613,7 +7613,7 @@ pub const pt: Dictionary = &[
     ),
     (
         ConversationKey::PlaceholderPlan,
-        "describe your task to generate plan",
+        "Descreva sua tarefa para gerar um plano",
     ),
     (
         ConversationKey::PlaceholderDefault,

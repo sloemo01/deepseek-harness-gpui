@@ -296,6 +296,12 @@ impl AgentPresetSeatView {
         }
     }
 
+    /// The texts in the interface language, which may change while this lives.
+    pub fn set_copy(&mut self, copy: AgentPresetCopy, cx: &mut Context<Self>) {
+        self.copy = copy;
+        cx.notify();
+    }
+
     /// Refresh a started-session chip without replaying a new-session introduction.
     pub fn set_composer(
         &mut self,
@@ -833,6 +839,11 @@ impl AgentPresetSectionView {
             viewer_scroll: ScrollHandle::new(),
             keepalive: Vec::new(),
         }
+    }
+
+    /// The texts in the interface language, which may change while this lives.
+    pub fn set_copy(&mut self, copy: AgentPresetCopy) {
+        self.copy = copy;
     }
 
     pub fn update(

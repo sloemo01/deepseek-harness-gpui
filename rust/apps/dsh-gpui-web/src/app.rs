@@ -736,7 +736,7 @@ impl Hero {
         let introduced = cx.weak_entity();
         let preset = cx.new(|cx| {
             AgentPresetSeatView::new(
-                AgentPresetCopy::new(Locale::En),
+                composer_preset::copy(cx),
                 SeatActions {
                     // The initial load starts after this entity is installed.
                     load: Rc::new(move |window, cx| {
@@ -1091,7 +1091,7 @@ impl Hero {
                 ..InputBarFacts::default()
             },
             variant: InputBarVariant::Hero,
-            language: Locale::En.code().into(),
+            language: codex::language(cx).into(),
             render_slot: None,
         }
     }
@@ -1169,7 +1169,7 @@ impl Hero {
                     Ok(_) => {
                         log::warn!("preset roster exceeded {MAX_AGENT_PRESETS} entries");
                         this.presets.error = Some(SeatError::Message(
-                            AgentPresetCopy::new(Locale::En)
+                            composer_preset::copy(cx)
                                 .t("standardUnavailable")
                                 .to_string(),
                         ));
@@ -1184,7 +1184,7 @@ impl Hero {
                     Err(error) => {
                         log::warn!("{error}");
                         this.presets.error = Some(SeatError::Message(
-                            AgentPresetCopy::new(Locale::En)
+                            composer_preset::copy(cx)
                                 .t("standardUnavailable")
                                 .to_string(),
                         ));
@@ -1822,7 +1822,7 @@ impl Hero {
         let workspace_chip = render_workspace_chip(
             label.as_deref(),
             self.workspace_open,
-            Locale::En.code(),
+            codex::language(cx),
             &dispatch,
             cx,
         );

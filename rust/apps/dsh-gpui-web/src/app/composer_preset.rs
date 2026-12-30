@@ -138,7 +138,8 @@ fn refusal(error: transport::UnaryFailure) -> String {
     }
 }
 
-fn copy(cx: &App) -> AgentPresetCopy {
+/// The preset texts in the interface language.
+pub(super) fn copy(cx: &App) -> AgentPresetCopy {
     AgentPresetCopy::new(cx.global::<Catalog>().locale())
 }
 

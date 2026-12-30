@@ -770,6 +770,8 @@ impl Hero {
         fold_namespace(&mut self.settings.general, ns, value);
         if ns == "locale" {
             if set_language(&self.settings.general.language, cx) {
+                let copy = super::composer_preset::copy(cx);
+                self.preset.update(cx, |preset, cx| preset.set_copy(copy, cx));
                 cx.refresh_windows();
             }
         }

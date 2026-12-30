@@ -457,10 +457,10 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
             "搜索快捷键",
             "ショートカットを検索",
             "Buscar atajos",
-            "Raccourcis de recherche",
-            "Suchverknüpfungen",
+            "Rechercher des raccourcis",
+            "Tastaturkürzel suchen",
             "Поиск сочетаний клавиш",
-            "Atalhos de pesquisa",
+            "Pesquisar atalhos",
         ],
         "close" => [
             "Close keyboard shortcuts",

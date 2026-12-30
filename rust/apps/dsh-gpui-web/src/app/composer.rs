@@ -3618,6 +3618,22 @@ mod start_tests {
         dsh_ui_prelude::touch::set(false);
     }
 
+    /// The message box asks in the interface language, also after it changes.
+    #[gpui::test]
+    fn the_message_box_speaks_the_interface_language(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (chat, cx) = cx.add_window_view(|window, cx| Hero::new_before_host(window, cx));
+        chat.update_in(cx, |chat, window, cx| {
+            let view = json!({"ns": "locale", "revision": 1, "value": {"preference": "de"}});
+            chat.adopt_settings_view(&view, window, cx);
+            assert_eq!(Hero::composer_props(700.0, cx).language, "de");
+        });
+    }
+
     /// The card is as high as a suggestion that takes more than one line, and
     /// keeps its height when a short one comes.
     #[gpui::test]

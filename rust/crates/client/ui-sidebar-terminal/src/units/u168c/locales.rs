@@ -218,9 +218,9 @@ pub const ES: &[(&str, &str)] = &[
         "Falló la recuperación del terminal: {message}",
     ),
     ("retryRecovery", "Reintentar la recuperación del terminal"),
-    ("shell", "Elige concha"),
+    ("shell", "Elige un shell"),
     ("shellLoading", "Cargando proyectiles…"),
-    ("shellEmpty", "No hay conchas disponibles"),
+    ("shellEmpty", "No hay shells disponibles"),
     (
         "description",
         "Ejecutar comandos en el espacio de trabajo de sesión",
@@ -295,7 +295,7 @@ pub const FR: &[(&str, &str)] = &[
     ("retryRecovery", "Réessayez la récupération du terminal"),
     ("shell", "Choisissez la coque"),
     ("shellLoading", "Chargement des obus…"),
-    ("shellEmpty", "Aucune coquille disponible"),
+    ("shellEmpty", "Aucun shell disponible"),
     (
         "description",
         "Exécuter des commandes dans l’espace de travail de la session",
@@ -373,7 +373,7 @@ pub const DE: &[(&str, &str)] = &[
     ),
     ("shell", "Wählen Sie Shell"),
     ("shellLoading", "Granaten werden geladen…"),
-    ("shellEmpty", "Keine Muscheln verfügbar"),
+    ("shellEmpty", "Keine Shells verfügbar"),
     (
         "description",
         "Führen Sie Befehle im Sitzungsarbeitsbereich aus",
@@ -524,9 +524,9 @@ pub const PT: &[(&str, &str)] = &[
         "retryRecovery",
         "Tentar novamente a recuperação do terminal",
     ),
-    ("shell", "Escolha a concha"),
-    ("shellLoading", "Carregando conchas…"),
-    ("shellEmpty", "Não há conchas disponíveis"),
+    ("shell", "Escolha o shell"),
+    ("shellLoading", "Carregando shells…"),
+    ("shellEmpty", "Não há shells disponíveis"),
     (
         "description",
         "Execute comandos no espaço de trabalho Sessão",

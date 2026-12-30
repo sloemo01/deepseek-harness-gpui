@@ -10,8 +10,8 @@ use dsh_client_ui_shortcuts::units::u142c::{
     self as ui, Chord, ConfigStatus, Group, Modifier, Platform, ReferenceView, Row, SaveResult, Snapshot,
     Write, WriteEvent, gpui_key_identity,
 };
-use dsh_ui_prelude::Locale;
-use gpui::{AppContext, Context, Entity, Keystroke, Subscription, Window};
+use dsh_ui_prelude::{Catalog, Locale, Localize};
+use gpui::{App, AppContext, Context, Entity, Keystroke, Subscription, Window};
 use serde_json::{Value, json};
 
 use super::Hero;
@@ -60,6 +60,38 @@ const DESKTOP_COMMANDS: &[Command] = &[
 const DESKTOP_COMMANDS: &[Command] = &[];
 
 /// Every editable command this client offers.
+/// The interface language.
+fn locale(cx: &App) -> Locale {
+    cx.global::<Catalog>().locale()
+}
+
+/// The command's name in the interface language, from the page that owns it.
+fn label(command: &Command, cx: &App) -> String {
+    let (namespace, key) = match command.id {
+        "browser.new" => ("sidebarBrowser", "type.label"),
+        "shortcuts.open" => ("shortcuts", "open"),
+        "session.new" => ("sidebar", "session.new"),
+        "sidebar.left.toggle" => ("shortcuts.layout", "toggle"),
+        "session.search" => ("workspace", "search.sessions.aria"),
+        "workspace.add" => ("workspace", "workspace.add"),
+        "session.rename" => ("workspace", "rename.session.title"),
+        "session.fork" => ("workspace", "menu.fork"),
+        "session.archive" => ("workspace", "menu.archiveSession"),
+        "settings.open" => ("settings", "shortcut.open"),
+        "workspace.openLocal" => ("open-in-app", "open.tooltip"),
+        "sidebar.right.toggle" => ("sidebarRight", "command.toggle"),
+        "workspace.files" => ("sidebarFiles", "guide.title"),
+        TERMINAL_NEW => ("sidebarTerminal", "new"),
+        "pane.split" => ("sidebarRight", "dock.splitPane"),
+        "pane.fullscreen.toggle" => ("sidebarRight", "command.fullscreen"),
+        "page.refresh" => ("sidebarRight", "command.refresh"),
+        "page.close" => ("sidebarRight", "command.close"),
+        "session.toggleRead" => ("workspace", "shortcut.toggleRead"),
+        _ => return command.label.to_owned(),
+    };
+    cx.t(namespace, key).to_string()
+}
+
 fn commands() -> impl Iterator<Item = &'static Command> {
     COMMANDS
         .iter()
@@ -339,7 +371,7 @@ impl State {
             .map_or(0, |map| map.len())
     }
 
-    fn snapshot(&self) -> Snapshot {
+    fn snapshot(&self, cx: &App) -> Snapshot {
         let mut rows: Vec<Row> = commands()
             .map(|command| {
                 let chord = self.effective(command);
@@ -352,7 +384,7 @@ impl State {
                     .is_some();
                 Row::catalog(
                     command.id,
-                    command.label,
+                    label(command, cx),
                     keys,
                     command
                         .aliases
@@ -365,7 +397,7 @@ impl State {
                 )
             })
             .collect();
-        rows.extend(ui::fixed_commands(Locale::En).into_iter().map(|fixed| {
+        rows.extend(ui::fixed_commands(locale(cx)).into_iter().map(|fixed| {
             Row::fixed(
                 fixed.id,
                 fixed.label,
@@ -592,7 +624,7 @@ impl Hero {
         let view = cx.new(|cx| {
             ReferenceView::for_runtime(
                 ui::Runtime::Web,
-                Locale::En,
+                locale(cx),
                 platform,
                 Rc::new(gpui_key_identity),
                 describe,
@@ -604,9 +636,9 @@ impl Hero {
             cx.subscribe_in(&view, window, |hero, _, event: &WriteEvent, window, cx| {
                 hero.apply_shortcut_write(event.write.clone(), window, cx);
             });
-        let snapshot = state.borrow().snapshot();
+        let snapshot = state.borrow().snapshot(cx);
         view.update(cx, |view, cx| {
-            view.project(snapshot, Locale::En, window, cx)
+            view.project(snapshot, locale(cx), window, cx)
         });
         Shortcuts {
             view,
@@ -617,7 +649,12 @@ impl Hero {
 
     pub(super) fn open_shortcuts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let view = self.shortcuts.view.clone();
-        view.update(cx, |view, cx| view.show(window, cx));
+        // The language may have changed since the names were read.
+        let snapshot = self.shortcuts.state.borrow().snapshot(cx);
+        view.update(cx, |view, cx| {
+            view.project(snapshot, locale(cx), window, cx);
+            view.show(window, cx);
+        });
         cx.notify();
     }
 
@@ -657,11 +694,34 @@ impl Hero {
             }
         };
         drop(shortcuts);
-        let snapshot = state.borrow().snapshot();
+        let snapshot = state.borrow().snapshot(cx);
         let view = self.shortcuts.view.clone();
         view.update(cx, |view, cx| {
-            view.project(snapshot, Locale::En, window, cx);
+            view.project(snapshot, locale(cx), window, cx);
             view.settle(&write, result, window, cx);
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::BorrowAppContext as _;
+
+    /// Each command has a name in every language, and the English one is the
+    /// name it is searched by.
+    #[gpui::test]
+    fn every_command_is_named_in_the_interface_language(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            Catalog::init(cx, Locale::En);
+            for command in COMMANDS.iter().chain([&BROWSER_COMMAND]) {
+                assert_eq!(label(command, cx).to_lowercase(), command.label.to_lowercase());
+            }
+            for locale in Locale::ALL.into_iter().filter(|locale| *locale != Locale::En) {
+                cx.update_global::<Catalog, _>(|catalog, _| catalog.set_locale(locale));
+                let named = COMMANDS.iter().filter(|command| label(command, cx) != command.label);
+                assert_eq!(named.count(), COMMANDS.len(), "{}", locale.code());
+            }
         });
     }
 }

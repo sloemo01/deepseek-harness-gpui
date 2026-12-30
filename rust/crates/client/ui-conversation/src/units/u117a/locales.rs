@@ -1922,7 +1922,7 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
     ),
     ("es", "shortcut.slash", "Abrir menú de comandos"),
     ("es", "shortcut.mention", "Abrir menú de referencia"),
-    ("es", "hint.plan", "describe your task to generate plan"),
+    ("es", "hint.plan", "Describe tu tarea para generar un plan"),
     (
         "es",
         "hint.goal",
@@ -1936,7 +1936,7 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
     (
         "es",
         "placeholder.plan",
-        "describe your task to generate plan",
+        "Describe tu tarea para generar un plan",
     ),
     (
         "es",
@@ -2722,7 +2722,7 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
     ),
     ("fr", "shortcut.slash", "Ouvrir le menu des commandes"),
     ("fr", "shortcut.mention", "Ouvrir le menu de référence"),
-    ("fr", "hint.plan", "describe your task to generate plan"),
+    ("fr", "hint.plan", "Décrivez votre tâche pour générer un plan"),
     (
         "fr",
         "hint.goal",
@@ -2736,7 +2736,7 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
     (
         "fr",
         "placeholder.plan",
-        "describe your task to generate plan",
+        "Décrivez votre tâche pour générer un plan",
     ),
     (
         "fr",
@@ -3518,7 +3518,7 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
     ),
     ("de", "shortcut.slash", "Befehlsmenü öffnen"),
     ("de", "shortcut.mention", "Referenzmenü öffnen"),
-    ("de", "hint.plan", "describe your task to generate plan"),
+    ("de", "hint.plan", "Beschreiben Sie Ihre Aufgabe, um einen Plan zu erstellen"),
     (
         "de",
         "hint.goal",
@@ -3532,7 +3532,7 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
     (
         "de",
         "placeholder.plan",
-        "describe your task to generate plan",
+        "Beschreiben Sie Ihre Aufgabe, um einen Plan zu erstellen",
     ),
     (
         "de",
@@ -4298,7 +4298,7 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
     ),
     ("ru", "shortcut.slash", "Открыть меню команд"),
     ("ru", "shortcut.mention", "Открыть меню ссылок"),
-    ("ru", "hint.plan", "describe your task to generate plan"),
+    ("ru", "hint.plan", "Опишите задачу, чтобы составить план"),
     ("ru", "hint.goal", "опишите цель долгосрочной задачи"),
     (
         "ru",
@@ -4308,7 +4308,7 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
     (
         "ru",
         "placeholder.plan",
-        "describe your task to generate plan",
+        "Опишите задачу, чтобы составить план",
     ),
     (
         "ru",
@@ -5046,7 +5046,7 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
     ),
     ("pt", "shortcut.slash", "Abrir menu de comando"),
     ("pt", "shortcut.mention", "Abrir menu de referência"),
-    ("pt", "hint.plan", "describe your task to generate plan"),
+    ("pt", "hint.plan", "Descreva sua tarefa para gerar um plano"),
     (
         "pt",
         "hint.goal",
@@ -5060,7 +5060,7 @@ pub const MESSAGES: &[(&str, &str, &str)] = &[
     (
         "pt",
         "placeholder.plan",
-        "describe your task to generate plan",
+        "Descreva sua tarefa para gerar um plano",
     ),
     (
         "pt",

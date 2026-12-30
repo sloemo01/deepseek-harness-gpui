@@ -100,7 +100,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             _ => return None,
         },
         Locale::Es => match key {
-            "title" => "Concha",
+            "title" => "Shell",
             "description" => {
                 "Limite cuánto tiempo puede ejecutarse cada comando y cuánto puede generar."
             }
@@ -127,7 +127,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             _ => return None,
         },
         Locale::Fr => match key {
-            "title" => "Coquille",
+            "title" => "Shell",
             "description" => {
                 "Limitez la durée d'exécution de chaque commande et le volume de résultats qu'elle peut générer."
             }
@@ -156,7 +156,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             _ => return None,
         },
         Locale::De => match key {
-            "title" => "Muschel",
+            "title" => "Shell",
             "description" => {
                 "Begrenzen Sie, wie lange jeder Befehl ausgeführt werden darf und wie viel er ausgeben darf."
             }
@@ -212,7 +212,7 @@ pub fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
             _ => return None,
         },
         Locale::Pt => match key {
-            "title" => "Concha",
+            "title" => "Shell",
             "description" => {
                 "Limite quanto tempo cada comando pode ser executado e quanto ele pode gerar."
             }

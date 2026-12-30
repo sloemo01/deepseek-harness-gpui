@@ -136,6 +136,7 @@ impl Hero {
     ) -> AnyElement {
         let developer_tools = self.settings.general.developer_tools;
         let state = self.presets_section.state.clone();
+        let locale = cx.global::<dsh_ui_prelude::Catalog>().locale();
         let view = match &self.presets_section.view {
             Some(view) => view.clone(),
             None => {
@@ -190,7 +191,7 @@ impl Hero {
                 };
                 let view = cx.new(|cx| {
                     AgentPresetSectionView::new(
-                        AgentPresetCopy::new(Locale::En),
+                        AgentPresetCopy::new(locale),
                         actions,
                         window,
                         cx,
@@ -201,6 +202,7 @@ impl Hero {
             }
         };
         view.update(cx, |view, cx| {
+            view.set_copy(AgentPresetCopy::new(locale));
             view.update(state, developer_tools, window, cx)
         });
         view.into_any_element()
