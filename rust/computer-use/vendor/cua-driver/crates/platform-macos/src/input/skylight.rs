@@ -818,6 +818,82 @@ pub fn main_connection_id() -> Option<u32> {
     connection_id_fn().map(|f| unsafe { f() })
 }
 
+type SetWindowPropertyFn = unsafe extern "C" fn(u32, u32, *const c_void, *const c_void) -> i32;
+
+fn set_window_property_fn() -> Option<SetWindowPropertyFn> {
+    static SYM: OnceLock<Option<SetWindowPropertyFn>> = OnceLock::new();
+    *SYM.get_or_init(|| find_sym(b"SLSSetWindowProperty\0").map(|p| unsafe { as_fn(p) }))
+}
+
+/// Ask macOS to skip `window_id` when the person picks a window for a
+/// screenshot, so that a click-through overlay is not picked in place of the
+/// window under it. It changes nothing else about the window.
+///
+/// Where macOS lacks the call or refuses it, this says so once and goes on.
+pub(crate) fn skip_in_screenshot_window_selection(window_id: u32) {
+    static TOLD: std::sync::Once = std::sync::Once::new();
+    let done = skip_window_selection(main_connection_id(), set_window_property_fn(), window_id);
+    if let Err(reason) = done {
+        TOLD.call_once(|| tracing::warn!("a screenshot may pick the agent overlay: {reason}"));
+    }
+}
+
+fn skip_window_selection(
+    connection: Option<u32>,
+    set_property: Option<SetWindowPropertyFn>,
+    window_id: u32,
+) -> Result<(), String> {
+    use core_foundation::{base::TCFType, boolean::CFBoolean, string::CFString};
+
+    let (Some(connection), Some(set_property)) = (connection, set_property) else {
+        return Err("SLSSetWindowProperty is not available".into());
+    };
+    let key = CFString::from_static_string("IgnoreForScreencaptureWindowSelection");
+    let value = CFBoolean::true_value();
+    // SAFETY: both objects live until the call returns.
+    let status = unsafe {
+        set_property(
+            connection,
+            window_id,
+            key.as_concrete_TypeRef() as *const c_void,
+            value.as_concrete_TypeRef() as *const c_void,
+        )
+    };
+    match status {
+        0 => Ok(()),
+        status => Err(format!("SLSSetWindowProperty answered {status}")),
+    }
+}
+
+#[cfg(test)]
+mod screenshot_selection_tests {
+    use super::*;
+    use core_foundation::{base::TCFType, string::CFString};
+    use std::sync::Mutex;
+
+    static SENT: Mutex<Vec<(u32, u32, String, bool)>> = Mutex::new(Vec::new());
+
+    unsafe extern "C" fn record(connection: u32, window: u32, key: *const c_void, value: *const c_void) -> i32 {
+        let key = CFString::wrap_under_get_rule(key as _).to_string();
+        let yes = core_foundation::boolean::CFBoolean::true_value();
+        let truth = value == yes.as_concrete_TypeRef() as *const c_void;
+        SENT.lock().unwrap().push((connection, window, key, truth));
+        i32::from(window == 0)
+    }
+
+    #[test]
+    fn the_overlay_asks_to_be_skipped_and_goes_on_where_it_cannot() {
+        assert_eq!(skip_window_selection(Some(7), Some(record), 42), Ok(()));
+        assert_eq!(
+            SENT.lock().unwrap().as_slice(),
+            [(7, 42, "IgnoreForScreencaptureWindowSelection".to_owned(), true)]
+        );
+        assert!(skip_window_selection(Some(7), Some(record), 0).is_err());
+        assert!(skip_window_selection(Some(7), None, 42).is_err());
+        assert!(skip_window_selection(None, Some(record), 42).is_err());
+    }
+}
+
 /// WindowServer's parent window of `window_id`, when it has one.
 ///
 /// A child window (`-[NSWindow addChildWindow:]`) is recorded with its parent

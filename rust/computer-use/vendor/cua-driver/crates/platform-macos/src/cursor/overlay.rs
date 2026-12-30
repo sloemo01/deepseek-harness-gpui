@@ -1057,11 +1057,14 @@ unsafe fn create_surface(
 
     let number: isize = msg_send![win, windowNumber];
     let _: () = msg_send![tile_layer, release]; // owned by the root layer
+    let window_id = u32::try_from(number).ok()?;
+    // Before the window is first shown.
+    crate::input::skylight::skip_in_screenshot_window_selection(window_id);
     Some(DisplaySurface {
         geometry: d.surface_geometry(),
         win_ptr: win as usize,
         layer_ptr: tile_layer as usize,
-        window_id: u32::try_from(number).ok()?,
+        window_id,
     })
 }
 
