@@ -411,7 +411,10 @@ fn define(
         .on_hover(steps::track_hover(key))
         .when(face.expandable, |row| {
             let (key, hero) = (key.to_owned(), hero.clone());
-            row.cursor_pointer().on_click(move |_, _, cx| {
+            row.cursor_pointer().on_click(move |event, _, cx| {
+                if super::selection::dragged(event) {
+                    return;
+                }
                 let key = key.clone();
                 let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
             })

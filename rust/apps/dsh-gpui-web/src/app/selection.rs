@@ -280,6 +280,20 @@ pub(super) fn copy_action(
     super::quotes::finger_actions(bounds, layer, text, selection.clone(), None, cx)
 }
 
+/// How far the pointer may move between press and release of a click.
+pub(super) fn click_slop() -> Pixels {
+    px(touch::pick(10.0, 4.0))
+}
+
+/// Whether a click ends a selection by dragging rather than asks for what it is on.
+pub(super) fn dragged(event: &gpui::ClickEvent) -> bool {
+    let gpui::ClickEvent::Mouse(click) = event else {
+        return false;
+    };
+    let moved = click.up.position - click.down.position;
+    f32::from(moved.x).hypot(f32::from(moved.y)) > f32::from(click_slop())
+}
+
 /// How far `at` lies past an edge: negative above, positive below.
 fn past_edge(at: Pixels, top: Pixels, bottom: Pixels) -> f32 {
     f32::from((at - top).min(px(0.0)) + (at - bottom).max(px(0.0)))
@@ -414,5 +428,65 @@ mod tests {
         assert_eq!(scroll(true, point(px(-50.0), px(0.0))), px(0.0));
         assert_eq!(scroll(true, point(px(0.0), px(-50.0))), px(-50.0));
         assert_eq!(scroll(false, point(px(-50.0), px(0.0))), px(-100.0), "a wheel still turns");
+    }
+
+    /// A link over a row that folds, as a tool row holds one.
+    struct Clicks {
+        opened: Rc<std::cell::Cell<usize>>,
+        folded: Rc<std::cell::Cell<usize>>,
+    }
+
+    impl Render for Clicks {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use gpui::StatefulInteractiveElement as _;
+            let (opened, folded) = (self.opened.clone(), self.folded.clone());
+            div()
+                .id("row")
+                .w(px(300.0))
+                .h(px(60.0))
+                .on_click(move |event, _, _| {
+                    if !dragged(event) {
+                        folded.set(folded.get() + 1);
+                    }
+                })
+                .child(
+                    gpui::InteractiveText::new("link", gpui::StyledText::new("a rather long link"))
+                        .click_slop(click_slop())
+                        .on_click(vec![0..18], move |_, _, cx| {
+                            opened.set(opened.get() + 1);
+                            cx.stop_propagation();
+                        }),
+                )
+        }
+    }
+
+    fn press_and_release(cx: &mut VisualTestContext, from: gpui::Point<Pixels>, to: gpui::Point<Pixels>, clicks: usize) {
+        let button = MouseButton::Left;
+        let down = MouseDownEvent { button, position: from, click_count: clicks, ..Default::default() };
+        let up = MouseUpEvent { button, position: to, click_count: clicks, ..Default::default() };
+        cx.update(|window, cx| window.dispatch_event(gpui::PlatformInput::MouseDown(down), cx));
+        cx.simulate_mouse_move(to, button, gpui::Modifiers::default());
+        cx.update(|window, cx| window.dispatch_event(gpui::PlatformInput::MouseUp(up), cx));
+        cx.run_until_parked();
+    }
+
+    #[gpui::test]
+    fn selecting_over_a_link_or_a_row_neither_opens_nor_folds(cx: &mut TestAppContext) {
+        let opened = Rc::new(std::cell::Cell::new(0));
+        let folded = Rc::new(std::cell::Cell::new(0));
+        let (_, cx) = cx.add_window_view(|_, _| Clicks { opened: opened.clone(), folded: folded.clone() });
+        cx.run_until_parked();
+        let (from, to) = (point(px(2.0), px(8.0)), point(px(60.0), px(8.0)));
+        press_and_release(cx, from, to, 1);
+        assert_eq!((opened.get(), folded.get()), (0, 0), "a drag over the link");
+        press_and_release(cx, from, from, 1);
+        assert_eq!((opened.get(), folded.get()), (1, 0), "a click opens the link alone");
+        press_and_release(cx, from, from, 2);
+        assert_eq!((opened.get(), folded.get()), (1, 0), "the second click of a double click");
+        let (from, to) = (point(px(2.0), px(40.0)), point(px(60.0), px(40.0)));
+        press_and_release(cx, from, to, 1);
+        assert_eq!(folded.get(), 0, "a drag over the row");
+        press_and_release(cx, from, from, 1);
+        assert_eq!(folded.get(), 1, "a click folds it");
     }
 }

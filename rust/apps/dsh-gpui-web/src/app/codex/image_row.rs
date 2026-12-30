@@ -93,7 +93,10 @@ pub(crate) fn row(
         .and_then(|result| details(result.meta.as_ref()?, |key| t(cx, key)));
     let toggle = {
         let (key, hero) = (key.to_owned(), hero.clone());
-        move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut App| {
+        move |event: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut App| {
+            if super::super::selection::dragged(event) {
+                return;
+            }
             let key = key.clone();
             let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
         }

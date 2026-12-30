@@ -129,8 +129,11 @@ fn rail(
                 window.refresh();
             }
         })
-        .on_click(move |_, window, cx| {
+        .on_click(move |event, window, cx| {
             cx.stop_propagation();
+            if super::selection::dragged(event) {
+                return;
+            }
             set_hover(&target, false);
             click(window, cx);
         })

@@ -1925,7 +1925,8 @@ pub(super) fn render_line(
                         .absolute()
                         .inset_0(),
                     )
-                    .on_click(move |_, _, cx| {
+                    .on_click(move |event, _, cx| {
+                        if super::selection::dragged(event) { return; }
                         let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle.clone(), cx));
                     });
             }
@@ -2072,7 +2073,8 @@ pub(super) fn render_line(
                             ),
                     )
                 })
-                .on_click(move |_, window, cx| {
+                .on_click(move |event, window, cx| {
+                    if super::selection::dragged(event) { return; }
                     let _ = toggle_hero.update(cx, |hero, cx| {
                         hero.toggle_turn(toggle_key.clone(), cx);
                         if !open && let Some(summary_seq) = summary_event_seq {
@@ -2372,7 +2374,8 @@ pub(super) fn render_line(
                             .cursor_pointer()
                             .text_color(tone)
                             .on_hover(super::steps::track_hover(key))
-                            .on_click(move |_, _, cx| {
+                            .on_click(move |event, _, cx| {
+                                if super::selection::dragged(event) { return; }
                                 let toggle = toggle.clone();
                                 let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
                             })
@@ -3027,7 +3030,8 @@ pub(super) fn render_line(
                 .when(!stopped && *foldable, |row| {
                     row.cursor_pointer()
                         .on_hover(super::steps::track_hover(key))
-                        .on_click(move |_, _, cx| {
+                        .on_click(move |event, _, cx| {
+                            if super::selection::dragged(event) { return; }
                             let toggle = toggle.clone();
                             let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
                         })

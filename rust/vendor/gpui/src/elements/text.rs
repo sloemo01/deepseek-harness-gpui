@@ -935,17 +935,21 @@ pub struct InteractiveText {
     tooltip_builder: Option<Rc<dyn Fn(usize, &mut Window, &mut App) -> Option<AnyView>>>,
     tooltip_id: Option<TooltipId>,
     clickable_ranges: Vec<Range<usize>>,
+    click_slop: Pixels,
 }
 
 struct InteractiveTextClickEvent {
     mouse_down_index: usize,
     mouse_up_index: usize,
+    /// The press and release select text rather than click.
+    selects: bool,
 }
 
 #[doc(hidden)]
 #[derive(Default)]
 pub struct InteractiveTextState {
     mouse_down_index: Rc<Cell<Option<usize>>>,
+    mouse_down_position: Rc<Cell<Point<Pixels>>>,
     hovered_index: Rc<Cell<Option<usize>>>,
     active_tooltip: Rc<RefCell<Option<ActiveTooltip>>>,
 }
@@ -962,11 +966,19 @@ impl InteractiveText {
             tooltip_builder: None,
             tooltip_id: None,
             clickable_ranges: Vec::new(),
+            click_slop: px(4.),
         }
     }
 
+    /// How far the pointer may move between press and release of a click.
+    /// A finger moves more than a mouse.
+    pub fn click_slop(mut self, slop: Pixels) -> Self {
+        self.click_slop = slop;
+        self
+    }
+
     /// on_click is called when the user clicks on one of the given ranges, passing the index of
-    /// the clicked range.
+    /// the clicked range. Dragging, a repeated click and a shift-click select text and click nothing.
     pub fn on_click(
         mut self,
         ranges: Vec<Range<usize>>,
@@ -976,7 +988,12 @@ impl InteractiveText {
             for (range_ix, range) in ranges.iter().enumerate() {
                 if range.contains(&event.mouse_down_index) && range.contains(&event.mouse_up_index)
                 {
-                    listener(range_ix, window, cx);
+                    if event.selects {
+                        // Nor does what lies around the link take it.
+                        cx.stop_propagation();
+                    } else {
+                        listener(range_ix, window, cx);
+                    }
                 }
             }
         }));
@@ -1097,11 +1114,14 @@ impl Element for InteractiveText {
 
                     let text_layout = text_layout.clone();
                     let mouse_down = interactive_state.mouse_down_index.clone();
+                    let pressed_at = interactive_state.mouse_down_position.clone();
+                    let click_slop = self.click_slop;
                     // A tap can press and release within one frame, so both are
                     // listened for at all times.
                     window.on_mouse_event({
                         let (hitbox, mouse_down) = (hitbox.clone(), mouse_down.clone());
                         let text_layout = text_layout.clone();
+                        let pressed_at = pressed_at.clone();
                         move |event: &MouseDownEvent, phase, window, _| {
                             // The other buttons open menus.
                             if phase == DispatchPhase::Bubble
@@ -1111,6 +1131,7 @@ impl Element for InteractiveText {
                                     text_layout.index_for_position(event.position)
                             {
                                 mouse_down.set(Some(mouse_down_index));
+                                pressed_at.set(event.position);
                                 window.refresh();
                             }
                         }
@@ -1126,11 +1147,16 @@ impl Element for InteractiveText {
                                     && let Ok(mouse_up_index) =
                                         text_layout.index_for_position(event.position)
                                 {
+                                    let moved = event.position - pressed_at.get();
+                                    let selects = event.click_count > 1
+                                        || event.modifiers.shift
+                                        || f32::from(moved.x).hypot(f32::from(moved.y)) > f32::from(click_slop);
                                     click_listener(
                                         &clickable_ranges,
                                         InteractiveTextClickEvent {
                                             mouse_down_index,
                                             mouse_up_index,
+                                            selects,
                                         },
                                         window,
                                         cx,

@@ -540,9 +540,12 @@ pub(super) fn link(
         .flex_initial()
         .cursor_pointer()
         .text_color(color)
-        .on_click(move |_, window, cx| {
+        .on_click(move |event, window, cx| {
             cx.stop_propagation();
-            open(window, cx);
+            let repeated = matches!(event, gpui::ClickEvent::Mouse(click) if click.up.click_count > 1);
+            if !repeated && !super::selection::dragged(event) {
+                open(window, cx);
+            }
         })
         .on_mouse_down(
             gpui::MouseButton::Right,
@@ -610,6 +613,7 @@ fn file_summary(
     let menu_layout = layout.clone();
     let menu_source = source.clone();
     let text = InteractiveText::new(SharedString::from(format!("{key}:paths")), text)
+        .click_slop(super::selection::click_slop())
         .on_click(ranges.clone(), move |index, window, cx| {
             if let Some((_, path)) = click_targets.get(index) {
                 cx.stop_propagation();
@@ -908,7 +912,10 @@ pub(super) fn retry(
                 .line_height(px(HEADER_HEIGHT + typ.delta()))
                 .text_color(color)
                 .cursor_pointer()
-                .on_click(move |_, _, cx| {
+                .on_click(move |event, _, cx| {
+                    if super::selection::dragged(event) {
+                        return;
+                    }
                     let (key, hero) = toggle.clone();
                     let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
                 })
@@ -1108,7 +1115,10 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
         .text_color(color)
         .when(expandable, |row| {
             let (key, hero) = (key.clone(), hero.clone());
-            row.cursor_pointer().on_click(move |_, _, cx| {
+            row.cursor_pointer().on_click(move |event, _, cx| {
+                if super::selection::dragged(event) {
+                    return;
+                }
                 let key = key.clone();
                 let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
             })
@@ -1314,7 +1324,10 @@ fn program_row(
         .text_color(color)
         .when(toggles, |row| {
             let (key, hero) = (key.to_owned(), hero.clone());
-            row.cursor_pointer().on_click(move |_, _, cx| {
+            row.cursor_pointer().on_click(move |event, _, cx| {
+                if super::selection::dragged(event) {
+                    return;
+                }
                 let key = key.clone();
                 let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
             })
@@ -1535,7 +1548,10 @@ pub(super) fn group(
         .cursor_pointer()
         .on_click({
             let (key, hero, open) = (group.key.to_owned(), hero.clone(), group.expanded);
-            move |_, _, cx| {
+            move |event, _, cx| {
+                if super::selection::dragged(event) {
+                    return;
+                }
                 if !open && disclosure != Disclosure::Closing {
                     opened(&key, running);
                 }

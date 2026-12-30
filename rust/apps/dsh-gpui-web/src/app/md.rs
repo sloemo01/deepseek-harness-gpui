@@ -541,6 +541,7 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
         let (hover_id, hover_ranges) = (id.clone(), ranges.clone());
         let (menu_id, menu_targets) = (id.clone(), targets.clone());
         let text = InteractiveText::new(id.clone(), styled)
+            .click_slop(super::selection::click_slop())
             .on_click(ranges.clone(), move |ix, window, cx| match targets.get(ix) {
                 Some(Target::File(file)) => {
                     if let Some(open) = &open {
