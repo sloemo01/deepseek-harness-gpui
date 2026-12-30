@@ -67,6 +67,8 @@ const ENTERING: usize = 8;
 /// How long the rows of a chat that was just opened take their height at once,
 /// while its pictures load.
 const SETTLING: Duration = Duration::from_millis(1_200);
+/// How long room under the last row waits for the rows of the next update.
+const TAIL_HOLD: Duration = Duration::from_millis(500);
 /// The same for a row whose column became wider or narrower. The parts of it
 /// that are out of sight are measured a frame later.
 const REFLOWING: Duration = Duration::from_millis(100);
@@ -324,7 +326,9 @@ struct Row {
     born: Option<Instant>,
     height: Option<Box<Height>>,
     /// Height that rows which went away leave above this one.
-    hole: Option<Box<Spring>>,
+    hole: Option<Box<Gap>>,
+    /// The same under the row, for rows that went from the end.
+    tail: Option<Box<Gap>>,
     texts: Vec<(&'static str, Reveal)>,
     preview: Option<Box<Preview>>,
     heading: Option<Box<GroupHeading>>,
@@ -410,6 +414,31 @@ pub(super) struct Previewed {
     pub(super) before: SharedString,
     /// How far it has, from 0 to 1.
     pub(super) share: f32,
+}
+
+struct Gap {
+    spring: Spring,
+    /// Set while it waits to be taken over.
+    until: Option<Instant>,
+    at: Option<Instant>,
+}
+
+impl Gap {
+    fn new(room: f32, until: Option<Instant>) -> Box<Self> {
+        let mut spring = Spring::from_duration(room.min(GROW_MAX), GROW, 0.0);
+        spring.set_target(0.0);
+        Box::new(Self { spring, until, at: None })
+    }
+
+    /// Whether it has not closed yet. Its first step is empty, as that of a
+    /// row which comes in the same frame, so the two add up.
+    fn advance(&mut self, now: Instant) -> bool {
+        if self.until.is_some_and(|until| now < until) {
+            return true;
+        }
+        let dt = self.at.replace(now).map_or(0.0, |at| seconds(at, now));
+        self.spring.step(dt)
+    }
 }
 
 struct Height {
@@ -589,6 +618,8 @@ impl Rows {
             turn_alias |= line.key().is_some_and(|key| key.starts_with("turn:"));
         }
         let mut taken: HashSet<&str> = HashSet::new();
+        // The key each of those goes on under.
+        let mut renamed: HashMap<&str, &str> = HashMap::new();
         let mut arrivals: Vec<(usize, &ChatLine)> = Vec::new();
         for (ix, line) in next.iter().enumerate() {
             let Some(key) = line.key().filter(added) else {
@@ -607,6 +638,7 @@ impl Rows {
             match from.and_then(ChatLine::key) {
                 Some(from) => {
                     taken.insert(from);
+                    renamed.insert(from, key);
                     if let Some(row) = state.rows.remove(from) {
                         state.rows.insert(key.to_owned(), row);
                     }
@@ -648,30 +680,70 @@ impl Rows {
                     }
                 }
             }
-            let room: f32 = gone
-                .iter()
-                .filter_map(|(_, line)| line.key())
-                .filter(|key| !taken.contains(key))
-                .filter_map(|key| state.rows.get(key)?.height.as_ref())
-                .filter(|height| height.frame + 1 >= shown)
-                .map(|height| height.spring.value())
-                .sum();
-            let first = gone
-                .iter()
-                .find(|(_, line)| line.key().is_some_and(|key| !taken.contains(key)))
-                .map(|(ix, _)| *ix);
-            if let Some(first) = first.filter(|_| room > 0.0 && !prefix.iter().chain(next).any(ChatLine::flying)) {
-                let after = before[first..]
-                    .iter()
-                    .filter_map(ChatLine::key)
-                    .find(|key| new.contains(key));
-                let holder = after.or_else(|| prefix.iter().chain(next).rev().find_map(ChatLine::key));
-                if let Some(holder) = holder {
+            // Rows that come under waiting room grow into it: it moves below
+            // the last of them and closes as they open.
+            let keys_next: Vec<&str> = next.iter().filter_map(ChatLine::key).collect();
+            let holder = keys_next.iter().position(|key| state.rows.get(*key).is_some_and(|row| row.tail.is_some()));
+            if let Some((holder, last)) = holder.zip(keys_next.last().copied())
+                && !old.contains(last)
+                && !renamed.values().any(|to| *to == last)
+                && let Some(tail) = state.rows.get_mut(keys_next[holder]).and_then(|row| row.tail.take())
+            {
+                for key in &keys_next[holder + 1..] {
+                    if let Some(row) = state.rows.get_mut(*key)
+                        && row.born.is_some_and(|born| born > now)
+                    {
+                        row.born = Some(now);
+                    }
+                }
+                state.rows.entry(last.to_owned()).or_default().tail = Some(Gap::new(tail.spring.value(), None));
+            }
+            // The room of rows that went stays over the next row that is still
+            // there, under its old key or a new one, and closes while the new
+            // rows grow. Over any other row, what is between would jump.
+            let mut holes: Vec<(Option<&str>, f32)> = Vec::new();
+            let mut room = 0.0;
+            for key in before.iter().filter_map(ChatLine::key) {
+                if let Some(stays) = renamed.get(key).or_else(|| new.get(key)) {
+                    if room > 0.0 {
+                        holes.push((Some(*stays), room));
+                        room = 0.0;
+                    }
+                } else if let Some(height) = state.rows.get(key).and_then(|row| row.height.as_ref())
+                    && height.frame + 1 >= shown
+                {
+                    room += height.spring.value()
+                        + state.rows.get(key).and_then(|row| row.tail.as_ref()).map_or(0.0, |tail| tail.spring.value());
+                }
+            }
+            if room > 0.0 {
+                let last = prefix.iter().chain(next).rev().find_map(ChatLine::key);
+                // Nothing came under the rows that went from the end: their
+                // room stays below, or the rows above would move down.
+                let below = last.filter(|&key| {
+                    old.contains(key) || !new.contains(key) || renamed.values().any(|to| *to == key)
+                });
+                if let Some(key) = below {
+                    if !prefix.iter().chain(next).any(ChatLine::flying) {
+                        let row = state.rows.entry(key.to_owned()).or_default();
+                        let room = room + row.tail.as_ref().map_or(0.0, |tail| tail.spring.value());
+                        // A fold closed by hand closes at once.
+                        row.tail = Some(Gap::new(room, (change == Change::Arrived).then(|| now + TAIL_HOLD)));
+                    }
+                } else {
+                    holes.push((last, room));
+                }
+            }
+            if !prefix.iter().chain(next).any(ChatLine::flying) {
+                for (holder, room) in holes {
+                    let Some(holder) = holder else { continue };
                     let row = state.rows.entry(holder.to_owned()).or_default();
-                    let room = room + row.hole.as_ref().map_or(0.0, |hole| hole.value());
-                    let mut hole = Spring::from_duration(room.min(GROW_MAX), GROW, 0.0);
-                    hole.set_target(0.0);
-                    row.hole = Some(Box::new(hole));
+                    // A new row under its own hole starts as the hole does.
+                    if row.born.is_some_and(|born| born > now) {
+                        row.born = Some(now);
+                    }
+                    let room = room + row.hole.as_ref().map_or(0.0, |hole| hole.spring.value());
+                    row.hole = Some(Gap::new(room, None));
                 }
             }
         }
@@ -991,7 +1063,7 @@ impl Rows {
         } else {
             row
         };
-        Seat { rows: self.clone(), key: key.to_owned(), row, column, hole: 0.0, direct, closing, retiring }.into_any_element()
+        Seat { rows: self.clone(), key: key.to_owned(), row, column, hole: 0.0, tail: 0.0, direct, closing, retiring }.into_any_element()
     }
 }
 
@@ -1047,6 +1119,7 @@ struct Seat {
     row: AnyElement,
     column: f32,
     hole: f32,
+    tail: f32,
     direct: bool,
     closing: bool,
     retiring: bool,
@@ -1063,12 +1136,21 @@ impl Seat {
         let frame = state.frame;
         let row = state.rows.get_mut(&self.key)?;
         if let Some(hole) = &mut row.hole {
-            let moving = hole.tick();
-            self.hole = hole.value();
+            let moving = hole.advance(now);
+            self.hole = hole.spring.value();
             if moving {
                 window.request_frame_here();
             } else {
                 row.hole = None;
+            }
+        }
+        if let Some(tail) = &mut row.tail {
+            let moving = tail.advance(now);
+            self.tail = tail.spring.value();
+            if moving {
+                window.request_frame_here();
+            } else {
+                row.tail = None;
             }
         }
         if self.direct {
@@ -1187,8 +1269,9 @@ impl Element for Seat {
         };
         style.size.width = relative(1.0).into();
         style.padding.top = px(self.hole).into();
+        style.padding.bottom = px(self.tail).into();
         if let Some(height) = height {
-            style.size.height = px(height + self.hole).into();
+            style.size.height = px(height + self.hole + self.tail).into();
         }
         (window.request_layout(style, [inner], cx), (height, inner))
     }
@@ -1649,7 +1732,10 @@ mod tests {
 
     impl Chat {
         fn set(&mut self, keys: &[&str], change: Change, cx: &mut Context<Self>) {
-            let next: Vec<ChatLine> = keys.iter().map(|key| step(key)).collect();
+            self.put(keys.iter().map(|key| step(key)).collect(), change, cx);
+        }
+
+        fn put(&mut self, next: Vec<ChatLine>, change: Change, cx: &mut Context<Self>) {
             self.rows.update(&self.lines, &next, change);
             let before = self.lines.len();
             let kept = before.min(next.len());
@@ -1747,6 +1833,65 @@ mod tests {
         let frames = watch(["f", "last"], cx);
         assert_eq!(frames.last(), Some(&[120.0, 160.0]));
         frames.smooth();
+    }
+
+    #[gpui::test]
+    fn the_end_of_a_run_glides_the_answer_to_its_place(cx: &mut TestAppContext) {
+        let (view, cx) = chat(cx);
+        // Short enough to show from its top, as a new chat does.
+        cx.simulate_resize(size(px(400.0), px(400.0)));
+        let text = "an answer that is on its way";
+        view.update(cx, |chat, cx| {
+            let next = vec![step("a"), step("b"), step("read"), step("write"), reply("turn:1:r", text, true), step("wait")];
+            chat.put(next, Change::Placed, cx);
+        });
+        assert_eq!(watch(["turn:1:r"], cx).last(), Some(&[160.0]));
+        // The work folds behind one row, the reply is saved under another key
+        // and the waiting row gives way to the actions.
+        view.update(cx, |chat, cx| {
+            let next = vec![step("a"), step("b"), step("took"), reply("r", text, false), step("actions")];
+            chat.put(next, Change::Arrived, cx);
+        });
+        let frames = watch(["r"], cx);
+        assert_eq!(frames.last(), Some(&[120.0]));
+        frames.smooth();
+        assert!(frames[0][0] > 150.0, "it starts where it was: {:?}", *frames);
+        assert!(frames.windows(2).all(|pair| pair[1][0] <= pair[0][0] + 0.5), "one way only: {:?}", *frames);
+    }
+
+    #[gpui::test]
+    fn buttons_that_come_after_the_waiting_row_left_move_nothing_back(cx: &mut TestAppContext) {
+        let (view, cx) = chat(cx);
+        let running = ["a", "b", "c", "d", "r", "wait"];
+        let answered = ["a", "b", "c", "d", "r"];
+        let ended = ["a", "b", "c", "d", "r", "actions"];
+        // A chat that shows from its top, then one that follows its bottom.
+        for (height, top) in [(400.0, 160.0), (200.0, 120.0)] {
+            cx.simulate_resize(size(px(400.0), px(height)));
+            view.update(cx, |chat, cx| chat.set(&running, Change::Placed, cx));
+            assert_eq!(watch(["r"], cx).last(), Some(&[top]));
+            view.update(cx, |chat, cx| chat.set(&answered, Change::Arrived, cx));
+            for _ in 0..5 {
+                cx.update(|window, _| window.refresh());
+                cx.run_until_parked();
+                assert_eq!(f32::from(cx.debug_bounds("r").unwrap().top()), top, "at {height}");
+                std::thread::sleep(Duration::from_millis(8));
+            }
+            view.update(cx, |chat, cx| chat.set(&ended, Change::Arrived, cx));
+            let frames = watch(["r"], cx);
+            assert!(frames.iter().all(|frame| (frame[0] - top).abs() < 1.0), "at {height}: {:?}", *frames);
+        }
+        // With no buttons the room closes, and the rows go down once.
+        view.update(cx, |chat, cx| chat.set(&running, Change::Placed, cx));
+        watch(["r"], cx);
+        view.update(cx, |chat, cx| chat.set(&answered, Change::Arrived, cx));
+        let mut frames = watch(["r"], cx);
+        std::thread::sleep(TAIL_HOLD);
+        let rest = watch(["r"], cx);
+        frames.0.extend(rest.0);
+        frames.1.extend(rest.1);
+        assert_eq!(frames.last(), Some(&[160.0]));
+        assert!(frames.windows(2).all(|pair| pair[1][0] + 0.5 >= pair[0][0]), "one way only: {:?}", *frames);
     }
 
     #[gpui::test]
