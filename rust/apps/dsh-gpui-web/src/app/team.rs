@@ -67,6 +67,38 @@ pub(super) struct TeamBoard {
     expanded: Option<(String, String)>,
     /// Sessions whose list shows every task.
     unfolded: HashSet<String>,
+    defaults: DefaultSaves,
+}
+
+/// Successful per-chat choices may reply out of order, but settings writes are serial.
+#[derive(Default)]
+struct DefaultSaves {
+    newest: u64,
+    pending: Option<(u64, bool)>,
+    writing: bool,
+}
+
+impl DefaultSaves {
+    fn record(&mut self, version: u64, enabled: bool) {
+        if version > self.newest {
+            self.newest = version;
+            self.pending = Some((version, enabled));
+        }
+    }
+
+    fn start(&mut self) -> Option<(u64, bool)> {
+        if self.writing {
+            return None;
+        }
+        let pending = self.pending.take()?;
+        self.writing = true;
+        Some(pending)
+    }
+
+    fn settled(&mut self, version: u64) -> bool {
+        self.writing = false;
+        self.newest == version
+    }
 }
 
 impl Task {
@@ -143,17 +175,29 @@ impl Hero {
 
     /// Start new chats with what the person chose in this one, which keeps the
     /// choice if that cannot be saved.
-    pub(super) fn save_team_default(&self, enabled: bool, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn save_team_default(&mut self, version: u64, enabled: bool, window: &Window, cx: &mut Context<Self>) {
+        self.team_board.defaults.record(version, enabled);
+        self.write_team_default(window, cx);
+    }
+
+    fn write_team_default(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some((version, enabled)) = self.team_board.defaults.start() else { return };
         cx.spawn_in(window, async move |this, cx| {
             let ops = json!([{ "op": "set", "path": ["defaultEnabled"], "value": enabled }]);
             let result =
                 transport::unary::<Value>("settings/mutate", json!({ "ns": NS, "ops": ops })).await;
-            let _ = this.update_in(cx, |hero, window, cx| match result {
-                Ok(view) => hero.adopt_settings_view(&view, window, cx),
-                Err(error) => {
-                    log::warn!("{NS}: {error}");
-                    hero.show_composer_toast(cx.t(NS, "mode.defaultFailed"), window, cx);
+            let _ = this.update_in(cx, |hero, window, cx| {
+                let still_latest = hero.team_board.defaults.settled(version);
+                match result {
+                    Ok(view) => hero.adopt_settings_view(&view, window, cx),
+                    Err(error) => {
+                        log::warn!("{NS}: {error}");
+                        if still_latest {
+                            hero.show_composer_toast(cx.t(NS, "mode.defaultFailed"), window, cx);
+                        }
+                    }
                 }
+                hero.write_team_default(window, cx);
             });
         })
         .detach();
@@ -398,5 +442,22 @@ mod tests {
         assert!(!saved_default(&[row(json!({ "defaultEnabled": false }))]));
         assert!(saved_default(&[json!({ "ns": "web" }), row(json!({ "defaultEnabled": true }))]));
         assert!(!saved_default(&[json!({ "ns": "web", "value": { "defaultEnabled": true } })]));
+    }
+
+    #[test]
+    fn older_chat_replies_cannot_overwrite_the_newer_teamwork_default() {
+        let mut saves = DefaultSaves::default();
+        saves.record(2, true);
+        saves.record(1, false);
+        assert_eq!(saves.start(), Some((2, true)));
+
+        saves.record(3, true);
+        saves.record(4, false);
+        assert_eq!(saves.start(), None, "the previous write is still in flight");
+        assert!(!saves.settled(2));
+        assert_eq!(saves.start(), Some((4, false)));
+        assert!(saves.settled(4));
+        saves.record(3, true);
+        assert_eq!(saves.start(), None);
     }
 }

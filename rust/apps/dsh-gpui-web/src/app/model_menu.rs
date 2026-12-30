@@ -2150,7 +2150,7 @@ impl Hero {
         if let Err(error) = &result {
             log::warn!("agentTeams/setEnabled: {error}");
         } else if chosen {
-            self.save_team_default(enabled, window, cx);
+            self.save_team_default(version, enabled, window, cx);
         }
         if self.turn.session.as_deref() != Some(session) {
             return;
