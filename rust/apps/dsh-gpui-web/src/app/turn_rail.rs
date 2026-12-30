@@ -463,6 +463,11 @@ pub(super) struct TurnRail {
 }
 
 impl TurnRail {
+    #[cfg(test)]
+    pub(super) fn fixture_scroll(&self) -> (f32, f32) {
+        (self.scroll_top, self.max_scroll())
+    }
+
     /// The follow and unary baselines may arrive in either order. Keep the
     /// previews with the rail, not in the cache of recently opened chats.
     pub(super) fn read_outlines(&mut self, seq: Option<i64>, values: &mut Value) {
@@ -1136,12 +1141,12 @@ impl Hero {
                 })).collect::<Vec<_>>(),
             })
         });
-        let enter_hero = cx.weak_entity();
-        let leave_hero = cx.weak_entity();
+        let hover_hero = cx.weak_entity();
         let wheel_hero = cx.weak_entity();
         Some(
             div()
                 .id("turn-rail")
+                .debug_selector(|| "conversation-turn-rail".into())
                 .absolute()
                 .top(px(frame_top))
                 .left(px(FRAME_LEFT))
@@ -1153,7 +1158,7 @@ impl Hero {
                 .cursor_pointer()
                 .on_hover(move |hovered, _, cx| {
                     let hovered = *hovered;
-                    let _ = if hovered { &enter_hero } else { &leave_hero }.update(cx, |hero, cx| {
+                    let _ = hover_hero.update(cx, |hero, cx| {
                         hero.turn.rail.pointer_inside = hovered;
                         if !hovered {
                             hero.turn.rail.preview = None;
@@ -1162,19 +1167,18 @@ impl Hero {
                         cx.notify();
                     });
                 })
-                .on_scroll_wheel(move |event, window, cx| {
+                .on_scroll_wheel_local(move |event, _, cx| {
                     cx.stop_propagation();
                     let delta = match event.delta {
                         ScrollDelta::Pixels(point) => f32::from(point.y),
                         ScrollDelta::Lines(point) => point.y * 20.0,
                     };
-                    let _ = wheel_hero.update(cx, |hero, cx| {
+                    wheel_hero.update(cx, |hero, _| {
                         let rail = &mut hero.turn.rail;
                         rail.scroll = None;
-                        rail.scroll_top = (rail.scroll_top - delta).clamp(0.0, rail.max_scroll());
-                        cx.notify();
-                    });
-                    window.refresh();
+                        let next = (rail.scroll_top - delta).clamp(0.0, rail.max_scroll());
+                        std::mem::replace(&mut rail.scroll_top, next) != next
+                    }).unwrap_or(false)
                 })
                 .child(
                     div()

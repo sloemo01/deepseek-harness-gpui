@@ -79,6 +79,7 @@ Re-apply or retire these when re-vendoring.
 | gpui | `Window::motion_scope` captures the current kept owner for its paint-installed callbacks | a held scrollbar thumb can move its own viewport and thumb without invalidating unrelated panes |
 | gpui | `InteractiveElement::track_local_scroll` limits built-in wheel invalidation to the element's painted owner | desktop session-sidebar scrolling retains the stationary chat and dock; other scrollers keep their existing notification behavior |
 | gpui | `InteractiveElement::on_hover_local` updates only the painted owner, including when layout moves an element under the pointer | attachment-button fades stay inside the composer during scrolling |
+| gpui | `InteractiveElement::on_scroll_wheel_local` lets a custom wheel handler report changed drawing without a tracked offset | the turn rail moves its painted owner and can keep a wheel event at a clamped end quiet |
 | gpui_util | `util.rs` gates the native-only helpers on `cfg(not(wasm32))` and excludes wasm32 from the `not(windows)` branch | the same process and PATH concerns as the other `gpui_util` gates |
 
 ## Dependency-pruning map

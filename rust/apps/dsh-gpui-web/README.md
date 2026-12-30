@@ -187,6 +187,8 @@ The divider inside a split dock follows the held pointer without rebuilding the 
 
 Scrolling or paging through draft attachments updates the composer instead of rebuilding the stationary panes. Attachment buttons keep their hover fades as cards pass under the pointer.
 
+The conversation turn rail scrolls independently of the transcript. Wheeling outward at an end of the rail leaves its position unchanged.
+
 An edit row lists its paths on one line, with one ellipsis if needed. The size and changed-line counts remain visible beyond it. In a finished row, only the visible names of openable files are underlined and clickable; a comma or an empty part of the row still opens or closes the edit details.
 
 The composer keeps its last access label while a newly opened chat is waiting for its own access mode. The stored mode replaces it without moving the letters. The carried label does not check a menu option or change session permissions. An unreadable access projection hides the button until a later read succeeds.

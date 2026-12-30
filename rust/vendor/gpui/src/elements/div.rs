@@ -314,10 +314,19 @@ impl Interactivity {
         &mut self,
         listener: impl Fn(&ScrollWheelEvent, &mut Window, &mut App) + 'static,
     ) {
+        self.listen_to_wheel(move |event, window, cx| {
+            listener(event, window, cx);
+            false
+        });
+    }
+
+    fn listen_to_wheel(&mut self, listener: impl Fn(&ScrollWheelEvent, &mut Window, &mut App) -> bool + 'static) {
         self.scroll_wheel_listeners
             .push(Box::new(move |event, phase, hitbox, window, cx| {
                 if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {
-                    (listener)(event, window, cx);
+                    listener(event, window, cx)
+                } else {
+                    false
                 }
             }));
     }
@@ -1221,6 +1230,21 @@ pub trait StatefulInteractiveElement: InteractiveElement {
         self
     }
 
+    /// Handle custom wheel movement with no tracked scroll handle. Return true
+    /// if the handler changed the drawing inside this element's kept part.
+    fn on_scroll_wheel_local(
+        mut self,
+        listener: impl Fn(&ScrollWheelEvent, &mut Window, &mut App) -> bool + 'static,
+    ) -> Self
+    where
+        Self: Sized,
+    {
+        let state = self.interactivity();
+        state.listen_to_wheel(listener);
+        state.local_interactions |= LOCAL_WHEEL;
+        self
+    }
+
     /// Use the given callback to construct a new tooltip view when the mouse hovers over this element.
     /// The fluent API equivalent to [`Interactivity::tooltip`]
     fn tooltip(mut self, build_tooltip: impl Fn(&mut Window, &mut App) -> AnyView + 'static) -> Self
@@ -1273,7 +1297,7 @@ pub(crate) type MouseMoveListener =
     Box<dyn Fn(&MouseMoveEvent, DispatchPhase, &Hitbox, &mut Window, &mut App) + 'static>;
 
 pub(crate) type ScrollWheelListener =
-    Box<dyn Fn(&ScrollWheelEvent, DispatchPhase, &Hitbox, &mut Window, &mut App) + 'static>;
+    Box<dyn Fn(&ScrollWheelEvent, DispatchPhase, &Hitbox, &mut Window, &mut App) -> bool + 'static>;
 
 pub(crate) type PinchListener =
     Box<dyn Fn(&PinchEvent, DispatchPhase, &Hitbox, &mut Window, &mut App) + 'static>;
@@ -1652,6 +1676,7 @@ pub struct Interactivity {
 
 const LOCAL_SCROLL: u8 = 1;
 const LOCAL_HOVER: u8 = 2;
+const LOCAL_WHEEL: u8 = 4;
 
 fn handle_hover(
     window: &mut Window,
@@ -2234,9 +2259,15 @@ impl Interactivity {
                 let (view, part) = (window.current_view(), window.painted_part());
                 window.on_mouse_event(move |event: &ScrollWheelEvent, phase, window, cx| {
                     let before = handle.offset();
-                    listener(event, phase, &hitbox, window, cx);
-                    if handle.offset() != before {
+                    if listener(event, phase, &hitbox, window, cx) || handle.offset() != before {
                         window.changed_in(part.as_ref(), view);
+                    }
+                });
+            } else if self.local_interactions & LOCAL_WHEEL != 0 {
+                let scope = window.motion_scope();
+                window.on_mouse_event(move |event: &ScrollWheelEvent, phase, window, cx| {
+                    if listener(event, phase, &hitbox, window, cx) {
+                        scope.invalidate(window);
                     }
                 });
             } else {
