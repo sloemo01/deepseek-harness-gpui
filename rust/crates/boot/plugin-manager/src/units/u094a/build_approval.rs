@@ -44,6 +44,9 @@ pub fn blocked_build_names(output: &str) -> Vec<String> {
 /// first `:` followed by whitespace or the end of the line.
 fn split_entry(line: &str) -> Option<(String, String)> {
     let line = line.trim();
+    if line.starts_with('#') {
+        return None;
+    }
     let (key, rest) = match line.chars().next()? {
         quote @ ('"' | '\'') => {
             let mut end = None;
@@ -83,33 +86,11 @@ fn policy_path(dir: &Path) -> std::path::PathBuf {
     dir.join("pnpm-workspace.yaml")
 }
 
-fn parse_policy(text: &str) -> (Vec<String>, Vec<String>) {
-    let mut keys = Vec::new();
-    let mut pending = Vec::new();
-    let mut in_builds = false;
-    for line in text.lines() {
-        if line.starts_with("allowBuilds:") {
-            in_builds = true;
-            continue;
-        }
-        if in_builds && !line.starts_with(' ') && !line.starts_with('\t') {
-            in_builds = false;
-        }
-        if !in_builds {
-            continue;
-        }
-        let Some((key, value)) = split_entry(line) else {
-            continue;
-        };
-        if key.is_empty() || key.contains(['*', '?']) {
-            continue;
-        }
-        keys.push(key.clone());
-        if [UNDECIDED_BUILD, FORMER_UNDECIDED_BUILD].contains(&value.trim().trim_matches(['\'', '"'])) {
-            pending.push(key);
-        }
-    }
-    (keys, pending)
+fn pending_entries(entries: &[(String, String)]) -> Vec<String> {
+    entries.iter().filter(|(key, value)| {
+        !key.is_empty() && !key.contains(['*', '?'])
+            && [UNDECIDED_BUILD, FORMER_UNDECIDED_BUILD].contains(&value.trim_matches(['\'', '"']))
+    }).map(|(key, _)| key.clone()).collect()
 }
 
 fn read_policy(dir: &Path) -> Result<Option<String>, String> {
@@ -130,26 +111,33 @@ fn read_policy(dir: &Path) -> Result<Option<String>, String> {
 }
 
 pub fn read_pending_builds(dir: &Path) -> Result<Vec<String>, String> {
-    Ok(parse_policy(read_policy(dir)?.as_deref().unwrap_or_default()).1)
+    Ok(pending_entries(&current_entries(read_policy(dir)?.as_deref().unwrap_or_default())))
+}
+
+fn policy_block(text: &str) -> Option<std::ops::Range<usize>> {
+    let start = text.match_indices("allowBuilds:").find_map(|(start, _)| {
+        (start == 0 || text.as_bytes()[start - 1] == b'\n').then_some(start)
+    })?;
+    let mut lines = text[start..].split_inclusive('\n');
+    let mut end = start + lines.next().map_or(0, str::len);
+    for line in lines {
+        let trimmed = line.trim();
+        if !line.starts_with([' ', '\t']) && !trimmed.is_empty() && !trimmed.starts_with('#') {
+            break;
+        }
+        end += line.len();
+    }
+    Some(start..end)
 }
 
 fn write_policy(dir: &Path, original: Option<String>, entries: &[(String, String)]) -> Result<(), String> {
     let mut text = original.unwrap_or_else(|| {
         "packages:\n  - .\n\nnodeLinker: hoisted\nautoInstallPeers: false\n".into()
     });
-    let start = text.match_indices("allowBuilds:").find_map(|(start, _)| {
-        (start == 0 || text.as_bytes()[start - 1] == b'\n').then_some(start)
-    });
-    if let Some(start) = start {
-        let mut lines = text[start..].split_inclusive('\n');
-        let mut end = start + lines.next().map_or(0, str::len);
-        for line in lines {
-            if !line.starts_with([' ', '\t']) && !line.trim().is_empty() {
-                break;
-            }
-            end += line.len();
-        }
-        text.replace_range(start..end, "");
+    if let Some(block) = policy_block(&text) {
+        let comments: String = text[block.clone()].split_inclusive('\n').skip(1)
+            .filter(|line| line.trim().starts_with('#')).collect();
+        text.replace_range(block, &comments);
     }
     if !text.ends_with('\n') {
         text.push('\n');
@@ -171,23 +159,7 @@ fn write_policy(dir: &Path, original: Option<String>, entries: &[(String, String
 }
 
 fn current_entries(text: &str) -> Vec<(String, String)> {
-    let mut entries = Vec::new();
-    let mut in_builds = false;
-    for line in text.lines() {
-        if line.starts_with("allowBuilds:") {
-            in_builds = true;
-            continue;
-        }
-        if in_builds && !line.starts_with(' ') && !line.trim().is_empty() {
-            break;
-        }
-        if in_builds {
-            if let Some(entry) = split_entry(line) {
-                entries.push(entry);
-            }
-        }
-    }
-    entries
+    policy_block(text).map_or_else(Vec::new, |block| text[block].lines().skip(1).filter_map(split_entry).collect())
 }
 
 /// Record blocked build names and return every exact key awaiting a decision.
@@ -196,7 +168,7 @@ pub fn record_pending_builds(dir: &Path, output: &str) -> Result<Vec<String>, St
     let text = original.as_deref().unwrap_or_default();
     let mut entries = current_entries(text);
     let known: Vec<String> = entries.iter().map(|(key, _)| key.clone()).collect();
-    let mut pending = parse_policy(text).1;
+    let mut pending = pending_entries(&entries);
     let mut added = false;
     for name in blocked_build_names(output) {
         if !known.contains(&name) {
@@ -216,14 +188,14 @@ pub fn record_pending_builds(dir: &Path, output: &str) -> Result<Vec<String>, St
 pub fn approve_builds(dir: &Path, names: &[String]) -> Result<(), String> {
     let original = read_policy(dir)?;
     let text = original.as_deref().unwrap_or_default();
-    let pending = parse_policy(text).1;
+    let mut entries = current_entries(text);
+    let pending = pending_entries(&entries);
     if names.iter().any(|name| !pending.contains(name)) {
         return Err("stale-approval".into());
     }
     if names.is_empty() {
         return Ok(());
     }
-    let mut entries = current_entries(text);
     for (key, value) in &mut entries {
         if names.contains(key) {
             *value = "true".into();
@@ -250,6 +222,21 @@ mod tests {
         let text = fs::read_to_string(path).unwrap();
         assert!(text.starts_with("# allowBuilds: builds & tests\n"));
         assert!(text.contains(&format!("\"{key}\": true")));
+    }
+
+    #[test]
+    fn comments_cannot_be_reported_or_written_as_build_decisions() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = policy_path(dir.path());
+        let old = format!("allowBuilds:\n  # note: '{UNDECIDED_BUILD}'\n# other comment: keep\n  existing: '{UNDECIDED_BUILD}'\n");
+        fs::write(&path, &old).unwrap();
+        assert_eq!(read_pending_builds(dir.path()).unwrap(), ["existing"]);
+        assert!(approve_builds(dir.path(), &["# note".into()]).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), old);
+        approve_builds(dir.path(), &["existing".into()]).unwrap();
+        let text = fs::read_to_string(path).unwrap();
+        assert!(text.contains(&format!("  # note: '{UNDECIDED_BUILD}'\n# other comment: keep\n")));
+        assert_eq!(current_entries(&text), vec![("existing".to_owned(), "true".to_owned())]);
     }
 
     #[test]
