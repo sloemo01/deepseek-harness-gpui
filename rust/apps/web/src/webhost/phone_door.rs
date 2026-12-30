@@ -40,7 +40,13 @@ pub(super) const SCHEME_HEADER: HeaderName = HeaderName::from_static("x-forwarde
 /// cannot tell that from a request to another address.
 pub(super) const CHECK_PATH: &str = "/gpui/phone/check";
 /// Paths that belong to the app's window and to browsers on this Mac.
-const CLOSED: [&str; 3] = [super::phones::API_PATH, "/gpui/open", "/oauth/callback"];
+const CLOSED: [&str; 4] = [
+    super::phones::API_PATH,
+    "/gpui/open",
+    "/oauth/callback",
+    // Editing these folders gives sessions new writable roots on the Host.
+    "/api/workspace/updateEnvironment",
+];
 /// What a phone may open without a key: the sign-in, the page that says it is
 /// signed out, and what its Home Screen reads for the icon.
 const OPEN: [&str; 11] = [
@@ -578,6 +584,15 @@ mod tests {
         for closed in CLOSED {
             assert_eq!(status(closed, None, &key).await, 403, "{closed}");
         }
+        let edit = client
+            .post(format!("http://127.0.0.1:{}/api/workspace/updateEnvironment?edit=1", door.port))
+            .header("cookie", key.as_str())
+            .header("content-type", "application/json")
+            .body("{}")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(edit.status().as_u16(), 403, "a signed-in phone cannot change writable folders");
         drop(door);
         let closed = async {
             while tokio::net::TcpStream::connect(("127.0.0.1", free))

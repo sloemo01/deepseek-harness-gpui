@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use dsh_core_agent::Agent;
 use dsh_core_session::units::u023a::LiveSession;
@@ -120,6 +120,9 @@ impl Drop for ExecutionModeRegistration {
     }
 }
 
+/// The folders a session may write to because its workspace lists them.
+pub type SessionRootsSource = Arc<dyn Fn(&LiveSession) -> Vec<PathBuf> + Send + Sync>;
+
 /// The `sandboxPolicy` service: deployment defaults plus per-session resolution.
 pub struct SandboxPolicyService {
     default_mode: SandboxMode,
@@ -128,6 +131,7 @@ pub struct SandboxPolicyService {
     projections: Arc<SessionProjectionRuntime>,
     writable_roots: Arc<WritableRootState>,
     execution_modes: ExecutionModes,
+    session_roots: OnceLock<SessionRootsSource>,
 }
 
 impl SandboxPolicyService {
@@ -156,6 +160,7 @@ impl SandboxPolicyService {
             projections,
             writable_roots: Arc::default(),
             execution_modes: Arc::default(),
+            session_roots: OnceLock::new(),
         })
     }
 
@@ -193,6 +198,19 @@ impl SandboxPolicyService {
     /// the oracle service's public readonly `additionalWritableRoots`.
     pub fn additional_writable_roots(&self) -> &[PathBuf] {
         &self.additional_writable_roots
+    }
+
+    /// Set once by the application, which knows the workspaces. It is asked at
+    /// every resolution, so a removed folder is gone at the next call.
+    pub fn set_session_roots_source(&self, source: SessionRootsSource) {
+        let _ = self.session_roots.set(source);
+    }
+
+    fn session_roots(&self, agent: Option<&Arc<Agent>>) -> Vec<PathBuf> {
+        match (self.session_roots.get(), agent) {
+            (Some(source), Some(agent)) => source(&agent.session()),
+            _ => Vec::new(),
+        }
     }
 
     /// Register one runtime-only writable root grant for future calls of one session.
@@ -250,6 +268,15 @@ impl SandboxPolicyService {
         agent: Option<&Arc<Agent>>,
         approved_mode: Option<SandboxMode>,
     ) -> Result<ComposedSandboxPolicy, String> {
+        self.resolve_with_session_roots(agent, approved_mode).map(|(policy, _)| policy)
+    }
+
+    /// Resolve one policy and return its workspace's extra directories separately for the prompt.
+    pub fn resolve_with_session_roots(
+        &self,
+        agent: Option<&Arc<Agent>>,
+        approved_mode: Option<SandboxMode>,
+    ) -> Result<(ComposedSandboxPolicy, Vec<PathBuf>), String> {
         let session = agent.map(|agent| agent.session());
         let mut roots = self.additional_writable_roots.clone();
         if let Some(session) = &session {
@@ -263,6 +290,8 @@ impl SandboxPolicyService {
                 roots.extend(entries.values().cloned());
             }
         }
+        let session_roots = self.session_roots(agent);
+        roots.extend(session_roots.iter().cloned());
         let mut unique_roots = Vec::with_capacity(roots.len());
         for root in roots {
             if !unique_roots.contains(&root) {
@@ -289,12 +318,15 @@ impl SandboxPolicyService {
         let session_mode = session
             .as_ref()
             .and_then(|session| self.projected_mode(session));
-        Ok(ComposedSandboxPolicy {
-            mode: approved_mode.or(session_mode).unwrap_or(self.default_mode),
-            workspace_root,
-            additional_writable_roots: roots,
-            session_id: session.map(|session| session.id().to_string()),
-        })
+        Ok((
+            ComposedSandboxPolicy {
+                mode: approved_mode.or(session_mode).unwrap_or(self.default_mode),
+                workspace_root,
+                additional_writable_roots: roots,
+                session_id: session.map(|session| session.id().to_string()),
+            },
+            session_roots,
+        ))
     }
 }
 

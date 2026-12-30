@@ -486,6 +486,7 @@ mod tests {
                 session_ids: vec!["a".into(), "b".into()],
                 created_at: "1".into(),
                 updated_at: "2".into(),
+                other_folders: Vec::new(),
             }],
             archived_session_ids: vec!["a".into(), "b".into()],
             pinned_session_ids: vec!["b".into()],

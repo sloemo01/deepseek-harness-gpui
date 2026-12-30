@@ -794,6 +794,7 @@ mod tests {
             session_ids: Vec::new(),
             created_at: "2026-01-01T00:00:00Z".into(),
             updated_at: "2026-01-01T00:00:00Z".into(),
+            other_folders: Vec::new(),
         };
         model.replace_baseline(WorkspaceBaseline {
             items: vec![workspace.clone()],

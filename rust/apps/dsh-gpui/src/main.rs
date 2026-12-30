@@ -22657,6 +22657,7 @@ mod tests {
             session_ids: session_ids.iter().map(|id| (*id).to_owned()).collect(),
             created_at: "2026-01-01T00:00:00Z".to_owned(),
             updated_at: "2026-01-01T00:00:00Z".to_owned(),
+            other_folders: Vec::new(),
         }
     }
 

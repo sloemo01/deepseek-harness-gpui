@@ -98,16 +98,23 @@ impl SessionPolicies {
     }
 
     fn sandbox_text(&self, scope: Option<ScopeKey>, cwd: &str) -> Result<String, String> {
-        let policy = match &self.sandbox {
-            Some(service) => service.resolve(self.agent(scope).as_ref(), None)?,
-            None => ComposedSandboxPolicy {
+        let (policy, folders) = match &self.sandbox {
+            Some(service) => service.resolve_with_session_roots(self.agent(scope).as_ref(), None)?,
+            None => (ComposedSandboxPolicy {
                 mode: SandboxMode::WorkspaceWrite,
                 workspace_root: cwd.into(),
                 additional_writable_roots: Vec::new(),
                 session_id: None,
-            },
+            }, Vec::new()),
         };
-        Ok(policy.render_context())
+        let text = policy.render_context();
+        if folders.is_empty() {
+            return Ok(text);
+        }
+        // Said in every mode; only a writing one names them in the policy.
+        let folders: Vec<_> = folders.iter().map(|folder| folder.to_string_lossy()).collect();
+        let folders = dsh_prelude::serde_json::to_string(&folders).map_err(|error| error.to_string())?;
+        Ok(format!("Other directories of this session: {folders}.\n\n{text}"))
     }
 
     fn approval_text(&self, scope: Option<ScopeKey>) -> String {

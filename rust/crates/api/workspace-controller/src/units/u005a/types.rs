@@ -53,6 +53,9 @@ pub struct WorkspaceView {
     pub session_ids: Vec<SessionId>,
     pub created_at: String,
     pub updated_at: String,
+    /// The folders after `path`, the main one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub other_folders: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

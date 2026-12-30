@@ -976,6 +976,7 @@ fn workspace_view(workspace: &dsh_workspace_workspace::units::u036b::Workspace) 
             .collect(),
         created_at: workspace.created_at(),
         updated_at: workspace.updated_at(),
+        other_folders: workspace.other_folders(),
     }
 }
 
@@ -3496,6 +3497,7 @@ impl BackendStores {
         let catalog = Arc::new(MemorySessionCatalog::new(stored.clone()));
         let snapshot = FileWorkspacePersistence::load_snapshot(&workspace_root)
             .map_err(|error| error.to_string())?;
+        let folders_file = workspace_root.join("folders.json");
         let workspace_persistence = Arc::new(FileWorkspacePersistence {
             root: workspace_root,
         });
@@ -3504,6 +3506,7 @@ impl BackendStores {
             snapshot,
             workspace_persistence,
         );
+        workspace.keep_other_folders_in(folders_file);
         workspace.start().await.map_err(|error| error.to_string())?;
         let (workspace_events, _) = broadcast::channel(256);
         Ok(Arc::new(Self {
@@ -5826,6 +5829,7 @@ impl BrowserBackend {
             agent_terminals::connect(&backend, services);
             plugin_chats::connect(&backend, services);
             session_search::plugins::connect(&backend, services);
+            workspace_folders::connect(&backend, services);
         }
         if let (Some(owner), Some(services)) = (&backend.session_auto_resume, &booted) {
             resume_projection::connect(services, owner.clone()).await?;
@@ -11127,6 +11131,7 @@ pub mod claude_chats;
 #[cfg(unix)]
 mod claude_jobs;
 mod workspace_bridge;
+mod workspace_folders;
 pub use workspace_bridge::starting_workspaces;
 mod forge_settings;
 mod original_settings;
@@ -11820,6 +11825,7 @@ fn finish_dispatcher(
             })
         })
     });
+    workspace_folders::register(&mut dispatcher, &backend);
     register_unary(&mut dispatcher, "workspace", "rename", vec!["request"], {
         let backend = backend.clone();
         Arc::new(move |args, _invocation| {
@@ -21118,6 +21124,7 @@ export function apply(ctx) {
             vec![
                 "workspace/archiveAllSessions",
                 "workspace/archiveSession",
+                "workspace/checkResources",
                 "workspace/create",
                 "workspace/delete",
                 "workspace/initializeDefault",
@@ -21127,6 +21134,7 @@ export function apply(ctx) {
                 "workspace/rename",
                 "workspace/unarchiveSession",
                 "workspace/unpinSession",
+                "workspace/updateEnvironment",
             ]
         );
         assert!(
@@ -21162,6 +21170,36 @@ export function apply(ctx) {
         );
         assert!(!missing_path.exists());
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn workspace_updates_do_not_restore_folders_removed_since_the_edit_opened() {
+        let root = tempfile::tempdir().unwrap();
+        let main = root.path().join("main");
+        let extra = root.path().join("extra");
+        std::fs::create_dir(&main).unwrap();
+        std::fs::create_dir(&extra).unwrap();
+        let backend = browse_backend(&root.path().join("state"), None).await;
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let created = invoke(&dispatcher, "workspace", "create", json!({"request": {"path": main}}))
+            .await.unwrap();
+        assert!(created["workspace"].get("otherFolders").is_none());
+        let id = &created["workspace"]["workspaceId"];
+        let main = json!({ "kind": "dir", "path": created["workspace"]["path"] });
+        let extra = json!({ "kind": "dir", "path": std::fs::canonicalize(&extra).unwrap() });
+        let update = |resources: Vec<Value>, previous_resources: Vec<Value>| invoke(
+            &dispatcher, "workspace", "updateEnvironment", json!({"request": {
+                "environmentId": id, "resources": resources, "previousResources": previous_resources,
+            }}),
+        );
+        let added = update(vec![main.clone(), extra.clone()], vec![main.clone()]).await.unwrap();
+        assert_eq!(added["environment"]["resources"], json!([main, extra]));
+        update(vec![main.clone()], vec![main.clone(), extra.clone()]).await.unwrap();
+        let refused = update(vec![main.clone(), extra.clone()], vec![main.clone(), extra])
+            .await.unwrap_err();
+        assert_eq!(refused.code, "workspace/environment-changed");
+        let saved = update(vec![main.clone()], vec![main.clone()]).await.unwrap();
+        assert_eq!(saved["environment"]["resources"], json!([main]));
     }
 
     #[tokio::test]

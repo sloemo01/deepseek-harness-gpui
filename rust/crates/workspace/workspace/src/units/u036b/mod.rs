@@ -39,6 +39,9 @@ use icu_collator::{Collator, CollatorBorrowed};
 use icu_locale_core::Locale;
 use std::str::FromStr;
 
+mod folders;
+pub use folders::{WorkspaceFoldersError, folder_available};
+
 pub const WORKSPACE_DOMAIN_NAME: &str = "workspace";
 pub const WORKSPACE_DOMAIN_VERSION: u32 = 2;
 pub const WORKSPACE_TABLE_NAME: &str = "workspaces";
@@ -1347,6 +1350,7 @@ struct RegistryInner {
     persistence: Arc<dyn WorkspacePersistence>,
     activity_providers: RwLock<Vec<Arc<dyn WorkspaceActivityProvider>>>,
     events: WorkspaceEvents,
+    folders: folders::OtherFolders,
 }
 
 impl RegistryInner {
@@ -1603,6 +1607,11 @@ impl Workspace {
             .filter(|id| self.inner.candidate_matches(id, &record.path))
             .cloned()
             .collect()
+    }
+
+    /// The folders after the main one.
+    pub fn other_folders(&self) -> Vec<String> {
+        self.inner.folders.get(&self.id)
     }
 
     pub fn session_headers(&self) -> Result<Vec<SessionHeader>, WorkspaceError> {
@@ -2049,6 +2058,7 @@ impl WorkspaceRegistry {
                 persistence,
                 activity_providers: RwLock::new(Vec::new()),
                 events,
+                folders: folders::OtherFolders::default(),
             }),
         }
     }
@@ -2448,6 +2458,7 @@ impl WorkspaceRegistry {
                 )),
             };
         }
+        self.inner.folders.forget(id);
         let mut done = self.inner.state();
         done.pending_mutation = None;
         if let Err(error) = durable_set_state(&self.inner, done).await {
