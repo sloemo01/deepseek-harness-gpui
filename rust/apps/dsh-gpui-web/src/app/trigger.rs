@@ -292,6 +292,14 @@ impl Hero {
         if draft.text() == self.turn.draft { draft.caret() } else { self.turn.draft.len() }
     }
 
+    /// The selection of the draft, or its end while the editor still shows another text.
+    fn draft_selection(&self, cx: &App) -> std::ops::Range<usize> {
+        let editor = self.composer.read(cx).editor();
+        let draft = editor.read(cx).draft();
+        let end = self.turn.draft.len();
+        if draft.text() == self.turn.draft { draft.selection() } else { end..end }
+    }
+
     /// Re-detect the trigger token at the caret after a draft change.
     pub(super) fn track_trigger(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some((claim, _)) = &self.trigger.claim
@@ -338,25 +346,33 @@ impl Hero {
             }
             return;
         };
-        if self.trigger.state.open {
+        if self.trigger.state.open && self.trigger.plus {
             self.dismiss_trigger(window, cx);
             return;
-        } else {
-            let end = self.turn.draft.len();
-            let hit = TriggerHit {
-                trigger: TriggerChar::Slash,
-                query: String::new(),
-                quoted: false,
-                position: TriggerPosition::Leading,
-                span: TokenSpan {
-                    start: end,
-                    end,
-                    draft_rev: 0,
-                },
-            };
-            self.trigger.plus = true;
-            self.open_hit(Some(hit), session, window, cx);
         }
+        // A menu that typing opened gives way.
+        self.trigger.close();
+        self.trigger.dismissed = None;
+        let span = self.draft_selection(cx);
+        // Behind other text, a command that takes an argument cannot run.
+        let position = if self.turn.draft[..span.start].trim().is_empty() {
+            TriggerPosition::Leading
+        } else {
+            TriggerPosition::Inline
+        };
+        let hit = TriggerHit {
+            trigger: TriggerChar::Slash,
+            query: String::new(),
+            quoted: false,
+            position,
+            span: TokenSpan {
+                start: span.start,
+                end: span.end,
+                draft_rev: 0,
+            },
+        };
+        self.trigger.plus = true;
+        self.open_hit(Some(hit), session, window, cx);
         self.sync_composer(window, cx);
         cx.notify();
     }
@@ -1451,6 +1467,44 @@ mod tests {
                 hero.take_commands("new", Ok(vec![named("test-own")]), window, cx);
                 assert_eq!(names(hero), (true, vec!["test-own".to_owned()]));
             })
+        });
+    }
+
+    #[gpui::test]
+    fn plus_replaces_a_typed_menu_and_hides_commands_with_arguments_behind_text(cx: &mut gpui::TestAppContext) {
+        let (hero, cx) = hero(cx);
+        hero.update_in(cx, |hero, window, cx| {
+            hero.turn.session = Some("chat".into());
+            hero.trigger.catalog_session = Some("chat".into());
+            hero.trigger.commands = vec![
+                HostDescriptor { name: "test-bare".into(), ..Default::default() },
+                HostDescriptor {
+                    name: "test-argued".into(),
+                    input: Some(super::HostInput { hint: Some("what".into()), attachments: false }),
+                    ..Default::default()
+                },
+            ];
+            let offered = |hero: &Hero| {
+                let items = hero.trigger.state.groups.iter().flat_map(|group| &group.items);
+                items.filter(|item| item.name.starts_with("test-")).count()
+            };
+            hero.turn.draft = "/test".into();
+            hero.track_trigger(window, cx);
+            assert!(hero.trigger.open() && !hero.trigger.from_plus(), "typed");
+            hero.toggle_plus_menu(window, cx);
+            assert!(hero.trigger.open() && hero.trigger.from_plus(), "one press changes menus");
+            hero.toggle_plus_menu(window, cx);
+            assert!(!hero.trigger.open(), "the second press closes");
+            hero.track_trigger(window, cx);
+            assert!(!hero.trigger.open(), "the typed menu stays away until the next key");
+
+            hero.turn.draft = "fix the bug".into();
+            hero.toggle_plus_menu(window, cx);
+            assert_eq!(offered(hero), 1, "no command that takes an argument behind text");
+            hero.toggle_plus_menu(window, cx);
+            hero.turn.draft = String::new();
+            hero.toggle_plus_menu(window, cx);
+            assert_eq!(offered(hero), 2);
         });
     }
 
