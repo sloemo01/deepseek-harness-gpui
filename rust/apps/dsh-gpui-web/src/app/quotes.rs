@@ -70,6 +70,9 @@ impl Hero {
     /// over the replies of one turn.
     pub(super) fn selection_changed(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         let selection = &self.turn.selection;
+        if selection.is_empty() && self.selection_quotes.target.is_none() {
+            return;
+        }
         let backward = selection.is_backward();
         let lines = self.turn.lines.borrow();
         let rows = selection.selected_rows();
@@ -598,6 +601,20 @@ mod tests {
         assert!(cx.debug_bounds("composer-quotes").is_some());
         assert!(cx.debug_bounds("composer-quote-0").is_some());
         assert!(cx.debug_bounds("composer-quote-1").is_some());
+    }
+
+    #[gpui::test]
+    fn a_selection_free_release_does_not_publish_a_quote_update(cx: &mut TestAppContext) {
+        let (chat, cx) = chat(cx);
+        cx.run_until_parked();
+        let notifications = Rc::new(std::cell::Cell::new(0));
+        let seen = notifications.clone();
+        let _subscription = cx.update(|_, cx| cx.observe(&chat, move |_, _| seen.set(seen.get() + 1)));
+        chat.update_in(cx, |chat, window, cx| {
+            assert!(chat.turn.selection.is_empty() && !chat.quote_action_open());
+            chat.selection_changed(window, cx);
+        });
+        assert_eq!(notifications.get(), 0);
     }
 
     /// What the mouse marked in an answer goes into the message as a quote, and
