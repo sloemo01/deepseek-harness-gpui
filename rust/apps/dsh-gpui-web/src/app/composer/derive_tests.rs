@@ -128,6 +128,25 @@ fn ingest(chat: &mut Turn, event: Value) {
 }
 
 #[test]
+fn rederiving_unchanged_rows_keeps_their_text_storage() {
+    let (mut chat, _) = history(24, false);
+    let before = chat.lines.borrow().clone();
+    chat.derive_rows(Change::Arrived);
+    let after = chat.lines.borrow();
+    assert!(before.as_slice() == after.as_slice());
+    let mut checked = 0;
+    for (left, right) in before.iter().zip(after.iter()) {
+        if let (ChatLine::Assistant { text: left, .. }, ChatLine::Assistant { text: right, .. }) =
+            (left, right)
+        {
+            assert_eq!(left.as_ptr(), right.as_ptr());
+            checked += 1;
+        }
+    }
+    assert!(checked > 0);
+}
+
+#[test]
 fn projection_clipping_remeasures_shifted_rows_as_one_run() {
     let (mut chat, incoming) = history(2_500, false);
     for event in incoming {
@@ -158,12 +177,17 @@ fn arriving_step_derivation_cost_by_loaded_history_size() {
         let mut source_rows = 0;
         let mut lines = 0;
         let mut invalidated = [0; 2];
+        let mut retained = [0; 2];
         for repeat in 0..REPEATS {
-            let (mut chat, incoming) = history(events, paged);
+            let mut fixture = None;
+            let opened = measured(|| fixture = Some(history(events, paged)));
+            let (mut chat, incoming) = fixture.unwrap();
             let at = gpui::Instant::now();
-            for event in incoming {
-                ingest(&mut chat, event);
-            }
+            let received = measured(|| {
+                for event in incoming {
+                    ingest(&mut chat, event);
+                }
+            });
             ingest_us[repeat] = at.elapsed().as_micros();
             assert_eq!(chat.events.len(), events + 5);
             PHASES.set(Some((gpui::Instant::now(), [0; 3])));
@@ -177,6 +201,10 @@ fn arriving_step_derivation_cost_by_loaded_history_size() {
             sampled.peak = sampled.peak.max(bytes.peak);
             if repeat == 0 {
                 sampled.retained = bytes.retained;
+                retained = [
+                    opened.retained,
+                    opened.retained + received.retained + bytes.retained,
+                ];
             }
             source_rows = chat.transcript.rows.len();
             lines = chat.lines.borrow().len();
@@ -201,7 +229,7 @@ fn arriving_step_derivation_cost_by_loaded_history_size() {
         }
         let window = if paged { "paged" } else { "default" };
         eprintln!(
-            "derive history {window} {events} events / {source_rows} transcript rows / {lines} lines: ingest_us={ingest_us:?} derive_us={derive_us:?} derive phases (lines, post, list) median_us={phase_medians:?} remeasure [runs, rows]={invalidated:?} derive_peak_bytes={} first_retained_bytes={}",
+            "derive history {window} {events} events / {source_rows} transcript rows / {lines} lines: ingest_us={ingest_us:?} derive_us={derive_us:?} derive phases (lines, post, list) median_us={phase_medians:?} remeasure [runs, rows]={invalidated:?} derive_peak_bytes={} first_retained_delta={} first_retained_open_and_after={retained:?}",
             sampled.peak, sampled.retained
         );
     }

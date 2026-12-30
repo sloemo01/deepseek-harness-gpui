@@ -479,8 +479,6 @@ pub(super) struct Turn {
     projections_dirty: Option<bool>,
     pub(super) activity: Activity,
     ticking: bool,
-    /// Shared row texts reused across re-derivations.
-    texts: HashMap<String, SharedString>,
     pub(super) prefs: chat::ChatPrefs,
     /// The queued submission steers the running turn instead of queueing.
     steer: bool,
@@ -581,7 +579,6 @@ impl Turn {
             projections_dirty: None,
             activity: Activity::default(),
             ticking: false,
-            texts: HashMap::new(),
             prefs: chat::ChatPrefs::default(),
             steer: false,
             presented: super::presented::PresentedUi::default(),
@@ -732,7 +729,7 @@ impl Turn {
             &self.feedback,
             &self.activity,
             self.wait_for_end,
-            &mut self.texts,
+            &self.lines.borrow(),
             self.prefs,
             self.session.as_deref(),
             &self.presented,

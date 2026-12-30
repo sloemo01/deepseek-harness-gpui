@@ -419,23 +419,25 @@ pub(super) fn derive_lines(
     feedback: &HashMap<String, bool>,
     activity: &Activity,
     running: bool,
-    texts: &mut HashMap<String, SharedString>,
+    previous: &[ChatLine],
     prefs: ChatPrefs,
     session: Option<&str>,
     presented: &super::presented::PresentedUi,
     cards: Option<&super::action_cards::View>,
     echoes: &[&Echo],
 ) -> (Vec<ChatLine>, Vec<super::turn_rail::LoadedTurn>) {
-    // Reuse the shared text of an unchanged row instead of copying the whole
-    // transcript on every streamed chunk; keep only rows still projected.
-    let mut kept: HashMap<String, SharedString> = HashMap::with_capacity(texts.len());
+    // Borrow the text already held by the previous drawing. The index does not
+    // keep an extra owned copy of every row key between derivations.
+    let texts: HashMap<&str, &SharedString> = previous.iter().filter_map(|line| match line {
+        ChatLine::User { key, text, .. } | ChatLine::Assistant { key, text, .. } => Some((key.as_str(), text)),
+        ChatLine::Actions { key, copy_text, .. } => Some((key.strip_suffix(":actions")?, copy_text)),
+        _ => None,
+    }).collect();
     let mut shared = |key: &str, text: &str| -> SharedString {
-        let value = match texts.remove(key) {
-            Some(existing) if existing.as_ref() == text => existing,
+        match texts.get(key).copied() {
+            Some(existing) if existing.as_ref() == text => existing.clone(),
             _ => SharedString::from(text.to_owned()),
-        };
-        kept.insert(key.to_owned(), value.clone());
-        value
+        }
     };
     let mut groups = vec![Group { turn: activity.leading_turn(), ..Group::default() }];
     // `turn/start` precedes the user message it answers, so a started turn
@@ -1268,10 +1270,14 @@ pub(super) fn derive_lines(
                 lines.last(),
                 Some(ChatLine::Changes { .. } | ChatLine::Presented { .. } | ChatLine::ActionCard { .. })
             );
+            let copy_text = lines[flow_start..].iter().rev().find_map(|line| match line {
+                ChatLine::Assistant { key, text, .. } if key == &closing.key => Some(text.clone()),
+                _ => None,
+            }).unwrap_or_else(|| shared(&closing.key, text));
             lines.push(ChatLine::Actions {
                 after_card,
                 key: format!("{}:actions", closing.key),
-                copy_text: shared(&closing.key, text),
+                copy_text,
                 message_id: closing.message_id.clone(),
                 total_tokens: total,
                 time: finished.time,
@@ -1385,7 +1391,6 @@ pub(super) fn derive_lines(
             *gap = 8.0;
         }
     }
-    *texts = kept;
     // A Turn whose group rendered no row has no anchor of its own.
     let ends: Vec<usize> = turns
         .iter()
@@ -5176,7 +5181,7 @@ fn a_clipped_turn_projects_steps_and_rejoins_its_start() {
         }
         let derive = |transcript: &TranscriptProjection, activity: &Activity| derive_lines(
             &transcript.rows, &HashSet::new(), &HashMap::new(), activity, end.is_none(),
-            &mut HashMap::new(), ChatPrefs::default(), None, &Default::default(), None, &[],
+            &[], ChatPrefs::default(), None, &Default::default(), None, &[],
         );
         let (lines, turns) = derive(&transcript, &activity);
         assert_eq!(activity.steps(7).len(), 1, "tail of {end:?} preserves the work step");
@@ -5243,7 +5248,7 @@ fn rows_offering(
         &HashMap::new(),
         &activity,
         running,
-        &mut HashMap::new(),
+        &[],
         ChatPrefs::default(),
         None,
         &Default::default(),
