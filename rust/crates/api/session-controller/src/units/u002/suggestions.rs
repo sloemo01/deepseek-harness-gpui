@@ -4,7 +4,9 @@
 //! request asks for the message the user is most likely to send next. The
 //! request reuses the turn's last logged `request/header` (route, adapter
 //! defaults and tool definitions) and the session's projected model messages
-//! unchanged, then appends a single user instruction. That keeps every byte
+//! unchanged, then appends a single user instruction. The instruction repeats
+//! the person's own newest messages: the app adds context as user messages too,
+//! and a small model takes those for theirs. That keeps every byte
 //! of the turn's last request as the request prefix, so providers with prompt
 //! caching (automatic prefix caching or adapter-placed cache breakpoints)
 //! serve the prefix from cache whatever provider the session routes to.
@@ -21,25 +23,37 @@ use std::time::Duration;
 use dsh_core::events::{EventEnvelope, Message, MessageRole};
 use dsh_core_agent::{Agent, AgentLifecycleEdge, CancelCause, CancelSource, LiveAgentRegistry};
 use dsh_core_agent_loop::{
-    ModelAdapter, ModelMessage, ModelRequest, StepPosition, StreamChunk, TurnSession,
+    FinishReason, ModelAdapter, ModelMessage, ModelRequest, StepPosition, StreamChunk, TurnSession,
 };
-use dsh_llm_llm::suggestion::clean;
+use dsh_llm_llm::suggestion::{as_typed, clean};
 use dsh_prelude::{futures::StreamExt, serde_json::Value, tokio, tracing};
 
 use super::composer::{AssistantFrameHub, LiveAgentTurnSession};
 
-/// Instruction appended after the cached conversation prefix.
+/// Instruction appended after the cached conversation prefix, followed by what
+/// the person typed (see [`instruction`]).
 const INSTRUCTION: &str = "[Suggestion mode] Do not continue the task and do not call tools. \
-Write the next message this user would type to you, the way it would come from their keyboard. \
-Look at the messages they typed earlier in this conversation and type the same way: same language, \
-casing, punctuation or lack of it, short forms, slang and directness. If they write in lowercase \
-without a full stop, so do you. Go by what they typed themselves, not by text they pasted or the app added. \
-Leave out their typos and swear words. It can be a question, a short go-ahead, a correction or the next thing they want. \
-If your last reply asked or offered something, write their answer to it. Make it as long as their messages \
-usually are, but never more than 250 characters, without line breaks. Never write as the assistant: \
-no offers, no \"Would you like\", \"I can\", \"Let me\" or \"Here is\". For example, type \"does it work on windows too?\" \
-and not \"Would you like me to check Windows support?\". No lists and no bold text. If nothing fits, \
-reply with nothing. Reply with only the message: no quotes, no preamble, no explanation.";
+Write the next message this user would type to you, the way it would come from their keyboard.
+
+What it says: work out what they want to get done in this conversation, and write the message that brings them \
+closer to it. It can be a short go-ahead, an answer, a correction, the next step or a question they still have. \
+If your last reply asked or offered something, write their answer to it. Do not ask about a file, a folder or \
+another detail only because your last reply mentions it. Do not ask for something your last reply already \
+answers, and do not repeat a message they already sent. It has to be something you can do or answer here.
+
+How it sounds: type the way they do, with the same language, casing, punctuation or lack of it, short forms, \
+slang and directness. If they write in capitals, so do you. If they write in lowercase without a full stop, so \
+do you. Go by what they typed themselves, not by text they pasted or the app added. Leave out their typos and \
+swear words. Make it as long as their messages usually are, but never more than 260 characters, without line breaks.
+
+Never write as the assistant: no offers, no \"Would you like\", \"I can\", \"Let me\" or \"Here is\". For example, \
+type \"does it work on windows too?\" and not \"Would you like me to check Windows support?\". No lists and no bold \
+text. If nothing fits, reply with nothing. Reply with only the message: no quotes, no preamble, no explanation.";
+
+/// How many of the person's newest messages the instruction repeats, and how
+/// much of each. The start shows how someone types; the rest is often pasted.
+const TYPED_MESSAGES: usize = 6;
+const TYPED_CHARS: usize = 300;
 
 /// Validated suggestion policy. Hosts build it with [`PromptSuggestionConfig::resolve`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -329,7 +343,8 @@ impl PromptSuggestionBackend {
         ) {
             return Err("the turn did not end on an assistant reply".to_owned());
         }
-        append_instruction(&mut messages);
+        let typed = typed(&messages);
+        append_instruction(&mut messages, &typed);
         // The output cap is not part of the cached prompt.
         header.config.max_tokens = Some(self.config.max_output_tokens);
         let prepared = self
@@ -355,9 +370,12 @@ impl PromptSuggestionBackend {
                 StreamChunk::ToolCallDelta { .. } => {
                     return Err("the model called a tool instead of suggesting".to_owned());
                 }
-                StreamChunk::Finish { .. } => {
+                StreamChunk::Finish { reason: FinishReason::Stop, .. } => {
                     finished = true;
                     break;
+                }
+                StreamChunk::Finish { reason, .. } => {
+                    return Err(format!("the suggestion ended early: {reason:?}"));
                 }
                 _ => {}
             }
@@ -365,14 +383,58 @@ impl PromptSuggestionBackend {
         if !finished {
             return Err("suggestion stream ended without finish".to_owned());
         }
-        Ok(clean(&output))
+        Ok(finish(&output, &typed))
     }
 }
 
-fn append_instruction(messages: &mut Vec<ModelMessage>) {
+/// The suggestion to show for `output`, or nothing.
+fn finish(output: &str, typed: &[String]) -> String {
+    let text = as_typed(clean(output).as_str(), typed);
+    // "continue" may come twice; a whole request may not.
+    let sent = |line: &String| text.chars().count() > 20 && line.to_lowercase() == text.to_lowercase();
+    if typed.iter().any(sent) { String::new() } else { text }
+}
+
+/// What the person typed, newest last, one line each. Context the app adds as
+/// a user message has another source.
+fn typed(messages: &[ModelMessage]) -> Vec<String> {
+    let own = |message: &&ModelMessage| {
+        message.message.role == MessageRole::User
+            && message.message.source.as_ref().is_some_and(|source| source["kind"] == "user")
+    };
+    let line = |message: &ModelMessage| {
+        let parts = message.message.content.as_array().into_iter().flatten();
+        let words = parts.filter_map(|part| part["text"].as_str()).flat_map(str::split_whitespace);
+        let line = words.collect::<Vec<_>>().join(" ");
+        match line.char_indices().nth(TYPED_CHARS) {
+            Some((end, _)) => format!("{}…", &line[..end]),
+            None => line,
+        }
+    };
+    let mut lines: Vec<String> = messages
+        .iter()
+        .rev()
+        .filter(own)
+        .map(line)
+        .filter(|line| !line.is_empty())
+        .take(TYPED_MESSAGES)
+        .collect();
+    lines.reverse();
+    lines
+}
+
+fn instruction(typed: &[String]) -> String {
+    if typed.is_empty() {
+        return INSTRUCTION.to_owned();
+    }
+    let lines: String = typed.iter().map(|line| format!("> {line}\n")).collect();
+    format!("{INSTRUCTION}\n\nWhat they typed so far, newest last:\n{lines}\nTheir next message:")
+}
+
+fn append_instruction(messages: &mut Vec<ModelMessage>, typed: &[String]) {
     messages.push(ModelMessage::from(Message {
         role: MessageRole::User,
-        content: dsh_prelude::serde_json::json!([{ "type": "text", "text": INSTRUCTION }]),
+        content: dsh_prelude::serde_json::json!([{ "type": "text", "text": instruction(typed) }]),
         id: None,
         source: Some(dsh_prelude::serde_json::json!({ "kind": "prompt-suggestion" })),
         name: None,
@@ -423,18 +485,18 @@ mod tests {
     }
 
     #[test]
-    fn a_suggestion_keeps_only_whole_sentences_within_250_characters() {
-        let limit = "x".repeat(250);
-        let long = "x".repeat(251);
+    fn a_suggestion_keeps_only_whole_sentences_within_260_characters() {
+        let limit = "x".repeat(260);
+        let long = "x".repeat(261);
         assert_eq!(clean(&limit), limit);
         assert_eq!(clean(&long), "");
         assert_eq!(clean(&format!("try the other one? {long}")), "try the other one?");
         assert_eq!(clean(&format!("open main.rs from version 4.1 and {long}")), "");
         assert_eq!(clean(&format!("再试一次。{long}")), "再试一次。");
-        let unicode = "字🙂".repeat(125);
+        let unicode = "字🙂".repeat(130);
         assert_eq!(clean(&unicode), unicode);
         assert_eq!(clean(&format!("{unicode}🙂")), "");
-        let complete = format!("{}!", "x".repeat(249));
+        let complete = format!("{}!", "x".repeat(259));
         assert_eq!(clean(&format!("{complete} {long}")), complete);
         assert_eq!(clean("go ahead with that one"), "go ahead with that one");
         assert!(INSTRUCTION.contains(&format!("{MAX_SUGGESTION_CHARS} characters")));
@@ -462,13 +524,56 @@ mod tests {
             to_vec(&messages.iter().map(|row| &row.message).collect::<Vec<_>>()).unwrap()
         };
         let before = wire(&messages);
-        append_instruction(&mut messages);
+        append_instruction(&mut messages, &["could you check this?".to_owned()]);
         assert_eq!(messages.len(), 4);
         assert_eq!(wire(&messages[..3]), before);
         let instruction = &messages[3].message;
         assert_eq!(instruction.role, MessageRole::User);
         assert_eq!(instruction.source.as_ref().unwrap()["kind"], "prompt-suggestion");
-        assert_eq!(instruction.content[0]["text"], INSTRUCTION);
+        let text = instruction.content[0]["text"].as_str().unwrap();
+        assert!(text.starts_with(INSTRUCTION));
+        assert!(text.ends_with("newest last:\n> could you check this?\n\nTheir next message:"), "{text}");
+        assert_eq!(super::instruction(&[]), INSTRUCTION);
+    }
+
+    #[test]
+    fn only_what_the_person_typed_is_repeated() {
+        use dsh_prelude::serde_json::json;
+        let row = |role, kind: &str, text: &str| ModelMessage::from(Message {
+            role,
+            content: json!([{ "type": "text", "text": text }]),
+            id: None,
+            source: Some(json!({ "kind": kind })),
+            name: None,
+        });
+        let mut messages = vec![
+            row(MessageRole::System, "system", "You are an agent."),
+            row(MessageRole::User, "user", "WHAT DOES\n  THIS PROJECT DO"),
+            row(MessageRole::User, "session-context", "<system-reminder>Current folder: demo</system-reminder>"),
+            row(MessageRole::User, "skills", "<system-reminder>Skills</system-reminder>"),
+            row(MessageRole::Assistant, "model", "It draws charts. There is a samples folder."),
+        ];
+        assert_eq!(typed(&messages), ["WHAT DOES THIS PROJECT DO"]);
+        messages.push(row(MessageRole::User, "user", "  "));
+        messages.push(row(MessageRole::User, "user", &"字".repeat(5_000)));
+        let long = typed(&messages);
+        assert_eq!(long.len(), 2);
+        assert_eq!(long[1].chars().count(), TYPED_CHARS + 1);
+        for i in 0..40 {
+            messages.push(row(MessageRole::User, "user", &format!("message {i}")));
+        }
+        let newest = typed(&messages);
+        assert_eq!((newest.len(), newest[0].as_str(), newest[5].as_str()), (TYPED_MESSAGES, "message 34", "message 39"));
+        assert!(instruction(&vec!["x".repeat(TYPED_CHARS); TYPED_MESSAGES]).len() < 5_000);
+    }
+
+    #[test]
+    fn a_plain_answer_of_a_small_model_still_reads_like_the_person() {
+        let loud = ["WHAT DOES THIS PROJECT DO".to_owned()];
+        assert_eq!(finish("Draw a chart from the samples.", &loud), "DRAW A CHART FROM THE SAMPLES");
+        assert_eq!(finish("What does this project do", &loud), "", "already sent");
+        assert_eq!(finish("Would you like a chart?", &loud), "");
+        assert_eq!(finish("continue", &["continue".to_owned()]), "continue");
     }
 
     #[test]
