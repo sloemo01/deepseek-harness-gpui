@@ -1221,6 +1221,9 @@ impl ComputerUse {
                     Err(error) => content.push(text(&error.to_string())),
                 }
             }
+            None if live.is_some_and(|(_, app)| app.bundle_id.as_deref() == Some(CONTROL_CENTER)) => {
+                content.push(text("Control Center closed, as it does when another window is clicked. get_window_state with its app name opens it again."));
+            }
             None => content.push(text("The application has no window now.")),
         }
         if observed.unchanged() {

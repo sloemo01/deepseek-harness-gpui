@@ -177,6 +177,9 @@ fn control(row: &Value) -> Option<Control> {
     })
 }
 
+/// The driver's word for a window whose rows are mostly others than before.
+const MOSTLY_NEW: &str = "too_much_changed";
+
 /// What DSH observed after an action.
 #[derive(Default)]
 pub struct Observed<'a> {
@@ -210,7 +213,7 @@ impl Observed<'_> {
     /// Whether listed controls changed, when they were compared.
     fn rows(&self) -> Option<bool> {
         match self.state?["since_status"].as_str()? {
-            "diff" => Some(true),
+            "diff" | MOSTLY_NEW => Some(true),
             "no_change" => Some(false),
             _ => None,
         }
@@ -268,7 +271,9 @@ impl Observed<'_> {
                     Some(format!("{count} {key}"))
                 })
                 .collect();
-            said.push(if named.is_empty() {
+            said.push(if self.state.is_some_and(|state| state["since_status"] == MOSTLY_NEW) {
+                "Changed: most rows of the window.".into()
+            } else if named.is_empty() {
                 "Changed: the window's rows.".into()
             } else {
                 format!("Changed: rows {}.", named.join(", "))
@@ -424,6 +429,8 @@ mod tests {
         assert!(said.contains("x 4 to 14, y 5 to 25") && !unchanged, "{said}");
         let (said, unchanged) = line(sent(), Some("diff"), None);
         assert_eq!((said.as_str(), unchanged), ("Changed: rows 2 added, 1 changed.", false));
+        let (said, unchanged) = line(sent(), Some("too_much_changed"), None);
+        assert_eq!((said.as_str(), unchanged), ("Changed: most rows of the window.", false));
         let (said, unchanged) = line(sent(), Some("no_baseline"), None);
         assert_eq!((said.as_str(), unchanged), ("Sent. What it did was not observed.", false));
 

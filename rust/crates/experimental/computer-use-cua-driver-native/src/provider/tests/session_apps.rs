@@ -396,6 +396,7 @@ async fn control_center_opens_by_name_and_closes_once_when_the_turn_ends() {
     let _live = LIVE.lock().await;
     let asked = Arc::new(Mutex::new(Vec::<String>::new()));
     let (log, open) = (asked.clone(), Arc::new(AtomicBool::new(false)));
+    let shown = open.clone();
     let mut panel = window(70);
     panel["layer"] = json!(101);
     panel["kind"] = json!(windows::CONTROL_CENTER_PANEL);
@@ -413,6 +414,7 @@ async fn control_center_opens_by_name_and_closes_once_when_the_turn_ends() {
                 json!({ "content": [text("listed")], "structuredContent": { "windows": [panel] } })
             }
             "list_windows" => json!({ "content": [text("none")], "structuredContent": { "windows": [] } }),
+            "click" => json!({ "isError": true, "content": [text("no record of window 70")] }),
             _ => json!({ "content": [text("done")] }),
         };
         log.lock().unwrap().push(name);
@@ -432,6 +434,12 @@ async fn control_center_opens_by_name_and_closes_once_when_the_turn_ends() {
         assert!(!read.is_error, "{:?}", read.content);
     }
     assert_eq!((times("launch_app"), times("close_control_center")), (1, 0));
+    // The person clicked elsewhere, which closes the panel.
+    shown.store(false, Ordering::Relaxed);
+    let click = json!({ "pid": 9, "window_id": 70, "x": 5, "y": 5, "picture": false });
+    let refused = act(&provider, &agent, "click", click).await;
+    let said = serde_json::to_string(&refused.content).unwrap();
+    assert!(refused.is_error && said.contains("its app name opens it again"), "{said}");
     end_turn(&agent, 1, "completed");
     tokio::time::timeout(Duration::from_secs(5), async {
         while times("close_control_center") == 0 {

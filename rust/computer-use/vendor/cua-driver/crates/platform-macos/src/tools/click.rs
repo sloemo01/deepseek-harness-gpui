@@ -3074,10 +3074,22 @@ fn perform_ax_click(
                 pressed_at,
             });
         }
-        anyhow::bail!("AXUIElementPerformAction({ax_action}) returned {err}");
+        let told = crate::ax::actions::told(ax_action);
+        anyhow::bail!("AXUIElementPerformAction({told}) returned {err}");
     }
 
-    let mut summary = format!("✅ Performed {ax_action} on [{idx}] {role} \"{title}\".");
+    let told = crate::ax::actions::told(ax_action);
+    let mut summary = format!("✅ Performed {told} on [{idx}] {role} \"{title}\".");
+    if told == crate::control_center::LEAVES_DETAILS && crate::control_center::is(pid) {
+        let stayed = || {
+            unsafe { copy_action_names(element) }
+                .iter()
+                .any(|name| name == ax_action)
+        };
+        if crate::control_center::back_unless_followed(stayed)? {
+            summary.push_str(" Control Center shows all its controls again.");
+        }
+    }
 
     // The app publishes the menu after the press returns; wait so a snapshot
     // taken right after this call finds its items.

@@ -34,6 +34,12 @@ const OPENS_WITHIN: Duration = Duration::from_secs(2);
 const CLOSES_WITHIN: Duration = Duration::from_secs(1);
 /// From the details of a control, the item first leads back to all controls.
 const CLOSING_PRESSES: usize = 3;
+/// The action that the details of a control list for going back to all controls.
+/// The panel accepts it and stays as it is. macOS translates its name; in
+/// another language it is an action like any other.
+pub(crate) const LEAVES_DETAILS: &str = "hide details";
+/// How long the panel takes to follow an action, and more.
+const FOLLOWS_WITHIN: Duration = Duration::from_millis(500);
 /// The item toggles the panel, so two callers at once would undo each other.
 static TOGGLING: Mutex<()> = Mutex::new(());
 
@@ -101,6 +107,31 @@ pub fn close() -> anyhow::Result<()> {
         wait(CLOSES_WITHIN, closed);
     }
     closed().ok_or_else(|| anyhow::anyhow!("Control Center did not close."))
+}
+
+/// After [`LEAVES_DETAILS`]: when `stayed` still says after a moment that the
+/// details are open, the menu bar item leads back to all controls. Returns
+/// whether it did.
+///
+/// # Errors
+/// The menu bar has no such item, or the panel did not come back.
+pub fn back_unless_followed(stayed: impl Fn() -> bool) -> anyhow::Result<bool> {
+    if wait(FOLLOWS_WITHIN, || (!stayed()).then_some(())).is_some() {
+        return Ok(false);
+    }
+    {
+        let _alone = alone();
+        press_item()?;
+        wait(FOLLOWS_WITHIN, || (!stayed()).then_some(()));
+    }
+    // It closes a panel that showed all controls already.
+    open()?;
+    Ok(true)
+}
+
+/// Whether `pid` is Control Center.
+pub fn is(pid: i32) -> bool {
+    running(BUNDLE_ID).is_some_and(|(own, _)| own == pid)
 }
 
 fn alone() -> MutexGuard<'static, ()> {

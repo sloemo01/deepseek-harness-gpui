@@ -26,7 +26,33 @@ impl ElementActions {
 pub fn wire_name<'a>(advertised: &'a [String], action: &str) -> anyhow::Result<&'a str> {
     match crate::input::ax_actions::map_action(action) {
         Ok(standard) => Ok(standard),
-        Err(error) => custom_wire_name(advertised, action).ok_or(error),
+        Err(error) => custom_wire_name(advertised, action).ok_or_else(|| {
+            let own: Vec<String> = split(advertised.to_vec())
+                .custom
+                .iter()
+                .map(|custom| format!("{:?}", custom.name))
+                .collect();
+            if own.is_empty() {
+                anyhow::anyhow!(
+                    "{error}. A custom action runs only on a row that lists it in custom_actions; \
+                     this row lists none"
+                )
+            } else {
+                anyhow::anyhow!(
+                    "{error}. The custom actions of this row: {}",
+                    own.join(", ")
+                )
+            }
+        }),
+    }
+}
+
+/// How an answer names the action `wire`: a custom one by its name alone.
+pub fn told(wire: &str) -> &str {
+    if wire.starts_with("AX") {
+        wire
+    } else {
+        custom_action_name(wire)
     }
 }
 
@@ -99,6 +125,20 @@ mod tests {
         assert_eq!(custom_wire_name(&names, "Move Down"), Some(envelope));
         assert_eq!(custom_wire_name(&names, "AXShowMenu"), None);
         assert_eq!(custom_wire_name(&names, "Move Up"), None);
+    }
+
+    #[test]
+    fn an_action_of_another_row_is_refused_with_the_ones_of_this_row() {
+        let names = advertised(&["AXPress", "Name:show details\nTarget:0x0\nSelector:(null)"]);
+        let said = |names: &[String]| wire_name(names, "hide details").unwrap_err().to_string();
+        assert!(said(&names).ends_with("of this row: \"show details\""));
+        let bare = said(&names[..1]);
+        assert!(
+            bare.starts_with("unknown action") && bare.ends_with("lists none"),
+            "{bare}"
+        );
+        assert_eq!(told(&names[0]), "AXPress");
+        assert_eq!(told(&names[1]), "show details");
     }
 
     #[test]

@@ -14,7 +14,7 @@ In a chord, `plus` and `+` both mean Shift with the base `=` key, and `minus` me
 
 ## Control Center
 
-The tools take "Control Center" like an application name, with the same question for access. Opening it presses its menu bar item in the background, so a menu bar without that item has none to open. The panel closes when the person clicks elsewhere, and DSH closes it when the turn ends or is stopped.
+The tools take "Control Center" like an application name, with the same question for access. Opening it presses its menu bar item in the background, so a menu bar without that item has none to open. The panel closes when the person clicks elsewhere, which the next action reports, and DSH closes it when the turn ends or is stopped. The action `show details` opens the details of a control, and `hide details` leads back to all controls.
 
 Finder often runs without a window. Reading it then opens the home folder.
 
@@ -22,7 +22,7 @@ Finder often runs without a window. Reading it then opens the home folder.
 
 `draw` sends up to 400 strokes of a pen or mouse in one call, at most two minutes of them. A stroke is SVG path data or a curve through points; `box` drags across a rectangle for a shape tool, and `corners` clicks the corners of a closed shape and then the first one again, beginning at another corner when the shape before was closed at the first. The helper sends a position every 8 ms and slows down in tight bends, as a hand does. Pressure, tilt and rotation reach the application as those of a drawing tablet, also in the background.
 
-With `canvas`, positions are units of the canvas instead of pixels of the window's picture. DSH puts the given place on the canvas's visible edges, remembers it for that window and chat, and compares pictures of the window to find it again after a zoom, a scroll or a resize. When it cannot tell where the canvas is, it sends nothing. The agent then reads the window again and gives the canvas for that picture. On a whiteboard, where the canvas has no visible edge, an empty part stays where it is as long as most of what surrounds it does.
+With `canvas`, positions are units of the canvas instead of pixels of the window's picture. DSH puts the given place on the canvas's visible edges, remembers it for that window and chat, and compares pictures of the window to find it again after a zoom, a scroll or a resize. When it cannot tell where the canvas is, it sends nothing. The agent then reads the window again and gives the canvas for that picture. On a whiteboard, where the canvas has no visible edge, the canvas stays where it is while what it shows is in place in every part of it, whatever changes beside it; an empty part does as long as most of what surrounds it does.
 
 The first stroke of several goes alone. DSH sends the rest once the window's picture shows a mark along it, unless `check` is false. The result names the strokes without a visible mark and says when the view moved during the call.
 
