@@ -501,16 +501,16 @@ fn taking_over(
 /// Characters of a thought that are drawn. The row fades out before the last.
 const THOUGHT_CHARS: usize = 240;
 
-/// The newest line of a thought in a row of its own. The next one takes the
-/// letters over that both share. The line of a closed group keeps
-/// [`taking_over`].
+/// The newest line of a thought in a row of its own. One like it takes the
+/// letters over that both share, and another one moves up in its place. The
+/// line of a closed group keeps [`taking_over`].
 fn thought(preview: super::stream::Previewed, running: bool, id: String, cx: &App) -> AnyElement {
     let super::stream::Previewed { mut text, before, share } = preview;
     if let Some((end, _)) = text.char_indices().nth(THOUGHT_CHARS) {
         text = text[..end].to_owned().into();
     }
     let rest = maybe_shimmer(text.clone(), running, format!("{id}:light"), cx);
-    let line = morph(id, text).at_rest(rest);
+    let line = morph(id, text).rising().at_rest(rest);
     let light = super::chat::shimmer_light(cx.theme().palette.alias_label_shimmer.into());
     let line = if running { line.lit(light) } else { line };
     #[cfg(test)]
@@ -1851,11 +1851,15 @@ mod heading_tests {
         let short = (40..120).map(|frame| width(frame, cx)).last().flatten().expect("a thought");
         view.update(cx, |view, _| view.line = group("Reading the whole file once more from its start", true));
         let widths: Vec<_> = (120..320).filter_map(|frame| width(frame, cx)).collect();
-        dsh_ui_prelude::surface::set_reduced_motion(super::super::motion::reduced);
         let long = *widths.last().unwrap();
         assert!(long > short * 2.0, "{short:?} {long:?}");
         let between = widths.iter().filter(|width| **width > short + px(1.0) && **width < long - px(1.0)).count();
         assert!((5..30).contains(&between), "the line grows for as long as its letters move: {between}");
+        view.update(cx, |view, _| view.line = group("Now for something else", true));
+        let widths: Vec<_> = (320..520).filter_map(|frame| width(frame, cx)).collect();
+        let at_once = widths.iter().filter(|width| **width != long && **width != *widths.last().unwrap()).count();
+        assert!(at_once <= 1, "another line comes in whole: {widths:?}");
+        dsh_ui_prelude::surface::set_reduced_motion(super::super::motion::reduced);
     }
 
     fn open_line(key: &str, count: usize) -> ChatLine {

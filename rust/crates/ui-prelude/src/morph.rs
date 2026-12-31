@@ -8,6 +8,8 @@
 //!
 //! [`Morph::by_words`] is the calmer change of a title that runs: whole words
 //! slide or fade, and what is next to the text does not move along.
+//! [`Morph::rising`] is for sentences: one that shares little with the next
+//! moves up and out of the line while the next one comes from below.
 
 use std::cell::RefCell;
 use std::ops::Range;
@@ -44,11 +46,22 @@ const COME_AFTER: f32 = 0.02;
 const COME_STEP: f32 = 0.026;
 const GO: f32 = 0.26;
 
+/// Seconds in which a line moves up and out, until the next one follows, and
+/// how long that one takes.
+const RISE_GO: f32 = 0.24;
+const RISE_AFTER: f32 = 0.09;
+const RISE_COME: f32 = 0.48;
+/// Way of both, in line heights.
+const RISE: f32 = 0.6;
+/// Share of the letters that two texts have in common, below which the whole
+/// line moves up.
+const ALIKE: f32 = 1.0 / 3.0;
+
 /// Draw `text`, morphing from what the element with this `key` drew before.
 /// The key is unique among its siblings' descendants, as every element id is.
 pub fn morph(key: impl Into<SharedString>, text: impl Into<SharedString>) -> Morph {
     let text = text.into();
-    Morph { key: key.into(), rest: StyledText::new(text.clone()).into_any_element(), text, light: None, words: false }
+    Morph { key: key.into(), rest: StyledText::new(text.clone()).into_any_element(), text, light: None, words: false, rises: false }
 }
 
 /// Element of [`morph`].
@@ -58,6 +71,7 @@ pub struct Morph {
     rest: AnyElement,
     light: Option<Light>,
     words: bool,
+    rises: bool,
 }
 
 /// The light that passes over a line while what it names runs.
@@ -76,6 +90,13 @@ impl Morph {
     pub fn by_words(mut self, light: Light) -> Self {
         self.words = true;
         self.lit(light)
+    }
+
+    /// Move the whole line up when the next text shares less than a third of its
+    /// letters with this one, instead of the few parts they share.
+    pub fn rising(mut self) -> Self {
+        self.rises = true;
+        self
     }
 
     /// Let `light` pass on over the text while it changes.
@@ -101,6 +122,16 @@ enum Source {
     New,
 }
 
+/// What moves in a change.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum By {
+    #[default]
+    Letters,
+    Words,
+    /// The old line goes up and the new one follows it.
+    Line,
+}
+
 /// How the old text becomes the new one.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Change {
@@ -113,18 +144,24 @@ struct Change {
 struct Leaving {
     line: ShapedLine,
     x: f32,
+    /// Where it was above or below the line, in line heights.
+    y: f32,
     /// How far it goes along with the text around it.
     drift: f32,
     opacity: f32,
     roll: bool,
-    words: bool,
+    by: By,
     since: Instant,
 }
 
 impl Leaving {
     /// How far it has gone, from 0 to 1.
     fn gone(&self) -> f32 {
-        let share = if self.words { elapsed(self.since) / GO } else { progress(self.since) / LEAVE };
+        let share = match self.by {
+            By::Letters => progress(self.since) / LEAVE,
+            By::Words => elapsed(self.since) / GO,
+            By::Line => elapsed(self.since) / RISE_GO,
+        };
         share.min(1.0)
     }
 }
@@ -153,9 +190,11 @@ struct State {
     up: bool,
     /// The text took more than one line when it last was at rest.
     wrapped: bool,
-    /// The change under way goes by words, and takes this many seconds.
-    words: bool,
+    /// What moves in the change under way, and how many seconds it takes.
+    by: By,
     whole: f32,
+    /// How far the text was below its line before the change, in line heights.
+    from_below: f32,
     /// Width the text was given when it was last painted, and before the change.
     room: f32,
     from_room: f32,
@@ -193,7 +232,7 @@ impl State {
 
     /// The motion under way moves what is next to the text.
     fn resizing(&self) -> bool {
-        !self.words && self.moving() && (self.shown_width() - self.width).abs() > 0.05
+        self.by == By::Letters && self.moving() && (self.shown_width() - self.width).abs() > 0.05
     }
 
     /// Progress of the motion under way; 1 at rest.
@@ -202,7 +241,7 @@ impl State {
     }
 
     fn shown_width(&self) -> f32 {
-        if self.words {
+        if self.by != By::Letters {
             // As wide as the plain text is laid out, or what is next to it
             // would move once more when the change ends.
             return self.width.ceil();
@@ -214,8 +253,10 @@ impl State {
     fn shown(&self, at: usize) -> (f32, f32) {
         let t = self.now();
         self.parts.iter().find(|part| part.range.contains(&at)).map_or((0.0, 1.0), |part| {
-            if self.words {
-                return self.word(part);
+            match self.by {
+                By::Letters => {}
+                By::Words => return self.word(part),
+                By::Line => return (0.0, self.risen()),
             }
             let offset = (part.from - part.x) * (1.0 - ease(t));
             let opacity = match part.source {
@@ -226,7 +267,22 @@ impl State {
         })
     }
 
-    /// The same for a part of a change by words.
+    /// How far the new line has come up, from 0 to 1. It gets its place and its
+    /// opacity together.
+    fn risen(&self) -> f32 {
+        let spent = self.since.map_or(f32::MAX, elapsed);
+        cubic_bezier(GLIDE, (spent - RISE_AFTER) / RISE_COME)
+    }
+
+    /// How far the text is below its line, in line heights.
+    fn below(&self) -> f32 {
+        match self.by {
+            By::Line => RISE * (1.0 - self.risen()),
+            _ => self.from_below * (1.0 - ease(self.now())),
+        }
+    }
+
+    /// The same as [`Self::shown`] for a part of a change by words.
     fn word(&self, part: &Part) -> (f32, f32) {
         let spent = self.since.map_or(f32::MAX, elapsed);
         let offset = (part.from - part.x) * (1.0 - cubic_bezier(GLIDE, spent / SLIDE));
@@ -239,7 +295,7 @@ impl State {
 
     /// Width the light passes over.
     fn lit_width(&self) -> f32 {
-        if !self.words {
+        if self.by == By::Letters {
             return self.shown_width();
         }
         let spent = self.since.map_or(f32::MAX, elapsed);
@@ -247,10 +303,23 @@ impl State {
     }
 
     /// Start towards `text`. `shape` lays out a piece of text in one line.
-    fn change(&mut self, text: &SharedString, words: bool, shape: impl Fn(SharedString) -> ShapedLine) {
+    fn change(&mut self, text: &SharedString, by: By, shape: impl Fn(SharedString) -> ShapedLine) {
         let old = shape(self.text.clone());
         let new = shape(text.clone());
-        let change = if words { by_words(&self.text, text) } else { diff(&self.text, text) };
+        let words = by == By::Words;
+        let (by, change) = match by {
+            By::Letters => (by, diff(&self.text, text)),
+            By::Words => (by, by_words(&self.text, text)),
+            By::Line => {
+                let change = diff(&self.text, text);
+                if !self.text.is_empty() && change.alike(&self.text, text) < ALIKE {
+                    (by, self.by_line(text))
+                } else {
+                    (By::Letters, change)
+                }
+            }
+        };
+        let below = self.below();
         let x = |line: &ShapedLine, at: usize| f32::from(line.x_for_index(at));
         let mut parts: Vec<Part> = Vec::with_capacity(change.parts.len());
         for (range, source) in change.parts {
@@ -291,14 +360,19 @@ impl State {
                 .map_or(0.0, |part| part.x - part.from);
             if opacity > 0.01 {
                 let line = shape(SharedString::from(self.text[range].to_owned()));
-                leaving.push(Leaving { line, x: place, drift, opacity, roll, words, since: now });
+                leaving.push(Leaving { line, x: place, y: below, drift, opacity, roll, by, since: now });
             }
         }
         self.up = grows(&self.text, text);
-        self.from_width = if words { self.lit_width() } else { self.shown_width() };
+        self.from_width = if by == By::Letters { self.shown_width() } else { self.lit_width() };
         self.from_room = if self.moving() { self.from_room.max(self.room) } else { self.room };
-        self.words = words;
-        self.whole = if words { SLIDE.max(delay - COME_STEP + COME) } else { DURATION.as_secs_f32() };
+        self.by = by;
+        self.from_below = below;
+        self.whole = match by {
+            By::Letters => DURATION.as_secs_f32(),
+            By::Words => SLIDE.max(delay - COME_STEP + COME),
+            By::Line => RISE_AFTER + RISE_COME,
+        };
         self.width = f32::from(new.width);
         self.text = text.clone();
         self.parts = parts;
@@ -306,11 +380,22 @@ impl State {
         self.since = Some(now);
     }
 
+    /// The whole line gives way to `text`; what still moves goes from where it is.
+    fn by_line(&self, text: &str) -> Change {
+        let gone = if self.moving() && self.by != By::Line {
+            self.parts.iter().map(|part| (part.range.clone(), false)).collect()
+        } else {
+            vec![(0..self.text.len(), false)]
+        };
+        Change { parts: vec![(0..text.len(), Source::New)], gone }
+    }
+
     fn rest(&mut self, text: &SharedString, width: f32) {
         self.text = text.clone();
         self.width = width;
         self.from_width = width;
         self.since = None;
+        self.from_below = 0.0;
         self.parts.clear();
         self.leaving.clear();
     }
@@ -351,7 +436,12 @@ impl Element for Morph {
         cx: &mut App,
     ) -> (LayoutId, bool) {
         let text = self.text.clone();
-        let (light, words) = (self.light, self.words);
+        let light = self.light;
+        let by = match (self.words, self.rises) {
+            (true, _) => By::Words,
+            (_, true) => By::Line,
+            _ => By::Letters,
+        };
         let width = id.and_then(|id| {
             window.with_element_state(id, |shared: Option<Rc<RefCell<State>>>, window| {
                 let known = shared.is_some();
@@ -364,7 +454,7 @@ impl Element for Morph {
                         state.rest(&text, if single { f32::from(shape(text.clone(), window).width) } else { 0.0 });
                     }
                 } else if state.text != text {
-                    state.change(&text, words, |text| shape(text, window));
+                    state.change(&text, by, |text| shape(text, window));
                 }
                 let width = state.moving().then(|| state.shown_width());
                 drop(state);
@@ -375,7 +465,7 @@ impl Element for Morph {
         let mut style = Style::default();
         if let Some(width) = width {
             style.size = size(px(width).into(), window.line_height().into());
-            if words {
+            if by == By::Words {
                 style.max_size.width = relative(1.0).into();
             }
         }
@@ -440,7 +530,7 @@ impl State {
         // A digit rolls inside its line, and text in a narrow place is cut off.
         let room = px(2.0);
         // Words of the old text go where they stood, beside a shorter new one.
-        let right = if self.words { bounds.right().max(bounds.left() + px(self.from_room)) } else { bounds.right() };
+        let right = if self.by != By::Letters { bounds.right().max(bounds.left() + px(self.from_room)) } else { bounds.right() };
         let mask = ContentMask {
             bounds: Bounds::from_corners(
                 point(bounds.left() - room, bounds.top()),
@@ -466,8 +556,10 @@ impl State {
         let mut draw = |window: &mut Window| {
             for old in &self.leaving {
                 let gone = old.gone();
-                if old.words {
-                    part(&old.line, old.x, 0.0, 1.0, old.opacity * (1.0 - cubic_bezier(EASE_IN, gone)), window, cx);
+                if old.by != By::Letters {
+                    let gone = cubic_bezier(EASE_IN, gone);
+                    let y = if old.by == By::Line { old.y - RISE * gone } else { old.y };
+                    part(&old.line, old.x, y, 1.0, old.opacity * (1.0 - gone), window, cx);
                     continue;
                 }
                 let x = old.x + old.drift * ease(progress(old.since));
@@ -476,11 +568,15 @@ impl State {
                 } else {
                     (0.0, 1.0 - (1.0 - SCALE) * gone)
                 };
-                part(&old.line, x, y, scale, old.opacity * (1.0 - gone), window, cx);
+                part(&old.line, x, old.y + y, scale, old.opacity * (1.0 - gone), window, cx);
             }
             for new in &self.parts {
                 let line = shape(SharedString::from(self.text[new.range.clone()].to_owned()), window);
-                if self.words {
+                if self.by == By::Line {
+                    part(&line, new.x, self.below(), 1.0, self.risen(), window, cx);
+                    continue;
+                }
+                if self.by == By::Words {
                     let (offset, opacity) = self.word(new);
                     part(&line, new.x + offset, 0.0, 1.0, opacity, window, cx);
                     continue;
@@ -491,7 +587,7 @@ impl State {
                     Source::Roll => (way * ROLL * (1.0 - ease(t)), 1.0, (t / LEAVE).min(1.0)),
                     Source::New => (0.0, SCALE + (1.0 - SCALE) * entered(t), entered(t)),
                 };
-                part(&line, x, y, scale, opacity, window, cx);
+                part(&line, x, self.below() + y, scale, opacity, window, cx);
             }
         };
         let light = self.light.and_then(|(light, since)| {
@@ -605,6 +701,18 @@ fn diff(old: &str, new: &str) -> Change {
 }
 
 impl Change {
+    /// Share of the letters and digits of the longer text that stay or roll.
+    fn alike(&self, old: &str, new: &str) -> f32 {
+        let letters = |text: &str| text.chars().filter(|ch| ch.is_alphanumeric()).count();
+        let kept: usize = self
+            .parts
+            .iter()
+            .filter(|(_, source)| *source != Source::New)
+            .map(|(range, _)| letters(&new[range.clone()]))
+            .sum();
+        kept as f32 / letters(old).max(letters(new)).max(1) as f32
+    }
+
     /// The same text in both; joined to the kept text right before it.
     fn keep(&mut self, was: Range<usize>, is: Range<usize>) {
         if was.is_empty() {
@@ -777,7 +885,7 @@ mod tests {
             let width = |text: &'static str| f32::from(shape(text.into(), window).width);
             state.rest(&old.into(), width(old));
             state.room = width(old);
-            gpui::at_test_frame(at(0), || state.change(&new.into(), true, |text| shape(text, window)));
+            gpui::at_test_frame(at(0), || state.change(&new.into(), By::Words, |text| shape(text, window)));
             // Place and opacity of each word on screen, the old ones first.
             let shown = |state: &State, ms: u64| gpui::at_test_frame(at(ms), || {
                 let old = state.leaving.iter().map(|old| (old.x, old.opacity * (1.0 - cubic_bezier(EASE_IN, old.gone()))));
@@ -819,6 +927,77 @@ mod tests {
                 (place(new, "commands"), 1.0),
             ]);
             gpui::at_test_frame(at(620), || assert!(!state.moving()));
+        });
+    }
+
+    #[test]
+    fn sentences_with_little_in_common_are_unlike() {
+        let alike = |old: &str, new: &str| diff(old, new).alike(old, new) >= ALIKE;
+        assert!(alike("Three files depend on them.", "Three files depend on the old format."));
+        assert!(alike("The first test passes now.", "The second test passes now too."));
+        assert!(alike("12 files", "13 files"));
+        assert!(!alike("I need to look at the settings first.", "Three files depend on them."));
+        assert!(!alike("The second test passes now too.", "So I can write the summary."));
+        assert!(!alike("Yes.", "No."));
+    }
+
+    #[gpui::test]
+    fn an_unlike_line_goes_up_and_the_next_one_follows_without_a_jump(cx: &mut TestAppContext) {
+        let (_, cx) = cx.add_window_view(|_, _| Page("".into()));
+        cx.update(|window, _| {
+            let start = Instant::now();
+            let at = |ms: u64| start + Duration::from_millis(ms);
+            let (old, new) = ("I need to look at the settings first.", "Three files depend on them.");
+            let width = |text: &'static str| f32::from(shape(text.into(), window).width);
+            let mut state = State::default();
+            state.rest(&old.into(), width(old));
+            state.room = width(old);
+            let change = |state: &mut State, ms: u64, text: &'static str| {
+                gpui::at_test_frame(at(ms), || state.change(&text.into(), By::Line, |text| shape(text, window)));
+            };
+            change(&mut state, 0, new);
+            assert_eq!((state.by, state.parts.len(), state.leaving.len()), (By::Line, 1, 1), "whole lines move");
+            // Height above the line, and opacity, of the old line and of the new one.
+            let shown = |state: &State, ms: u64| gpui::at_test_frame(at(ms), || {
+                let gone = cubic_bezier(EASE_IN, state.leaving[0].gone());
+                let old = (RISE * gone - state.leaving[0].y, state.leaving[0].opacity * (1.0 - gone));
+                [old, (-state.below(), state.risen())]
+            });
+            assert_eq!(shown(&state, 0), [(0.0, 1.0), (-RISE, 0.0)]);
+            let mut before = shown(&state, 0);
+            for ms in (8..=576).step_by(8) {
+                let now = shown(&state, ms);
+                for (was, is) in before.iter().zip(&now) {
+                    assert!(is.0 >= was.0 - 0.001 && is.0 - was.0 < 0.07, "{ms} ms: {was:?} {is:?}");
+                    assert!((is.1 - was.1).abs() < 0.11, "{ms} ms: {was:?} {is:?}");
+                }
+                before = now;
+            }
+            assert_eq!(before, [(RISE, 0.0), (0.0, 1.0)]);
+            gpui::at_test_frame(at(100), || {
+                assert_eq!(state.shown_width(), width(new).ceil());
+                assert!(state.moving() && !state.resizing());
+            });
+            gpui::at_test_frame(at(576), || assert!(!state.moving()));
+
+            // A line like it takes the letters over, from where they are.
+            change(&mut state, 1_000, "It is late.");
+            let below = gpui::at_test_frame(at(1_150), || state.below());
+            assert!(below > 0.05);
+            change(&mut state, 1_150, "It is later.");
+            assert_eq!(state.by, By::Letters);
+            assert_eq!(gpui::at_test_frame(at(1_150), || state.below()), below);
+            assert_eq!(gpui::at_test_frame(at(1_600), || state.below()), 0.0);
+
+            // Letters on their way leave with the line.
+            change(&mut state, 2_000, "It is later now.");
+            let offsets = gpui::at_test_frame(at(2_050), || {
+                state.parts.iter().map(|part| part.x + state.shown(part.range.start).0).collect::<Vec<_>>()
+            });
+            change(&mut state, 2_050, new);
+            assert_eq!(state.by, By::Line);
+            let left: Vec<f32> = state.leaving.iter().filter(|old| old.by == By::Line).map(|old| old.x).collect();
+            assert!(!left.is_empty() && left.iter().all(|x| offsets.contains(x)), "{left:?} {offsets:?}");
         });
     }
 
