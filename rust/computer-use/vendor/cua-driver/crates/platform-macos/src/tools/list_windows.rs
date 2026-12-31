@@ -127,7 +127,7 @@ fn format_window_list(
 }
 
 pub(super) fn window_record_json(w: &crate::windows::WindowInfo) -> Value {
-    serde_json::json!({
+    let mut record = serde_json::json!({
         "window_id": w.window_id,
         "pid": w.pid,
         "app_name": w.app_name,
@@ -144,7 +144,11 @@ pub(super) fn window_record_json(w: &crate::windows::WindowInfo) -> Value {
         "current_space_id": w.current_space_id,
         "on_current_space": w.on_current_space,
         "space_ids": w.space_ids,
-    })
+    });
+    if crate::control_center::is_panel(w) {
+        record["kind"] = crate::control_center::PANEL_KIND.into();
+    }
+    record
 }
 
 /// [`window_record_json`] plus `kind` when `w` is a window-sharing indicator.

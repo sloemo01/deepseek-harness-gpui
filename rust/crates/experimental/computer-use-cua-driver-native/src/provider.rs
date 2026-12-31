@@ -64,6 +64,8 @@ pub const PERMISSION_REQUIRED: &str = "COMPUTER_USE_PERMISSION_REQUIRED";
 const OPENING: Duration = Duration::from_secs(5);
 /// The bundle ID of Control Center, which the helper opens as a panel.
 const CONTROL_CENTER: &str = "com.apple.controlcenter";
+/// The bundle ID of Finder, which runs all the time, often without a window.
+const FINDER: &str = "com.apple.finder";
 /// Failed background actions in a row in one window after which DSH asks the
 /// person for the real pointer and keyboard.
 const ESCALATE_AFTER: u32 = 2;
@@ -1364,9 +1366,20 @@ impl ComputerUse {
         application: &Application,
         arguments: &Value,
     ) -> Result<(i64, Vec<Window>), HarnessError> {
-        let request = json!({ "session": arguments["session"], "name": opened_by(application) });
+        let mut request = json!({ "session": arguments["session"], "name": opened_by(application) });
+        let is = |bundle: &str| application.bundle_id.as_deref() == Some(bundle);
+        if is(FINDER) {
+            // Opening Finder itself shows no window; the home folder does.
+            request["urls"] = json!(["~"]);
+        }
         let answer = self.driver("launch_app", &request).await?;
-        let none = || failed(format!("{} opened without a window.", application.name));
+        let none = || {
+            failed(if is(CONTROL_CENTER) {
+                format!("{} closed before it could be read, as it does when another window is clicked. Read it again.", application.name)
+            } else {
+                format!("{} opened without a window. It may still be starting: read it again in a moment.", application.name)
+            })
+        };
         let pid = answer["structuredContent"]["pid"].as_i64().ok_or_else(none)?;
         let opened = self.helper.request(json!({ "method": "application", "pid": pid })).await.map_err(failed)?;
         if Application::from_helper(&opened).id() != application.id() {

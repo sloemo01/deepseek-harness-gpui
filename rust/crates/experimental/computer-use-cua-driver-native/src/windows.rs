@@ -14,6 +14,10 @@ const SMALLEST: f64 = 60.0;
 /// whose rows list them.
 const MENUS: i64 = 20;
 
+/// The driver's `kind` for Control Center's panel, which is on the menus'
+/// level and yet a window of its own.
+pub const CONTROL_CENTER_PANEL: &str = "control_center";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Window {
     pub id: i64,
@@ -46,7 +50,7 @@ pub fn listed(answer: &Value) -> Vec<Window> {
         .filter(|window| {
             let side = |key: &str| window["bounds"][key].as_f64().unwrap_or_default();
             window["window_id"].is_i64()
-                && window["layer"].as_i64().unwrap_or_default() < MENUS
+                && (window["layer"].as_i64().unwrap_or_default() < MENUS || window["kind"] == CONTROL_CENTER_PANEL)
                 && side("width") >= SMALLEST
                 && side("height") >= SMALLEST
         })
@@ -227,6 +231,14 @@ mod tests {
         assert_eq!(ids, [4, 3, 2, 1]);
         assert_eq!(named(&listed(&answer)[..2]), "4 \"T\", 3 \"T\"");
         assert_eq!(listed(&Value::Null), []);
+    }
+
+    #[test]
+    fn control_centers_panel_is_a_window_although_it_is_on_the_level_of_menus() {
+        let mut panel = window(1, true, json!(9), 101, 900.0);
+        panel["kind"] = json!(CONTROL_CENTER_PANEL);
+        let answer = json!({ "structuredContent": { "windows": [panel, window(2, true, json!(8), 101, 900.0)] } });
+        assert_eq!(listed(&answer).iter().map(|window| window.id).collect::<Vec<_>>(), [1]);
     }
 
     #[test]

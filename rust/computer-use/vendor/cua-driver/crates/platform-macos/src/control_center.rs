@@ -28,6 +28,8 @@ const HOSTS: [&str; 2] = ["com.apple.MenuBarAgent", BUNDLE_ID];
 const DEPTH: usize = 6;
 /// The height of the menu bar and more: a smaller window is a menu bar item.
 const MIN_PANEL_HEIGHT: f64 = 60.0;
+/// The `kind` of the panel in a window list. Its level is that of menus.
+pub(crate) const PANEL_KIND: &str = "control_center";
 const OPENS_WITHIN: Duration = Duration::from_secs(2);
 const CLOSES_WITHIN: Duration = Duration::from_secs(1);
 /// From the details of a control, the item first leads back to all controls.
@@ -132,8 +134,18 @@ fn shown_name() -> Option<String> {
 
 fn panels(pid: i32) -> Vec<WindowInfo> {
     let mut windows = pid_on_screen_windows_any_layer(pid);
-    windows.retain(|window| window.bounds.height > MIN_PANEL_HEIGHT);
+    windows.retain(|window| is_panel_of(window, pid));
     windows
+}
+
+/// Whether `window` is the panel. Only a window above the ordinary ones is
+/// looked up.
+pub(crate) fn is_panel(window: &WindowInfo) -> bool {
+    window.layer > 0 && running(BUNDLE_ID).is_some_and(|(pid, _)| is_panel_of(window, pid))
+}
+
+fn is_panel_of(window: &WindowInfo, pid: i32) -> bool {
+    window.pid == pid && window.bounds.height > MIN_PANEL_HEIGHT
 }
 
 fn wait<T>(within: Duration, mut done: impl FnMut() -> Option<T>) -> Option<T> {

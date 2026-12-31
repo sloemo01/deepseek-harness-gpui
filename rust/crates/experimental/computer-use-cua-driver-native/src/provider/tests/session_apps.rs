@@ -396,6 +396,9 @@ async fn control_center_opens_by_name_and_closes_once_when_the_turn_ends() {
     let _live = LIVE.lock().await;
     let asked = Arc::new(Mutex::new(Vec::<String>::new()));
     let (log, open) = (asked.clone(), Arc::new(AtomicBool::new(false)));
+    let mut panel = window(70);
+    panel["layer"] = json!(101);
+    panel["kind"] = json!(windows::CONTROL_CENTER_PANEL);
     let mut helper = Helper::new(PathBuf::new(), PathBuf::new());
     helper.respond = Some(Box::new(move |call| {
         let name = call["tool"].as_str().or(call["method"].as_str()).unwrap().to_owned();
@@ -404,10 +407,10 @@ async fn control_center_opens_by_name_and_closes_once_when_the_turn_ends() {
                 "path": "/System/Library/CoreServices/ControlCenter.app" }),
             "launch_app" => {
                 open.store(true, Ordering::Relaxed);
-                json!({ "content": [text("opened")], "structuredContent": { "pid": 9, "windows": [window(70)] } })
+                json!({ "content": [text("opened")], "structuredContent": { "pid": 9, "windows": [panel] } })
             }
             "list_windows" if open.load(Ordering::Relaxed) => {
-                json!({ "content": [text("listed")], "structuredContent": { "windows": [window(70)] } })
+                json!({ "content": [text("listed")], "structuredContent": { "windows": [panel] } })
             }
             "list_windows" => json!({ "content": [text("none")], "structuredContent": { "windows": [] } }),
             _ => json!({ "content": [text("done")] }),
@@ -439,4 +442,36 @@ async fn control_center_opens_by_name_and_closes_once_when_the_turn_ends() {
     .unwrap();
     tokio::time::sleep(Duration::from_millis(700)).await;
     assert_eq!(times("close_control_center"), 1);
+}
+
+/// Finder runs without a window when only the desktop is open.
+#[tokio::test]
+async fn reading_finder_without_a_window_opens_the_home_folder() {
+    let requests = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let log = requests.clone();
+    let mut helper = Helper::new(PathBuf::new(), PathBuf::new());
+    helper.respond = Some(Box::new(move |call| {
+        let opened = log.lock().unwrap().iter().any(|call| call["tool"] == "launch_app");
+        let windows = if opened { vec![window(70)] } else { Vec::new() };
+        let answer = match call["tool"].as_str().or(call["method"].as_str()).unwrap() {
+            "application" => json!({ "name": "Finder", "pid": 9, "bundleId": FINDER }),
+            "launch_app" => json!({ "content": [text("opened")], "structuredContent": { "pid": 9, "windows": [] } }),
+            "list_windows" => json!({ "content": [text("listed")], "structuredContent": { "windows": windows } }),
+            _ => json!({ "content": [text("done")] }),
+        };
+        log.lock().unwrap().push(call);
+        Ok(answer)
+    }));
+    let access = ApplicationAccess::new(CuaPermissionStore::memory(&[]).unwrap());
+    let provider = ComputerUse::new(helper, access, Arc::new(Agrees));
+    provider.pictures.store(false, Ordering::Relaxed);
+    let finder = Application::from_helper(&json!({ "name": "Finder", "pid": 9, "bundleId": FINDER }));
+    let read = catalog::tool("get_window_state").unwrap();
+    provider.reach(read, &finder, json!({ "session": "a", "app": "Finder" }), None, None).await.unwrap();
+    let requests = requests.lock().unwrap();
+    let opened: Vec<&Value> = requests.iter().filter(|call| call["tool"] == "launch_app").collect();
+    assert_eq!(opened.len(), 1);
+    assert_eq!(opened[0]["arguments"]["urls"], json!(["~"]));
+    let read = requests.iter().find(|call| call["tool"] == "get_window_state").unwrap();
+    assert_eq!(read["arguments"]["window_id"], 70);
 }

@@ -16,6 +16,8 @@ In a chord, `plus` and `+` both mean Shift with the base `=` key, and `minus` me
 
 The tools take "Control Center" like an application name, with the same question for access. Opening it presses its menu bar item in the background, so a menu bar without that item has none to open. The panel closes when the person clicks elsewhere, and DSH closes it when the turn ends or is stopped.
 
+Finder often runs without a window. Reading it then opens the home folder.
+
 ## Drawing
 
 `draw` sends up to 400 strokes of a pen or mouse in one call, at most two minutes of them. A stroke is SVG path data or a curve through points; `box` drags across a rectangle for a shape tool, and `corners` clicks the corners of a closed shape and then the first one again, beginning at another corner when the shape before was closed at the first. The helper sends a position every 8 ms and slows down in tight bends, as a hand does. Pressure, tilt and rotation reach the application as those of a drawing tablet, also in the background.
