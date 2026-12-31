@@ -745,7 +745,9 @@ pub fn list_all_apps() -> Vec<AppInfo> {
         running_states.retain(|_, entries| !entries.is_empty());
     }
     let installed = scan_installed_apps_cached();
-    merge_app_lists(running, installed, &running_states)
+    let mut apps = merge_app_lists(running, installed, &running_states);
+    apps.extend(crate::control_center::info());
+    apps
 }
 
 /// Pure merge behind [`list_all_apps`] — extracted so the identity rules

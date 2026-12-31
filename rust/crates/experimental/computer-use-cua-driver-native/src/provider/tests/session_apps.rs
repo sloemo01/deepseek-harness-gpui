@@ -389,3 +389,54 @@ async fn the_helper_hears_where_a_chat_works_waits_and_ends() {
     end_turn(&agent, 1, "completed");
     assert_eq!(told(), [("end".to_owned(), None)]);
 }
+
+/// Its panel covers the person's windows, so it does not outlast the turn.
+#[tokio::test]
+async fn control_center_opens_by_name_and_closes_once_when_the_turn_ends() {
+    let _live = LIVE.lock().await;
+    let asked = Arc::new(Mutex::new(Vec::<String>::new()));
+    let (log, open) = (asked.clone(), Arc::new(AtomicBool::new(false)));
+    let mut helper = Helper::new(PathBuf::new(), PathBuf::new());
+    helper.respond = Some(Box::new(move |call| {
+        let name = call["tool"].as_str().or(call["method"].as_str()).unwrap().to_owned();
+        let answer = match name.as_str() {
+            "application" => json!({ "name": "Control Center", "pid": 9, "bundleId": CONTROL_CENTER,
+                "path": "/System/Library/CoreServices/ControlCenter.app" }),
+            "launch_app" => {
+                open.store(true, Ordering::Relaxed);
+                json!({ "content": [text("opened")], "structuredContent": { "pid": 9, "windows": [window(70)] } })
+            }
+            "list_windows" if open.load(Ordering::Relaxed) => {
+                json!({ "content": [text("listed")], "structuredContent": { "windows": [window(70)] } })
+            }
+            "list_windows" => json!({ "content": [text("none")], "structuredContent": { "windows": [] } }),
+            _ => json!({ "content": [text("done")] }),
+        };
+        log.lock().unwrap().push(name);
+        Ok(answer)
+    }));
+    let access = ApplicationAccess::new(CuaPermissionStore::memory(&[]).unwrap());
+    let provider = Arc::new(ComputerUse::new(helper, access, Arc::new(Agrees)));
+    provider.pictures.store(false, Ordering::Relaxed);
+    provider.permitted.store(true, Ordering::Relaxed);
+    let agent = live_session("test-control-center");
+    begin_turn(&agent, 1);
+    let times = |name: &str| asked.lock().unwrap().iter().filter(|asked| *asked == name).count();
+
+    act(&provider, &agent, "list_windows", json!({ "app": "Control Center" })).await;
+    for _ in 0..2 {
+        let read = act(&provider, &agent, "get_window_state", json!({ "app": "Control Center" })).await;
+        assert!(!read.is_error, "{:?}", read.content);
+    }
+    assert_eq!((times("launch_app"), times("close_control_center")), (1, 0));
+    end_turn(&agent, 1, "completed");
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while times("close_control_center") == 0 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap();
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    assert_eq!(times("close_control_center"), 1);
+}

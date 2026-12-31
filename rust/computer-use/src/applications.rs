@@ -6,7 +6,7 @@ use base64::Engine as _;
 use objc2::encode::{Encode, Encoding};
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
-use platform_macos::{apps, windows};
+use platform_macos::{apps, control_center, windows};
 use serde_json::{Map, Value, json};
 
 /// Pixels on each side of an icon.
@@ -76,6 +76,7 @@ fn installed(query: &str) -> Result<Value, String> {
         .into_iter()
         .filter(|app| {
             app.name.eq_ignore_ascii_case(query)
+                || app.bundle_id.as_deref() == Some(control_center::BUNDLE_ID) && control_center::is_meant(query)
                 || app.bundle_id.as_deref() == Some(query)
                 || app.launch_path.as_deref() == Some(path)
         })
@@ -105,7 +106,10 @@ fn installed(query: &str) -> Result<Value, String> {
 /// The name people see is the bundle's; a process can be called something
 /// else, such as `Electron`.
 fn describe(path: Option<PathBuf>, bundle: Option<String>, process: &str, pid: Option<i32>) -> Value {
-    let shown = path.as_deref().and_then(Path::file_stem).and_then(|name| name.to_str());
+    let shown = match bundle.as_deref() {
+        Some(control_center::BUNDLE_ID) => Some(control_center::NAME),
+        _ => path.as_deref().and_then(Path::file_stem).and_then(|name| name.to_str()),
+    };
     json!({ "bundleId": bundle, "name": shown.unwrap_or(process), "path": path, "pid": pid })
 }
 

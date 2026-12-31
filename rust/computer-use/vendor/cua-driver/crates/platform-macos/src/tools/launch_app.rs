@@ -136,6 +136,9 @@ impl Tool for LaunchAppTool {
         if bundle_id.as_deref().is_some_and(is_cua_driver_bundle_id) {
             return protected_host_launch_refusal();
         }
+        if [&bundle_id, &name].into_iter().flatten().any(|named| crate::control_center::is_meant(named)) {
+            return open_control_center().await;
+        }
         if let Some(ref bid) = bundle_id {
             if crate::apps::resolve_bundle_id_to_locator(bid).is_none() {
                 return structured_launch_error(
@@ -516,6 +519,26 @@ impl Tool for LaunchAppTool {
             Ok(Err(e)) => structured_launch_failure(&e),
             Err(e) => ToolResult::error(format!("Task error: {e}")),
         }
+    }
+}
+
+/// Control Center has a panel to open instead of an application to launch.
+async fn open_control_center() -> ToolResult {
+    use crate::control_center::{open, BUNDLE_ID, NAME};
+    match tokio::task::spawn_blocking(open).await {
+        Ok(Ok((pid, windows))) => {
+            let listed: Vec<Value> = windows.iter().map(super::list_windows::window_record_json).collect();
+            let ids = windows.iter().map(|window| window.window_id.to_string()).collect::<Vec<_>>().join(", ");
+            ToolResult::text(format!("Opened {NAME} (pid {pid}), window_id: {ids}.")).with_structured(serde_json::json!({
+                "pid": pid,
+                "bundle_id": BUNDLE_ID,
+                "name": NAME,
+                "windows": listed,
+                "launch_state": launch_state(true, true, true),
+            }))
+        }
+        Ok(Err(error)) => structured_launch_failure(&error),
+        Err(error) => ToolResult::error(format!("Task error: {error}")),
     }
 }
 

@@ -419,6 +419,11 @@ async fn handle(driver: &Arc<CuaDriver>, request: Value) -> Result<Value, String
         Some("closeup") => {
             tokio::task::spawn_blocking(move || closeup(&request)).await.map_err(|error| error.to_string())?
         }
+        Some("close_control_center") => tokio::task::spawn_blocking(platform_macos::control_center::close)
+            .await
+            .map_err(|error| error.to_string())?
+            .map(|()| json!({}))
+            .map_err(|error| error.to_string()),
         Some(method @ ("call" | "live")) => {
             let tool = request["tool"].as_str().ok_or("a call names its tool")?;
             // Older helpers must refuse Live View input rather than interpreting

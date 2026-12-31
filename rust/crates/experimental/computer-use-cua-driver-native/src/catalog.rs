@@ -98,7 +98,7 @@ pub const TOOLS: &[Tool] = &[
         title: "Open application",
         kind: ToolCallKind::Execute,
         target: Target::Installed,
-        description: "Open an application in the background and list its windows.",
+        description: "Open an application, or Control Center, in the background and list its windows.",
         parameters: || json!({
             "app": app(true),
             "urls": {

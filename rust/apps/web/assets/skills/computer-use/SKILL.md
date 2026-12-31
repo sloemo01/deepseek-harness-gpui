@@ -104,6 +104,15 @@ To drag something into another application, such as a file from Finder into a Ma
 
 Send 20 to 80 strokes a call, by area, then compare with the subject in a `closeup` of the same area and correct what is off before the next area. Undo a bad group with the application's undo instead of painting over it. Work on layers when the application has them.
 
+## Control Center
+
+Control Center is used like an application: name it "Control Center" in `get_window_state` and it opens. Its rows are the switches, buttons and sliders for Wi-Fi, Bluetooth, AirDrop, Focus, screen mirroring, display brightness, sound and what is playing.
+
+- A row's switch acts at once and for the whole Mac. The custom action `show details` opens the list behind a control instead, such as the Wi-Fi networks, without switching it.
+- Turning Wi-Fi off ends the connection you may need yourself: do it only when the person asked for exactly that.
+- The panel closes when the person clicks somewhere else. Read it again by name and it opens again. DSH closes it when your turn ends.
+- For volume and brightness, `system_key` with `special` needs full control of the chat; the sliders here do not.
+
 ## System gestures
 
 `system_gesture` makes what a person does with three or four fingers or the function keys, and asks for full control of the chat first unless it has it: `mission_control`, `app_windows` (the front application's windows), `show_desktop`, `launchpad`, `space_left` or `space_right` to move to the next Space, and `spotlight`. Make the same Dock gesture again to close it. Moving between Spaces and Spotlight use the person's own shortcuts and are refused when they turned the shortcut off. The result says whether the screen changed; when it did not, the gesture is not available or there is no Space that way. Read or list windows afterwards to see where you are.

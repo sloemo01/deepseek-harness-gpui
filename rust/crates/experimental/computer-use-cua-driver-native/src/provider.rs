@@ -61,6 +61,8 @@ pub const PERMISSION_REQUIRED: &str = "COMPUTER_USE_PERMISSION_REQUIRED";
 
 /// How long an application may take to show a window after it was opened.
 const OPENING: Duration = Duration::from_secs(5);
+/// The bundle ID of Control Center, which the helper opens as a panel.
+const CONTROL_CENTER: &str = "com.apple.controlcenter";
 /// Failed background actions in a row in one window after which DSH asks the
 /// person for the real pointer and keyboard.
 const ESCALATE_AFTER: u32 = 2;
@@ -603,6 +605,9 @@ impl ComputerUse {
         let shown = place["window_id"].as_i64().filter(|id| *id > 0 && tool.name != "list_windows");
         if let Some(window) = shown {
             hint::work(self, agent, window);
+        }
+        if current.bundle_id.as_deref() == Some(CONTROL_CENTER) && tool.name != "list_windows" {
+            live::close_control_center_when_done(self, &call);
         }
         let content = self
             .access

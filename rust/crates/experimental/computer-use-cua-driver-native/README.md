@@ -12,6 +12,10 @@ Modifier names are case-insensitive: `cmd`/`command`, `option`/`alt`/`opt`, `ctr
 
 In a chord, `plus` and `+` both mean Shift with the base `=` key, and `minus` means `-`. Other shifted US symbols, such as `!` and `?`, also add Shift to their base keys. To hold or release a key in `gesture`, use the base key with the desired modifiers instead, such as `=` with `shift`; a raw transition never adds another key. Use `Backspace` for backward deletion in a gesture; raw `Delete` is forward delete, as in Live View.
 
+## Control Center
+
+The tools take "Control Center" like an application name, with the same question for access. Opening it presses its menu bar item in the background, so a menu bar without that item has none to open. The panel closes when the person clicks elsewhere, and DSH closes it when the turn ends or is stopped.
+
 ## Drawing
 
 `draw` sends up to 400 strokes of a pen or mouse in one call, at most two minutes of them. The helper sends a position every 8 ms and slows down in tight bends, as a hand does. Pressure, tilt and rotation reach the application as those of a drawing tablet, also in the background.

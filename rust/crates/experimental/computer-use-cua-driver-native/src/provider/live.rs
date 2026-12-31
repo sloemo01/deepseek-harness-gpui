@@ -146,6 +146,8 @@ struct Chat {
     /// The turn in which the person declined a request for the real pointer
     /// that DSH made itself: it does not ask again in that turn.
     declined_turn: Option<u64>,
+    /// The turn whose end closes Control Center.
+    panel_turn: Option<u64>,
 }
 
 impl Chat {
@@ -245,6 +247,7 @@ impl Call {
                 stopped: false,
                 foreground_turn: None,
                 declined_turn: None,
+                panel_turn: None,
                 grants: Grants::default(),
                 told_watched: false,
             });
@@ -531,17 +534,35 @@ pub fn target(session: &str) -> Option<Target> {
     CHATS.lock().unwrap().get(session)?.snapshot()
 }
 
-/// How often a parked window checks whether its turn is over.
-const PARK_CHECK: Duration = Duration::from_millis(500);
+/// How often work left for the end of a turn checks whether it is over.
+const TURN_CHECK: Duration = Duration::from_millis(500);
 
 /// Put a parked window back once the chat of `call` stops or its turn ends,
 /// or the provider goes away.
 pub(super) fn restore_when_done(provider: &Arc<ComputerUse>, call: &Call, pid: i64, window: i64) {
+    when_done(provider, call, json!({ "method": "park", "action": "restore", "pid": pid, "window_id": window }));
+}
+
+/// Close Control Center once the chat of `call` stops or its turn ends: its
+/// panel covers the person's windows until then.
+pub(super) fn close_control_center_when_done(provider: &Arc<ComputerUse>, call: &Call) {
+    let first = CHATS
+        .lock()
+        .unwrap()
+        .get_mut(&call.session)
+        .filter(|c| c.id == call.chat)
+        .is_some_and(|c| c.panel_turn.replace(c.turn) != Some(c.turn));
+    if first {
+        when_done(provider, call, json!({ "method": "close_control_center" }));
+    }
+}
+
+fn when_done(provider: &Arc<ComputerUse>, call: &Call, request: Value) {
     let (session, chat) = (call.session.clone(), call.chat);
     let provider = Arc::downgrade(provider);
     tokio::spawn(async move {
         loop {
-            tokio::time::sleep(PARK_CHECK).await;
+            tokio::time::sleep(TURN_CHECK).await;
             let going = CHATS
                 .lock()
                 .unwrap()
@@ -552,9 +573,7 @@ pub(super) fn restore_when_done(provider: &Arc<ComputerUse>, call: &Call, pid: i
             }
         }
         if let Some(provider) = provider.upgrade() {
-            let restore =
-                json!({ "method": "park", "action": "restore", "pid": pid, "window_id": window });
-            let _ = provider.helper.request(restore).await;
+            let _ = provider.helper.request(request).await;
         }
     });
 }
