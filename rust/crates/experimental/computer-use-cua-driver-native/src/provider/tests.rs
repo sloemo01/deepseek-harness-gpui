@@ -1987,7 +1987,8 @@ async fn windows_without_an_application_are_those_this_chat_may_use() {
                 _ => Err("no such process".into()),
             };
         }
-        assert!(request["arguments"]["pid"].is_null());
+        let asked = request["arguments"].as_object().unwrap();
+        assert!(asked.keys().all(|key| key == "session"), "{asked:?}");
         let row = |pid: i64, id: i64, title: &str| {
             let mut row = window(id);
             row["pid"] = json!(pid);
@@ -2025,6 +2026,9 @@ async fn windows_without_an_application_are_those_this_chat_may_use() {
         let arguments = json!({ "session": "in-use", "app": name });
         joined(&provider.windows_in_use("in-use", &arguments, Some(name)).await.unwrap().0)
     };
+    // Arguments of the call that asked are none of the list's.
+    let read = json!({ "session": "in-use", "max_elements": 8, "picture": false });
+    provider.windows_in_use("in-use", &read, None).await.unwrap();
     let found = titled("shopping").await;
     assert!(found.starts_with("No application is called shopping. These windows have that in their title:"), "{found}");
     assert!(found.contains("Notes: pid 7. Windows: 70 \"Shopping\"."), "{found}");

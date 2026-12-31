@@ -33,6 +33,8 @@ struct Shown {
     controls: Vec<Control>,
     /// The last full read listed enough controls to work with.
     listed: bool,
+    /// How many pictures of it the agent was shown.
+    reads: u64,
 }
 
 /// The last picture of each window, and the controls on it.
@@ -54,6 +56,7 @@ impl Pictures {
             self.shown.remove(&oldest);
         }
         let shown = self.shown.entry(window).or_default();
+        shown.reads += 1;
         let same = shown.picture == picture;
         picture.clone_into(&mut shown.picture);
         let side = |key: &str| state[key].as_f64();
@@ -96,6 +99,11 @@ impl Pictures {
 
     pub fn last(&self, window: i64) -> Option<Vec<u8>> {
         Some(self.shown.get(&window)?.picture.clone()).filter(|picture| !picture.is_empty())
+    }
+
+    /// How many pictures of `window` the agent was shown.
+    pub fn reads(&self, window: i64) -> u64 {
+        self.shown.get(&window).map_or(0, |shown| shown.reads)
     }
 
     /// What the last picture of `window` shows at a point the agent chose.
@@ -291,11 +299,18 @@ impl Observed<'_> {
 /// The driver's text without its own guess at the effect, which the first
 /// line replaces.
 pub fn without_guess(text: &str) -> String {
-    match text.strip_prefix("Sent, effect not verified:") {
+    let text = match text.strip_prefix("Sent, effect not verified:") {
         Some(rest) => format!("Sent:{rest}"),
         None => text.to_owned(),
-    }
+    };
+    text.replace(DOUBT, "")
 }
+
+/// What the driver adds to every key for a background Chromium window.
+const DOUBT: &str = " Chromium and Electron apps often drop background key events, so this one may not have arrived. If the window shows no change, retry with delivery_mode:\"foreground\" and window_id.";
+
+/// What to do about keys that changed nothing DSH can see.
+pub const NO_KEY_SEEN: &str = "If a key should have changed something, click where it belongs first, then send it again.";
 
 #[cfg(test)]
 mod tests {
@@ -306,6 +321,20 @@ mod tests {
         let [x, y, w, h] = frame;
         json!({ "role": role, "label": label,
             "screenshot_frame": { "x": x, "y": y, "w": w, "h": h } })
+    }
+
+    /// The sentence is the vendored driver's own.
+    #[test]
+    fn the_doubt_about_a_key_is_replaced_by_what_was_observed() {
+        let tools = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../computer-use/vendor/cua-driver/crates/platform-macos/src/tools/mod.rs"
+        );
+        let source = std::fs::read_to_string(tools).unwrap().replace("\\\"", "\"");
+        let words = |text: &str| text.replace('\\', " ").split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(words(&source).contains(&words(DOUBT)), "{DOUBT}");
+        let said = without_guess(&format!("Pressed b on pid 7.{DOUBT} Read the window."));
+        assert_eq!(said, "Pressed b on pid 7. Read the window.");
     }
 
     #[test]

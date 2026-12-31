@@ -85,6 +85,7 @@ impl Studio {
                     json!({ "data": png(&part) })
                 }
                 "window_info" => json!({ "windows": {} }),
+                "application" => json!({ "name": "Test", "pid": 7 }),
                 _ if call["tool"] == "get_window_state" => json!({
                     "content": [text("rows"), { "type": "image", "mimeType": "image/png", "data": png(&paint.picture(1)) }],
                     "structuredContent": { "pid": 7, "window_id": 70, "snapshot_id": "s1", "element_count": 0,
@@ -336,6 +337,133 @@ async fn without_a_canvas_positions_are_pixels_of_the_picture() {
     assert_eq!(studio.last_picture().dimensions(), WINDOW);
     let error = studio.draw(json!({ "strokes": [{ "points": [[2, 100], [300, 100]] }] })).await.unwrap_err();
     assert!(error.message.contains("would take the edge of window 70"), "{error:?}");
+}
+
+#[tokio::test]
+async fn a_shape_is_one_item_and_a_drawing_shows_the_part_that_was_asked_for() {
+    let studio = Studio::new().await;
+    let strokes = json!([
+        { "keys": ["l"], "corners": [[100, 100], [300, 100], [200, 260]] },
+        { "click": [20, 20] },
+        { "keys": ["r"], "box": [400, 300, 200, 100] },
+    ]);
+    let closeup = json!({ "area": [80, 80, 240, 200], "colors_at": [[200, 260], [200, 180]] });
+    let args = json!({ "canvas": canvas(), "strokes": strokes, "picture": false, "closeup": closeup });
+    let said = studio.draw(args).await.unwrap();
+    // The click on the panel is no stroke.
+    assert!(said.starts_with("Drew 2 strokes in "), "{said}");
+    assert!(said.contains("x 80 to 320, y 80 to 280. The rulers are in units of the canvas."), "{said}");
+    assert!(said.contains("Colours: (200, 260) #c81e28, (200, 180) #fafafa"), "{said}");
+    for (x, y) in [(100, 100), (300, 100), (200, 260), (400, 300), (599, 399)] {
+        assert_eq!(studio.at(x, y), RED, "({x}, {y})");
+    }
+    // Everything is drawn when the part cannot be shown, and nothing when it cannot be read.
+    let args = |area: Value| json!({ "strokes": [{ "points": [[700, 500]] }], "closeup": { "area": area } });
+    let said = studio.draw(args(json!([1500, 10, 40, 40]))).await.unwrap();
+    assert!(said.starts_with("Drew 1 stroke in ") && said.contains("not in view"), "{said}");
+    let sent = studio.sent().len();
+    let error = studio.draw(args(json!([1, 2]))).await.unwrap_err();
+    assert!(error.message.contains("area is [x, y, width, height]"), "{error:?}");
+    assert_eq!(studio.sent().len(), sent);
+}
+
+/// A chat that draws ahead. The helper's second request of strokes waits for
+/// a message, and then does what the message says.
+async fn ahead(session: &str) -> (Arc<ComputerUse>, Arc<Agent>, Studio, std::sync::mpsc::Sender<Result<(), String>>) {
+    let mut studio = Studio::new().await;
+    let respond = studio.provider.helper.respond.take().unwrap();
+    let (gate, wait) = std::sync::mpsc::channel();
+    let (wait, requests) = (Mutex::new(wait), Mutex::new(0));
+    studio.provider.helper.respond = Some(Box::new(move |call| {
+        if call["method"] == "stream" && call["close"] != true {
+            let mut requests = requests.lock().unwrap();
+            *requests += 1;
+            if *requests == 2 {
+                wait.lock().unwrap().recv().unwrap()?;
+            }
+        }
+        respond(call)
+    }));
+    studio.provider.permitted.store(true, Ordering::Relaxed);
+    let empty = Studio::new().await;
+    let provider = Arc::new(std::mem::replace(&mut studio.provider, empty.provider));
+    let agent = working(&provider, session).await;
+    (provider, agent, studio, gate)
+}
+
+async fn said(provider: &Arc<ComputerUse>, agent: &Arc<Agent>, tool: &str, args: Value) -> (bool, String) {
+    let mut args = args;
+    args["pid"] = json!(7);
+    args["window_id"] = json!(70);
+    let result = session_apps::act(provider, agent, tool, args).await;
+    (result.is_error, joined(json!(result.content).as_array().unwrap()))
+}
+
+fn three() -> Value {
+    json!([{ "points": [[100, 100], [300, 100]] }, { "points": [[100, 200], [300, 200]] }, { "points": [[100, 300], [300, 300]] }])
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 3)]
+async fn the_agent_plans_the_next_strokes_while_a_drawing_goes_on() {
+    let _live = LIVE.lock().await;
+    let (provider, agent, studio, gate) = ahead("test-ahead").await;
+    let args = json!({ "canvas": canvas(), "strokes": three(), "ahead": true });
+    let (failed, answer) = said(&provider, &agent, DRAW, args).await;
+    assert!(!failed && answer.starts_with("Drawing 3 strokes, about 1 s."), "{answer}");
+    // The first stroke shows, and the others are still to come.
+    assert_eq!((studio.at(200, 100), studio.at(200, 300)), (RED, [250; 3]));
+    let next = json!({ "strokes": [{ "points": [[100, 400], [300, 400]] }], "picture": false });
+    let (next, _) = tokio::join!(said(&provider, &agent, DRAW, next), async {
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        assert_eq!(studio.sent().len(), 1);
+        gate.send(Ok(())).unwrap();
+    });
+    assert!(!next.0 && next.1.starts_with("The drawing before: Drew 3 strokes in "), "{}", next.1);
+    assert!(next.1.contains("\nDrew 1 stroke in "), "{}", next.1);
+    assert_eq!((studio.at(200, 300), studio.at(200, 400)), (RED, RED));
+    // It is told once.
+    let (failed, answer) = said(&provider, &agent, CLOSEUP, json!({})).await;
+    assert!(!failed && answer.starts_with("x 0 to 800"), "{answer}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 3)]
+async fn strokes_planned_for_after_a_drawing_that_failed_are_not_sent() {
+    let _live = LIVE.lock().await;
+    let (provider, agent, studio, gate) = ahead("test-ahead-failed").await;
+    // One that fails before it is under way answers itself.
+    studio.paint.lock().unwrap().marks = false;
+    let args = || json!({ "canvas": canvas(), "strokes": three(), "ahead": true });
+    let (failed, answer) = said(&provider, &agent, DRAW, args()).await;
+    assert!(failed && answer.contains("Stroke 1 left no visible mark"), "{answer}");
+    studio.paint.lock().unwrap().marks = true;
+    let foreground = json!({ "strokes": three(), "ahead": true, "delivery_mode": "foreground" });
+    let (failed, answer) = said(&provider, &agent, DRAW, foreground).await;
+    assert!(failed && answer.contains("ahead draws in the background only"), "{answer}");
+    gate.send(Err("the window closed".into())).unwrap();
+    let next = || json!({ "strokes": [{ "points": [[100, 400], [300, 400]] }] });
+    let (failed, answer) = said(&provider, &agent, DRAW, args()).await;
+    let answer = if failed { answer } else { said(&provider, &agent, DRAW, next()).await.1 };
+    assert!(answer.contains("the window closed"), "{answer}");
+    assert_eq!(studio.at(200, 400), [250; 3]);
+    let (failed, answer) = said(&provider, &agent, DRAW, next()).await;
+    assert!(!failed && answer.starts_with("Drew 1 stroke in "), "{answer}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 3)]
+async fn a_drawing_that_goes_on_ends_with_the_turn() {
+    let _live = LIVE.lock().await;
+    let (provider, agent, studio, gate) = ahead("test-ahead-turn").await;
+    let line = json!({ "path": "M10 100 L790 100", "speed": "slow" });
+    let args = json!({ "canvas": canvas(), "strokes": vec![line; 100], "ahead": true });
+    let (failed, answer) = said(&provider, &agent, DRAW, args).await;
+    assert!(!failed && answer.starts_with("Drawing 100 strokes"), "{answer}");
+    agent.end_driver_turn(1);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    gate.send(Ok(())).unwrap();
+    std::mem::forget(agent.begin_driver_turn(2).unwrap());
+    let (_, answer) = said(&provider, &agent, "list_windows", json!({})).await;
+    assert!(answer.starts_with("The drawing before did not finish: Drawing ended after "), "{answer}");
+    assert_eq!(studio.sent().len(), 2);
 }
 
 #[tokio::test]

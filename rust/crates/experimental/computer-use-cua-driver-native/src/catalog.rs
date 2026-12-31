@@ -71,6 +71,9 @@ pub fn is_input(name: &str) -> bool {
     STEP_TOOLS.contains(&name) && !["set_value", GESTURE].contains(&name)
 }
 
+/// What a tool is that sends nothing to an application.
+pub const READ: ToolCallKind = ToolCallKind::Read;
+
 /// The tool called `name`.
 pub fn tool(name: &str) -> Option<&'static Tool> {
     TOOLS.iter().find(|tool| tool.name == name)
@@ -393,7 +396,7 @@ pub const TOOLS: &[Tool] = &[
         title: "Draw",
         kind: ToolCallKind::Execute,
         target: Target::Process,
-        description: "Draw or paint on a canvas, such as in Photoshop: up to 400 smooth strokes in one call, with a pen's pressure. Read the window with a picture first. It stops when the first stroke leaves no mark. Returns a sharp picture of the canvas with rulers.",
+        description: "Draw or paint on a canvas, such as in Photoshop: up to 400 smooth strokes and shapes in one call, with a pen's pressure. Read the window with a picture first. It stops when the first stroke leaves no mark. Returns a sharp picture of the canvas, or of the part closeup names, with rulers.",
         parameters: || json!({
             "pid": pid(),
             "window_id": { "type": "integer", "required": true },
@@ -408,6 +411,8 @@ pub const TOOLS: &[Tool] = &[
                     "properties": {
                         "path": { "type": "string", "description": "SVG path data; each M starts a new stroke." },
                         "points": pairs("Instead of path: [x, y] pairs a smooth curve goes through. One pair is a dab."),
+                        "box": { "type": "array", "items": { "type": "number" }, "description": "[x, y, width, height] to drag across with a rectangle or ellipse tool." },
+                        "corners": pairs("[x, y] pairs to click in turn, then the first again: a closed shape with a line, polygon or lasso tool."),
                         "pressure": {
                             "oneOf": [{ "type": "number" }, { "type": "array", "items": { "type": "number" } }],
                             "description": "0 to 1, or a list spread along the stroke. One number below 1 thins out at both ends. Without it the stroke is a mouse's.",
@@ -423,6 +428,8 @@ pub const TOOLS: &[Tool] = &[
                 },
             },
             "check": { "type": "boolean", "description": "False: go on when the first stroke leaves no mark." },
+            "closeup": { "type": "object", "additionalProperties": true, "description": "What to show after it: area, colors_at and units, as in closeup." },
+            "ahead": { "type": "boolean", "description": "True: answer once the first stroke shows and draw the rest while you plan. Your next call waits for it and says how it went. Use it when another drawing follows." },
             "picture": picture(),
             "delivery_mode": delivery(),
         }),
@@ -617,7 +624,7 @@ mod tests {
             total += size;
         }
         println!("tools {total}, guidance {}", GUIDANCE.len());
-        assert!(total + GUIDANCE.len() < 26_500, "{total}");
+        assert!(total + GUIDANCE.len() < 27_250, "{total}");
     }
 
     #[test]

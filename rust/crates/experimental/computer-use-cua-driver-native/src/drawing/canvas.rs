@@ -111,6 +111,24 @@ impl Canvas {
         if (skew - 1.0).abs() > SKEWED { *self } else { snapped }
     }
 
+    /// Whether it is all of `picture`.
+    fn fills(&self, picture: &Gray) -> bool {
+        self.x.abs() <= MARGIN
+            && self.y.abs() <= MARGIN
+            && (self.x + self.w - picture.width as f64).abs() <= MARGIN
+            && (self.y + self.h - picture.height as f64).abs() <= MARGIN
+    }
+
+    /// Whether all of it is in `picture`, which shows none of its edges: a
+    /// part of a whiteboard rather than a sheet.
+    fn is_unframed(&self, picture: &Gray) -> bool {
+        let inside = self.x >= 0.0
+            && self.y >= 0.0
+            && self.x + self.w <= picture.width as f64
+            && self.y + self.h <= picture.height as f64;
+        inside && Side::ALL.iter().all(|side| side.seen(self, picture).is_none())
+    }
+
     /// The canvas `by` pixels further right and down.
     pub fn moved(&self, by: Point) -> Self {
         Self {
@@ -222,6 +240,11 @@ impl Place {
         let canvas = &self.canvas;
         let region = self.pane.area;
         let same_size = (old.width, old.height) == (new.width, new.height);
+        // All of the picture is a frame to measure in, not a canvas that
+        // can move in it.
+        if canvas.fills(&old) {
+            return if same_size { Found::Still } else { Found::Lost };
+        }
         let blocks = Blocks::compare(&old, &new);
         if same_size {
             let inside = || {
@@ -237,8 +260,11 @@ impl Place {
                 });
             // A canvas without anything on it can move unseen. Something else
             // in the window, such as a scroll bar, shows that it may have.
-            let elsewhere = shown == 0 && blocks.all.iter().any(|block| block.changed);
+            // On a whiteboard without edges, only what is around it can.
+            let bare = shown == 0 && canvas.is_unframed(&old);
+            let elsewhere = shown == 0 && !bare && blocks.all.iter().any(|block| block.changed);
             if (changed <= FEW_BLOCKS && !elsewhere)
+                || (bare && blocks.keep_most(&region))
                 || blocks.keep_edges(canvas, &old)
                 || (self.pane.sure && shown >= FEWEST_SHOWN && kept as f64 >= shown as f64 * KEPT)
             {
@@ -662,6 +688,18 @@ impl Blocks {
             })
         };
         (kept(Side::Left) || kept(Side::Right)) && (kept(Side::Top) || kept(Side::Bottom))
+    }
+
+    /// Whether most of what the window showed outside `region` is still
+    /// there.
+    fn keep_most(&self, region: &Region) -> bool {
+        let outside = (0..self.all.len()).filter(|index| !region.has(self.centre(*index)));
+        let shown: Vec<&Block> = outside
+            .map(|index| &self.all[index])
+            .filter(|block| block.shows)
+            .collect();
+        let kept = shown.iter().filter(|block| !block.changed).count();
+        kept as f64 >= shown.len() as f64 * KEPT
     }
 
     fn centre(&self, index: usize) -> Point {
@@ -1478,6 +1516,49 @@ mod tests {
             Place::new(near, &empty).follow(&empty, &empty),
             Found::Still
         );
+    }
+
+    /// A whiteboard's window: a bar of tools at the top, white below it, a
+    /// panel at the left when `panel` is set, and `art` drawn on the white.
+    fn whiteboard(panel: bool, art: &dyn Fn(f64, f64) -> Option<[f64; 3]>) -> RgbImage {
+        let letters = |x: u32, y: u32| (x / 3 * 7 + y / 4 * 13 + x * y / 97) % 5 == 0;
+        let picture = RgbImage::from_fn(SIZE.0, SIZE.1, |x, y| {
+            let tools = y < 80 || panel && x < 150 && (140..580).contains(&y);
+            if tools {
+                return Rgb(if letters(x, y) { [60; 3] } else { [225; 3] });
+            }
+            let color = art(f64::from(x), f64::from(y)).unwrap_or([255.0; 3]);
+            Rgb(color.map(|part| part as u8))
+        });
+        let jpeg = crate::marks::encode(&picture).unwrap();
+        image::load_from_memory(&jpeg).unwrap().to_rgb8()
+    }
+
+    #[test]
+    fn an_empty_part_of_a_whiteboard_stays_while_the_tools_around_it_change() {
+        let board = Canvas { x: 340.0, y: 150.0, w: 600.0, h: 600.0, width: 400.0, height: 400.0 };
+        let empty = whiteboard(false, &|_, _| None);
+        let place = Place::new(board, &empty);
+        assert_eq!(place.follow(&empty, &whiteboard(true, &|_, _| None)), Found::Still);
+        let filled = |x: f64, y: f64| {
+            ((346.0..934.0).contains(&x) && (156.0..744.0).contains(&y)).then_some([26.0, 42.0, 56.0])
+        };
+        assert_eq!(place.follow(&empty, &whiteboard(true, &filled)), Found::Still);
+    }
+
+    #[test]
+    fn all_of_the_picture_never_moves_in_it() {
+        let (width, height) = (f64::from(SIZE.0), f64::from(SIZE.1));
+        let frame = Canvas { x: 0.0, y: 0.0, w: width, h: height, width, height };
+        let old = whiteboard(true, &|_, _| None);
+        let drawn = |x: f64, y: f64| {
+            let art = painting(x * 1.6 - 300.0, y * 1.6 - 200.0);
+            ((300.0..1100.0).contains(&x) && y > 120.0).then_some(art)
+        };
+        let new = whiteboard(true, &drawn);
+        let place = Place::new(frame, &old);
+        assert_eq!(place.follow(&old, &new), Found::Still);
+        assert_eq!(place.follow(&old, &RgbImage::new(900, 700)), Found::Lost);
     }
 
     #[test]

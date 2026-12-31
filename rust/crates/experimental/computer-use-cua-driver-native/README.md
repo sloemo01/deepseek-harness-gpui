@@ -18,14 +18,16 @@ The tools take "Control Center" like an application name, with the same question
 
 ## Drawing
 
-`draw` sends up to 400 strokes of a pen or mouse in one call, at most two minutes of them. The helper sends a position every 8 ms and slows down in tight bends, as a hand does. Pressure, tilt and rotation reach the application as those of a drawing tablet, also in the background.
+`draw` sends up to 400 strokes of a pen or mouse in one call, at most two minutes of them. A stroke is SVG path data or a curve through points; `box` drags across a rectangle for a shape tool, and `corners` clicks the corners of a closed shape and then the first one again, beginning at another corner when the shape before was closed at the first. The helper sends a position every 8 ms and slows down in tight bends, as a hand does. Pressure, tilt and rotation reach the application as those of a drawing tablet, also in the background.
 
-With `canvas`, positions are units of the canvas instead of pixels of the window's picture. DSH puts the given place on the canvas's visible edges, remembers it for that window and chat, and compares pictures of the window to find it again after a zoom, a scroll or a resize. When it cannot tell where the canvas is, it sends nothing.
+With `canvas`, positions are units of the canvas instead of pixels of the window's picture. DSH puts the given place on the canvas's visible edges, remembers it for that window and chat, and compares pictures of the window to find it again after a zoom, a scroll or a resize. When it cannot tell where the canvas is, it sends nothing. The agent then reads the window again and gives the canvas for that picture. On a whiteboard, where the canvas has no visible edge, an empty part stays where it is as long as most of what surrounds it does.
 
 The first stroke of several goes alone. DSH sends the rest once the window's picture shows a mark along it, unless `check` is false. The result names the strokes without a visible mark and says when the view moved during the call.
 
 While strokes are drawn, the helper looks at the window up to 60 times a second and corrects the points that are still to come, without waiting for the model. It follows a canvas that moves, and stops before a stroke that would leave the window with it. After the first stroke along a still canvas it knows how far the brush trails the pen, as with smoothing, and leads the pen by that much. When the view changes in another way, such as a zoom, the rest waits until DSH has found the canvas again; when it cannot, the call ends and says how many strokes are drawn. Strokes that need no correction go exactly where they were planned. The pictures stay on the Mac and are not kept.
 
-`closeup` returns a part of the window at the screen's own size, with rulers in units of the canvas or in pixels of the window's picture, and the colours at given points. It comes from the helper; when the helper cannot take it, DSH cuts it out of the window's picture.
+With `ahead`, the call answers once the first stroke shows and the rest is drawn while the agent plans. One drawing of a chat goes on like this at a time: the chat's next computer use call waits for it and begins with its result. When it failed, a call that would act is not sent; a read says so and goes on. The drawing keeps the permission checks of its call and ends when the person stops it, takes over or withdraws the application, and when the turn ends. It draws in the background only.
+
+`closeup` in `draw` names the part of the window the result shows. The tool `closeup` returns a part of the window at the screen's own size, with rulers in units of the canvas or in pixels of the window's picture, and the colours at given points. It comes from the helper; when the helper cannot take it, DSH cuts it out of the window's picture.
 
 Drawing needs Screen Recording. DSH takes the pictures it compares itself; the model gets only the one in the result.

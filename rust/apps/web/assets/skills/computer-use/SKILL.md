@@ -74,9 +74,9 @@ To drag something into another application, such as a file from Finder into a Ma
 
 ## Drawing and painting
 
-`draw` sends many strokes in one call, each a smooth curve, and returns a sharp picture of the canvas with rulers. `closeup` looks at a part of it at the screen's full sharpness and gives exact colours. Both work in the background where the application takes it.
+`draw` sends many strokes and shapes in one call and returns a sharp picture of the canvas with rulers. `closeup` looks at a part of it at the screen's full sharpness and gives exact colours. Both work in the background where the application takes it.
 
-**Find the canvas once.** Read the window with a picture, then give `canvas` on the first call: `x`, `y`, `w` and `h` of the whole canvas in pixels of that picture, and `width` and `height`, the document's own size. From then on positions are units of the document, and DSH follows the canvas when you zoom, scroll or resize. When it cannot tell where the canvas is, it sends nothing and says so: read the window again and give `canvas` again.
+**Find the canvas once.** Read the window with a picture, then give `canvas` on the first call: `x`, `y`, `w` and `h` of the whole canvas in pixels of that picture, and `width` and `height`, the document's own size. From then on positions are units of the document, and DSH follows the canvas when you zoom, scroll or resize. When it cannot tell where the canvas is, it sends nothing and says so: read the window again and give `canvas` again. Give only the drawing itself as the canvas, not the whole window with its toolbars.
 
 ```json
 { "pid": 501, "window_id": 70,
@@ -89,6 +89,10 @@ To drag something into another application, such as a file from Finder into a Ma
 ```
 
 - An item runs in this order: `click`, `keys`, `wait`, then its stroke. So one call can change the brush, its size, its opacity or the colour between strokes. `click` is in pixels of the window's picture, everything else in units of the canvas.
+- **Shapes:** with a rectangle or ellipse tool, `box` drags across `[x, y, width, height]`. With a line, polygon or lasso tool, `corners` clicks each corner in turn and then the first again, so the shape is closed and does not join the next one. One item is one shape; do not click corners one by one.
+- **Colours:** to type a colour code, `click` its field, then `keys`: `cmd+a`, the code's characters, `return`. A swatch that was found in an earlier picture may have moved once a panel opened.
+- **Look in the same call:** `closeup` in `draw` takes `area`, `colors_at` and `units` like the tool of that name and shows that part when the strokes are done. A `closeup` call right after `draw` is then not needed.
+- **Plan ahead:** with `ahead: true` the call answers once the first stroke shows, and the rest is drawn while you work out the next strokes. Your next call waits for it and begins with how it went; if it failed, your call is not sent. Use it for every group that another one follows and that does not depend on seeing this one, and look with `closeup` every few groups. Draw the last group of a turn without it: strokes that are still to come end with your turn.
 - The first stroke goes alone. When it leaves no mark, the rest is not sent: check the tool, layer, colour and selection. `check: false` goes on without a mark, for a stroke in the colour that is already there.
 - The result names strokes that left no visible mark. Look at them before going on.
 - A stroke may start outside the canvas only where nothing else would take the press.
@@ -102,7 +106,7 @@ To drag something into another application, such as a file from Finder into a Ma
 4. Soften only the edges that are soft in the subject.
 5. Put detail and the sharpest contrast last, where the eye goes, such as eyes and highlights. Hair, fur and grass are many thin strokes that start with pressure and end in none.
 
-Send 20 to 80 strokes a call, by area, then compare with the subject in a `closeup` of the same area and correct what is off before the next area. Undo a bad group with the application's undo instead of painting over it. Work on layers when the application has them.
+Send 20 to 80 strokes a call, by area, with that area as the call's `closeup`, compare it with the subject and correct what is off before the next area. Undo a bad group with the application's undo instead of painting over it. Work on layers when the application has them.
 
 ## Control Center
 

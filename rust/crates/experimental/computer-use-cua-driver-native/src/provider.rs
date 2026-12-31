@@ -36,6 +36,7 @@ use crate::steps::{self, Place};
 use crate::timing::{self, Stage};
 use crate::windows::{self, Views, Window};
 
+mod ahead;
 pub mod apps;
 mod capabilities;
 mod draw;
@@ -221,6 +222,8 @@ pub struct ComputerUse {
     shown: Mutex<Pictures>,
     /// The canvases the agent draws on, the oldest first.
     easels: Mutex<Vec<draw::Easel>>,
+    /// Drawings that go on while their agent plans.
+    ahead: ahead::Ahead,
     board: timing::Board,
 }
 
@@ -310,6 +313,7 @@ impl ComputerUse {
             frames: Mutex::default(),
             shown: Mutex::default(),
             easels: Mutex::default(),
+            ahead: ahead::Ahead::default(),
         }
     }
 
@@ -385,6 +389,11 @@ impl ComputerUse {
             gestures::action_modifiers(tool.name, arguments)
                 .map_err(|error| dsh_core_tools::units::u022b::tool_args_error(&[error]))?;
         }
+        if tool.name == DRAW && arguments["ahead"] == true && arguments["delivery_mode"] == "foreground" {
+            return Err(dsh_core_tools::units::u022b::tool_args_error(&[
+                "ahead draws in the background only: leave out delivery_mode, or draw without ahead".into(),
+            ]));
+        }
         let picture = |window: i64| self.frames.lock().unwrap().get(&window).map(|frame| frame.picture);
         normalized::to_pixels(tool.name, &mut arguments, &picture)
             .map_err(|error| dsh_core_tools::units::u022b::tool_args_error(&[error]))?;
@@ -398,7 +407,7 @@ impl ComputerUse {
             model.unwrap_or_default(),
             &self.board,
         );
-        let run = self.timed_call(tool, arguments, agent, exec, &mut clock);
+        let run = self.after_drawing(tool, arguments, agent, exec, &mut clock);
         let result = if tool.name == STEPS {
             interrupt::until_message(agent, run).await
         } else {
@@ -406,6 +415,46 @@ impl ComputerUse {
         };
         clock.finish(result.as_ref().err());
         result
+    }
+
+    /// [`Self::timed_call`] once the drawing that this chat left going has
+    /// ended; the answer begins with how that went. Input planned for after a
+    /// drawing that failed is not sent.
+    async fn after_drawing(
+        self: &Arc<Self>,
+        tool: &Tool,
+        arguments: Value,
+        agent: &Arc<Agent>,
+        exec: &ToolRunContext,
+        clock: &mut timing::Clock<'_>,
+    ) -> Result<Value, HarnessError> {
+        let mut first = match self.drawn_ahead(&agent.id().to_string()).await {
+            None => return self.timed_call(tool, arguments, agent, exec, clock).await,
+            Some(Err(mut error)) if tool.kind != catalog::READ => {
+                error.message = format!("The drawing before this did not finish, so {} was not sent. {}", tool.name, error.message);
+                return Err(error);
+            }
+            Some(Err(error)) => vec![text(&format!("The drawing before did not finish: {}", error.message))],
+            Some(Ok(mut content)) => {
+                if let Some(said) = content.first_mut().and_then(|block| block.get_mut("text")) {
+                    *said = json!(format!("The drawing before: {}", said.as_str().unwrap_or_default()));
+                }
+                content
+            }
+        };
+        match self.timed_call(tool, arguments, agent, exec, clock).await {
+            Ok(mut answer) => {
+                if let Some(content) = answer["content"].as_array_mut() {
+                    first.append(content);
+                    *content = first;
+                }
+                Ok(answer)
+            }
+            Err(mut error) => {
+                error.message = format!("{}\n{}", joined(&first), error.message);
+                Err(error)
+            }
+        }
     }
 
     async fn timed_call(
@@ -611,10 +660,13 @@ impl ComputerUse {
         if current.bundle_id.as_deref() == Some(CONTROL_CENTER) && tool.name != "list_windows" {
             live::close_control_center_when_done(self, &call);
         }
-        let content = self
-            .access
-            .during(&session, &current, self.reach(tool, &current, arguments, Some(&call), check.as_ref()))
-            .await;
+        let content = if tool.name == DRAW && arguments["ahead"] == true && foreground.is_none() {
+            self.draw_ahead(&current, arguments, agent).await
+        } else {
+            self.access
+                .during(&session, &current, self.reach(tool, &current, arguments, Some(&call), check.as_ref()))
+                .await
+        };
         // The border's minute counts from the end of the action.
         if let Some(window) = shown {
             hint::work(self, agent, window);
@@ -1168,7 +1220,15 @@ impl ComputerUse {
         }
         // A failed action keeps its error first.
         if !failed_action {
-            content.insert(0, text(&observed.line()));
+            let keyed = ["press_key", "hotkey"].contains(&tool.name) || tool.name == STEPS && {
+                let steps = arguments["steps"].as_array().into_iter().flatten();
+                steps.last().is_some_and(|step| ["press_key", "hotkey"].iter().any(|name| step["tool"] == *name))
+            };
+            let line = match keyed && observed.unchanged() && arguments["delivery_mode"] != "foreground" {
+                true => format!("{} {}", observed.line(), outcome::NO_KEY_SEEN),
+                false => observed.line(),
+            };
+            content.insert(0, text(&line));
             content.extend(batch_hint(&answer));
         } else if observed.opened.is_some() {
             content.insert(1, text(&observed.line()));
@@ -1224,8 +1284,11 @@ impl ComputerUse {
         titled: Option<&str>,
     ) -> Result<(Vec<Value>, Vec<Value>), HarnessError> {
         let titled = titled.map(|name| (name, name.trim().to_lowercase()));
-        let mut request = arguments.clone();
-        request.as_object_mut().expect("validated tool arguments").remove("app");
+        // The call can be of another tool, whose arguments the list refuses.
+        let mut request = json!({ "session": session });
+        if let Some(on_screen) = arguments.get("on_screen_only") {
+            request["on_screen_only"] = on_screen.clone();
+        }
         let mut answer = self.driver("list_windows", &request).await?;
         let Value::Array(rows) = answer["structuredContent"]["windows"].take() else {
             return Err(failed("The windows could not be listed.".into()));

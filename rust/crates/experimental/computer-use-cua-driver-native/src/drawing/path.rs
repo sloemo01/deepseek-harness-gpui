@@ -11,6 +11,23 @@ const FLAT: f64 = 0.05;
 /// Halvings of one curve at most.
 const DEEPEST: u32 = 12;
 
+/// Close points along the straight lines from each corner to the next.
+pub fn straight(corners: &[Point]) -> Vec<Point> {
+    /// Between two points.
+    const APART: f64 = 6.0;
+    let mut line = Vec::new();
+    for pair in corners.windows(2) {
+        let steps = (distance(pair[0], pair[1]) / APART).ceil().max(1.0);
+        line.extend((0..steps as u32).map(|step| {
+            let share = f64::from(step) / steps;
+            let along = |from: f64, to: f64| from + (to - from) * share;
+            (along(pair[0].0, pair[1].0), along(pair[0].1, pair[1].1))
+        }));
+    }
+    line.extend(corners.last());
+    line
+}
+
 /// The lines of SVG path data: one for each `M`. `unit` is the length of one
 /// pixel in the path's units.
 ///

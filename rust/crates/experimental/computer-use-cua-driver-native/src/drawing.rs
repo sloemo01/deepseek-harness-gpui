@@ -34,6 +34,11 @@ const SETTLE: Duration = Duration::from_millis(60);
 const KEY_GAP: Duration = Duration::from_millis(12);
 /// The longest `wait` of one item.
 const LONGEST_WAIT: u64 = 3000;
+/// Fewest corners of a closed shape, and the most.
+const CORNERS: std::ops::RangeInclusive<usize> = 3..=200;
+/// How near to each other two clicks can be taken for a double click, in
+/// pixels of the picture.
+const DOUBLE: f64 = 8.0;
 
 /// One stroke as it was sent, in pixels of the picture.
 #[derive(Debug, PartialEq)]
@@ -82,13 +87,15 @@ pub fn plan(
     let mut plan = Plan::default();
     let mut request = Request::default();
     let mut sent = 0;
+    // Where the item before ended with a click.
+    let mut clicked = None;
     for (index, item) in items.iter().enumerate().skip(done) {
         let mut part = Request {
             item: index + 1,
             ..Request::default()
         };
         plan.starts.push((index, sent));
-        let marks = stroke(item, size, canvas, &mut part)
+        let marks = stroke(item, size, canvas, &mut clicked, &mut part)
             .map_err(|error| format!("stroke {}: {error}", index + 1))?;
         let first = done == 0 && plan.marks.is_empty() && plan.requests.is_empty();
         plan.marks.extend(marks.into_iter().map(|points| Mark {
@@ -238,15 +245,24 @@ impl Hold {
     }
 }
 
-/// Add one item: its click, keys and wait, then its strokes. Returns the
-/// points of each stroke.
+/// Add one item: its click, keys and wait, then its strokes. `clicked` is
+/// where the item before it clicked last. Returns the points of each stroke.
 fn stroke(
     item: &Value,
     size: (f64, f64),
     canvas: Option<&Canvas>,
+    clicked: &mut Option<Point>,
     out: &mut Request,
 ) -> Result<Vec<Vec<Point>>, String> {
+    let given = ["path", "points", "box", "corners"]
+        .iter()
+        .filter(|key| !item[**key].is_null());
+    if given.count() > 1 {
+        return Err("give one of path, points, box or corners, not both".into());
+    }
+    let corners = corners(item, canvas)?;
     let lines = lines(item, canvas)?;
+    let before_it = clicked.take();
     let hold = Hold::read(item)?;
     let inside = |at: Point| {
         gestures::inside(size, at.0, at.1).map(|_| ()).map_err(|_| match canvas {
@@ -293,8 +309,28 @@ fn stroke(
             wait.ok_or("wait is at most 3000 ms")?,
         ));
     }
-    if lines.is_empty() && out.parts.len() == before {
-        return Err("needs path or points, or something to click or press".into());
+    if lines.is_empty() && corners.is_empty() && out.parts.len() == before {
+        return Err(
+            "needs path or points, a box or corners, or something to click or press".into(),
+        );
+    }
+    if !corners.is_empty() {
+        // Beginning where the shape before was closed would be a double click.
+        let far = |at: &Point| before_it.is_none_or(|before| path::distance(before, *at) > DOUBLE);
+        let first = corners.iter().position(far).unwrap_or(0);
+        let mut round = corners;
+        round.rotate_left(first);
+        round.push(round[0]);
+        for at in &round {
+            inside(*at)?;
+            for (kind, wait) in [("move", STEP), ("down", CLICK), ("up", SETTLE)] {
+                out.draw(hold.event(kind, *at, size, 0.5));
+                out.wait(wait);
+            }
+        }
+        out.ends.push(out.sent);
+        *clicked = round.last().copied();
+        return Ok(vec![path::straight(&round)]);
     }
     let speed = match item["speed"].as_str() {
         None | Some("normal") => Speed::Normal,
@@ -332,11 +368,43 @@ fn stroke(
     Ok(marks)
 }
 
+/// The corners of one item in pixels of the picture; none when it has no
+/// `corners`.
+fn corners(item: &Value, canvas: Option<&Canvas>) -> Result<Vec<Point>, String> {
+    if item["corners"].is_null() {
+        return Ok(Vec::new());
+    }
+    let corners: Option<Vec<Point>> = item["corners"]
+        .as_array()
+        .and_then(|corners| corners.iter().map(pair).collect());
+    let mut corners = corners.ok_or("corners lists [x, y] pairs")?;
+    // The first corner is clicked again without being named twice.
+    if corners.len() > 1 && corners.first() == corners.last() {
+        corners.pop();
+    }
+    if !CORNERS.contains(&corners.len()) {
+        return Err(format!(
+            "corners takes {} to {} of them",
+            CORNERS.start(),
+            CORNERS.end()
+        ));
+    }
+    Ok(corners
+        .into_iter()
+        .map(|at| canvas.map_or(at, |canvas| canvas.in_picture(at)))
+        .collect())
+}
+
 /// The lines of one item in pixels of the picture; none for an item that
 /// only clicks or presses keys.
 fn lines(item: &Value, canvas: Option<&Canvas>) -> Result<Vec<Vec<Point>>, String> {
     let unit = canvas.map_or(1.0, Canvas::unit);
     let lines = match (&item["path"], &item["points"]) {
+        (Value::Null, Value::Null) if !item["box"].is_null() => {
+            let [x, y, w, h] =
+                closeup::area(&item["box"]).map_err(|_| "box is [x, y, width, height]")?;
+            vec![vec![(x, y), (x + w, y + h)]]
+        }
         (Value::Null, Value::Null) => return Ok(Vec::new()),
         (Value::String(data), Value::Null) => path::svg(data, unit)?,
         (Value::Null, Value::Array(points)) if !points.is_empty() => {
@@ -348,7 +416,7 @@ fn lines(item: &Value, canvas: Option<&Canvas>) -> Result<Vec<Vec<Point>>, Strin
         }
         (Value::Null, _) => return Err("points lists [x, y] pairs".into()),
         (_, Value::Null) => return Err("path is SVG path data".into()),
-        _ => return Err("give path or points, not both".into()),
+        _ => return Err("path is SVG path data, and points lists [x, y] pairs".into()),
     };
     let Some(canvas) = canvas else {
         return Ok(lines);
@@ -596,6 +664,67 @@ mod tests {
         );
     }
 
+    fn pressed(parts: &[Value]) -> Vec<Point> {
+        let round = |side: f64| (side * 10.0).round() / 10.0;
+        let downs = parts.iter().filter(|part| part["t"] == "down");
+        downs
+            .map(|part| {
+                (
+                    round(part["x"].as_f64().unwrap() * SIZE.0),
+                    round(part["y"].as_f64().unwrap() * SIZE.1),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn corners_are_clicked_one_after_another_and_close_the_shape() {
+        let strokes = json!([
+            { "corners": [[100, 100], [200, 100], [150, 180]] },
+            { "corners": [[100, 100], [150, 180], [40, 180], [100, 100]] },
+        ]);
+        let drawn = plan(&strokes, 0, SIZE, None).unwrap();
+        let (a, b, c, d) = (
+            (100.0, 100.0),
+            (200.0, 100.0),
+            (150.0, 180.0),
+            (40.0, 180.0),
+        );
+        assert_eq!(pressed(&drawn.requests[0]), [a, b, c, a]);
+        // The next shape does not begin where this one was closed.
+        assert_eq!(pressed(&drawn.requests[1]), [c, d, a, c]);
+        assert_eq!((drawn.marks.len(), drawn.ends.len()), (2, 2));
+        let along = &drawn.marks[0].points;
+        assert_eq!((along[0], along[along.len() - 1]), (a, a));
+        assert!(
+            along
+                .iter()
+                .any(|at| (at.0 - 175.0).abs() < 4.0 && (at.1 - 140.0).abs() < 4.0),
+            "{along:?}"
+        );
+    }
+
+    #[test]
+    fn a_box_is_dragged_from_corner_to_corner() {
+        let canvas = Canvas::read(
+            &json!({ "x": 100, "y": 50, "w": 400, "h": 300, "width": 800, "height": 600 }),
+        )
+        .unwrap();
+        let drawn = plan(
+            &json!([{ "box": [200, 100, 300, 200] }]),
+            0,
+            SIZE,
+            Some(&canvas),
+        )
+        .unwrap();
+        let points = &drawn.marks[0].points;
+        assert_eq!(
+            (points[0], points[points.len() - 1]),
+            ((200.0, 100.0), (350.0, 200.0))
+        );
+        assert_eq!(kinds(&drawn.requests[0]), "move down move up");
+    }
+
     #[test]
     fn a_mistake_is_named_with_its_stroke() {
         let good = json!({ "path": "M10 10 L60 10" });
@@ -604,6 +733,17 @@ mod tests {
             (json!({ "path": "M1 1", "points": [[1, 1]] }), "not both"),
             (json!({ "path": "oops" }), "path"),
             (json!({ "points": [[1]] }), "pairs"),
+            (
+                json!({ "corners": [[1, 1], [9, 9]] }),
+                "corners takes 3 to 200",
+            ),
+            (json!({ "corners": [[1, 1], [9, 9], 4] }), "pairs"),
+            (
+                json!({ "corners": [[10, 10], [900, 1], [10, 90]] }),
+                "outside the window's picture",
+            ),
+            (json!({ "box": [1, 1, 5] }), "box is"),
+            (json!({ "box": [1, 1, 5, 5], "path": "M1 1" }), "not both"),
             (json!({ "path": "M900 1" }), "outside the window's picture"),
             (
                 json!({ "path": "M1 1", "pressure": 2 }),

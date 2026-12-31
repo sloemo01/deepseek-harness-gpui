@@ -15,7 +15,7 @@ use crate::drawing::canvas::{Canvas, Found, Place};
 use crate::drawing::{self, Mark, Plan, closeup};
 
 /// How long the first stroke may take to show, and how often DSH looks.
-const SHOWS_WITHIN: Duration = Duration::from_millis(1200);
+const SHOWS_WITHIN: Duration = Duration::from_millis(2500);
 const SHOWS_LOOK: Duration = Duration::from_millis(90);
 /// How long the window may go on drawing what was sent.
 const SETTLES_WITHIN: Duration = Duration::from_millis(1500);
@@ -38,6 +38,8 @@ pub(super) struct Easel {
     given: Canvas,
     place: Place,
     picture: Arc<RgbImage>,
+    /// How many pictures of the window the agent had been shown by then.
+    reads: u64,
 }
 
 /// Where a canvas is now.
@@ -117,6 +119,22 @@ async fn apart<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> 
     tokio::task::spawn_blocking(work).await.map_err(|error| failed(error.to_string()))
 }
 
+/// Where the canvas at `place` in the picture `seen` is in `now`; `None` when
+/// that is not certain.
+async fn found_in(
+    given: Canvas,
+    place: Place,
+    seen: Arc<RgbImage>,
+    now: &Arc<RgbImage>,
+) -> Result<Option<Sight>, HarnessError> {
+    let now = now.clone();
+    Ok(match apart(move || place.follow(&seen, &now)).await? {
+        Found::Still => Some(Sight { given, place, moved: false }),
+        Found::Moved(place) => Some(Sight { given, place, moved: true }),
+        Found::Lost => None,
+    })
+}
+
 impl ComputerUse {
     /// The window as it looks now.
     async fn look(&self, session: &str, pid: i64, window: i64) -> Result<Arc<RgbImage>, HarnessError> {
@@ -132,7 +150,9 @@ impl ComputerUse {
     }
 
     /// Where the canvas is in `now`: the one the agent gives for the last
-    /// picture it saw, or the one it gave before. `None` without either.
+    /// picture it saw, or the one it gave before. `None` without either. A
+    /// known canvas that is lost is taken from the last picture when the agent
+    /// gives it again after it was shown a newer one.
     async fn sight(
         &self,
         session: &str,
@@ -146,34 +166,35 @@ impl ComputerUse {
             let easel = easels.iter().find(|easel| easel.session == session && easel.window == window);
             easel
                 .filter(|easel| given.is_none_or(|given| given == easel.given))
-                .map(|easel| (easel.given, easel.place, easel.picture.clone()))
+                .map(|easel| (easel.given, easel.place, easel.picture.clone(), easel.reads))
         };
-        let (given, place, seen) = match (known, given) {
-            (Some(known), _) => known,
-            (None, None) => return Ok(None),
-            (None, Some(given)) => {
-                let seen = self.shown.lock().unwrap().last(window);
-                let seen = match seen {
-                    Some(seen) => apart(move || decode(&seen)).await?,
-                    None => None,
-                };
-                let seen = Arc::new(seen.ok_or_else(|| {
-                    failed(format!("Read window {window} with get_window_state and picture: true first: canvas is a place in its latest picture."))
-                })?);
-                let picture = seen.clone();
-                let place = apart(move || Place::new(given.snapped(&picture), &picture)).await?;
-                (given, place, seen)
-            }
-        };
-        let now = now.clone();
-        let found = apart(move || place.follow(&seen, &now)).await?;
-        match found {
-            Found::Still => Ok(Some(Sight { given, place, moved: false })),
-            Found::Moved(place) => Ok(Some(Sight { given, place, moved: true })),
-            Found::Lost => Err(failed(
+        let lost = || {
+            failed(
                 "The view of the canvas changed, and DSH cannot tell where it is now. Nothing was sent. Read the window with picture: true and give canvas again.".into(),
-            )),
+            )
+        };
+        let mut again = given;
+        if let Some((given, place, seen, reads)) = known {
+            if let Some(sight) = found_in(given, place, seen, now).await? {
+                return Ok(Some(sight));
+            }
+            again = again.filter(|_| self.shown.lock().unwrap().reads(window) > reads);
+            if again.is_none() {
+                return Err(lost());
+            }
         }
+        let Some(given) = again else { return Ok(None) };
+        let seen = self.shown.lock().unwrap().last(window);
+        let seen = match seen {
+            Some(seen) => apart(move || decode(&seen)).await?,
+            None => None,
+        };
+        let seen = Arc::new(seen.ok_or_else(|| {
+            failed(format!("Read window {window} with get_window_state and picture: true first: canvas is a place in its latest picture."))
+        })?);
+        let picture = seen.clone();
+        let place = apart(move || Place::new(given.snapped(&picture), &picture)).await?;
+        found_in(given, place, seen, now).await?.ok_or_else(lost).map(Some)
     }
 
     /// Remember where the canvas of `window` is in `picture`.
@@ -183,7 +204,8 @@ impl ComputerUse {
         if easels.len() == MOST_EASELS {
             easels.remove(0);
         }
-        easels.push(Easel { session: session.to_owned(), window, given, place, picture });
+        let reads = self.shown.lock().unwrap().reads(window);
+        easels.push(Easel { session: session.to_owned(), window, given, place, picture, reads });
     }
 
     /// Draw the agent's strokes, then show what the canvas looks like. The
@@ -198,6 +220,13 @@ impl ComputerUse {
         check: Option<&InputCheck<'_>>,
     ) -> Result<Vec<Value>, HarnessError> {
         let foreground = arguments["delivery_mode"] == "foreground";
+        // The part of the window the answer shows instead of all of the canvas.
+        let part = &arguments["closeup"];
+        let shows = shows || part.is_object();
+        let area = match &part["area"] {
+            Value::Null => None,
+            area => Some(closeup::area(area).map_err(args_error)?),
+        };
         let frame = self.frames.lock().unwrap().get(&window).copied();
         let frame = frame.ok_or_else(|| {
             failed(format!("Read window {window} with get_window_state first: draw needs its latest picture."))
@@ -239,6 +268,10 @@ impl ComputerUse {
         let marks = Arc::new(std::mem::take(&mut plan.marks));
         let count = strokes.as_array().map_or(0, Vec::len);
         let takes = plan.takes;
+        // Without the items that only click or press keys.
+        let mut drawn: Vec<usize> = marks.iter().map(|mark| mark.item).collect();
+        drawn.dedup();
+        let drawn = drawn.len();
         let longest = takes + ARRIVES * marks.len() as u32;
         let running = check.map(|check| check.while_it_runs(&self.access, longest)).transpose()?;
         let check = running.as_ref();
@@ -246,7 +279,7 @@ impl ComputerUse {
             "method": "stream", "agent": true, "foreground": foreground, "pid": pid, "window_id": window,
             "session": session, "act": "draw",
         });
-        let mut area = followed_area(&marks, canvas(place).as_ref(), size);
+        let mut around = followed_area(&marks, canvas(place).as_ref(), size);
         let mut done = Done { drawn: 0, all: marks.len() };
         // The picture `place` was seen in, and how often it was found again.
         let (mut seen, mut found) = (before.clone(), 0);
@@ -254,7 +287,7 @@ impl ComputerUse {
         // `place` now.
         let (mut along, mut by) = (true, None);
         loop {
-            if let Some(area) = area.filter(|_| found < MOST_FOUND) {
+            if let Some(area) = around.filter(|_| found < MOST_FOUND) {
                 let call = DRAWINGS.fetch_add(1, Ordering::Relaxed);
                 stream["follow"] = json!({ "call": call, "area": area });
             } else {
@@ -263,7 +296,11 @@ impl ComputerUse {
             let mut sent = 0;
             let mut lost = None;
             let requests = std::mem::take(&mut plan.requests);
-            let several = requests.len() > 1;
+            // Whether the first stroke is looked at before the rest is sent.
+            let looked = requests.len() > 1 && found == 0 && arguments["check"] != false;
+            if !looked {
+                ahead::began(drawn, takes);
+            }
             for (index, request) in requests.into_iter().enumerate() {
                 let followed = self.send_strokes(&stream, request, window, &mut sent, &plan.ends, done, check).await?;
                 along &= followed.as_ref().is_some_and(|followed| followed.sure || followed.lost);
@@ -272,13 +309,14 @@ impl ComputerUse {
                 if lost.is_some() {
                     break;
                 }
-                if index == 0 && found == 0 && several && arguments["check"] != false {
+                if index == 0 && looked {
                     let item = marks[0].item;
                     if !self.shows(session, pid, window, &before, &marks, item).await? {
                         return Err(failed(format!(
                             "Stroke {item} left no visible mark, so the rest was not sent. Check the tool, the layer, the colour and that nothing covers the canvas. If it has the colour that is already there, draw with check: false."
                         )));
                     }
+                    ahead::began(drawn, takes);
                 }
             }
             let Some(lost) = lost else { break };
@@ -328,7 +366,7 @@ impl ComputerUse {
             if let Some(why) = on_edge(&plan) {
                 return Err(stopped(&why));
             }
-            area = followed_area(&plan.marks, canvas(place).as_ref(), size);
+            around = followed_area(&plan.marks, canvas(place).as_ref(), size);
         }
         let after = self.settled(session, pid, window).await?;
         // Where the helper saw the canvas last, when that is not `place`.
@@ -347,15 +385,13 @@ impl ComputerUse {
         let away = place != sight.as_ref().map(|sight| sight.place) || (place.is_none() && by.is_some());
         let mut said = match marks.len() {
             0 => "Sent.".to_owned(),
-            _ => format!("Drew {count} stroke{} in {:.1} s.", if count == 1 { "" } else { "s" }, takes.as_secs_f64()),
+            _ => format!("Drew {drawn} stroke{} in {:.1} s.", if drawn == 1 { "" } else { "s" }, takes.as_secs_f64()),
         };
         // The marks are not where they were drawn when the view moved.
         let (old, new, all) = (before, after.clone(), marks.clone());
         let marked = if away { None } else { apart(move || visible(&old, &new, &all)).await? };
         if let Some(marked) = marked {
-            let mut without: Vec<usize> =
-                marks.iter().zip(&marked).filter(|(_, marked)| !**marked).map(|(mark, _)| mark.item).collect();
-            without.dedup();
+            let without = unmarked(&marks, &marked);
             if !without.is_empty() {
                 let named: Vec<String> = without.iter().take(MOST_NAMED).map(usize::to_string).collect();
                 let more = without.len().saturating_sub(MOST_NAMED);
@@ -384,9 +420,11 @@ impl ComputerUse {
                     said.push_str(&format!(" {reframed}"));
                 }
                 if shows {
-                    content = self.part(pid, window, &after, Some(place.canvas), None, &Value::Null).await?;
+                    let canvas = Some(place.canvas).filter(|_| part["units"] != "window");
+                    content = self.part_after(pid, window, &after, canvas, area, part).await;
                 }
             }
+            None if part.is_object() => content = self.part_after(pid, window, &after, None, area, part).await,
             None if shows => content = self.show(session, pid, window, &mut observed).await?,
             None => {}
         }
@@ -395,6 +433,21 @@ impl ComputerUse {
             content.insert(1, text(&reframed));
         }
         Ok(content)
+    }
+
+    /// The part of the window that a drawing shows when it is done. Its
+    /// strokes were sent, so a part that cannot be shown is no failure.
+    async fn part_after(
+        &self,
+        pid: i64,
+        window: i64,
+        now: &Arc<RgbImage>,
+        canvas: Option<Canvas>,
+        area: Option<closeup::Area>,
+        asked: &Value,
+    ) -> Vec<Value> {
+        let part = self.part(pid, window, now, canvas, area, &asked["colors_at"]).await;
+        part.unwrap_or_else(|error| vec![text(&error.message)])
     }
 
     /// Send one request of strokes. `sent` counts all parts of the plan so
@@ -582,9 +635,32 @@ impl ComputerUse {
     }
 }
 
+/// The items of which most strokes left no mark. An item can hold many tiny
+/// strokes, such as stubble, and some of them fall on their own colour.
+fn unmarked(marks: &[Mark], marked: &[bool]) -> Vec<usize> {
+    let strokes: Vec<(usize, bool)> = marks.iter().map(|mark| mark.item).zip(marked.iter().copied()).collect();
+    let items = strokes.chunk_by(|a, b| a.0 == b.0);
+    items
+        .filter(|item| item.iter().filter(|(_, marked)| *marked).count() * 2 < item.len())
+        .map(|item| item[0].0)
+        .collect()
+}
+
 /// Which strokes changed the window's picture; `None` when it has another
 /// size now.
 fn visible(before: &RgbImage, after: &RgbImage, marks: &[Mark]) -> Option<Vec<bool>> {
     let points: Vec<&[drawing::Point]> = marks.iter().map(|mark| mark.points.as_slice()).collect();
     closeup::marked(before, after, &points)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_item_is_named_when_most_of_its_strokes_left_no_mark() {
+        let marks: Vec<Mark> = [1, 1, 1, 2, 3, 3].map(|item| Mark { item, points: Vec::new() }).into();
+        assert_eq!(unmarked(&marks, &[true, false, true, false, false, true]), [2]);
+        assert_eq!(unmarked(&marks, &[false, false, true, true, false, false]), [1, 3]);
+    }
 }

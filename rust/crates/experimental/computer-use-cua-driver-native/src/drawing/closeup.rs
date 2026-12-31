@@ -141,9 +141,34 @@ pub fn color(part: &RgbImage, area: Area, at: Point) -> Option<[u8; 3]> {
     Some(sum.map(|sum| ((sum + count / 2) / count) as u8))
 }
 
+/// The middles of the four sides of the box that a straight stroke spans.
+/// With a shape tool the stroke is a drag, and the outline of a rectangle, an
+/// ellipse or a diamond goes through all four but not along the stroke.
+fn sides(points: &[Point]) -> Option<[Point; 4]> {
+    /// How far a point may be from the line, and the least box.
+    const OFF: f64 = 2.0;
+    const LEAST: f64 = 10.0;
+    let (first, last) = (points.first()?, points.last()?);
+    let (across, down) = (last.0 - first.0, last.1 - first.1);
+    if across.abs() < LEAST || down.abs() < LEAST {
+        return None;
+    }
+    let long = across.hypot(down);
+    let straight = points
+        .iter()
+        .all(|at| ((at.0 - first.0) * down - (at.1 - first.1) * across).abs() <= OFF * long);
+    let middle = (first.0 + across / 2.0, first.1 + down / 2.0);
+    straight.then_some([
+        (middle.0, first.1),
+        (middle.0, last.1),
+        (first.0, middle.1),
+        (last.0, middle.1),
+    ])
+}
+
 /// Which of `strokes`, in pixels of the picture, changed what the picture
-/// `after` shows along them against `before`. `None` when the pictures
-/// cannot be compared.
+/// `after` shows along them, or where the outline of a shape between their
+/// ends goes, against `before`. `None` when the pictures cannot be compared.
 pub fn marked(before: &RgbImage, after: &RgbImage, strokes: &[&[Point]]) -> Option<Vec<bool>> {
     /// Pixels around a point that count to it.
     const AROUND: i64 = 3;
@@ -175,7 +200,11 @@ pub fn marked(before: &RgbImage, after: &RgbImage, strokes: &[&[Point]]) -> Opti
     Some(
         strokes
             .iter()
-            .map(|points| points.iter().filter(|at| touched(at)).count() * 8 >= points.len().max(1))
+            .map(|points| {
+                points.iter().filter(|at| touched(at)).count() * 8 >= points.len().max(1)
+                    || sides(points)
+                        .is_some_and(|sides| sides.iter().filter(|at| touched(at)).count() >= 3)
+            })
             .collect(),
     )
 }
@@ -265,5 +294,31 @@ mod tests {
             Some(vec![true, false])
         );
         assert_eq!(marked(&before, &RgbImage::new(10, 10), &[&drawn]), None);
+    }
+
+    #[test]
+    fn the_outline_of_a_shape_is_the_mark_of_its_drag() {
+        let before = RgbImage::from_pixel(300, 200, Rgb([255; 3]));
+        let mut after = before.clone();
+        // A rectangle from (40, 30) to (240, 150).
+        for (x, y, w, h) in [
+            (40, 30, 200, 2),
+            (40, 149, 200, 2),
+            (40, 30, 2, 120),
+            (239, 30, 2, 120),
+        ] {
+            marks::fill(&mut after, x, y, w, h, Rgb([20, 20, 90]));
+        }
+        let drag = |to: Point| {
+            (0..=40)
+                .map(|step| f64::from(step) / 40.0)
+                .map(|part| (40.0 + (to.0 - 40.0) * part, 30.0 + (to.1 - 30.0) * part))
+                .collect::<Vec<Point>>()
+        };
+        let (shape, elsewhere) = (drag((240.0, 150.0)), drag((150.0, 190.0)));
+        assert_eq!(
+            marked(&before, &after, &[&shape, &elsewhere]),
+            Some(vec![true, false])
+        );
     }
 }
