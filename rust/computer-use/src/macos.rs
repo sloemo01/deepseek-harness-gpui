@@ -5,8 +5,10 @@ use std::io::{BufRead as _, Write as _};
 use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, LazyLock, Mutex};
 
+use base64::Engine as _;
 use cua_driver_core::batch_progress;
 use cua_driver_core::batch_stop::Stop;
+use cua_driver_core::image_utils::CapturedImage;
 use cua_driver_core::stage_times;
 use cua_driver_sdk::{CuaDriver, DriverHostOptions};
 use serde_json::{Value, json};
@@ -414,6 +416,9 @@ async fn handle(driver: &Arc<CuaDriver>, request: Value) -> Result<Value, String
                 .await
                 .map_err(|error| error.to_string())?
         }
+        Some("closeup") => {
+            tokio::task::spawn_blocking(move || closeup(&request)).await.map_err(|error| error.to_string())?
+        }
         Some(method @ ("call" | "live")) => {
             let tool = request["tool"].as_str().ok_or("a call names its tool")?;
             // Older helpers must refuse Live View input rather than interpreting
@@ -485,6 +490,44 @@ async fn handle(driver: &Arc<CuaDriver>, request: Value) -> Result<Value, String
     }
 }
 
+/// A part of a window of `pid` at the screen's own size, as PNG. `area` is its
+/// left, top, width and height as fractions of the window.
+fn closeup(request: &Value) -> Result<Value, String> {
+    let unknown = || "this window is not one of the application's".to_owned();
+    let window = request["window_id"].as_u64().and_then(|id| u32::try_from(id).ok()).ok_or_else(unknown)?;
+    let owner = platform_macos::windows::window_info_by_id(window).ok_or_else(unknown)?;
+    if request["pid"].as_i64() != Some(i64::from(owner.pid)) {
+        return Err(unknown());
+    }
+    let area: Vec<f64> = request["area"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+    let area = <[f64; 4]>::try_from(area).map_err(|_| "a close-up names its area")?;
+    let picture = platform_macos::capture::screenshot_window_image(window).map_err(|error| format!("{error:#}"))?;
+    let (data, width, height) = cropped(picture, area)?;
+    Ok(json!({ "data": base64::engine::general_purpose::STANDARD.encode(data), "width": width, "height": height }))
+}
+
+/// The `area` of `picture`, as fractions of it, as PNG with its size.
+fn cropped(picture: CapturedImage, area: [f64; 4]) -> Result<(Vec<u8>, u32, u32), String> {
+    let picture = match picture {
+        CapturedImage::Png(data) => image::load_from_memory(&data).map_err(|error| error.to_string())?.to_rgba8(),
+        CapturedImage::Rgba(frame) => {
+            image::RgbaImage::from_raw(frame.width, frame.height, frame.rgba).ok_or("the picture is incomplete")?
+        }
+    };
+    let side = |start: f64, long: f64, most: u32| {
+        let at = |share: f64| (share.clamp(0.0, 1.0) * f64::from(most)).round() as u32;
+        let first = at(start).min(most.saturating_sub(1));
+        (first, at(start + long).clamp(first + 1, most) - first)
+    };
+    let (left, width) = side(area[0], area[2], picture.width());
+    let (top, height) = side(area[1], area[3], picture.height());
+    let part = image::imageops::crop_imm(&picture, left, top, width, height).to_image();
+    let part = image::DynamicImage::ImageRgba8(part).to_rgb8();
+    let mut data = Vec::new();
+    part.write_to(&mut std::io::Cursor::new(&mut data), image::ImageFormat::Png).map_err(|error| error.to_string())?;
+    Ok((data, width, height))
+}
+
 /// How often a running call is asked where the agent aims now.
 const AIM_EVERY: std::time::Duration = std::time::Duration::from_millis(50);
 
@@ -545,6 +588,21 @@ mod tests {
         assert!(super::RUNNING.lock().unwrap().contains_key(&9001));
         super::finish(9001, Err("done".into()));
         assert!(!super::RUNNING.lock().unwrap().contains_key(&9001));
+    }
+
+    #[test]
+    fn a_close_up_is_the_named_part_of_a_window_s_picture() {
+        use cua_driver_core::image_utils::{CapturedImage, encode_rgba_to_png};
+        let picture = image::RgbaImage::from_fn(200, 100, |x, y| image::Rgba([x as u8, y as u8, 7, 255]));
+        let png = CapturedImage::Png(encode_rgba_to_png(picture.as_raw(), 200, 100).unwrap());
+        let (data, width, height) = super::cropped(png, [0.25, 0.5, 0.5, 0.1]).unwrap();
+        assert_eq!((width, height), (100, 10));
+        let part = image::load_from_memory(&data).unwrap().to_rgb8();
+        assert_eq!((part.get_pixel(0, 0).0, part.get_pixel(99, 9).0), ([50, 50, 7], [149, 59, 7]));
+        // Never empty, and never past the window.
+        let png = CapturedImage::Png(encode_rgba_to_png(picture.as_raw(), 200, 100).unwrap());
+        let (_, width, height) = super::cropped(png, [0.999, 0.9, 0.5, 0.5]).unwrap();
+        assert_eq!((width, height), (1, 10));
     }
 
     #[test]
