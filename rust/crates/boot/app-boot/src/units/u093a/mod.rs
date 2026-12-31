@@ -346,7 +346,14 @@ fn dynamic_client_entries(
     // one that declares the place it draws at.
     let mut order = Vec::new();
     row_names(tree_entries, &mut order);
-    entries.sort_by_key(|entry| order.iter().position(|name| *name == entry.name).unwrap_or(usize::MAX));
+    let position = |name: &str| order.iter().position(|row| *row == name);
+    entries.sort_by_key(|entry| {
+        let next = NEWER_PARTS.iter().find(|(part, _)| *part == entry.name).map(|(_, next)| *next);
+        match next.filter(|_| position(&entry.name).is_none()) {
+            Some(next) => (position(next).unwrap_or(usize::MAX), 0),
+            None => (position(&entry.name).unwrap_or(usize::MAX), 1),
+        }
+    });
     entries
 }
 
@@ -372,6 +379,15 @@ fn directory_picker_surface(services: &dsh_cordis::WeakServices) -> Option<&'sta
         DirectoryPickerCapability::Extension(_) => return None,
     })
 }
+
+/// Browser packages that 0.4 split off, each with the row it starts before.
+/// The rows here are those of an earlier version, and the packages of 0.4 that
+/// draw the conversation wait for what these provide. Their Host halves do nothing.
+const NEWER_PARTS: [(&str, &str); 3] = [
+    ("@deepseek-ai/dsh-client-input-trigger", "@deepseek-ai/dsh-client-ui-input-trigger"),
+    ("@deepseek-ai/dsh-client-commands", "@deepseek-ai/dsh-client-ui-commands"),
+    ("@deepseek-ai/dsh-client-ui-code-viewer", "@deepseek-ai/dsh-client-ui-sidebar-documentpreview"),
+];
 
 /// The browser half of the import of DeepSeek chats, whose routes the desktop
 /// Host serves itself.
@@ -411,7 +427,11 @@ fn activate_dynamic_client_entries(booted: &Booted, profile: &Composition, home:
                     .into_iter()
                     .filter(|row| matches!(row.kind, ActivationKind::Legacy { .. })),
             );
-            let without_row: Vec<_> = directory_picker_surface(&services).into_iter().chain(chat_import).collect();
+            let without_row: Vec<_> = directory_picker_surface(&services)
+                .into_iter()
+                .chain(chat_import)
+                .chain(NEWER_PARTS.map(|(part, _)| part))
+                .collect();
             dynamic_client_entries(&activations, &composed, &profile_directory, &home, &without_row)
         }
     });
@@ -600,6 +620,39 @@ mod boot_tests {
             .map(|entry| entry.name)
             .collect();
         assert_eq!(names, ["@deepseek-ai/dsh-client-ui-renderer", sidebar, manager, "some-plugin"]);
+    }
+
+    #[test]
+    fn the_page_gets_the_packages_that_0_4_split_off_before_the_rows_that_use_them() {
+        let home = tempfile::tempdir().unwrap();
+        let modules = home.path().join("legacy-plugin-payload/1/node_modules/@deepseek-ai");
+        let ship = |package: &str| {
+            std::fs::create_dir_all(modules.join(package)).unwrap();
+            std::fs::write(modules.join(package).join("package.json"), "{}").unwrap();
+        };
+        for package in ["dsh-client-ui-renderer", "dsh-client-ui-input-trigger", "dsh-client-ui-commands"] {
+            ship(package);
+        }
+        let row = |id: &str, name: &str| json!({"id": id, "name": format!("@deepseek-ai/{name}")});
+        let rows = [
+            row("renderer", "dsh-client-ui-renderer"),
+            row("ui-input-trigger", "dsh-client-ui-input-trigger"),
+            row("ui-commands", "dsh-client-ui-commands"),
+        ];
+        let names = |rows: &[Value]| {
+            let without_row = NEWER_PARTS.map(|(part, _)| part);
+            dynamic_client_entries(&[], rows, home.path(), home.path(), &without_row)
+                .into_iter()
+                .map(|entry| entry.name.trim_start_matches("@deepseek-ai/dsh-client-").to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&rows), ["ui-renderer", "ui-input-trigger", "ui-commands"], "earlier packages do not have them");
+        ship("dsh-client-input-trigger");
+        ship("dsh-client-commands");
+        assert_eq!(names(&rows), ["ui-renderer", "input-trigger", "ui-input-trigger", "commands", "ui-commands"]);
+        // A profile that lists one itself decides where it starts.
+        let own = [row("client-commands", "dsh-client-commands"), rows[0].clone(), rows[2].clone()];
+        assert_eq!(names(&own), ["commands", "ui-renderer", "ui-commands", "input-trigger"]);
     }
 
     #[tokio::test]
