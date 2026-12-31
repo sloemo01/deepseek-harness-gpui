@@ -1,0 +1,429 @@
+//! The `draw` and `closeup` tools: many strokes on a canvas in one call, and
+//! a sharp picture of a part of a window. DSH remembers where the canvas of a
+//! window is and finds it again after a zoom or scroll.
+
+use image::RgbImage;
+
+use super::*;
+use crate::drawing::canvas::{Canvas, Found, Place};
+use crate::drawing::{self, Mark, closeup};
+
+/// How long the first stroke may take to show, and how often DSH looks.
+const SHOWS_WITHIN: Duration = Duration::from_millis(1200);
+const SHOWS_LOOK: Duration = Duration::from_millis(90);
+/// How long the window may go on drawing what was sent.
+const SETTLES_WITHIN: Duration = Duration::from_millis(1500);
+/// Canvases DSH remembers.
+const MOST_EASELS: usize = 8;
+/// Strokes without a mark that a result names.
+const MOST_NAMED: usize = 12;
+
+/// A canvas in a window and the picture it was last seen in.
+pub(super) struct Easel {
+    session: String,
+    window: i64,
+    /// As the agent gave it.
+    given: Canvas,
+    place: Place,
+    picture: Arc<RgbImage>,
+}
+
+/// Where a canvas is now.
+struct Sight {
+    given: Canvas,
+    place: Place,
+    /// It is not where the agent last knew it to be.
+    moved: bool,
+}
+
+fn args_error(violation: String) -> HarnessError {
+    dsh_core_tools::units::u022b::tool_args_error(&[violation])
+}
+
+fn decode(picture: &[u8]) -> Option<RgbImage> {
+    Some(image::load_from_memory(picture).ok()?.to_rgb8())
+}
+
+fn size(picture: &RgbImage) -> (f64, f64) {
+    (f64::from(picture.width()), f64::from(picture.height()))
+}
+
+/// Run work on pictures away from the threads that answer.
+async fn apart<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, HarnessError> {
+    tokio::task::spawn_blocking(work).await.map_err(|error| failed(error.to_string()))
+}
+
+impl ComputerUse {
+    /// The window as it looks now.
+    async fn look(&self, session: &str, pid: i64, window: i64) -> Result<Arc<RgbImage>, HarnessError> {
+        let unseen = || {
+            failed(if self.blind.load(Ordering::Relaxed) {
+                "Drawing needs pictures of the window: allow Screen Recording in Plugins > Computer use.".into()
+            } else {
+                format!("DSH could not take a picture of window {window}. List the windows again.")
+            })
+        };
+        let picture = self.window_picture(session, pid, window).await.ok_or_else(unseen)?;
+        apart(move || decode(&picture)).await?.map(Arc::new).ok_or_else(unseen)
+    }
+
+    /// Where the canvas is in `now`: the one the agent gives for the last
+    /// picture it saw, or the one it gave before. `None` without either.
+    async fn sight(
+        &self,
+        session: &str,
+        window: i64,
+        given: &Value,
+        now: &Arc<RgbImage>,
+    ) -> Result<Option<Sight>, HarnessError> {
+        let given = if given.is_null() { None } else { Some(Canvas::read(given).map_err(args_error)?) };
+        let known = {
+            let easels = self.easels.lock().unwrap();
+            let easel = easels.iter().find(|easel| easel.session == session && easel.window == window);
+            easel
+                .filter(|easel| given.is_none_or(|given| given == easel.given))
+                .map(|easel| (easel.given, easel.place, easel.picture.clone()))
+        };
+        let (given, place, seen) = match (known, given) {
+            (Some(known), _) => known,
+            (None, None) => return Ok(None),
+            (None, Some(given)) => {
+                let seen = self.shown.lock().unwrap().last(window);
+                let seen = match seen {
+                    Some(seen) => apart(move || decode(&seen)).await?,
+                    None => None,
+                };
+                let seen = Arc::new(seen.ok_or_else(|| {
+                    failed(format!("Read window {window} with get_window_state and picture: true first: canvas is a place in its latest picture."))
+                })?);
+                let picture = seen.clone();
+                let place = apart(move || Place::new(given.snapped(&picture), &picture)).await?;
+                (given, place, seen)
+            }
+        };
+        let now = now.clone();
+        let found = apart(move || place.follow(&seen, &now)).await?;
+        match found {
+            Found::Still => Ok(Some(Sight { given, place, moved: false })),
+            Found::Moved(place) => Ok(Some(Sight { given, place, moved: true })),
+            Found::Lost => Err(failed(
+                "The view of the canvas changed, and DSH cannot tell where it is now. Nothing was sent. Read the window with picture: true and give canvas again.".into(),
+            )),
+        }
+    }
+
+    /// Remember where the canvas of `window` is in `picture`.
+    fn remember(&self, session: &str, window: i64, given: Canvas, place: Place, picture: Arc<RgbImage>) {
+        let mut easels = self.easels.lock().unwrap();
+        easels.retain(|easel| easel.session != session || easel.window != window);
+        if easels.len() == MOST_EASELS {
+            easels.remove(0);
+        }
+        easels.push(Easel { session: session.to_owned(), window, given, place, picture });
+    }
+
+    /// Draw the agent's strokes, then show what the canvas looks like. The
+    /// first stroke goes alone: when it leaves no mark, nothing else is sent.
+    pub(super) async fn draw(
+        &self,
+        session: &str,
+        pid: i64,
+        window: i64,
+        arguments: &Value,
+        shows: bool,
+        check: Option<&InputCheck<'_>>,
+    ) -> Result<Vec<Value>, HarnessError> {
+        let foreground = arguments["delivery_mode"] == "foreground";
+        let frame = self.frames.lock().unwrap().get(&window).copied();
+        let frame = frame.ok_or_else(|| {
+            failed(format!("Read window {window} with get_window_state first: draw needs its latest picture."))
+        })?;
+        let before = self.look(session, pid, window).await?;
+        let size = size(&before);
+        let sight = self.sight(session, window, &arguments["canvas"], &before).await?;
+        let strokes = &arguments["strokes"];
+        let clicks = strokes.as_array().is_some_and(|items| items.iter().any(|item| !item["click"].is_null()));
+        let resized = (size.0 - frame.picture.0).abs() > 1.0 || (size.1 - frame.picture.1).abs() > 1.0;
+        if resized && (clicks || sight.is_none()) {
+            return Err(failed(format!(
+                "Window {window} has another size than in its latest picture. Nothing was sent. Read it again."
+            )));
+        }
+        let canvas = sight.as_ref().map(|sight| sight.place.canvas);
+        let plan = drawing::plan(strokes, size, canvas.as_ref()).map_err(args_error)?;
+        if !foreground {
+            let frame = Frame { picture: size, ..frame };
+            let on_edge = plan.marks.iter().find_map(|mark| {
+                let (x, y) = *mark.points.first()?;
+                Some((mark.item, x, y, frame.resizes(x, y)?))
+            });
+            if let Some((item, x, y, edge)) = on_edge {
+                return Err(failed(format!(
+                    "Nothing was sent: stroke {item} starts at ({x:.0}, {y:.0}) in the window's picture and would take the edge of window {window} and resize it. Start at least {edge:.0} pixels from every edge."
+                )));
+            }
+        }
+        if let Some(sight) = &sight {
+            self.remember(session, window, sight.given, sight.place, before.clone());
+        }
+        let stream = json!({
+            "method": "stream", "agent": true, "foreground": foreground, "pid": pid, "window_id": window,
+        });
+        let marks = Arc::new(plan.marks);
+        let count = strokes.as_array().map_or(0, Vec::len);
+        let ends = plan.ends;
+        let mut requests = plan.requests.into_iter();
+        let mut sent = 0;
+        let first = requests.next().unwrap_or_default();
+        self.send_strokes(&stream, first, window, &mut sent, &ends, check).await?;
+        if requests.len() > 0 && arguments["check"] != false {
+            let item = marks[0].item;
+            if !self.shows(session, pid, window, &before, &marks, item).await? {
+                return Err(failed(format!(
+                    "Stroke {item} left no visible mark, so the rest was not sent. Check the tool, the layer, the colour and that nothing covers the canvas. If it has the colour that is already there, draw with check: false."
+                )));
+            }
+        }
+        for request in requests {
+            self.send_strokes(&stream, request, window, &mut sent, &ends, check).await?;
+        }
+        let after = self.settled(session, pid, window).await?;
+        let mut said = match marks.len() {
+            0 => "Sent.".to_owned(),
+            _ => format!("Drew {count} stroke{} in {:.1} s.", if count == 1 { "" } else { "s" }, plan.takes.as_secs_f64()),
+        };
+        let (old, new, all) = (before.clone(), after.clone(), marks.clone());
+        let marked = apart(move || visible(&old, &new, &all)).await?;
+        if let Some(marked) = marked {
+            let mut without: Vec<usize> =
+                marks.iter().zip(&marked).filter(|(_, marked)| !**marked).map(|(mark, _)| mark.item).collect();
+            without.dedup();
+            if !without.is_empty() {
+                let named: Vec<String> = without.iter().take(MOST_NAMED).map(usize::to_string).collect();
+                let more = without.len().saturating_sub(MOST_NAMED);
+                let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+                said.push_str(&format!(" No visible mark from: {}{more}.", named.join(", ")));
+            }
+        }
+        let was = self.reframed(window, frame.bounds).await;
+        let mut observed = Observed { reframed: was, ..Observed::default() };
+        let mut content = Vec::new();
+        match sight {
+            Some(sight) => {
+                let (place, old, new) = (sight.place, before, after.clone());
+                let place = match apart(move || place.follow(&old, &new)).await? {
+                    Found::Moved(place) => {
+                        said.push_str(" The view moved while drawing: strokes sent after that are off.");
+                        place
+                    }
+                    Found::Still | Found::Lost => sight.place,
+                };
+                self.remember(session, window, sight.given, place, after.clone());
+                if sight.moved || place != sight.place {
+                    said.push_str(&format!(" Now {}.", place.canvas.describe()));
+                }
+                if let Some(reframed) = observed.reframed.take() {
+                    said.push_str(&format!(" {reframed}"));
+                }
+                if shows {
+                    content = self.part(pid, window, &after, Some(place.canvas), None, &Value::Null).await?;
+                }
+            }
+            None if shows => content = self.show(session, pid, window, &mut observed).await?,
+            None => {}
+        }
+        content.insert(0, text(&said));
+        if let Some(reframed) = observed.reframed {
+            content.insert(1, text(&reframed));
+        }
+        Ok(content)
+    }
+
+    /// Send one request of strokes. `sent` counts all parts so far, without
+    /// the waits, and `ends` says at which of them each stroke has ended.
+    async fn send_strokes(
+        &self,
+        stream: &Value,
+        events: Vec<Value>,
+        window: i64,
+        sent: &mut usize,
+        ends: &[usize],
+        check: Option<&InputCheck<'_>>,
+    ) -> Result<(), HarnessError> {
+        let parts = events.iter().filter(|event| event["t"] != "wait").count();
+        let played = self.play(stream.clone(), events, check).await?;
+        if played.error.is_none() {
+            *sent += if played.stopped { played.sent } else { parts };
+        }
+        let (drawn, all) = (ends.iter().filter(|end| **end <= *sent).count(), ends.len());
+        if played.stopped {
+            return Err(failed(format!("Drawing ended after {drawn} of {all} strokes.")));
+        }
+        let Some(error) = played.error else { return Ok(()) };
+        let place = self.prompt_place(window, &error).await;
+        Err(failed(if error == "buttons_unavailable" {
+            "This application takes no background strokes. Use delivery_mode foreground.".into()
+        } else {
+            format!(
+                "Drawing stopped after at least {drawn} of {all} strokes: {error}. Look at the canvas before going on.{place}"
+            )
+        }))
+    }
+
+    /// Whether the strokes of `item` show within [`SHOWS_WITHIN`]. True when
+    /// the pictures cannot tell.
+    async fn shows(
+        &self,
+        session: &str,
+        pid: i64,
+        window: i64,
+        before: &Arc<RgbImage>,
+        marks: &Arc<Vec<Mark>>,
+        item: usize,
+    ) -> Result<bool, HarnessError> {
+        let until = Instant::now() + SHOWS_WITHIN;
+        loop {
+            interrupt::sleep(SHOWS_LOOK).await;
+            if interrupt::now() {
+                return Err(failed(format!("Drawing ended after stroke {item}.")));
+            }
+            let now = self.look(session, pid, window).await?;
+            let (before, marks) = (before.clone(), marks.clone());
+            let marked = apart(move || {
+                let first: Vec<&Mark> = marks.iter().take_while(|mark| mark.item == item).collect();
+                let points: Vec<&[drawing::Point]> = first.iter().map(|mark| mark.points.as_slice()).collect();
+                closeup::marked(&before, &now, &points)
+            });
+            if marked.await?.is_none_or(|marked| marked.contains(&true)) {
+                return Ok(true);
+            }
+            if Instant::now() >= until {
+                return Ok(false);
+            }
+        }
+    }
+
+    /// The window once two pictures in a row are the same, or after
+    /// [`SETTLES_WITHIN`]: an application can draw behind its input.
+    async fn settled(&self, session: &str, pid: i64, window: i64) -> Result<Arc<RgbImage>, HarnessError> {
+        let until = Instant::now() + SETTLES_WITHIN;
+        interrupt::sleep(SHOWS_LOOK).await;
+        let mut last = self.look(session, pid, window).await?;
+        loop {
+            interrupt::sleep(SHOWS_LOOK).await;
+            let now = self.look(session, pid, window).await?;
+            if now.as_raw() == last.as_raw() || Instant::now() >= until || interrupt::now() {
+                return Ok(now);
+            }
+            last = now;
+        }
+    }
+
+    /// A sharp picture of a part of a window, with the colours the agent
+    /// asked for.
+    pub(super) async fn closeup(
+        &self,
+        session: &str,
+        pid: i64,
+        window: i64,
+        arguments: &Value,
+    ) -> Result<Vec<Value>, HarnessError> {
+        let now = self.look(session, pid, window).await?;
+        let sight = if arguments["units"] == "window" {
+            None
+        } else {
+            self.sight(session, window, &arguments["canvas"], &now).await?
+        };
+        let area = match &arguments["area"] {
+            Value::Null => None,
+            area => Some(closeup::area(area).map_err(args_error)?),
+        };
+        let mut content = Vec::new();
+        if let Some(sight) = &sight {
+            self.remember(session, window, sight.given, sight.place, now.clone());
+            if sight.moved {
+                content.push(text(&format!("Now {}.", sight.place.canvas.describe())));
+            }
+        }
+        let canvas = sight.map(|sight| sight.place.canvas);
+        content.extend(self.part(pid, window, &now, canvas, area, &arguments["colors_at"]).await?);
+        Ok(content)
+    }
+
+    /// `area` of the window at the screen's own size with rulers, in units of
+    /// `canvas` or else in pixels of the window's picture. Without `area`,
+    /// all of the canvas that is in view, or the whole window.
+    async fn part(
+        &self,
+        pid: i64,
+        window: i64,
+        now: &Arc<RgbImage>,
+        canvas: Option<Canvas>,
+        area: Option<closeup::Area>,
+        colors: &Value,
+    ) -> Result<Vec<Value>, HarnessError> {
+        let (width, height) = size(now);
+        let whole = canvas.map_or([0.0, 0.0, width, height], |canvas| [0.0, 0.0, canvas.width, canvas.height]);
+        let area = area.unwrap_or(whole);
+        let to_picture = |at| canvas.map_or(at, |canvas| canvas.in_picture(at));
+        let to_units = |at| canvas.map_or(at, |canvas| canvas.from_picture(at));
+        let (left, top) = to_picture((area[0], area[1]));
+        let (right, bottom) = to_picture((area[0] + area[2], area[1] + area[3]));
+        // Whole pixels of the picture, in the window.
+        let (left, top) = (left.max(0.0).floor(), top.max(0.0).floor());
+        let (right, bottom) = (right.min(width).ceil(), bottom.min(height).ceil());
+        if right - left < 1.0 || bottom - top < 1.0 {
+            return Err(failed("This area is not in view. Scroll or zoom out first.".into()));
+        }
+        let (start, end) = (to_units((left, top)), to_units((right, bottom)));
+        let shown = [start.0, start.1, end.0 - start.0, end.1 - start.1];
+        let request = json!({
+            "method": "closeup", "pid": pid, "window_id": window,
+            "area": [left / width, top / height, (right - left) / width, (bottom - top) / height],
+        });
+        let sharp = self.helper.request(request).await.ok().and_then(|answer| {
+            base64::engine::general_purpose::STANDARD.decode(answer["data"].as_str()?).ok()
+        });
+        let points: Vec<drawing::Point> = colors.as_array().into_iter().flatten().filter_map(drawing::pair).collect();
+        let now = now.clone();
+        let (picture, colors) = apart(move || {
+            let part = sharp.and_then(|data| decode(&data)).unwrap_or_else(|| {
+                let side = |side: f64| side as u32;
+                let part = image::imageops::crop_imm(&*now, side(left), side(top), side(right - left), side(bottom - top));
+                part.to_image()
+            });
+            let colors: Vec<String> = points
+                .iter()
+                .map(|at| match closeup::color(&part, shown, *at) {
+                    Some([r, g, b]) => format!("({}, {}) #{r:02x}{g:02x}{b:02x}", at.0, at.1),
+                    None => format!("({}, {}) not in this picture", at.0, at.1),
+                })
+                .collect();
+            (crate::marks::encode(&closeup::ruled(&part, shown)), colors)
+        })
+        .await?;
+        let picture = picture.ok_or_else(|| failed("The picture could not be written.".into()))?;
+        let units = if canvas.is_some() { "units of the canvas" } else { "pixels of the window's picture" };
+        let mut content = vec![
+            text(&format!(
+                "x {:.0} to {:.0}, y {:.0} to {:.0}. The rulers are in {units}.",
+                shown[0],
+                shown[0] + shown[2],
+                shown[1],
+                shown[1] + shown[3]
+            )),
+            self.save_jpeg(picture).await?,
+        ];
+        if !colors.is_empty() {
+            content.push(text(&format!("Colours: {}", colors.join(", "))));
+        }
+        Ok(content)
+    }
+}
+
+/// Which strokes changed the window's picture; `None` when it has another
+/// size now.
+fn visible(before: &RgbImage, after: &RgbImage, marks: &[Mark]) -> Option<Vec<bool>> {
+    let points: Vec<&[drawing::Point]> = marks.iter().map(|mark| mark.points.as_slice()).collect();
+    closeup::marked(before, after, &points)
+}

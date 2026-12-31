@@ -416,7 +416,7 @@ pub fn windows(events: &Value) -> Vec<i64> {
     windows
 }
 
-pub(crate) fn button(value: &Value) -> Result<&'static str, String> {
+fn button(value: &Value) -> Result<&'static str, String> {
     match value.as_str() {
         None | Some("left") => Ok("left"),
         Some("right") => Ok("right"),

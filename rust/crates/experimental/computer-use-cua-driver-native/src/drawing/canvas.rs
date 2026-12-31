@@ -85,6 +85,26 @@ impl Canvas {
         )
     }
 
+    /// The canvas with each side on the edge that `picture` shows beside it:
+    /// a place read off a picture is a few pixels off.
+    pub fn snapped(&self, picture: &RgbImage) -> Self {
+        /// How far off a side may be, in pixels.
+        const REACH: i32 = 10;
+        let picture = Gray::of(picture);
+        let moved = |side: Side| {
+            let steps = (-REACH..=REACH).filter_map(|step| {
+                let there = side.moved(self, f64::from(step));
+                Some((side.step(&there, &picture)?, step))
+            });
+            // The nearest of equally clear edges.
+            let best = steps.max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.abs().cmp(&a.1.abs())));
+            best.map_or(0.0, |(_, step)| f64::from(step))
+        };
+        let snapped = Side::ALL.iter().fold(*self, |canvas, side| side.moved(&canvas, moved(*side)));
+        let skew = (snapped.width / snapped.w) / (snapped.height / snapped.h);
+        if (skew - 1.0).abs() > SKEWED { *self } else { snapped }
+    }
+
     /// The canvas where `view` moves it.
     fn seen(&self, view: &View) -> Self {
         let (x, y) = view.apply((self.x, self.y));
@@ -495,6 +515,32 @@ enum Side {
 
 impl Side {
     const ALL: [Self; 4] = [Self::Left, Self::Right, Self::Top, Self::Bottom];
+
+    /// `canvas` with this side `by` pixels further right or down.
+    fn moved(self, canvas: &Canvas, by: f64) -> Canvas {
+        let mut canvas = *canvas;
+        match self {
+            Self::Left => (canvas.x, canvas.w) = (canvas.x + by, canvas.w - by),
+            Self::Right => canvas.w += by,
+            Self::Top => (canvas.y, canvas.h) = (canvas.y + by, canvas.h - by),
+            Self::Bottom => canvas.h += by,
+        }
+        canvas
+    }
+
+    /// How much the brightness steps from pixel to pixel right at this side
+    /// of `canvas`, on average, when it looks like an edge.
+    fn step(self, canvas: &Canvas, picture: &Gray) -> Option<f32> {
+        let places = self.seen(canvas, picture)?;
+        let across = |(x, y): Point| {
+            let (dx, dy) = if matches!(self, Self::Left | Self::Right) { (0.5, 0.0) } else { (0.0, 0.5) };
+            // `between` reads the middle of a pixel at its whole number.
+            let side = |sign: f64| picture.between(x + dx * sign - 0.5, y + dy * sign - 0.5);
+            Some((side(1.0)? - side(-1.0)?).abs())
+        };
+        let steps: Vec<f32> = places.iter().filter_map(|at| across(*at)).collect();
+        (!steps.is_empty()).then(|| steps.iter().sum::<f32>() / steps.len() as f32)
+    }
 
     /// The places along this edge of `canvas` that look like one, when most
     /// of it does: an even ground beyond it and something else within.
@@ -1326,6 +1372,21 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn a_canvas_given_a_few_pixels_off_is_put_on_its_edges() {
+        let is = at(180.0, 110.0, 0.5);
+        for art in [&painting as &dyn Fn(f64, f64) -> [f64; 3], &blank] {
+            let picture = window(&is, art, SIZE);
+            let given = Canvas { x: 186.0, y: 104.0, w: 790.0, h: 607.0, ..is };
+            let snapped = given.snapped(&picture);
+            assert!(off(&snapped, &is) < 1.5, "{snapped:?}");
+            assert_eq!(is.snapped(&picture), is);
+        }
+        // Its edges are not in view: nothing to put it on.
+        let near = at(-600.0, -420.0, 1.4);
+        assert_eq!(near.snapped(&window(&near, &painting, SIZE)), near);
     }
 
     #[test]

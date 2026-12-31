@@ -22,7 +22,7 @@ use crate::access::{
     Application, ApplicationAccess, AskFailure, confirm_foreground, confirm_full_control,
 };
 use crate::catalog::{
-    self, CAPABILITIES, GESTURE, PARK, PREFIX, STEP_TOOLS, STEPS, SYSTEM_GESTURE, SYSTEM_KEY, TOOLS, Target, Tool,
+    self, CAPABILITIES, CLOSEUP, DRAW, GESTURE, PARK, PREFIX, STEP_TOOLS, STEPS, SYSTEM_GESTURE, SYSTEM_KEY, TOOLS, Target, Tool,
 };
 use crate::gestures;
 use crate::grants::Foreground;
@@ -38,6 +38,7 @@ use crate::windows::{self, Views, Window};
 
 pub mod apps;
 mod capabilities;
+mod draw;
 mod hint;
 pub mod live;
 mod normalized;
@@ -203,7 +204,18 @@ pub struct ComputerUse {
     /// Each window's latest picture and its controls, to tell what an action
     /// was aimed at and whether it changed anything.
     shown: Mutex<Pictures>,
+    /// The canvases the agent draws on, the oldest first.
+    easels: Mutex<Vec<draw::Easel>>,
     board: timing::Board,
+}
+
+/// What became of one request of the input stream.
+struct Played {
+    /// Its parts that were sent, without the waits, when it was stopped.
+    sent: usize,
+    /// The person stopped the call.
+    stopped: bool,
+    error: Option<String>,
 }
 
 /// How the helper begins when no application has the name it was given.
@@ -280,6 +292,7 @@ impl ComputerUse {
             failures: Mutex::default(),
             frames: Mutex::default(),
             shown: Mutex::default(),
+            easels: Mutex::default(),
         }
     }
 
@@ -782,7 +795,7 @@ impl ComputerUse {
         }
         let acts = tool.name == STEPS
             || tool.name == "invoke_menu"
-            || tool.name == GESTURE
+            || [GESTURE, DRAW].contains(&tool.name)
             || STEP_TOOLS.contains(&tool.name);
         // Omission means 'background preferred' in the SDK, not strict
         // background. Explicit foreground requests are approved in call().
@@ -824,6 +837,11 @@ impl ComputerUse {
             let every = self.pictures.load(Ordering::Relaxed) || pictured(application, call);
             let picture = take_picture(&mut arguments).or(every.then_some(true));
             return self.act(tool, pid, before, &arguments, window, picture, call.map(|c| (c, application)), check).await;
+        }
+        if tool.name == CLOSEUP {
+            let session = arguments["session"].as_str().expect("session set by call");
+            let window = named.expect("closeup names its window");
+            return self.closeup(session, pid, window, &arguments).await;
         }
         let mut content = Vec::new();
         if tool.name == "get_window_state"
@@ -953,6 +971,10 @@ impl ComputerUse {
         if tool.name == GESTURE {
             let window = named.expect("gesture names its window");
             return self.gesture(session, pid, window, arguments, picture != Some(false), check).await;
+        }
+        if tool.name == DRAW {
+            let window = named.expect("draw names its window");
+            return self.draw(session, pid, window, arguments, picture != Some(false), check).await;
         }
         if tool.name == STEPS
             && let Some((steps, looks)) = looked(&arguments["steps"])?
@@ -1789,14 +1811,6 @@ impl ComputerUse {
     ) -> Result<(), HarnessError> {
         let events = &arguments["events"];
         let foreground = arguments["delivery_mode"] == "foreground";
-        let pen = events
-            .as_array()
-            .is_some_and(|events| events.iter().any(|event| !event["pressure"].is_null()));
-        if pen && !foreground {
-            return Err(failed(
-                "A pen stroke with pressure uses the real pointer: send it with delivery_mode foreground.".into(),
-            ));
-        }
         let unread = |id: i64| {
             failed(format!(
                 "Read window {id} with get_window_state first: gesture positions are pixels of its latest picture."
@@ -1881,12 +1895,6 @@ impl ComputerUse {
         // A window can move or become covered without changing its application
         // identity.
         self.check_aim(&aimed).await?;
-        // Stop or a takeover can drop this call during a wait: the stream is
-        // still closed then, so nothing stays held.
-        let mut release = Release {
-            helper: &self.helper,
-            close: Some(stream.clone()),
-        };
         if let Some(guard) = check {
             self.verify_destinations(guard.session, guard.destinations).await?;
             if !guard.destinations.is_empty() {
@@ -1896,15 +1904,49 @@ impl ComputerUse {
                 }
             }
         }
-        // One request with its own pace. The helper looks again at where the
-        // windows are, and what is on top of them, before every part of it.
-        let mut request = stream;
+        // The helper looks again at where the windows are, and what is on top
+        // of them, before every part of the gesture.
+        let mut stream = stream;
+        if let Some(windows) = layout {
+            stream["check"] = json!({ "windows": windows, "aim": aimed });
+        }
         let events = gestures::paced(pieces);
         let total = events.iter().filter(|event| event["t"] != "wait").count();
-        request["events"] = json!(events);
-        if let Some(windows) = layout {
-            request["check"] = json!({ "windows": windows, "aim": aimed });
+        let played = self.play(stream, events, check).await?;
+        if played.stopped {
+            return Err(failed(format!(
+                "The gesture ended after {} of its {total} small events. Anything held was released.",
+                played.sent
+            )));
         }
+        if let Some(error) = played.error {
+            let place = self.prompt_place(window, &error).await;
+            return Err(failed(if error == "buttons_unavailable" {
+                "This application takes no background mouse button presses from a gesture. Use delivery_mode foreground, or click or drag."
+                    .into()
+            } else {
+                format!("The gesture stopped: {error}. Anything held was released.{place}")
+            }));
+        }
+        Ok(())
+    }
+
+    /// Send `events` as one request of the input stream `stream` names, at
+    /// their own pace, then close it: that lets go of every button and key
+    /// still held.
+    async fn play(
+        &self,
+        stream: Value,
+        events: Vec<Value>,
+        check: Option<&InputCheck<'_>>,
+    ) -> Result<Played, HarnessError> {
+        // Stop or a takeover can drop this call during a wait: the stream is
+        // still closed then, so nothing stays held.
+        let mut close = stream.clone();
+        close.as_object_mut().expect("a stream").remove("check");
+        let mut release = Release { helper: &self.helper, close: Some(close) };
+        let mut request = stream;
+        request["events"] = json!(events);
         interrupt::acting();
         let sent = self.helper.request_checked(request, || {
             check.map_or(Ok(()), |guard| guard.validate(&self.access, Instant::now()))
@@ -1917,30 +1959,18 @@ impl ComputerUse {
                 error = self.withdrawn(check) => Err(error),
             }
         }).await?;
-        // Closing the stream lets go of every button and key still held.
         if let Some(mut close) = release.close.take() {
             close["close"] = json!(true);
             _ = self.helper.request(close).await;
         }
-        let sent = match sent {
-            Ok(answer) if interrupt::now() => {
-                return Err(failed(format!(
-                    "The gesture ended after {} of its {total} small events. Anything held was released.",
-                    answer["sent"].as_u64().unwrap_or_default()
-                )));
-            }
-            sent => sent,
-        };
-        if let Err(error) = sent {
-            let place = self.prompt_place(window, &error).await;
-            return Err(failed(if error == "buttons_unavailable" {
-                "This application takes no background mouse button presses from a gesture. Use delivery_mode foreground, or click or drag."
-                    .into()
-            } else {
-                format!("The gesture stopped: {error}. Anything held was released.{place}")
-            }));
-        }
-        Ok(())
+        Ok(match sent {
+            Ok(answer) => Played {
+                sent: answer["sent"].as_u64().unwrap_or_default() as usize,
+                stopped: interrupt::now(),
+                error: None,
+            },
+            Err(error) => Played { sent: 0, stopped: false, error: Some(error) },
+        })
     }
 
     /// Where the prompt that `refusal` speaks of is in the picture of
@@ -2590,6 +2620,10 @@ fn title(tool: &Tool, arguments: &Value) -> String {
         "hotkey" => list(&arguments["keys"], "+"),
         "invoke_menu" => list(&arguments["path"], " > "),
         "scroll" => arguments["direction"].as_str().map(str::to_owned),
+        DRAW => arguments["strokes"].as_array().map(|strokes| match strokes.len() {
+            1 => "1 stroke".to_owned(),
+            count => format!("{count} strokes"),
+        }),
         "get_window_state" => arguments["query"].as_str().map(str::to_owned),
         STEPS => arguments["steps"].as_array().map(|steps| {
             let titles = steps.iter().filter_map(|step| Some(catalog::tool(step["tool"].as_str()?)?.title));

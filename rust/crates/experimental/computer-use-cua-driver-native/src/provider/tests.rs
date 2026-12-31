@@ -2,6 +2,7 @@
 use super::*;
 use dsh_experimental_cua::units::u045b::CuaPermissionStore;
 
+mod drawing;
 mod session_apps;
 mod switch_off;
 

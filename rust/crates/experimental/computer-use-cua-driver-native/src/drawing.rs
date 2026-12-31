@@ -50,6 +50,8 @@ pub struct Plan {
     /// so that its mark can be looked at before the rest is sent.
     pub requests: Vec<Vec<Value>>,
     pub marks: Vec<Mark>,
+    /// How many parts, without the waits, are sent once each mark has ended.
+    pub ends: Vec<usize>,
     pub takes: Duration,
 }
 
@@ -72,6 +74,7 @@ pub fn plan(strokes: &Value, size: (f64, f64), canvas: Option<&Canvas>) -> Resul
     }
     let mut plan = Plan::default();
     let mut request = Request::default();
+    let mut sent = 0;
     for (index, item) in items.iter().enumerate() {
         let mut part = Request::default();
         let marks = stroke(item, size, canvas, &mut part)
@@ -81,6 +84,8 @@ pub fn plan(strokes: &Value, size: (f64, f64), canvas: Option<&Canvas>) -> Resul
             item: index + 1,
             points,
         }));
+        plan.ends.extend(part.ends.iter().map(|end| sent + end));
+        sent += part.sent;
         let full = request.parts.len() + part.parts.len() > MOST_PARTS
             || request.takes + part.takes > LONGEST_REQUEST;
         if full && !request.parts.is_empty() {
@@ -119,10 +124,19 @@ impl Plan {
 #[derive(Default)]
 struct Request {
     parts: Vec<Value>,
+    /// The parts that are not waits, and how many there were at the end of
+    /// each stroke.
+    sent: usize,
+    ends: Vec<usize>,
     takes: Duration,
 }
 
 impl Request {
+    fn send(&mut self, event: Value) {
+        self.sent += 1;
+        self.parts.push(event);
+    }
+
     fn wait(&mut self, time: Duration) {
         self.takes += time;
         self.parts
@@ -135,7 +149,6 @@ struct Hold {
     pressure: Vec<f64>,
     tilt: Option<Point>,
     rotation: Option<f64>,
-    button: &'static str,
     modifiers: Vec<&'static str>,
 }
 
@@ -176,7 +189,6 @@ impl Hold {
             pressure,
             tilt,
             rotation,
-            button: gestures::button(&item["button"])?,
             modifiers: gestures::modifiers(&item["modifiers"])?,
         })
     }
@@ -190,7 +202,7 @@ impl Hold {
         let mut event =
             json!({ "t": kind, "x": at.0 / size.0, "y": at.1 / size.1, "m": self.modifiers });
         if kind != "move" {
-            event["b"] = json!(self.button);
+            event["b"] = json!("left");
         }
         if self.is_pen() {
             event["p"] = json!(pressure);
@@ -236,11 +248,11 @@ fn stroke(
             }
             event
         };
-        out.parts.push(event("move"));
+        out.send(event("move"));
         out.wait(STEP);
-        out.parts.push(event("down"));
+        out.send(event("down"));
         out.wait(CLICK);
-        out.parts.push(event("up"));
+        out.send(event("up"));
         out.wait(SETTLE);
     }
     if let Some(keys) = item["keys"].as_array().filter(|keys| !keys.is_empty()) {
@@ -248,7 +260,7 @@ fn stroke(
             let (key, modifiers) =
                 chord(key.as_str().ok_or("keys lists names such as b or cmd+z")?)?;
             for down in [true, false] {
-                out.parts.push(json!({ "t": "key", "key": key, "down": down, "repeat": false, "m": modifiers }));
+                out.send(json!({ "t": "key", "key": key, "down": down, "repeat": false, "m": modifiers }));
                 out.wait(KEY_GAP);
             }
         }
@@ -283,17 +295,16 @@ fn stroke(
         let dab = samples.len() == 1;
         let press =
             |along: f64| hand::pressure(&hold.pressure, if dab { 0.5 } else { along }, long);
-        out.parts.push(hold.event("move", first.at, size, 0.0));
+        out.send(hold.event("move", first.at, size, 0.0));
         out.wait(STEP);
-        out.parts
-            .push(hold.event("down", first.at, size, press(0.0)));
+        out.send(hold.event("down", first.at, size, press(0.0)));
         for sample in &samples[1..] {
             out.wait(STEP);
-            out.parts
-                .push(hold.event("move", sample.at, size, press(sample.along)));
+            out.send(hold.event("move", sample.at, size, press(sample.along)));
         }
         out.wait(if dab { DAB } else { STEP });
-        out.parts.push(hold.event("up", last.at, size, press(1.0)));
+        out.send(hold.event("up", last.at, size, press(1.0)));
+        out.ends.push(out.sent);
         out.wait(LIFTED);
         marks.push(samples.into_iter().map(|sample| sample.at).collect());
     }

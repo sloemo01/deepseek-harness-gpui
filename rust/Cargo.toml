@@ -556,3 +556,7 @@ opt-level = 3
 
 [profile.dev.package.flate2]
 opt-level = 3
+
+# Its drawing tests search whole pictures for a canvas.
+[profile.dev.package.dsh-experimental-computer-use-cua-driver-native]
+opt-level = 2
