@@ -6,6 +6,7 @@ use dsh_ui_prelude::gpui::{
     AnyElement, App, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement,
     Styled, Window, div, px,
 };
+use dsh_ui_prelude::morph::morph;
 use dsh_ui_prelude::{ActiveTheme, FishLogo, FluentBuilder, FocusRing, icon};
 
 use crate::units::u117a::l10n::t as translate;
@@ -69,7 +70,7 @@ pub fn render_workspace_chip(
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .child(text),
+                .child(morph("hero-workspace-name", text)),
         )
         .child(
             icon("chevron-down-outline")

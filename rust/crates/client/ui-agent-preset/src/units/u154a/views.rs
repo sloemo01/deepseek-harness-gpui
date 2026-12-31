@@ -15,6 +15,7 @@ use dsh_ui_prelude::gpui::{
     KeyDownEvent, ScrollHandle, SharedString, Window, div, px, relative,
 };
 use dsh_ui_prelude::metrics::{motion, radius};
+use dsh_ui_prelude::morph::morph;
 use dsh_ui_prelude::{ActiveTheme, Elevation, FocusRing, InputModality, icon};
 
 use super::copy::AgentPresetCopy;
@@ -169,7 +170,7 @@ pub fn header_label(
                     .size(style::label::ICON)
                     .color(p.alias_label_tertiary),
             )
-            .child(text)
+            .child(morph("agent-preset-label-name", text))
             .into_any_element(),
     )
 }
@@ -411,7 +412,7 @@ impl AgentPresetSeatView {
                 return div()
                     .flex_none()
                     .whitespace_nowrap()
-                    .child(label)
+                    .child(morph("agent-preset-name", label))
                     .into_any_element();
             }
             return div()
@@ -419,7 +420,7 @@ impl AgentPresetSeatView {
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .child(label)
+                .child(morph("agent-preset-name", label))
                 .into_any_element();
         };
         let chars: Vec<char> = label.chars().collect();
