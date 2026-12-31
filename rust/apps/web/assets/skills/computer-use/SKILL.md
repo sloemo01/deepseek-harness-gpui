@@ -1,6 +1,6 @@
 ---
 name: computer-use
-description: Use when operating applications on the user's Mac with the cua_driver_native__ tools, such as opening an app or a recent file, working in menus and dialogs, driving a canvas app such as Blender, choosing between background input and the real pointer, or when an action keeps failing. Not needed for files, code or the shell.
+description: Use when operating applications on the user's Mac with the cua_driver_native__ tools, such as opening an app or a recent file, working in menus and dialogs, driving a canvas app such as Blender, drawing or painting in an app such as Photoshop, choosing between background input and the real pointer, or when an action keeps failing. Not needed for files, code or the shell.
 ---
 
 # Operating Mac applications
@@ -49,19 +49,19 @@ DSH switches modes itself in two cases:
 
 **Parking**, when it is turned on, adds `park_window`: it moves a window, also a minimized one, onto a hidden display only you use, so background input works there without covering the person's screens. It asks every time, and the window goes back when the turn ends or the person stops you.
 
-**The clipboard is the person's.** Do not write to it, with `pbcopy`, a script or a copy shortcut, unless they ask for something to be copied: what they had there is lost. Type text with the typing tools, and draw with `gesture` or `drag` instead of pasting a drawing in.
+**The clipboard is the person's.** Do not write to it, with `pbcopy`, a script or a copy shortcut, unless they ask for something to be copied: what they had there is lost. Type text with the typing tools, and draw with `draw` instead of pasting a drawing in.
 
 ## Gestures
 
 `gesture` does what a person does with a mouse, trackpad and keyboard, event by event. Use it for what the other tools cannot do:
 
 - Hold a mouse button across moves: `down`, one or more `move`, `up`. For example Blender's Shift with middle-drag to pan, or a long press with a `wait` between `down` and `up`. A held button moves in steps and pauses before it is let go, so a drop target sees it arrive.
-- Draw a curve or a freehand stroke: `down` at its start, a `move` for every point along it, `up` at its end. `drag` draws only a straight line. Give a curve 10 or more points; the pointer goes straight from one to the next.
+- Draw a curve that other events must surround: `down` at its start, a `move` for every point along it, `up` at its end. Give it 10 or more points; the pointer goes straight from one to the next. For drawing and painting use `draw` instead.
 - Hold keys across other events: `key_down`, the events, `key_up`.
 - Turn the view in a game or 3D view that captures the mouse: `move_by` with `x` and `y`, whole pixels right and down (negative for left and up). The pointer stays where it is. Use it only for applications that read relative motion; for ordinary windows and menus use `move` or element tokens. In foreground the pointer must be over the window, so put a `move` first.
 - Swipe with two fingers: `scroll` with `dx` and `dy`, the pixels the content moves; positive `dy` moves it down, as fingers moving down do. In Blender a two-finger swipe orbits, with Shift it pans, and with ctrl it zooms.
 - Pinch with two fingers: `pinch` with `amount`, the change in scale; 0.5 zooms in by half, negative zooms out. Rotate with `rotate` and `degrees`, counterclockwise positive. Preview, Maps, Photos and Blender take them.
-- Press like a drawing-tablet pen: give `pressure`, 0 to 1, on `down`, `move` and `up`, for brushes that follow pressure, such as sculpting and painting. The stroke keeps its last pressure until `up`, and moves between two pressures change smoothly. It needs `delivery_mode: "foreground"`.
+- Press like a drawing-tablet pen: give `pressure`, 0 to 1, on `down`, `move` and `up`, for brushes that follow pressure, such as sculpting and painting. The stroke keeps its last pressure until `up`, and moves between two pressures change smoothly.
 - `wait` up to 3000 ms between events.
 
 Positions are pixels of the latest picture of the call's window, so read the window first; an event without `x` and `y` stays where the last one was. Anything still held when the gesture ends is let go. It returns a picture of the call's window: check it.
@@ -71,6 +71,38 @@ One gesture may take up to 60 seconds, so a long drawing can be a single call. `
 It runs in the background unless `delivery_mode` is `foreground`, which moves the real pointer and needs the person's approval like other foreground input. Chrome and other Chromium browsers take background button presses, so draw in a web page there without `foreground`. Desktop applications built on Chromium (Slack, VS Code) take background moves, swipes and keys but no background button presses: press buttons there with `foreground`, or use `click` and `drag`.
 
 To drag something into another application, such as a file from Finder into a Mail message, read both windows, then send one foreground gesture from the first window whose later events name the other window with `window_id`; their `x` and `y` are pixels of that window's picture. DSH asks the person for full control of the chat first, unless it has it. Both windows must be fully visible where you press and drop: DSH refuses a gesture where another window covers the point, and asks you to read a window again when it changed size. Read the destination window afterwards to check the drop.
+
+## Drawing and painting
+
+`draw` sends many strokes in one call, each a smooth curve, and returns a sharp picture of the canvas with rulers. `closeup` looks at a part of it at the screen's full sharpness and gives exact colours. Both work in the background where the application takes it.
+
+**Find the canvas once.** Read the window with a picture, then give `canvas` on the first call: `x`, `y`, `w` and `h` of the whole canvas in pixels of that picture, and `width` and `height`, the document's own size. From then on positions are units of the document, and DSH follows the canvas when you zoom, scroll or resize. When it cannot tell where the canvas is, it sends nothing and says so: read the window again and give `canvas` again.
+
+```json
+{ "pid": 501, "window_id": 70,
+  "canvas": { "x": 412, "y": 96, "w": 900, "h": 900, "width": 2000, "height": 2000 },
+  "strokes": [
+    { "keys": ["b"], "path": "M300 900 C500 600 900 560 1200 820", "pressure": [0.2, 0.9, 0.4] },
+    { "points": [[620, 700], [700, 660], [790, 690]], "pressure": 0.5, "speed": "slow" },
+    { "keys": ["]", "]"], "points": [[1000, 1000]], "pressure": 1 }
+  ] }
+```
+
+- An item runs in this order: `click`, `keys`, `wait`, then its stroke. So one call can change the brush, its size, its opacity or the colour between strokes. `click` is in pixels of the window's picture, everything else in units of the canvas.
+- The first stroke goes alone. When it leaves no mark, the rest is not sent: check the tool, layer, colour and selection. `check: false` goes on without a mark, for a stroke in the colour that is already there.
+- The result names strokes that left no visible mark. Look at them before going on.
+- A stroke may start outside the canvas only where nothing else would take the press.
+- Pressure works when the brush uses it: turn on the brush's own pen pressure for size or opacity first. `tilt` and `rotation` matter only to brushes that read them.
+
+**Work as a painter does.** The common failure is a soft, airbrushed look: too few strokes, all with a large soft brush.
+
+1. Look at the subject with `closeup`: its big shapes, where its edges are hard and where they are soft, where the light comes from. For a reference photo beside the canvas use `units: "window"`, and take its colours with `colors_at`.
+2. Block in the large shapes with a large, hard brush at full opacity, in the subject's own colours. Compare the proportions with the subject and correct them now; later it costs much more.
+3. Add shadow and light as separate shapes with clear edges, then smaller shapes in smaller brushes. Follow the form: strokes run along a cheek, a fold or a hair, not across it.
+4. Soften only the edges that are soft in the subject.
+5. Put detail and the sharpest contrast last, where the eye goes, such as eyes and highlights. Hair, fur and grass are many thin strokes that start with pressure and end in none.
+
+Send 20 to 80 strokes a call, by area, then compare with the subject in a `closeup` of the same area and correct what is off before the next area. Undo a bad group with the application's undo instead of painting over it. Work on layers when the application has them.
 
 ## System gestures
 

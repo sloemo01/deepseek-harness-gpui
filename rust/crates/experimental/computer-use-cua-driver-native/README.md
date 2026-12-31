@@ -11,3 +11,15 @@ Modifier names are case-insensitive: `cmd`/`command`, `option`/`alt`/`opt`, `ctr
 `press_key` and `hotkey` accept names such as `Enter`/`Return`, `Escape`/`Esc`, `Backspace`/`Delete`, `ForwardDelete`/`Del`, `Page_Down`, `Left_Arrow`, `CapsLock`, and `F1` through `F12`. Keypad names such as `KP_5`, `Keypad5`, and `Numpad5` select the number pad, not the main number row; `NumpadEnter` is distinct from `Return`.
 
 In a chord, `plus` and `+` both mean Shift with the base `=` key, and `minus` means `-`. Other shifted US symbols, such as `!` and `?`, also add Shift to their base keys. To hold or release a key in `gesture`, use the base key with the desired modifiers instead, such as `=` with `shift`; a raw transition never adds another key. Use `Backspace` for backward deletion in a gesture; raw `Delete` is forward delete, as in Live View.
+
+## Drawing
+
+`draw` sends up to 400 strokes of a pen or mouse in one call, at most two minutes of them. The helper sends a position every 8 ms and slows down in tight bends, as a hand does. Pressure, tilt and rotation reach the application as those of a drawing tablet, also in the background.
+
+With `canvas`, positions are units of the canvas instead of pixels of the window's picture. DSH puts the given place on the canvas's visible edges, remembers it for that window and chat, and compares pictures of the window to find it again after a zoom, a scroll or a resize. When it cannot tell where the canvas is, it sends nothing.
+
+The first stroke of several goes alone. DSH sends the rest once the window's picture shows a mark along it, unless `check` is false. The result names the strokes without a visible mark and says when the view moved during the call.
+
+`closeup` returns a part of the window at the screen's own size, with rulers in units of the canvas or in pixels of the window's picture, and the colours at given points. It comes from the helper; when the helper cannot take it, DSH cuts it out of the window's picture.
+
+Drawing needs Screen Recording. DSH takes the pictures it compares itself; the model gets only the one in the result.

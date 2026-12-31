@@ -119,9 +119,9 @@ pub(super) fn owns(name: &str) -> bool {
 /// the generic Tool row's sparkle.
 pub(super) fn glyph(name: &str) -> &'static str {
     match name.strip_prefix(PREFIX).unwrap_or(name) {
-        "click" | "drag" | "scroll" | "move_cursor" | "gesture" | "invoke_menu" => "cursor-outline",
+        "click" | "drag" | "scroll" | "move_cursor" | "gesture" | "draw" | "invoke_menu" => "cursor-outline",
         "type_text" | "press_key" | "hotkey" | "set_value" => "keyboard-outline",
-        "zoom" | "screenshot" => "screenshot-outline",
+        "zoom" | "screenshot" | "closeup" => "screenshot-outline",
         "list_apps" | "launch_app" | "list_windows" | "get_window_state" | "bring_to_front" => {
             "window-outline"
         }
@@ -257,6 +257,8 @@ const COPY: &[(&str, &str, &str)] = &[
     ("en", "invoke_menu", "Choose menu item"),
     ("en", "bring_to_front", "Bring to front"),
     ("en", "zoom", "Zoom in"),
+    ("en", "draw", "Draw"),
+    ("en", "closeup", "Look closely"),
     ("zh", "running", "正在操作电脑"),
     ("zh", "done", "已操作电脑"),
     ("zh", "other", "操作电脑"),
@@ -276,6 +278,8 @@ const COPY: &[(&str, &str, &str)] = &[
     ("zh", "invoke_menu", "选择菜单项"),
     ("zh", "bring_to_front", "切到前台"),
     ("zh", "zoom", "放大查看"),
+    ("zh", "draw", "绘画"),
+    ("zh", "closeup", "仔细查看"),
     ("ja", "running", "コンピューターを操作中"),
     ("ja", "done", "コンピューターを操作しました"),
     ("ja", "other", "コンピューターを操作"),
@@ -295,6 +299,8 @@ const COPY: &[(&str, &str, &str)] = &[
     ("ja", "invoke_menu", "メニュー項目を選択"),
     ("ja", "bring_to_front", "最前面に表示"),
     ("ja", "zoom", "拡大"),
+    ("ja", "draw", "描画"),
+    ("ja", "closeup", "細部を確認"),
     ("es", "running", "Usando la computadora"),
     ("es", "done", "Se usó la computadora"),
     ("es", "other", "Uso de la computadora"),
@@ -314,6 +320,8 @@ const COPY: &[(&str, &str, &str)] = &[
     ("es", "invoke_menu", "Elegir elemento del menú"),
     ("es", "bring_to_front", "Traer al frente"),
     ("es", "zoom", "Ampliar"),
+    ("es", "draw", "Dibujar"),
+    ("es", "closeup", "Mirar de cerca"),
     ("fr", "running", "Utilisation de l’ordinateur"),
     ("fr", "done", "Ordinateur utilisé"),
     ("fr", "other", "Utilisation de l’ordinateur"),
@@ -333,6 +341,8 @@ const COPY: &[(&str, &str, &str)] = &[
     ("fr", "invoke_menu", "Choisir un élément de menu"),
     ("fr", "bring_to_front", "Mettre au premier plan"),
     ("fr", "zoom", "Agrandir"),
+    ("fr", "draw", "Dessiner"),
+    ("fr", "closeup", "Regarder de près"),
     ("de", "running", "Computer wird bedient"),
     ("de", "done", "Computer bedient"),
     ("de", "other", "Computer bedienen"),
@@ -352,6 +362,8 @@ const COPY: &[(&str, &str, &str)] = &[
     ("de", "invoke_menu", "Menüeintrag wählen"),
     ("de", "bring_to_front", "In den Vordergrund holen"),
     ("de", "zoom", "Vergrößern"),
+    ("de", "draw", "Zeichnen"),
+    ("de", "closeup", "Genau ansehen"),
     ("ru", "running", "Работа с компьютером"),
     ("ru", "done", "Работа с компьютером завершена"),
     ("ru", "other", "Работа с компьютером"),
@@ -371,6 +383,8 @@ const COPY: &[(&str, &str, &str)] = &[
     ("ru", "invoke_menu", "Выбрать пункт меню"),
     ("ru", "bring_to_front", "Вывести на передний план"),
     ("ru", "zoom", "Увеличить"),
+    ("ru", "draw", "Рисовать"),
+    ("ru", "closeup", "Рассмотреть вблизи"),
     ("pt", "running", "Usando o computador"),
     ("pt", "done", "Computador usado"),
     ("pt", "other", "Uso do computador"),
@@ -390,6 +404,8 @@ const COPY: &[(&str, &str, &str)] = &[
     ("pt", "invoke_menu", "Escolher item de menu"),
     ("pt", "bring_to_front", "Trazer para a frente"),
     ("pt", "zoom", "Ampliar"),
+    ("pt", "draw", "Desenhar"),
+    ("pt", "closeup", "Ver de perto"),
 ];
 
 #[cfg(test)]
@@ -436,6 +452,10 @@ mod tests {
         assert_eq!(line("hotkey", json!({ "keys": ["cmd", "shift", "s"] }), notes.clone()), "Notes · ⌘⇧S");
         assert_eq!(line("press_key", json!({ "key": "return", "modifiers": ["option"] }), notes.clone()), "Notes · ⌥Return");
         assert_eq!(line("invoke_menu", json!({ "path": ["File", "Save As…"] }), notes), "Notes · File › Save As…");
+        let paint = json!({ "application": "Photoshop" });
+        let strokes = json!({ "pid": 1, "strokes": [{ "points": [[1, 2], [3, 4]] }, { "keys": ["b"] }] });
+        assert_eq!(line("draw", strokes, paint), "Photoshop");
+        assert_eq!(title("cua_driver_native__draw", "de"), Some("Zeichnen"));
         // Before the result arrives, only the arguments are known.
         assert_eq!(line("launch_app", json!({ "app": "/Applications/Maps.app" }), Value::Null), "Maps");
         assert_eq!(line("click", json!({ "pid": 1 }), Value::Null), "");
