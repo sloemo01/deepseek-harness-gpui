@@ -848,13 +848,25 @@ pub(crate) fn merge_app_lists(
 /// The app roots `scan_installed_apps` walks, in scan order.
 fn installed_scan_roots() -> Vec<String> {
     let home = std::env::var("HOME").unwrap_or_default();
-    vec![
+    one_folder_down(&[
         "/Applications".to_owned(),
-        "/Applications/Utilities".to_owned(),
         "/System/Applications".to_owned(),
-        "/System/Applications/Utilities".to_owned(),
         format!("{home}/Applications"),
-    ]
+    ])
+}
+
+/// `roots`, each followed by the folders in it: Utilities, or the folder an
+/// app such as Photoshop comes in. `names::find` looks as deep.
+fn one_folder_down(roots: &[String]) -> Vec<String> {
+    let folders = |root: &String| {
+        names::folders_in(std::path::Path::new(root))
+            .into_iter()
+            .filter_map(|folder| folder.to_str().map(str::to_owned))
+    };
+    roots
+        .iter()
+        .flat_map(|root| std::iter::once(root.clone()).chain(folders(root)))
+        .collect()
 }
 
 /// How long a cached installed-app scan stays valid when the root
@@ -928,8 +940,12 @@ fn scan_installed_apps_cached() -> Vec<AppInfo> {
 }
 
 fn scan_installed_apps() -> Vec<AppInfo> {
+    scan_folders(&installed_scan_roots())
+}
+
+fn scan_folders(folders: &[String]) -> Vec<AppInfo> {
     let mut result = Vec::new();
-    for dir in installed_scan_roots() {
+    for dir in folders {
         let Ok(entries) = std::fs::read_dir(dir) else {
             continue;
         };
@@ -1451,7 +1467,8 @@ mod tests {
     }
     use super::{
         all_pids, bundle_root_of_executable, bundles_electron, executable_bundles_electron,
-        finder_folder_handoff, merge_app_lists, path_of_pid, running_apps_from_processes, AppInfo,
+        finder_folder_handoff, merge_app_lists, one_folder_down, path_of_pid,
+        running_apps_from_processes, scan_folders, AppInfo,
     };
     use std::collections::HashSet;
 
@@ -1684,6 +1701,25 @@ mod tests {
             "com.apple.finder",
             &["https://example.com".to_owned()]
         ));
+    }
+
+    #[test]
+    fn apps_are_listed_from_the_roots_and_one_folder_down() {
+        let root = std::env::temp_dir().join(format!("cua-one-folder-down-{}", std::process::id()));
+        let folder = root.join("Painter 2026");
+        synthetic_bundle(&root, "Plain", "");
+        synthetic_bundle(&folder, "Painter", "");
+        synthetic_bundle(&folder.join("Plug-ins"), "Deeper", "");
+
+        let roots = one_folder_down(&[root.to_string_lossy().into_owned()]);
+        let listed: Vec<String> = scan_folders(&roots)
+            .into_iter()
+            .map(|app| app.name)
+            .collect();
+        std::fs::remove_dir_all(&root).expect("remove the test folder");
+
+        assert_eq!(roots, [root.to_string_lossy(), folder.to_string_lossy()]);
+        assert_eq!(listed, ["Plain", "Painter"]);
     }
 
     /// Write a minimal `.app` bundle under `root` and return its executable

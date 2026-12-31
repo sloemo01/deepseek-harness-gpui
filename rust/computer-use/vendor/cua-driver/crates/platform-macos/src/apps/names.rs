@@ -97,6 +97,13 @@ fn scan(roots: &[PathBuf]) -> Vec<Bundle> {
     paths.into_iter().map(load_bundle).collect()
 }
 
+/// The folders in `folder` that are no bundles.
+pub(super) fn folders_in(folder: &Path) -> Vec<PathBuf> {
+    let mut folders = sorted_dirs(folder);
+    folders.retain(|path| !is_app(path));
+    folders
+}
+
 fn is_app(path: &Path) -> bool {
     path.extension().is_some_and(|ext| ext == "app")
 }
