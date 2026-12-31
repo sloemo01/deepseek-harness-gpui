@@ -1457,7 +1457,12 @@ async fn input_guard_refuses_expired_or_stopped_calls_at_dispatch() {
     };
     check.validate(&provider.access, now).unwrap();
     assert!(check.validate(&provider.access, now + crate::grants::ONCE_FOR).is_err());
+    // A long drawing keeps its approval until it has ended, and no longer.
+    let long = check.while_it_runs(&provider.access, Duration::from_secs(60)).unwrap();
+    long.validate(&provider.access, now + Duration::from_secs(60)).unwrap();
+    assert!(long.validate(&provider.access, now + Duration::from_secs(100)).is_err());
     check.once = Some(now - crate::grants::ONCE_FOR);
+    assert!(check.while_it_runs(&provider.access, Duration::from_secs(60)).is_err());
     let args = json!({"window_id":70,"session":session,"delivery_mode":"foreground"});
     let error = provider.reach(catalog::tool("click").unwrap(), &app, args.clone(),
         Some(&call), Some(&check)).await.unwrap_err();

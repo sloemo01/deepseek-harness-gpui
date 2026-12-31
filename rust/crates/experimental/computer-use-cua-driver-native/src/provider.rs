@@ -178,6 +178,19 @@ impl InputCheck<'_> {
         }
         Ok(())
     }
+
+    /// This check for a call that is approved now and sends input for `takes`
+    /// in several requests: an approval of one call holds until it has ended.
+    /// Stop, a takeover and withdrawn access still end it.
+    fn while_it_runs(&self, access: &ApplicationAccess, takes: Duration) -> Result<Self, HarnessError> {
+        /// For the pictures between the requests.
+        const SPARE: Duration = Duration::from_secs(10);
+        let now = Instant::now();
+        self.validate(access, now)?;
+        let ends = (now + takes + SPARE).checked_sub(crate::grants::ONCE_FOR);
+        let once = self.once.map(|at| ends.map_or(at, |ends| at.max(ends)));
+        Ok(Self { once, ..*self })
+    }
 }
 
 /// The provider behind the tools and the permission page.

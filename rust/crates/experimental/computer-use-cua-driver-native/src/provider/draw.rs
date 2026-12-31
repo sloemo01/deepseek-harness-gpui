@@ -166,6 +166,8 @@ impl ComputerUse {
         if let Some(sight) = &sight {
             self.remember(session, window, sight.given, sight.place, before.clone());
         }
+        let running = check.map(|check| check.while_it_runs(&self.access, plan.takes)).transpose()?;
+        let check = running.as_ref();
         let stream = json!({
             "method": "stream", "agent": true, "foreground": foreground, "pid": pid, "window_id": window,
         });
