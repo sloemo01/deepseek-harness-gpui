@@ -4,13 +4,13 @@
 #   pnpm run verify-translation-pairing --write README.md
 /dsh-a-native-rewrite-of-deepseek-harness:
   en: 96af32f70e795b04
-  zh: 6b9ccac8ba8a464b
+  zh: 2eec6cf6fa48dc66
 /dsh-a-native-rewrite-of-deepseek-harness/where-it-stands:
-  en: cb74ed592be5bb18
-  zh: 119bf0159c488a69
+  en: 14958b03d4696137
+  zh: ef64eb3a30644b9f
 /dsh-a-native-rewrite-of-deepseek-harness/what-it-does:
-  en: 2ccb154e16157976
-  zh: 1dbab0e285ebe367
+  en: 0ca445b7fdddf014
+  zh: 50048e7026801255
 /dsh-a-native-rewrite-of-deepseek-harness/claude-agent:
   en: b7577eec6eef3dfc
   zh: 515c3b662669ddf6
@@ -25,7 +25,7 @@
   zh: ab17df8547fef479
 /dsh-a-native-rewrite-of-deepseek-harness/computer-use:
   en: a72d295454fdf925
-  zh: 487b2f8ac515b97f
+  zh: 536e6eeefa74e2f8
 /dsh-a-native-rewrite-of-deepseek-harness/how-it-is-built:
   en: 59f74cf73e74137f
   zh: 0da2112b01b97542
@@ -33,17 +33,17 @@
   en: 5c20a7f5242a53df
   zh: 147b4a2517fc2a8d
 /dsh-a-native-rewrite-of-deepseek-harness/testing:
-  en: 80909124b38a3896
-  zh: 7f556713f9b3d764
+  en: c95619c06d101a54
+  zh: a17679767200f5d0
 /dsh-a-native-rewrite-of-deepseek-harness/what-is-missing:
   en: cb3bae580f88c44b
   zh: 74f730c9548b9cb2
 /dsh-a-native-rewrite-of-deepseek-harness/next:
-  en: f65d2d91f4003275
-  zh: 55bcb1102e1c3ef2
+  en: c302787881e6c74f
+  zh: 4ea451856ba5a322
 /dsh-a-native-rewrite-of-deepseek-harness/history:
-  en: 8dadfcfd168bfa44
-  zh: 34b88213c0a6589d
+  en: 438e5d12f93edd95
+  zh: 1a4c34dc8d240dba
 /dsh-a-native-rewrite-of-deepseek-harness/build-it-yourself:
   en: 8a9e91780149114e
   zh: ac73a470ee0ee86a
