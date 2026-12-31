@@ -261,13 +261,20 @@ export function apply(ctx) {
         host.sent().await;
         bridge.push_event("settings/followForms", Value::Null).await;
         assert_eq!(host.sent().await.len(), 1);
-        // Timeline runs in the worker too, so its form comes from here.
-        bridge.activate_plugin(&row(&directory.0, "timeline-experimental", "plugin.mjs", json!({ "title": "t" })), &scope).await.unwrap();
-        let timeline = ("timeline-experimental", "@deepseek-ai/dsh-timeline");
-        settle(&bridge, &[rows[0], rows[1], rows[2], timeline]).await;
-        let sent = host.sent().await;
-        let forms = sent.last().and_then(Value::as_array).expect("a new list of forms");
-        assert!(forms.iter().any(|form| form[0] == "timeline-experimental"), "{forms:?}");
+        // These run in the worker too, so their forms come from here.
+        let mut running = rows.to_vec();
+        for (id, name) in [
+            ("timeline-experimental", "@deepseek-ai/dsh-timeline"),
+            ("cot-translation", "@deepseek-ai/dsh-experimental-client-ui-cot-translation"),
+            ("experimental-inspector", "@deepseek-ai/dsh-experimental-inspector"),
+        ] {
+            bridge.activate_plugin(&row(&directory.0, id, "plugin.mjs", json!({ "title": "t" })), &scope).await.unwrap();
+            running.push((id, name));
+            settle(&bridge, &running).await;
+            let sent = host.sent().await;
+            let forms = sent.last().and_then(Value::as_array).expect("a new list of forms");
+            assert!(forms.iter().any(|form| form[0] == id), "{id}: {forms:?}");
+        }
         bridge.shutdown().await.unwrap();
     }
 

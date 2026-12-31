@@ -82,7 +82,12 @@ const hasLiveField = (schema, seen = new Set()) => {
 };
 
 // The Host has the forms of rc.4's own rows, except of these: they run here.
-const FORMS_OWNED_HERE = new Set(['@deepseek-ai/dsh-mcp-manager', '@deepseek-ai/dsh-timeline']);
+const FORMS_OWNED_HERE = new Set([
+  '@deepseek-ai/dsh-mcp-manager',
+  '@deepseek-ai/dsh-timeline',
+  '@deepseek-ai/dsh-experimental-client-ui-cot-translation',
+  '@deepseek-ai/dsh-experimental-inspector',
+]);
 
 function pluginFormRows() {
   const rows = new Set();
