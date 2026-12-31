@@ -3,12 +3,15 @@
 //! flicker, coloured by the chosen level (Figma "Effort Slider" 6:1001).
 
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::rc::Rc;
+
+use dsh_client_ui_core::spring::Spring;
 use gpui::Instant;
 
 use gpui::{
-    canvas, div, fill, prelude::FluentBuilder, point, px, size, App, Bounds, BoxShadow, Corners, Hsla, InteractiveElement,
-    HitboxBehavior, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
+    canvas, div, fill, linear_color_stop, linear_gradient, prelude::FluentBuilder, point, px, size, App, Bounds, BoxShadow, Corners, Hsla, InteractiveElement,
+    HitboxBehavior, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, StatefulInteractiveElement,
     Styled, Window,
 };
 
@@ -29,11 +32,37 @@ const INSET: f32 = (TRACK_HEIGHT - THUMB_HEIGHT) / 2.0;
 pub(super) const LABEL_ROW: f32 = 22.0;
 /// The least space between two level names.
 const LABEL_GAP: f32 = 6.0;
+/// How far the glow shines past the middle of the thumb, in px.
+const GLOW_REACH: f32 = 28.0;
+/// Slices the glow is painted in, each with its own two colours.
+const GLOW_SLICES: usize = 16;
+
+/// Opacity of the glow under the field at `x`: a wash up to the thumb at `end`
+/// and a brighter part just behind it, both gone `GLOW_REACH` further on.
+fn under_glow(x: f32, end: f32, lively: f32) -> f32 {
+    let wash = (0.09 + 0.08 * lively).min(0.18) * smooth(2.0, 38.0, x);
+    let behind = end - (end * 0.35).clamp(12.0, 120.0);
+    let hot = (0.12 + 0.16 * lively).min(0.30) * smooth(behind - 18.0, behind + 22.0, x);
+    (1.0 - (1.0 - wash) * (1.0 - hot)) * (1.0 - smooth(end - 8.0, end + GLOW_REACH, x))
+}
+
+/// How far the outer names can stand out over the ends of the track.
+const LABEL_SPILL: f32 = 8.0;
 /// Text size of the level names, and the least they shrink to.
 pub(super) const LABEL_SIZE: f32 = 11.0;
 const LABEL_MIN_SIZE: f32 = 9.0;
-/// Spring rate for thumb position and colour blending, per second.
-const SETTLE_RATE: f32 = 22.0;
+/// Seconds and bounce of the spring that takes the thumb to a level, and the most
+/// speed it takes over from the pointer, in track lengths per second.
+const SETTLE: (f32, f32) = (0.42, 0.16);
+const THROW: f32 = 3.5;
+/// How fast the thumb catches up with a pointer that pressed elsewhere, per second.
+const CATCH_RATE: f32 = 18.0;
+/// How fast colour and liveliness follow the thumb, per second.
+const BLEND_RATE: f32 = 17.0;
+/// Seconds a change takes from the thumb to the left edge.
+const RUN: f32 = 0.32;
+/// Seconds in which a level name moves, comes, or takes the ink of the chosen one.
+const NAME: f32 = 0.34;
 
 /// One selectable effort level.
 #[derive(Clone)]
@@ -100,19 +129,136 @@ impl Tone {
     }
 }
 
+/// A colour by its lightness, chroma and hue as the eye sees them (OKLCH). Halfway
+/// between two of them the hue is halfway too, where their RGB values give a grey.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Shade {
+    light: f32,
+    chroma: f32,
+    /// In radians, from below red to yellow: the way the levels go through the
+    /// colours, amber to red to blue to teal, has no step in it.
+    hue: f32,
+}
+
+impl Shade {
+    /// Below this chroma a colour is a grey without a hue.
+    const GREY: f32 = 0.02;
+
+    fn of(color: Hsla) -> Self {
+        let color = gpui::Rgba::from(color);
+        let linear = |v: f32| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+        let (r, g, b) = (linear(color.r), linear(color.g), linear(color.b));
+        let l = (0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
+        let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
+        let s = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
+        let a = 1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s;
+        let b = 0.025_904_037 * l + 0.782_771_77 * m - 0.808_675_77 * s;
+        let hue = b.atan2(a);
+        Self {
+            light: 0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_047 * s,
+            chroma: a.hypot(b),
+            hue: if hue > 2.2 { hue - std::f32::consts::TAU } else { hue },
+        }
+    }
+
+    fn color(self) -> Hsla {
+        let (b, a) = self.hue.sin_cos();
+        let (a, b) = (a * self.chroma, b * self.chroma);
+        let l = (self.light + 0.396_337_78 * a + 0.215_803_76 * b).powi(3);
+        let m = (self.light - 0.105_561_346 * a - 0.063_854_17 * b).powi(3);
+        let s = (self.light - 0.089_484_18 * a - 1.291_485_5 * b).powi(3);
+        let coded = |v: f32| {
+            let v = v.clamp(0.0, 1.0);
+            if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }
+        };
+        gpui::Rgba {
+            r: coded(4.076_741_7 * l - 3.307_711_6 * m + 0.230_969_94 * s),
+            g: coded(-1.268_438 * l + 2.609_757_4 * m - 0.341_319_4 * s),
+            b: coded(-0.004_196_086_3 * l - 0.703_418_6 * m + 1.707_614_7 * s),
+            a: 1.0,
+        }
+        .into()
+    }
+
+    fn toward(self, to: Self, t: f32) -> Self {
+        let (from, hue) = match (self.chroma < Self::GREY, to.chroma < Self::GREY) {
+            (true, _) => (to.hue, to.hue),
+            (_, true) => (self.hue, self.hue),
+            _ => (self.hue, to.hue),
+        };
+        Self { light: lerp(self.light, to.light, t), chroma: lerp(self.chroma, to.chroma, t), hue: lerp(from, hue, t) }
+    }
+}
+
+fn lerp(from: f32, to: f32, t: f32) -> f32 {
+    from + (to - from) * t
+}
+
+/// What the field looks like at one time.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Look {
+    shade: Shade,
+    /// How much of the field shows, 0 at Off.
+    strength: f32,
+    /// See [`Tone::intensity`].
+    intensity: f32,
+}
+
+impl Look {
+    fn of(tone: Tone) -> Self {
+        // Off has no field, so no colour of its own.
+        let seen = if tone == Tone::Off { Tone::Low } else { tone };
+        Self {
+            shade: Shade::of(seen.color()),
+            strength: if tone == Tone::Off { 0.0 } else { 1.0 },
+            intensity: tone.intensity(),
+        }
+    }
+
+    /// The look for a thumb at this fraction of its travel, between two levels a
+    /// mix of both.
+    fn at(tones: &[Tone], position: f32) -> Self {
+        let place = position.clamp(0.0, 1.0) * tones.len().saturating_sub(1) as f32;
+        let tone = |at: usize| Self::of(tones.get(at).or(tones.last()).copied().unwrap_or(Tone::Low));
+        let at = place.floor() as usize;
+        tone(at).toward(tone(at + 1), smooth(0.0, 1.0, place.fract()))
+    }
+
+    fn toward(self, to: Self, t: f32) -> Self {
+        Self {
+            // Nothing is seen of a field that is off: it comes in its new colour.
+            shade: if self.strength < 0.02 { to.shade } else { self.shade.toward(to.shade, t) },
+            strength: lerp(self.strength, to.strength, t),
+            intensity: lerp(self.intensity, to.intensity, t),
+        }
+    }
+}
+
 /// Animated state shared across frames (one slider is on screen at a time).
 struct Motion {
     last: Instant,
-    /// Thumb centre as a fraction of travel, eased toward the target.
+    /// Seconds the slider has been drawn for.
+    clock: f32,
+    /// Thumb centre as a fraction of travel, as it is drawn.
     position: f32,
-    color: Hsla,
-    /// Eased liveliness (see `Tone::intensity`).
-    intensity: f32,
+    /// Takes the thumb to its level.
+    spring: Spring,
+    /// Distance of a dragged thumb from the pointer, and its speed.
+    behind: f32,
+    speed: f32,
+    /// How pressed the thumb looks, 0 to 1.
+    held: f32,
+    /// The look of the field at the thumb, which follows the first one, which
+    /// follows the level: a change starts and ends softly.
+    looks: [Look; 2],
+    /// The looks of the last [`RUN`] seconds, the newest last.
+    trail: VecDeque<(f32, Look)>,
     /// Accumulated flow offset in px and blink phase, so speed changes never jump.
     flow: f32,
     blink: f32,
-    /// Burst after a level change (1 right after, decays to 0): faster flow,
-    /// more flares, stronger glow.
+    /// Burst after a level change: faster flow, more flares, stronger glow. The
+    /// kick is 1 right after it and decays, the surge follows.
+    kick: f32,
     surge: f32,
     tone: Option<Tone>,
     /// Max level only: how visible the whale is (eased 0..1) and its swim clock.
@@ -131,11 +277,17 @@ struct Motion {
 thread_local! {
     static MOTION: RefCell<Motion> = RefCell::new(Motion {
         last: Instant::now(),
+        clock: 0.0,
         position: 0.0,
-        color: gpui::rgb(0x9a9a9a).into(),
-        intensity: 0.0,
+        spring: Spring::from_duration(0.0, SETTLE.0, SETTLE.1),
+        behind: 0.0,
+        speed: 0.0,
+        held: 0.0,
+        looks: [Look::of(Tone::Low); 2],
+        trail: VecDeque::new(),
         flow: 0.0,
         blink: 0.0,
+        kick: 0.0,
         surge: 0.0,
         tone: None,
         whale: 0.0,
@@ -145,6 +297,137 @@ thread_local! {
         pending: None,
         initialised: false,
     });
+}
+
+/// Looks sampled between the thumb and the left edge for one drawing.
+const LOOKS: usize = 24;
+
+/// What one drawing of the slider needs of its [`Motion`].
+struct Frame {
+    position: f32,
+    /// From the thumb to the left edge.
+    looks: [Look; LOOKS],
+    surge: f32,
+    flow: f32,
+    blink: f32,
+    whale: f32,
+    swim: f32,
+    infinity: f32,
+    held: f32,
+}
+
+impl Motion {
+    fn frame(&self) -> Frame {
+        Frame {
+            position: self.position,
+            looks: std::array::from_fn(|at| self.past(at as f32 / (LOOKS - 1) as f32 * RUN)),
+            surge: self.surge,
+            flow: self.flow,
+            blink: self.blink,
+            whale: self.whale,
+            swim: self.swim,
+            infinity: self.infinity,
+            held: self.held,
+        }
+    }
+
+    /// Move everything on to `now`, with the thumb on its way to `target`.
+    fn advance(&mut self, now: Instant, target: f32, tones: &[Tone]) {
+        let tone = tones.get(nearest(target, tones.len())).copied().unwrap_or(Tone::Low);
+        let look = Look::at(tones, target);
+        if !self.initialised || super::motion::reduced() {
+            self.spring.snap(target);
+            (self.position, self.behind) = (target, 0.0);
+            self.looks = [look; 2];
+            self.trail.clear();
+            self.initialised = true;
+        }
+        let dt = now.saturating_duration_since(self.last).as_secs_f32().min(0.05);
+        self.last = now;
+        self.clock += dt;
+        let part = |rate: f32| 1.0 - (-dt * rate).exp();
+        if self.drag.is_some() {
+            self.behind *= (-dt * CATCH_RATE).exp();
+            if self.behind.abs() < 0.001 {
+                self.behind = 0.0;
+            }
+            let at = (target + self.behind).clamp(0.0, 1.0);
+            if dt > 0.0 {
+                self.speed += ((at - self.position) / dt - self.speed) * part(30.0);
+            }
+            self.spring.snap(at);
+        } else {
+            self.spring.set_target(target);
+            self.spring.step(dt);
+        }
+        self.position = self.spring.value().clamp(0.0, 1.0);
+        self.held += (if self.drag.is_some() { 1.0 } else { 0.0 } - self.held) * part(20.0);
+        self.looks[0] = self.looks[0].toward(look, part(BLEND_RATE));
+        self.looks[1] = self.looks[1].toward(self.looks[0], part(BLEND_RATE));
+        self.trail.push_back((self.clock, self.looks[1]));
+        while self.trail.get(1).is_some_and(|(at, _)| *at < self.clock - RUN) {
+            self.trail.pop_front();
+        }
+        if self.tone != Some(tone) {
+            if self.tone.is_some() && tone != Tone::Off {
+                self.kick = 1.0;
+            }
+            self.tone = Some(tone);
+        }
+        self.kick *= (-dt * 3.2).exp();
+        self.surge += (self.kick - self.surge) * part(12.0);
+        let boost = 1.0 + 1.5 * self.surge;
+        self.flow += dt * flow_speed(self.looks[1].intensity) * boost;
+        self.blink += dt * blink_rate(self.looks[1].intensity) * boost;
+        let whale = if matches!(tone, Tone::Max | Tone::Ultra) { 1.0 } else { 0.0 };
+        self.whale += (whale - self.whale) * part(4.0);
+        let infinity = if tone == Tone::Persistent { 1.0 } else { 0.0 };
+        self.infinity += (infinity - self.infinity) * part(4.0);
+        self.swim += dt;
+    }
+
+    /// The look this many seconds ago.
+    fn past(&self, seconds: f32) -> Look {
+        let at = self.clock - seconds;
+        let after = self.trail.partition_point(|(time, _)| *time <= at);
+        match (after.checked_sub(1).and_then(|before| self.trail.get(before)), self.trail.get(after)) {
+            (Some((start, before)), Some((end, after))) => {
+                before.toward(*after, ((at - start) / (end - start).max(1e-4)).clamp(0.0, 1.0))
+            }
+            (Some((_, look)), None) | (None, Some((_, look))) => *look,
+            (None, None) => self.looks[1],
+        }
+    }
+}
+
+/// Have the thumb stand on its level when the slider is next drawn, instead of
+/// going there from where another one left it.
+pub(super) fn place() {
+    MOTION.with_borrow_mut(|motion| motion.initialised = false);
+    NAMES.take().iter().for_each(|name| forget_name(name));
+}
+
+/// The level the thumb is on or on its way to.
+fn aimed(selected: usize, count: usize) -> usize {
+    MOTION.with_borrow(|motion| match motion.drag {
+        Some(at) => nearest(at, count),
+        None => motion.pending.unwrap_or(selected),
+    })
+}
+
+thread_local! {
+    /// Level names of the slider as it was last drawn.
+    static NAMES: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+const NAME_KEYS: [&str; 3] = ["place", "ink", "seen"];
+
+fn name_key(part: &str, name: &str) -> gpui::SharedString {
+    format!("effort-name-{part}:{name}").into()
+}
+
+fn forget_name(name: &str) {
+    NAME_KEYS.iter().for_each(|part| super::motion::forget(&name_key(part, name)));
 }
 
 /// The level picked but not yet confirmed by the Host, if any.
@@ -551,28 +834,58 @@ pub(super) fn effort_slider(
     let count = levels.len().max(1);
     let travel = (width - 2.0 * INSET - THUMB_WIDTH).max(1.0);
     let centre = |index: usize| INSET + THUMB_WIDTH / 2.0 + fraction(index, count) * travel;
-    let target_tone = tones.get(selected).copied().unwrap_or(Tone::Low);
 
     let widths: Vec<f32> = levels.iter().map(|level| level.width.ceil() + 1.0).collect();
-    let centres: Vec<f32> = (0..levels.len()).map(centre).collect();
-    let (places, label_size) = arrange(&widths, &centres, width);
-    let labels = div().relative().w(px(width)).h(px(LABEL_ROW)).children(levels.iter().zip(places).enumerate().map(|(at, (level, (left, wide)))| {
-        let chosen = at == selected;
-        div()
-            .absolute()
-            .top_0()
-            .left(px(left))
-            .w(px(wide))
-            .h(px(LABEL_ROW))
-            .pt(px(6.0))
-            .text_center()
-            .truncate()
-            .text_size(px(label_size))
-            .line_height(px(14.0))
-            .whitespace_nowrap()
-            .when(chosen, |el| el.font_weight(gpui::FontWeight::MEDIUM))
-            .text_color(if chosen { label_color } else { dim_color })
-            .child(level.label.clone())
+    let centres: Vec<f32> = (0..levels.len()).map(|at| centre(at) + LABEL_SPILL).collect();
+    let (places, label_size) = arrange(&widths, &centres, width + 2.0 * LABEL_SPILL);
+    let names: Vec<String> = levels.iter().map(|level| level.label.clone()).collect();
+    NAMES.with_borrow_mut(|last| {
+        last.iter().filter(|name| !names.contains(name)).for_each(|name| forget_name(name));
+        for name in names.iter().filter(|name| !last.contains(name) && !last.is_empty()) {
+            super::motion::begin(name_key("seen", name), 0.0, NAME);
+        }
+        *last = names;
+    });
+    let on = aimed(selected, count);
+    let labels = div().relative().w(px(width)).h(px(LABEL_ROW)).children(levels.into_iter().zip(places).enumerate().map(|(at, (level, (left, wide)))| {
+        let name = level.label;
+        let keys = NAME_KEYS.map(|part| name_key(part, &name));
+        let pick = pick.clone();
+        let [place, ink, seen] = keys;
+        // The names stay where they are, or go to their new stop, when the levels
+        // are those of another model.
+        super::motion::sprung(place, left, NAME, move |left| {
+            super::motion::sprung(ink, if at == on { 1.0 } else { 0.0 }, NAME, move |ink| {
+                super::motion::sprung(seen, 1.0, NAME, move |seen| {
+                    div()
+                        .id(("effort-name", at))
+                        .absolute()
+                        .top_0()
+                        .left(px(left - LABEL_SPILL))
+                        .w(px(wide))
+                        .h(px(LABEL_ROW))
+                        .pt(px(6.0))
+                        .text_center()
+                        .truncate()
+                        .text_size(px(label_size))
+                        .line_height(px(14.0))
+                        .whitespace_nowrap()
+                        .font_weight(gpui::FontWeight::MEDIUM)
+                        .text_color(mix(dim_color, label_color, ink.clamp(0.0, 1.0)))
+                        .opacity(seen.clamp(0.0, 1.0))
+                        .cursor_pointer()
+                        .on_click(move |_, window, cx| {
+                            set_pending(at);
+                            if at != selected {
+                                pick(at, window, cx);
+                            }
+                            window.refresh();
+                        })
+                        .child(name)
+                        .into_any_element()
+                })
+            })
+        })
     }));
 
     let pick_paint = pick.clone();
@@ -580,52 +893,18 @@ pub(super) fn effort_slider(
         |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
         move |bounds, hitbox, window, _cx| {
             let now = gpui::frame_now();
-            let (position, color, intensity, flow, blink, whale_weight, swim, drawn) = MOTION.with(|m| {
-                let mut m = m.borrow_mut();
-                if m.pending == Some(selected) {
-                    m.pending = None;
-                }
-                let target = m
-                    .drag
-                    .or_else(|| m.pending.map(|at| fraction(at, count)))
-                    .unwrap_or_else(|| fraction(selected, count));
-                if !m.initialised {
-                    m.position = target;
-                    m.color = target_tone.color();
-                    m.intensity = target_tone.intensity();
-                    m.initialised = true;
-                }
-                let dt = now.saturating_duration_since(m.last).as_secs_f32().min(0.05);
-                m.last = now;
-                let k = 1.0 - (-dt * SETTLE_RATE).exp();
-                // The thumb sits under the pointer while dragging; it only eases
-                // when it snaps to a level.
-                if m.drag.is_some() {
-                    m.position = target;
-                } else {
-                    m.position += (target - m.position) * k;
-                }
-                m.color = mix(m.color, target_tone.color(), k);
-                m.intensity += (target_tone.intensity() - m.intensity) * k;
-                if m.tone != Some(target_tone) {
-                    if m.tone.is_some() && target_tone != Tone::Off {
-                        m.surge = 1.0;
+            let Frame { position, looks, surge, flow, blink, whale: whale_weight, swim, infinity: drawn, held } =
+                MOTION.with_borrow_mut(|m| {
+                    if m.pending == Some(selected) {
+                        m.pending = None;
                     }
-                    m.tone = Some(target_tone);
-                }
-                m.surge *= (-dt * 3.2).exp();
-                let boost = 1.0 + 1.5 * m.surge;
-                m.flow += dt * flow_speed(m.intensity) * boost;
-                m.blink += dt * blink_rate(m.intensity) * boost;
-                let lively = (m.intensity + 0.5 * m.surge).min(1.3);
-                let whale_target = if matches!(target_tone, Tone::Max | Tone::Ultra) { 1.0 } else { 0.0 };
-                m.whale += (whale_target - m.whale) * (1.0 - (-dt * 4.0).exp());
-                let infinity = if target_tone == Tone::Persistent { 1.0 } else { 0.0 };
-                m.infinity += (infinity - m.infinity) * (1.0 - (-dt * 4.0).exp());
-                m.swim += dt;
-                (m.position, m.color, lively, m.flow, m.blink, m.whale, m.swim, m.infinity)
-            });
-
+                    let target = m.drag.unwrap_or_else(|| fraction(m.pending.unwrap_or(selected), count));
+                    m.advance(now, target, &tones);
+                    m.frame()
+                });
+            // The field at this distance from the left edge (0) to the thumb (1).
+            let look = |d: f32| looks[((1.0 - d.clamp(0.0, 1.0)) * (LOOKS - 1) as f32).round() as usize];
+            let lively = |look: Look| (look.intensity + 0.5 * surge).min(1.3);
             let origin = bounds.origin;
             let w = f32::from(bounds.size.width);
             let h = f32::from(bounds.size.height);
@@ -638,40 +917,35 @@ pub(super) fn effort_slider(
 
             let thumb_x = INSET + position * (w - 2.0 * INSET - THUMB_WIDTH).max(1.0);
             // Dot field between the left edge and the thumb.
-            // Field: clipped to the track so halos and the under-glow never spill out.
+            // Field: clipped to the track so halos never spill out.
             window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
-            if target_tone != Tone::Off || position > 0.01 {
-                let field_end = thumb_x + THUMB_WIDTH / 2.0;
+            let field_end = thumb_x + THUMB_WIDTH / 2.0;
+            // At Off there is no room for dots left of the thumb's centre.
+            let room = smooth(0.0, 0.05, position);
+            if room > 0.0 && looks.iter().any(|look| look.strength > 0.004) {
                 let rows = ((h - 3.0) / PITCH).floor().max(1.0) as i32;
                 let top = (h - rows as f32 * PITCH) / 2.0;
-                // Under-glow: a soft wash over the whole field and a hotter
-                // bloom just behind the thumb, both in the level colour.
-                if field_end > 8.0 && position > 0.01 {
-                    let wash = Bounds::new(
-                        point(origin.x + px(TRACK_RADIUS + 8.0), origin.y + px(h * 0.3)),
-                        size(px((field_end - TRACK_RADIUS - 12.0).max(1.0)), px(h * 0.4)),
+                // Under-glow, in slices of the track's own shape, so it ends in its
+                // round corners.
+                let reach = (field_end + GLOW_REACH).min(w);
+                let shine = |x: f32| {
+                    let look = look(x / field_end.max(1.0));
+                    look.shade.color().alpha(under_glow(x, field_end, lively(look)) * look.strength * room)
+                };
+                // Whole pixels of the screen, or a line shows where two slices meet.
+                let (left, scale) = (f32::from(origin.x), window.scale_factor());
+                for at in 0..GLOW_SLICES {
+                    let edge = |at: usize| ((left + reach * at as f32 / GLOW_SLICES as f32) * scale).round() / scale - left;
+                    let (from, to) = (edge(at), edge(at + 1));
+                    let slice = Bounds::new(point(origin.x + px(from), origin.y), size(px(to - from), px(h)));
+                    let shade = linear_gradient(
+                        90.0,
+                        linear_color_stop(shine(from), from / w),
+                        linear_color_stop(shine(to), to / w),
                     );
-                    let mut c = color;
-                    c.a = (0.16 + 0.14 * intensity).min(0.32);
-                    window.paint_shadows(wash, Corners::all(px(h * 0.2)), &[BoxShadow {
-                        color: c,
-                        offset: point(px(0.0), px(0.0)),
-                        blur_radius: px(16.0),
-                        spread_radius: px(2.0),
-                    }]);
-                    let hot_w = (field_end * 0.35).clamp(12.0, 120.0);
-                    let hot = Bounds::new(
-                        point(origin.x + px((field_end - hot_w).max(2.0)), origin.y + px(h * 0.2)),
-                        size(px(hot_w), px(h * 0.6)),
-                    );
-                    let mut c = color;
-                    c.a = (0.22 + 0.3 * intensity).min(0.55);
-                    window.paint_shadows(hot, Corners::all(px(h * 0.3)), &[BoxShadow {
-                        color: c,
-                        offset: point(px(0.0), px(0.0)),
-                        blur_radius: px(22.0),
-                        spread_radius: px(4.0),
-                    }]);
+                    window.with_content_mask(Some(gpui::ContentMask { bounds: slice }), |window| {
+                        window.paint_quad(fill(bounds, shade).corner_radii(Corners::all(px(TRACK_RADIUS))));
+                    });
                 }
                 let mut glows = 0usize;
                 let infinity = (drawn > 0.01).then(|| Infinity::new(field_end, h, drawn * 1.02, swim));
@@ -686,6 +960,13 @@ pub(super) fn effort_slider(
                     }
                     let d = x / field_end.max(1.0);
                     let visible = density(d);
+                    let look = look(d);
+                    let (color, intensity) = (look.shade.color(), lively(look));
+                    // Dots come in at the left edge and go under the thumb without a step.
+                    let fade = look.strength * room * smooth(0.0, PITCH, x - 3.0 + 0.6);
+                    if fade < 0.004 {
+                        continue;
+                    }
                     for r in 0..rows {
                         let id_x = c + base;
                         let y = top + r as f32 * PITCH + (PITCH - DOT) / 2.0;
@@ -701,9 +982,12 @@ pub(super) fn effort_slider(
                             .map_or(0.0, |sign| sign.light(x + DOT / 2.0, y + DOT / 2.0));
                         let body = (body * whale_weight).max(sign);
                         let wake = wake * whale_weight;
-                        if hash(id_x, r, 7) > visible && body < 0.25 {
+                        // A dot fades where the field thins out, and in again under the whale.
+                        let there = smooth(-0.05, 0.05, visible - hash(id_x, r, 7)).max(smooth(0.15, 0.35, body));
+                        if there <= 0.0 {
                             continue;
                         }
+                        let fade = fade * there;
                         let flare = pulse(blink * (0.6 + 0.8 * hash(id_x, r, 11)) + hash(id_x, r, 13));
                         let edge = ((d - 0.82) / 0.18).clamp(0.0, 1.0);
                         let base = (0.26 + 0.6 * d + 0.25 * edge) * (0.6 + 0.4 * hash(id_x, r, 17));
@@ -714,7 +998,6 @@ pub(super) fn effort_slider(
                             continue;
                         }
                         let cell = Bounds::new(point(origin.x + px(x), origin.y + px(y)), size(px(DOT), px(DOT)));
-                        let fade = if position < 0.01 { 0.0 } else { 1.0 };
                         // A flaring dot lights a halo around itself, then fades.
                         let glow = (flare * intensity * d).max(body * 0.9);
                         // Halos spread several pixels; keep them off the
@@ -747,22 +1030,26 @@ pub(super) fn effort_slider(
             }
 
             });
-            // Thumb with soft shadow and three grip lines.
+            // The thumb with its soft shadow, a little larger while it is held.
+            let grown = held.clamp(0.0, 1.0);
             let thumb = Bounds::new(
-                point(origin.x + px(thumb_x), origin.y + px((h - THUMB_HEIGHT) / 2.0)),
-                size(px(THUMB_WIDTH), px(THUMB_HEIGHT)),
+                point(origin.x + px(thumb_x - grown), origin.y + px((h - THUMB_HEIGHT) / 2.0 - grown)),
+                size(px(THUMB_WIDTH + 2.0 * grown), px(THUMB_HEIGHT + 2.0 * grown)),
             );
             window.paint_shadows(
                 thumb,
-                Corners::all(px(THUMB_RADIUS)),
+                Corners::all(px(THUMB_RADIUS + grown)),
                 &[BoxShadow {
                     color: gpui::hsla(0.0, 0.0, 0.0, 0.35),
-                    offset: point(px(0.0), px(2.0)),
-                    blur_radius: px(6.0),
+                    offset: point(px(0.0), px(2.0 + grown)),
+                    blur_radius: px(6.0 + 4.0 * grown),
                     spread_radius: px(0.0),
                 }],
             );
-            window.paint_quad(fill(thumb, thumb_color).corner_radii(Corners::all(px(THUMB_RADIUS))));
+            window.paint_quad(fill(thumb, thumb_color).corner_radii(Corners::all(px(THUMB_RADIUS + grown))));
+            let near = looks[0];
+            // At Off the mark is the pale grey of that level.
+            let color = mix(Tone::Off.color(), near.shade.color(), near.strength.clamp(0.0, 1.0));
             let dot = 6.0;
             let _ = grip_color;
             window.paint_quad(
@@ -787,7 +1074,12 @@ pub(super) fn effort_slider(
                     && hitbox.is_hovered(window)
                 {
                     cx.stop_propagation();
-                    MOTION.with_borrow_mut(|motion| motion.drag = Some(to_fraction(event.position.x)));
+                    MOTION.with_borrow_mut(|motion| {
+                        let at = to_fraction(event.position.x);
+                        motion.behind = motion.position - at;
+                        motion.speed = 0.0;
+                        motion.drag = Some(at);
+                    });
                     window.only_drags(|window| window.refresh());
                 }
             });
@@ -810,9 +1102,16 @@ pub(super) fn effort_slider(
                 if phase != gpui::DispatchPhase::Bubble || event.button != MouseButton::Left {
                     return;
                 }
-                let Some(_) = MOTION.with(|m| m.borrow_mut().drag.take()) else {
+                let dragged = MOTION.with_borrow_mut(|motion| {
+                    let held = motion.drag.take().is_some();
+                    if held {
+                        motion.spring.push(motion.speed.clamp(-THROW, THROW));
+                    }
+                    held
+                });
+                if !dragged {
                     return;
-                };
+                }
                 let at = nearest(to_fraction(event.position.x), count);
                 MOTION.with(|m| m.borrow_mut().pending = Some(at));
                 if at != selected {
@@ -930,6 +1229,87 @@ mod tests {
         assert_eq!(unrelated, 0, "the held slider should leave the neighboring pane still");
     }
 
+    fn motion_at_rest(at: usize, tones: &[Tone], now: gpui::Instant) {
+        MOTION.with_borrow_mut(|motion| {
+            motion.last = now;
+            motion.initialised = false;
+            (motion.drag, motion.pending, motion.tone) = (None, None, None);
+            (motion.kick, motion.surge) = (0.0, 0.0);
+            motion.advance(now, fraction(at, tones.len()), tones);
+        });
+    }
+
+    #[test]
+    fn a_change_of_level_has_no_step_in_place_or_colour() {
+        let tones = [Tone::Off, Tone::Low, Tone::Medium, Tone::High, Tone::XHigh, Tone::Max, Tone::Ultra, Tone::Persistent];
+        let start = gpui::Instant::now();
+        for (from, to) in [(0, 3), (3, 0), (1, 7), (4, 5), (7, 2)] {
+            motion_at_rest(from, &tones, start);
+            let mut last = MOTION.with_borrow(Motion::frame);
+            let way = fraction(to, 8) - fraction(from, 8);
+            let mut beyond: f32 = 0.0;
+            for frame in 1..=96 {
+                let now = start + std::time::Duration::from_micros(8_333 * frame);
+                let next = MOTION.with_borrow_mut(|motion| {
+                    motion.advance(now, fraction(to, 8), &tones);
+                    motion.frame()
+                });
+                assert!((next.position - last.position).abs() < 0.12 * way.abs(), "{from} to {to}: the thumb jumps at {frame}");
+                beyond = beyond.max((next.position - fraction(to, 8)) * way.signum());
+                for (at, (was, is)) in last.looks.iter().zip(&next.looks).enumerate() {
+                    assert!((is.strength - was.strength).abs() < 0.12, "{from} to {to}: the field pops at {frame}, {at}");
+                    if was.strength > 0.1 {
+                        let (a, b) = (gpui::Rgba::from(was.shade.color()), gpui::Rgba::from(is.shade.color()));
+                        let far = (a.r - b.r).abs().max((a.g - b.g).abs()).max((a.b - b.b).abs());
+                        assert!(far < 0.16, "{from} to {to}: the colour steps by {far} at {frame}, {at}");
+                    }
+                }
+                last = next;
+            }
+            assert!((last.position - fraction(to, 8)).abs() < 0.001);
+            assert_eq!(last.looks[LOOKS - 1].strength.round(), if to == 0 { 0.0 } else { 1.0 });
+            assert!(beyond < 0.03, "{from} to {to} goes {beyond} too far");
+        }
+    }
+
+    #[test]
+    fn a_colour_change_runs_from_the_thumb_to_the_left_edge() {
+        let tones = [Tone::Low, Tone::Max];
+        let start = gpui::Instant::now();
+        motion_at_rest(0, &tones, start);
+        for frame in 1..=20 {
+            let now = start + std::time::Duration::from_millis(8 * frame);
+            MOTION.with_borrow_mut(|motion| motion.advance(now, 1.0, &tones));
+        }
+        let looks = MOTION.with_borrow(Motion::frame).looks;
+        assert!(looks[0].shade.chroma > looks[LOOKS / 2].shade.chroma + 0.02);
+        assert!((looks[LOOKS - 1].shade.chroma - Look::of(Tone::Low).shade.chroma).abs() < 0.005);
+    }
+
+    #[test]
+    fn the_glow_is_brightest_behind_the_thumb_and_ends_past_it() {
+        for end in [24.0, 90.0, 200.0, 308.0] {
+            let glow = |x: f32| under_glow(x, end, 1.0);
+            assert!(glow(0.0) < 0.12 && glow(end + GLOW_REACH) == 0.0);
+            let steps = end as usize + GLOW_REACH as usize;
+            assert!((0..steps).all(|x| (glow(x as f32 + 1.0) - glow(x as f32)).abs() < 0.03), "a step with the thumb at {end}");
+        }
+        assert!(under_glow(290.0, 308.0, 1.0) > under_glow(120.0, 308.0, 1.0) * 1.5);
+    }
+
+    #[test]
+    fn halfway_between_two_levels_the_colour_is_no_grey() {
+        for (a, b) in [(Tone::Medium, Tone::High), (Tone::XHigh, Tone::Max), (Tone::Max, Tone::Ultra), (Tone::Ultra, Tone::Persistent)] {
+            let (a, b) = (Shade::of(a.color()), Shade::of(b.color()));
+            assert!(a.toward(b, 0.5).chroma > a.chroma.min(b.chroma) * 0.95);
+            assert!((a.hue - b.hue).abs() < 2.4, "the way from {a:?} to {b:?} goes round the colours");
+        }
+        for tone in [Tone::Low, Tone::Medium, Tone::XHigh, Tone::Max, Tone::Ultra, Tone::Persistent] {
+            let (was, is) = (gpui::Rgba::from(tone.color()), gpui::Rgba::from(Shade::of(tone.color()).color()));
+            assert!((was.r - is.r).abs().max((was.g - is.g).abs()).max((was.b - is.b).abs()) < 0.004, "{tone:?}");
+        }
+    }
+
     #[test]
     fn every_level_name_has_its_own_place() {
         let stops = |count: usize| -> Vec<f32> { (0..count).map(|at| 24.0 + fraction(at, count) * 284.0).collect() };
@@ -949,6 +1329,14 @@ mod tests {
                 assert_eq!(size, LABEL_SIZE);
                 assert!(places.iter().zip(names).all(|((_, wide), name)| wide == name));
             }
+        }
+        // The eight short names of the longest list stay by their stops.
+        let short = [17.0, 22.0, 24.0, 26.0, 33.0, 23.0, 27.0, 53.0];
+        let centres: Vec<f32> = stops(8).iter().map(|x| x + LABEL_SPILL).collect();
+        let (places, size) = arrange(&short, &centres, 332.0 + 2.0 * LABEL_SPILL);
+        assert_eq!(size, LABEL_SIZE);
+        for ((left, wide), stop) in places.iter().zip(&centres) {
+            assert!((left + wide / 2.0 - stop).abs() < 4.0, "{places:?} for {centres:?}");
         }
         // Names with room stay centred under their stops.
         let (places, _) = arrange(&[22.0, 43.0, 25.0], &stops(3), 332.0);

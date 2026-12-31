@@ -90,6 +90,12 @@ impl Spring {
         self.velocity = 0.0;
     }
 
+    /// Go on from here at `velocity`, in values per second, such as that of the
+    /// finger that just let go.
+    pub fn push(&mut self, velocity: f32) {
+        self.velocity = velocity;
+    }
+
     /// Keep the value at most `reach` away from the target, whatever its speed.
     pub fn hold_within(&mut self, reach: f32) {
         self.value = self.value.clamp(self.target - reach, self.target + reach);
@@ -223,6 +229,19 @@ mod tests {
         }
         // opencode's own test: bounce .3 produces ~4.6% overshoot.
         assert!(peak > 1.03 && peak < 1.07, "peak {peak}");
+    }
+
+    #[test]
+    fn a_pushed_spring_goes_on_at_that_speed() {
+        let first = |velocity: f32| {
+            let mut spring = Spring::from_duration(0.0, 0.4, 0.0);
+            spring.set_target(1.0);
+            spring.push(velocity);
+            spring.step(0.001);
+            spring.value()
+        };
+        assert!((first(3.0) - first(0.0) - 0.003).abs() < 0.0005);
+        assert!(first(-3.0) < 0.0);
     }
 
     #[test]

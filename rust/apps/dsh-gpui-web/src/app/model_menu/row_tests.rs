@@ -313,6 +313,25 @@ fn codex_speed_and_quota_enter_without_a_one_frame_jump(cx: &mut TestAppContext)
     }
 }
 
+#[test]
+fn short_level_names_are_short_and_never_the_same() {
+    use dsh_ui_prelude::Locale::*;
+    let level = |id: &str, name: &str| (Some(id.to_owned()), SharedString::from(name.to_owned()));
+    let all = [
+        level("off", "Off"), level("low", "Low"), level("medium", "Medium"), level("high", "High"),
+        level("xhigh", "Extra high"), level("max", "Maximum"), level("ultra", "Ultra"), level("persistent", "Persistent"),
+    ];
+    assert_eq!(stop_names(&all, En), ["Off", "Low", "Med", "High", "XHigh", "Max", "Ultra", "Persistent"]);
+    for locale in [En, Zh, Ja, Es, Fr, De, Ru, Pt] {
+        let names = stop_names(&all, locale);
+        assert!(names.iter().take(7).all(|name| name.chars().count() <= 7), "{names:?}");
+        assert!(names.iter().enumerate().all(|(at, name)| !names[..at].contains(name)), "{names:?}");
+    }
+    // A level of its own keeps its name, and so do two that would share one.
+    assert_eq!(stop_names(&[level("deep-think", "Deep think"), level("low", "Low")], En), ["Deep think", "Low"]);
+    assert_eq!(stop_names(&[level("off", "Off"), level("none", "No thinking")], En), ["Off", "No thinking"]);
+}
+
 #[gpui::test]
 fn late_agent_mode_and_pen_make_room_over_multiple_frames(cx: &mut TestAppContext) {
     cx.update(|cx| {

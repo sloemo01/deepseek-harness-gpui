@@ -483,6 +483,48 @@ fn picker_copy(key: &str, cx: &App) -> &'static str {
     }
 }
 
+/// The name of the effort level `id` under its stop on the slider, short enough
+/// for eight stops to stand side by side. The composer keeps the full one.
+fn stop_name(id: &str, locale: dsh_ui_prelude::Locale) -> Option<&'static str> {
+    use dsh_ui_prelude::Locale;
+    let id = id.to_ascii_lowercase().replace([' ', '-', '_'], "");
+    let [en, zh, ja, es, fr, de, ru, pt] = match id.as_str() {
+        "auto" | "default" => ["Auto", "自动", "自動", "Auto", "Auto", "Auto", "Авто", "Auto"],
+        "off" | "none" | "disabled" => ["Off", "关闭", "オフ", "No", "Arrêt", "Aus", "Выкл", "Não"],
+        "minimal" => ["Min", "极低", "最小", "Mín", "Min", "Min", "Мин", "Mín"],
+        "low" => ["Low", "低", "低", "Bajo", "Faible", "Niedrig", "Низк", "Baixo"],
+        "medium" => ["Med", "中", "中", "Medio", "Moyen", "Mittel", "Сред", "Médio"],
+        "high" => ["High", "高", "高", "Alto", "Élevé", "Hoch", "Выс", "Alto"],
+        "xhigh" | "extrahigh" => ["XHigh", "超高", "特高", "Alto+", "Élevé+", "Hoch+", "Выс+", "Alto+"],
+        "max" | "maximum" => ["Max", "最高", "最大", "Máx", "Max", "Max", "Макс", "Máx"],
+        "ultra" => ["Ultra", "Ultra", "ウルトラ", "Ultra", "Ultra", "Ultra", "Ультра", "Ultra"],
+        "persistent" => ["Persistent", "持续", "持続", "Persist.", "Persist.", "Dauer", "Постоян.", "Persist."],
+        _ => return None,
+    };
+    Some(match locale {
+        Locale::En => en,
+        Locale::Zh => zh,
+        Locale::Ja => ja,
+        Locale::Es => es,
+        Locale::Fr => fr,
+        Locale::De => de,
+        Locale::Ru => ru,
+        Locale::Pt => pt,
+    })
+}
+
+/// The names of `levels` on the slider: the short ones, and the catalog's own
+/// where a level has none or shares it with another.
+fn stop_names(levels: &[(Option<String>, SharedString)], locale: dsh_ui_prelude::Locale) -> Vec<String> {
+    let short: Vec<_> = levels.iter().map(|(id, _)| stop_name(id.as_deref().unwrap_or("auto"), locale)).collect();
+    let alone = |name: &str| short.iter().flatten().filter(|other| **other == name).count() == 1;
+    levels
+        .iter()
+        .zip(&short)
+        .map(|((_, label), name)| name.filter(|name| alone(name)).map_or_else(|| label.to_string(), str::to_owned))
+        .collect()
+}
+
 /// The effort the composer caption shows: the Session's saved selection, else
 /// the model's provider default (oracle `effortLabel`).
 fn caption_effort<'a>(
@@ -1713,11 +1755,11 @@ fn controls(view: &View, state: &ModelMenu, hero: &WeakEntity<Hero>, cx: &App) -
         .iter()
         .map(|(id, label)| super::effort_slider::Tone::of(id.as_deref(), label))
         .collect();
-    let shown = levels
-        .iter()
-        .map(|(_, label)| super::effort_slider::Level {
-            label: label.to_string(),
-            width: super::md::line_width(label, super::effort_slider::LABEL_SIZE, FontWeight::MEDIUM, cx),
+    let shown = stop_names(&levels, cx.global::<Catalog>().locale())
+        .into_iter()
+        .map(|label| super::effort_slider::Level {
+            width: super::md::line_width(&label, super::effort_slider::LABEL_SIZE, FontWeight::MEDIUM, cx),
+            label,
         })
         .collect();
     let ids: Vec<Option<String>> = levels.into_iter().map(|(id, _)| id).collect();
@@ -1852,6 +1894,7 @@ impl Hero {
         if self.turn.selecting_model == 0 {
             super::effort_slider::clear_pending();
         }
+        super::effort_slider::place();
         let placeholder = copy("search.placeholder", cx).to_string();
         let input = cx.new(|cx| {
             let mut input = TextInput::new("", 13.0, window, cx);
