@@ -20,7 +20,13 @@ use super::{
 
 const NAMESPACE: &str = "cuaAccess";
 
-const METHODS: [(&str, &[&str]); 9] = [
+/// Whether a plugin shows previews or animations of the work: only plugins of
+/// the original's page do, and this provider replaces theirs.
+const PAGE_EXTRAS: [&str; 2] = ["previewAvailable", "animationsAvailable"];
+
+const METHODS: [(&str, &[&str]); 11] = [
+    (PAGE_EXTRAS[0], &[]),
+    (PAGE_EXTRAS[1], &[]),
     ("systemStatus", &[]),
     ("applications", &[]),
     ("applicationIcons", &[]),
@@ -92,6 +98,9 @@ pub(super) fn register(dispatcher: &mut TypertGatewayDispatcher, services: &Weak
             let services = services.clone();
             Box::pin(async move {
                 require_js_remote_owner(&format!("{NAMESPACE}/{method}"), &invocation)?;
+                if PAGE_EXTRAS.contains(&method) {
+                    return Ok(Value::Bool(false));
+                }
                 let provider = services
                     .get::<ComputerUse>(COMPUTER_USE)
                     .ok_or_else(|| internal("Computer use is switched off."))?;
@@ -180,6 +189,12 @@ mod tests {
             assert_eq!(denied.code, "remote-access/denied");
             let icon = request("sessionAppIcon", json!({ "sessionId": "chat", "id": "a" }), peer());
             assert_eq!(dispatcher.invoke(icon).await.unwrap_err().code, "remote-access/denied");
+            let preview = request("previewAvailable", json!({}), peer());
+            assert_eq!(dispatcher.invoke(preview).await.unwrap_err().code, "remote-access/denied");
+        }
+        for extra in PAGE_EXTRAS {
+            let shown = dispatcher.invoke(request(extra, json!({}), PeerScope::owner())).await;
+            assert_eq!(shown.unwrap(), false, "{extra}");
         }
         let nameless = request("sessionApps", json!({ "sessionId": "" }), PeerScope::owner());
         assert!(dispatcher.stream(nameless, None).await.is_err());
