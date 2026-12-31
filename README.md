@@ -119,7 +119,7 @@ With your permission the agent can see and use apps on your Mac. It runs in a he
 
 - You allow each app separately, and one **Revoke** button makes DSH ask again.
 - It works in the background where it can. Taking over the mouse and keyboard needs a separate yes.
-- It can draw and paint with a pen: smooth curves with pressure and tilt, and hundreds of strokes in one step. Positions belong to the canvas, so they still fit after zooming. Between steps the agent looks at a sharp picture of the canvas and corrects itself. It sees single pictures, not a video. This was tested with a small paint program, not yet with Photoshop.
+- It can draw and paint with a pen: smooth curves with pressure and tilt, and hundreds of strokes in one step. Positions belong to the canvas, so they still fit after zooming. While it draws, DSH watches the window and corrects the strokes that are still to come: it follows a canvas that moves, and makes up for a brush that trails the pen. Between steps the agent looks at a sharp picture of the canvas. It sees single pictures, not a video. This was tested with a small paint program, not yet with Photoshop.
 - It can open Control Center and use its switches and sliders, such as Wi-Fi, sound and brightness. DSH asks you first, as for any app, and closes it again when the agent is done.
 - **Live view** shows you the window the agent works in, with its pointer and what it is doing. You can switch it off. Those pictures stay on your Mac. The screenshots the agent takes for its own work go to the model you chose.
 
@@ -165,7 +165,7 @@ Earlier versions of this page gave targets and early measurements for start time
 | Check | Result |
 |---|---|
 | Tests of the changed Rust packages, 31 December | 4,266 passed, 0 failed, 58 ignored |
-| Tests of the packages changed later that day, for drawing, Control Center and attachments | 2,859 passed, 0 failed, 36 ignored |
+| Tests of the packages changed later that day, for drawing, Control Center and attachments | 2,904 passed, 0 failed, 37 ignored |
 | Tests of GPUI with DSH's changes | 123 passed, 0 failed |
 | Plugins | 283 compared with the original, see [Plugins](#plugins) |
 | Looks | New screens are looked at in the running app, light and dark, wide and narrow |
@@ -206,7 +206,7 @@ GitHub's checks cover the original TypeScript app and run only on pull requests.
 | 28 December | Thousands of subagents in one chat, ultracode, and sign-in with an Anthropic Console account |
 | 29 December | The 106 plugins are compared again, also in Safari's engine. Plugins can start helpers that they share. After a search for bugs in the Rust code, 13 faults are fixed. 25 less serious reports are still open |
 | 30 December | The original's 0.4.0-rc.2 is taken over, with the exceptions named above. Office files open in a live preview, and tabs can float. Long runs show up to 2,048 rows of steps instead of losing them early. All but two of the open reports are fixed |
-| 31 December | The plugins area and the automation page follow the original's 0.4.0-rc.2. Background tasks can use a model of their own. Suggested follow-ups are written the way you type, with any model. The last two open reports are fixed. The bundled JavaScript packages and the model list are those of 0.4.0-rc.2. A long chat's Trajectory opens without a freeze. Computer use can draw with a pen and use Control Center. Starting a second DSH from a chat can no longer delete attachments |
+| 31 December | The plugins area and the automation page follow the original's 0.4.0-rc.2. Background tasks can use a model of their own. Suggested follow-ups are written the way you type, with any model. The last two open reports are fixed. The bundled JavaScript packages and the model list are those of 0.4.0-rc.2. A long chat's Trajectory opens without a freeze. Computer use can draw with a pen, corrects the strokes while it draws, and can use Control Center. Starting a second DSH from a chat can no longer delete attachments |
 
 ## Build it yourself
 
