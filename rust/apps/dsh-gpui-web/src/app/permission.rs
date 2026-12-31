@@ -791,11 +791,12 @@ impl Hero {
         self.settings.general.permission.as_ref().or(self.cached_permission.as_ref())
     }
 
-    /// Queue the default permission for the session about to open, unless a
-    /// preset was already picked for it.
+    /// Queue the permission the start page shows for the session about to
+    /// open, unless a preset was already picked for it.
     pub(super) fn pin_default_permission(&mut self) {
         if self.permission.pending.is_none() {
-            self.permission.pending = self.settings.general.permission.clone();
+            let shown = self.shown_permission().map_or(DEFAULT, String::as_str).to_owned();
+            self.permission.pending = Some(shown);
         }
     }
 
@@ -1073,6 +1074,39 @@ mod tests {
             chat.pin_default_permission();
             chat.dispatch_permission(window, cx);
             assert_eq!(chat.permission.saving.as_deref(), Some("read-only"));
+        });
+    }
+
+    /// The Host reports no default until one is chosen, and the start page then
+    /// shows workspace write; an unused chat left with full access follows it.
+    #[gpui::test]
+    fn an_unused_chat_with_full_access_gets_the_permission_the_page_shows(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (chat, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        cx.run_until_parked();
+        chat.update_in(cx, |chat, window, cx| {
+            assert!(chat.settings.general.permission.is_none());
+            for (cached, expected) in [(None, DEFAULT), (Some("read-only"), "read-only")] {
+                chat.cached_permission = cached.map(str::to_owned);
+                chat.permission.enter_chat();
+                chat.turn.session = Some("blank".to_owned());
+                chat.turn.snapshot_ready = true;
+                chat.turn.projections.borrow_mut().permissions =
+                    Some(super::super::chat::Permissions { current_value: Some(FULL.to_owned()) });
+                chat.pin_default_permission();
+                chat.dispatch_permission(window, cx);
+                assert_eq!(chat.permission.saving.as_deref(), Some(expected));
+            }
+
+            // A preset picked on the page stays.
+            chat.permission.enter_chat();
+            chat.permission.pending = Some(FULL.to_owned());
+            chat.pin_default_permission();
+            assert_eq!(chat.permission.pending.as_deref(), Some(FULL));
         });
     }
 

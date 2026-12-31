@@ -1064,6 +1064,7 @@ impl Hero {
                 }
                 self.fetch_prompt_suggestion(id.to_owned(), window, cx);
             } else {
+                self.forget_prepared_session();
                 self.sync_codex_choices(window, cx);
             }
             self.switch_from(left, window, cx);

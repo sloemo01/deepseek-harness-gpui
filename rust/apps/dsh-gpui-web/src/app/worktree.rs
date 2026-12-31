@@ -142,6 +142,12 @@ impl Hero {
         };
     }
 
+    /// Let a start page opened again ask for its empty Session again. Without
+    /// one it hides a worktree that Session already has a request for.
+    pub(super) fn forget_prepared_session(&mut self) {
+        self.worktree.prepared = None;
+    }
+
     /// New Session works on an empty Session from the start while the option
     /// can show, as the original does; the Host keeps the request there.
     pub(super) fn prepare_worktree_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1590,6 +1596,27 @@ fn details(creation: &CreationView, copy: ForgeCopy, cx: &App) -> impl IntoEleme
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The empty Session keeps its worktree request across a restart. A start
+    /// page that is opened again has to open it, or the request stays hidden.
+    #[gpui::test]
+    fn a_start_page_opened_again_asks_for_its_session_again(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let (chat, cx) = cx.add_window_view(|window, cx| Hero::new(window, cx));
+        cx.run_until_parked();
+        chat.update_in(cx, |chat, window, cx| {
+            let asked = Some((Some("workspace".to_owned()), "standard".to_owned()));
+            chat.worktree.prepared = asked.clone();
+            chat.reset_worktree();
+            assert_eq!(chat.worktree.prepared, asked, "a failed creation is not repeated by itself");
+            chat.open_session(None, window, cx);
+            assert_eq!(chat.worktree.prepared, None);
+        });
+    }
 
     #[test]
     fn a_refused_name_goes_back_to_the_dialog() {
