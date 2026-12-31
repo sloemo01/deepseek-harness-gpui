@@ -85,23 +85,28 @@ fn words(name: &str) -> (Vec<String>, usize) {
     (words, named)
 }
 
-/// The one of `names` that `query` means without being it: the same but for
-/// a version, or else one that has its words in a row. `Err` lists several.
-fn nearly<'a>(query: &str, names: impl Iterator<Item = &'a str>) -> Result<Option<&'a str>, Vec<&'a str>> {
+/// The application that `query` means without being its name: the same but
+/// for a version, or else one that has its words in a row. `names` gives for
+/// each the name people see and the one it calls itself; the answer is the
+/// first. `Err` lists several.
+fn nearly<'a>(query: &str, names: impl Iterator<Item = [&'a str; 2]>) -> Result<Option<&'a str>, Vec<&'a str>> {
     let (asked, bare) = words(query);
     if asked.is_empty() {
         return Ok(None);
     }
-    let mut names: Vec<&str> = names.collect();
+    let mut names: Vec<_> = names.collect();
     names.sort_unstable();
     names.dedup();
     // A version the agent gave has to be the application's.
-    let same = |name: &&&str| {
+    let same = |name: &str| {
         let (words, named) = words(name);
         words[..named] == asked[..bare] && (bare == asked.len() || named == words.len())
     };
-    let within = |name: &&&str| words(name).0.windows(asked.len()).any(|part| part == asked);
-    for near in [names.iter().filter(same).copied().collect::<Vec<_>>(), names.iter().filter(within).copied().collect()] {
+    let within = |name: &str| words(name).0.windows(asked.len()).any(|part| part == asked);
+    let tests: [&dyn Fn(&str) -> bool; 2] = [&same, &within];
+    for test in tests {
+        let mut near: Vec<_> = names.iter().filter(|both| both.iter().any(|name| test(name))).map(|both| both[0]).collect();
+        near.dedup();
         match near.len() {
             0 => {}
             1 => return Ok(Some(near[0])),
@@ -118,6 +123,7 @@ fn installed(query: &str) -> Result<Value, String> {
         .iter()
         .filter(|app| {
             app.name.eq_ignore_ascii_case(query)
+                || shown(app).eq_ignore_ascii_case(query)
                 || app.bundle_id.as_deref() == Some(control_center::BUNDLE_ID) && control_center::is_meant(query)
                 || app.bundle_id.as_deref() == Some(query)
                 || app.launch_path.as_deref() == Some(path)
@@ -125,9 +131,9 @@ fn installed(query: &str) -> Result<Value, String> {
         .cloned()
         .collect();
     if exact.is_empty() {
-        match nearly(query, all.iter().map(|app| app.name.as_str())) {
+        match nearly(query, all.iter().map(|app| [shown(app), app.name.as_str()])) {
             Ok(None) => {}
-            Ok(Some(name)) => exact = all.iter().filter(|app| app.name == name).cloned().collect(),
+            Ok(Some(name)) => exact = all.iter().filter(|app| shown(app) == name).cloned().collect(),
             Err(several) => {
                 let several = several.into_iter().take(MOST_NAMED).collect::<Vec<_>>().join(", ");
                 return Err(format!("No application matches {query}. It could be one of these: {several}."));
@@ -153,10 +159,25 @@ fn installed(query: &str) -> Result<Value, String> {
     match found.len() {
         0 => Err(format!("No application matches {query}. Call list_apps for the exact names.")),
         1 => Ok(found.remove(0)),
-        several => Err(format!(
-            "{several} applications match {query}. Use the bundle ID or path from list_apps."
-        )),
+        _ => Err(several(query, &found)),
     }
+}
+
+/// Refuse a name that several applications have, such as two versions of one,
+/// with the paths that tell them apart.
+fn several(query: &str, found: &[Value]) -> String {
+    let paths: Vec<_> = found.iter().filter_map(|app| app["path"].as_str()).take(MOST_NAMED).collect();
+    let which = match paths.is_empty() {
+        true => "Use the bundle ID or path from list_apps.".into(),
+        false => format!("Name the one you mean by its path: {}.", paths.join(", ")),
+    };
+    format!("{} applications match {query}. {which}", found.len())
+}
+
+/// The name people see for an application, see [`describe`].
+fn shown(app: &apps::AppInfo) -> &str {
+    let bundle = app.launch_path.as_deref().map(Path::new).and_then(Path::file_stem);
+    bundle.and_then(|name| name.to_str()).unwrap_or(&app.name)
 }
 
 /// The name people see is the bundle's; a process can be called something
@@ -279,7 +300,7 @@ mod tests {
             "Visual Studio Code",
             "Notes",
         ];
-        let near = |query: &str| nearly(query, names.into_iter());
+        let near = |query: &str| nearly(query, names.into_iter().map(|name| [name, name]));
         assert_eq!(near("Adobe Photoshop"), Ok(Some("Adobe Photoshop 2026")));
         assert_eq!(near("photoshop"), Ok(Some("Adobe Photoshop 2026")));
         assert_eq!(near("Chrome"), Ok(Some("Google Chrome")));
@@ -291,5 +312,21 @@ mod tests {
         assert_eq!(near("Shop"), Ok(None));
         assert_eq!(near("Note"), Ok(None));
         assert_eq!(near(""), Ok(None));
+        // An application can call itself something else than people see.
+        let both = || [["Adobe Paint 2026", "Paint"], ["Adobe Paint 2026", "Paint"], ["Notes", "Notes"]].into_iter();
+        assert_eq!(nearly("Adobe Paint", both()), Ok(Some("Adobe Paint 2026")));
+        assert_eq!(nearly("Paint 2026", both()), Ok(Some("Adobe Paint 2026")));
+        assert_eq!(nearly("Paint", both()), Ok(Some("Adobe Paint 2026")));
+    }
+
+    #[test]
+    fn a_name_of_two_versions_is_answered_with_their_paths() {
+        let version = |year: &str| json!({ "bundleId": "com.example.paint", "name": "Paint", "path": format!("/Applications/Paint {year}.app"), "pid": null });
+        assert_eq!(
+            several("Paint", &[version("2026"), version("2027")]),
+            "2 applications match Paint. Name the one you mean by its path: /Applications/Paint 2026.app, /Applications/Paint 2027.app."
+        );
+        let running = json!({ "bundleId": null, "name": "Paint", "path": null, "pid": 7 });
+        assert_eq!(several("Paint", &[running.clone(), running]), "2 applications match Paint. Use the bundle ID or path from list_apps.");
     }
 }
