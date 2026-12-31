@@ -80,7 +80,8 @@ pub const DEFAULT_RUNTIME_VERSION: &str =
 
 /// The last release of the line before this one. Its plugin interfaces are
 /// still answered beside the current ones.
-const EARLIER_RUNTIME_VERSION: &str = "0.3.0-rc.4";
+const EARLIER_RUNTIME_VERSION: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../cordis/src/js_bridge/earlier_version.txt")).trim_ascii();
 
 /// Whether a plugin that asks for `range` runs on `runtime_version`, or on the
 /// earlier line that the release this build ships still serves.

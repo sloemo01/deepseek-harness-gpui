@@ -4372,7 +4372,19 @@ const SHIM_EXPORTS = new Map([
     `  return globalThis[Symbol.for('dsh.bridge.parseDocument')](real.parseDocument, text, options);`,
     '}',
   ]],
+  ['semver', []],
 ]);
+const SHIM_DEFAULTS = new Map([['semver', `globalThis[Symbol.for('dsh.bridge.semver')](real.default)`]]);
+// `@deepseek-ai/dsh-app-boot` leaves plugins out of the profile that ask for
+// another version. The app also runs those for the line before this one, and a
+// plugin that is left out could not save its settings.
+const SHIPPED_VERSION = `"#, include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../VERSION")), r#"`.trim();
+const EARLIER_VERSION = `"#, include_str!("earlier_version.txt"), r#"`.trim();
+globalThis[Symbol.for('dsh.bridge.semver')] = (semver) => ({
+  ...semver,
+  satisfies: (version, range, options) => semver.satisfies(version, range, options)
+    || (version === SHIPPED_VERSION && semver.satisfies(EARLIER_VERSION, range, options)),
+});
 // `parseEntryYaml` of `@deepseek-ai/dsh-app-boot` reads every patch file of the
 // profile again each time a plugin asks for the settings, about ten times
 // while the app starts. Its next call with the same text gets a copy of the
@@ -4400,7 +4412,7 @@ globalThis[Symbol.for('dsh.bridge.parseDocument')] = (parse, text, options) => {
   return document;
 };
 const shimmedFor = (specifier, parentURL) => SHIM_EXPORTS.has(specifier)
-  && (specifier !== 'yaml' || /\/@deepseek-ai\/dsh-app-boot\//.test(parentURL ?? ''));
+  && (!['yaml', 'semver'].includes(specifier) || /\/@deepseek-ai\/dsh-app-boot\//.test(parentURL ?? ''));
 
 function installSessionRecordHook() {
   if (typeof NodeModuleApi.registerHooks !== 'function') {
@@ -4432,7 +4444,7 @@ function installSessionRecordHook() {
       fs.writeFileSync(file, [
         `import * as real from ${real};`,
         `export * from ${real};`,
-        'export default real.default;',
+        `export default ${SHIM_DEFAULTS.get(specifier) ?? 'real.default'};`,
         ...SHIM_EXPORTS.get(specifier),
         '',
       ].join('\n'), { mode: 0o600 });
@@ -23813,6 +23825,52 @@ try {
 "#
         .replace("__PLUGIN__", &plugin);
         run_worker_module_driver("profile-files", &driver, "profile-files-passed");
+    }
+
+    /// The app runs plugins for the line before this one, so the packages that
+    /// read the profile again must keep them.
+    #[test]
+    fn the_profile_keeps_plugins_for_the_earlier_line() {
+        let fixture = tempfile::tempdir().expect("fixture directory");
+        let modules = fixture.path().join("node_modules");
+        let write = |name: &str, text: &str| {
+            let file = modules.join(name);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        };
+        write("semver/package.json", r#"{"name":"semver","main":"./index.js"}"#);
+        write(
+            "semver/index.js",
+            "exports.valid = (version) => version;\nexports.satisfies = (version, range, options) => options.includePrerelease && range.split(' || ').includes(version);\n",
+        );
+        for package in ["dsh-app-boot", "dsh-other"] {
+            write(
+                &format!("@deepseek-ai/{package}/package.json"),
+                &format!(r#"{{"name":"@deepseek-ai/{package}","type":"module","exports":"./index.js"}}"#),
+            );
+            write(
+                &format!("@deepseek-ai/{package}/index.js"),
+                "import semver, { valid } from 'semver';\nexport const runs = (version, range) => semver.satisfies(version, range, { includePrerelease: true });\nexport const checked = [semver.valid('1'), valid('2')];\n",
+            );
+        }
+        write("../plugin.mjs", "export * as boot from '@deepseek-ai/dsh-app-boot';\nexport * as other from '@deepseek-ai/dsh-other';\n");
+        let driver = r#"
+try {
+  const { boot, other } = await import(pathToFileURL(__PLUGIN__).href);
+  const shipped = __SHIPPED__, earlier = __EARLIER__;
+  const seen = [boot.runs(shipped, shipped), boot.runs(shipped, earlier), boot.runs(shipped, '0.1.0'), boot.runs('9.0.0', earlier), other.runs(shipped, earlier), boot.checked];
+  if (JSON.stringify(seen) !== '[true,true,false,false,false,["1","2"]]') throw new Error(JSON.stringify(seen));
+  writeErr('earlier-line-passed');
+  process.exit(0);
+} catch (error) {
+  writeErr(error?.stack ?? error);
+  process.exit(1);
+}
+"#
+        .replace("__PLUGIN__", &json!(modules.with_file_name("plugin.mjs")).to_string())
+        .replace("__SHIPPED__", &json!(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../VERSION")).trim()).to_string())
+        .replace("__EARLIER__", &json!(include_str!("earlier_version.txt").trim()).to_string());
+        run_worker_module_driver("earlier-line", &driver, "earlier-line-passed");
     }
 
     #[tokio::test]
