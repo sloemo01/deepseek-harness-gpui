@@ -535,7 +535,8 @@ impl Hero {
             return Some(card.child(words(local_copy(NO_LIMITS, cx), cx)));
         }
         let now = now();
-        let tiles = usage.windows.iter().filter(|window| window.live(now)).map(|window| tile(window, now, cx));
+        let tiles = usage.windows.iter().filter(|window| window.live(now))
+            .map(|window| tile(window, now, cx).flex_grow().flex_basis(px(190.)));
         let paced = usage.windows.iter().any(|w| w.live(now) && w.even(now).is_some());
         Some(
             card.child(div().flex().flex_wrap().gap(px(6.)).children(tiles))
@@ -576,11 +577,11 @@ fn tile(window: &Window, now: i64, cx: &App) -> Div {
             .text_color(p.alias_label_tertiary)
             .child(resets_at(&json!(at), "resets", cx))
     });
+    let kind = window.kind.to_string();
     div()
+        .debug_selector(move || format!("claude-usage-{kind}"))
         .flex()
         .flex_col()
-        .flex_grow()
-        .flex_basis(px(190.))
         .min_w_0()
         .gap(px(6.))
         .px(px(12.))
@@ -728,6 +729,43 @@ mod tests {
         assert_eq!(reopened.windows.iter().map(|w| w.kind).collect::<Vec<_>>(), ["week", "spend"]);
         reopened.expire(6 * HOUR + 7 * 24 * HOUR);
         assert_eq!(reopened.windows.iter().map(|w| w.kind).collect::<Vec<_>>(), ["spend"]);
+    }
+
+    struct OpenDetails {
+        hero: gpui::Entity<Hero>,
+        state: Usage,
+    }
+
+    impl gpui::Render for OpenDetails {
+        fn render(&mut self, _: &mut GpuiWindow, cx: &mut Context<Self>) -> impl IntoElement {
+            let owner = self.hero.downgrade();
+            div().size_full().flex().items_end().children(
+                self.state.chip(DisplayMode::Percent, "opus", "Opus", 250., &owner, cx).map(|(_, chip)| chip),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn a_window_in_the_details_is_as_tall_as_what_it_says(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            dsh_ui_prelude::Theme::init(cx, dsh_ui_prelude::Appearance::Dark);
+            dsh_ui_prelude::Catalog::init(cx, dsh_ui_prelude::Locale::En);
+            dsh_ui_prelude::components::InputModality::init(cx);
+        });
+        let resets = |hours: i64| jiff::Timestamp::from_second(now() + hours * HOUR).unwrap().to_string();
+        let mut state = read(json!({ "at": now(), "windows": [
+            {"kind": "session", "used": 2.0, "resetsAt": resets(1)},
+            {"kind": "week", "used": 55.0, "resetsAt": resets(24)},
+        ] }));
+        state.popup.open = true;
+        let (_, cx) = cx.add_window_view(|window, cx| OpenDetails { hero: cx.new(|cx| Hero::new(window, cx)), state });
+        cx.run_until_parked();
+        let session = cx.debug_bounds("claude-usage-session").expect("the five hours");
+        let week = cx.debug_bounds("claude-usage-week").expect("the week");
+        for card in [session, week] {
+            assert!(card.size.height > px(60.) && card.size.height < px(100.), "{card:?}");
+        }
+        assert_eq!(week.top() - session.bottom(), px(6.));
     }
 
     #[gpui::test]
