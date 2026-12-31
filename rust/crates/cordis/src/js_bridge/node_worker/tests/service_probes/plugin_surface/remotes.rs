@@ -236,6 +236,17 @@ pub(super) fn observe(rust: &Path, original: &Rows) -> Rows {
             native(&function(&src, "register_on"), &mut wires);
         }
     }
+    if mounted.contains("file_bytes::register(") {
+        let body = function(&source(rust, "apps/web/src/backend/file_bytes.rs"), "register");
+        if body.contains(".register(RegisteredRemoteMethod{") {
+            for args in body.split("descriptor:descriptor(").skip(1) {
+                let mut args = args.split(',').map(literal);
+                if let (Some(Some(ns)), Some(Some(method))) = (args.next(), args.next()) {
+                    wires.insert(format!("{ns}/{method}"));
+                }
+            }
+        }
+    }
     for module in ["cua_ptc", "cua_access", "live_view"] {
         if !mounted.contains(&format!("{module}::register(")) {
             continue;
