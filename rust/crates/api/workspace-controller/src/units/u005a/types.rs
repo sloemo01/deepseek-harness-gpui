@@ -43,11 +43,38 @@ pub struct DirectoryListing {
     pub truncated: bool,
 }
 
+/// One folder of an environment.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EnvironmentResource {
+    pub kind: String,
+    pub path: String,
+}
+
+impl EnvironmentResource {
+    pub fn directory(path: impl Into<String>) -> Self {
+        Self { kind: "dir".into(), path: path.into() }
+    }
+}
+
+/// The folders of a Workspace as 0.4 sends them, in a record of their own. DSH
+/// stores them with the Workspace, so the environment has the Workspace's id.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EnvironmentView {
+    pub environment_id: WorkspaceId,
+    /// The main folder first.
+    pub resources: Vec<EnvironmentResource>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
 /// One durable Workspace projected for browser consumers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceView {
     pub workspace_id: WorkspaceId,
+    #[serde(default)]
+    pub default_environment_id: WorkspaceId,
     pub path: String,
     pub title: String,
     pub session_ids: Vec<SessionId>,
@@ -56,6 +83,20 @@ pub struct WorkspaceView {
     /// The folders after `path`, the main one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub other_folders: Vec<String>,
+}
+
+impl WorkspaceView {
+    pub fn environment(&self) -> EnvironmentView {
+        EnvironmentView {
+            environment_id: self.default_environment_id.clone(),
+            resources: std::iter::once(&self.path)
+                .chain(&self.other_folders)
+                .map(EnvironmentResource::directory)
+                .collect(),
+            created_at: self.created_at.clone(),
+            updated_at: self.updated_at.clone(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -178,6 +219,9 @@ pub struct WorkspacePinValue {
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceBaseline {
     pub items: Vec<WorkspaceView>,
+    /// The environment of each Workspace in `items`, in the same order.
+    #[serde(default)]
+    pub environments: Vec<EnvironmentView>,
     pub archived_session_ids: Vec<SessionId>,
     pub pinned_session_ids: Vec<SessionId>,
 }
@@ -207,6 +251,14 @@ pub enum WorkspaceFollowIncrement {
     Pinned {
         #[serde(rename = "pinnedSessionIds")]
         pinned_session_ids: Vec<SessionId>,
+    },
+    Environment {
+        environment: Box<EnvironmentView>,
+    },
+    #[serde(rename = "environmentRemoved")]
+    EnvironmentRemoved {
+        #[serde(rename = "environmentId")]
+        environment_id: WorkspaceId,
     },
 }
 
@@ -238,6 +290,14 @@ pub enum WorkspaceFollowFrame {
     Pinned {
         #[serde(rename = "pinnedSessionIds")]
         pinned_session_ids: Vec<SessionId>,
+    },
+    Environment {
+        environment: Box<EnvironmentView>,
+    },
+    #[serde(rename = "environmentRemoved")]
+    EnvironmentRemoved {
+        #[serde(rename = "environmentId")]
+        environment_id: WorkspaceId,
     },
 }
 

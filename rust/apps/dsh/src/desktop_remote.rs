@@ -3002,6 +3002,8 @@ mod tests {
             let text = frame.into_text().expect("workspace/follow frame is text");
             serde_json::from_str::<Value>(&text).expect("frame is JSON")
         };
+        let created_folders = read_frame(&mut socket).await;
+        assert_eq!(created_folders["value"]["type"], "environment");
         let created_upsert = read_frame(&mut socket).await;
         assert_eq!(created_upsert["value"]["type"], "upsert");
         let created_order = read_frame(&mut socket).await;

@@ -642,6 +642,9 @@ async fn workspace_follow_generation(
                         workspace_api::WorkspaceFollowFrame::Pinned { pinned_session_ids } => {
                             model.replace_pinned(pinned_session_ids);
                         }
+                        // The Workspace rows carry their folders themselves.
+                        workspace_api::WorkspaceFollowFrame::Environment { .. }
+                        | workspace_api::WorkspaceFollowFrame::EnvironmentRemoved { .. } => {}
                     }
                 }
                 Some("error") => {

@@ -22652,6 +22652,7 @@ mod tests {
     fn workspace(id: &str, path: &str, session_ids: &[&str]) -> workspace_api::WorkspaceView {
         workspace_api::WorkspaceView {
             workspace_id: id.to_owned(),
+            default_environment_id: id.to_owned(),
             path: path.to_owned(),
             title: id.to_owned(),
             session_ids: session_ids.iter().map(|id| (*id).to_owned()).collect(),

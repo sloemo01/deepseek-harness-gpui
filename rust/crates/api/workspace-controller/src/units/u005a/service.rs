@@ -65,6 +65,12 @@ pub fn filter_baseline(
     access: &dyn WorkspaceAccess,
 ) -> WorkspaceBaseline {
     WorkspaceBaseline {
+        environments: baseline
+            .items
+            .iter()
+            .filter(|workspace| access.allows_workspace(&workspace.workspace_id))
+            .map(WorkspaceView::environment)
+            .collect(),
         items: baseline
             .items
             .iter()
@@ -481,6 +487,7 @@ mod tests {
         let baseline = WorkspaceBaseline {
             items: vec![WorkspaceView {
                 workspace_id: "w".into(),
+                default_environment_id: "w".into(),
                 path: "/x".into(),
                 title: "x".into(),
                 session_ids: vec!["a".into(), "b".into()],
@@ -488,6 +495,7 @@ mod tests {
                 updated_at: "2".into(),
                 other_folders: Vec::new(),
             }],
+            environments: Vec::new(),
             archived_session_ids: vec!["a".into(), "b".into()],
             pinned_session_ids: vec!["b".into()],
         };

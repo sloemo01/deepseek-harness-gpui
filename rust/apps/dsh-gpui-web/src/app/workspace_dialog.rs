@@ -112,13 +112,18 @@ fn renamed(value: &str, saved: &str) -> Option<String> {
 
 #[derive(Deserialize)]
 struct CheckedResources {
-    unavailable: HashSet<String>,
+    unavailable: Vec<CheckedResource>,
+}
+
+#[derive(Deserialize)]
+struct CheckedResource {
+    path: String,
 }
 
 pub(super) async fn check_folders(paths: &[String]) -> Result<HashSet<String>, String> {
     transport::unary::<CheckedResources>(CHECK, json!({"request": {"resources": resources(paths)}}))
         .await
-        .map(|checked| checked.unavailable)
+        .map(|checked| checked.unavailable.into_iter().map(|resource| resource.path).collect())
 }
 
 #[derive(Clone, Copy)]

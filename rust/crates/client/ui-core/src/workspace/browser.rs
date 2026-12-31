@@ -54,6 +54,9 @@ pub enum WorkspaceFollowFrame {
         #[serde(rename = "pinnedSessionIds")]
         pinned_session_ids: Vec<SessionId>,
     },
+    /// The folders of a Workspace, which its row carries too.
+    Environment {},
+    EnvironmentRemoved {},
 }
 
 /// Complete client projection of the Workspace feed. Feed generations always
@@ -103,6 +106,7 @@ impl WorkspaceProjection {
             WorkspaceFollowFrame::Pinned { pinned_session_ids } => {
                 self.pinned_session_ids = pinned_session_ids;
             }
+            WorkspaceFollowFrame::Environment {} | WorkspaceFollowFrame::EnvironmentRemoved {} => {}
         }
     }
 
@@ -212,6 +216,14 @@ mod tests {
         assert_eq!(projection.state, WorkspaceStreamState::Loading);
         assert!(!projection.rows_ready());
 
+        for folders in [
+            r#"{"type":"environment","environment":{"environmentId":"w","resources":[]}}"#,
+            r#"{"type":"environmentRemoved","environmentId":"w"}"#,
+        ] {
+            let before = projection.clone();
+            projection.apply(serde_json::from_str(folders).unwrap());
+            assert_eq!(projection, before);
+        }
         projection.apply(WorkspaceFollowFrame::Baseline {
             value: Box::new(WorkspaceBaseline {
                 items: vec![workspace("a")],

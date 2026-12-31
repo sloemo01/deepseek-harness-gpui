@@ -767,6 +767,7 @@ mod tests {
         let mut invalidations = model.invalidations();
         model.replace_baseline(WorkspaceBaseline {
             items: Vec::new(),
+            environments: Vec::new(),
             archived_session_ids: Vec::new(),
             pinned_session_ids: Vec::new(),
         });
@@ -789,6 +790,7 @@ mod tests {
         let model = model();
         let workspace = WorkspaceView {
             workspace_id: "workspace".into(),
+            default_environment_id: "workspace".into(),
             path: "/tmp/workspace".into(),
             title: "Workspace".into(),
             session_ids: Vec::new(),
@@ -798,12 +800,14 @@ mod tests {
         };
         model.replace_baseline(WorkspaceBaseline {
             items: vec![workspace.clone()],
+            environments: Vec::new(),
             archived_session_ids: Vec::new(),
             pinned_session_ids: Vec::new(),
         });
         model.remove_view("workspace");
         model.replace_baseline(WorkspaceBaseline {
             items: vec![workspace],
+            environments: Vec::new(),
             archived_session_ids: Vec::new(),
             pinned_session_ids: Vec::new(),
         });

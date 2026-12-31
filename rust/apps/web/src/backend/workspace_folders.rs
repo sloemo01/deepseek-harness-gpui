@@ -8,32 +8,28 @@ use dsh_workspace_workspace::units::u036b::{
     WorkspaceFoldersError, WorkspaceId, folder_available,
 };
 
-use super::*;
+use dsh_api_workspace_controller::units::u005a::EnvironmentResource;
 
-#[derive(Deserialize, Serialize)]
-struct Resource {
-    kind: String,
-    path: String,
-}
+use super::*;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct UpdateRequest {
     environment_id: String,
-    resources: Vec<Resource>,
-    previous_resources: Option<Vec<Resource>>,
+    resources: Vec<EnvironmentResource>,
+    previous_resources: Option<Vec<EnvironmentResource>>,
 }
 
 #[derive(Deserialize)]
 struct CheckRequest {
-    resources: Vec<Resource>,
+    resources: Vec<EnvironmentResource>,
 }
 
 fn invalid(message: impl Into<String>) -> RemoteFailure {
     failure("workspace/environment-resources-invalid", message)
 }
 
-fn folders_of(resources: Vec<Resource>) -> Result<Vec<String>, RemoteFailure> {
+fn folders_of(resources: Vec<EnvironmentResource>) -> Result<Vec<String>, RemoteFailure> {
     resources
         .into_iter()
         .map(|resource| match resource.kind.as_str() {
@@ -109,16 +105,7 @@ impl BrowserBackend {
                 WorkspaceFoldersError::Storage(message) => internal(message),
             })?;
         self.emit_workspace_upsert(&workspace);
-        let resources = std::iter::once(workspace.path())
-            .chain(workspace.other_folders())
-            .map(|path| Resource {
-                kind: "dir".into(),
-                path,
-            })
-            .collect::<Vec<_>>();
-        Ok(
-            json!({ "environment": { "environmentId": request.environment_id, "resources": resources } }),
-        )
+        Ok(json!({ "environment": workspace_view(&workspace).environment() }))
     }
 }
 
@@ -129,6 +116,7 @@ async fn check_resources(request: CheckRequest) -> Result<Value, RemoteFailure> 
         folders
             .into_iter()
             .filter(|path| !folder_available(path))
+            .map(EnvironmentResource::directory)
             .collect::<Vec<_>>()
     })
     .await

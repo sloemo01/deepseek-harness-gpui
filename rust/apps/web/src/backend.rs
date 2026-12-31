@@ -970,6 +970,7 @@ fn event(kind: &str, seq: u64, data: Value) -> Result<EventEnvelope, RemoteFailu
 fn workspace_view(workspace: &dsh_workspace_workspace::units::u036b::Workspace) -> WorkspaceView {
     WorkspaceView {
         workspace_id: workspace.id.as_str().to_owned(),
+        default_environment_id: workspace.id.as_str().to_owned(),
         path: workspace.path(),
         title: workspace.title(),
         session_ids: workspace
@@ -1001,12 +1002,14 @@ fn workspace_baseline(
     workspace: &WorkspaceRegistry,
     trash: &crate::session_trash::TrashStore,
 ) -> WorkspaceBaseline {
+    let items: Vec<_> = workspace
+        .list()
+        .iter()
+        .map(|workspace| untrashed_workspace_view(trash, workspace))
+        .collect();
     WorkspaceBaseline {
-        items: workspace
-            .list()
-            .iter()
-            .map(|workspace| untrashed_workspace_view(trash, workspace))
-            .collect(),
+        environments: items.iter().map(WorkspaceView::environment).collect(),
+        items,
         archived_session_ids: workspace
             .archived_session_ids()
             .into_iter()
@@ -1287,11 +1290,36 @@ fn workspace_follow_stream(
     // mutation in the inverse order can otherwise be absent from both frames.
     let mut receiver = events.subscribe();
     let baseline = workspace_baseline(workspace, trash);
+    let mut folders: HashMap<_, _> = baseline
+        .environments
+        .iter()
+        .map(|environment| (environment.environment_id.clone(), environment.resources.clone()))
+        .collect();
     stream! {
         yield Ok(Some(serde_json::to_value(WorkspaceFollowFrame::Baseline { value: Box::new(baseline) }).unwrap_or(Value::Null)));
         loop {
             match receiver.recv().await {
-                Ok(frame) => yield Ok(Some(serde_json::to_value(frame).unwrap_or(Value::Null))),
+                Ok(frame) => {
+                    // As in 0.4, new folders arrive before the Workspace that has them.
+                    if let WorkspaceFollowFrame::Upsert { workspace } = &frame {
+                        let environment = workspace.environment();
+                        let id = &environment.environment_id;
+                        if folders.get(id) != Some(&environment.resources) {
+                            folders.insert(id.clone(), environment.resources.clone());
+                            let changed = WorkspaceFollowFrame::Environment { environment: Box::new(environment) };
+                            yield Ok(Some(serde_json::to_value(changed).unwrap_or(Value::Null)));
+                        }
+                    }
+                    let removed = match &frame {
+                        WorkspaceFollowFrame::Remove { workspace_id } => folders.remove_entry(workspace_id),
+                        _ => None,
+                    };
+                    yield Ok(Some(serde_json::to_value(frame).unwrap_or(Value::Null)));
+                    if let Some((environment_id, _)) = removed {
+                        let removed = WorkspaceFollowFrame::EnvironmentRemoved { environment_id };
+                        yield Ok(Some(serde_json::to_value(removed).unwrap_or(Value::Null)));
+                    }
+                }
                 Err(broadcast::error::RecvError::Lagged(_)) => {
                     yield Err(failure("gateway/internal", "workspace follow stream lagged"));
                     break;
@@ -21262,12 +21290,66 @@ export function apply(ctx) {
         );
         let added = update(vec![main.clone(), extra.clone()], vec![main.clone()]).await.unwrap();
         assert_eq!(added["environment"]["resources"], json!([main, extra]));
+        for field in ["createdAt", "updatedAt"] {
+            assert!(added["environment"][field].is_string(), "the page orders two answers by their times");
+        }
+        let gone = json!({ "kind": "dir", "path": root.path().join("gone") });
+        let checked = invoke(&dispatcher, "workspace", "checkResources", json!({"request": {"resources": [extra, gone]}}))
+            .await.unwrap();
+        assert_eq!(checked, json!({ "unavailable": [gone] }));
         update(vec![main.clone()], vec![main.clone(), extra.clone()]).await.unwrap();
         let refused = update(vec![main.clone(), extra.clone()], vec![main.clone(), extra])
             .await.unwrap_err();
         assert_eq!(refused.code, "workspace/environment-changed");
         let saved = update(vec![main.clone()], vec![main.clone()]).await.unwrap();
         assert_eq!(saved["environment"]["resources"], json!([main]));
+    }
+
+    /// The original's page joins a Workspace to its folders by `defaultEnvironmentId`.
+    #[tokio::test]
+    async fn the_workspace_stream_carries_the_folders_as_environments() {
+        use futures::StreamExt as _;
+        let root = tempfile::tempdir().unwrap();
+        let folder = |name: &str| {
+            let path = root.path().join(name);
+            std::fs::create_dir(&path).unwrap();
+            std::fs::canonicalize(&path).unwrap().display().to_string()
+        };
+        let (main, extra) = (folder("main"), folder("extra"));
+        let backend = browse_backend(&root.path().join("state"), None).await;
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        let mut stream = backend.workspace_follow_stream();
+        let mut next = async || stream.next().await.unwrap().unwrap().unwrap();
+        assert_eq!(next().await["value"]["environments"], json!([]));
+
+        let created = invoke(&dispatcher, "workspace", "create", json!({"request": {"path": main}})).await.unwrap();
+        let id = created["workspace"]["workspaceId"].clone();
+        assert_eq!(created["workspace"]["defaultEnvironmentId"], id);
+        let dir = |path: &str| json!({ "kind": "dir", "path": path });
+        let environment = next().await;
+        assert_eq!((&environment["type"], &environment["environment"]["environmentId"]), (&json!("environment"), &id));
+        assert_eq!(environment["environment"]["resources"], json!([dir(&main)]));
+        assert_eq!(next().await["type"], "upsert");
+        assert_eq!(next().await["type"], "order");
+
+        invoke(&dispatcher, "workspace", "rename", json!({"request": {"workspaceId": id, "title": "Mine"}})).await.unwrap();
+        assert_eq!(next().await["type"], "upsert", "the folders are the same");
+        invoke(&dispatcher, "workspace", "updateEnvironment", json!({"request": {
+            "environmentId": id, "resources": [dir(&main), dir(&extra)],
+        }}))
+        .await
+        .unwrap();
+        assert_eq!(next().await["environment"]["resources"], json!([dir(&main), dir(&extra)]));
+        assert_eq!(next().await["type"], "upsert");
+
+        let later = backend.workspace_follow_stream().next().await.unwrap().unwrap().unwrap();
+        assert_eq!(later["value"]["environments"][0]["environmentId"], id);
+        assert_eq!(later["value"]["environments"][0]["resources"], json!([dir(&main), dir(&extra)]));
+
+        invoke(&dispatcher, "workspace", "delete", json!({"request": {"workspaceId": id}})).await.unwrap();
+        assert_eq!(next().await["type"], "order");
+        assert_eq!(next().await["type"], "remove");
+        assert_eq!(next().await, json!({ "type": "environmentRemoved", "environmentId": id }));
     }
 
     #[tokio::test]
