@@ -172,18 +172,26 @@ for (const newer of [false, true]) {
   const page = started(false)
   vm.runInContext(`
     const store = { 'remote.settings': 'settings', timer: 'timer' }
+    const accessors = {}
     class Services {
+      static handler = {
+        get: (target, name, ctx) => typeof name === 'symbol' || name in target ? target[name] : name in accessors ? accessors[name].get.call(ctx) : store[name],
+        set: (target, name, value) => { store[name] = value; return true },
+        has: (target, name) => name in target || name in store,
+      }
       _getImpl (name) { return store[name] }
       provide (name, value) { store[name] = value }
       set (name, value) { store[name] = value }
-      accessor (name, { get }) { Object.defineProperty(newer, name, { get }) }
+      accessor (name, options) { accessors[name] = options }
+    }
+    class Context {
+      isolate (name) { return name }
+      intercept (name, config) { return [name, config] }
     }
     const reflect = new Services()
     const heard = []
-    const newer = {
-      get: name => reflect._getImpl(name),
-      [Symbol.for('cordis.root')]: { reflect, on: (name, listener) => { heard.push([name, listener]) } },
-    }
+    const root = Object.assign(new Context(), { reflect, on: (name, listener) => { heard.push([name, listener]) } })
+    const newer = new Proxy({ get: name => reflect._getImpl(name), [Symbol.for('cordis.root')]: root }, Services.handler)
     const load = (inject) => {
       window.__ModuleLoader__.load({ id: 'dsh-newer', factory: () => ({ inject, apply: ctx => [ctx.get('remote:settings'), ctx.std.timer, ctx.std.other] }) })
       return queue.at(-1).factory()
@@ -193,6 +201,12 @@ for (const newer of [false, true]) {
     globalThis.hooks = heard.map(([name]) => name)
     reflect.provide('own:part', 1)
     globalThis.own = [newer.get('own:part'), newer.get('own.part'), reflect.set('own:part', 2), newer.get('own:part')]
+    globalThis.read = [newer['remote:settings'], newer['std:timer'], newer['remote.settings'], 'own:part' in newer, 'own:other' in newer]
+    newer['own:part'] = 3
+    globalThis.written = newer.get('own.part')
+    reflect.accessor('own:reader', { get () { return this['std:timer'] } })
+    globalThis.accessed = [newer['own:reader'], newer['own.reader']]
+    globalThis.apart = [root.isolate('remote:settings'), root.intercept('std:timer', 1)]
     globalThis.nested = { inject: { 'remote:settings': 1, 'std:timer': null, remote: 2 } }
     heard[0][1](nested)
     heard[0][1]({ inject: undefined })
@@ -202,6 +216,10 @@ for (const newer of [false, true]) {
   assert.deepEqual(plain(page.got), [['settings', 'timer', null], ['settings', 'timer', null]])
   assert.deepEqual(plain(page.hooks), ['internal/plugin'])
   assert.deepEqual(plain(page.own), [1, 1, null, 2])
+  assert.deepEqual(plain(page.read), ['settings', 'timer', 'settings', true, false])
+  assert.equal(page.written, 3)
+  assert.deepEqual(plain(page.accessed), ['timer', 'timer'])
+  assert.deepEqual(plain(page.apart), ['remote.settings', ['timer', 1]])
   assert.deepEqual(plain(page.nested.inject), { remote: 2, 'remote.settings': 1, timer: null })
 }
 

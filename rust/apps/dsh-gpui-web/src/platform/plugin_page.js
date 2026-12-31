@@ -383,10 +383,20 @@
         delete inject[name]
       }
     })
-    const kind = Object.getPrototypeOf(services)
-    for (const member of ['provide', 'set', '_getImpl']) {
-      const call = kind[member]
-      kind[member] = function (name, ...rest) { return call.call(this, earlierName(name), ...rest) }
+    const translate = (owner, members) => {
+      for (const member of members) {
+        const call = owner[member]
+        owner[member] = function (name, ...rest) { return call.call(this, earlierName(name), ...rest) }
+      }
+    }
+    translate(Object.getPrototypeOf(services), ['provide', 'set', 'accessor', '_getImpl'])
+    translate(Object.getPrototypeOf(root), ['isolate', 'intercept'])
+    // `ctx['remote:settings']`. The timer's own `ctx.timeout()` reads
+    // `ctx['std:timer']` as well.
+    const traps = services.constructor.handler
+    for (const trap of ['get', 'set', 'has']) {
+      const call = traps[trap]
+      traps[trap] = (target, name, ...rest) => call(target, earlierName(name), ...rest)
     }
     services.accessor('std', { get () {
       return new Proxy({}, { get: (_, name) => typeof name === 'string' ? this.get(`std:${name}`) : undefined })
