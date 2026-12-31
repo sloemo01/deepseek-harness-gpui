@@ -418,6 +418,41 @@ pub(super) fn chromium_background_key_escalation(
     })
 }
 
+/// Command-A for a window in the background: select the text of its focused
+/// field through accessibility. `None` when the combo is another one or no
+/// field takes the selection; the key goes out then.
+pub(super) async fn select_all_in_background(
+    pid: i32,
+    window_id: Option<u32>,
+    modifiers: &[String],
+    key: &str,
+) -> Option<cua_driver_core::protocol::ToolResult> {
+    use crate::ax::select_all;
+    let window_id = window_id.filter(|_| select_all::is_select_all(modifiers, key))?;
+    // A system prompt's field is the person's.
+    if crate::security_prompt::refuse_pid(
+        cua_driver_core::security_prompt::PromptInput::Refuse,
+        pid,
+    )
+    .is_err()
+    {
+        return None;
+    }
+    let selected = tokio::task::spawn_blocking(move || select_all::select_all(pid, window_id))
+        .await
+        .unwrap_or(false);
+    selected.then(|| {
+        cua_driver_core::protocol::ToolResult::text(format!(
+            "Selected all text of the focused field of pid {pid}."
+        ))
+        .with_structured(serde_json::json!({
+            "path": "ax",
+            "verified": true,
+            "effect": "confirmed",
+        }))
+    })
+}
+
 /// Re-read `AXEnabled` on a token target and refuse a disabled one before any
 /// cursor or input work. The snapshot's `enabled` can be stale. A foreground
 /// call into an app that is not frontmost skips the read: activation can

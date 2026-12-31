@@ -11,6 +11,8 @@ use serde_json::{Map, Value, json};
 
 /// Pixels on each side of an icon.
 const ICON: f64 = 64.0;
+/// Names an error lists.
+const MOST_NAMED: usize = 6;
 
 /// A process, a window, or the name, bundle ID or path of an application.
 pub struct Selector<'a> {
@@ -70,16 +72,70 @@ fn running(pid: i32) -> Result<Value, String> {
     Ok(describe(path, apps::bundle_id_for_pid(pid), &process, Some(pid)))
 }
 
+/// The words of a name, and how many are left without a version at its end,
+/// such as the year in `Adobe Photoshop 2026`.
+fn words(name: &str) -> (Vec<String>, usize) {
+    let words: Vec<String> = name
+        .split(|c: char| !c.is_alphanumeric() && c != '.')
+        .filter(|word| !word.is_empty())
+        .map(str::to_lowercase)
+        .collect();
+    let version = |word: &String| word == "beta" || word.chars().all(|c| c.is_ascii_digit() || c == '.');
+    let named = words.iter().rposition(|word| !version(word)).map_or(words.len(), |last| last + 1);
+    (words, named)
+}
+
+/// The one of `names` that `query` means without being it: the same but for
+/// a version, or else one that has its words in a row. `Err` lists several.
+fn nearly<'a>(query: &str, names: impl Iterator<Item = &'a str>) -> Result<Option<&'a str>, Vec<&'a str>> {
+    let (asked, bare) = words(query);
+    if asked.is_empty() {
+        return Ok(None);
+    }
+    let mut names: Vec<&str> = names.collect();
+    names.sort_unstable();
+    names.dedup();
+    // A version the agent gave has to be the application's.
+    let same = |name: &&&str| {
+        let (words, named) = words(name);
+        words[..named] == asked[..bare] && (bare == asked.len() || named == words.len())
+    };
+    let within = |name: &&&str| words(name).0.windows(asked.len()).any(|part| part == asked);
+    for near in [names.iter().filter(same).copied().collect::<Vec<_>>(), names.iter().filter(within).copied().collect()] {
+        match near.len() {
+            0 => {}
+            1 => return Ok(Some(near[0])),
+            _ => return Err(near),
+        }
+    }
+    Ok(None)
+}
+
 fn installed(query: &str) -> Result<Value, String> {
     let path = query.trim_end_matches('/');
-    let mut found: Vec<Value> = apps::list_all_apps()
-        .into_iter()
+    let all = apps::list_all_apps();
+    let mut exact: Vec<_> = all
+        .iter()
         .filter(|app| {
             app.name.eq_ignore_ascii_case(query)
                 || app.bundle_id.as_deref() == Some(control_center::BUNDLE_ID) && control_center::is_meant(query)
                 || app.bundle_id.as_deref() == Some(query)
                 || app.launch_path.as_deref() == Some(path)
         })
+        .cloned()
+        .collect();
+    if exact.is_empty() {
+        match nearly(query, all.iter().map(|app| app.name.as_str())) {
+            Ok(None) => {}
+            Ok(Some(name)) => exact = all.iter().filter(|app| app.name == name).cloned().collect(),
+            Err(several) => {
+                let several = several.into_iter().take(MOST_NAMED).collect::<Vec<_>>().join(", ");
+                return Err(format!("No application matches {query}. It could be one of these: {several}."));
+            }
+        }
+    }
+    let mut found: Vec<Value> = exact
+        .into_iter()
         .map(|app| {
             let location = app.launch_path.map(|path| canonical(PathBuf::from(path)));
             describe(location, app.bundle_id, &app.name, app.running.then_some(app.pid))
@@ -206,4 +262,34 @@ fn icon(path: &str) -> Option<String> {
         "data:image/png;base64,{}",
         base64::engine::general_purpose::STANDARD.encode(png)
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_without_its_version_or_maker_means_the_only_application_with_it() {
+        let names = [
+            "Adobe After Effects 2026",
+            "Adobe After Effects Render Engine 2026",
+            "Adobe Photoshop 2026",
+            "Google Chrome",
+            "T3 Code (Beta)",
+            "Visual Studio Code",
+            "Notes",
+        ];
+        let near = |query: &str| nearly(query, names.into_iter());
+        assert_eq!(near("Adobe Photoshop"), Ok(Some("Adobe Photoshop 2026")));
+        assert_eq!(near("photoshop"), Ok(Some("Adobe Photoshop 2026")));
+        assert_eq!(near("Chrome"), Ok(Some("Google Chrome")));
+        assert_eq!(near("T3 Code"), Ok(Some("T3 Code (Beta)")));
+        assert_eq!(near("Adobe After Effects"), Ok(Some("Adobe After Effects 2026")));
+        assert_eq!(near("Code"), Err(vec!["T3 Code (Beta)", "Visual Studio Code"]));
+        // Another version is another application.
+        assert_eq!(near("Adobe Photoshop 2024"), Ok(None));
+        assert_eq!(near("Shop"), Ok(None));
+        assert_eq!(near("Note"), Ok(None));
+        assert_eq!(near(""), Ok(None));
+    }
 }

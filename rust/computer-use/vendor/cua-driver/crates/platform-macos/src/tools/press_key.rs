@@ -535,6 +535,15 @@ impl Tool for PressKeyTool {
             }
         }
 
+        // ── Select all in a background browser field, as in `hotkey` ──
+        if !fg && px.is_none() && element_index.is_none() {
+            if let Some(result) =
+                super::select_all_in_background(pid, window_id, &modifiers, &key).await
+            {
+                return result;
+            }
+        }
+
         // ── Exact-target background gate (macOS background input v1) ──
         // A window-addressed background key is process-scoped transport: it
         // must prove exact delivery to the requested window (fresh AXWindows

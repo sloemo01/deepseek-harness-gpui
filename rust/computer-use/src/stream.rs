@@ -353,6 +353,8 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
             true => Hand::new(lane.pid, lane.window, &job.follow, &job.events),
             false => None,
         };
+        // The release of a Command-A that was done without the key.
+        let mut skips = false;
         let result = parts(&job.events, lane.agent, buttons).and_then(|parts| {
             let mut guard = |touch: &Touch, sent: usize| match prompt_in_way(lane, touch) {
                 Ok(()) => Ok(()),
@@ -361,7 +363,7 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
             };
             let down = held.button.is_some();
             let mut shown = Shown::new(lane, &job.session, &job.act, down);
-            let mut send = |events: Vec<InteractiveInputEvent>| {
+            let mut send = |mut events: Vec<InteractiveInputEvent>| {
                 if !job.check.is_null() {
                     let wanted = json!({
                         "windows": job.check["windows"].as_object().into_iter().flatten()
@@ -370,6 +372,19 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
                             .map(|aim| json!([aim[1], aim[2]])).collect::<Vec<_>>(),
                     });
                     still_aimed(&job.check, &window_info(&wanted))?;
+                }
+                if lane.agent && !lane.foreground && lane.region.is_none() {
+                    events.retain(|event| match all_selected(event) {
+                        Some(true) => {
+                            skips = platform_macos::ax::select_all::select_all(lane.pid, lane.window);
+                            !skips
+                        }
+                        Some(false) => !std::mem::take(&mut skips),
+                        None => true,
+                    });
+                    if events.is_empty() {
+                        return Ok(());
+                    }
                 }
                 for event in &events {
                     held.note(event);
@@ -676,6 +691,19 @@ fn release(session: &InteractiveInputSession, held: &mut Held, sequence: &mut u6
     *sequence += count;
 }
 
+/// Whether `event` presses (`true`) or releases Command-A, which selects
+/// nothing in an application that is not in front.
+fn all_selected(event: &InteractiveInputEvent) -> Option<bool> {
+    match event {
+        InteractiveInputEvent::Key { key, state, modifiers, .. }
+            if key.eq_ignore_ascii_case("a") && modifiers.as_slice() == [Modifier::Command] =>
+        {
+            Some(*state == KeyState::Down)
+        }
+        _ => None,
+    }
+}
+
 /// Whether the application is built on Chromium, such as Chrome, Edge,
 /// Brave, Arc or an Electron application.
 fn chromium(pid: i32) -> bool {
@@ -873,6 +901,12 @@ mod tests {
         assert_eq!(events(&press, false).unwrap_err(), "buttons_unavailable");
         assert!(events(&press, true).is_ok());
         assert!(events(&[json!({ "t": "key", "key": "", "down": true })], true).is_err());
+        let selects = |event: Value| all_selected(&events(&[event], true).unwrap()[0]);
+        let key = |key: &str, down: bool, held: Value| json!({ "t": "key", "key": key, "down": down, "m": held });
+        assert_eq!(selects(key("a", true, json!(["command"]))), Some(true));
+        assert_eq!(selects(key("a", false, json!(["command"]))), Some(false));
+        assert_eq!(selects(key("a", true, json!(["command", "shift"]))), None);
+        assert_eq!(selects(key("a", true, json!([]))), None);
         assert!(events(&[json!({ "t": "move", "x": 0.5, "y": 0.5, "m": ["hyper"] })], true).is_err());
         let pinch = [
             json!({ "t": "magnify", "x": 0.5, "y": 0.5, "amount": 0.2, "phase": "began" }),

@@ -332,6 +332,17 @@ impl Tool for HotkeyTool {
             }
         }
 
+        // ── Select all in a background browser field ──
+        // It is no menu route for a browser, and the key alone selects
+        // nothing there.
+        if !fg && px.is_none() && element_index.is_none() {
+            if let Some(result) =
+                super::select_all_in_background(pid, window_id, &modifiers, &key).await
+            {
+                return result;
+            }
+        }
+
         // ── Paste must not land in browser chrome ──
         // A background Cmd+V goes to the window's first responder. In a
         // browser that can be the omnibox rather than the page field the

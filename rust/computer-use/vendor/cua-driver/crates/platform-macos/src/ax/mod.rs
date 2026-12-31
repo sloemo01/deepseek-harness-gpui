@@ -30,6 +30,7 @@ pub(crate) mod menu_reads;
 pub(crate) mod popup_host;
 pub mod responsiveness;
 pub mod reveal_scroll;
+pub mod select_all;
 pub mod snapshot;
 pub mod tree;
 pub(crate) mod web_effect;

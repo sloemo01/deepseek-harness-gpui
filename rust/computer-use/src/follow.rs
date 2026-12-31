@@ -87,6 +87,7 @@ pub struct Area {
 }
 
 impl Area {
+    #[cfg(test)]
     fn around(points: impl IntoIterator<Item = Point>) -> Option<Self> {
         points.into_iter().fold(None, |area: Option<Self>, (x, y)| {
             let area = area.unwrap_or(Self { left: x, top: y, right: x, bottom: y });

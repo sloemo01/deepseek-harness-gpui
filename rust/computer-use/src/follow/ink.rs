@@ -1,7 +1,7 @@
 //! What a stroke has left on the canvas, compared with its line: how far
 //! beside it new ink lies, and how far the brush trails the pen.
 
-use super::{Area, Picture};
+use super::Picture;
 
 pub type Point = (f64, f64);
 
@@ -181,6 +181,7 @@ fn from_path(at: Point, path: &[Point]) -> f64 {
 
 #[cfg(test)]
 pub mod tests {
+    use super::super::Area;
     use super::*;
     use std::time::Instant;
 
