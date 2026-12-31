@@ -7,5 +7,6 @@ publish = false
 
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
+dsh-util-ripgrep = { path = "../../util/ripgrep" }
 serde = { workspace = true }
 serde_json = { workspace = true }

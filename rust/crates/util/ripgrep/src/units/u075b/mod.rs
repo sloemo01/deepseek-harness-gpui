@@ -45,6 +45,10 @@ pub fn resolve_rg_path() -> io::Result<PathBuf> {
                 return Ok(candidate);
             }
         }
+        let folder = executable.parent().unwrap_or_else(|| std::path::Path::new("."));
+        if let Some(packaged) = packaged_ripgrep(&[folder.to_path_buf(), folder.join("../Resources")]) {
+            return Ok(packaged);
+        }
         Err(format!(
             "packaged ripgrep executable not found beside {}",
             executable.display()
@@ -54,6 +58,30 @@ pub fn resolve_rg_path() -> io::Result<PathBuf> {
         Ok(path) => Ok(path.clone()),
         Err(message) => Err(io::Error::new(io::ErrorKind::NotFound, message.clone())),
     }
+}
+
+/// The program of the `@vscode/ripgrep` packages in the first `node_modules`
+/// folder at or above one of `starts`. Version 1.18 keeps it in a package for
+/// the system, older ones in the main package.
+pub fn packaged_ripgrep(starts: &[PathBuf]) -> Option<PathBuf> {
+    let binary = if cfg!(windows) { "rg.exe" } else { "rg" };
+    let system = match std::env::consts::OS {
+        "macos" => "darwin",
+        "windows" => "win32",
+        other => other,
+    };
+    let chip = match std::env::consts::ARCH {
+        "aarch64" => "arm64",
+        "x86_64" => "x64",
+        other => other,
+    };
+    let packages = [format!("ripgrep-{system}-{chip}"), "ripgrep".to_owned()];
+    starts
+        .iter()
+        .flat_map(|start| start.ancestors())
+        .flat_map(|dir| packages.iter().map(move |package| (dir, package)))
+        .map(|(dir, package)| dir.join("node_modules/@vscode").join(package).join("bin").join(binary))
+        .find(|candidate| candidate.is_file())
 }
 
 /// Explicit subprocess settings. `argv` contains only rg arguments, without an executable.

@@ -608,22 +608,14 @@ pub fn resolve_ripgrep_program() -> std::ffi::OsString {
         starts.push(cwd);
     }
     if let Some(dir) = env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) {
-        starts.push(dir);
+        starts.extend([dir.join("../Resources"), dir]);
     }
     packaged_ripgrep(&starts)
         .map(Into::into)
         .unwrap_or_else(|| "rg".into())
 }
 
-/// Find `node_modules/@vscode/ripgrep/bin/rg` in any ancestor of `starts`.
-pub fn packaged_ripgrep(starts: &[std::path::PathBuf]) -> Option<std::path::PathBuf> {
-    let binary = if cfg!(windows) { "rg.exe" } else { "rg" };
-    starts
-        .iter()
-        .flat_map(|start| start.ancestors())
-        .map(|dir| dir.join("node_modules/@vscode/ripgrep/bin").join(binary))
-        .find(|candidate| candidate.is_file())
-}
+pub use dsh_util_ripgrep::units::u075b::packaged_ripgrep;
 
 /// Run ripgrep without a shell. `--no-config` prevents host configuration from
 /// injecting preprocessors. Exit 0 means results; exit 1 means a successful
@@ -769,7 +761,14 @@ mod tests {
         std::fs::write(bin.join(name), "").unwrap();
         let nested = root.join("a/b");
         std::fs::create_dir_all(&nested).unwrap();
-        assert_eq!(packaged_ripgrep(&[nested]), Some(bin.join(name)));
+        assert_eq!(packaged_ripgrep(&[nested.clone()]), Some(bin.join(name)));
+        // The package for this system comes first; an app keeps both under Resources.
+        let system = if cfg!(target_os = "macos") { "darwin" } else if cfg!(windows) { "win32" } else { "linux" };
+        let chip = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
+        let own = root.join(format!("node_modules/@vscode/ripgrep-{system}-{chip}/bin"));
+        std::fs::create_dir_all(&own).unwrap();
+        std::fs::write(own.join(name), "").unwrap();
+        assert_eq!(packaged_ripgrep(&[nested]), Some(own.join(name)));
         assert_eq!(packaged_ripgrep(&[std::env::temp_dir().join("dsh-rg-none")]), None);
         std::fs::remove_dir_all(&root).unwrap();
     }
