@@ -34,6 +34,8 @@ const DIGITS: [[u8; 5]; 10] = [
     [0b111, 0b101, 0b111, 0b001, 0b111],
 ];
 
+const MINUS: [u8; 5] = [0, 0, 0b111, 0, 0];
+
 /// One control to mark: its row number and box in picture pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Mark {
@@ -124,7 +126,7 @@ fn put(canvas: &mut RgbImage, x: i64, y: i64, color: Rgb<u8>) {
     }
 }
 
-fn fill(canvas: &mut RgbImage, x: i64, y: i64, w: i64, h: i64, color: Rgb<u8>) {
+pub(crate) fn fill(canvas: &mut RgbImage, x: i64, y: i64, w: i64, h: i64, color: Rgb<u8>) {
     for py in y..y + h {
         for px in x..x + w {
             put(canvas, px, py, color);
@@ -188,29 +190,36 @@ fn place(marks: &[Mark], mark: &Mark, tags: &[[i64; 4]], width: u32, height: u32
 
 /// The number on a filled tag.
 fn label(canvas: &mut RgbImage, index: u64, [x, y, tag_w, tag_h]: [i64; 4]) {
-    let digits = index.to_string();
-    let cell = i64::from(CELL);
-    let (pad, glyph_w) = (PAD, 3 * cell);
     fill(canvas, x, y, tag_w, tag_h, MARK);
+    write(canvas, &index.to_string(), x + PAD, y + PAD, INK);
+}
+
+/// Write digits, and a minus sign, with their top left corner at (`x`, `y`).
+fn write(canvas: &mut RgbImage, digits: &str, x: i64, y: i64, color: Rgb<u8>) {
+    let cell = i64::from(CELL);
     for (n, digit) in digits.bytes().enumerate() {
-        let rows = DIGITS[usize::from(digit - b'0')];
-        let left = x + pad + i64::try_from(n).unwrap_or(0) * (glyph_w + cell);
+        let rows = if digit == b'-' { MINUS } else { DIGITS[usize::from(digit - b'0')] };
+        let left = x + i64::try_from(n).unwrap_or(0) * 4 * cell;
         for (row, bits) in rows.iter().enumerate() {
             for column in 0..3 {
                 if bits & (0b100 >> column) != 0 {
                     let row = i64::try_from(row).unwrap_or(0);
-                    fill(
-                        canvas,
-                        left + column * cell,
-                        y + pad + row * cell,
-                        cell,
-                        cell,
-                        INK,
-                    );
+                    fill(canvas, left + column * cell, y + row * cell, cell, cell, color);
                 }
             }
         }
     }
+}
+
+/// Write a whole number, 10 pixels high.
+pub(crate) fn number(canvas: &mut RgbImage, value: f64, x: i64, y: i64, color: Rgb<u8>) {
+    write(canvas, &(value.round() as i64).to_string(), x, y, color);
+}
+
+/// The width of what [`number`] writes.
+pub(crate) fn number_width(value: f64) -> i64 {
+    let long = (value.round() as i64).to_string().len();
+    (i64::try_from(long).unwrap_or(0) * 4 - 1) * i64::from(CELL)
 }
 
 #[cfg(test)]

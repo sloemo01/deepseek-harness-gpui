@@ -1,0 +1,534 @@
+//! The `draw` tool: many strokes in one call, each a smooth curve with the
+//! pressure, tilt and pace of a hand, in the picture's pixels or in the
+//! units of a canvas. It goes through the helper's input stream, as
+//! `gesture` does, in several requests that end between two strokes.
+
+pub mod canvas;
+pub mod closeup;
+mod hand;
+mod path;
+
+use std::time::Duration;
+
+use dsh_prelude::serde_json::{Value, json};
+
+use self::canvas::Canvas;
+use self::hand::{STEP, Speed};
+pub use self::path::Point;
+use crate::gestures;
+
+/// The longest one call may draw.
+const LONGEST: Duration = Duration::from_secs(120);
+/// The longest one request of the helper's stream, and its most parts.
+const LONGEST_REQUEST: Duration = Duration::from_secs(40);
+const MOST_PARTS: usize = 7500;
+/// Most items of one call.
+const MOST_STROKES: usize = 400;
+/// Between two strokes, and how long a dab rests.
+const LIFTED: Duration = Duration::from_millis(16);
+const DAB: Duration = Duration::from_millis(24);
+/// How long a click holds, and what an application gets to act on a click
+/// or a key before the stroke.
+const CLICK: Duration = Duration::from_millis(40);
+const SETTLE: Duration = Duration::from_millis(60);
+const KEY_GAP: Duration = Duration::from_millis(12);
+/// The longest `wait` of one item.
+const LONGEST_WAIT: u64 = 3000;
+
+/// One stroke as it was sent, in pixels of the picture.
+#[derive(Debug, PartialEq)]
+pub struct Mark {
+    /// The item it belongs to, counted from 1.
+    pub item: usize,
+    pub points: Vec<Point>,
+}
+
+/// What `draw` sends.
+#[derive(Debug, Default, PartialEq)]
+pub struct Plan {
+    /// Requests of the stream. The first holds one stroke when more follow,
+    /// so that its mark can be looked at before the rest is sent.
+    pub requests: Vec<Vec<Value>>,
+    pub marks: Vec<Mark>,
+    pub takes: Duration,
+}
+
+/// Plan the agent's `strokes` in a window whose picture is `size` wide and
+/// high, with positions in the units of `canvas`, or in pixels of the
+/// picture without one.
+///
+/// # Errors
+/// An item that cannot be read or leaves the picture, named by its number,
+/// or strokes that take too long.
+pub fn plan(strokes: &Value, size: (f64, f64), canvas: Option<&Canvas>) -> Result<Plan, String> {
+    let items = strokes
+        .as_array()
+        .filter(|items| !items.is_empty())
+        .ok_or("strokes must list 1 or more strokes")?;
+    if items.len() > MOST_STROKES {
+        return Err(format!(
+            "one call takes at most {MOST_STROKES} strokes; send the rest in another"
+        ));
+    }
+    let mut plan = Plan::default();
+    let mut request = Request::default();
+    for (index, item) in items.iter().enumerate() {
+        let mut part = Request::default();
+        let marks = stroke(item, size, canvas, &mut part)
+            .map_err(|error| format!("stroke {}: {error}", index + 1))?;
+        let first = plan.marks.is_empty() && plan.requests.is_empty();
+        plan.marks.extend(marks.into_iter().map(|points| Mark {
+            item: index + 1,
+            points,
+        }));
+        let full = request.parts.len() + part.parts.len() > MOST_PARTS
+            || request.takes + part.takes > LONGEST_REQUEST;
+        if full && !request.parts.is_empty() {
+            plan.close(&mut request);
+        }
+        if part.parts.len() > MOST_PARTS || part.takes > LONGEST_REQUEST {
+            return Err(format!("stroke {}: it is too long; split it", index + 1));
+        }
+        request.takes += part.takes;
+        request.parts.append(&mut part.parts);
+        if first && !plan.marks.is_empty() && index + 1 < items.len() {
+            plan.close(&mut request);
+        }
+    }
+    if !request.parts.is_empty() {
+        plan.close(&mut request);
+    }
+    if plan.takes > LONGEST {
+        return Err(format!(
+            "these strokes take {} seconds; one call may take {}. Send the rest in another call, or use speed fast.",
+            plan.takes.as_secs(),
+            LONGEST.as_secs()
+        ));
+    }
+    Ok(plan)
+}
+
+impl Plan {
+    fn close(&mut self, request: &mut Request) {
+        let request = std::mem::take(request);
+        self.takes += request.takes;
+        self.requests.push(request.parts);
+    }
+}
+
+#[derive(Default)]
+struct Request {
+    parts: Vec<Value>,
+    takes: Duration,
+}
+
+impl Request {
+    fn wait(&mut self, time: Duration) {
+        self.takes += time;
+        self.parts
+            .push(json!({ "t": "wait", "ms": time.as_millis() as u64 }));
+    }
+}
+
+/// How the pen or mouse is held during one item.
+struct Hold {
+    pressure: Vec<f64>,
+    tilt: Option<Point>,
+    rotation: Option<f64>,
+    button: &'static str,
+    modifiers: Vec<&'static str>,
+}
+
+impl Hold {
+    fn read(item: &Value) -> Result<Self, String> {
+        let within = |value: &Value, name: &str, least: f64, most: f64| {
+            let number = value
+                .as_f64()
+                .filter(|number| (least..=most).contains(number));
+            number.ok_or_else(|| format!("{name} must be from {least} to {most}"))
+        };
+        let pressure = match &item["pressure"] {
+            Value::Null => Vec::new(),
+            Value::Array(values) if values.is_empty() => {
+                return Err("pressure is an empty list".into());
+            }
+            Value::Array(values) => values
+                .iter()
+                .map(|value| within(value, "pressure", 0.0, 1.0))
+                .collect::<Result<_, _>>()?,
+            value => vec![within(value, "pressure", 0.0, 1.0)?],
+        };
+        let tilt = match &item["tilt"] {
+            Value::Null => None,
+            value => {
+                let (x, y) = pair(value).ok_or("tilt is [x, y]")?;
+                Some((
+                    within(&json!(x), "tilt", -1.0, 1.0)?,
+                    within(&json!(y), "tilt", -1.0, 1.0)?,
+                ))
+            }
+        };
+        let rotation = match &item["rotation"] {
+            Value::Null => None,
+            value => Some(within(value, "rotation", 0.0, 360.0)?),
+        };
+        Ok(Self {
+            pressure,
+            tilt,
+            rotation,
+            button: gestures::button(&item["button"])?,
+            modifiers: gestures::modifiers(&item["modifiers"])?,
+        })
+    }
+
+    /// Whether any of it needs a pen; a mouse has none of these.
+    fn is_pen(&self) -> bool {
+        !self.pressure.is_empty() || self.tilt.is_some() || self.rotation.is_some()
+    }
+
+    fn event(&self, kind: &str, at: Point, size: (f64, f64), pressure: f64) -> Value {
+        let mut event =
+            json!({ "t": kind, "x": at.0 / size.0, "y": at.1 / size.1, "m": self.modifiers });
+        if kind != "move" {
+            event["b"] = json!(self.button);
+        }
+        if self.is_pen() {
+            event["p"] = json!(pressure);
+            if let Some((x, y)) = self.tilt {
+                event["lean"] = json!([x, y]);
+            }
+            if let Some(turn) = self.rotation {
+                event["turn"] = json!(turn);
+            }
+        }
+        event
+    }
+}
+
+/// Add one item: its click, keys and wait, then its strokes. Returns the
+/// points of each stroke.
+fn stroke(
+    item: &Value,
+    size: (f64, f64),
+    canvas: Option<&Canvas>,
+    out: &mut Request,
+) -> Result<Vec<Vec<Point>>, String> {
+    let lines = lines(item, canvas)?;
+    let hold = Hold::read(item)?;
+    let inside = |at: Point| {
+        gestures::inside(size, at.0, at.1).map(|_| ()).map_err(|_| match canvas {
+            None => format!("({:.0}, {:.0}) is outside the window's picture, {:.0} by {:.0}", at.0, at.1, size.0, size.1),
+            Some(canvas) => {
+                let (x, y) = canvas.from_picture(at);
+                format!("({x:.0}, {y:.0}) on the canvas is not in view: it lies outside the window. Zoom out or scroll there first")
+            }
+        })
+    };
+    let before = out.parts.len();
+    if !item["click"].is_null() {
+        let at = pair(&item["click"]).ok_or("click is [x, y] in pixels of the picture")?;
+        gestures::inside(size, at.0, at.1)
+            .map_err(|_| "click must be inside the window's last picture")?;
+        let event = |kind: &str| {
+            let mut event = json!({ "t": kind, "x": at.0 / size.0, "y": at.1 / size.1, "m": [] });
+            if kind != "move" {
+                event["b"] = json!("left");
+            }
+            event
+        };
+        out.parts.push(event("move"));
+        out.wait(STEP);
+        out.parts.push(event("down"));
+        out.wait(CLICK);
+        out.parts.push(event("up"));
+        out.wait(SETTLE);
+    }
+    if let Some(keys) = item["keys"].as_array().filter(|keys| !keys.is_empty()) {
+        for key in keys {
+            let (key, modifiers) =
+                chord(key.as_str().ok_or("keys lists names such as b or cmd+z")?)?;
+            for down in [true, false] {
+                out.parts.push(json!({ "t": "key", "key": key, "down": down, "repeat": false, "m": modifiers }));
+                out.wait(KEY_GAP);
+            }
+        }
+        out.wait(SETTLE);
+    }
+    if !item["wait"].is_null() {
+        let wait = item["wait"].as_u64().filter(|wait| *wait <= LONGEST_WAIT);
+        out.wait(Duration::from_millis(
+            wait.ok_or("wait is at most 3000 ms")?,
+        ));
+    }
+    if lines.is_empty() && out.parts.len() == before {
+        return Err("needs path or points, or something to click or press".into());
+    }
+    let speed = match item["speed"].as_str() {
+        None | Some("normal") => Speed::Normal,
+        Some("slow") => Speed::Slow,
+        Some("fast") => Speed::Fast,
+        Some(other) => return Err(format!("unknown speed {other:?}; use slow, normal or fast")),
+    };
+    let mut marks = Vec::with_capacity(lines.len());
+    for line in lines {
+        let samples = hand::trace(&line, speed);
+        for sample in &samples {
+            inside(sample.at)?;
+        }
+        let long: f64 = line
+            .windows(2)
+            .map(|pair| path::distance(pair[0], pair[1]))
+            .sum();
+        let (first, last) = (samples[0], samples[samples.len() - 1]);
+        let dab = samples.len() == 1;
+        let press =
+            |along: f64| hand::pressure(&hold.pressure, if dab { 0.5 } else { along }, long);
+        out.parts.push(hold.event("move", first.at, size, 0.0));
+        out.wait(STEP);
+        out.parts
+            .push(hold.event("down", first.at, size, press(0.0)));
+        for sample in &samples[1..] {
+            out.wait(STEP);
+            out.parts
+                .push(hold.event("move", sample.at, size, press(sample.along)));
+        }
+        out.wait(if dab { DAB } else { STEP });
+        out.parts.push(hold.event("up", last.at, size, press(1.0)));
+        out.wait(LIFTED);
+        marks.push(samples.into_iter().map(|sample| sample.at).collect());
+    }
+    Ok(marks)
+}
+
+/// The lines of one item in pixels of the picture; none for an item that
+/// only clicks or presses keys.
+fn lines(item: &Value, canvas: Option<&Canvas>) -> Result<Vec<Vec<Point>>, String> {
+    let unit = canvas.map_or(1.0, Canvas::unit);
+    let lines = match (&item["path"], &item["points"]) {
+        (Value::Null, Value::Null) => return Ok(Vec::new()),
+        (Value::String(data), Value::Null) => path::svg(data, unit)?,
+        (Value::Null, Value::Array(points)) if !points.is_empty() => {
+            let points: Option<Vec<Point>> = points.iter().map(pair).collect();
+            vec![path::through(
+                &points.ok_or("points lists [x, y] pairs")?,
+                unit,
+            )]
+        }
+        (Value::Null, _) => return Err("points lists [x, y] pairs".into()),
+        (_, Value::Null) => return Err("path is SVG path data".into()),
+        _ => return Err("give path or points, not both".into()),
+    };
+    let Some(canvas) = canvas else {
+        return Ok(lines);
+    };
+    Ok(lines
+        .into_iter()
+        .map(|line| line.into_iter().map(|at| canvas.in_picture(at)).collect())
+        .collect())
+}
+
+pub(crate) fn pair(value: &Value) -> Option<Point> {
+    let pair = value.as_array().filter(|pair| pair.len() == 2)?;
+    Some((pair[0].as_f64()?, pair[1].as_f64()?))
+}
+
+/// A key and its modifiers from `cmd+shift+z`. A plus sign can be the key.
+fn chord(name: &str) -> Result<(String, Vec<&'static str>), String> {
+    let name = name.trim();
+    let (held, key) = match name.strip_suffix('+') {
+        Some(held) => (held.trim_end_matches('+'), "+"),
+        None => name.rsplit_once('+').unwrap_or(("", name)),
+    };
+    if key.is_empty() {
+        return Err("keys has an empty name".into());
+    }
+    let held: Vec<&str> = held
+        .split('+')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .collect();
+    Ok((key.trim().to_owned(), gestures::modifiers(&json!(held))?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SIZE: (f64, f64) = (800.0, 600.0);
+
+    fn kinds(parts: &[Value]) -> String {
+        let mut kinds: Vec<&str> = parts
+            .iter()
+            .filter_map(|part| part["t"].as_str())
+            .filter(|kind| *kind != "wait")
+            .collect();
+        kinds.dedup();
+        kinds.join(" ")
+    }
+
+    #[test]
+    fn a_path_becomes_close_points_with_the_pressure_of_a_hand() {
+        let strokes = json!([{ "path": "M100 100 C200 50 300 150 400 100", "pressure": [0.2, 1, 0.1], "tilt": [0.5, -0.25], "rotation": 30 }]);
+        let plan = plan(&strokes, SIZE, None).unwrap();
+        assert_eq!(plan.requests.len(), 1);
+        let parts = &plan.requests[0];
+        assert_eq!(kinds(parts), "move down move up");
+        let presses: Vec<f64> = parts
+            .iter()
+            .skip(1)
+            .filter_map(|part| part["p"].as_f64())
+            .collect();
+        assert_eq!((presses[0], presses[presses.len() - 1]), (0.2, 0.1));
+        assert!(
+            presses.iter().any(|press| *press > 0.98) && presses.len() > 30,
+            "{presses:?}"
+        );
+        let down = parts.iter().find(|part| part["t"] == "down").unwrap();
+        assert_eq!(down["lean"], json!([0.5, -0.25]));
+        assert_eq!(
+            (&down["turn"], &down["x"], &down["b"]),
+            (&json!(30.0), &json!(0.125), &json!("left"))
+        );
+        let waits: u64 = parts.iter().filter_map(|part| part["ms"].as_u64()).sum();
+        assert_eq!(u128::from(waits), plan.takes.as_millis());
+        assert!(
+            parts
+                .iter()
+                .filter(|part| part["t"] == "wait")
+                .all(|part| part["ms"].as_u64().unwrap() <= 16)
+        );
+    }
+
+    #[test]
+    fn a_stroke_without_pressure_is_a_mouse_and_a_point_is_a_dab() {
+        let drawn = plan(
+            &json!([{ "points": [[10, 10]] }, { "path": "M20 20 L90 20 M20 40 L90 40" }]),
+            SIZE,
+            None,
+        )
+        .unwrap();
+        assert!(
+            drawn
+                .requests
+                .iter()
+                .flatten()
+                .all(|part| part["p"].is_null())
+        );
+        assert_eq!(kinds(&drawn.requests[0]), "move down up");
+        assert_eq!(
+            kinds(&drawn.requests[1]),
+            "move down move up move down move up"
+        );
+        assert_eq!(
+            drawn.marks.iter().map(|mark| mark.item).collect::<Vec<_>>(),
+            [1, 2, 2]
+        );
+        let dab = plan(
+            &json!([{ "points": [[10, 10]], "pressure": 0.6 }]),
+            SIZE,
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            dab.requests[0]
+                .iter()
+                .find(|part| part["t"] == "down")
+                .unwrap()["p"],
+            0.6
+        );
+    }
+
+    #[test]
+    fn positions_on_a_canvas_are_its_own_units() {
+        let canvas = Canvas::read(
+            &json!({ "x": 100, "y": 50, "w": 400, "h": 300, "width": 1600, "height": 1200 }),
+        )
+        .unwrap();
+        let drawn = plan(&json!([{ "path": "M0 0 L1600 1200" }]), SIZE, Some(&canvas)).unwrap();
+        let points = &drawn.marks[0].points;
+        assert_eq!(
+            (points[0], points[points.len() - 1]),
+            ((100.0, 50.0), (500.0, 350.0))
+        );
+        // The pace is that of the picture, not of the units.
+        let same = plan(&json!([{ "path": "M100 50 L500 350" }]), SIZE, None).unwrap();
+        assert_eq!(same.takes, drawn.takes);
+        let error = plan(&json!([{ "path": "M0 0 L4000 0" }]), SIZE, Some(&canvas)).unwrap_err();
+        assert!(
+            error.starts_with("stroke 1: (") && error.contains("not in view"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn keys_and_a_click_come_before_their_stroke() {
+        let strokes = json!([
+            { "click": [700, 90], "keys": ["b", "]", "cmd+shift+z", "cmd++"], "wait": 200, "path": "M10 10 L60 10" },
+            { "keys": ["["] },
+        ]);
+        let drawn = plan(&strokes, SIZE, None).unwrap();
+        assert_eq!(
+            kinds(&drawn.requests[0]),
+            "move down up key move down move up"
+        );
+        let keys: Vec<(&str, usize)> = drawn.requests[0]
+            .iter()
+            .filter(|part| part["t"] == "key" && part["down"] == true)
+            .map(|part| {
+                (
+                    part["key"].as_str().unwrap(),
+                    part["m"].as_array().unwrap().len(),
+                )
+            })
+            .collect();
+        assert_eq!(keys, [("b", 0), ("]", 0), ("z", 2), ("+", 1)]);
+        assert!(drawn.requests[0].contains(&json!({ "t": "wait", "ms": 200 })));
+        assert_eq!(kinds(&drawn.requests[1]), "key");
+    }
+
+    #[test]
+    fn many_strokes_are_split_between_strokes_after_the_first() {
+        let line = json!({ "path": "M10 10 L700 10", "speed": "slow" });
+        let drawn = plan(&json!(vec![line.clone(); 60]), SIZE, None).unwrap();
+        assert!(drawn.requests.len() > 2, "{}", drawn.requests.len());
+        assert_eq!(kinds(&drawn.requests[0]), "move down move up");
+        for request in &drawn.requests {
+            assert!(request.len() <= MOST_PARTS);
+            let count = |kind: &str| request.iter().filter(|part| part["t"] == kind).count();
+            assert_eq!(count("down"), count("up"));
+        }
+        let error = plan(&json!(vec![line; 100]), SIZE, None).unwrap_err();
+        assert!(error.contains("Send the rest in another call"), "{error}");
+    }
+
+    #[test]
+    fn a_mistake_is_named_with_its_stroke() {
+        let good = json!({ "path": "M10 10 L60 10" });
+        for (wrong, says) in [
+            (json!({}), "needs path or points"),
+            (json!({ "path": "M1 1", "points": [[1, 1]] }), "not both"),
+            (json!({ "path": "oops" }), "path"),
+            (json!({ "points": [[1]] }), "pairs"),
+            (json!({ "path": "M900 1" }), "outside the window's picture"),
+            (
+                json!({ "path": "M1 1", "pressure": 2 }),
+                "pressure must be from 0 to 1",
+            ),
+            (json!({ "path": "M1 1", "pressure": [] }), "empty"),
+            (json!({ "path": "M1 1", "tilt": [2, 0] }), "tilt must be"),
+            (json!({ "path": "M1 1", "speed": "warp" }), "unknown speed"),
+            (
+                json!({ "path": "M1 1", "keys": ["hyper+x"] }),
+                "unknown modifier",
+            ),
+            (json!({ "wait": 9000 }), "3000"),
+        ] {
+            let error = plan(&json!([good, wrong]), SIZE, None).unwrap_err();
+            assert!(
+                error.starts_with("stroke 2: ") && error.contains(says),
+                "{wrong}: {error}"
+            );
+        }
+        assert!(plan(&json!([]), SIZE, None).is_err());
+    }
+}

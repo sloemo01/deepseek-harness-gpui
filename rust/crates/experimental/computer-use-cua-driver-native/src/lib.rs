@@ -9,6 +9,8 @@
 
 pub mod access;
 pub mod catalog;
+#[allow(dead_code)]
+mod drawing;
 mod gestures;
 pub mod helper;
 pub mod interrupt;

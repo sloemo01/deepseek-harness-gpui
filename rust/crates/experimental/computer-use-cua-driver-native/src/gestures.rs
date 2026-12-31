@@ -338,7 +338,7 @@ fn plain_modifier(name: &Value, allow_fn: bool) -> Result<&'static str, String> 
     Ok(plain)
 }
 
-fn modifiers(value: &Value) -> Result<Vec<&'static str>, String> {
+pub(crate) fn modifiers(value: &Value) -> Result<Vec<&'static str>, String> {
     value
         .as_array()
         .into_iter()
@@ -416,7 +416,7 @@ pub fn windows(events: &Value) -> Vec<i64> {
     windows
 }
 
-fn button(value: &Value) -> Result<&'static str, String> {
+pub(crate) fn button(value: &Value) -> Result<&'static str, String> {
     match value.as_str() {
         None | Some("left") => Ok("left"),
         Some("right") => Ok("right"),
