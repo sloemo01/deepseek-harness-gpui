@@ -189,6 +189,20 @@ const EDGES_SEEN: f64 = 0.6;
 /// least it must show to tell.
 const KEPT: f64 = 0.6;
 const FEWEST_SHOWN: usize = 12;
+/// Blocks along each side of the parts of a canvas that are each looked at
+/// for whether they stayed, and the blocks a part must show to tell.
+const PART: usize = 8;
+const PART_SHOWN: usize = 3;
+/// The share of what a part shows that stays while it is drawn on.
+const PART_KEPT: f64 = 0.5;
+/// The share of a canvas that shows something once it is filled. One part in
+/// so many of a filled one may be covered, such as by a menu.
+const FILLED: f64 = 0.4;
+const PARTS_COVERED: usize = 8;
+/// The share of a canvas that may change while it stays. On one that is
+/// almost empty, what stays can be the tools over it, so little may.
+const MOST_CHANGED: f64 = 0.35;
+const EMPTY_CHANGED: f64 = 0.03;
 /// The share of the compared parts that may show something else, such as a
 /// panel that lies over the canvas now, or what was drawn since.
 const COVERED: f64 = 0.25;
@@ -270,6 +284,12 @@ impl Place {
             {
                 return Found::Still;
             }
+            // What changed is beside the canvas, such as the title of a tab,
+            // or was drawn on it. Without this, a shape drawn again in
+            // another size is taken for a zoom.
+            if blocks.stay_everywhere(&region) && in_place(&old, &new, &region, &blocks) {
+                return Found::Still;
+            }
         }
         // Outside a known pane, and anywhere without one, what stayed the
         // same while the canvas moved is not the canvas.
@@ -311,6 +331,37 @@ impl Place {
             None => Found::Lost,
         }
     }
+}
+
+/// Whether what `region` shows fits best where it was: a shift of a few
+/// pixels changes little of what has soft edges.
+fn in_place(old: &Gray, new: &Gray, region: &Region, blocks: &Blocks) -> bool {
+    const SHIFTS: [isize; 4] = [1, 2, 4, 8];
+    /// The most a pixel counts, so that what was drawn since does not decide.
+    const MOST: f32 = 24.0;
+    let mut places = Vec::new();
+    for index in (0..blocks.all.len()).filter(|index| blocks.all[*index].shows) {
+        let (left, top) = (index % blocks.across * BLOCK, index / blocks.across * BLOCK);
+        if !region.has(blocks.centre(index)) {
+            continue;
+        }
+        for (x, y) in (0..BLOCK * BLOCK).map(|at| (left + at % BLOCK, top + at / BLOCK)) {
+            if x < old.width && y < old.height && old.edge(x, y) >= EDGE {
+                places.push((x as isize, y as isize, old.data[y * old.width + x]));
+            }
+        }
+    }
+    let off = |dx: isize, dy: isize| -> f64 {
+        let each = places.iter().map(|(x, y, was)| f64::from((new.near(x + dx, y + dy) - was).abs().min(MOST)));
+        each.sum()
+    };
+    let here = off(0, 0);
+    SHIFTS.iter().all(|by| {
+        (-1..=1)
+            .flat_map(|dx| (-1..=1).map(move |dy| (dx, dy)))
+            .filter(|to| *to != (0, 0))
+            .all(|(dx, dy)| off(dx * by, dy * by) > here)
+    })
 }
 
 /// The part of `area` that shows what `view` brought there from `region` of
@@ -700,6 +751,38 @@ impl Blocks {
             .collect();
         let kept = shown.iter().filter(|block| !block.changed).count();
         kept as f64 >= shown.len() as f64 * KEPT
+    }
+
+    /// Whether what `region` shows is still there in each part of it. When
+    /// the canvas moves, the parts that show it all change.
+    fn stay_everywhere(&self, region: &Region) -> bool {
+        let wide = self.across.div_ceil(PART);
+        let mut parts = vec![(0, 0); wide * self.all.len().div_ceil(self.across * PART)];
+        let (mut inside, mut shown, mut kept, mut changed) = (0, 0, 0, 0);
+        for (index, block) in self.all.iter().enumerate() {
+            if !region.has(self.centre(index)) {
+                continue;
+            }
+            inside += 1;
+            changed += i32::from(block.changed);
+            if block.shows {
+                let part = index / self.across / PART * wide + index % self.across / PART;
+                let stays = usize::from(!block.changed);
+                (shown, kept) = (shown + 1, kept + stays);
+                parts[part] = (parts[part].0 + 1, parts[part].1 + stays);
+            }
+        }
+        let tell: Vec<_> = parts.iter().filter(|(shown, _)| *shown >= PART_SHOWN).collect();
+        let gone = tell
+            .iter()
+            .filter(|(shown, kept)| (*kept as f64) < *shown as f64 * PART_KEPT)
+            .count();
+        let filled = shown as f64 >= f64::from(inside) * FILLED;
+        let most = if filled { MOST_CHANGED } else { EMPTY_CHANGED };
+        shown >= FEWEST_SHOWN
+            && f64::from(changed) <= f64::from(inside) * most
+            && kept as f64 >= shown as f64 * KEPT
+            && gone <= if filled { tell.len() / PARTS_COVERED } else { 0 }
     }
 
     fn centre(&self, index: usize) -> Point {
@@ -1544,6 +1627,60 @@ mod tests {
             ((346.0..934.0).contains(&x) && (156.0..744.0).contains(&y)).then_some([26.0, 42.0, 56.0])
         };
         assert_eq!(place.follow(&empty, &whiteboard(true, &filled)), Found::Still);
+    }
+
+    /// A whiteboard filled with a painting that begins at `(x, y)`.
+    fn filled_board(x: f64, y: f64) -> RgbImage {
+        whiteboard(true, &|px, py| Some(painting(px * 1.3 - x + 60.0, py * 1.3 - y)))
+    }
+
+    const BOARD: Canvas = Canvas { x: 0.0, y: 0.0, w: 1100.0, h: 760.0, width: 1100.0, height: 760.0 };
+
+    #[test]
+    fn a_filled_whiteboard_stays_while_something_beside_it_changes() {
+        let old = filled_board(0.0, 0.0);
+        let mut new = old.clone();
+        // Another title of a tab.
+        for (x, y) in (280..360).flat_map(|x| (4..28).map(move |y| (x, y))) {
+            new.put_pixel(x, y, Rgb(if x % 5 < 2 { [70; 3] } else { [225; 3] }));
+        }
+        assert_eq!(Place::new(BOARD, &old).follow(&old, &new), Found::Still);
+        // A few pixels are a move, although soft edges change little.
+        for by in [2.0, 3.0, 6.0, 40.0] {
+            let found = Place::new(BOARD, &old).follow(&old, &filled_board(by * 1.3, 0.0));
+            assert_ne!(found, Found::Still, "{by}");
+        }
+    }
+
+    #[test]
+    fn a_shape_drawn_again_in_another_size_is_no_zoom() {
+        let head = |size: f64| {
+            whiteboard(true, &|x, y| {
+                let (dx, dy) = (x - 560.0, y - 330.0);
+                let curls = (dx / size / 9.0).sin() * (dy / size / 7.0).cos() > 0.2;
+                let inside = dx.hypot(dy) < 130.0 * size;
+                let bricks = (x / 26.0 + (y / 14.0).floor() * 0.5).fract() < 0.15 || (y / 14.0).fract() < 0.2;
+                let wall = if bricks { [120.0, 90.0, 80.0] } else { painting(x * 1.3 + 60.0, y * 1.3) };
+                Some(if inside { [if curls { 60.0 } else { 15.0 }; 3] } else { wall })
+            })
+        };
+        let old = head(1.0);
+        assert_eq!(Place::new(BOARD, &old).follow(&old, &head(0.8)), Found::Still);
+    }
+
+    #[test]
+    fn a_few_strokes_on_a_whiteboard_show_that_it_moved() {
+        let strokes = |by: f64| {
+            whiteboard(true, &|x, y| {
+                let line = |cx: f64, cy: f64| (x - by - cx).abs() < 60.0 && (y - cy - (x - by - cx) / 3.0).abs() < 3.0;
+                (line(420.0, 300.0) || line(700.0, 420.0) || line(560.0, 620.0)).then_some([20.0; 3])
+            })
+        };
+        let old = strokes(0.0);
+        for by in [5.0, 90.0] {
+            assert_ne!(Place::new(BOARD, &old).follow(&old, &strokes(by)), Found::Still, "{by}");
+        }
+        assert_eq!(Place::new(BOARD, &old).follow(&old, &old), Found::Still);
     }
 
     #[test]

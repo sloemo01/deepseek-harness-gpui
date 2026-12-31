@@ -40,6 +40,8 @@ pub(super) struct Easel {
     picture: Arc<RgbImage>,
     /// How many pictures of the window the agent had been shown by then.
     reads: u64,
+    /// The canvas has not moved since the last of them.
+    still: bool,
 }
 
 /// Where a canvas is now.
@@ -48,6 +50,8 @@ struct Sight {
     place: Place,
     /// It is not where the agent last knew it to be.
     moved: bool,
+    /// It has not moved since the last picture the agent was shown.
+    still: bool,
 }
 
 /// How many strokes earlier plans of a call drew, and how many it has.
@@ -129,8 +133,8 @@ async fn found_in(
 ) -> Result<Option<Sight>, HarnessError> {
     let now = now.clone();
     Ok(match apart(move || place.follow(&seen, &now)).await? {
-        Found::Still => Some(Sight { given, place, moved: false }),
-        Found::Moved(place) => Some(Sight { given, place, moved: true }),
+        Found::Still => Some(Sight { given, place, moved: false, still: true }),
+        Found::Moved(place) => Some(Sight { given, place, moved: true, still: false }),
         Found::Lost => None,
     })
 }
@@ -161,12 +165,17 @@ impl ComputerUse {
         now: &Arc<RgbImage>,
     ) -> Result<Option<Sight>, HarnessError> {
         let given = if given.is_null() { None } else { Some(Canvas::read(given).map_err(args_error)?) };
-        let known = {
+        let reads_now = self.shown.lock().unwrap().reads(window);
+        let (known, unmoved) = {
             let easels = self.easels.lock().unwrap();
             let easel = easels.iter().find(|easel| easel.session == session && easel.window == window);
-            easel
+            let known = easel
                 .filter(|easel| given.is_none_or(|given| given == easel.given))
-                .map(|easel| (easel.given, easel.place, easel.picture.clone(), easel.reads))
+                .map(|easel| (easel.given, easel.place, easel.picture.clone(), easel.reads, easel.still));
+            // The window after the last drawing, while the canvas is still
+            // where the agent's last picture shows it.
+            let unmoved = easel.filter(|easel| easel.still && easel.reads == reads_now);
+            (known, unmoved.map(|easel| easel.picture.clone()))
         };
         let lost = || {
             failed(
@@ -174,11 +183,12 @@ impl ComputerUse {
             )
         };
         let mut again = given;
-        if let Some((given, place, seen, reads)) = known {
-            if let Some(sight) = found_in(given, place, seen, now).await? {
+        if let Some((given, place, seen, reads, still)) = known {
+            if let Some(mut sight) = found_in(given, place, seen, now).await? {
+                sight.still &= still || reads_now > reads;
                 return Ok(Some(sight));
             }
-            again = again.filter(|_| self.shown.lock().unwrap().reads(window) > reads);
+            again = again.filter(|_| reads_now > reads);
             if again.is_none() {
                 return Err(lost());
             }
@@ -194,18 +204,24 @@ impl ComputerUse {
         })?);
         let picture = seen.clone();
         let place = apart(move || Place::new(given.snapped(&picture), &picture)).await?;
-        found_in(given, place, seen, now).await?.ok_or_else(lost).map(Some)
+        if let Some(sight) = found_in(given, place, seen, now).await? {
+            return Ok(Some(sight));
+        }
+        // What was drawn since that picture can hide that the view is the same.
+        let Some(unmoved) = unmoved else { return Err(lost()) };
+        found_in(given, place, unmoved, now).await?.ok_or_else(lost).map(Some)
     }
 
     /// Remember where the canvas of `window` is in `picture`.
-    fn remember(&self, session: &str, window: i64, given: Canvas, place: Place, picture: Arc<RgbImage>) {
+    fn remember(&self, session: &str, window: i64, sight: &Sight, picture: Arc<RgbImage>) {
         let mut easels = self.easels.lock().unwrap();
         easels.retain(|easel| easel.session != session || easel.window != window);
         if easels.len() == MOST_EASELS {
             easels.remove(0);
         }
         let reads = self.shown.lock().unwrap().reads(window);
-        easels.push(Easel { session: session.to_owned(), window, given, place, picture, reads });
+        let Sight { given, place, still, .. } = *sight;
+        easels.push(Easel { session: session.to_owned(), window, given, place, picture, reads, still });
     }
 
     /// Draw the agent's strokes, then show what the canvas looks like. The
@@ -263,7 +279,7 @@ impl ComputerUse {
             return Err(failed(format!("Nothing was sent: {why}")));
         }
         if let Some(sight) = &sight {
-            self.remember(session, window, sight.given, sight.place, before.clone());
+            self.remember(session, window, sight, before.clone());
         }
         let marks = Arc::new(std::mem::take(&mut plan.marks));
         let count = strokes.as_array().map_or(0, Vec::len);
@@ -371,9 +387,12 @@ impl ComputerUse {
         let after = self.settled(session, pid, window).await?;
         // Where the helper saw the canvas last, when that is not `place`.
         let by = by.map(|(x, y)| (x * size.0, y * size.1)).filter(|(x, y)| x.hypot(*y) >= 1.0);
+        let mut still = false;
         if let Some(old) = place {
             let (last, new) = (seen, after.clone());
-            place = Some(match (apart(move || old.follow(&last, &new)).await?, by) {
+            let found = apart(move || old.follow(&last, &new)).await?;
+            still = found == Found::Still && by.is_none();
+            place = Some(match (found, by) {
                 (Found::Moved(place), _) => place,
                 (Found::Lost, Some((x, y))) => {
                     let new = after.clone();
@@ -412,7 +431,8 @@ impl ComputerUse {
         match sight {
             Some(sight) => {
                 let place = place.unwrap_or(sight.place);
-                self.remember(session, window, sight.given, place, after.clone());
+                let still = still && sight.still && place == sight.place;
+                self.remember(session, window, &Sight { place, still, ..sight }, after.clone());
                 if sight.moved || place != sight.place {
                     said.push_str(&format!(" Now {}.", place.canvas.describe()));
                 }
@@ -554,7 +574,7 @@ impl ComputerUse {
         };
         let mut content = Vec::new();
         if let Some(sight) = &sight {
-            self.remember(session, window, sight.given, sight.place, now.clone());
+            self.remember(session, window, sight, now.clone());
             if sight.moved {
                 content.push(text(&format!("Now {}.", sight.place.canvas.describe())));
             }

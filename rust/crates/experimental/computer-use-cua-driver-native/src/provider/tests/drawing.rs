@@ -251,6 +251,30 @@ async fn a_canvas_is_followed_when_the_view_changes() {
     assert_eq!(studio.sent().len(), sent);
 }
 
+#[tokio::test]
+async fn a_canvas_given_again_after_much_was_drawn_is_where_it_was() {
+    let studio = Studio::new().await;
+    let filled = |x: u32, y: u32, tone: u8| Rgb([if (x / 23 * 7 + y / 19 * 5) % 3 == 0 { tone } else { 240 - tone / 2 }; 3]);
+    studio.paint.lock().unwrap().art = RgbImage::from_fn(800, 600, |x, y| filled(x, y, 20));
+    on_test(&studio.provider, "get_window_state", json!({ "window_id": 70, "picture": true })).await.unwrap();
+    let stroke = json!([{ "points": [[300, 300], [360, 330]] }]);
+    studio.draw(json!({ "canvas": canvas(), "strokes": stroke, "picture": false })).await.unwrap();
+    // A quarter of it is painted over at a time, and the agent sees none of it.
+    for part in 0..4 {
+        for (x, y, pixel) in studio.paint.lock().unwrap().art.enumerate_pixels_mut() {
+            if x / 200 == part {
+                *pixel = filled(x + 11, y + 9, 90);
+            }
+        }
+        studio.draw(json!({ "strokes": stroke, "check": false, "picture": false })).await.unwrap();
+    }
+    let given = json!({ "x": 120, "y": 50, "w": 400, "h": 300 });
+    let last = json!([{ "points": [[100, 200], [140, 200]] }]);
+    let said = studio.draw(json!({ "canvas": given, "strokes": last, "check": false, "picture": false })).await.unwrap();
+    assert!(said.starts_with("Drew 1 stroke in ") && !said.contains("Now the canvas"), "{said}");
+    assert_eq!(studio.at(240, 400), RED);
+}
+
 /// Strokes that show enough of the canvas to find it again.
 fn many() -> Value {
     json!([
