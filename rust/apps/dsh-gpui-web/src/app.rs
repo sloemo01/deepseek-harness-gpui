@@ -177,6 +177,7 @@ mod subagents;
 mod suggestion;
 mod team;
 mod terminal;
+mod text_room;
 mod auto_resume;
 mod timeline_card;
 mod timeline_ui;
@@ -450,6 +451,7 @@ pub(crate) struct Hero {
     /// re-center the block.
     hero_seat_height: Rc<std::cell::Cell<f32>>,
     touch_keyboard: touch_keyboard::TouchKeyboard,
+    text_room: text_room::TextRoom,
     startup_submit: Option<(String, bool)>,
     startup_composer: bool,
     /// The permission new sessions had at the last launch, shown until the
@@ -985,6 +987,7 @@ impl Hero {
             host_error,
             hero_seat_height: Rc::default(),
             touch_keyboard: touch_keyboard::TouchKeyboard::default(),
+            text_room: text_room::TextRoom::default(),
             startup_submit: None,
             startup_composer: false,
             cached_permission: None,
@@ -1837,6 +1840,7 @@ impl Hero {
         self.whale.begin_page();
         let review = self.embedding.as_ref().and_then(|embedding| embedding.review.as_ref());
         let embedded = review.is_some();
+        self.fit_text(window, cx);
         let headline = match review {
             Some(review) => review.headline.clone(),
             None => self
@@ -1901,7 +1905,10 @@ impl Hero {
                 )
             })
             .pr(px(composer::scroll_gutter()))
-            .child(
+            // The layout also measures a flex item without its own width, where
+            // the draft is one line, and may keep that height for the real one.
+            // Inside a frame, the block's width counts there as well.
+            .child(div().flex_none().child(
                 div()
                     .flex()
                     .flex_col()
@@ -2027,8 +2034,12 @@ impl Hero {
                     )
                     .when_some(self.host_error.clone(), |root, error| {
                         root.child(div().text_color(p.alias_state_error_primary).child(error))
+                    })
+                    .when(!voice_open, |seat| {
+                        let above = if embedded { 0.0 } else { HERO_HEADER_HEIGHT };
+                        seat.child(self.measure_beside_text(above, cx))
                     }),
-            )
+            ))
             .into_any_element()
     }
 }

@@ -865,6 +865,17 @@ impl InputBar {
         (self.props.facts.column_width, self.props.facts.narrow_frame)
     }
 
+    /// The most height the draft may take before it scrolls.
+    pub fn text_limit(&self) -> f32 {
+        self.props.facts.text_max_height.unwrap_or(composer_metrics::TEXT_MAX_HEIGHT)
+    }
+
+    /// The height the draft took when it was last drawn.
+    pub fn text_height(&self) -> Option<Pixels> {
+        let height = self.editor_scroll.bounds().size.height;
+        (height > px(0.0)).then_some(height)
+    }
+
     pub fn editor(&self) -> EntityInput {
         self.editor.clone()
     }

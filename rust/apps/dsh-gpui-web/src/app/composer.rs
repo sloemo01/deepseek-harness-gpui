@@ -1366,6 +1366,8 @@ impl Hero {
             } else {
                 self.touch_keyboard.start_text(window.viewport_size(), limit)
             });
+        } else {
+            props.facts.text_max_height = self.text_limit(props.facts.text_max_height, window);
         }
         let preset = self.composer_preset_seat(card - 16.0, window, cx);
         let attachment_strip = self.attachment_strip.clone();
@@ -3227,6 +3229,7 @@ impl Hero {
             }
             self.sync_composer(window, cx);
         }
+        self.fit_text(window, cx);
         let (clearance, gutter) = self.seat_clearance();
         let width = self.card_width(window) + 2.0 * clearance;
         let content_width = self.content_width(window);
@@ -3409,7 +3412,8 @@ impl Hero {
                                 .child(flight::seat(
                                     self.reference_file_target(cx).into_any_element(),
                                     (!self.embedded()).then_some(flight::Page::Chat),
-                                )),
+                                ))
+                                .child(self.measure_beside_text(self.above_message_box(), cx)),
                         })
                 ),
             )
