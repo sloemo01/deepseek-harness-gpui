@@ -575,12 +575,7 @@ pub(super) fn chip(
         .rounded(px(radius::SM))
         .text_size(px(TRIGGER_TEXT))
         .line_height(px(TRIGGER_LINE))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(if disabled {
-            p.alias_label_dimmed
-        } else {
-            p.alias_label_secondary
-        });
+        .font_weight(FontWeight::MEDIUM);
     if let Some(focus) = picker.focus.clone() {
         chip = chip.track_focus(&focus);
     }
@@ -656,7 +651,35 @@ pub(super) fn chip(
             .flatten(),
         |chip, menu| chip.child(menu),
     );
-    chip.into_any_element()
+    // Saving a picked model locks the composer for a moment, which is not to show.
+    super::motion::sprung("composer-permission-lock", if disabled { 1.0 } else { 0.0 }, LOCK_FADE, move |t| {
+        div()
+            .flex()
+            .min_w_0()
+            .text_color(lock_ink(p.alias_label_secondary, p.alias_label_dimmed, t))
+            .child(chip)
+            .into_any_element()
+    })
+}
+
+/// Seconds the trigger takes to grey out when it is locked. The first half of
+/// the way, about 0.2 seconds, does not show.
+const LOCK_FADE: f32 = 0.8;
+
+/// How grey the trigger is at `t` of the way into the lock.
+fn lock_grey(t: f32) -> f32 {
+    (t * 2.0 - 1.0).clamp(0.0, 1.0)
+}
+
+fn lock_ink(free: gpui::Rgba, locked: gpui::Rgba, t: f32) -> gpui::Rgba {
+    let grey = lock_grey(t);
+    let part = |from: f32, to: f32| from + (to - from) * grey;
+    gpui::Rgba {
+        r: part(free.r, locked.r),
+        g: part(free.g, locked.g),
+        b: part(free.b, locked.b),
+        a: part(free.a, locked.a),
+    }
 }
 
 #[cfg(test)]
@@ -1251,6 +1274,20 @@ mod tests {
         let text = catalog.t(NS, "auto.description");
         assert_eq!(trigger_hint(false, "Auto review", Some(text.clone()), &catalog), Some((None, text)));
         assert_eq!(trigger_hint(false, "Custom mode", None, &catalog), None);
+    }
+
+    #[test]
+    fn a_short_lock_does_not_grey_the_trigger() {
+        let mut lock = dsh_client_ui_core::spring::Spring::from_duration(0.0, LOCK_FADE, 0.0);
+        lock.set_target(1.0);
+        let mut grey = Vec::new();
+        for _ in 0..20 {
+            lock.step(0.05);
+            grey.push(lock_grey(lock.value()));
+        }
+        assert_eq!(grey[..4], [0.0; 4], "nothing shows in the first 0.2 seconds");
+        assert!(grey[19] > 0.95, "a lock of a second is grey: {}", grey[19]);
+        assert!(grey.windows(2).all(|pair| pair[1] >= pair[0]));
     }
 
     #[test]
