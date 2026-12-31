@@ -447,7 +447,51 @@ fn chord(name: &str) -> Result<(String, Vec<&'static str>), String> {
         .map(str::trim)
         .filter(|name| !name.is_empty())
         .collect();
-    Ok((key.trim().to_owned(), gestures::modifiers(&json!(held))?))
+    let mut held = gestures::modifiers(&json!(held))?;
+    let key = key.trim();
+    let Some(base) = unshifted(key) else {
+        return Ok((key.to_owned(), held));
+    };
+    if !held.contains(&"shift") {
+        held.push("shift");
+    }
+    Ok((base.to_owned(), held))
+}
+
+/// The key of a US keyboard that types `symbol` with Shift.
+fn unshifted(symbol: &str) -> Option<&'static str> {
+    const SHIFTED: [(&str, &str); 21] = [
+        ("~", "`"),
+        ("!", "1"),
+        ("@", "2"),
+        ("#", "3"),
+        ("$", "4"),
+        ("%", "5"),
+        ("^", "6"),
+        ("&", "7"),
+        ("*", "8"),
+        ("(", "9"),
+        (")", "0"),
+        ("_", "-"),
+        ("+", "="),
+        ("{", "["),
+        ("}", "]"),
+        ("|", "\\"),
+        (":", ";"),
+        ("\"", "'"),
+        ("<", ","),
+        (">", "."),
+        ("?", "/"),
+    ];
+    let symbol = if symbol.eq_ignore_ascii_case("plus") {
+        "+"
+    } else {
+        symbol
+    };
+    SHIFTED
+        .iter()
+        .find(|(shifted, _)| *shifted == symbol)
+        .map(|(_, base)| *base)
 }
 
 #[cfg(test)]
@@ -589,7 +633,7 @@ mod tests {
                 )
             })
             .collect();
-        assert_eq!(keys, [("b", 0), ("]", 0), ("z", 2), ("+", 1)]);
+        assert_eq!(keys, [("b", 0), ("]", 0), ("z", 2), ("=", 2)]);
         assert!(drawn.requests[0].contains(&json!({ "t": "wait", "ms": 200 })));
         assert_eq!(kinds(&drawn.requests[1]), "key");
     }

@@ -69,6 +69,9 @@ const FINDER: &str = "com.apple.finder";
 /// Failed background actions in a row in one window after which DSH asks the
 /// person for the real pointer and keyboard.
 const ESCALATE_AFTER: u32 = 2;
+/// The driver's code for steps it did not begin, and what it says then.
+const INVALID_BATCH: &str = "invalid_batch";
+const NOT_BEGUN: &str = "rejected before running anything";
 /// A picture with fewer numbered marks than this, such as a canvas
 /// application's, also lists the text read off it.
 pub(crate) const FEW_MARKS: usize = 8;
@@ -396,6 +399,7 @@ impl ComputerUse {
                 "ahead draws in the background only: leave out delivery_mode, or draw without ahead".into(),
             ]));
         }
+        with_texts(tool.name, &mut arguments);
         let picture = |window: i64| self.frames.lock().unwrap().get(&window).map(|frame| frame.picture);
         normalized::to_pixels(tool.name, &mut arguments, &picture)
             .map_err(|error| dsh_core_tools::units::u022b::tool_args_error(&[error]))?;
@@ -726,6 +730,7 @@ impl ComputerUse {
         let failures = self.failures.lock().unwrap().count(session, pid, window);
         if !acts
             || failures < ESCALATE_AFTER
+            || error.message.contains(NOT_BEGUN)
             || !self.system_input_allowed()
             || call.declined()
         {
@@ -1098,7 +1103,8 @@ impl ComputerUse {
                 )
             })
             .or_else(|| last_window(&answer));
-        let failures = tried.map(|window| {
+        // Wrong arguments say nothing about whether input arrives there.
+        let failures = tried.filter(|_| answer["structuredContent"]["code"] != INVALID_BATCH).map(|window| {
             self.failures
                 .lock()
                 .unwrap()
@@ -2492,6 +2498,36 @@ impl Drop for Release<'_> {
             close["close"] = json!(true);
             self.helper.send_detached(close);
         }
+    }
+}
+
+/// Write numbers as text where a tool takes only text, such as the key 7.
+fn with_texts(tool: &str, arguments: &mut Value) {
+    let write = |value: &mut Value| {
+        if value.is_number() {
+            *value = json!(value.to_string());
+        }
+    };
+    let named = match tool {
+        STEPS => {
+            for step in arguments["steps"].as_array_mut().into_iter().flatten() {
+                let tool = step["tool"].as_str().unwrap_or_default().to_owned();
+                if tool != STEPS && let Some(arguments) = step.get_mut("args") {
+                    with_texts(&tool, arguments);
+                }
+            }
+            return;
+        }
+        "hotkey" => {
+            return arguments.get_mut("keys").and_then(Value::as_array_mut).into_iter().flatten().for_each(write);
+        }
+        "press_key" => "key",
+        "type_text" => "text",
+        "set_value" => "value",
+        _ => return,
+    };
+    if let Some(value) = arguments.get_mut(named) {
+        write(value);
     }
 }
 

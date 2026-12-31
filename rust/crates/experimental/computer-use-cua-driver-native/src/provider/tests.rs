@@ -1688,6 +1688,46 @@ async fn text_the_driver_selected_is_not_doubted() {
 }
 
 #[test]
+fn a_number_is_text_where_only_text_is_taken() {
+    let mut steps = json!({ "steps": [
+        { "tool": "press_key", "args": { "key": 7 } },
+        { "tool": "hotkey", "args": { "keys": ["cmd", 1] } },
+        { "tool": "type_text", "args": { "text": 774_843 } },
+        { "tool": "click", "args": { "x": 4, "y": 5 } },
+    ] });
+    with_texts(STEPS, &mut steps);
+    assert_eq!(steps, json!({ "steps": [
+        { "tool": "press_key", "args": { "key": "7" } },
+        { "tool": "hotkey", "args": { "keys": ["cmd", "1"] } },
+        { "tool": "type_text", "args": { "text": "774843" } },
+        { "tool": "click", "args": { "x": 4, "y": 5 } },
+    ] }));
+    let mut value = json!({ "element_token": "s1:1", "value": 0.5 });
+    with_texts("set_value", &mut value);
+    assert_eq!(value["value"], "0.5");
+}
+
+/// They would lead to a question for the real pointer.
+#[tokio::test]
+async fn steps_with_wrong_arguments_do_not_count_as_input_that_failed() {
+    let wrong = Arc::new(AtomicBool::new(true));
+    let now = wrong.clone();
+    let replay = Replay::new(move |name, _| match name {
+        STEPS if now.load(Ordering::Relaxed) => json!({ "isError": true,
+            "content": [text(&format!("run_steps {NOT_BEGUN}: step 1 of the batch"))],
+            "structuredContent": { "ok": false, "code": INVALID_BATCH } }),
+        STEPS => json!({ "isError": true, "content": [text("the button is gone")] }),
+        _ => Value::Null,
+    });
+    let steps = json!({ "window_id": 70, "steps": [{ "tool": "press_key", "args": { "key": "a" } }] });
+    for expected in [0, 0, 1] {
+        wrong.store(expected == 0, Ordering::Relaxed);
+        _ = replay.run(STEPS, steps.clone()).await;
+        assert_eq!(replay.provider.failures.lock().unwrap().count("a", 7, 70), expected);
+    }
+}
+
+#[test]
 fn a_value_the_application_did_not_keep_is_read_again() {
     let windows = [Window { id: 70, title: "Editor".into(), on_screen: true, bounds: None }];
     for (key, value) in [
