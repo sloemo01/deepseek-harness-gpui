@@ -29,6 +29,18 @@ mod reorder;
 
 pub use reorder::DraggedRow;
 
+/// The sidebar in light: a cool tint, since the page beside it is white.
+const LIGHT_SIDEBAR: u32 = 0xe8eef7;
+
+/// The sidebar's own colour, where nothing shows through it.
+pub fn sidebar_tint(cx: &App) -> gpui::Rgba {
+    if cx.theme().appearance.is_dark() {
+        cx.theme().palette.specific_sidebar_fill
+    } else {
+        gpui::rgb(LIGHT_SIDEBAR)
+    }
+}
+
 const ROW_GAP: f32 = 2.0;
 /// Gap between the tree's scrollbar and the sidebar edge.
 const SCROLLBAR_INSET: f32 = 2.0;

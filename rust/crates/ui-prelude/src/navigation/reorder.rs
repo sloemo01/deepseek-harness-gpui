@@ -172,7 +172,7 @@ impl RowPreview {
 impl Render for RowPreview {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
-        div().w(self.width).bg(p.specific_sidebar_fill).child(
+        div().w(self.width).bg(super::sidebar_tint(cx)).child(
             row_element(&self.row, NavigationMode::Tree, None, None, None, true, cx)
                 .border(px(RING_WIDTH))
                 .border_color(gpui::transparent_black())

@@ -901,7 +901,7 @@ pub fn render_sidebar_root(
         .bg(if darwin && !state.drawer {
             gpui_transparent()
         } else {
-            p.specific_sidebar_fill
+            dsh_ui_prelude::navigation::sidebar_tint(cx)
         })
         .text_color(p.alias_label_primary)
         .text_size(px(geometry::FONT_SIZE));
@@ -1188,6 +1188,7 @@ pub fn render_sidebar_root(
 
     // Bottom fade is present only in the expanded non-vibrancy shell.
     if wide && !darwin {
+        let tint = dsh_ui_prelude::navigation::sidebar_tint(cx);
         scroll_region = scroll_region.child(
             div()
                 .absolute()
@@ -1198,10 +1199,10 @@ pub fn render_sidebar_root(
                 .bg(dsh_ui_prelude::gpui::linear_gradient(
                     180.0,
                     dsh_ui_prelude::gpui::linear_color_stop(
-                        dsh_ui_prelude::gpui::Hsla::from(p.specific_sidebar_fill).opacity(0.0),
+                        dsh_ui_prelude::gpui::Hsla::from(tint).opacity(0.0),
                         0.0,
                     ),
-                    dsh_ui_prelude::gpui::linear_color_stop(p.specific_sidebar_fill, 1.0),
+                    dsh_ui_prelude::gpui::linear_color_stop(tint, 1.0),
                 )),
         );
     }

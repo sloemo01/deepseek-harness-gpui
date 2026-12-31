@@ -16,7 +16,7 @@ use gpui::{
 
 use dsh_client_ui_brand_official::units::u144a::official_brand_name;
 use dsh_client_ui_core::layout::shell::{CENTER_MIN, RIGHTBAR_MIN, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN};
-use dsh_ui_prelude::navigation::NavigationId;
+use dsh_ui_prelude::navigation::{NavigationId, sidebar_tint};
 
 /// Height of the band the macOS traffic lights take at the window's top.
 pub(super) const FRAME_TOP_CLEARANCE: f32 = 48.0;
@@ -162,17 +162,16 @@ const SIDEBAR_BLUR_SATURATION: f32 = 1.5;
 pub(super) fn sidebar_fill(cx: &App) -> gpui::Hsla {
     if !crate::platform::darwin_frame() {
         // Nothing but the page lies behind the pill.
-        return cx.theme().palette.specific_sidebar_fill.into();
+        return sidebar_tint(cx).into();
     }
-    let fill = cx.theme().palette.alias_bg_base;
-    let alpha = if super::motion::reduced() {
-        1.0
-    } else if cx.theme().appearance.is_dark() {
-        0.76
-    } else {
-        0.80
-    };
-    gpui::Hsla::from(fill).alpha(alpha)
+    let dark = cx.theme().appearance.is_dark();
+    let fill = if dark { cx.theme().palette.alias_bg_base } else { sidebar_tint(cx) };
+    gpui::Hsla::from(fill).alpha(match (super::motion::reduced(), dark) {
+        (true, _) => 1.0,
+        (_, true) => 0.76,
+        // Enough to stay light over a dark desktop picture.
+        (_, false) => 0.92,
+    })
 }
 
 pub(super) struct SidebarSlide {
@@ -483,7 +482,7 @@ impl Hero {
                 .h_full()
                 .w(px(width))
                 .overflow_hidden()
-                .bg(p.specific_sidebar_fill)
+                .bg(sidebar_tint(cx))
                 .border_r(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .font_family(font)
