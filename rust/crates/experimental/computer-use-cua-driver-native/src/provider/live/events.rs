@@ -34,11 +34,12 @@ pub enum Act {
     Scroll,
     Type,
     Key,
+    Draw,
 }
 
 impl Act {
     pub fn parse(name: &str) -> Option<Self> {
-        [Act::Click, Act::Drag, Act::Scroll, Act::Type, Act::Key].into_iter().find(|act| act.name() == name)
+        [Act::Click, Act::Drag, Act::Scroll, Act::Type, Act::Key, Act::Draw].into_iter().find(|act| act.name() == name)
     }
 
     fn name(self) -> &'static str {
@@ -48,6 +49,7 @@ impl Act {
             Act::Scroll => "scroll",
             Act::Type => "type",
             Act::Key => "key",
+            Act::Draw => "draw",
         }
     }
 }

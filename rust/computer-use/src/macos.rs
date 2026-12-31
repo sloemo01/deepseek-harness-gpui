@@ -399,7 +399,7 @@ pub(crate) fn reply(id: u64, result: Result<Value, String>) {
 }
 
 /// Write one line to DSH.
-fn say(line: &Value) {
+pub(crate) fn say(line: &Value) {
     let mut out = std::io::stdout().lock();
     // DSH is gone when this fails; its closed input ends the loop.
     _ = writeln!(out, "{line}").and_then(|()| out.flush());

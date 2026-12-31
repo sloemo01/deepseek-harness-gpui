@@ -24,6 +24,8 @@
 //! events it sent. A request across windows may name what must still hold
 //! before every batch of its events (`"check"`): where its windows are and
 //! which window is on top at the points it aims at, as `window_info` gave them.
+//! A request with a `session` also tells the host's Live View of that chat
+//! where its pointer is while it runs.
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
@@ -38,7 +40,7 @@ use platform_macos::input::interactive::{
 };
 use serde_json::{Value, json};
 
-use crate::macos::{finish, window_info};
+use crate::macos::{finish, say, window_info};
 
 /// Events in one batch the driver takes, and the longest text or key name.
 const MAX_EVENTS: usize = 128;
@@ -49,6 +51,8 @@ const MAX_WAITS: Duration = Duration::from_secs(90);
 /// before the next no longer makes up for it.
 const LONGEST_STEP: Duration = Duration::from_millis(20);
 const MOST_LATE: Duration = Duration::from_millis(5);
+/// How often Live View is told where the pointer is.
+const SHOWN_EVERY: Duration = Duration::from_millis(40);
 const MAX_TEXT: usize = 4096;
 const MAX_KEY: usize = 32;
 /// What a batch is told when its stream ended first.
@@ -63,6 +67,9 @@ struct Job {
     close: bool,
     stop: Stop,
     check: Value,
+    /// The chat whose Live View follows the pointer, and what it calls this.
+    session: Value,
+    act: Value,
     answer: Option<Answer>,
 }
 
@@ -133,13 +140,16 @@ impl Streams {
             match self.open.remove(&key) {
                 Some(stream) => {
                     // Unsent or unread, the job answers itself.
-                    _ = stream.send(Job { id, events, close, stop, check: Value::Null, answer: Some(finish) });
+                    let (check, session, act) = (Value::Null, Value::Null, Value::Null);
+                    _ = stream.send(Job { id, events, close, stop, check, session, act, answer: Some(finish) });
                 }
                 None => finish(id, Ok(json!({}))),
             }
             return;
         }
-        let mut job = Job { id, events, close, stop, check: request["check"].clone(), answer: Some(finish) };
+        let part = |name: &str| request[name].clone();
+        let (check, session, act) = (part("check"), part("session"), part("act"));
+        let mut job = Job { id, events, close, stop, check, session, act, answer: Some(finish) };
         for _ in 0..2 {
             if !self.open.contains_key(&key) {
                 self.threads.retain(|thread| !thread.is_finished());
@@ -248,6 +258,36 @@ impl Held {
     }
 }
 
+/// Where the agent's pointer is, for the Live View of its chat.
+struct Shown<'a> {
+    session: Option<&'a str>,
+    act: Option<&'a str>,
+    window: u32,
+    last: Option<Instant>,
+}
+
+impl<'a> Shown<'a> {
+    fn new(lane: Lane, session: &'a Value, act: &'a Value) -> Self {
+        let session = session.as_str().filter(|_| lane.agent && lane.region.is_none());
+        Self { session, act: act.as_str(), window: lane.window, last: None }
+    }
+
+    /// What to tell now: each press and lift, and moves every [`SHOWN_EVERY`].
+    fn line(&mut self, held: &Held, now: Instant) -> Option<Value> {
+        let session = self.session?;
+        let due = self.last.is_none_or(|last| now >= last + SHOWN_EVERY);
+        if !due && held.button.is_some() {
+            return None;
+        }
+        self.last = Some(now);
+        let mut pointer = json!({ "window_id": self.window, "x": held.at.0, "y": held.at.1 });
+        if let Some(act) = self.act.or(held.button.is_some().then_some("drag")) {
+            pointer["action"] = json!(act);
+        }
+        Some(json!({ "session": session, "pointer": pointer }))
+    }
+}
+
 fn run(lane: Lane, queue: &Receiver<Job>) {
     // macOS lets a thread of the default class oversleep by a few
     // milliseconds, which is as long as a step of a stroke.
@@ -296,6 +336,7 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
                 Err(why) => Err(why),
             };
             let down = held.button.is_some();
+            let mut shown = Shown::new(lane, &job.session, &job.act);
             let mut send = |events: Vec<InteractiveInputEvent>| {
                 if !job.check.is_null() {
                     let wanted = json!({
@@ -309,10 +350,15 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
                 for event in &events {
                     held.note(event);
                 }
+                let points = events.iter().any(|event| matches!(event, InteractiveInputEvent::Pointer { .. }));
                 let count = events.len() as u64;
                 let batch = InteractiveInputBatch { first_sequence: sequence, events };
                 sequence += count;
-                session.dispatch(batch).map(drop).map_err(|error| error.to_string())
+                session.dispatch(batch).map_err(|error| error.to_string())?;
+                if let Some(line) = points.then(|| shown.line(&held, Instant::now())).flatten() {
+                    say(&line);
+                }
+                Ok(())
             };
             deliver(parts, down, &job.stop, &mut guard, &mut send)
         });
@@ -803,6 +849,8 @@ mod tests {
             close,
             stop: Stop::default(),
             check: Value::Null,
+            session: Value::Null,
+            act: Value::Null,
             answer: Some(|id, result| ANSWERS.lock().unwrap().push((id, result))),
         };
         let (jobs, queue) = channel();
@@ -820,6 +868,30 @@ mod tests {
             *ANSWERS.lock().unwrap(),
             [(1, refused("buttons_unavailable")), (2, Ok(json!({}))), (3, refused(CLOSED)), (4, Ok(json!({})))]
         );
+    }
+
+    #[test]
+    fn live_view_hears_where_the_agent_s_pointer_is_while_it_draws() {
+        let lane = lane(&json!({ "pid": 7, "window_id": 70, "agent": true })).unwrap();
+        let (session, act) = (json!("a"), json!("draw"));
+        let mut shown = Shown::new(lane, &session, &act);
+        let start = Instant::now();
+        let mut held = Held { button: Some((PointerButton::Left, 0.2, 0.3)), at: (0.2, 0.3), ..Held::default() };
+        assert_eq!(
+            shown.line(&held, start),
+            Some(json!({ "session": "a", "pointer": { "window_id": 70, "x": 0.2, "y": 0.3, "action": "draw" } }))
+        );
+        // Not every point of a stroke, but always where it ends.
+        assert_eq!(shown.line(&held, start + SHOWN_EVERY / 2), None);
+        assert!(shown.line(&held, start + SHOWN_EVERY).is_some());
+        held.button = None;
+        assert!(shown.line(&held, start + SHOWN_EVERY).is_some());
+        // A gesture drags only while it holds a button.
+        let mut gesture = Shown::new(lane, &session, &Value::Null);
+        assert!(gesture.line(&held, start).unwrap()["pointer"]["action"].is_null());
+        // The person's own input is not reported.
+        let person = Lane { agent: false, ..lane };
+        assert_eq!(Shown::new(person, &session, &act).line(&held, start), None);
     }
 
     #[test]

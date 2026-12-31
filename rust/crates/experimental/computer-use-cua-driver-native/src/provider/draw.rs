@@ -170,6 +170,7 @@ impl ComputerUse {
         let check = running.as_ref();
         let stream = json!({
             "method": "stream", "agent": true, "foreground": foreground, "pid": pid, "window_id": window,
+            "session": session, "act": "draw",
         });
         let marks = Arc::new(plan.marks);
         let count = strokes.as_array().map_or(0, Vec::len);

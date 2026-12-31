@@ -1840,7 +1840,7 @@ impl ComputerUse {
         let (stream, pieces) = if others.is_empty() {
             let stream = json!({
                 "method": "stream", "agent": true, "foreground": foreground,
-                "pid": pid, "window_id": window,
+                "pid": pid, "window_id": window, "session": session,
             });
             let pieces =
                 gestures::plan_in(events, own.picture, &mut |_, x, y| gestures::inside(own.picture, x, y));

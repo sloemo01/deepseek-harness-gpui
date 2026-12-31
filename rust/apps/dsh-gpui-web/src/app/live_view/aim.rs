@@ -10,6 +10,10 @@ use std::time::Duration;
 
 /// How long a move from one aim to the next takes.
 const GLIDE: Duration = Duration::from_millis(280);
+/// Aims that arrive sooner after each other than this belong to one movement,
+/// such as a stroke: the pointer keeps close behind them at an even speed.
+const FOLLOWS: Duration = Duration::from_millis(120);
+const CLOSE: Duration = Duration::from_millis(60);
 /// How long the box names an action.
 const NAMED: Duration = Duration::from_millis(1500);
 /// How long the box takes to appear and to go.
@@ -23,6 +27,8 @@ pub(super) struct Glide {
     from: (f64, f64),
     to: (f64, f64),
     started: Instant,
+    /// It is one of many aims of a movement.
+    follows: bool,
     /// How much of the box showed when this glide began.
     shown_from: f32,
 }
@@ -38,18 +44,20 @@ impl Glide {
                 from: old.map_or(to, |glide| glide.at(now)),
                 to,
                 started: now,
+                follows: old.is_some_and(|glide| now.saturating_duration_since(glide.started) < FOLLOWS),
                 shown_from: old.map_or(0.0, |glide| glide.named(now)),
             },
         }
     }
 
     fn part(&self, now: Instant) -> f64 {
-        (now.saturating_duration_since(self.started).as_secs_f64() / GLIDE.as_secs_f64()).min(1.0)
+        let takes = if self.follows { CLOSE } else { GLIDE };
+        (now.saturating_duration_since(self.started).as_secs_f64() / takes.as_secs_f64()).min(1.0)
     }
 
     pub(super) fn at(&self, now: Instant) -> (f64, f64) {
         let part = self.part(now);
-        let eased = part * part * (3.0 - 2.0 * part);
+        let eased = if self.follows { part } else { part * part * (3.0 - 2.0 * part) };
         let between = |from: f64, to: f64| from + (to - from) * eased;
         (
             between(self.from.0, self.to.0),
@@ -83,14 +91,14 @@ pub(super) fn scale(shown_width: f32) -> f32 {
 
 fn word(act: Act, locale: Locale) -> &'static str {
     let words = match locale {
-        Locale::Zh => ["点击", "拖动", "滚动", "输入", "按键"],
-        Locale::Ja => ["クリック", "ドラッグ", "スクロール", "入力中", "キー操作"],
-        Locale::Es => ["Clic", "Arrastrando", "Desplazando", "Escribiendo", "Pulsando"],
-        Locale::Fr => ["Clic", "Glissement", "Défilement", "Saisie", "Touche"],
-        Locale::De => ["Klickt", "Zieht", "Scrollt", "Tippt", "Drückt"],
-        Locale::Ru => ["Щелчок", "Перетаскивание", "Прокрутка", "Ввод", "Нажатие"],
-        Locale::Pt => ["Clicando", "Arrastando", "Rolando", "Digitando", "Pressionando"],
-        _ => ["Clicking", "Dragging", "Scrolling", "Typing", "Pressing"],
+        Locale::Zh => ["点击", "拖动", "滚动", "输入", "按键", "绘画"],
+        Locale::Ja => ["クリック", "ドラッグ", "スクロール", "入力中", "キー操作", "描画中"],
+        Locale::Es => ["Clic", "Arrastrando", "Desplazando", "Escribiendo", "Pulsando", "Dibujando"],
+        Locale::Fr => ["Clic", "Glissement", "Défilement", "Saisie", "Touche", "Dessin"],
+        Locale::De => ["Klickt", "Zieht", "Scrollt", "Tippt", "Drückt", "Zeichnet"],
+        Locale::Ru => ["Щелчок", "Перетаскивание", "Прокрутка", "Ввод", "Нажатие", "Рисование"],
+        Locale::Pt => ["Clicando", "Arrastando", "Rolando", "Digitando", "Pressionando", "Desenhando"],
+        _ => ["Clicking", "Dragging", "Scrolling", "Typing", "Pressing", "Drawing"],
     };
     words[match act {
         Act::Click => 0,
@@ -98,6 +106,7 @@ fn word(act: Act, locale: Locale) -> &'static str {
         Act::Scroll => 2,
         Act::Type => 3,
         Act::Key => 4,
+        Act::Draw => 5,
     }]
 }
 
@@ -182,6 +191,24 @@ mod tests {
         let halfway = start + GLIDE / 2;
         let third = Glide::follow(Some(second), 3, (0.0, 1.0), halfway);
         assert_eq!(third.at(halfway), second.at(halfway));
+    }
+
+    #[test]
+    fn the_pointer_keeps_close_behind_a_stroke() {
+        let start = Instant::now();
+        let every = Duration::from_millis(40);
+        let mut glide = Glide::follow(None, 0, (0.0, 0.0), start);
+        for step in 1..=20 {
+            let now = start + every * step;
+            glide = Glide::follow(Some(glide), u64::from(step), (f64::from(step) * 0.01, 0.0), now);
+        }
+        let now = start + every * 20;
+        assert!(glide.at(now).0 > 0.18, "two aims behind at most: {:?}", glide.at(now));
+        assert_eq!(glide.at(now + CLOSE), (0.2, 0.0));
+        // After a rest it travels as before.
+        let next = Glide::follow(Some(glide), 21, (0.4, 0.0), now + FOLLOWS);
+        assert_eq!(next.at(now + FOLLOWS + GLIDE).0, 0.4);
+        assert!(next.at(now + FOLLOWS + CLOSE).0 < 0.3);
     }
 
     #[test]
