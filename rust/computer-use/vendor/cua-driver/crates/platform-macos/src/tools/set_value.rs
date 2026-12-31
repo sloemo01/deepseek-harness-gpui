@@ -1325,11 +1325,13 @@ fn set_value_blocking(
         // direct writes are rejected (SwiftUI AXSlider rejects every AXValue
         // write with -25200 yet exposes a readable AXValue + increment/decrement
         // actions).
-        let numeric_target = value.trim().parse::<f64>().ok();
+        let number = plain_number(value);
+        // A page takes a number for its text field and ignores it.
+        let numeric_target = number.filter(|_| !super::type_text::is_text_input_role(&role));
         // Read the value before writing so an unchanged field can be reported as
         // idempotent rather than silently indistinguishable from a fresh write.
         unsafe { crate::ax::enablement::flush_pending_web_updates_for_element(pid, element) };
-        let before = unsafe { copy_string_attr(element, "AXValue") };
+        let before = unsafe { copy_value(element) };
         let err = match numeric_target {
             Some(n) => {
                 let e = unsafe { set_number_attr(element, "AXValue", n) };
@@ -1343,13 +1345,9 @@ fn set_value_blocking(
         };
         if err == kAXErrorSuccess {
             unsafe { crate::ax::enablement::flush_pending_web_updates_for_element(pid, element) };
-            let mut after = unsafe { copy_string_attr(element, "AXValue") };
-            let (mut verified, mut changed) = classify_write(
-                before.as_deref(),
-                after.as_deref(),
-                value,
-                numeric_target.is_some(),
-            );
+            let mut after = unsafe { copy_value(element) };
+            let (mut verified, mut changed) =
+                classify_write(before.as_deref(), after.as_deref(), value, number.is_some());
             // Some apps apply the write a moment later; give it a short
             // settle before calling it not applied.
             let secure = unsafe { copy_string_attr(element, "AXSubrole") }.as_deref()
@@ -1362,13 +1360,9 @@ fn set_value_blocking(
                 unsafe {
                     crate::ax::enablement::flush_pending_web_updates_for_element(pid, element)
                 };
-                after = unsafe { copy_string_attr(element, "AXValue") };
-                (verified, changed) = classify_write(
-                    before.as_deref(),
-                    after.as_deref(),
-                    value,
-                    numeric_target.is_some(),
-                );
+                after = unsafe { copy_value(element) };
+                (verified, changed) =
+                    classify_write(before.as_deref(), after.as_deref(), value, number.is_some());
             }
             // WebKit form fields ignore an AXValue write while they are not
             // the page's focused element and accept it once they are. Focus
@@ -1388,12 +1382,12 @@ fn set_value_blocking(
                                 pid, element,
                             )
                         };
-                        after = unsafe { copy_string_attr(element, "AXValue") };
+                        after = unsafe { copy_value(element) };
                         (verified, changed) = classify_write(
                             before.as_deref(),
                             after.as_deref(),
                             value,
-                            numeric_target.is_some(),
+                            number.is_some(),
                         );
                         if !write_not_applied(verified, changed) {
                             break;
@@ -1409,17 +1403,21 @@ fn set_value_blocking(
                 after.as_deref(),
             );
             (verified, changed) = honest_verdict(verified, changed, blank_terminal);
-            let (committed, commit_detail) = commit_written_value(
-                element,
-                pid,
-                window_id,
-                value,
-                numeric_target.is_some(),
-                plan,
-            );
+            let in_page = matches!(plan, WritePlan::Unprovable(_));
+            let (committed, commit_detail) =
+                commit_written_value(element, pid, window_id, value, number.is_some(), plan);
+            let reads = after
+                .as_deref()
+                .filter(|_| number.is_some())
+                .map(|now| format!(" It reads {now} now."));
             let suffix = match (verified, changed) {
                 (Some(true), Some(false)) => " Value already matched; write was idempotent.",
                 (Some(true), _) => "",
+                (Some(false), _) if in_page => {
+                    " The page still shows another value: click the field, select all with cmd+a \
+                     and type the text instead."
+                }
+                (Some(false), _) if reads.is_some() => reads.as_deref().unwrap_or_default(),
                 (Some(false), _) => " Read-back did not confirm the value; verify via screenshot.",
                 (None, _) if blank_terminal => {
                     " The terminal shows no text through AX here; could not confirm."
@@ -1459,7 +1457,7 @@ fn set_value_blocking(
             // Both direct writes failed for a numeric target — fall back to
             // stepping the control via AXIncrement / AXDecrement actions.
             if step_to_value(element, target) {
-                let after = unsafe { copy_string_attr(element, "AXValue") };
+                let after = unsafe { copy_value(element) };
                 let (verified, changed) =
                     classify_write(before.as_deref(), after.as_deref(), value, true);
                 Ok(SetValueOutcome {
@@ -1483,6 +1481,22 @@ fn set_value_blocking(
             anyhow::bail!("AXUIElementSetAttributeValue(AXValue) failed with error {err}")
         }
     }
+}
+
+/// The number `value` spells with digits. A color such as `774e43` is none,
+/// although it could be read as one with an exponent.
+fn plain_number(value: &str) -> Option<f64> {
+    let value = value.trim();
+    let plain = !value.contains(|c: char| c.is_ascii_alphabetic());
+    value.parse().ok().filter(|_| plain)
+}
+
+/// The AXValue of `element` as text, also when it is a number, as that of a
+/// slider is.
+unsafe fn copy_value(element: AXUIElementRef) -> Option<String> {
+    copy_string_attr(element, "AXValue").or_else(|| {
+        crate::ax::bindings::copy_stringish_attr(element, "AXValue").map(|value| value.state_value)
+    })
 }
 
 /// How long a written field must keep its read-back value before the result
@@ -1745,7 +1759,8 @@ fn value_equal(observed: &str, expected: &str, numeric: bool) -> bool {
     ) {
         (Ok(a), Ok(b)) => {
             let scale = a.abs().max(b.abs()).max(1.0);
-            (a - b).abs() <= 1e-9 * scale
+            // A control may keep its number with single precision.
+            (a - b).abs() <= 1e-6 * scale
         }
         _ => false,
     }
@@ -2740,8 +2755,16 @@ mod page_popup_tests {
         assert!(opens_in_page(Some("menu"), Some(""), &roles(&["AXImage"])));
         // A closed and an open `<select>`, and one that shows an empty option.
         assert!(!opens_in_page(None, Some("Blue"), &roles(&["AXMenuItem"])));
-        assert!(!opens_in_page(Some("menu"), Some("Blue"), &roles(&["AXMenu"])));
-        assert!(!opens_in_page(Some("menu"), Some(""), &roles(&["AXMenuItem"])));
+        assert!(!opens_in_page(
+            Some("menu"),
+            Some("Blue"),
+            &roles(&["AXMenu"])
+        ));
+        assert!(!opens_in_page(
+            Some("menu"),
+            Some(""),
+            &roles(&["AXMenuItem"])
+        ));
         assert!(!opens_in_page(None, Some("Blue"), &[]));
     }
 }
@@ -3235,9 +3258,9 @@ mod tests {
         apply_surface_trust, apply_verification_label, blank_ax_value_terminal, calc_cell_record,
         classify_write, commit_written_value, file_name_needs_rename, honest_verdict,
         is_file_name_cell, is_get_info_name_field, judge_commit, keystrokes_for_host,
-        needs_clear_first, not_applied_result, refused_keystroke_plan, text_field_host,
-        write_not_applied, write_plan, FieldSettle, SetValueOutcome, TextFieldHost, WritePlan,
-        FIELD_QUIET, GET_INFO_RENAME_ROUTE, LIST_RENAME_ROUTE,
+        needs_clear_first, not_applied_result, plain_number, refused_keystroke_plan,
+        text_field_host, write_not_applied, write_plan, FieldSettle, SetValueOutcome,
+        TextFieldHost, WritePlan, FIELD_QUIET, GET_INFO_RENAME_ROUTE, LIST_RENAME_ROUTE,
     };
     use cua_driver_contract::ActionCommit;
     use std::time::Duration;
@@ -3759,6 +3782,19 @@ mod tests {
         assert_eq!(
             classify_write(Some("old"), Some("old"), "new", false),
             (Some(false), Some(false))
+        );
+    }
+
+    #[test]
+    fn a_color_is_text_and_a_number_may_have_single_precision() {
+        assert_eq!(plain_number(" 0.5 "), Some(0.5));
+        assert_eq!(plain_number("-3"), Some(-3.0));
+        for text in ["774e43", "ffd7ea", "inf", "NaN", ""] {
+            assert_eq!(plain_number(text), None, "{text}");
+        }
+        assert_eq!(
+            classify_write(Some("0.25"), Some("0.5299999713897705"), "0.53", true),
+            (Some(true), Some(true))
         );
     }
 

@@ -90,9 +90,8 @@ pub struct AXNode {
     pub frame: Option<[f64; 4]>,
     /// AXValue coerced to a string for ALL CF types (CFNumber → "8",
     /// CFBoolean → "1"/"0", CFString as-is). Kept separate from `value`
-    /// (string-only) so tree_markdown and the has_content gate — both of
-    /// which read `value` — stay byte-identical; only the structured
-    /// `elements` array consumes this.
+    /// (string-only), which the has_content gate reads. The structured
+    /// `elements` array carries it, and the row of a switch or slider shows it.
     pub value_state: Option<String>,
     /// AXValueDescription — human-readable value form (e.g. "8 dB").
     pub value_description: Option<String>,
@@ -1377,9 +1376,11 @@ fn format_node_line(node: &AXNode) -> String {
     }
 
     // AXTitle → "title"
-    if let Some(t) = node.title.as_deref().or_else(|| {
-        window_button_name(node.subrole.as_deref(), node.description.as_deref())
-    }) {
+    if let Some(t) = node
+        .title
+        .as_deref()
+        .or_else(|| window_button_name(node.subrole.as_deref(), node.description.as_deref()))
+    {
         parts.push_str(&format!(" \"{}\"", t));
     }
     // AXValue → = "value"
@@ -1422,6 +1423,7 @@ fn format_node_line(node: &AXNode) -> String {
         if node.enabled == Some(false) {
             attrs.push("enabled=false".to_owned());
         }
+        attrs.extend(shown_state(node));
         let shown: Vec<String> = node
             .actions
             .iter()
@@ -1448,6 +1450,54 @@ fn format_node_line(node: &AXNode) -> String {
     }
 
     parts
+}
+
+/// What a switch, a slider or a list row is set to. AXValue is a number there,
+/// which the `= "value"` of a row leaves out.
+fn shown_state(node: &AXNode) -> Option<String> {
+    let value = node.value_state.as_deref().filter(|_| node.value.is_none());
+    let toggles = matches!(node.subrole.as_deref(), Some("AXSwitch" | "AXToggle"));
+    match (node.role.as_str(), value) {
+        ("AXCheckBox" | "AXRadioButton", Some(value)) => toggle_state(value, ["off", "on"]),
+        ("AXButton", Some(value)) if toggles => toggle_state(value, ["off", "on"]),
+        ("AXDisclosureTriangle", Some(value)) => toggle_state(value, ["closed", "open"]),
+        ("AXSlider" | "AXIncrementor", Some(value)) => {
+            let mut shown = format!("value={}", shown_number(value.parse().ok()?));
+            if let (Some(min), Some(max)) = (node.min_value, node.max_value) {
+                shown.push_str(&format!(
+                    " range={}..{}",
+                    shown_number(min),
+                    shown_number(max)
+                ));
+            }
+            if let Some(said) = &node.value_description {
+                shown.push_str(&format!(" reads={said:?}"));
+            }
+            Some(shown)
+        }
+        _ => (node.selected == Some(true)).then(|| "selected".to_owned()),
+    }
+}
+
+fn toggle_state(value: &str, [off, on]: [&str; 2]) -> Option<String> {
+    let state = match value.parse::<f64>().ok()? {
+        0.0 => off,
+        1.0 => on,
+        2.0 => "mixed",
+        _ => return None,
+    };
+    Some(format!("state={state}"))
+}
+
+/// `value` with at most two decimals.
+fn shown_number(value: f64) -> String {
+    let shown = format!("{value:.2}");
+    let shown = shown.trim_end_matches('0').trim_end_matches('.');
+    if shown == "-0" {
+        "0".to_owned()
+    } else {
+        shown.to_owned()
+    }
 }
 
 /// Shown on the menu bar row. A read lists the menu titles and the items of
@@ -1796,6 +1846,78 @@ mod tests {
     }
 
     #[test]
+    fn a_control_row_says_what_it_is_set_to() {
+        let control = |role: &str, subrole: Option<&str>, value: &str| AXNode {
+            element_index: Some(3),
+            role: role.into(),
+            title: Some("Wi-Fi".into()),
+            value: None,
+            description: None,
+            placeholder: None,
+            subrole: subrole.map(str::to_owned),
+            identifier: None,
+            help: None,
+            actions: vec!["AXPress".into()],
+            custom_actions: vec![],
+            element_ptr: 0,
+            depth: 1,
+            parent_element_index: None,
+            frame: None,
+            value_state: Some(value.into()),
+            value_description: None,
+            min_value: None,
+            max_value: None,
+            enabled: Some(true),
+            selected: None,
+            url: None,
+            in_web_content: false,
+        };
+        let state = |node: &AXNode| {
+            let row = format_node_line(node);
+            let shown = row.split_once("\"Wi-Fi\" [").expect("a title").1;
+            shown
+                .split_once(" actions=")
+                .map(|(state, _)| state.to_owned())
+        };
+        for (role, subrole, value, shown) in [
+            ("AXCheckBox", Some("AXSwitch"), "1", "state=on"),
+            ("AXCheckBox", None, "0", "state=off"),
+            ("AXCheckBox", None, "2", "state=mixed"),
+            ("AXRadioButton", None, "1", "state=on"),
+            ("AXButton", Some("AXToggle"), "0", "state=off"),
+            ("AXDisclosureTriangle", None, "1", "state=open"),
+            ("AXSlider", None, "0.53125", "value=0.53"),
+        ] {
+            let node = control(role, subrole, value);
+            assert_eq!(state(&node).as_deref(), Some(shown), "{role}");
+        }
+        // A plain button and a value the application gave as text are left alone.
+        assert_eq!(state(&control("AXButton", None, "1")), None);
+        let text = AXNode {
+            value: Some("On".into()),
+            ..control("AXCheckBox", None, "On")
+        };
+        assert!(!format_node_line(&text).contains("state="));
+
+        let slider = AXNode {
+            min_value: Some(0.0),
+            max_value: Some(100.0),
+            value_description: Some("40 %".into()),
+            ..control("AXSlider", None, "40")
+        };
+        assert_eq!(
+            state(&slider).as_deref(),
+            Some("value=40 range=0..100 reads=\"40 %\"")
+        );
+        let row = AXNode {
+            selected: Some(true),
+            value_state: None,
+            ..control("AXRow", None, "")
+        };
+        assert_eq!(state(&row).as_deref(), Some("selected"));
+    }
+
+    #[test]
     fn a_custom_action_name_cannot_add_tree_rows() {
         let node = AXNode {
             element_index: Some(4),
@@ -1990,7 +2112,10 @@ mod tests {
         ] {
             assert_eq!(window_button_name(Some(subrole), Some(" ")), Some(name));
         }
-        assert_eq!(window_button_name(Some("AXCloseButton"), Some("Quit")), None);
+        assert_eq!(
+            window_button_name(Some("AXCloseButton"), Some("Quit")),
+            None
+        );
         assert_eq!(window_button_name(Some("AXSearchField"), None), None);
         assert_eq!(window_button_name(None, None), None);
     }
