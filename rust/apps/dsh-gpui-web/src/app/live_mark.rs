@@ -831,6 +831,17 @@ struct Play {
     end: Option<Instant>,
 }
 
+impl Play {
+    /// How far the glyph is in its cycle. Over, it stays whole until the still
+    /// glyph takes its place.
+    fn at(&self, now: Instant, cycle: Duration) -> f32 {
+        if self.end.is_some_and(|end| now >= end) {
+            return 1.0;
+        }
+        (now.saturating_duration_since(self.start).as_secs_f32() / cycle.as_secs_f32()).fract()
+    }
+}
+
 thread_local! {
     static PLAYS: RefCell<HashMap<(String, &'static str), Play>> = RefCell::default();
     static PRESSES: RefCell<HashMap<String, Instant>> = RefCell::default();
@@ -1039,12 +1050,7 @@ impl RenderOnce for LiveMark {
             move |_| {
                 let now = gpui::frame_now();
                 play.seen.set(now);
-                let at = if play.end.is_some_and(|end| now >= end) {
-                    0.0
-                } else {
-                    (now.saturating_duration_since(play.start).as_secs_f32() / cycle.as_secs_f32())
-                        .fract()
-                };
+                let at = play.at(now, cycle);
                 let drawing = drawing.clone();
                 canvas(
                     |_, _, _| (),
@@ -1120,6 +1126,23 @@ mod tests {
             &mut |_, points, _| all.extend(points),
         );
         all
+    }
+
+    #[test]
+    fn a_written_tick_stays_whole_until_the_still_one_takes_its_place() {
+        let start = Instant::now();
+        let (cycle, _) = motion("check-outline").unwrap();
+        let cycle = Duration::from_millis(cycle);
+        let play = Play { start, seen: Rc::new(Cell::new(start)), end: Some(start + cycle) };
+        let length = |after: u64| -> f32 {
+            let points = drawn("check-outline", play.at(start + Duration::from_millis(after), cycle));
+            points.windows(2).map(|pair| (pair[0].0 - pair[1].0).hypot(pair[0].1 - pair[1].1)).sum()
+        };
+        let whole = length(cycle.as_millis() as u64 - 4);
+        for late in [0, 8, 16, 40] {
+            let shown = length(cycle.as_millis() as u64 + late);
+            assert!(shown >= whole * 0.98, "{late} ms after its end only {shown} of {whole} is left");
+        }
     }
 
     #[test]
