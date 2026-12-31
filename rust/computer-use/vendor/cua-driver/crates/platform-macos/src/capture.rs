@@ -55,6 +55,7 @@
 
 mod frame_status;
 pub(crate) use frame_status::frame_status;
+pub mod frames;
 pub mod live;
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};

@@ -46,23 +46,30 @@ pub struct Mark {
 /// What `draw` sends.
 #[derive(Debug, Default, PartialEq)]
 pub struct Plan {
-    /// Requests of the stream. The first holds one stroke when more follow,
-    /// so that its mark can be looked at before the rest is sent.
+    /// Requests of the stream. The first of a drawing holds one stroke when
+    /// more follow, so that its mark can be looked at before the rest is sent.
     pub requests: Vec<Vec<Value>>,
     pub marks: Vec<Mark>,
     /// How many parts, without the waits, are sent once each mark has ended.
     pub ends: Vec<usize>,
+    /// Each item, counted from 0, and how many parts are sent before it.
+    pub starts: Vec<(usize, usize)>,
     pub takes: Duration,
 }
 
 /// Plan the agent's `strokes` in a window whose picture is `size` wide and
 /// high, with positions in the units of `canvas`, or in pixels of the
-/// picture without one.
+/// picture without one. The first `done` strokes were drawn before.
 ///
 /// # Errors
 /// An item that cannot be read or leaves the picture, named by its number,
 /// or strokes that take too long.
-pub fn plan(strokes: &Value, size: (f64, f64), canvas: Option<&Canvas>) -> Result<Plan, String> {
+pub fn plan(
+    strokes: &Value,
+    done: usize,
+    size: (f64, f64),
+    canvas: Option<&Canvas>,
+) -> Result<Plan, String> {
     let items = strokes
         .as_array()
         .filter(|items| !items.is_empty())
@@ -75,11 +82,15 @@ pub fn plan(strokes: &Value, size: (f64, f64), canvas: Option<&Canvas>) -> Resul
     let mut plan = Plan::default();
     let mut request = Request::default();
     let mut sent = 0;
-    for (index, item) in items.iter().enumerate() {
-        let mut part = Request::default();
+    for (index, item) in items.iter().enumerate().skip(done) {
+        let mut part = Request {
+            item: index + 1,
+            ..Request::default()
+        };
+        plan.starts.push((index, sent));
         let marks = stroke(item, size, canvas, &mut part)
             .map_err(|error| format!("stroke {}: {error}", index + 1))?;
-        let first = plan.marks.is_empty() && plan.requests.is_empty();
+        let first = done == 0 && plan.marks.is_empty() && plan.requests.is_empty();
         plan.marks.extend(marks.into_iter().map(|points| Mark {
             item: index + 1,
             points,
@@ -123,6 +134,8 @@ impl Plan {
 
 #[derive(Default)]
 struct Request {
+    /// The item that is planned, counted from 1.
+    item: usize,
     parts: Vec<Value>,
     /// The parts that are not waits, and how many there were at the end of
     /// each stroke.
@@ -132,9 +145,17 @@ struct Request {
 }
 
 impl Request {
-    fn send(&mut self, event: Value) {
+    /// An event of a click or key.
+    fn send(&mut self, mut event: Value) {
+        event["n"] = json!(self.item);
         self.sent += 1;
         self.parts.push(event);
+    }
+
+    /// An event of a stroke, which the helper may correct.
+    fn draw(&mut self, mut event: Value) {
+        event["line"] = json!(true);
+        self.send(event);
     }
 
     fn wait(&mut self, time: Duration) {
@@ -295,15 +316,15 @@ fn stroke(
         let dab = samples.len() == 1;
         let press =
             |along: f64| hand::pressure(&hold.pressure, if dab { 0.5 } else { along }, long);
-        out.send(hold.event("move", first.at, size, 0.0));
+        out.draw(hold.event("move", first.at, size, 0.0));
         out.wait(STEP);
-        out.send(hold.event("down", first.at, size, press(0.0)));
+        out.draw(hold.event("down", first.at, size, press(0.0)));
         for sample in &samples[1..] {
             out.wait(STEP);
-            out.send(hold.event("move", sample.at, size, press(sample.along)));
+            out.draw(hold.event("move", sample.at, size, press(sample.along)));
         }
         out.wait(if dab { DAB } else { STEP });
-        out.send(hold.event("up", last.at, size, press(1.0)));
+        out.draw(hold.event("up", last.at, size, press(1.0)));
         out.ends.push(out.sent);
         out.wait(LIFTED);
         marks.push(samples.into_iter().map(|sample| sample.at).collect());
@@ -380,7 +401,7 @@ mod tests {
     #[test]
     fn a_path_becomes_close_points_with_the_pressure_of_a_hand() {
         let strokes = json!([{ "path": "M100 100 C200 50 300 150 400 100", "pressure": [0.2, 1, 0.1], "tilt": [0.5, -0.25], "rotation": 30 }]);
-        let plan = plan(&strokes, SIZE, None).unwrap();
+        let plan = plan(&strokes, 0, SIZE, None).unwrap();
         assert_eq!(plan.requests.len(), 1);
         let parts = &plan.requests[0];
         assert_eq!(kinds(parts), "move down move up");
@@ -414,6 +435,7 @@ mod tests {
     fn a_stroke_without_pressure_is_a_mouse_and_a_point_is_a_dab() {
         let drawn = plan(
             &json!([{ "points": [[10, 10]] }, { "path": "M20 20 L90 20 M20 40 L90 40" }]),
+            0,
             SIZE,
             None,
         )
@@ -436,6 +458,7 @@ mod tests {
         );
         let dab = plan(
             &json!([{ "points": [[10, 10]], "pressure": 0.6 }]),
+            0,
             SIZE,
             None,
         )
@@ -455,16 +478,22 @@ mod tests {
             &json!({ "x": 100, "y": 50, "w": 400, "h": 300, "width": 1600, "height": 1200 }),
         )
         .unwrap();
-        let drawn = plan(&json!([{ "path": "M0 0 L1600 1200" }]), SIZE, Some(&canvas)).unwrap();
+        let drawn = plan(
+            &json!([{ "path": "M0 0 L1600 1200" }]),
+            0,
+            SIZE,
+            Some(&canvas),
+        )
+        .unwrap();
         let points = &drawn.marks[0].points;
         assert_eq!(
             (points[0], points[points.len() - 1]),
             ((100.0, 50.0), (500.0, 350.0))
         );
         // The pace is that of the picture, not of the units.
-        let same = plan(&json!([{ "path": "M100 50 L500 350" }]), SIZE, None).unwrap();
+        let same = plan(&json!([{ "path": "M100 50 L500 350" }]), 0, SIZE, None).unwrap();
         assert_eq!(same.takes, drawn.takes);
-        let error = plan(&json!([{ "path": "M0 0 L4000 0" }]), SIZE, Some(&canvas)).unwrap_err();
+        let error = plan(&json!([{ "path": "M0 0 L4000 0" }]), 0, SIZE, Some(&canvas)).unwrap_err();
         assert!(
             error.starts_with("stroke 1: (") && error.contains("not in view"),
             "{error}"
@@ -477,7 +506,7 @@ mod tests {
             { "click": [700, 90], "keys": ["b", "]", "cmd+shift+z", "cmd++"], "wait": 200, "path": "M10 10 L60 10" },
             { "keys": ["["] },
         ]);
-        let drawn = plan(&strokes, SIZE, None).unwrap();
+        let drawn = plan(&strokes, 0, SIZE, None).unwrap();
         assert_eq!(
             kinds(&drawn.requests[0]),
             "move down up key move down move up"
@@ -500,7 +529,7 @@ mod tests {
     #[test]
     fn many_strokes_are_split_between_strokes_after_the_first() {
         let line = json!({ "path": "M10 10 L700 10", "speed": "slow" });
-        let drawn = plan(&json!(vec![line.clone(); 60]), SIZE, None).unwrap();
+        let drawn = plan(&json!(vec![line.clone(); 60]), 0, SIZE, None).unwrap();
         assert!(drawn.requests.len() > 2, "{}", drawn.requests.len());
         assert_eq!(kinds(&drawn.requests[0]), "move down move up");
         for request in &drawn.requests {
@@ -508,8 +537,63 @@ mod tests {
             let count = |kind: &str| request.iter().filter(|part| part["t"] == kind).count();
             assert_eq!(count("down"), count("up"));
         }
-        let error = plan(&json!(vec![line; 100]), SIZE, None).unwrap_err();
+        let error = plan(&json!(vec![line; 100]), 0, SIZE, None).unwrap_err();
         assert!(error.contains("Send the rest in another call"), "{error}");
+    }
+
+    #[test]
+    fn the_rest_of_a_drawing_is_planned_with_the_same_numbers() {
+        let strokes = json!([
+            { "points": [[10, 10], [60, 10]] },
+            { "click": [700, 90], "keys": ["b"], "points": [[10, 30], [60, 30]] },
+            { "path": "M10 50 L60 50 M10 70 L60 70" },
+        ]);
+        let all = plan(&strokes, 0, SIZE, None).unwrap();
+        let events: Vec<&Value> = all
+            .requests
+            .iter()
+            .flatten()
+            .filter(|part| part["t"] != "wait")
+            .collect();
+        assert_eq!(
+            all.starts.iter().map(|start| start.0).collect::<Vec<_>>(),
+            [0, 1, 2]
+        );
+        for (item, sent) in &all.starts {
+            assert_eq!(events[*sent]["n"], json!(item + 1));
+            assert!(
+                events[..*sent]
+                    .iter()
+                    .all(|event| event["n"] != json!(item + 1))
+            );
+        }
+        // A click and a key are not part of a stroke.
+        let lines = events
+            .iter()
+            .filter(|event| event["n"] == 2)
+            .map(|event| event["line"] == true);
+        assert_eq!(
+            lines.clone().take(6).collect::<Vec<_>>(),
+            [false, false, false, false, false, true]
+        );
+        assert!(lines.skip(5).all(|line| line));
+        let shifted = Canvas::read(&json!({ "x": 5, "y": 7, "w": 800, "h": 600 })).unwrap();
+        let rest = plan(&strokes, 2, SIZE, Some(&shifted)).unwrap();
+        assert_eq!(
+            rest.marks
+                .iter()
+                .map(|mark| (mark.item, mark.points[0]))
+                .collect::<Vec<_>>(),
+            [(3, (15.0, 57.0)), (3, (15.0, 77.0))]
+        );
+        assert_eq!((rest.starts, rest.requests.len()), (vec![(2, 0)], 1));
+        assert_eq!(
+            (
+                all.requests.len(),
+                plan(&strokes, 1, SIZE, None).unwrap().requests.len()
+            ),
+            (2, 1)
+        );
     }
 
     #[test]
@@ -534,12 +618,12 @@ mod tests {
             ),
             (json!({ "wait": 9000 }), "3000"),
         ] {
-            let error = plan(&json!([good, wrong]), SIZE, None).unwrap_err();
+            let error = plan(&json!([good, wrong]), 0, SIZE, None).unwrap_err();
             assert!(
                 error.starts_with("stroke 2: ") && error.contains(says),
                 "{wrong}: {error}"
             );
         }
-        assert!(plan(&json!([]), SIZE, None).is_err());
+        assert!(plan(&json!([]), 0, SIZE, None).is_err());
     }
 }

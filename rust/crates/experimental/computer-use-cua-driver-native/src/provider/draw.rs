@@ -1,12 +1,18 @@
 //! The `draw` and `closeup` tools: many strokes on a canvas in one call, and
 //! a sharp picture of a part of a window. DSH remembers where the canvas of a
-//! window is and finds it again after a zoom or scroll.
+//! window is and finds it again after a zoom or scroll. While strokes are
+//! drawn, the helper looks at the window all the time: it corrects each point
+//! when the canvas moves or the brush trails, and hands the rest back when it
+//! cannot tell where the canvas is.
+
+use std::sync::atomic::AtomicU64;
 
 use image::RgbImage;
+use image::imageops::FilterType;
 
 use super::*;
 use crate::drawing::canvas::{Canvas, Found, Place};
-use crate::drawing::{self, Mark, closeup};
+use crate::drawing::{self, Mark, Plan, closeup};
 
 /// How long the first stroke may take to show, and how often DSH looks.
 const SHOWS_WITHIN: Duration = Duration::from_millis(1200);
@@ -17,6 +23,12 @@ const SETTLES_WITHIN: Duration = Duration::from_millis(1500);
 const MOST_EASELS: usize = 8;
 /// Strokes without a mark that a result names.
 const MOST_NAMED: usize = 12;
+/// Numbers the drawings of this process for the helper.
+static DRAWINGS: AtomicU64 = AtomicU64::new(1);
+/// How often one call finds a changed view of the canvas again.
+const MOST_FOUND: usize = 5;
+/// What the helper may add to a stroke for a brush that trails.
+const ARRIVES: Duration = Duration::from_millis(12);
 
 /// A canvas in a window and the picture it was last seen in.
 pub(super) struct Easel {
@@ -34,6 +46,58 @@ struct Sight {
     place: Place,
     /// It is not where the agent last knew it to be.
     moved: bool,
+}
+
+/// How many strokes earlier plans of a call drew, and how many it has.
+#[derive(Clone, Copy)]
+struct Done {
+    drawn: usize,
+    all: usize,
+}
+
+/// How the strokes of a request followed the canvas.
+pub(super) struct Followed {
+    /// How far the canvas moved, in parts of the window.
+    by: (f64, f64),
+    /// The helper could tell where it was until the end.
+    sure: bool,
+    /// The rest was not sent: the canvas is not where it can be drawn on.
+    lost: bool,
+    /// The window when the helper could tell last, if it cannot now.
+    seen: Option<Vec<u8>>,
+}
+
+impl Followed {
+    /// From the helper's answer; `None` when it did not look.
+    pub(super) fn read(answer: &Value) -> Option<Self> {
+        Some(Self {
+            by: drawing::pair(&answer["followed"]["moved"])?,
+            sure: answer["followed"]["sure"] == true,
+            lost: answer["lost"] == true,
+            seen: answer["followed"]["seen"]
+                .as_str()
+                .and_then(|data| base64::engine::general_purpose::STANDARD.decode(data).ok()),
+        })
+    }
+}
+
+/// Where `marks` are drawn, or all of `canvas`, as the helper follows it: the
+/// left, top, width and height in parts of the window.
+fn followed_area(marks: &[Mark], canvas: Option<&Canvas>, size: (f64, f64)) -> Option<Value> {
+    const BESIDE: f64 = 24.0;
+    let [left, top, right, bottom] = match canvas {
+        Some(canvas) => [canvas.x, canvas.y, canvas.x + canvas.w, canvas.y + canvas.h],
+        None => {
+            let mut points = marks.iter().flat_map(|mark| &mark.points);
+            let (x, y) = *points.next()?;
+            let [left, top, right, bottom] = points.fold([x, y, x, y], |area, (x, y)| {
+                [area[0].min(*x), area[1].min(*y), area[2].max(*x), area[3].max(*y)]
+            });
+            [left - BESIDE, top - BESIDE, right + BESIDE, bottom + BESIDE]
+        }
+    };
+    let (left, top) = (left.max(0.0) / size.0, top.max(0.0) / size.1);
+    Some(json!([left, top, right.min(size.0) / size.0 - left, bottom.min(size.1) / size.1 - top]))
 }
 
 fn args_error(violation: String) -> HarnessError {
@@ -138,7 +202,10 @@ impl ComputerUse {
         let frame = frame.ok_or_else(|| {
             failed(format!("Read window {window} with get_window_state first: draw needs its latest picture."))
         })?;
-        let before = self.look(session, pid, window).await?;
+        // The helper's own pictures of the window take a moment to start.
+        let watch = json!({ "method": "watch", "pid": pid, "window_id": window });
+        let (before, _) = tokio::join!(self.look(session, pid, window), self.helper.request(watch));
+        let before = before?;
         let size = size(&before);
         let sight = self.sight(session, window, &arguments["canvas"], &before).await?;
         let strokes = &arguments["strokes"];
@@ -149,54 +216,142 @@ impl ComputerUse {
                 "Window {window} has another size than in its latest picture. Nothing was sent. Read it again."
             )));
         }
-        let canvas = sight.as_ref().map(|sight| sight.place.canvas);
-        let plan = drawing::plan(strokes, size, canvas.as_ref()).map_err(args_error)?;
-        if !foreground {
+        let mut place = sight.as_ref().map(|sight| sight.place);
+        let canvas = |place: Option<Place>| place.map(|place| place.canvas);
+        let mut plan = drawing::plan(strokes, 0, size, canvas(place).as_ref()).map_err(args_error)?;
+        let on_edge = |plan: &Plan| {
             let frame = Frame { picture: size, ..frame };
-            let on_edge = plan.marks.iter().find_map(|mark| {
+            let mut starts = plan.marks.iter().filter(|_| !foreground);
+            let (item, x, y, edge) = starts.find_map(|mark| {
                 let (x, y) = *mark.points.first()?;
                 Some((mark.item, x, y, frame.resizes(x, y)?))
-            });
-            if let Some((item, x, y, edge)) = on_edge {
-                return Err(failed(format!(
-                    "Nothing was sent: stroke {item} starts at ({x:.0}, {y:.0}) in the window's picture and would take the edge of window {window} and resize it. Start at least {edge:.0} pixels from every edge."
-                )));
-            }
+            })?;
+            Some(format!(
+                "stroke {item} starts at ({x:.0}, {y:.0}) in the window's picture and would take the edge of window {window} and resize it. Start at least {edge:.0} pixels from every edge."
+            ))
+        };
+        if let Some(why) = on_edge(&plan) {
+            return Err(failed(format!("Nothing was sent: {why}")));
         }
         if let Some(sight) = &sight {
             self.remember(session, window, sight.given, sight.place, before.clone());
         }
-        let running = check.map(|check| check.while_it_runs(&self.access, plan.takes)).transpose()?;
+        let marks = Arc::new(std::mem::take(&mut plan.marks));
+        let count = strokes.as_array().map_or(0, Vec::len);
+        let takes = plan.takes;
+        let longest = takes + ARRIVES * marks.len() as u32;
+        let running = check.map(|check| check.while_it_runs(&self.access, longest)).transpose()?;
         let check = running.as_ref();
-        let stream = json!({
+        let mut stream = json!({
             "method": "stream", "agent": true, "foreground": foreground, "pid": pid, "window_id": window,
             "session": session, "act": "draw",
         });
-        let marks = Arc::new(plan.marks);
-        let count = strokes.as_array().map_or(0, Vec::len);
-        let ends = plan.ends;
-        let mut requests = plan.requests.into_iter();
-        let mut sent = 0;
-        let first = requests.next().unwrap_or_default();
-        self.send_strokes(&stream, first, window, &mut sent, &ends, check).await?;
-        if requests.len() > 0 && arguments["check"] != false {
-            let item = marks[0].item;
-            if !self.shows(session, pid, window, &before, &marks, item).await? {
-                return Err(failed(format!(
-                    "Stroke {item} left no visible mark, so the rest was not sent. Check the tool, the layer, the colour and that nothing covers the canvas. If it has the colour that is already there, draw with check: false."
+        let mut area = followed_area(&marks, canvas(place).as_ref(), size);
+        let mut done = Done { drawn: 0, all: marks.len() };
+        // The picture `place` was seen in, and how often it was found again.
+        let (mut seen, mut found) = (before.clone(), 0);
+        // Whether every stroke followed the canvas, and how far it is from
+        // `place` now.
+        let (mut along, mut by) = (true, None);
+        loop {
+            if let Some(area) = area.filter(|_| found < MOST_FOUND) {
+                let call = DRAWINGS.fetch_add(1, Ordering::Relaxed);
+                stream["follow"] = json!({ "call": call, "area": area });
+            } else {
+                stream.as_object_mut().expect("a stream").remove("follow");
+            }
+            let mut sent = 0;
+            let mut lost = None;
+            let requests = std::mem::take(&mut plan.requests);
+            let several = requests.len() > 1;
+            for (index, request) in requests.into_iter().enumerate() {
+                let followed = self.send_strokes(&stream, request, window, &mut sent, &plan.ends, done, check).await?;
+                along &= followed.as_ref().is_some_and(|followed| followed.sure || followed.lost);
+                by = followed.as_ref().filter(|followed| followed.sure).map(|followed| followed.by);
+                lost = followed.filter(|followed| followed.lost);
+                if lost.is_some() {
+                    break;
+                }
+                if index == 0 && found == 0 && several && arguments["check"] != false {
+                    let item = marks[0].item;
+                    if !self.shows(session, pid, window, &before, &marks, item).await? {
+                        return Err(failed(format!(
+                            "Stroke {item} left no visible mark, so the rest was not sent. Check the tool, the layer, the colour and that nothing covers the canvas. If it has the colour that is already there, draw with check: false."
+                        )));
+                    }
+                }
+            }
+            let Some(lost) = lost else { break };
+            done.drawn += plan.ends.iter().filter(|end| **end <= sent).count();
+            let stopped = |why: &str| {
+                failed(format!("Drawing stopped after {} of {} strokes: {why}", done.drawn, done.all))
+            };
+            let next = plan.starts.iter().find(|(_, start)| *start == sent).map_or(count, |(item, _)| *item);
+            if lost.sure {
+                return Err(stopped(&format!(
+                    "the view moved, and stroke {} is not in view any more. Look at the canvas before going on.",
+                    next + 1
                 )));
             }
-        }
-        for request in requests {
-            self.send_strokes(&stream, request, window, &mut sent, &ends, check).await?;
+            // A zoom can be animated.
+            let now = self.settled(session, pid, window).await?;
+            if now.dimensions() != before.dimensions() {
+                return Err(stopped("the window has another size now. Read it again before going on."));
+            }
+            if let Some(old) = place {
+                let (last, new) = (seen, now.clone());
+                let found = apart(move || match lost.seen.and_then(|seen| decode(&seen)) {
+                    Some(seen) => {
+                        let seen = image::imageops::resize(&seen, new.width(), new.height(), FilterType::Triangle);
+                        let to = (lost.by.0 * size.0, lost.by.1 * size.1);
+                        let place = Place::new(old.canvas.moved(to).snapped(&seen), &seen);
+                        match place.follow(&seen, &new) {
+                            Found::Still if to.0.hypot(to.1) >= 1.0 => Found::Moved(place),
+                            found => found,
+                        }
+                    }
+                    None => old.follow(&last, &new),
+                });
+                match found.await? {
+                    Found::Still => {}
+                    Found::Moved(new) => place = Some(new),
+                    Found::Lost => {
+                        return Err(stopped(
+                            "the view of the canvas changed, and DSH cannot tell where it is now. Read the window with picture: true and give canvas again.",
+                        ));
+                    }
+                }
+            }
+            seen = now;
+            found += 1;
+            plan = drawing::plan(strokes, next, size, canvas(place).as_ref()).map_err(|why| stopped(&why))?;
+            if let Some(why) = on_edge(&plan) {
+                return Err(stopped(&why));
+            }
+            area = followed_area(&plan.marks, canvas(place).as_ref(), size);
         }
         let after = self.settled(session, pid, window).await?;
+        // Where the helper saw the canvas last, when that is not `place`.
+        let by = by.map(|(x, y)| (x * size.0, y * size.1)).filter(|(x, y)| x.hypot(*y) >= 1.0);
+        if let Some(old) = place {
+            let (last, new) = (seen, after.clone());
+            place = Some(match (apart(move || old.follow(&last, &new)).await?, by) {
+                (Found::Moved(place), _) => place,
+                (Found::Lost, Some((x, y))) => {
+                    let new = after.clone();
+                    apart(move || Place::new(old.canvas.moved((x, y)), &new)).await?
+                }
+                (Found::Still | Found::Lost, _) => old,
+            });
+        }
+        let away = place != sight.as_ref().map(|sight| sight.place) || (place.is_none() && by.is_some());
         let mut said = match marks.len() {
             0 => "Sent.".to_owned(),
-            _ => format!("Drew {count} stroke{} in {:.1} s.", if count == 1 { "" } else { "s" }, plan.takes.as_secs_f64()),
+            _ => format!("Drew {count} stroke{} in {:.1} s.", if count == 1 { "" } else { "s" }, takes.as_secs_f64()),
         };
-        let (old, new, all) = (before.clone(), after.clone(), marks.clone());
-        let marked = apart(move || visible(&old, &new, &all)).await?;
+        // The marks are not where they were drawn when the view moved.
+        let (old, new, all) = (before, after.clone(), marks.clone());
+        let marked = if away { None } else { apart(move || visible(&old, &new, &all)).await? };
         if let Some(marked) = marked {
             let mut without: Vec<usize> =
                 marks.iter().zip(&marked).filter(|(_, marked)| !**marked).map(|(mark, _)| mark.item).collect();
@@ -208,19 +363,19 @@ impl ComputerUse {
                 said.push_str(&format!(" No visible mark from: {}{more}.", named.join(", ")));
             }
         }
+        if away {
+            said.push_str(if along {
+                " The view moved while drawing, and the strokes followed it."
+            } else {
+                " The view moved while drawing: strokes sent after that are off."
+            });
+        }
         let was = self.reframed(window, frame.bounds).await;
         let mut observed = Observed { reframed: was, ..Observed::default() };
         let mut content = Vec::new();
         match sight {
             Some(sight) => {
-                let (place, old, new) = (sight.place, before, after.clone());
-                let place = match apart(move || place.follow(&old, &new)).await? {
-                    Found::Moved(place) => {
-                        said.push_str(" The view moved while drawing: strokes sent after that are off.");
-                        place
-                    }
-                    Found::Still | Found::Lost => sight.place,
-                };
+                let place = place.unwrap_or(sight.place);
                 self.remember(session, window, sight.given, place, after.clone());
                 if sight.moved || place != sight.place {
                     said.push_str(&format!(" Now {}.", place.canvas.describe()));
@@ -242,8 +397,9 @@ impl ComputerUse {
         Ok(content)
     }
 
-    /// Send one request of strokes. `sent` counts all parts so far, without
-    /// the waits, and `ends` says at which of them each stroke has ended.
+    /// Send one request of strokes. `sent` counts all parts of the plan so
+    /// far, without the waits, and `ends` says at which of them each stroke
+    /// has ended. `done` are the strokes of plans before.
     async fn send_strokes(
         &self,
         stream: &Value,
@@ -251,18 +407,20 @@ impl ComputerUse {
         window: i64,
         sent: &mut usize,
         ends: &[usize],
+        done: Done,
         check: Option<&InputCheck<'_>>,
-    ) -> Result<(), HarnessError> {
+    ) -> Result<Option<Followed>, HarnessError> {
         let parts = events.iter().filter(|event| event["t"] != "wait").count();
         let played = self.play(stream.clone(), events, check).await?;
         if played.error.is_none() {
-            *sent += if played.stopped { played.sent } else { parts };
+            let part = played.stopped || played.followed.as_ref().is_some_and(|followed| followed.lost);
+            *sent += if part { played.sent } else { parts };
         }
-        let (drawn, all) = (ends.iter().filter(|end| **end <= *sent).count(), ends.len());
+        let (drawn, all) = (done.drawn + ends.iter().filter(|end| **end <= *sent).count(), done.all);
         if played.stopped {
             return Err(failed(format!("Drawing ended after {drawn} of {all} strokes.")));
         }
-        let Some(error) = played.error else { return Ok(()) };
+        let Some(error) = played.error else { return Ok(played.followed) };
         let place = self.prompt_place(window, &error).await;
         Err(failed(if error == "buttons_unavailable" {
             "This application takes no background strokes. Use delivery_mode foreground.".into()

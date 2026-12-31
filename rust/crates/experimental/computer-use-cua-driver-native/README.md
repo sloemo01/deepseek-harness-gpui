@@ -24,6 +24,8 @@ With `canvas`, positions are units of the canvas instead of pixels of the window
 
 The first stroke of several goes alone. DSH sends the rest once the window's picture shows a mark along it, unless `check` is false. The result names the strokes without a visible mark and says when the view moved during the call.
 
+While strokes are drawn, the helper looks at the window up to 60 times a second and corrects the points that are still to come, without waiting for the model. It follows a canvas that moves, and stops before a stroke that would leave the window with it. After the first stroke along a still canvas it knows how far the brush trails the pen, as with smoothing, and leads the pen by that much. When the view changes in another way, such as a zoom, the rest waits until DSH has found the canvas again; when it cannot, the call ends and says how many strokes are drawn. Strokes that need no correction go exactly where they were planned. The pictures stay on the Mac and are not kept.
+
 `closeup` returns a part of the window at the screen's own size, with rulers in units of the canvas or in pixels of the window's picture, and the colours at given points. It comes from the helper; when the helper cannot take it, DSH cuts it out of the window's picture.
 
 Drawing needs Screen Recording. DSH takes the pictures it compares itself; the model gets only the one in the result.

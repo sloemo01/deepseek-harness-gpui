@@ -102,6 +102,37 @@ impl Studio {
         Self { provider, paint, calls, kept }
     }
 
+    /// Let the helper end the first request with more than one stroke before
+    /// `item`, after `change` in the window. It says whether it is `sure` how
+    /// far the canvas moved.
+    fn loses(&mut self, item: u64, sure: bool, change: fn(&mut Paint)) {
+        let respond = self.provider.helper.respond.take().unwrap();
+        let (paint, lost) = (self.paint.clone(), Mutex::new(false));
+        self.provider.helper.respond = Some(Box::new(move |call| {
+            let events = call["events"].as_array().cloned().unwrap_or_default();
+            if call["method"] != "stream" || call["follow"].is_null() || events.is_empty() {
+                return respond(call);
+            }
+            let mut answer = json!({ "buttons": true, "followed": { "moved": [0.0, 0.0], "sure": true }, "lost": false });
+            let first: Vec<Value> = events.iter().take_while(|event| event["n"].as_u64().is_none_or(|n| n < item)).cloned().collect();
+            if *lost.lock().unwrap() || first.len() == events.len() {
+                respond(call)?;
+                return Ok(answer);
+            }
+            *lost.lock().unwrap() = true;
+            let mut part = call.clone();
+            part["events"] = json!(first);
+            respond(part)?;
+            let mut paint = paint.lock().unwrap();
+            answer["followed"]["seen"] = json!(png(&paint.picture(1)));
+            change(&mut paint);
+            answer["sent"] = json!(first.iter().filter(|event| event["t"] != "wait").count());
+            answer["followed"]["sure"] = json!(sure);
+            answer["lost"] = json!(true);
+            Ok(answer)
+        }));
+    }
+
     async fn draw(&self, args: Value) -> Result<String, HarnessError> {
         on_test(&self.provider, DRAW, args).await.map(|content| joined(&content))
     }
@@ -217,6 +248,82 @@ async fn a_canvas_is_followed_when_the_view_changes() {
     let error = studio.draw(json!({ "strokes": [{ "points": [[300, 300]] }] })).await.unwrap_err();
     assert!(error.message.contains("DSH cannot tell where it is now. Nothing was sent."), "{error:?}");
     assert_eq!(studio.sent().len(), sent);
+}
+
+/// Strokes that show enough of the canvas to find it again.
+fn many() -> Value {
+    json!([
+        { "path": "M80 80 L300 160 L220 420 Z M500 90 C700 90 700 300 520 380" },
+        { "path": "M380 200 L420 560 M100 520 L330 480 M600 450 L760 560 M640 60 L770 180" },
+        { "click": [20, 20], "keys": ["b"], "points": [[300, 300], [360, 330]] },
+        { "points": [[200, 250], [260, 220]] },
+    ])
+}
+
+#[tokio::test]
+async fn the_rest_of_the_strokes_goes_where_the_canvas_is_found_again() {
+    let mut studio = Studio::new().await;
+    studio.loses(3, false, |paint| paint.view = (60.0, -40.0, 0.8));
+    let said = studio.draw(json!({ "canvas": canvas(), "strokes": many() })).await.unwrap();
+    assert!(said.starts_with("Drew 4 strokes in "), "{said}");
+    assert!(said.contains("The view moved while drawing, and the strokes followed it. Now the canvas, 800 by 600 units"), "{said}");
+    assert!(!said.contains("No visible mark"), "{said}");
+    for (x, y) in [(300, 300), (358, 329), (200, 250), (258, 221)] {
+        assert_eq!(studio.at(x, y), RED, "({x}, {y})");
+    }
+    let sent = studio.sent();
+    let follow: Vec<&Value> = sent.iter().map(|call| &call["follow"]).collect();
+    // The first stroke alone, then the others until the view changed.
+    assert_eq!(sent.len(), 3);
+    assert_eq!(follow[0], follow[1]);
+    assert_ne!(follow[1]["call"], follow[2]["call"]);
+    let area: Vec<f64> = follow[0]["area"].as_array().unwrap().iter().map(|side| side.as_f64().unwrap()).collect();
+    let is = [120.0 / 640.0, 50.0 / 400.0, 400.0 / 640.0, 300.0 / 400.0];
+    assert!(area.iter().zip(is).all(|(side, is)| (side - is).abs() < 0.002), "{area:?}");
+    // The click comes with its stroke, once.
+    let clicks = |call: &Value| call["events"].as_array().unwrap().iter().filter(|event| event["t"] == "key").count();
+    assert_eq!(sent.iter().map(clicks).collect::<Vec<_>>(), [0, 0, 2]);
+}
+
+#[tokio::test]
+async fn a_view_that_moved_unseen_is_reported() {
+    let mut studio = Studio::new().await;
+    let respond = studio.provider.helper.respond.take().unwrap();
+    let paint = studio.paint.clone();
+    // No picture reaches the helper.
+    studio.provider.helper.respond = Some(Box::new(move |call| {
+        let last = call["events"].as_array().is_some_and(|events| events.iter().any(|event| event["n"] == 4));
+        let answer = respond(call);
+        if last {
+            paint.lock().unwrap().view = (100.0, 20.0, 0.5);
+        }
+        answer
+    }));
+    let said = studio.draw(json!({ "canvas": canvas(), "strokes": many() })).await.unwrap();
+    assert!(said.contains("The view moved while drawing: strokes sent after that are off. Now the canvas"), "{said}");
+    // A canvas that only shows something else is where it was.
+    let mut studio = Studio::new().await;
+    studio.loses(3, false, |_| {});
+    let said = studio.draw(json!({ "canvas": canvas(), "strokes": many() })).await.unwrap();
+    assert!(said.starts_with("Drew 4 strokes in ") && !said.contains("view moved") && !said.contains("Now the canvas"), "{said}");
+}
+
+#[tokio::test]
+async fn drawing_ends_when_the_canvas_is_out_of_view_or_cannot_be_found() {
+    let mut studio = Studio::new().await;
+    studio.loses(4, true, |paint| paint.view.1 -= 200.0);
+    let error = studio.draw(json!({ "canvas": canvas(), "strokes": many() })).await.unwrap_err();
+    // The first two items have six strokes.
+    assert!(error.message.starts_with("Drawing stopped after 7 of 8 strokes: the view moved, and stroke 4 is not in view any more."), "{error:?}");
+    assert_eq!(studio.sent().len(), 2);
+    let mut studio = Studio::new().await;
+    studio.loses(3, false, |paint| {
+        paint.art = RgbImage::from_fn(800, 600, |x, y| Rgb([if (x + y) / 60 % 2 == 0 { 20 } else { 240 }; 3]));
+        paint.view = (60.0, -40.0, 0.8);
+    });
+    let error = studio.draw(json!({ "canvas": canvas(), "strokes": many() })).await.unwrap_err();
+    assert!(error.message.starts_with("Drawing stopped after 6 of 8 strokes: ") && error.message.contains("DSH cannot tell where it is now"), "{error:?}");
+    assert_eq!(studio.sent().len(), 2);
 }
 
 #[tokio::test]

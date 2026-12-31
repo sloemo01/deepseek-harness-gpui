@@ -5,7 +5,10 @@
 //! callback nor this worker can deliver pixels or grant an action token.
 //! Keep native start/stop, both blocking, off the async runtime.
 
-use super::{build_window_capture_plan, current_window_capture_identity, lock_window_plan_cache};
+use super::{
+    build_window_capture_plan, current_window_capture_identity, lock_window_plan_cache,
+    WindowCapturePlan,
+};
 use anyhow::{ensure, Context, Result};
 use cua_driver_core::desktop_state::Repaint;
 use screencapturekit::cm::SCFrameStatus;
@@ -13,7 +16,7 @@ use screencapturekit::prelude::{
     CMSampleBuffer, CMSampleBufferExt, CMTime, ErrorHandler, SCStream, SCStreamConfiguration,
     SCStreamOutputType,
 };
-use std::sync::{mpsc, Once};
+use std::sync::{mpsc, Arc, Once};
 use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 
@@ -46,13 +49,12 @@ pub fn subscribe(
     objc2::rc::autoreleasepool(|_| start(pid, window, paint, stop, ready)).map(Surface)
 }
 
-fn start(
+/// What a stream of `window` captures, and the window's size in points, once
+/// the permissions and the owner of the window allow it.
+pub(super) fn admitted_plan(
     pid: u32,
     window: u32,
-    paint: Repaint,
-    stop: mpsc::SyncSender<()>,
-    ready: &oneshot::Sender<()>,
-) -> Result<SCStream> {
+) -> Result<(Arc<WindowCapturePlan>, (f64, f64))> {
     ensure!(
         crate::permissions::status::screen_recording_granted(),
         "window stream needs Screen Recording permission"
@@ -68,12 +70,21 @@ fn start(
         Some(plan) => plan,
         None => build_window_capture_plan(window, identity)?,
     };
+    let size = (f64::from_bits(identity.width), f64::from_bits(identity.height));
+    Ok((plan, size))
+}
+
+fn start(
+    pid: u32,
+    window: u32,
+    paint: Repaint,
+    stop: mpsc::SyncSender<()>,
+    ready: &oneshot::Sender<()>,
+) -> Result<SCStream> {
+    let (plan, (width, height)) = admitted_plan(pid, window)?;
     // A small surface is sufficient. The ordinary SDK still takes the
     // full target image at the requested size after each coalesced repaint.
-    let (w, h) = watch_size(
-        f64::from_bits(identity.width),
-        f64::from_bits(identity.height),
-    )?;
+    let (w, h) = watch_size(width, height)?;
     let config = SCStreamConfiguration::new()
         .with_width(w)
         .with_height(h)
@@ -118,7 +129,7 @@ fn start(
         )
         .context("window stream handler refused")?;
     ensure!(
-        !ready.is_closed() && current_window_capture_identity(window)? == identity,
+        !ready.is_closed() && current_window_capture_identity(window)? == plan.identity,
         "window subscription expired"
     );
     stream

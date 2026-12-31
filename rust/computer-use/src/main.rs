@@ -7,6 +7,8 @@
 #[cfg(target_os = "macos")]
 mod applications;
 #[cfg(target_os = "macos")]
+mod follow;
+#[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
 mod park;

@@ -111,6 +111,15 @@ impl Canvas {
         if (skew - 1.0).abs() > SKEWED { *self } else { snapped }
     }
 
+    /// The canvas `by` pixels further right and down.
+    pub fn moved(&self, by: Point) -> Self {
+        Self {
+            x: self.x + by.0,
+            y: self.y + by.1,
+            ..*self
+        }
+    }
+
     /// The canvas where `view` moves it.
     fn seen(&self, view: &View) -> Self {
         let (x, y) = view.apply((self.x, self.y));

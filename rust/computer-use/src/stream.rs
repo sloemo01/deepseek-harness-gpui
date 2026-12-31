@@ -26,6 +26,11 @@
 //! which window is on top at the points it aims at, as `window_info` gave them.
 //! A request with a `session` also tells the host's Live View of that chat
 //! where its pointer is while it runs.
+//!
+//! A request with `follow` draws: its events name the item they belong to
+//! (`"n"`) and those of a stroke say so (`"line"`). [`crate::follow`] corrects
+//! where a stroke goes while it is sent. The request ends before the next item
+//! when the canvas has to be found again, and says so (`"lost"`).
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
@@ -40,6 +45,7 @@ use platform_macos::input::interactive::{
 };
 use serde_json::{Value, json};
 
+use crate::follow::Hand;
 use crate::macos::{finish, say, window_info};
 
 /// Events in one batch the driver takes, and the longest text or key name.
@@ -51,6 +57,9 @@ const MAX_WAITS: Duration = Duration::from_secs(90);
 /// before the next no longer makes up for it.
 const LONGEST_STEP: Duration = Duration::from_millis(20);
 const MOST_LATE: Duration = Duration::from_millis(5);
+/// The time between the points at the end of a stroke that wait for a
+/// trailing brush.
+const REST: Duration = Duration::from_millis(4);
 /// How often Live View is told where the pointer is.
 const SHOWN_EVERY: Duration = Duration::from_millis(40);
 const MAX_TEXT: usize = 4096;
@@ -70,6 +79,8 @@ struct Job {
     /// The chat whose Live View follows the pointer, and what it calls this.
     session: Value,
     act: Value,
+    /// The canvas to follow while its strokes are drawn.
+    follow: Value,
     answer: Option<Answer>,
 }
 
@@ -140,16 +151,16 @@ impl Streams {
             match self.open.remove(&key) {
                 Some(stream) => {
                     // Unsent or unread, the job answers itself.
-                    let (check, session, act) = (Value::Null, Value::Null, Value::Null);
-                    _ = stream.send(Job { id, events, close, stop, check, session, act, answer: Some(finish) });
+                    let (check, session, act, follow) = (Value::Null, Value::Null, Value::Null, Value::Null);
+                    _ = stream.send(Job { id, events, close, stop, check, session, act, follow, answer: Some(finish) });
                 }
                 None => finish(id, Ok(json!({}))),
             }
             return;
         }
         let part = |name: &str| request[name].clone();
-        let (check, session, act) = (part("check"), part("session"), part("act"));
-        let mut job = Job { id, events, close, stop, check, session, act, answer: Some(finish) };
+        let (check, session, act, follow) = (part("check"), part("session"), part("act"), part("follow"));
+        let mut job = Job { id, events, close, stop, check, session, act, follow, answer: Some(finish) };
         for _ in 0..2 {
             if !self.open.contains_key(&key) {
                 self.threads.retain(|thread| !thread.is_finished());
@@ -338,6 +349,10 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
             job.answer(Ok(json!({})));
             return;
         }
+        let mut hand = match lane.agent && lane.region.is_none() && !job.follow.is_null() {
+            true => Hand::new(lane.pid, lane.window, &job.follow, &job.events),
+            false => None,
+        };
         let result = parts(&job.events, lane.agent, buttons).and_then(|parts| {
             let mut guard = |touch: &Touch, sent: usize| match prompt_in_way(lane, touch) {
                 Ok(()) => Ok(()),
@@ -369,15 +384,20 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
                 }
                 Ok(())
             };
-            deliver(parts, down, &job.stop, &mut guard, &mut send)
+            deliver(parts, down, &job.stop, hand.as_mut(), &mut guard, &mut send)
         });
         match result {
-            Ok(sent) => {
+            Ok((sent, lost)) => {
                 let stopped = job.stop.asked_now();
                 if stopped {
                     release(&session, &mut held, &mut sequence);
                 }
-                job.answer(Ok(json!({ "buttons": buttons, "sent": sent, "stopped": stopped })));
+                let mut answer = json!({ "buttons": buttons, "sent": sent, "stopped": stopped });
+                if let Some(hand) = &hand {
+                    answer["followed"] = hand.moved(lost);
+                    answer["lost"] = json!(lost);
+                }
+                job.answer(Ok(answer));
             }
             Err(error) => {
                 release(&session, &mut held, &mut sequence);
@@ -408,8 +428,17 @@ fn still_aimed(check: &Value, now: &Value) -> Result<(), String> {
 
 /// What a request asks of its stream, in order.
 enum Part {
-    Events(Vec<InteractiveInputEvent>),
+    /// Events sent together.
+    Events(Vec<InteractiveInputEvent>, Of),
     Wait(Duration),
+}
+
+/// What events of a drawing belong to.
+#[derive(Clone, Copy)]
+struct Of {
+    item: Option<u64>,
+    /// They are of a stroke, not of a click or key before it.
+    line: bool,
 }
 
 /// A request's events in batches the driver takes, split at its waits, which
@@ -429,7 +458,7 @@ fn parts(values: &[Value], agent: bool, buttons: bool) -> Result<Vec<Part>, Stri
             continue;
         }
         for batch in run.chunks(MAX_EVENTS) {
-            parts.push(Part::Events(events(batch, buttons)?));
+            parts.push(Part::Events(events(batch, buttons)?, Of { item: batch[0]["n"].as_u64(), line: batch[0]["line"] == true }));
         }
     }
     Ok(parts)
@@ -530,27 +559,47 @@ impl Pace {
 /// Send the parts in order until `stop` asks to end; `down` says whether a
 /// button is held already. `guard` refuses a touch, told how many events were
 /// sent before it: it sees the whole request before anything is sent, then
-/// each part again. Returns how many events were sent.
+/// each part again, where `hand` puts it. Returns how many of the events were
+/// sent, and whether `hand` has to find the canvas again before the next item.
 fn deliver(
     parts: Vec<Part>,
     mut down: bool,
     stop: &Stop,
+    mut hand: Option<&mut Hand>,
     guard: &mut dyn FnMut(&Touch, usize) -> Result<(), String>,
     send: &mut dyn FnMut(Vec<InteractiveInputEvent>) -> Result<(), String>,
-) -> Result<usize, String> {
+) -> Result<(usize, bool), String> {
     let all = parts.iter().flat_map(|part| match part {
-        Part::Events(events) => events.as_slice(),
+        Part::Events(events, _) => events.as_slice(),
         Part::Wait(_) => &[],
     });
     guard(&Touch::of(all, &mut down.clone()), 0)?;
     let mut sent = 0;
     let mut pace = Pace::default();
+    let mut last = None;
     for part in parts {
         match part {
             Part::Wait(wait) => _ = stop.wait_blocking(pace.left(wait, Instant::now())),
-            Part::Events(_) if stop.asked_now() => break,
-            Part::Events(events) => {
+            Part::Events(..) if stop.asked_now() => break,
+            Part::Events(mut events, of) => {
                 let count = events.len();
+                if let Some(hand) = hand.as_deref_mut() {
+                    if of.item != last && hand.lost() {
+                        return Ok((sent, true));
+                    }
+                    last = of.item;
+                    if !of.line {
+                        hand.changed_tool();
+                    }
+                    for event in events.iter_mut().filter(|_| of.line) {
+                        for rest in hand.guide(event) {
+                            pace.sends(Instant::now());
+                            guard(&Touch::of([&rest], &mut down), sent)?;
+                            send(vec![rest])?;
+                            _ = stop.wait_blocking(pace.left(REST, Instant::now()));
+                        }
+                    }
+                }
                 pace.sends(Instant::now());
                 guard(&Touch::of(&events, &mut down), sent)?;
                 send(events)?;
@@ -558,7 +607,7 @@ fn deliver(
             }
         }
     }
-    Ok(sent)
+    Ok((sent, false))
 }
 
 /// Refuse what would reach a system security or consent prompt. Real input
@@ -860,6 +909,7 @@ mod tests {
             check: Value::Null,
             session: Value::Null,
             act: Value::Null,
+            follow: Value::Null,
             answer: Some(|id, result| ANSWERS.lock().unwrap().push((id, result))),
         };
         let (jobs, queue) = channel();
@@ -926,11 +976,11 @@ mod tests {
         .collect();
         let mut batches = Vec::new();
         let started = std::time::Instant::now();
-        let sent = deliver(parts(&values, true, true).unwrap(), false, &Stop::default(), &mut |_, _| Ok(()), &mut |events| {
+        let sent = deliver(parts(&values, true, true).unwrap(), false, &Stop::default(), None, &mut |_, _| Ok(()), &mut |events| {
             batches.push((events.len(), started.elapsed()));
             Ok(())
         });
-        assert_eq!(sent, Ok(201));
+        assert_eq!(sent, Ok((201, false)));
         assert_eq!(batches.iter().map(|(count, _)| *count).collect::<Vec<_>>(), [1, MAX_EVENTS, 72]);
         assert!(batches[1].1 >= Duration::from_millis(40), "{batches:?}");
         assert!(parts(&values, false, true).is_err());
@@ -960,12 +1010,12 @@ mod tests {
         let stop = Stop::default();
         let mut count = 0;
         let started = std::time::Instant::now();
-        let sent = deliver(parts(&values, true, true).unwrap(), false, &stop, &mut |_, _| Ok(()), &mut |_| {
+        let sent = deliver(parts(&values, true, true).unwrap(), false, &stop, None, &mut |_, _| Ok(()), &mut |_| {
             count += 1;
             stop.now();
             Ok(())
         });
-        assert_eq!((sent, count), (Ok(1), 1));
+        assert_eq!((sent, count), (Ok((1, false)), 1));
         assert!(started.elapsed() < Duration::from_secs(5));
     }
 
@@ -977,6 +1027,7 @@ mod tests {
             parts(values, true, true).unwrap(),
             down,
             &Stop::default(),
+            None,
             &mut |touch, sent| match sent >= appears_after && touch.points.iter().any(covered) {
                 true => Err("prompt".into()),
                 false => Ok(()),
@@ -986,7 +1037,7 @@ mod tests {
                 Ok(())
             },
         );
-        (result, count)
+        (result.map(|(sent, _)| sent), count)
     }
 
     #[test]

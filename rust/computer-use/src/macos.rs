@@ -148,7 +148,7 @@ fn request(permission: &str) {
 
 /// Serve requests until standard input closes. The main thread draws the
 /// agent's cursor, which AppKit allows only there.
-fn serve() -> i32 {
+pub fn serve() -> i32 {
     let (ready, started) = std::sync::mpsc::sync_channel(1);
     std::thread::spawn(move || {
         let code = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| answer(&ready)));
@@ -163,7 +163,7 @@ fn serve() -> i32 {
     }
 }
 
-fn answer(ready: &SyncSender<()>) -> i32 {
+pub(crate) fn answer(ready: &SyncSender<()>) -> i32 {
     platform_macos::capture::treat_as_host_owned();
     let driver = match CuaDriver::try_create_for_host(DriverHostOptions {
         cursor: cursor_config(),
@@ -258,6 +258,11 @@ fn answer(ready: &SyncSender<()>) -> i32 {
                 });
                 finish(id, made);
             });
+            continue;
+        }
+        // Strokes are about to be drawn in a window: start its pictures now.
+        if request["method"] == "watch" {
+            reply(id, crate::follow::prepare(&request));
             continue;
         }
         // Where windows are now, and which one is on top at given points.

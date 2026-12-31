@@ -231,6 +231,8 @@ struct Played {
     /// The person stopped the call.
     stopped: bool,
     error: Option<String>,
+    /// The strokes followed the canvas, as [`draw`] reads it.
+    followed: Option<draw::Followed>,
 }
 
 /// How the helper begins when no application has the name it was given.
@@ -1986,8 +1988,9 @@ impl ComputerUse {
                 sent: answer["sent"].as_u64().unwrap_or_default() as usize,
                 stopped: interrupt::now(),
                 error: None,
+                followed: draw::Followed::read(&answer),
             },
-            Err(error) => Played { sent: 0, stopped: false, error: Some(error) },
+            Err(error) => Played { sent: 0, stopped: false, error: Some(error), followed: None },
         })
     }
 
