@@ -29,11 +29,15 @@ pub struct TrashEntry {
     pub trashed_at_ms: i64,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct TrashFile {
     #[serde(default)]
     trashed: Vec<TrashEntry>,
+    /// Digests of attachments that a purged session named or an unsent
+    /// message held, until the cleanup has looked at them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    attachments: Vec<String>,
 }
 
 /// Validate the trash retention in days (`1..=`[`MAX_RETENTION_DAYS`]).
@@ -151,7 +155,7 @@ pub fn saved_sweep_grace(value: &serde_json::Value) -> Option<std::time::Duratio
 /// File-backed trashed-session set; every mutation is written before it returns.
 pub struct TrashStore {
     path: PathBuf,
-    entries: Mutex<Vec<TrashEntry>>,
+    file: Mutex<TrashFile>,
 }
 
 impl TrashStore {
@@ -160,24 +164,20 @@ impl TrashStore {
     /// # Errors
     /// Returns the read or JSON error of an existing but unreadable file.
     pub fn open(path: &Path) -> Result<Self, String> {
-        let entries = match std::fs::read(path) {
+        let file = match std::fs::read(path) {
             Ok(bytes) => serde_json::from_slice::<TrashFile>(&bytes)
-                .map_err(|error| format!("invalid {}: {error}", path.display()))?
-                .trashed,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+                .map_err(|error| format!("invalid {}: {error}", path.display()))?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => TrashFile::default(),
             Err(error) => return Err(format!("reading {}: {error}", path.display())),
         };
         Ok(Self {
             path: path.to_owned(),
-            entries: Mutex::new(entries),
+            file: Mutex::new(file),
         })
     }
 
-    fn persist(&self, entries: &[TrashEntry]) -> Result<(), String> {
-        let file = TrashFile {
-            trashed: entries.to_vec(),
-        };
-        let bytes = serde_json::to_vec_pretty(&file).map_err(|error| error.to_string())?;
+    fn persist(&self, file: &TrashFile) -> Result<(), String> {
+        let bytes = serde_json::to_vec_pretty(file).map_err(|error| error.to_string())?;
         let temporary = self.path.with_extension("json.tmp");
         let mut handle = std::fs::File::create(&temporary).map_err(|error| error.to_string())?;
         handle.write_all(&bytes).map_err(|error| error.to_string())?;
@@ -189,7 +189,7 @@ impl TrashStore {
     /// Entries, most recently trashed first.
     #[must_use]
     pub fn list(&self) -> Vec<TrashEntry> {
-        let mut entries = self.entries.lock().expect("trash mutex poisoned").clone();
+        let mut entries = self.file.lock().expect("trash mutex poisoned").trashed.clone();
         entries.sort_by(|left, right| right.trashed_at_ms.cmp(&left.trashed_at_ms));
         entries
     }
@@ -197,9 +197,10 @@ impl TrashStore {
     /// Ids of every trashed session.
     #[must_use]
     pub fn ids(&self) -> HashSet<String> {
-        self.entries
+        self.file
             .lock()
             .expect("trash mutex poisoned")
+            .trashed
             .iter()
             .map(|entry| entry.session_id.clone())
             .collect()
@@ -208,9 +209,10 @@ impl TrashStore {
     /// Whether `session_id` is trashed.
     #[must_use]
     pub fn contains(&self, session_id: &str) -> bool {
-        self.entries
+        self.file
             .lock()
             .expect("trash mutex poisoned")
+            .trashed
             .iter()
             .any(|entry| entry.session_id == session_id)
     }
@@ -220,18 +222,56 @@ impl TrashStore {
     /// # Errors
     /// Returns the write error; memory is unchanged then.
     pub fn insert(&self, ids: &[String], now_ms: i64) -> Result<(), String> {
-        let mut entries = self.entries.lock().expect("trash mutex poisoned");
-        let mut next = entries.clone();
+        let mut file = self.file.lock().expect("trash mutex poisoned");
+        let mut next = file.clone();
         for id in ids {
-            if !next.iter().any(|entry| &entry.session_id == id) {
-                next.push(TrashEntry {
+            if !next.trashed.iter().any(|entry| &entry.session_id == id) {
+                next.trashed.push(TrashEntry {
                     session_id: id.clone(),
                     trashed_at_ms: now_ms,
                 });
             }
         }
         self.persist(&next)?;
-        *entries = next;
+        *file = next;
+        Ok(())
+    }
+
+    /// Remember `digests` as attachments that may be unused now.
+    ///
+    /// # Errors
+    /// Returns the write error; memory is unchanged then.
+    pub fn let_go(&self, digests: &HashSet<String>) -> Result<(), String> {
+        let mut file = self.file.lock().expect("trash mutex poisoned");
+        let mut next = file.clone();
+        next.attachments.extend(digests.iter().filter(|digest| !file.attachments.contains(digest)).cloned());
+        if next.attachments.len() == file.attachments.len() {
+            return Ok(());
+        }
+        self.persist(&next)?;
+        *file = next;
+        Ok(())
+    }
+
+    /// The attachments given to [`Self::let_go`] and not yet [settled](Self::settle).
+    #[must_use]
+    pub fn unsettled(&self) -> HashSet<String> {
+        self.file.lock().expect("trash mutex poisoned").attachments.iter().cloned().collect()
+    }
+
+    /// Forget `digests`: they were removed, or a log names them.
+    ///
+    /// # Errors
+    /// Returns the write error; memory is unchanged then.
+    pub fn settle(&self, digests: &HashSet<String>) -> Result<(), String> {
+        let mut file = self.file.lock().expect("trash mutex poisoned");
+        let mut next = file.clone();
+        next.attachments.retain(|digest| !digests.contains(digest));
+        if next.attachments.len() == file.attachments.len() {
+            return Ok(());
+        }
+        self.persist(&next)?;
+        *file = next;
         Ok(())
     }
 
@@ -240,8 +280,9 @@ impl TrashStore {
     /// # Errors
     /// Returns the write error; memory is unchanged then.
     pub fn remove(&self, ids: &[String]) -> Result<Vec<String>, String> {
-        let mut entries = self.entries.lock().expect("trash mutex poisoned");
-        let removed = entries
+        let mut file = self.file.lock().expect("trash mutex poisoned");
+        let removed = file
+            .trashed
             .iter()
             .filter(|entry| ids.contains(&entry.session_id))
             .map(|entry| entry.session_id.clone())
@@ -249,13 +290,10 @@ impl TrashStore {
         if removed.is_empty() {
             return Ok(removed);
         }
-        let next = entries
-            .iter()
-            .filter(|entry| !ids.contains(&entry.session_id))
-            .cloned()
-            .collect::<Vec<_>>();
+        let mut next = file.clone();
+        next.trashed.retain(|entry| !ids.contains(&entry.session_id));
         self.persist(&next)?;
-        *entries = next;
+        *file = next;
         Ok(removed)
     }
 
@@ -263,9 +301,10 @@ impl TrashStore {
     #[must_use]
     pub fn expired(&self, now_ms: i64, retention_days: u32) -> Vec<String> {
         let limit = i64::from(retention_days) * MS_PER_DAY;
-        self.entries
+        self.file
             .lock()
             .expect("trash mutex poisoned")
+            .trashed
             .iter()
             .filter(|entry| now_ms - entry.trashed_at_ms >= limit)
             .map(|entry| entry.session_id.clone())
@@ -284,6 +323,20 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         let store = TrashStore::open(&path).unwrap();
         (path, store)
+    }
+
+    #[test]
+    fn attachments_stay_unsettled_across_a_restart() {
+        let (path, trash) = store("attachments");
+        let set = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<HashSet<_>>();
+        trash.insert(&["a".into()], 1_000).unwrap();
+        trash.let_go(&set(&["1", "2"])).unwrap();
+        trash.let_go(&set(&["2", "3"])).unwrap();
+        trash.remove(&["a".into()]).unwrap();
+        let trash = TrashStore::open(&path).unwrap();
+        assert_eq!(trash.unsettled(), set(&["1", "2", "3"]));
+        trash.settle(&set(&["1", "3", "9"])).unwrap();
+        assert_eq!(TrashStore::open(&path).unwrap().unsettled(), set(&["2"]));
     }
 
     #[test]

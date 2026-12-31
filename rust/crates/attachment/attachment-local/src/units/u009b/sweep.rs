@@ -2,7 +2,7 @@
 //!
 //! Objects are content addressed, so a fork and a repeated upload share one
 //! object. Only a caller that has read every Session log can say an object is
-//! unreferenced; this module takes that set and deletes the rest.
+//! unreferenced; this module deletes the ones that caller names.
 
 use std::collections::HashSet;
 use std::fs;
@@ -58,8 +58,8 @@ pub fn collect_referenced_in_line(line: &str, out: &mut HashSet<String>) {
     collect_referenced(line, out);
 }
 
-/// The digests of the objects below `root` that [`sweep_unreferenced`] would
-/// remove if no log referenced them.
+/// The digests of the objects below `root` that are old enough for
+/// [`sweep_unreferenced`] to remove them.
 ///
 /// # Errors
 /// Returns the first filesystem error other than a missing path.
@@ -96,7 +96,7 @@ pub fn removable(root: &Path, grace: Duration, now: SystemTime) -> io::Result<Ha
 }
 
 /// Delete the objects below `root` (`objects`, `file-objects`, `files`) whose
-/// digest is not in `referenced` and whose last change is at least `grace`
+/// digest is in `unreferenced` and whose last change is at least `grace`
 /// before `now`. The grace period keeps an upload that no log mentions yet.
 /// Derived caches (`request-images`) and the `tmp` staging directory stay.
 ///
@@ -104,7 +104,7 @@ pub fn removable(root: &Path, grace: Duration, now: SystemTime) -> io::Result<Ha
 /// Returns the first filesystem error other than a missing path.
 pub fn sweep_unreferenced(
     root: &Path,
-    referenced: &HashSet<String>,
+    unreferenced: &HashSet<String>,
     grace: Duration,
     now: SystemTime,
 ) -> io::Result<SweepReport> {
@@ -125,7 +125,7 @@ pub fn sweep_unreferenced(
                 let entry = entry?;
                 let name = entry.file_name();
                 let Some(digest) = name.to_str() else { continue };
-                if referenced.contains(digest) {
+                if !unreferenced.contains(digest) {
                     continue;
                 }
                 let modified = entry.metadata()?.modified()?;
@@ -272,24 +272,26 @@ mod tests {
     }
 
     #[test]
-    fn removes_orphans_keeps_referenced_and_recent_objects() {
+    fn removes_only_the_named_objects_and_keeps_recent_ones() {
         let root = std::env::temp_dir().join(format!("dsh-sweep-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let shared = object(&root, "objects", &digest('a'));
         let orphan = object(&root, "objects", &digest('b'));
         let file_orphan = object(&root, "file-objects", &digest('c'));
-        let referenced = HashSet::from([digest('a')]);
+        let unknown = object(&root, "objects", &digest('d'));
+        let unreferenced = HashSet::from([digest('b'), digest('c')]);
         let later = SystemTime::now() + Duration::from_secs(7200);
 
         // A fresh object is kept even though nothing references it.
-        let kept = sweep_unreferenced(&root, &referenced, Duration::from_secs(3600), SystemTime::now())
+        let kept = sweep_unreferenced(&root, &unreferenced, Duration::from_secs(3600), SystemTime::now())
             .unwrap();
         assert_eq!(kept, SweepReport { removed: 0, kept_recent: 2 });
         assert!(orphan.exists());
 
-        let swept = sweep_unreferenced(&root, &referenced, Duration::from_secs(3600), later).unwrap();
+        let swept = sweep_unreferenced(&root, &unreferenced, Duration::from_secs(3600), later).unwrap();
         assert_eq!(swept, SweepReport { removed: 2, kept_recent: 0 });
         assert!(shared.exists() && !orphan.exists() && !file_orphan.exists());
+        assert!(unknown.exists(), "nobody called it unreferenced");
         let _ = fs::remove_dir_all(&root);
     }
 }

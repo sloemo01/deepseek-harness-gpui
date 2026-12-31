@@ -4681,6 +4681,9 @@ pub struct BrowserBackend {
     trash_retention_days: u32,
     /// Versioned attachment store root swept for unreferenced objects.
     attachment_root: PathBuf,
+    /// Other DSH instances can keep attachments there too, whose sessions this
+    /// one does not know.
+    attachments_shared: bool,
     /// Sessions directory beside a shared attachment store; its logs count as
     /// references when the store is swept.
     attachment_sessions: Option<PathBuf>,
@@ -5667,6 +5670,7 @@ impl BrowserBackend {
                 .unwrap_or_else(|| state_root.to_path_buf())
                 .join("attachments")
                 .join("v1"),
+            attachments_shared: options.attachment_home.as_deref().is_some_and(|home| home != state_root),
             attachment_sessions: options
                 .attachment_home
                 .as_deref()
@@ -5836,7 +5840,12 @@ impl BrowserBackend {
                             }
                         }
                         dsh_core_agent::AgentLifecycleEdge::Disposed => {
+                            let mut held = backend.held_attachments();
                             file_uploads::dispose(&backend.file_uploads.uploads, agent.session().object_id());
+                            for still in backend.held_attachments() {
+                                held.remove(&still);
+                            }
+                            backend.let_go_of_attachments(&held);
                             if let Some(changes) = &backend.workspace_changes {
                                 if let Some(observer) = backend
                                     .workspace_changes_observers
@@ -8869,6 +8878,11 @@ impl BrowserBackend {
     /// sessions included, and that no unsent message holds. Does nothing when any
     /// log cannot be read, because the referenced set would be incomplete.
     /// Objects younger than the grace period stay.
+    ///
+    /// In a shared home only the attachments of sessions purged here and of
+    /// this instance's own unsent messages can go: a DSH started from a chat
+    /// inherits the home, and any other object there can belong to a session
+    /// of the DSH that chat runs in.
     pub async fn sweep_attachments(&self) {
         use dsh_attachment_attachment_local::units::u009b::sweep;
         let grace = self.settings.attachment_sweep_grace(self.attachment_sweep_grace);
@@ -8880,9 +8894,14 @@ impl BrowserBackend {
                 return;
             }
         };
+        if self.attachments_shared {
+            let unsettled = self.trash.unsettled();
+            open.retain(|digest| unsettled.contains(digest));
+        }
         if open.is_empty() {
             return;
         }
+        let checked = open.clone();
         let snapshots = match self.persistence.list().await {
             Ok(snapshots) => snapshots,
             Err(error) => {
@@ -8898,6 +8917,7 @@ impl BrowserBackend {
             }
             open.retain(|digest| !referenced.contains(digest));
             if open.is_empty() {
+                self.settle_attachments(&checked);
                 return;
             }
             // Many logs are read in a row; other work goes first.
@@ -8907,14 +8927,17 @@ impl BrowserBackend {
             tracing::warn!("attachment cleanup skipped, reading Harness sessions failed: {error}");
             return;
         }
-        for held in self.file_uploads.uploads.staged_attachments() {
-            sweep::collect_referenced(held.as_str(), &mut referenced);
-        }
+        let held = self.held_attachments();
+        open.retain(|digest| !referenced.contains(digest) && !held.contains(digest));
         let root = self.attachment_root.clone();
         let swept = tokio::task::spawn_blocking(move || {
-            sweep::sweep_unreferenced(&root, &referenced, grace, std::time::SystemTime::now())
+            sweep::sweep_unreferenced(&root, &open, grace, std::time::SystemTime::now())
         })
         .await;
+        if matches!(swept, Ok(Ok(_))) {
+            // One still held can become unused later.
+            self.settle_attachments(&checked.difference(&held).cloned().collect());
+        }
         match swept {
             Ok(Ok(report)) if report.removed > 0 => {
                 tracing::info!("attachment cleanup removed {} objects", report.removed);
@@ -8922,6 +8945,31 @@ impl BrowserBackend {
             Ok(Ok(_)) => {}
             Ok(Err(error)) => tracing::warn!("attachment cleanup failed: {error}"),
             Err(error) => tracing::warn!("attachment cleanup task failed: {error}"),
+        }
+    }
+
+    /// The attachments that unsent messages hold.
+    fn held_attachments(&self) -> HashSet<String> {
+        let mut held = HashSet::new();
+        for id in self.file_uploads.uploads.staged_attachments() {
+            dsh_attachment_attachment_local::units::u009b::sweep::collect_referenced(id.as_str(), &mut held);
+        }
+        held
+    }
+
+    /// Let the cleanup look at `digests`, which a purged session or a closed
+    /// message box used.
+    fn let_go_of_attachments(&self, digests: &HashSet<String>) {
+        if self.attachments_shared
+            && let Err(error) = self.trash.let_go(digests)
+        {
+            tracing::warn!("remembering unused attachments failed, they stay: {error}");
+        }
+    }
+
+    fn settle_attachments(&self, digests: &HashSet<String>) {
+        if let Err(error) = self.trash.settle(digests) {
+            tracing::warn!("forgetting settled attachments failed: {error}");
         }
     }
 
@@ -9028,6 +9076,14 @@ impl BrowserBackend {
                     },
                     _ => Vec::new(),
                 };
+                // Before the log goes: nothing else tells which were its own.
+                let mut named = HashSet::new();
+                if self.attachments_shared
+                    && let Err(error) = self.session_references(id, &mut named).await
+                {
+                    tracing::warn!("reading the attachments of \"{}\" failed, they stay: {error}", id.as_str());
+                }
+                self.let_go_of_attachments(&named);
                 if let Err(error) = self.delete_log_settled(id).await {
                     outcome = Err(failure_with_details(
                         "session/delete-failed",
@@ -22095,7 +22151,51 @@ export function apply(ctx) {
         assert!(!path(&state, 'a').exists());
         backend.sweep_attachments().await;
         assert!(path(&home, 'a').exists(), "a Harness session refers to it");
-        assert!(!path(&home, 'b').exists());
+        assert!(path(&home, 'b').exists(), "it can belong to a session of another instance");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_shared_attachment_home_keeps_what_another_instance_stored() {
+        let root = labeled_root("shared-attachment-home-purge");
+        let home = root.join("home");
+        let digest = |seed: char| std::iter::repeat_n(seed, 64).collect::<String>();
+        let object = |seed: char| {
+            let digest = digest(seed);
+            let path = home.join("attachments/v1/objects").join(&digest[..2]).join(&digest);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, b"image").unwrap();
+            path
+        };
+        let options = |grace: u64| BrowserBackendOptions {
+            attachment_home: Some(home.clone()),
+            attachment_sweep_grace: Duration::from_secs(grace),
+            ..BrowserBackendOptions::default()
+        };
+        // Another DSH's sessions name it, and this one cannot know that.
+        let foreign = object('f');
+        let (root, backend, dispatcher) = trash_fixture_in(root, options(3600)).await;
+        let (shared, own) = (object('a'), object('b'));
+        let named = |seeds: &[char]| {
+            let ids = seeds.iter().map(|seed| format!("sha256:{}", digest(*seed))).collect::<Vec<_>>();
+            vec![event("session/title", 0, json!({"title": "with images", "attachmentIds": ids})).unwrap()]
+        };
+        backend.append_events("first", named(&['a', 'b'])).await.unwrap();
+        backend.append_events("second", named(&['a'])).await.unwrap();
+        for method in ["delete", "purge"] {
+            invoke(&dispatcher, "session", method, json!({"request": {"sessionId": "first"}})).await.unwrap();
+        }
+        assert!(own.exists(), "it is still too recent");
+        backend.runtime.close_all().await.unwrap();
+        drop((dispatcher, backend));
+
+        // A later cleanup still knows what the purged session left.
+        let backend = BrowserBackend::open_with_options(&root.join("state"), options(0)).await.unwrap();
+        backend.sweep_attachments().await;
+        assert!(!own.exists());
+        assert!(shared.exists(), "another session names it");
+        assert!(foreign.exists(), "it was never this instance's");
+        assert!(backend.trash.unsettled().is_empty());
         std::fs::remove_dir_all(root).unwrap();
     }
 
