@@ -11,6 +11,7 @@ use super::bindings::{
     copy_string_attr, focused_element_of_pid, focused_element_window_id_of_pid, kAXErrorSuccess,
     set_range_attr, AXUIElementRef, AXUIElementSetMessagingTimeout,
 };
+use super::enablement::flush_pending_web_updates_for_element;
 
 /// How often, and after what time, the selection is read back: a browser sets
 /// it in another process.
@@ -29,7 +30,7 @@ pub fn select_all(pid: i32, window_id: u32) -> bool {
             return false;
         };
         let _ = AXUIElementSetMessagingTimeout(field, 0.5);
-        let selected = select(field);
+        let selected = select(pid, field);
         CFRelease(field as CFTypeRef);
         selected
     }
@@ -45,11 +46,14 @@ fn holds_text(role: Option<&str>) -> bool {
 
 /// # Safety
 ///
-/// `field` must be a valid, live `AXUIElementRef`.
-unsafe fn select(field: AXUIElementRef) -> bool {
+/// `field` must be a valid, live `AXUIElementRef` of `pid`.
+unsafe fn select(pid: i32, field: AXUIElementRef) -> bool {
     if !holds_text(copy_string_attr(field, "AXRole").as_deref()) {
         return false;
     }
+    // A covered page keeps what changed to itself until it is asked: the
+    // length read here could be that of an older text.
+    flush_pending_web_updates_for_element(pid, field);
     let Some(text) = copy_string_attr(field, "AXValue") else {
         return false;
     };
@@ -64,6 +68,7 @@ unsafe fn select(field: AXUIElementRef) -> bool {
         if read > 0 {
             std::thread::sleep(BETWEEN);
         }
+        flush_pending_web_updates_for_element(pid, field);
         copy_string_attr(field, "AXSelectedText").as_deref() == Some(text.as_str())
     })
 }

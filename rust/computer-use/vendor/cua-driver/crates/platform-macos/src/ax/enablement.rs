@@ -27,7 +27,8 @@ use core_foundation::base::{CFRelease, CFTypeRef};
 
 use super::bindings::{
     copy_children, copy_element_attr, copy_string_attr, element_at_screen_position,
-    element_screen_rect, enable_chromium_accessibility, AXUIElementRef, AccessibilityOptIn,
+    element_screen_rect, enable_chromium_accessibility, AXUIElementCreateApplication,
+    AXUIElementRef, AccessibilityOptIn,
 };
 
 const CHROMIUM_SETTLE_MAX_SECONDS: f64 = 0.5;
@@ -393,6 +394,34 @@ pub unsafe fn ensure_chromium_ax_enabled(pid: i32, app_element: AXUIElementRef) 
             state.insert(pid, ProcessEnablement { stamp, wait });
         }
     }
+}
+
+/// Have a Chromium or Electron process offer its pages to accessibility, once
+/// per process lifetime and without waiting for them. Chrome names the field
+/// that has the focus only when the focus moved after its pages were offered,
+/// so a read that needs no page asks for them before anything is clicked.
+pub fn offer_pages(pid: i32) {
+    static ASKED: LazyLock<Mutex<HashMap<i32, ProcessStartStamp>>> =
+        LazyLock::new(|| Mutex::new(HashMap::new()));
+    let Some(stamp) = process_start_stamp(pid) else {
+        return;
+    };
+    let known = ENABLEMENT_STATE
+        .lock()
+        .is_ok_and(|state| state.get(&pid).is_some_and(|known| known.stamp == stamp));
+    let asked = ASKED
+        .lock()
+        .map_or(true, |mut asked| asked.insert(pid, stamp) == Some(stamp));
+    if known || asked {
+        return;
+    }
+    std::thread::spawn(move || unsafe {
+        let app = AXUIElementCreateApplication(pid);
+        if !app.is_null() {
+            ensure_chromium_ax_enabled(pid, app);
+            CFRelease(app as CFTypeRef);
+        }
+    });
 }
 
 /// Whether the cached entry is an accepted opt-in of the process lifetime observed now.

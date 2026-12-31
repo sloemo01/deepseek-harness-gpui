@@ -458,6 +458,9 @@ impl Tool for GetWindowStateTool {
                 }
             }
         } else {
+            if !display_only {
+                crate::ax::enablement::offer_pages(pid);
+            }
             (None, None)
         };
 

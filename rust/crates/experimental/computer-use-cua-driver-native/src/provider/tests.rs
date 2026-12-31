@@ -1673,6 +1673,20 @@ async fn a_value_the_driver_read_back_needs_no_second_tree() {
     assert!(replay.reads().is_empty());
 }
 
+#[tokio::test]
+async fn text_the_driver_selected_is_not_doubted() {
+    let replay = Replay::new(|name, _| match name {
+        "hotkey" => {
+            let mut published = published_value();
+            published["evidence"][0]["detail"] = json!("the field reads back all its text as selected");
+            json!({ "structuredContent": published })
+        }
+        _ => Value::Null,
+    });
+    let result = replay.run("hotkey", json!({ "window_id": 70, "keys": ["cmd", "a"] })).await.unwrap();
+    assert_eq!(result[0]["text"], "Confirmed: all text of the field is selected.");
+}
+
 #[test]
 fn a_value_the_application_did_not_keep_is_read_again() {
     let windows = [Window { id: 70, title: "Editor".into(), on_screen: true, bounds: None }];

@@ -449,6 +449,10 @@ pub(super) async fn select_all_in_background(
             "path": "ax",
             "verified": true,
             "effect": "confirmed",
+            "evidence": [{
+                "kind": "value_readback",
+                "detail": "the field reads back all its text as selected",
+            }],
         }))
     })
 }

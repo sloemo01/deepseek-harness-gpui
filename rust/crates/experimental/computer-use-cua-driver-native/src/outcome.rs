@@ -216,7 +216,8 @@ impl Observed<'_> {
         }
     }
 
-    fn confirmed(&self) -> Option<&'static str> {
+    /// What the driver itself checked, in words.
+    pub fn confirmed(&self) -> Option<&'static str> {
         let result = self.result?;
         if result["ok"] == true {
             let checked = result["steps"]
@@ -236,11 +237,11 @@ impl Observed<'_> {
                 "The field reads back the new value; whether the application took it is not known.",
             );
         }
-        let by = |kind: &str| {
-            let evidence = result["evidence"].as_array().into_iter().flatten();
-            evidence.clone().any(|evidence| evidence["kind"] == kind)
-        };
-        Some(if by("value_readback") {
+        let evidence = || result["evidence"].as_array().into_iter().flatten();
+        let by = |kind: &str| evidence().any(|evidence| evidence["kind"] == kind);
+        Some(if evidence().any(|evidence| evidence["detail"] == SELECTED) {
+            "Confirmed: all text of the field is selected."
+        } else if by("value_readback") {
             "Confirmed: the control reads back the new value."
         } else if by("window_change") {
             "Confirmed: a window changed."
@@ -309,6 +310,9 @@ pub fn without_guess(text: &str) -> String {
 /// What the driver adds to every key for a background Chromium window.
 const DOUBT: &str = " Chromium and Electron apps often drop background key events, so this one may not have arrived. If the window shows no change, retry with delivery_mode:\"foreground\" and window_id.";
 
+/// What the driver says of a Command-A it did through accessibility.
+const SELECTED: &str = "the field reads back all its text as selected";
+
 /// What to do about keys that changed nothing DSH can see.
 pub const NO_KEY_SEEN: &str = "If a key should have changed something, click where it belongs first, then send it again.";
 
@@ -323,7 +327,7 @@ mod tests {
             "screenshot_frame": { "x": x, "y": y, "w": w, "h": h } })
     }
 
-    /// The sentence is the vendored driver's own.
+    /// The sentences are the vendored driver's own.
     #[test]
     fn the_doubt_about_a_key_is_replaced_by_what_was_observed() {
         let tools = concat!(
@@ -333,6 +337,7 @@ mod tests {
         let source = std::fs::read_to_string(tools).unwrap().replace("\\\"", "\"");
         let words = |text: &str| text.replace('\\', " ").split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(words(&source).contains(&words(DOUBT)), "{DOUBT}");
+        assert!(source.contains(SELECTED), "{SELECTED}");
         let said = without_guess(&format!("Pressed b on pid 7.{DOUBT} Read the window."));
         assert_eq!(said, "Pressed b on pid 7. Read the window.");
     }

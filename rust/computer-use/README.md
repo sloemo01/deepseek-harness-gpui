@@ -47,7 +47,8 @@ Reapply these DSH changes when updating the vendor tree:
 - `cua-driver-core/src/{desktop_state,window_observation}.rs`: a window change without a window id is not reported as window 0.
 - `platform-macos/src/ax/tree.rs` and `tools/{get_window_state,click}.rs`: title bar buttons without a title are named from their subrole.
 - `platform-macos/src/tools/click.rs`: a press on any text field of a page says whether the field has the keyboard focus afterwards.
-- `platform-macos/src/ax/select_all.rs`, used in `tools/{press_key,hotkey}.rs`: Command-A for a window in the background selects the text of its focused field through accessibility, because the key alone selects nothing in a browser there. The key is sent when no field takes the selection.
+- `platform-macos/src/ax/select_all.rs`, used in `tools/{press_key,hotkey}.rs`: Command-A for a window in the background selects the text of its focused field through accessibility, because the key alone selects nothing in a browser there. A covered page is asked for its pending changes before the text is measured and read back. The key is sent when no field takes the selection.
+- `platform-macos/src/ax/enablement.rs`, used in `tools/get_window_state.rs`: a read without the accessibility tree has a browser offer its pages to accessibility in the background, because Chrome names the focused field only when the focus moved after that.
 - `platform-macos/src/ax/exact_target.rs`, with its uses in `tools/{type_text,press_key,hotkey}.rs`: keys for a window with an open dialog that lacks the keyboard are refused, and text for a browser's own save sheet goes to the sheet.
 
 - `cua-driver-core/src/interactive_input.rs` and `platform-macos/src/input/interactive.rs`: the event `RelativeMove` sets a mouse event's delta fields without moving the pointer, for games that capture the mouse.

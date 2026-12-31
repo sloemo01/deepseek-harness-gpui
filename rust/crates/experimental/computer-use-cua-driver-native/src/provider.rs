@@ -1226,7 +1226,8 @@ impl ComputerUse {
                 let steps = arguments["steps"].as_array().into_iter().flatten();
                 steps.last().is_some_and(|step| ["press_key", "hotkey"].iter().any(|name| step["tool"] == *name))
             };
-            let line = match keyed && observed.unchanged() && arguments["delivery_mode"] != "foreground" {
+            let unseen = observed.unchanged() && observed.confirmed().is_none();
+            let line = match keyed && unseen && arguments["delivery_mode"] != "foreground" {
                 true => format!("{} {}", observed.line(), outcome::NO_KEY_SEEN),
                 false => observed.line(),
             };

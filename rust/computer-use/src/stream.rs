@@ -16,7 +16,11 @@
 //! background stream: that press can crash their pages, so DSH keeps its
 //! accessibility press path for them. The agent's background stream presses in
 //! a Chromium browser with the events the driver's background drag uses, and
-//! gets no presses in other applications built on Chromium.
+//! gets no presses in other applications built on Chromium. Before its first
+//! press or key it selects its window inside the application, without raising
+//! it: the first press on a window that is not selected would only select it.
+//! In the application the person has in front, the window they use is selected
+//! again before the request is answered.
 //!
 //! An agent's request may pace itself: a `{"t": "wait", "ms": N}` between its
 //! events holds the thread that long. The thread looks for a stop between
@@ -39,6 +43,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use cua_driver_core::batch_stop::Stop;
+use platform_macos::ax::bindings::focused_window_id_of_pid;
+use platform_macos::input::skylight::{enter_exact_window_key, WindowKeyScope};
 use platform_macos::input::interactive::{
     GesturePhase, InteractiveDeliveryMode, InteractiveInputBatch, InteractiveInputConfig, InteractiveInputEvent,
     InteractiveInputSession, KeyState, Modifier, Pen, PointerButton, PointerPhase,
@@ -341,6 +347,7 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
     // The real pointer clicks a Chromium page like a person does.
     let buttons = lane.foreground || browser_pointer || !chromium(lane.pid);
     let mut held = Held::default();
+    let mut settles = true;
     let mut sequence = 1;
     let mut next = Some(first);
     while let Some(job) = next.take().or_else(|| queue.recv().ok()) {
@@ -355,6 +362,9 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
         };
         // The release of a Command-A that was done without the key.
         let mut skips = false;
+        // Holds the application's keys at the stream's window until the answer.
+        let mut keys = None;
+        let mut readied = !settles;
         let result = parts(&job.events, lane.agent, buttons).and_then(|parts| {
             let mut guard = |touch: &Touch, sent: usize| match prompt_in_way(lane, touch) {
                 Ok(()) => Ok(()),
@@ -374,6 +384,14 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
                     still_aimed(&job.check, &window_info(&wanted))?;
                 }
                 if lane.agent && !lane.foreground && lane.region.is_none() {
+                    if !readied && acts(&events) {
+                        readied = true;
+                        match ready(lane) {
+                            Ok(scope) => keys = scope,
+                            // Not every application tells: it is not asked again.
+                            Err(_) => settles = false,
+                        }
+                    }
                     events.retain(|event| match all_selected(event) {
                         Some(true) => {
                             skips = platform_macos::ax::select_all::select_all(lane.pid, lane.window);
@@ -412,10 +430,12 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
                     answer["followed"] = hand.moved(lost);
                     answer["lost"] = json!(lost);
                 }
+                drop(keys);
                 job.answer(Ok(answer));
             }
             Err(error) => {
                 release(&session, &mut held, &mut sequence);
+                drop(keys);
                 job.answer(Err(error));
                 // Jobs still queued, also those that arrive while the session
                 // shuts down, are dropped with the queue and answer themselves.
@@ -439,6 +459,33 @@ fn still_aimed(check: &Value, now: &Value) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Whether a press or a key begins in `events`.
+fn acts(events: &[InteractiveInputEvent]) -> bool {
+    events.iter().any(|event| match event {
+        InteractiveInputEvent::Pointer { phase, .. } => *phase == PointerPhase::Down,
+        InteractiveInputEvent::Key { state, .. } => *state == KeyState::Down,
+        InteractiveInputEvent::TextCommit { .. } => true,
+        _ => false,
+    })
+}
+
+/// Make the stream's window the one its application takes input for, without
+/// raising it. In an application with several windows the first press on
+/// another one only selects that window, and keys go to the selected one.
+/// The scope returned gives the keys back to the window the person uses in
+/// the same application; without one the window stays selected.
+fn ready(lane: Lane) -> Result<Option<WindowKeyScope>, String> {
+    if focused_window_id_of_pid(lane.pid).is_some_and(|selected| selected.is(lane.window)) {
+        return Ok(None);
+    }
+    let scope = enter_exact_window_key(lane.pid, lane.window)?;
+    if platform_macos::apps::frontmost_pid() == Some(lane.pid) {
+        return Ok(Some(scope));
+    }
+    scope.keep();
+    Ok(None)
 }
 
 /// What a request asks of its stream, in order.
@@ -907,6 +954,10 @@ mod tests {
         assert_eq!(selects(key("a", false, json!(["command"]))), Some(false));
         assert_eq!(selects(key("a", true, json!(["command", "shift"]))), None);
         assert_eq!(selects(key("a", true, json!([]))), None);
+        let starts = |event: Value| acts(&events(&[event], true).unwrap());
+        assert!(starts(key("a", true, json!([]))) && starts(json!({ "t": "text", "text": "é" })));
+        assert!(starts(json!({ "t": "down", "x": 0.5, "y": 0.5 })) && !starts(json!({ "t": "up", "x": 0.5, "y": 0.5 })));
+        assert!(!starts(key("a", false, json!([]))) && !starts(batch[0].clone()) && !starts(batch[1].clone()));
         assert!(events(&[json!({ "t": "move", "x": 0.5, "y": 0.5, "m": ["hyper"] })], true).is_err());
         let pinch = [
             json!({ "t": "magnify", "x": 0.5, "y": 0.5, "amount": 0.2, "phase": "began" }),
