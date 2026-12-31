@@ -498,6 +498,30 @@ fn taking_over(
         .into_any_element()
 }
 
+/// Characters of a thought that are drawn. The row fades out before the last.
+const THOUGHT_CHARS: usize = 240;
+
+/// The newest line of a thought in a row of its own. The next one takes the
+/// letters over that both share. The line of a closed group keeps
+/// [`taking_over`].
+fn thought(preview: super::stream::Previewed, running: bool, id: String, cx: &App) -> AnyElement {
+    let super::stream::Previewed { mut text, before, share } = preview;
+    if let Some((end, _)) = text.char_indices().nth(THOUGHT_CHARS) {
+        text = text[..end].to_owned().into();
+    }
+    let rest = maybe_shimmer(text.clone(), running, format!("{id}:light"), cx);
+    let line = morph(id, text).at_rest(rest);
+    let light = super::chat::shimmer_light(cx.theme().palette.alias_label_shimmer.into());
+    let line = if running { line.lit(light) } else { line };
+    #[cfg(test)]
+    let line = div().debug_selector(|| "work-thought".into()).child(line);
+    div()
+        // The first line has no letters to take over.
+        .opacity(if before.is_empty() { crossfade(share).1 } else { 1.0 })
+        .child(line)
+        .into_any_element()
+}
+
 /// Opacity of the line that goes and of the one that comes in its place, a
 /// little later and more slowly.
 fn crossfade(share: f32) -> (f32, f32) {
@@ -1073,11 +1097,11 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
         summary
     };
     let rows = super::stream::of(hero, cx);
-    let mut takes_over = None;
+    let mut newest = None;
     let summary = match &rows {
         Some(rows) if thinking && !open => {
             let preview = rows.preview(key, summary, running);
-            takes_over = (preview.share < 1.0).then(|| preview.clone());
+            newest = (running || preview.share < 1.0).then(|| preview.clone());
             preview.text
         }
         Some(rows) => rows.line(key, "summary", summary, running),
@@ -1155,9 +1179,9 @@ fn stock_row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> A
         .when(!summary.is_empty(), |row| {
             row.child(separator(cx)).child(if let Some(view) = &view {
                 tool_summary(key, view, summary, running, color.into(), hero, cx)
-            } else if step.streaming || takes_over.is_some() {
-                faded_preview(match takes_over {
-                    Some(preview) => taking_over(preview, running, format!("{key}:summary"), cx),
+            } else if step.streaming || newest.is_some() {
+                faded_preview(match newest {
+                    Some(preview) => thought(preview, running, format!("{key}:summary"), cx),
                     None => maybe_shimmer(summary, true, format!("{key}:summary"), cx),
                 }, cx)
                     .into_any_element()
@@ -1790,6 +1814,48 @@ mod heading_tests {
         assert!((running - reading).abs() > px(4.0), "the titles differ in width");
         assert!(places.iter().all(|place| *place == reading || *place == running), "no place between: {places:?}");
         assert_eq!(places.iter().filter(|place| **place == reading).count(), 62, "the first title stays a second");
+    }
+
+    #[gpui::test]
+    fn a_think_row_takes_letters_over_and_the_line_of_a_closed_group_does_not(cx: &mut TestAppContext) {
+        init(cx);
+        dsh_ui_prelude::surface::set_reduced_motion(|| false);
+        let group = |thought: &str, expanded| ChatLine::Summary {
+            key: "turn:7:step:0:group".to_owned(), history_span: None, top: 0.0, kinds: Vec::new(), expanded,
+            live: Some(LiveTitle {
+                kind: StepKind::Thinking, preparing: false, detail: thought.to_owned().into(), done: Vec::new(),
+            }),
+            members: vec![Member {
+                key: "turn:7:step:0:think".to_owned(), step: Step::live_reasoning(&format!("{thought}\nMore")).unwrap(),
+                expanded: false, depth: 0, seat: Seat::Row, guides: Vec::new(),
+            }],
+        };
+        let (view, cx) = cx.add_window_view(|window, cx| Work {
+            hero: cx.new(|cx| Hero::new(window, cx)),
+            line: line("turn:7:step:9:group", None, vec![StepKind::Read]),
+        });
+        let start = gpui::Instant::now();
+        let width = |frame: u64, cx: &mut gpui::VisualTestContext| {
+            gpui::at_test_frame(start + std::time::Duration::from_millis(frame * 16), || {
+                cx.update(|window, cx| {
+                    window.refresh();
+                    window.draw(cx).clear();
+                });
+            });
+            cx.debug_bounds("work-thought").map(|line| line.size.width)
+        };
+        // A notified view would draw at a time of its own.
+        view.update(cx, |view, _| view.line = group("Reading the file", false));
+        assert!((0..40).all(|frame| width(frame, cx).is_none()), "a closed group shows its own line");
+        view.update(cx, |view, _| view.line = group("Reading the file", true));
+        let short = (40..120).map(|frame| width(frame, cx)).last().flatten().expect("a thought");
+        view.update(cx, |view, _| view.line = group("Reading the whole file once more from its start", true));
+        let widths: Vec<_> = (120..320).filter_map(|frame| width(frame, cx)).collect();
+        dsh_ui_prelude::surface::set_reduced_motion(super::super::motion::reduced);
+        let long = *widths.last().unwrap();
+        assert!(long > short * 2.0, "{short:?} {long:?}");
+        let between = widths.iter().filter(|width| **width > short + px(1.0) && **width < long - px(1.0)).count();
+        assert!((5..30).contains(&between), "the line grows for as long as its letters move: {between}");
     }
 
     fn open_line(key: &str, count: usize) -> ChatLine {

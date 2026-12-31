@@ -48,7 +48,7 @@ const GO: f32 = 0.26;
 /// The key is unique among its siblings' descendants, as every element id is.
 pub fn morph(key: impl Into<SharedString>, text: impl Into<SharedString>) -> Morph {
     let text = text.into();
-    Morph { key: key.into(), rest: StyledText::new(text.clone()).into_any_element(), text, light: None }
+    Morph { key: key.into(), rest: StyledText::new(text.clone()).into_any_element(), text, light: None, words: false }
 }
 
 /// Element of [`morph`].
@@ -57,13 +57,14 @@ pub struct Morph {
     text: SharedString,
     rest: AnyElement,
     light: Option<Light>,
+    words: bool,
 }
 
-/// The light that passes over a title while it runs.
+/// The light that passes over a line while what it names runs.
 #[derive(Clone, Copy)]
 pub struct Light {
     pub tint: Hsla,
-    /// Where it is this long after the title came, as an offset of
+    /// Where it is this long after the line came, as an offset of
     /// [`StyledText::with_glyph_highlight`].
     pub place: fn(Duration) -> Option<f32>,
 }
@@ -73,6 +74,12 @@ impl Morph {
     /// others fade where they stand, and the text has its new width at once.
     /// `light` passes on over the words that move.
     pub fn by_words(mut self, light: Light) -> Self {
+        self.words = true;
+        self.lit(light)
+    }
+
+    /// Let `light` pass on over the text while it changes.
+    pub fn lit(mut self, light: Light) -> Self {
         self.light = Some(light);
         self
     }
@@ -344,7 +351,7 @@ impl Element for Morph {
         cx: &mut App,
     ) -> (LayoutId, bool) {
         let text = self.text.clone();
-        let light = self.light;
+        let (light, words) = (self.light, self.words);
         let width = id.and_then(|id| {
             window.with_element_state(id, |shared: Option<Rc<RefCell<State>>>, window| {
                 let known = shared.is_some();
@@ -357,7 +364,7 @@ impl Element for Morph {
                         state.rest(&text, if single { f32::from(shape(text.clone(), window).width) } else { 0.0 });
                     }
                 } else if state.text != text {
-                    state.change(&text, light.is_some(), |text| shape(text, window));
+                    state.change(&text, words, |text| shape(text, window));
                 }
                 let width = state.moving().then(|| state.shown_width());
                 drop(state);
@@ -368,7 +375,7 @@ impl Element for Morph {
         let mut style = Style::default();
         if let Some(width) = width {
             style.size = size(px(width).into(), window.line_height().into());
-            if light.is_some() {
+            if words {
                 style.max_size.width = relative(1.0).into();
             }
         }
