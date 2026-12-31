@@ -178,9 +178,13 @@
   }
 
   // Opens the window's Settings dialog on the page of a `settings.section` id.
+  // On the original's page the settings of 0.4 bring the service themselves,
+  // for the dialog there.
+  const SETTINGS = '@deepseek-ai/dsh-client-ui-settings-general'
   const settingsNavigation = { open: (target) => { tell({ kind: 'openSettings', section: String(target?.section ?? '') }) } }
   const navigateSettings = (ctx) => {
     if (ctx.get('settingsNavigation') !== undefined) return
+    if (full && ctx.get('modules')?.manifest?.plugins?.some(row => row.id === SETTINGS)) return
     ctx.inject(['remoteAccess'], ready => ready.remoteAccess.whenAccess('settings/describe', () => {
       const withdraw = ready.reflect.provide('settingsNavigation', settingsNavigation)
       return () => { void withdraw() }
@@ -404,8 +408,24 @@
     return given
   }
 
+  // The page's own `cordis` is older than the packages that load there.
+  const CORDIS = '@deepseek-ai/cordis'
+  const normalizeServiceName = name => name.replaceAll('.', ':')
+  const completeCordis = (exports) => {
+    if (exports === null || typeof exports !== 'object' || 'normalizeServiceName' in exports) return exports
+    return Object.defineProperties({}, {
+      ...Object.getOwnPropertyDescriptors(exports),
+      normalizeServiceName: { value: normalizeServiceName, enumerable: true, configurable: true },
+    })
+  }
+
   const seen = new WeakSet()
   const observed = (registration) => {
+    if (registration.id === CORDIS && registration.chunk === undefined && !seen.has(registration)) {
+      const completed = { ...registration, factory: (...needs) => completeCordis(registration.factory(...needs)) }
+      seen.add(completed)
+      return completed
+    }
     const parts = window.__dshPageParts
     if (parts !== undefined && registration.id === parts.id && registration.chunk === undefined && !seen.has(registration)) {
       const completed = { ...registration, factory: (...needs) => parts.complete(registration.factory(...needs), needs[0]) }

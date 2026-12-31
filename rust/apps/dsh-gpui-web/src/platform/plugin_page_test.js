@@ -135,9 +135,12 @@ for (const full of [false, true]) assert.equal(started(full).retries, 1)
 }
 
 // They open the window's Settings dialog on a page, beside either kind of page,
-// for whoever may read the settings.
-for (const full of [false, true]) {
-  const page = started(full)
+// for whoever may read the settings. The settings of 0.4 bring the service on
+// the original's page, and a second one would keep them from starting.
+const SETTINGS = '@deepseek-ai/dsh-client-ui-settings-general'
+assert.deepEqual([...started(true, [SETTINGS]).allowed], [])
+for (const [full, plugins] of [[false, []], [false, [SETTINGS]], [true, []]]) {
+  const page = started(full, plugins)
   assert.ok(page.allowed.includes('settings/describe'))
   vm.runInContext(`services.settingsNavigation.open({ section: 'models' }); services.settingsNavigation.open()`, page)
   assert.deepEqual(JSON.parse(JSON.stringify(page.told)), [
@@ -146,6 +149,22 @@ for (const full of [false, true]) {
   ])
   vm.runInContext('withdraw()', page)
   assert.equal(page.services.settingsNavigation, undefined)
+}
+
+// The page's `cordis` gets the function that packages of 0.4 take from there,
+// and stays the same otherwise.
+for (const newer of [false, true]) {
+  const page = started(false)
+  vm.runInContext(`
+    class Context {}
+    const own = () => 'own'
+    const cordis = Object.freeze({ Context, get Service () { return Context }${newer ? ', normalizeServiceName: own' : ''} })
+    window.__ModuleLoader__.load({ id: '@deepseek-ai/cordis', factory: () => cordis })
+    const given = queue.at(-1).factory()
+    globalThis.same = given.Context === Context && given.Service === Context
+    globalThis.name = given.normalizeServiceName('remote.settings')
+  `, page)
+  assert.deepEqual([page.same, page.name], [true, newer ? 'own' : 'remote:settings'])
 }
 
 // A plugin made for 0.4.0 names its services in the newer way.
