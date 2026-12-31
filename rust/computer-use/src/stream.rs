@@ -29,12 +29,12 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use cua_driver_core::batch_stop::Stop;
 use platform_macos::input::interactive::{
     GesturePhase, InteractiveDeliveryMode, InteractiveInputBatch, InteractiveInputConfig, InteractiveInputEvent,
-    InteractiveInputSession, KeyState, Modifier, PointerButton, PointerPhase,
+    InteractiveInputSession, KeyState, Modifier, Pen, PointerButton, PointerPhase,
 };
 use serde_json::{Value, json};
 
@@ -45,6 +45,10 @@ const MAX_EVENTS: usize = 128;
 /// Events and waits in one request of the agent, and its waits together.
 const MAX_PACED: usize = 8192;
 const MAX_WAITS: Duration = Duration::from_secs(90);
+/// The longest wait that is a step of a stroke, and how late one step may be
+/// before the next no longer makes up for it.
+const LONGEST_STEP: Duration = Duration::from_millis(20);
+const MOST_LATE: Duration = Duration::from_millis(5);
 const MAX_TEXT: usize = 4096;
 const MAX_KEY: usize = 32;
 /// What a batch is told when its stream ended first.
@@ -196,8 +200,8 @@ struct Held {
     keys: BTreeSet<String>,
     button: Option<(PointerButton, f64, f64)>,
     at: (f64, f64),
-    /// The held button was pressed by the pen.
-    pen: bool,
+    /// The held button was pressed by the pen, which touched like this.
+    pen: Option<Pen>,
 }
 
 impl Held {
@@ -209,12 +213,12 @@ impl Held {
             InteractiveInputEvent::Key { key, state: KeyState::Up, .. } => {
                 self.keys.remove(key);
             }
-            InteractiveInputEvent::Pointer { phase, button, x_normalized, y_normalized, pressure, .. } => {
+            InteractiveInputEvent::Pointer { phase, button, x_normalized, y_normalized, pen, .. } => {
                 self.at = (*x_normalized, *y_normalized);
+                self.pen = *pen;
                 match phase {
                     PointerPhase::Down => {
                         self.button = Some((button.unwrap_or(PointerButton::Left), *x_normalized, *y_normalized));
-                        self.pen = pressure.is_some();
                     }
                     PointerPhase::Up | PointerPhase::Cancel => self.button = None,
                     PointerPhase::Move => {}
@@ -237,7 +241,7 @@ impl Held {
                 x_normalized: self.at.0,
                 y_normalized: self.at.1,
                 modifiers: Vec::new(),
-                pressure: std::mem::take(&mut self.pen).then_some(0.0),
+                pen: self.pen.take().map(|pen| Pen { pressure: 0.0, ..pen }),
             });
         }
         events
@@ -245,6 +249,9 @@ impl Held {
 }
 
 fn run(lane: Lane, queue: &Receiver<Job>) {
+    // macOS lets a thread of the default class oversleep by a few
+    // milliseconds, which is as long as a step of a stroke.
+    unsafe { libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0) };
     let Ok(first) = queue.recv() else { return };
     let browser_pointer =
         lane.agent && !lane.foreground && platform_macos::input::mouse::chromium_browser(lane.pid);
@@ -434,6 +441,37 @@ impl Touch {
     }
 }
 
+/// Keeps the short steps of a stroke on time: checking and sending a point
+/// takes a part of its step, and a thread wakes late.
+#[derive(Default)]
+struct Pace {
+    /// When the current step began.
+    began: Option<Instant>,
+    /// When it should have, while steps follow one another.
+    due: Option<Instant>,
+}
+
+impl Pace {
+    fn sends(&mut self, now: Instant) {
+        self.began = Some(now);
+    }
+
+    /// How long `wait` still takes at `now`. A long one holds that long.
+    fn left(&mut self, wait: Duration, now: Instant) -> Duration {
+        if wait > LONGEST_STEP {
+            // A step after it begins where it ends.
+            *self = Self::default();
+            return wait;
+        }
+        let began = self.began.unwrap_or(now);
+        // Points that catch up arrive at once, and the window drops them.
+        let from = self.due.filter(|due| began.saturating_duration_since(*due) < MOST_LATE).unwrap_or(began);
+        let due = from + wait;
+        self.due = Some(due);
+        due.saturating_duration_since(now)
+    }
+}
+
 /// Send the parts in order until `stop` asks to end; `down` says whether a
 /// button is held already. `guard` refuses a touch, told how many events were
 /// sent before it: it sees the whole request before anything is sent, then
@@ -451,12 +489,14 @@ fn deliver(
     });
     guard(&Touch::of(all, &mut down.clone()), 0)?;
     let mut sent = 0;
+    let mut pace = Pace::default();
     for part in parts {
         match part {
-            Part::Wait(wait) => _ = stop.wait_blocking(wait),
+            Part::Wait(wait) => _ = stop.wait_blocking(pace.left(wait, Instant::now())),
             Part::Events(_) if stop.asked_now() => break,
             Part::Events(events) => {
                 let count = events.len();
+                pace.sends(Instant::now());
                 guard(&Touch::of(&events, &mut down), sent)?;
                 send(events)?;
                 sent += count;
@@ -594,6 +634,23 @@ fn button(value: &Value) -> Result<Option<PointerButton>, String> {
     }
 }
 
+/// The pen of a pointer event: its pressure `p`, how far it leans `lean` and
+/// the turn of its barrel `turn`. `Some(None)` is a mouse.
+fn pen(value: &Value) -> Option<Option<Pen>> {
+    if value["p"].is_null() {
+        return Some(None);
+    }
+    let part = |value: &Value, most: f64| match value {
+        Value::Null => Some(0.0),
+        value => value.as_f64().filter(|part| part.abs() <= most),
+    };
+    Some(Some(Pen {
+        pressure: value["p"].as_f64().filter(|p| (0.0..=1.0).contains(p))?,
+        tilt: (part(&value["lean"][0], 1.0)?, part(&value["lean"][1], 1.0)?),
+        rotation: part(&value["turn"], 360.0)?,
+    }))
+}
+
 /// The driver events for DSH's stream events. Coordinates are fractions of
 /// the window; the driver refuses any outside it.
 fn events(values: &[Value], buttons: bool) -> Result<Vec<InteractiveInputEvent>, String> {
@@ -621,10 +678,7 @@ fn events(values: &[Value], buttons: bool) -> Result<Vec<InteractiveInputEvent>,
                         x_normalized: x,
                         y_normalized: y,
                         modifiers: modifiers(&value["m"])?,
-                        pressure: match &value["p"] {
-                            Value::Null => None,
-                            p => Some(p.as_f64().filter(|p| (0.0..=1.0).contains(p)).ok_or_else(invalid)?),
-                        },
+                        pen: pen(value).ok_or_else(invalid)?,
                     }
                 }
                 "by" => {
@@ -876,6 +930,46 @@ mod tests {
         assert!(touch(&[json!({ "t": "key", "key": "a", "down": true })]).types);
         assert!(touch(&[json!({ "t": "text", "text": "a" })]).types);
         assert!(touch(&[json!({ "t": "down", "x": 0.1, "y": 0.1 })]).presses);
+    }
+
+    #[test]
+    fn a_pen_event_carries_its_pressure_lean_and_turn() {
+        let read = |value: Value| match events(&[value], true)?.remove(0) {
+            InteractiveInputEvent::Pointer { pen, .. } => Ok(pen),
+            other => Err(format!("{other:?}")),
+        };
+        assert_eq!(read(json!({ "t": "move", "x": 0.5, "y": 0.5 })), Ok(None));
+        assert_eq!(read(json!({ "t": "move", "x": 0.5, "y": 0.5, "p": 0.25 })), Ok(Some(Pen::pressing(0.25))));
+        assert_eq!(
+            read(json!({ "t": "down", "x": 0.5, "y": 0.5, "p": 1, "lean": [-0.5, 1], "turn": 90 })),
+            Ok(Some(Pen { pressure: 1.0, tilt: (-0.5, 1.0), rotation: 90.0 }))
+        );
+        for wrong in [json!({ "p": 2 }), json!({ "p": "hard" }), json!({ "p": 1, "lean": [2, 0] }), json!({ "p": 1, "turn": 400 })] {
+            let mut event = json!({ "t": "move", "x": 0.5, "y": 0.5 });
+            event.as_object_mut().unwrap().extend(wrong.as_object().unwrap().clone());
+            assert!(read(event).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn steps_of_a_stroke_stay_on_time_and_long_waits_hold() {
+        let ms = Duration::from_millis;
+        let start = Instant::now();
+        let mut pace = Pace::default();
+        pace.sends(start);
+        // Sending took 3 ms of the step.
+        assert_eq!(pace.left(ms(8), start + ms(3)), ms(5));
+        // The thread woke 2 ms late: the next step is that much shorter.
+        pace.sends(start + ms(10));
+        assert_eq!(pace.left(ms(8), start + ms(10)), ms(6));
+        // Far behind, it starts anew rather than sending points at once.
+        pace.sends(start + ms(100));
+        assert_eq!(pace.left(ms(8), start + ms(101)), ms(7));
+        assert_eq!(pace.left(ms(300), start + ms(150)), ms(300));
+        assert_eq!(pace.left(ms(10), start + ms(450)), ms(10));
+        assert_eq!(pace.left(ms(10), start + ms(460)), ms(10));
+        pace.sends(start + ms(470));
+        assert_eq!(pace.left(ms(8), start + ms(470)), ms(8));
     }
 
     #[test]

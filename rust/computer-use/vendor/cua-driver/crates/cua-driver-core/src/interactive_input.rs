@@ -90,6 +90,36 @@ pub enum GesturePhase {
     Cancelled,
 }
 
+/// How a drawing-tablet pen touches at one point.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Pen {
+    /// From 0.0 to 1.0.
+    pub pressure: f64,
+    /// How far the pen leans, from -1.0 to 1.0: right and down are positive.
+    pub tilt: (f64, f64),
+    /// The turn of its barrel in degrees.
+    pub rotation: f64,
+}
+
+impl Pen {
+    /// An upright pen.
+    pub fn pressing(pressure: f64) -> Self {
+        Self {
+            pressure,
+            ..Self::default()
+        }
+    }
+
+    fn is_valid(&self) -> bool {
+        let lean = |value: f64| value.is_finite() && value.abs() <= 1.0;
+        normalized(self.pressure)
+            && lean(self.tilt.0)
+            && lean(self.tilt.1)
+            && self.rotation.is_finite()
+            && self.rotation.abs() <= 360.0
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum InteractiveInputEvent {
     /// Commit already-composed Unicode text. This is intentionally distinct
@@ -107,11 +137,10 @@ pub enum InteractiveInputEvent {
         x_normalized: f64,
         y_normalized: f64,
         modifiers: Vec<Modifier>,
-        /// Pen pressure from 0.0 to 1.0. `Some` sends the event as a
-        /// drawing-tablet pen point, which applications such as Blender read
-        /// as brush pressure; `None` is an ordinary mouse event. Pen events
-        /// need foreground delivery.
-        pressure: Option<f64>,
+        /// `Some` sends the event as a drawing-tablet pen point, which
+        /// drawing applications read as brush pressure and angle; `None` is
+        /// an ordinary mouse event.
+        pen: Option<Pen>,
     },
     /// Mouse movement as distances only, for applications that read them,
     /// such as games that capture the mouse. It names no position and the
@@ -243,12 +272,11 @@ pub fn validate_batch(batch: &InteractiveInputBatch) -> Result<u64, InteractiveI
                     "scroll deltas must be finite".to_owned(),
                 ));
             }
-            InteractiveInputEvent::Pointer {
-                pressure: Some(pressure),
-                ..
-            } if !normalized(*pressure) => {
+            InteractiveInputEvent::Pointer { pen: Some(pen), .. } if !pen.is_valid() => {
                 return Err(InteractiveInputError::InvalidBatch(
-                    "pen pressure must be finite and within [0, 1]".to_owned(),
+                    "a pen's pressure must be within [0, 1], its tilt within [-1, 1] and its \
+                     rotation within 360 degrees"
+                        .to_owned(),
                 ));
             }
             InteractiveInputEvent::Magnify { amount: value, .. }
@@ -481,7 +509,7 @@ mod tests {
             x_normalized: x,
             y_normalized: y,
             modifiers: Vec::new(),
-            pressure: None,
+            pen: None,
         }
     }
 
@@ -525,8 +553,8 @@ mod tests {
     }
 
     #[test]
-    fn pen_pressure_must_be_within_zero_and_one() {
-        let pen = |pressure| InteractiveInputBatch {
+    fn a_pen_must_press_lean_and_turn_within_its_ranges() {
+        let pen = |pen| InteractiveInputBatch {
             first_sequence: 1,
             events: vec![InteractiveInputEvent::Pointer {
                 phase: PointerPhase::Move,
@@ -534,13 +562,21 @@ mod tests {
                 x_normalized: 0.5,
                 y_normalized: 0.5,
                 modifiers: Vec::new(),
-                pressure: Some(pressure),
+                pen: Some(pen),
             }],
         };
-        assert!(validate_batch(&pen(0.0)).is_ok());
-        assert!(validate_batch(&pen(1.0)).is_ok());
-        assert!(validate_batch(&pen(1.5)).is_err());
-        assert!(validate_batch(&pen(f64::NAN)).is_err());
+        let leaning = |tilt, rotation| Pen {
+            pressure: 0.5,
+            tilt,
+            rotation,
+        };
+        assert!(validate_batch(&pen(Pen::pressing(0.0))).is_ok());
+        assert!(validate_batch(&pen(Pen::pressing(1.0))).is_ok());
+        assert!(validate_batch(&pen(leaning((-1.0, 1.0), -360.0))).is_ok());
+        assert!(validate_batch(&pen(Pen::pressing(1.5))).is_err());
+        assert!(validate_batch(&pen(Pen::pressing(f64::NAN))).is_err());
+        assert!(validate_batch(&pen(leaning((0.0, 1.1), 0.0))).is_err());
+        assert!(validate_batch(&pen(leaning((0.0, 0.0), 361.0))).is_err());
     }
 
     #[test]

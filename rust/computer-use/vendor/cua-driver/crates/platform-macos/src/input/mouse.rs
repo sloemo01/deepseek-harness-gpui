@@ -867,6 +867,7 @@ pub(crate) fn post_browser_pointer(
     gesture_id: i64,
     click_state: i64,
     flags: CGEventFlags,
+    finish: impl FnOnce(&CGEvent),
 ) -> anyhow::Result<()> {
     let event = CGEvent::new_mouse_event(
         source.clone(),
@@ -893,6 +894,7 @@ pub(crate) fn post_browser_pointer(
     };
     crate::input::skylight::set_window_location(ptr, point.0 - origin.0, point.1 - origin.1);
     set_explicit_flags(&event, flags);
+    finish(&event);
     dispatch_mouse_event(
         post_route(MousePostMode::SkyLightPreferred, skylight_available()),
         pid,
@@ -2176,7 +2178,7 @@ pub(super) fn post_mouse_event(
         click_state,
         button_number,
         subtype,
-        MousePostMode::Both,
+        MousePostMode::SkyLightPreferred,
     );
 }
 
@@ -2218,6 +2220,16 @@ fn post_mouse_event_with_mode(
     crate::input::skylight::set_integer_field(event_ptr, 40, pid as i64);
 
     dispatch_mouse_event(post_route(mode, skylight_available()), pid, event);
+}
+
+/// Post an event that is not a mouse event, such as a pen coming near, to
+/// one window of `pid`.
+pub(super) fn post_to_window(pid: i32, window_id: u32, event: &CGEvent) {
+    let event_ptr = event.as_ptr() as *mut std::ffi::c_void;
+    crate::input::skylight::set_integer_field(event_ptr, 40, i64::from(pid));
+    crate::input::skylight::set_integer_field(event_ptr, 51, i64::from(window_id));
+    let route = post_route(MousePostMode::SkyLightPreferred, skylight_available());
+    dispatch_mouse_event(route, pid, event);
 }
 
 /// Post a stamped `mouseMoved` to `pid` at `point` before a down/up pair.

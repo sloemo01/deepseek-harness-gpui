@@ -973,6 +973,7 @@ dependencies = [
  "cua-driver-core",
  "cua-driver-sdk",
  "cursor-overlay",
+ "libc",
  "objc2 0.5.2",
  "platform-macos",
  "serde_json",

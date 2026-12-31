@@ -24,6 +24,7 @@ base64 = { workspace = true }
 cua-driver-core = { path = "vendor/cua-driver/crates/cua-driver-core" }
 cua-driver-sdk = { path = "vendor/cua-driver/crates/cua-driver-sdk" }
 cursor-overlay = { path = "vendor/cua-driver/crates/cursor-overlay" }
+libc = "0.2"
 objc2 = "0.5"
 platform-macos = { path = "vendor/cua-driver/crates/platform-macos" }
 serde_json = { workspace = true }

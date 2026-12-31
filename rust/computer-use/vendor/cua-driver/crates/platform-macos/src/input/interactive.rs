@@ -91,7 +91,7 @@ fn natural_scrolling() -> bool {
 use cua_driver_core::interactive_input::extract_integral;
 pub use cua_driver_core::interactive_input::{
     GesturePhase, InteractiveDeliveryMode, InteractiveInputBatch, InteractiveInputError,
-    InteractiveInputEvent, InteractiveInputReceipt, KeyState, Modifier, PointerButton,
+    InteractiveInputEvent, InteractiveInputReceipt, KeyState, Modifier, Pen, PointerButton,
     PointerPhase,
 };
 
@@ -402,14 +402,14 @@ impl NativeInputState {
                 x_normalized,
                 y_normalized,
                 modifiers,
-                pressure,
+                pen,
             } => self.pointer(
                 *phase,
                 *button,
                 *x_normalized,
                 *y_normalized,
                 modifiers,
-                *pressure,
+                *pen,
             ),
             InteractiveInputEvent::RelativeMove {
                 delta_x,
@@ -541,21 +541,27 @@ impl NativeInputState {
         x_normalized: f64,
         y_normalized: f64,
         modifiers: &[Modifier],
-        pressure: Option<f64>,
+        pen: Option<Pen>,
     ) -> Result<()> {
-        if pressure.is_some() && !self.is_foreground() {
-            return Err(native("pen pressure needs foreground delivery"));
-        }
         let (point, window_local) = self.resolve_point(x_normalized, y_normalized)?;
         self.pointer_at = (x_normalized, y_normalized);
-        match (pressure.is_some(), self.pen_near.is_some()) {
+        match (pen.is_some(), self.pen_near.is_some()) {
             (true, false) => self.pen_proximity(point, true)?,
             (false, true) => self.pen_proximity(point, false)?,
             _ => {}
         }
-        if pressure.is_some() {
+        if pen.is_some() {
             self.pen_near = Some(point);
         }
+        // A lifted pen presses with nothing.
+        let pen = pen.map(|pen| Pen {
+            pressure: if phase == PointerPhase::Up {
+                0.0
+            } else {
+                pen.pressure
+            },
+            ..pen
+        });
         let effective_button = button
             .or(self.pressed_button)
             .unwrap_or(PointerButton::Left);
@@ -587,18 +593,10 @@ impl NativeInputState {
         if matches!(phase, PointerPhase::Down | PointerPhase::Up) {
             event.set_integer_value_field(EventField::MOUSE_EVENT_CLICK_STATE, self.click_state);
         }
-        if let Some(pressure) = pressure {
-            // A lifted pen presses with nothing; a held one with `pressure`.
-            let pressure = if phase == PointerPhase::Up {
-                0.0
-            } else {
-                pressure
-            };
-            event.set_integer_value_field(EventField::MOUSE_EVENT_SUB_TYPE, TABLET_POINT_SUBTYPE);
-            event.set_double_value_field(EventField::MOUSE_EVENT_PRESSURE, pressure);
-            event.set_double_value_field(TABLET_POINT_PRESSURE_FIELD, pressure);
-            event.set_integer_value_field(TABLET_POINT_DEVICE_ID_FIELD, PEN_DEVICE_ID);
+        if let Some(pen) = pen {
+            write_pen(&event, pen);
         }
+        stamp_time(&event);
         if self.config.browser_pointer && !self.is_foreground() {
             super::mouse::post_browser_pointer(
                 &self.source,
@@ -615,6 +613,12 @@ impl NativeInputState {
                     0
                 },
                 modifier_flags(modifiers),
+                |event| {
+                    if let Some(pen) = pen {
+                        write_pen(event, pen);
+                    }
+                    stamp_time(event);
+                },
             )
             .map_err(|error| native(&error.to_string()))?;
             if matches!(phase, PointerPhase::Up | PointerPhase::Cancel) {
@@ -627,6 +631,7 @@ impl NativeInputState {
             window_local,
             effective_button,
             matches!(phase, PointerPhase::Down | PointerPhase::Up),
+            pen.is_some(),
         );
         if matches!(phase, PointerPhase::Up | PointerPhase::Cancel) {
             self.pressed_button = None;
@@ -656,7 +661,7 @@ impl NativeInputState {
         event.set_integer_value_field(EventField::MOUSE_EVENT_DELTA_X, i64::from(delta_x));
         event.set_integer_value_field(EventField::MOUSE_EVENT_DELTA_Y, i64::from(delta_y));
         let button = self.pressed_button.unwrap_or(PointerButton::Left);
-        self.post_pointer(&event, window_local, button, false);
+        self.post_pointer(&event, window_local, button, false, false);
         Ok(())
     }
 
@@ -678,7 +683,12 @@ impl NativeInputState {
         ] {
             event.set_integer_value_field(field, value);
         }
-        event.post(CGEventTapLocation::HID);
+        stamp_time(&event);
+        if self.is_foreground() {
+            event.post(CGEventTapLocation::HID);
+        } else {
+            super::mouse::post_to_window(self.config.pid, self.config.window_id, &event);
+        }
         self.pen_near = enter.then_some(point);
         Ok(())
     }
@@ -794,6 +804,7 @@ impl NativeInputState {
         window_local: (f64, f64),
         button: PointerButton,
         click: bool,
+        pen: bool,
     ) {
         if self.is_foreground() {
             event.post(CGEventTapLocation::HID);
@@ -803,10 +814,15 @@ impl NativeInputState {
                 event,
                 Some(window_local),
                 Some(self.config.window_id),
-                Some(self.click_group_id),
+                // The field this fills holds the event's time.
+                Some(event_time()),
                 if click { self.click_state.max(1) } else { 0 },
                 pointer_button_number(button),
-                if click { 3 } else { 0 },
+                match (pen, click) {
+                    (true, _) => TABLET_POINT_SUBTYPE,
+                    (false, true) => 3,
+                    (false, false) => 0,
+                },
             );
         }
     }
@@ -923,13 +939,45 @@ fn native(message: &str) -> InteractiveInputError {
 extern "C" {
     fn CGEventSetLocation(event: *mut std::ffi::c_void, x: f64, y: f64);
     fn CGEventSetType(event: *mut std::ffi::c_void, kind: u32);
+    fn CGEventSetTimestamp(event: *mut std::ffi::c_void, nanoseconds: u64);
+    fn clock_gettime_nsec_np(clock: libc::clockid_t) -> u64;
+}
+
+/// The time of an event a device makes now, in nanoseconds. One posted to a
+/// process keeps the time it was made with, which is 0, and brushes that
+/// follow the speed of the hand read it.
+fn event_time() -> i64 {
+    unsafe { clock_gettime_nsec_np(libc::CLOCK_UPTIME_RAW) as i64 }
+}
+
+fn stamp_time(event: &CGEvent) {
+    unsafe { CGEventSetTimestamp(event.as_ptr().cast(), event_time() as u64) };
+}
+
+/// Make `event` a point of the pen.
+fn write_pen(event: &CGEvent, pen: Pen) {
+    event.set_integer_value_field(EventField::MOUSE_EVENT_SUB_TYPE, TABLET_POINT_SUBTYPE);
+    event.set_integer_value_field(TABLET_POINT_DEVICE_ID_FIELD, PEN_DEVICE_ID);
+    for (field, value) in [
+        (EventField::MOUSE_EVENT_PRESSURE, pen.pressure),
+        (TABLET_POINT_PRESSURE_FIELD, pen.pressure),
+        (TABLET_POINT_TILT_X_FIELD, pen.tilt.0),
+        (TABLET_POINT_TILT_Y_FIELD, pen.tilt.1),
+        (TABLET_POINT_ROTATION_FIELD, pen.rotation),
+    ] {
+        event.set_double_value_field(field, value);
+    }
 }
 
 /// `kCGEventTabletProximity`, and the mouse-event subtype of a pen point.
 const TABLET_PROXIMITY_EVENT_TYPE: u32 = 24;
 const TABLET_POINT_SUBTYPE: i64 = 1;
-/// `kCGTabletEventPointPressure` and `kCGTabletEventDeviceID`.
+/// `kCGTabletEventPointPressure`, `…TiltX`, `…TiltY`, `…Rotation` and
+/// `…DeviceID`.
 const TABLET_POINT_PRESSURE_FIELD: u32 = 19;
+const TABLET_POINT_TILT_X_FIELD: u32 = 20;
+const TABLET_POINT_TILT_Y_FIELD: u32 = 21;
+const TABLET_POINT_ROTATION_FIELD: u32 = 22;
 const TABLET_POINT_DEVICE_ID_FIELD: u32 = 24;
 /// `kCGTabletProximityEventDeviceID`, `…CapabilityMask`, `…PointerType` and
 /// `…EnterProximity`.
@@ -938,10 +986,12 @@ const TABLET_PROXIMITY_CAPABILITY_FIELD: u32 = 36;
 const TABLET_PROXIMITY_POINTER_TYPE_FIELD: u32 = 37;
 const TABLET_PROXIMITY_ENTER_FIELD: u32 = 38;
 /// The one pen DSH draws with: its device id, `NSPointingDeviceTypePen`,
-/// and the capabilities of position, buttons and pressure.
+/// and the capabilities of its id, position, buttons, tilt, pressure and
+/// rotation.
 const PEN_DEVICE_ID: i64 = 0x4453;
 const PEN_POINTER_TYPE: i64 = 1;
-const PEN_CAPABILITIES: i64 = 0x0001 | 0x0002 | 0x0400;
+const PEN_CAPABILITIES: i64 =
+    0x0001 | 0x0002 | 0x0004 | 0x0040 | 0x0080 | 0x0100 | 0x0400 | 0x2000;
 
 /// `NSEventTypeGesture`: the container type of trackpad gestures. Its
 /// subtype field says which gesture AppKit makes of it.

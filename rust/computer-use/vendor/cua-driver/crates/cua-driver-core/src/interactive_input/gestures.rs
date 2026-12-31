@@ -255,7 +255,7 @@ mod tests {
             x_normalized: x,
             y_normalized: y,
             modifiers: Vec::new(),
-            pressure: None,
+            pen: None,
         }
     }
 
