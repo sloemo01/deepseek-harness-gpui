@@ -10,6 +10,9 @@ use gpui::{App, SharedString, div, prelude::*, px};
 /// Height of a floating toolbar's pill.
 pub(super) const TOOLBAR_HEIGHT: f32 = 44.0;
 
+/// The bubble that the tools of a floating toolbar share.
+pub(super) const TOOLBAR_HINTS: &str = "floating-toolbar";
+
 /// A 32 px icon button of a floating toolbar, with its hint above it.
 /// `selected` marks a mode that is on.
 pub(super) fn toolbar_tool(
@@ -50,7 +53,7 @@ pub(super) fn toolbar_tool_with<E: IntoElement>(
                 .active(move |style| style.bg(p.alias_interactive_bg_active))
         })
         .child(mark(if selected { accent } else { p.alias_label_secondary }))
-        .child(hint(id, label, Side::Top))
+        .child(hint(id, label, Side::Top).within(TOOLBAR_HINTS).live())
 }
 
 /// The hairline between groups of a floating toolbar.
@@ -99,7 +102,7 @@ pub(super) fn toolbar_count(count: usize, cx: &App) -> gpui::Div {
         .text_size(px(12.0))
         .text_color(p.alias_label_secondary)
         .child(icon("list-pen-outline").size(13.0).color(p.alias_label_secondary))
-        .child(count.to_string())
+        .child(dsh_ui_prelude::morph::morph("toolbar-count", count.to_string()))
 }
 
 /// Six dots in two columns.

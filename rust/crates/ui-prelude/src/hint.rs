@@ -4,11 +4,14 @@
 //!
 //! Add a [`Hint`] as a child of the positioned control, and mount [`overlay`]
 //! once at the window root. Without the overlay no bubble is drawn.
+//!
+//! The controls of one toolbar can share a bubble, see [`Hint::within`].
 
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use dsh_client_ui_core::spring::Spring;
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, BoxShadow, Instant, InteractiveElement, IntoElement,
     MouseDownEvent, MouseExitEvent, MouseMoveEvent, ParentElement, Pixels, Point, RenderOnce,
@@ -19,7 +22,7 @@ use crate::{
     ActiveTheme,
     metrics::radius,
     morph::morph,
-    surface::{From, surface},
+    surface::{From, reduced_motion, surface},
 };
 
 /// Preferred side of the anchor.
@@ -35,6 +38,8 @@ pub enum Side {
 const MARGIN: f32 = 12.0;
 /// Anchor distance of top and bottom bubbles.
 const GAP: f32 = 8.0;
+/// What a bar shows around the controls of a group.
+const GROUP_CLEARANCE: f32 = 6.0;
 /// Anchor distance of left and right bubbles.
 const SIDE_GAP: f32 = 10.0;
 /// Width of a hover card, and its distance from the row and the window edges.
@@ -44,6 +49,10 @@ const CARD_GAP: f32 = 8.0;
 /// row's card appears at once.
 const CARD_DELAY_MS: u64 = 500;
 const CARD_WARM: Duration = Duration::from_millis(200);
+/// How long a shared bubble waits for the pointer to reach the next control.
+const LINGER: Duration = Duration::from_millis(140);
+/// Seconds and bounce of a shared bubble on its way there.
+const GLIDE: (f32, f32) = (0.44, 0.42);
 
 /// Builds a hover card's content for each frame it is shown.
 pub type CardContent = Rc<dyn Fn(&mut App) -> AnyElement>;
@@ -57,8 +66,11 @@ struct Hover {
     align_end: bool,
     max_width: Option<Pixels>,
     card: Option<CardContent>,
+    group: Option<SharedString>,
     generation: u64,
     visible: bool,
+    /// The pointer left the control, and the bubble waits for the next one.
+    leaving: bool,
     /// A press hides the bubble until the pointer leaves the control.
     pressed: bool,
     /// The control's area in the last frame that built it.
@@ -70,7 +82,39 @@ struct Hints {
     hover: Option<Hover>,
     generation: u64,
     card_left: Option<Instant>,
-    bubble: Option<Bounds<Pixels>>,
+    bubble: Option<(Bounds<Pixels>, f32)>,
+    glide: Option<Glide>,
+}
+
+/// Where the shared bubble of a group has its centre.
+struct Glide {
+    group: SharedString,
+    x: Spring,
+    y: Spring,
+    last: Instant,
+}
+
+impl Glide {
+    /// Move the bubble of `group` on to `centre`, from where `last` had it, and say
+    /// whether it still moves. One that was not on screen starts there.
+    fn toward(last: Option<Self>, group: &SharedString, centre: Point<Pixels>) -> (Self, bool) {
+        let now = gpui::frame_now();
+        let (x, y) = (f32::from(centre.x), f32::from(centre.y));
+        let still = |value| Spring::from_duration(value, GLIDE.0, GLIDE.1);
+        let mut glide = last
+            .filter(|glide| glide.group == *group && !reduced_motion())
+            .unwrap_or_else(|| Self { group: group.clone(), x: still(x), y: still(y), last: now });
+        let seconds = now.saturating_duration_since(glide.last).as_secs_f32();
+        glide.last = now;
+        glide.x.set_target(x);
+        glide.y.set_target(y);
+        let (across, down) = (glide.x.step(seconds), glide.y.step(seconds));
+        (glide, across || down)
+    }
+
+    fn centre(&self) -> Point<Pixels> {
+        point(px(self.x.value()), px(self.y.value()))
+    }
 }
 
 impl Hints {
@@ -80,6 +124,23 @@ impl Hints {
             self.card_left = Some(Instant::now());
         }
         Some(hover)
+    }
+
+    /// The pointer left the control. Returns whether the bubble is to go now, or
+    /// the generation of a shared one that waits.
+    fn leave(&mut self) -> Result<bool, u64> {
+        if let Some(hover) = self.hover.as_mut().filter(|hover| hover.group.is_some() && hover.visible) {
+            self.generation += 1;
+            hover.generation = self.generation;
+            hover.leaving = true;
+            return Err(self.generation);
+        }
+        Ok(self.take_hover().is_some_and(|hover| hover.visible))
+    }
+
+    /// Whether the shared bubble of `group` is up.
+    fn shows(&self, group: Option<&SharedString>) -> bool {
+        group.is_some() && self.hover.as_ref().is_some_and(|hover| hover.visible && hover.group.as_ref() == group)
     }
 }
 
@@ -98,6 +159,7 @@ pub struct Hint {
     align_end: bool,
     max_width: Option<Pixels>,
     card: Option<CardContent>,
+    group: Option<SharedString>,
     delay_ms: u64,
     dismiss_on_press: bool,
 }
@@ -114,6 +176,7 @@ pub fn hint(id: impl Into<SharedString>, label: impl Into<SharedString>, side: S
         align_end: false,
         max_width: None,
         card: None,
+        group: None,
         delay_ms: 0,
         dismiss_on_press: true,
     }
@@ -164,6 +227,14 @@ impl Hint {
         self
     }
 
+    /// Share one bubble with the other hints of `group`, such as those of a
+    /// toolbar. When the pointer goes from one control to the next, the bubble
+    /// glides along and its words turn into the next ones.
+    pub fn within(mut self, group: impl Into<SharedString>) -> Self {
+        self.group = Some(group.into());
+        self
+    }
+
     /// Keep the bubble up, relabelled, when the control is pressed.
     pub fn live(mut self) -> Self {
         self.dismiss_on_press = false;
@@ -187,6 +258,7 @@ fn build(hint: Hint) -> AnyElement {
         align_end,
         max_width,
         card,
+        group,
         delay_ms,
         dismiss_on_press,
     } = hint;
@@ -226,15 +298,20 @@ fn build(hint: Hint) -> AnyElement {
                 let over = hitbox.is_hovered(window);
                 let mut delay_ms = delay_ms;
                 let generation = HINTS.with_borrow_mut(|hints| {
-                    let current = hints.hover.as_ref().is_some_and(|hover| hover.id == id);
+                    let current = hints.hover.as_ref().is_some_and(|hover| hover.id == id && !hover.leaving);
                     if over == current {
                         return None;
                     }
                     if !over {
-                        if hints.take_hover().is_some_and(|hover| hover.visible) {
-                            window.refresh();
+                        match hints.leave() {
+                            Ok(true) => window.refresh(),
+                            Ok(false) => {}
+                            Err(generation) => leave_later(generation, window, cx),
                         }
                         return None;
+                    }
+                    if hints.shows(group.as_ref()) {
+                        delay_ms = 0;
                     }
                     hints.take_hover();
                     if card.is_some()
@@ -254,8 +331,10 @@ fn build(hint: Hint) -> AnyElement {
                         align_end,
                         max_width,
                         card: card.clone(),
+                        group: group.clone(),
                         generation: hints.generation,
                         visible: delay_ms == 0,
+                        leaving: false,
                         pressed: false,
                         area: hitbox.id,
                     });
@@ -296,8 +375,30 @@ fn reveal_later(generation: u64, delay_ms: u64, window: &Window, cx: &mut App) {
     .detach();
 }
 
+/// Close the shared bubble unless the pointer reached another control by then.
+fn leave_later(generation: u64, window: &Window, cx: &mut App) {
+    let handle = window.window_handle();
+    let timer = cx.background_executor().timer(LINGER);
+    cx.spawn(async move |cx| {
+        timer.await;
+        let left = HINTS.with_borrow_mut(|hints| {
+            let left = hints.hover.as_ref().is_some_and(|hover| hover.leaving && hover.generation == generation);
+            left && hints.take_hover().is_some()
+        });
+        if left {
+            let _ = handle.update(cx, |_, window, _| window.refresh());
+        }
+    })
+    .detach();
+}
+
 /// Where this frame's bubble is. Known once prepaint has finished.
 pub fn bubble_bounds() -> Option<Bounds<Pixels>> {
+    bubble_shape().map(|(bounds, _)| bounds)
+}
+
+/// [`bubble_bounds`] and the radius of the bubble's corners.
+pub fn bubble_shape() -> Option<(Bounds<Pixels>, f32)> {
     HINTS.with_borrow(|hints| hints.bubble)
 }
 
@@ -306,8 +407,11 @@ pub fn overlay() -> AnyElement {
     gpui::deferred(
         gpui::canvas(
             move |_, window, cx| {
-                HINTS.with_borrow_mut(|hints| hints.bubble = None);
-                let (id, title, label, keys, side, align_end, max_width, card, anchor) = HINTS
+                let glide = HINTS.with_borrow_mut(|hints| {
+                    hints.bubble = None;
+                    hints.glide.take()
+                });
+                let (id, group, title, label, keys, side, align_end, max_width, card, anchor) = HINTS
                     .with_borrow_mut(|hints| {
                         let hover = hints.hover.as_ref().filter(|hover| hover.visible)?;
                         // Nowhere once the control scrolled or rendered away. A
@@ -315,6 +419,7 @@ pub fn overlay() -> AnyElement {
                         let anchor = window.hitbox_bounds(hover.area)?;
                         Some((
                             hover.id.clone(),
+                            hover.group.clone(),
                             hover.title.clone(),
                             hover.label.clone(),
                             hover.keys.clone(),
@@ -331,15 +436,28 @@ pub fn overlay() -> AnyElement {
                 let is_card = card.is_some();
                 let mut bubble = match card {
                     Some(content) => card_surface(&id, content(cx), cx),
-                    None => bubble(id, title, label, keys, max_width, cx),
+                    // One key for the group: it is the same bubble at each control.
+                    None => bubble(group.clone().unwrap_or(id), title, label, keys, max_width, cx),
                 };
                 let size = bubble.layout_as_root(AvailableSpace::min_size(), window, cx);
-                let origin = if is_card {
+                let mut origin = if is_card {
                     place_card(anchor, size, viewport)
                 } else {
+                    // The controls of a group sit inside a bar; its edge stays clear.
+                    let anchor = if group.is_some() { anchor.dilate(px(GROUP_CLEARANCE)) } else { anchor };
                     place(anchor, size, viewport, side, align_end)
                 };
-                HINTS.with_borrow_mut(|hints| hints.bubble = Some(Bounds::new(origin, size)));
+                if let Some(group) = group {
+                    let half = point(size.width / 2.0, size.height / 2.0);
+                    let (glide, moving) = Glide::toward(glide, &group, origin + half);
+                    origin = glide.centre() - half;
+                    HINTS.with_borrow_mut(|hints| hints.glide = Some(glide));
+                    if moving {
+                        window.request_motion_frame();
+                    }
+                }
+                let corner = if is_card { radius::LG } else { radius::SM };
+                HINTS.with_borrow_mut(|hints| hints.bubble = Some((Bounds::new(origin, size), corner)));
                 bubble.prepaint_at(origin, window, cx);
                 Some(bubble)
             },
@@ -669,6 +787,63 @@ mod tests {
         cx.simulate_mouse_move(point(px(400.0), px(300.0)), None, gpui::Modifiers::default());
         cx.run_until_parked();
         assert!(bubble_bounds().is_none());
+    }
+
+    /// Two buttons of a toolbar with a gap between them.
+    struct Tools;
+
+    impl gpui::Render for Tools {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            let tool = |id: &'static str, label: &'static str| {
+                div().relative().size(px(32.0)).child(hint(id, label, Side::Top).within("tools").live())
+            };
+            let tools = div().flex().gap(px(40.0)).child(tool("pause", "Pause")).child(tool("copy", "Copy as Markdown"));
+            div().size_full().pl(px(300.0)).pt(px(200.0)).child(tools).child(overlay())
+        }
+    }
+
+    #[gpui::test]
+    fn a_shared_bubble_glides_to_the_next_control(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| crate::Theme::init(cx, crate::Appearance::Dark));
+        let (page, cx) = cx.add_window_view(|_, _| Tools);
+        let start = gpui::Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let draw = |cx: &mut gpui::VisualTestContext, ms: u64| {
+            gpui::at_test_frame(at(ms), || {
+                cx.update(|window, cx| {
+                    window.refresh();
+                    window.draw(cx).clear();
+                });
+            });
+            bubble_bounds().map(|bounds| f32::from(bounds.center().x))
+        };
+        let go = |cx: &mut gpui::VisualTestContext, x: f32| {
+            cx.simulate_mouse_move(point(px(x), px(216.0)), None, gpui::Modifiers::default());
+        };
+        draw(cx, 0);
+        go(cx, 316.0);
+        assert_eq!(draw(cx, 10), Some(316.0), "the first one is there at once");
+        // The gap between the two keeps it up.
+        go(cx, 350.0);
+        assert_eq!(draw(cx, 20), Some(316.0));
+        go(cx, 388.0);
+        let mut last = draw(cx, 28).expect("the bubble stays up");
+        assert!(last < 330.0, "it starts from the first control: {last}");
+        let mut furthest: f32 = 0.0;
+        for frame in 1..=90 {
+            let next = draw(cx, 28 + 8 * frame).expect("the bubble stays up");
+            assert!((next - last).abs() < 14.0, "it jumps from {last} to {next}");
+            furthest = furthest.max(next);
+            last = next;
+        }
+        assert!((last - 388.0).abs() < 0.1, "it stops at {last}");
+        assert!((390.0..402.0).contains(&furthest), "it goes a little past its place: {furthest}");
+        go(cx, 500.0);
+        assert!(draw(cx, 800).is_some(), "it waits for the next control");
+        cx.executor().advance_clock(LINGER);
+        cx.run_until_parked();
+        assert_eq!(draw(cx, 1000), None);
+        drop(page);
     }
 
     /// A button that its own click takes away, such as one that opens a page.

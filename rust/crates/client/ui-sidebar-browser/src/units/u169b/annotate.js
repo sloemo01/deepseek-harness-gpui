@@ -6,8 +6,8 @@
   if (globalThis.__dshAnnotate) return;
 
   const ACCENT = '#4d6bfe';
-  // Labels for the in-page note editor; the app passes localized ones to start().
-  const labels = { placeholder: 'What should change here?', save: 'Save', remove: 'Delete' };
+  // Labels for the in-page note editor and its look; the app passes its own to start().
+  const labels = { placeholder: 'What should change here?', save: 'Save', remove: 'Delete', dark: true };
   const state = {
     active: false,
     paused: false,
@@ -29,40 +29,58 @@
 <style>
   :host { all: initial; }
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; }
-  .hover { position: fixed; pointer-events: none; border: 1.5px solid ${ACCENT};
-    background: ${ACCENT}14; border-radius: 4px; transition: all 90ms ease-out; display: none; }
-  .tag { position: fixed; pointer-events: none; display: none; padding: 2px 6px; border-radius: 5px;
-    background: ${ACCENT}; color: #fff; font-size: 11px; line-height: 16px; white-space: nowrap;
-    max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+  .hover { position: fixed; left: 0; top: 0; pointer-events: none; border: 1.5px solid ${ACCENT};
+    background: ${ACCENT}14; border-radius: 6px; display: none; }
+  .tag { position: fixed; left: 0; top: 0; pointer-events: none; display: none; height: 22px; padding: 0 8px;
+    border-radius: 7px; background: ${ACCENT}; color: #fff; font-size: 11px; font-weight: 500; line-height: 22px;
+    white-space: nowrap; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+  .words { position: relative; display: inline-block; }
+  .words span { display: inline-block; white-space: pre; }
   .area { position: fixed; pointer-events: none; border: 1.5px dashed ${ACCENT};
-    background: ${ACCENT}10; border-radius: 4px; display: none; }
-  .box { position: fixed; pointer-events: none; border: 1.5px solid ${ACCENT}; border-radius: 4px;
-    background: ${ACCENT}0f; animation: pop 160ms ease-out; }
+    background: ${ACCENT}10; border-radius: 6px; display: none; }
+  .box { position: fixed; pointer-events: none; border: 1.5px solid ${ACCENT}; border-radius: 6px;
+    background: ${ACCENT}0f; }
+  .box.new { animation: pop 160ms ease-out; }
   .pin { position: fixed; pointer-events: auto; width: 22px; height: 22px; margin: -11px 0 0 -11px;
     border-radius: 11px; background: ${ACCENT}; color: #fff; font-size: 11px; font-weight: 600;
-    display: flex; align-items: center; justify-content: center; cursor: pointer;
-    box-shadow: 0 2px 8px rgba(0,0,0,.28), 0 0 0 2px #fff; animation: pin 220ms cubic-bezier(.2,1.4,.4,1); }
+    display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 160ms ease-out;
+    box-shadow: 0 2px 8px rgba(0,0,0,.28), 0 0 0 2px #fff; }
+  .pin.new { animation: pin 260ms cubic-bezier(.2,1.5,.4,1); }
   .pin:hover { transform: scale(1.12); }
-  .note { position: fixed; pointer-events: auto; width: 260px; padding: 10px; border-radius: 12px;
-    background: #1f1f22; color: #ececf1; border: 1px solid rgba(255,255,255,.12);
-    box-shadow: 0 12px 32px rgba(0,0,0,.35); animation: pop 160ms ease-out; }
-  .note .what { font-size: 11px; color: #a1a1aa; margin-bottom: 6px; white-space: nowrap;
+  .note { --card: #fff; --ink: #1b1c20; --dim: #74777f; --line: rgba(0,0,0,.1); --field: #f4f5f7;
+    --soft: rgba(0,0,0,.05); --danger: #cf3339;
+    position: fixed; pointer-events: auto; width: 280px; padding: 12px; border-radius: 16px;
+    background: var(--card); color: var(--ink); border: 1px solid var(--line);
+    box-shadow: 0 12px 32px rgba(0,0,0,.2); transform-origin: 0 0; animation: note 280ms cubic-bezier(.2,1.3,.35,1); }
+  .note.dark { --card: #26262a; --ink: #ececf1; --dim: #a1a1aa; --line: rgba(255,255,255,.12); --field: #1a1a1d;
+    --soft: rgba(255,255,255,.08); --danger: #ff8a8a; box-shadow: 0 12px 32px rgba(0,0,0,.4); }
+  .note .top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .note .n { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: ${ACCENT};
+    color: #fff; font-size: 11px; font-weight: 600; line-height: 20px; text-align: center; }
+  .note .what { min-width: 0; font-size: 12px; line-height: 20px; color: var(--dim); white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; }
-  .note textarea { width: 100%; min-height: 64px; resize: vertical; border-radius: 8px; padding: 6px 8px;
-    border: 1px solid rgba(255,255,255,.14); background: #141416; color: inherit; font-size: 13px;
-    line-height: 18px; outline: none; }
-  .note textarea:focus { border-color: ${ACCENT}; }
-  .note .row { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
-  .note button { border: 0; border-radius: 7px; padding: 4px 10px; font-size: 12px; cursor: pointer;
-    background: rgba(255,255,255,.08); color: inherit; }
+  .note textarea { display: block; width: 100%; min-height: 68px; resize: vertical; border-radius: 10px;
+    padding: 8px 10px; border: 1px solid transparent; background: var(--field); color: inherit; font-size: 13px;
+    line-height: 18px; outline: none; transition: border-color 120ms ease-out, box-shadow 120ms ease-out; }
+  .note textarea::placeholder { color: var(--dim); }
+  .note textarea:focus { border-color: ${ACCENT}; box-shadow: 0 0 0 3px ${ACCENT}2e; }
+  .note .row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .note .keys { margin-left: auto; font-size: 11px; color: var(--dim); }
+  .note button { border: 0; border-radius: 9px; height: 28px; padding: 0 12px; font-size: 12px; font-weight: 500;
+    cursor: pointer; background: transparent; color: inherit; transition: background 120ms ease-out; }
   .note button.save { background: ${ACCENT}; color: #fff; }
-  .note button.del { margin-right: auto; color: #ff8a8a; }
+  .note button.save:hover { background: #3f5cf0; }
+  .note button.del { margin-left: -4px; color: var(--danger); }
+  .note button.del:hover { background: var(--soft); }
   @keyframes pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
   @keyframes pin { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+  @keyframes note { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
-<div class="hover"></div><div class="tag"></div><div class="area"></div><div class="layer"></div>`;
+<div class="hover"></div><div class="tag"><div class="words"></div></div><div class="area"></div><div class="layer"></div>`;
   const hover = root.querySelector('.hover');
   const tag = root.querySelector('.tag');
+  const words = root.querySelector('.words');
   const area = root.querySelector('.area');
   const layer = root.querySelector('.layer');
   const pauseStyle = document.createElement('style');
@@ -159,22 +177,202 @@
     };
   }
 
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // A number that follows its target. `bounce` 0 stops there, more goes past it first.
+  function spring(seconds, bounce) {
+    const rate = (2 * Math.PI) / seconds;
+    const drag = 2 * (1 - bounce) * rate;
+    return {
+      at: 0,
+      to: 0,
+      speed: 0,
+      snap(value) { this.at = this.to = value; this.speed = 0; },
+      step(time) {
+        for (let left = time; left > 0; left -= 1 / 240) {
+          const dt = Math.min(left, 1 / 240);
+          this.speed += (rate * rate * (this.to - this.at) - drag * this.speed) * dt;
+          this.at += this.speed * dt;
+        }
+        const moving = Math.abs(this.to - this.at) > 0.1 || Math.abs(this.speed) > 4;
+        if (!moving) this.snap(this.to);
+        return moving;
+      },
+    };
+  }
+
+  // The frame around the element under the pointer and the tag above it. Both
+  // stay one thing that moves from element to element.
+  const frame = { x: spring(0.34, 0.2), y: spring(0.34, 0.2), width: spring(0.34, 0.12), height: spring(0.34, 0.12) };
+  const label = { x: spring(0.42, 0.36), y: spring(0.42, 0.36), width: spring(0.36, 0.2) };
+  let framed = false;
+  let labelled = false;
+  let request = 0;
+  let last = 0;
+  // The element that the tag names, whose text is not read again on every move.
+  let named = null;
+
+  function place() {
+    hover.style.transform = `translate(${frame.x.at}px, ${frame.y.at}px)`;
+    hover.style.width = Math.max(0, frame.width.at) + 'px';
+    hover.style.height = Math.max(0, frame.height.at) + 'px';
+    tag.style.transform = `translate(${label.x.at}px, ${label.y.at}px)`;
+    tag.style.width = Math.max(22, label.width.at) + 'px';
+  }
+
+  function run(now) {
+    const time = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    let moving = false;
+    for (const value of [...Object.values(frame), ...Object.values(label)]) moving = value.step(time) || moving;
+    place();
+    request = moving ? requestAnimationFrame(run) : 0;
+  }
+
+  function send(values, targets, snap) {
+    for (const [name, value] of Object.entries(targets)) {
+      if (snap || calm.matches) values[name].snap(value);
+      else values[name].to = value;
+    }
+  }
+
+  // Move along with the page: what is on its way keeps going from there.
+  function carry(value, to) {
+    value.at += to - value.to;
+    value.to = to;
+  }
+
+  function go() {
+    place();
+    if (request) return;
+    last = performance.now();
+    request = requestAnimationFrame(run);
+  }
+
+  // For each letter of `next` the letter of `old` that becomes it: the longest
+  // common run of both in order, without single letters.
+  function pairs(old, next) {
+    const size = next.length + 1;
+    const best = new Uint16Array((old.length + 1) * size);
+    for (let i = old.length - 1; i >= 0; i--) {
+      for (let j = next.length - 1; j >= 0; j--) {
+        best[i * size + j] = old[i] === next[j]
+          ? best[(i + 1) * size + j + 1] + 1
+          : Math.max(best[(i + 1) * size + j], best[i * size + j + 1]);
+      }
+    }
+    const from = new Map();
+    for (let i = 0, j = 0; i < old.length && j < next.length;) {
+      if (old[i] === next[j]) from.set(j++, i++);
+      else if (best[(i + 1) * size + j] >= best[i * size + j + 1]) i++;
+      else j++;
+    }
+    const joined = (j, by) => from.has(j + by) && from.get(j + by) === from.get(j) + by;
+    return new Map([...from].filter(([j]) => joined(j, -1) || joined(j, 1)));
+  }
+
+  // Turn the words of the tag into `text`: letters in both slide to their new
+  // place, the others fade.
+  function say(text, snap) {
+    if (words.dataset.text === text) return;
+    words.dataset.text = text;
+    const next = [...text];
+    const old = snap || calm.matches ? [] : [...words.children].filter((letter) => !letter.dataset.gone);
+    const left = words.getBoundingClientRect().left;
+    const was = old.map((letter) => letter.getBoundingClientRect().left - left);
+    const from = pairs(old.map((letter) => letter.textContent), next);
+    const kept = new Set(from.values());
+    const letters = next.map((character, at) => {
+      const letter = from.has(at) ? old[from.get(at)] : document.createElement('span');
+      for (const motion of letter.getAnimations()) motion.cancel();
+      letter.textContent = character;
+      return letter;
+    });
+    const gone = old.filter((_, at) => !kept.has(at));
+    words.replaceChildren(...letters, ...gone);
+    old.forEach((letter, at) => {
+      if (kept.has(at)) return;
+      letter.dataset.gone = '1';
+      Object.assign(letter.style, { position: 'absolute', left: was[at] + 'px', top: 0 });
+      const fade = letter.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
+      fade.onfinish = () => letter.remove();
+    });
+    if (!old.length) return;
+    letters.forEach((letter, at) => {
+      if (from.has(at)) {
+        const way = was[from.get(at)] - letter.offsetLeft;
+        if (Math.abs(way) < 0.5) return;
+        letter.animate([{ transform: `translateX(${way}px)` }, { transform: 'none' }],
+          { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' });
+      } else {
+        letter.animate([{ opacity: 0 }, { opacity: 1 }],
+          { duration: 200, delay: 60, easing: 'ease-out', fill: 'backwards' });
+      }
+    });
+  }
+
+  // Put the tag with `text` above `r`, or inside its top edge at the top of the page.
+  function showTag(r, text, snap) {
+    const fresh = snap || !labelled;
+    labelled = true;
+    tag.style.display = 'block';
+    say(text, fresh);
+    const letters = [...words.children].filter((letter) => !letter.dataset.gone);
+    const end = letters.at(-1);
+    const width = Math.min(340, (end ? end.offsetLeft + end.offsetWidth : 0) + 16);
+    send(label, { ...tagPlace(r, width), width }, fresh);
+  }
+
+  function tagPlace(r, width) {
+    return {
+      x: Math.max(4, Math.min(r.x, innerWidth - width - 4)),
+      y: r.y >= 30 ? r.y - 26 : Math.max(4, r.y + 4),
+    };
+  }
+
+  function hideHover() {
+    framed = labelled = false;
+    named = null;
+    hover.style.display = 'none';
+    tag.style.display = 'none';
+  }
+
+  // Keep the frame on its element while the page scrolls under the pointer.
+  function followPage() {
+    if (!named || !framed) return;
+    if (!named.el.isConnected) {
+      hideHover();
+      return;
+    }
+    const r = pageRect(named.el.getBoundingClientRect(), named.hit);
+    const at = tagPlace(r, label.width.to);
+    carry(frame.x, r.x);
+    carry(frame.y, r.y);
+    carry(label.x, at.x);
+    carry(label.y, at.y);
+    place();
+  }
+
   function showHover(hit) {
     if (!hit) {
-      hover.style.display = 'none';
-      tag.style.display = 'none';
+      hideHover();
       return;
     }
     const r = pageRect(hit.el.getBoundingClientRect(), hit);
-    Object.assign(hover.style, {
-      display: 'block', left: r.x + 'px', top: r.y + 'px', width: r.width + 'px', height: r.height + 'px',
-    });
-    const d = describe(hit.el);
-    tag.textContent = d.tag + (d.name ? ` "${d.name}"` : d.text ? ` "${d.text.slice(0, 40)}"` : '');
-    tag.style.display = 'block';
-    tag.style.left = r.x + 'px';
-    tag.style.top = Math.max(0, r.y - 22) + 'px';
+    if (named?.el !== hit.el) {
+      const d = describe(hit.el);
+      named = { el: hit.el, hit, text: d.tag + (d.name ? ` "${d.name}"` : d.text ? ` "${d.text.slice(0, 40)}"` : '') };
+    }
+    hover.style.display = 'block';
+    send(frame, { x: r.x, y: r.y, width: r.width, height: r.height }, !framed);
+    framed = true;
+    showTag(r, named.text, false);
+    go();
   }
+
+  // Marks that were drawn before: only a new one comes in with a motion, not
+  // all of them on every scroll.
+  const drawn = new WeakSet();
 
   // Marks redraw into their own layer, so the open note editor is never
   // detached: a detached textarea loses focus and the typing goes to the page.
@@ -184,17 +382,19 @@
   function render() {
     marksLayer.textContent = '';
     for (const mark of state.marks) {
+      const fresh = drawn.has(mark) ? '' : ' new';
+      drawn.add(mark);
       for (const t of mark.targets) {
         if (!t.el || !t.el.isConnected) continue;
         const r = pageRect(t.el.getBoundingClientRect(), t.hit);
         const box = document.createElement('div');
-        box.className = 'box';
+        box.className = 'box' + fresh;
         Object.assign(box.style, { left: r.x + 'px', top: r.y + 'px', width: r.width + 'px', height: r.height + 'px' });
         marksLayer.append(box);
       }
       for (const r of mark.rects || []) {
         const box = document.createElement('div');
-        box.className = 'box';
+        box.className = 'box' + fresh;
         Object.assign(box.style, {
           left: r.x - scrollX + mark.scroll.x + 'px', top: r.y - scrollY + mark.scroll.y + 'px',
           width: r.width + 'px', height: r.height + 'px',
@@ -203,7 +403,7 @@
       }
       const at = anchor(mark);
       const pin = document.createElement('div');
-      pin.className = 'pin';
+      pin.className = 'pin' + fresh;
       pin.textContent = String(mark.n);
       pin.style.left = at.x + 'px';
       pin.style.top = at.y + 'px';
@@ -230,10 +430,13 @@
 
   function edit(mark) {
     const panel = document.createElement('div');
-    panel.className = 'note';
-    const what = document.createElement('div');
-    what.className = 'what';
-    what.textContent = `#${mark.n} · ${mark.summary}`;
+    panel.className = labels.dark ? 'note dark' : 'note';
+    const top = document.createElement('div');
+    top.className = 'top';
+    top.append(
+      Object.assign(document.createElement('span'), { className: 'n', textContent: String(mark.n) }),
+      Object.assign(document.createElement('span'), { className: 'what', textContent: mark.summary }),
+    );
     const input = document.createElement('textarea');
     input.placeholder = labels.placeholder;
     input.value = mark.note;
@@ -241,11 +444,9 @@
     row.className = 'row';
     const del = Object.assign(document.createElement('button'), { className: 'del', textContent: labels.remove });
     const save = Object.assign(document.createElement('button'), { className: 'save', textContent: labels.save });
-    row.append(del, save);
-    panel.append(what, input, row);
-    const at = anchor(mark);
-    panel.style.left = Math.min(Math.max(8, at.x + 14), innerWidth - 268) + 'px';
-    panel.style.top = Math.min(Math.max(8, at.y + 14), innerHeight - 150) + 'px';
+    const keys = Object.assign(document.createElement('span'), { className: 'keys', textContent: '⌘↵' });
+    row.append(del, keys, save);
+    panel.append(top, input, row);
     for (const ev of ['mousedown', 'mouseup', 'click', 'keydown', 'keyup', 'keypress', 'input']) {
       panel.addEventListener(ev, (e) => e.stopPropagation());
     }
@@ -266,7 +467,17 @@
       if (e.key === 'Escape') close(true);
     });
     state.editing = { mark, panel, input };
+    hideHover();
     render();
+    // Beside the pin, inside the page and clear of the app's toolbar.
+    const at = anchor(mark);
+    const { offsetWidth: width, offsetHeight: height } = panel;
+    const left = Math.max(8, Math.min(at.x + 14, innerWidth - width - 8));
+    let below = Math.min(at.y + 14, innerHeight - height - 8);
+    const b = state.block;
+    if (b && left < b.x + b.w && left + width > b.x && below + height > b.y - 8) below = b.y - 8 - height;
+    panel.style.left = left + 'px';
+    panel.style.top = Math.max(8, below) + 'px';
     setTimeout(() => input.focus(), 0);
   }
 
@@ -307,7 +518,13 @@
       const w = Math.abs(e.clientX - d.x), h = Math.abs(e.clientY - d.y);
       if (w > 4 || h > 4) d.moved = true;
       Object.assign(area.style, { display: d.moved ? 'block' : 'none', left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
-      showHover(null);
+      hover.style.display = 'none';
+      framed = false;
+      named = null;
+      if (d.moved) {
+        showTag({ x, y }, `${Math.round(w)} × ${Math.round(h)}`, true);
+        go();
+      }
       return;
     }
     showHover(deepAt(e.clientX, e.clientY));
@@ -337,6 +554,7 @@
       const d = state.drag;
       state.drag = null;
       area.style.display = 'none';
+      showHover(null);
       if (d.moved) {
         const rect = {
           x: Math.min(d.x, e.clientX) + scrollX, y: Math.min(d.y, e.clientY) + scrollY,
@@ -419,7 +637,7 @@
   }
 
   const swallow = (e) => { if (live(e) && !ours(e.target)) { e.stopPropagation(); } };
-  const reposition = () => { if (state.active) render(); };
+  const reposition = () => { if (state.active) { render(); followPage(); } };
 
   function setPaused(on) {
     state.paused = on;

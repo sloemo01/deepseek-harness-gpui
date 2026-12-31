@@ -18,7 +18,7 @@ use dsh_client_ui_sidebar_browser::units::u169b::{
 };
 use dsh_ui_prelude::{
     ActiveTheme, Catalog, Localize,
-    hint::{Side, bubble_bounds, hint},
+    hint::{Side, bubble_shape, hint},
     icon,
     metrics::radius,
 };
@@ -136,9 +136,9 @@ impl NativeTab {
                 let mut covers: Vec<(Bounds<Pixels>, f32)> = window
                     .occlusions_above(&hitbox)
                     .into_iter()
-                    .chain(bubble_bounds())
                     .chain(window.tooltip_bounds())
                     .map(|cover| (cover, 0.0))
+                    .chain(bubble_shape())
                     .collect();
                 // The annotate toolbar floats over the page: a rounded hole,
                 // and a rect the annotator leaves to the app.
@@ -545,6 +545,7 @@ impl BrowserPane {
             "placeholder": cx.t(NAMESPACE, "annotate.note").to_string(),
             "save": cx.t(NAMESPACE, "annotate.save").to_string(),
             "remove": cx.t(NAMESPACE, "annotate.remove").to_string(),
+            "dark": cx.theme().appearance.is_dark(),
         })
         .to_string();
         native.page.borrow().annotate(command, &labels);
@@ -614,7 +615,7 @@ impl BrowserPane {
     #[cfg(target_os = "macos")]
     fn annotate_toolbar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         use super::floating_toolbar::{
-            TOOLBAR_HEIGHT, grip, toolbar_count, toolbar_divider, toolbar_pill, toolbar_tool, toolbar_tool_with,
+            TOOLBAR_HEIGHT, TOOLBAR_HINTS, grip, toolbar_count, toolbar_divider, toolbar_pill, toolbar_tool, toolbar_tool_with,
         };
         let native = self.native.as_ref().filter(|native| native.annotate.active)?;
         let page = native.page_bounds.get()?;
@@ -643,7 +644,7 @@ impl BrowserPane {
                     .h(px(32.0))
                     .cursor(if dragging { gpui::CursorStyle::ClosedHand } else { gpui::CursorStyle::OpenHand })
                     .child(grip(p.alias_label_tertiary))
-                    .child(hint("annotate-grip", label("annotate.move"), Side::Top))
+                    .child(hint("annotate-grip", label("annotate.move"), Side::Top).within(TOOLBAR_HINTS))
                     .on_mouse_down(
                         gpui::MouseButton::Left,
                         cx.listener(|pane, event: &gpui::MouseDownEvent, _, cx| {
@@ -713,15 +714,24 @@ impl BrowserPane {
                             cx.t_with(NAMESPACE, "annotate.count", &[("count", &count.to_string())])
                         },
                         Side::Top,
-                    )),
+                    ).within(TOOLBAR_HINTS).live()),
             )
-            .child(
+            .child(super::motion::row_item(
+                "annotate-clear-seat".into(),
+                count > 0,
+                2.0,
+                false,
                 toolbar_tool("annotate-clear", "trash-outline", label("annotate.clear"), false, count > 0, cx)
                     .when(count > 0, |tool| {
                         tool.on_click(cx.listener(|pane, _, _, _| pane.annotate(webkit::Annotate::Clear)))
-                    }),
-            )
-            .child(
+                    })
+                    .into_any_element(),
+            ))
+            .child(super::motion::row_item(
+                "annotate-copy-seat".into(),
+                count > 0,
+                2.0,
+                false,
                 toolbar_tool_with(
                     "annotate-copy",
                     |ink| super::clip::mark(&copy_key, 16.0, ink),
@@ -732,8 +742,9 @@ impl BrowserPane {
                 )
                 .when(count > 0, |tool| {
                     tool.on_click(cx.listener(|pane, _, _, _| pane.annotate(webkit::Annotate::Copy)))
-                }),
-            )
+                })
+                .into_any_element(),
+            ))
             .child(toolbar_divider(cx))
             .map(|bar| {
                 if compact {
