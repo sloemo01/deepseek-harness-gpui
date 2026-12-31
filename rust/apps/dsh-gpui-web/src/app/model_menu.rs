@@ -52,8 +52,8 @@ const LIST_PAD_BOTTOM: f32 = 8.0;
 /// The list scrolls past this height.
 const LIST_MAX: f32 = 300.0;
 const SEARCH_ROW: f32 = 46.0;
-/// Depth of the shade along a list edge with rows beyond it.
-const SHADE: f32 = 10.0;
+/// Depth of the fade along a list edge with rows beyond it.
+const SHADE: f32 = 16.0;
 const CARD_WIDTH: f32 = 360.0;
 const CONTROLS_PAD: f32 = 14.0;
 /// `ModelSelect.module.css:236` — the card's bottom edge sits 8px above the trigger.
@@ -408,10 +408,26 @@ pub(super) struct ModelMenu {
     focus: Option<FocusHandle>,
     /// Only the model the trigger last painted, not the picker's selection.
     last_drawn: Rc<std::cell::RefCell<Option<(Rc<ModelRef>, u64)>>>,
+    /// What the trigger row last showed of a model that had it, drawn on while
+    /// it goes.
+    leaving: Rc<std::cell::RefCell<Leaving>>,
+    /// Distance from the trigger's right edge to that of its row while the picker
+    /// was closed. The open picker keeps to it, so it stays in place when a pick
+    /// changes what stands beside the trigger.
+    beside: Rc<std::cell::Cell<f32>>,
     label_scope: u64,
     awaiting_model: bool,
     projection_failed: bool,
 }
+
+#[derive(Default)]
+struct Leaving {
+    codex: Option<(String, super::codex::picker::Capabilities)>,
+    effort: SharedString,
+}
+
+/// Items of the trigger row that come and go with the model.
+const ROW_ITEMS: [&str; 4] = ["composer-effort-seat", "composer-claude-usage", "composer-codex-quota", "composer-codex-speed"];
 
 impl ModelMenu {
     pub(super) fn open(&self) -> bool {
@@ -953,6 +969,10 @@ pub(super) fn chip(
             .map_or_else(|| Rc::new(model.clone()), |(model, _)| model.clone());
         (model, menu.label_scope)
     };
+    // Another chat shows its row at once.
+    if drawn.as_ref().is_some_and(|(_, last)| *last != scope) {
+        ROW_ITEMS.into_iter().for_each(motion::forget);
+    }
     drop(drawn);
     let view = View::for_model(&model, catalog, menu, open);
     let name: SharedString = match view.option {
@@ -972,6 +992,15 @@ pub(super) fn chip(
     // The quota and the gap before it.
     let space = space - quota.as_ref().map_or(0.0, |(width, _)| width + 2.0);
     let shortcut = view.codex().and_then(|c| c.shortcut(&menu.codex, locked, &hero, cx));
+    let mut leaving = menu.leaving.borrow_mut();
+    if let Some(codex) = view.codex() {
+        leaving.codex = Some((view.model.model.clone(), codex.clone()));
+    }
+    // A subscription model gives way to another one: its seats close as they were.
+    let (old_quota, old_shortcut) = leaving.codex.as_ref().filter(|_| view.codex().is_none()).map_or((None, None), |(model, codex)| (
+        (!motion::is_gone("composer-codex-quota")).then(|| menu.quota.chip(model, space, &hero, cx)).flatten(),
+        (!motion::is_gone("composer-codex-speed")).then(|| codex.shortcut(&menu.codex, true, &hero, cx)).flatten(),
+    ));
     let fast = view.codex().is_some_and(|c| c.fast(&menu.codex));
     // The shortcut beside the chip already shows the speed.
     let fast = fast && shortcut.is_none();
@@ -1082,14 +1111,21 @@ pub(super) fn chip(
             4.0,
             super::ultracode::mark().text_color(blue),
         ))
-        .when_some(effort.filter(|_| show_effort), |chip, label| {
+        .map(|chip| {
+            let shown = show_effort && effort.is_some();
+            if let Some(label) = effort {
+                leaving.effort = label;
+            }
+            let label = leaving.effort.clone();
+            let wide = width(&label);
             let mut effort = truncated(morph("composer-effort-name", label));
             // The effort gives way before the model name does.
             effort.style().flex_shrink = Some(1000.0);
             let effort = effort.text_color(if lit { blue } else { p.alias_label_caption });
             #[cfg(test)]
             let effort = effort.debug_selector(|| "composer-effort".into());
-            chip.child(effort.id(("composer-effort-label", scope)))
+            let effort = effort.id(("composer-effort-label", scope)).into_any_element();
+            chip.child(motion::row_text(ROW_ITEMS[0].into(), shown, wide, 4.0, effort))
         })
         .child(motion::row_mark(
             "composer-fast-mark",
@@ -1133,11 +1169,50 @@ pub(super) fn chip(
             .absolute()
             .inset_0(),
         );
+    }
+    let last = menu.last_drawn.clone();
+    let model = model.clone();
+    let edge = Rc::new(std::cell::Cell::new(px(0.0)));
+    let trigger_edge = edge.clone();
+    chip = chip.child(gpui::canvas(move |bounds, _, _| trigger_edge.set(bounds.right()), move |_bounds, (), _, _| {
+        #[cfg(test)]
+        row_tests::observe_bounds(_bounds);
+        *last.borrow_mut() = Some((model.clone(), scope));
+    }).absolute().inset_0());
+    let seat = |key: &'static str, item: Option<AnyElement>, old: Option<AnyElement>| {
+        motion::row_item(key.into(), item.is_some(), 2.0, false,
+            item.or(old).unwrap_or_else(|| div().into_any_element()))
+    };
+    let beside = menu.beside.clone();
+    let mut row = div()
+        .relative()
+        .flex()
+        .items_center()
+        .gap(px(2.0))
+        .min_w_0()
+        .group("codex-chip")
+        .child(chip)
+        .child(seat(ROW_ITEMS[1], claude_badge.map(|(_, badge)| badge), None))
+        .child(seat(ROW_ITEMS[2], quota.map(|(_, quota)| quota), old_quota.map(|(_, quota)| quota)))
+        .child(seat(ROW_ITEMS[3], shortcut, old_shortcut))
+        .child(
+            gpui::canvas(
+                move |bounds, _, _| {
+                    if !open {
+                        beside.set(f32::from(bounds.right() - edge.get()));
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .inset_0(),
+        );
+    if open {
         let under = UNDER.get();
-        let corner = div().absolute().right(px(0.0));
+        let corner = div().absolute().right(px(menu.beside.get()));
         let corner = if under { corner.bottom(px(0.0)) } else { corner.top(px(0.0)) };
         let gap = if under { div().pt(px(MENU_GAP)) } else { div().pb(px(MENU_GAP)) };
-        chip = chip.child(
+        row = row.child(
             corner.child(
                 gpui::deferred(
                     gpui::anchored()
@@ -1152,39 +1227,7 @@ pub(super) fn chip(
             ),
         );
     }
-    let last = menu.last_drawn.clone();
-    let model = model.clone();
-    chip = chip.child(gpui::canvas(|_, _, _| (), move |_bounds, (), _, _| {
-        #[cfg(test)]
-        row_tests::observe_bounds(_bounds);
-        *last.borrow_mut() = Some((model.clone(), scope));
-    }).absolute().inset_0());
-    if claude {
-        let shown = claude_badge.is_some();
-        let badge = claude_badge.map(|(_, badge)| badge).unwrap_or_else(|| div().into_any_element());
-        return Some(div().flex().items_center().gap(px(2.0)).min_w_0().child(chip)
-            .child(motion::row_item("composer-claude-usage".into(), shown, 2.0, false, badge))
-            .into_any_element());
-    }
-    if view.codex().is_none() {
-        return Some(chip.into_any_element());
-    }
-    let seat = |key: &'static str, item: Option<AnyElement>| {
-        motion::row_item(key.into(), item.is_some(), 2.0, false,
-            item.unwrap_or_else(|| div().into_any_element()))
-    };
-    Some(
-        div()
-            .flex()
-            .items_center()
-            .gap(px(2.0))
-            .min_w_0()
-            .group("codex-chip")
-            .child(chip)
-            .child(seat("composer-codex-quota", quota.map(|(_, quota)| quota)))
-            .child(seat("composer-codex-speed", shortcut))
-            .into_any_element(),
-    )
+    Some(row.into_any_element())
 }
 
 /// The Agent teamwork toggle in the picker's toolbar: its mark is lit while
@@ -1254,6 +1297,7 @@ fn panel(view: &View, state: &ModelMenu, hero: &WeakEntity<Hero>, cx: &App) -> i
     }
     menu::card(cx)
         .id("composer-model-menu")
+        .debug_selector(|| "composer-model-card".into())
         .w(px(card_width(ROOM.get().0)))
         .p(px(0.0))
         .overflow_hidden()
@@ -1627,13 +1671,14 @@ fn heading_fill(cx: &App) -> gpui::Rgba {
     })
 }
 
-/// The scrolling list, with a shade along each edge that has rows beyond it.
+/// The scrolling list. Along each edge that has rows beyond it, they fade into
+/// the picker's own colour.
 fn scroller(state: &ModelMenu, height: f32, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let scrolled = state.scroll.clone();
     let viewport = height.min(list_max(ROOM.get().1));
     let offset = -f32::from(state.scroll.offset().y);
-    let shade = gpui::hsla(0.0, 0.0, 0.0, if theme.appearance.is_dark() { 0.34 } else { 0.10 });
+    let shade = gpui::Hsla::from(heading_fill(cx));
     let edge = |top: bool| {
         let (from, to) = (linear_color_stop(shade, 0.0), linear_color_stop(shade.opacity(0.0), 1.0));
         div()

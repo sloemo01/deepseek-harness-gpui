@@ -100,6 +100,26 @@ pub(super) fn row_item(key: SharedString, shown: bool, gap: f32, shrinks: bool, 
     })
 }
 
+/// Whether the item under `key` is out of its row, or never was in it.
+pub(super) fn is_gone(key: &str) -> bool {
+    SPRINGS.with_borrow(|springs| springs.get(key).is_none_or(|spring| spring.value() <= 0.0 && spring.target() <= 0.0))
+}
+
+/// [`row_item`] for a text of this `width`, which its row can cut short.
+pub(super) fn row_text(key: SharedString, shown: bool, width: f32, gap: f32, text: AnyElement) -> AnyElement {
+    sprung(key, if shown { 1.0 } else { 0.0 }, 0.34, move |t| {
+        if t >= 1.0 {
+            return text;
+        }
+        if t <= 0.0 {
+            return div().hidden().into_any_element();
+        }
+        coming(div().flex(), width * t, gap, t, true)
+            .child(div().flex().flex_none().child(text))
+            .into_any_element()
+    })
+}
+
 /// Reserve the visible width and take back the unused share of the row's gap.
 /// Taffy mismeasures negative margins on zero-width or non-shrinking items
 /// when the containing row sizes to its content.

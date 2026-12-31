@@ -313,6 +313,88 @@ fn codex_speed_and_quota_enter_without_a_one_frame_jump(cx: &mut TestAppContext)
     }
 }
 
+/// Leaving a subscription model takes the quota and the bolt out of the row. They
+/// close over some frames, and the open picker stays where it is.
+#[gpui::test]
+fn leaving_codex_closes_its_seats_and_keeps_the_picker_in_place(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        dsh_ui_prelude::init(
+            cx,
+            dsh_ui_prelude::Appearance::Dark,
+            dsh_ui_prelude::Locale::En,
+        )
+    });
+    dsh_client_ui_core::spring::follow_clock(gpui::frame_now);
+    let (view, cx) = cx.add_window_view(seat);
+    cx.simulate_resize(size(px(1180.0), px(820.0)));
+    let hero = view.read_with(cx, |view, _| view.0.clone());
+    let choose = |hero: &mut Hero, provider: &str, model: &str| {
+        hero.turn.projections.borrow_mut().model_selection = Some(
+            serde_json::from_value(json!({ "next": { "provider": provider, "model": model, "reasoningEffort": "high" } }))
+                .unwrap(),
+        );
+    };
+    let levels = json!({ "defaultEffort": "high", "efforts": [{ "id": "low", "name": "Low" }, { "id": "high", "name": "High" }] });
+    let start = gpui::Instant::now();
+    let at = |ms: u64| start + std::time::Duration::from_millis(ms);
+    gpui::at_test_frame(at(0), || {
+        hero.update_in(cx, |hero, window, cx| {
+            *hero.model_catalog.borrow_mut() = Some(
+                serde_json::from_value(json!({
+                    "default": { "provider": "openai-codex", "model": "astra" },
+                    "groups": [
+                        { "id": "openai-codex", "name": "Codex", "models": [
+                            { "id": "astra", "name": "Astra", "codex": { "supportsFast": true }, "reasoning": levels }
+                        ] },
+                        { "id": "fixture", "name": "Fixture", "models": [{ "id": "other", "name": "Other", "reasoning": levels }] }
+                    ]
+                }))
+                .unwrap(),
+            );
+            hero.turn.session = Some("stored-codex".into());
+            choose(hero, "openai-codex", "astra");
+            hero.turn.opening = true;
+            hero.quota.mode = "bar".into();
+            hero.quota.fixture_reading(json!({ "windows": [{ "pool": "codex", "seconds": 18000, "remaining": 85 }] }));
+            hero.turn.codex_picker.ready = true;
+            hero.turn.codex_picker.choices = serde_json::from_value(json!({ "speedShortcut": "icon" })).unwrap();
+            hero.sync_composer(window, cx);
+        });
+        paint(cx).unwrap();
+    });
+    for frame in 1..=12 {
+        gpui::at_test_frame(at(frame * 60), || paint(cx));
+    }
+    gpui::at_test_frame(at(800), || {
+        hero.update_in(cx, |hero, window, cx| hero.show_picker(window, cx));
+        paint(cx);
+    });
+    for frame in 1..=10 {
+        gpui::at_test_frame(at(800 + frame * 60), || paint(cx));
+    }
+    let picker = |cx: &mut VisualTestContext| cx.debug_bounds("composer-model-card").expect("the picker is open");
+    let (left, card) = (CHIP_LEFT.get(), picker(cx));
+    gpui::at_test_frame(at(1500), || {
+        hero.update_in(cx, |hero, window, cx| {
+            choose(hero, "fixture", "other");
+            hero.sync_composer(window, cx);
+        });
+        paint(cx);
+    });
+    let mut last = left;
+    let mut way = px(0.0);
+    for frame in 0..=60 {
+        gpui::at_test_frame(at(1500 + frame * 8), || paint(cx));
+        let next = CHIP_LEFT.get();
+        assert!((next - last).abs() < px(9.0), "the button jumps from {last:?} to {next:?} in frame {frame}");
+        assert_eq!(picker(cx).right(), card.right(), "the picker moves in frame {frame}");
+        way += (next - last).abs();
+        last = next;
+    }
+    assert!(way > px(20.0), "the quota and the bolt gave their room back: {way:?}");
+    assert!(motion::is_gone("composer-codex-quota") && motion::is_gone("composer-codex-speed"));
+}
+
 #[test]
 fn short_level_names_are_short_and_never_the_same() {
     use dsh_ui_prelude::Locale::*;
