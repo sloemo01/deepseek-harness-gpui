@@ -71,7 +71,7 @@ const PAGE_SIDE_PANEL: &str = include_str!("plugin_side_panel.js");
 /// Completes the page's own ui-primitives for the newer packages that load there.
 const PAGE_PARTS: &str = include_str!("plugin_page_parts.js");
 /// Glyphs those packages draw and the page's ui-primitives lacks.
-const PAGE_GLYPHS: [&str; 11] = [
+const PAGE_GLYPHS: [&str; 17] = [
     "terminal-outline",
     "agents-outline",
     "wifi-outline",
@@ -83,6 +83,12 @@ const PAGE_GLYPHS: [&str; 11] = [
     "screenshot-outline",
     "speaker-outline",
     "window-outline",
+    "arrow-big-up-outline",
+    "cube-outline",
+    "disable-outline",
+    "enable-fill",
+    "git-branch-outline",
+    "package-add-outline",
 ];
 const PAGE_WHEEL: &str = include_str!("plugin_wheel.js");
 const PAGE_ATTENTION: &str = include_str!("plugin_attention.js");
@@ -234,7 +240,7 @@ fn idle_close_ms(raw: Option<&str>) -> Option<f64> {
 
 #[cfg(test)]
 mod page_loader_tests {
-    use super::{PAGE_CODE_BLOCKS, PAGE_SIDE_PANEL, PAGE_START, PAGE_TOOL_VIEWS, PAGE_WHEEL};
+    use super::{PAGE_CODE_BLOCKS, PAGE_PARTS, PAGE_SIDE_PANEL, PAGE_START, PAGE_TOOL_VIEWS, PAGE_WHEEL};
 
     /// Run `test`, which finds the page script `source` as `name`.
     fn run(name: &str, source: &str, test: &str) {
@@ -247,6 +253,11 @@ mod page_loader_tests {
     #[test]
     fn the_page_adapts_the_packages_it_loads() {
         run("PAGE_START", PAGE_START, include_str!("plugin_page_test.js"));
+    }
+
+    #[test]
+    fn the_page_gets_the_parts_it_lacks() {
+        run("PAGE_PARTS", PAGE_PARTS, include_str!("plugin_page_parts_test.js"));
     }
 
     #[test]
