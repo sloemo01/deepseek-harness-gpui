@@ -331,8 +331,9 @@ impl ServerResponseBody {
         };
         let boundary = format!("----dsh-rpc-{}", uuid::Uuid::new_v4().simple());
         let mut body = Vec::new();
+        // A browser reads a part without a file name as text.
         for (name, bytes) in parts {
-            body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n").as_bytes());
+            body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"blob\"\r\nContent-Type: application/octet-stream\r\n\r\n").as_bytes());
             body.extend_from_slice(&bytes);
             body.extend_from_slice(b"\r\n");
         }

@@ -167,7 +167,7 @@ use crate::shortcuts::{
 };
 use crate::terminal::{LocalTerminalRuntime, TerminalSessionCwdMap};
 use crate::workspace_files::{
-    ByteReadOptions, PageRange, WorkspaceFileScopeWire, WorkspaceFilesConfig, WorkspaceFilesHost,
+    PageRange, WorkspaceFileScopeWire, WorkspaceFilesConfig, WorkspaceFilesHost,
 };
 
 struct LocalFileReadPathResolver {
@@ -1800,6 +1800,13 @@ fn local_path(args: &[Value], index: usize, what: &str) -> Result<String, Remote
             Err(failure_with_details("workspace-file/host-not-authorized", message, json!({ "host": host })))
         }
     }
+}
+
+/// The file of a `workspaceFiles` call: 0.4.0 names it `location`, callers from
+/// before that `path`. `location` is the last argument here.
+fn named_file(args: &[Value], location: usize, what: &str) -> Result<String, RemoteFailure> {
+    let named = args.get(location).is_some_and(|value| !value.is_null());
+    local_path(args, if named { location } else { 1 }, what)
 }
 
 fn encode(value: impl Serialize) -> Result<Value, RemoteFailure> {
@@ -11192,6 +11199,7 @@ impl Drop for JsRemoteStreamGuard {
 mod child_residency;
 mod connector_accounts;
 mod page_framing;
+mod file_bytes;
 mod plain_calls;
 mod page_config;
 mod plugin_chats;
@@ -12102,7 +12110,7 @@ fn finish_dispatcher(
         &mut dispatcher,
         "workspaceFiles",
         "read",
-        vec!["workspaceFileScope", "path", "range"],
+        vec!["workspaceFileScope", "path", "range", "location"],
         {
             let backend = backend.clone();
             let host = workspace_files.clone();
@@ -12112,7 +12120,7 @@ fn finish_dispatcher(
                 Box::pin(async move {
                     let scope: WorkspaceFileScopeWire =
                         decode(&args, 0, "workspaceFiles/read scope")?;
-                    let path = local_path(&args, 1, "workspaceFiles/read path")?;
+                    let path = named_file(&args, 3, "workspaceFiles/read path")?;
                     let range: Option<PageRange> =
                         decode_optional(&args, 2, "workspaceFiles/read range")?;
                     let root = backend.workspace_file_root(&scope).await?;
@@ -12121,34 +12129,12 @@ fn finish_dispatcher(
             })
         },
     );
-    register_unary(
-        &mut dispatcher,
-        "workspaceFiles",
-        "readBytes",
-        vec!["workspaceFileScope", "path", "options"],
-        {
-            let backend = backend.clone();
-            let host = workspace_files.clone();
-            Arc::new(move |args, _invocation| {
-                let backend = backend.clone();
-                let host = host.clone();
-                Box::pin(async move {
-                    let scope: WorkspaceFileScopeWire =
-                        decode(&args, 0, "workspaceFiles/readBytes scope")?;
-                    let path = local_path(&args, 1, "workspaceFiles/readBytes path")?;
-                    let options: Option<ByteReadOptions> =
-                        decode_optional(&args, 2, "workspaceFiles/readBytes options")?;
-                    let root = backend.workspace_file_root(&scope).await?;
-                    encode(host.read_bytes(root, path, options).await?)
-                })
-            })
-        },
-    );
+    file_bytes::register(&mut dispatcher, &backend, &workspace_files);
     register_unary(
         &mut dispatcher,
         "workspaceFiles",
         "stat",
-        vec!["workspaceFileScope", "path"],
+        vec!["workspaceFileScope", "path", "location"],
         {
             let backend = backend.clone();
             let host = workspace_files.clone();
@@ -12158,7 +12144,7 @@ fn finish_dispatcher(
                 Box::pin(async move {
                     let scope: WorkspaceFileScopeWire =
                         decode(&args, 0, "workspaceFiles/stat scope")?;
-                    let path = local_path(&args, 1, "workspaceFiles/stat path")?;
+                    let path = named_file(&args, 2, "workspaceFiles/stat path")?;
                     let root = backend.workspace_file_root(&scope).await?;
                     encode(host.stat(root, path).await?)
                 })
@@ -12169,7 +12155,7 @@ fn finish_dispatcher(
         &mut dispatcher,
         "workspaceFiles",
         "list",
-        vec!["workspaceFileScope", "path"],
+        vec!["workspaceFileScope", "path", "location"],
         {
             let backend = backend.clone();
             let host = workspace_files.clone();
@@ -12179,7 +12165,7 @@ fn finish_dispatcher(
                 Box::pin(async move {
                     let scope: WorkspaceFileScopeWire =
                         decode(&args, 0, "workspaceFiles/list scope")?;
-                    let path = local_path(&args, 1, "workspaceFiles/list path")?;
+                    let path = named_file(&args, 2, "workspaceFiles/list path")?;
                     let root = backend.workspace_file_root(&scope).await?;
                     encode(host.list(root, path).await?)
                 })
@@ -12216,7 +12202,7 @@ fn finish_dispatcher(
         &mut dispatcher,
         "workspaceFiles",
         "changes",
-        vec!["workspaceFileScope", "path"],
+        vec!["workspaceFileScope", "path", "location"],
         {
             let backend = backend.clone();
             let host = workspace_files.clone();
@@ -12226,7 +12212,7 @@ fn finish_dispatcher(
                 Box::pin(async move {
                     let scope: WorkspaceFileScopeWire =
                         decode(&args, 0, "workspaceFiles/changes scope")?;
-                    let path = local_path(&args, 1, "workspaceFiles/changes path")?;
+                    let path = named_file(&args, 2, "workspaceFiles/changes path")?;
                     let root = backend.workspace_file_root(&scope).await?;
                     host.changes(root, path, invocation.signal.clone())
                 })
@@ -23265,6 +23251,45 @@ export function apply(ctx) {
             .collect();
         assert_eq!(data, b"fir");
         assert_eq!(window["eof"], json!(false));
+
+        // The packages of 0.4.0 name the same file `location`, beside its host.
+        let file = workspace.join("alpha.txt").display().to_string();
+        let folder = workspace.join("sub").display().to_string();
+        let sent = |location: Value, more: Value| {
+            let mut args = json!({"workspaceFileScopeId": session_id, "location": location});
+            args.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            args
+        };
+        let named = |method: &'static str, more: Value| {
+            let path = if method == "list" { &folder } else { &file };
+            dispatcher.invoke(call(method, sent(json!({"path": path}), more)))
+        };
+        assert_eq!(named("list", json!({})).await.unwrap(), nested);
+        assert_eq!(named("read", json!({"range": {"offset": 2, "limit": 1}})).await.unwrap(), page);
+        assert_eq!(named("read", json!({})).await.unwrap(), complete);
+        assert_eq!(named("stat", json!({})).await.unwrap(), stat);
+        let bytes = json!({"options": {"range": {"offset": 0, "length": 3}}});
+        // Its pages take only real bytes, sent beside the answer.
+        let bytes = call("readBytes", sent(json!({"path": file}), bytes));
+        let (value, attached, _) = dispatcher.invoke_binary_with_result_codec(bytes).await.unwrap();
+        assert_eq!(attached.len(), 1);
+        assert_eq!((&attached[0].bytes[..], value["data"].is_null()), (&b"fir"[..], true));
+        let own = json!({"workspaceFileScopeId": session_id, "path": "alpha.txt", "options": {"range": {"offset": 0, "length": 3}}});
+        let (own, attached, _) = dispatcher.invoke_binary_with_result_codec(call("readBytes", own)).await.unwrap();
+        assert_eq!((own, attached.is_empty()), (window, true));
+        for method in ["list", "read", "readBytes", "stat"] {
+            let there = sent(json!({"path": "/srv", "hostId": "dev"}), json!({}));
+            let refused = dispatcher.invoke(call(method, there)).await.expect_err("other host");
+            assert_eq!(refused.code, "workspace-file/host-not-authorized", "{method}");
+        }
+        let mut named_changes = dispatcher
+            .stream(call("changes", sent(json!({"path": file}), json!({}))), None)
+            .await
+            .expect("workspaceFiles/changes opens by location");
+        let first = tokio::time::timeout(std::time::Duration::from_secs(2), named_changes.next()).await;
+        let first = first.expect("ready timeout").expect("ready frame").expect("ready result");
+        assert_eq!(first.expect("ready value")["kind"], json!("ready"));
+        drop(named_changes);
 
         // Search either runs through the packaged ripgrep sidecar or rejects
         // with the oracle's search-failed code; both prove endpoint resolution.

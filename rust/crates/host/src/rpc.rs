@@ -9,8 +9,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use dsh_api_gateway::unary::{
-    API_PATH, RpcResult as WireRpcResult, ServerResponse, check_unary_http, parse_body,
-    parse_client_request,
+    API_PATH, RpcAttachment, RpcResult as WireRpcResult, ServerResponse, check_unary_http,
+    parse_body, parse_client_request,
 };
 use dsh_api_gateway::units::u001::error::RemoteFailure as GatewayFailure;
 use dsh_api_gateway::units::u001::host_api::{CarrierUnaryResult, TypertGatewayRuntime};
@@ -116,11 +116,24 @@ impl std::error::Error for RemoteFailure {}
 
 pub type RemoteResult = Result<Option<Value>, RemoteFailure>;
 
+/// An answer and the raw bytes that travel beside it.
+pub type RemoteBytesResult = Result<(Option<Value>, Vec<RpcAttachment>), RemoteFailure>;
+
 /// The unary transport handles framing; the service owns argument validation,
 /// Peer capability policy, and the value or structured failure it returns.
 #[async_trait]
 pub trait RemoteEndpoint: Send + Sync {
     async fn call(&self, invocation: Invocation, payload: Option<Value>) -> RemoteResult;
+
+    /// The same call for a client that takes raw bytes. An endpoint that sends
+    /// some answers here.
+    async fn call_with_bytes(
+        &self,
+        invocation: Invocation,
+        payload: Option<Value>,
+    ) -> RemoteBytesResult {
+        Ok((self.call(invocation, payload).await?, Vec::new()))
+    }
 }
 
 /// An endpoint a staged Host serves before its full Remote surface is
@@ -460,7 +473,7 @@ pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request
         (Some(handler), _) => handler,
         (None, Some(early)) => {
             if let Some(result) = early.try_call(&payload).await {
-                return response(id, result);
+                return response(id, result.map(|value| (value, Vec::new())));
             }
             if !state.passive_full_surface(endpoint) {
                 demand_full_surface(&state, "unary", endpoint);
@@ -474,7 +487,7 @@ pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request
         (None, None) => unreachable!("rejected above"),
     };
     let result = handler
-        .call(
+        .call_with_bytes(
             Invocation {
                 peer,
                 request,
@@ -696,12 +709,9 @@ impl RemoteStreamOpener for StagedOpener {
     }
 }
 
-fn response(id: RpcId, result: RemoteResult) -> Response {
+fn response(id: RpcId, result: RemoteBytesResult) -> Response {
     let result = match result {
-        Ok(value) => WireRpcResult::Ok {
-            value,
-            attachments: Vec::new(),
-        },
+        Ok((value, attachments)) => WireRpcResult::Ok { value, attachments },
         Err(RemoteFailure {
             code,
             message,
@@ -1215,6 +1225,37 @@ mod tests {
             .err()
             .expect("an abandoned stage refuses streams");
         assert_eq!(failure.code, "gateway/unavailable");
+    }
+
+    /// Raw bytes reach the client as parts beside the answer.
+    #[tokio::test]
+    async fn bytes_of_an_answer_travel_beside_it() {
+        use dsh_api_gateway::unary::PathSegment;
+        struct File;
+        #[async_trait]
+        impl RemoteEndpoint for File {
+            async fn call(&self, _invocation: Invocation, _payload: Option<Value>) -> RemoteResult {
+                unreachable!("the link asks for the bytes")
+            }
+            async fn call_with_bytes(
+                &self,
+                _invocation: Invocation,
+                _payload: Option<Value>,
+            ) -> RemoteBytesResult {
+                let path = vec![PathSegment::Key("data".into())];
+                let bytes = Bytes::from_static(b"abc\x00\xff");
+                Ok((Some(json!({"data": null})), vec![RpcAttachment { path, bytes }]))
+            }
+        }
+        let mut remote = RpcRouter::new(Arc::new(Admit));
+        remote.register("fixture/echo", Arc::new(File)).unwrap();
+        let body =
+            json!({"type":"client-request","rpcId":"r1","method":"fixture/echo","payload":null});
+        let answer = request(Arc::new(HostState::new(remote)), body).await;
+        let kind = answer.headers()[header::CONTENT_TYPE].to_str().unwrap().to_owned();
+        assert!(kind.starts_with("multipart/form-data; boundary="), "{kind}");
+        let body = axum::body::to_bytes(answer.into_body(), usize::MAX).await.unwrap();
+        assert!(body.windows(5).any(|part| part == b"abc\x00\xff"));
     }
 
     #[tokio::test]

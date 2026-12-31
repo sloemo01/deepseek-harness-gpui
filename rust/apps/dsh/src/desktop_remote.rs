@@ -33,7 +33,9 @@ use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManage
 use dsh_core_agent::LiveAgentRegistry;
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
 use dsh_core_tools::units::u022a::ToolRegistry;
-use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
+use dsh_host::rpc::{
+    Invocation, RemoteBytesResult, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter,
+};
 use dsh_interaction_commands::units::u007c::CommandRuntime;
 use dsh_interaction_permission_presets::units::u006b::{
     ApprovalPolicy, LiveSessions, PermissionPresetService, PermissionPresetsConfig,
@@ -95,6 +97,21 @@ fn positional_args(endpoint: &str, args: &[Value]) -> Result<Value, RemoteFailur
 #[async_trait]
 impl RemoteEndpoint for GatewayEndpoint {
     async fn call(&self, invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        match self.call_with_bytes(invocation, payload).await? {
+            (value, bytes) if bytes.is_empty() => Ok(value),
+            _ => Err(RemoteFailure {
+                code: "gateway/internal".into(),
+                message: "binary Remote results require a byte-capable carrier".into(),
+                details: Default::default(),
+            }),
+        }
+    }
+
+    async fn call_with_bytes(
+        &self,
+        invocation: Invocation,
+        payload: Option<Value>,
+    ) -> RemoteBytesResult {
         let payload = payload.ok_or_else(|| RemoteFailure {
             code: "gateway/arguments-invalid".into(),
             message: format!("typert gateway: {}: missing RPC payload", self.endpoint),
@@ -130,15 +147,8 @@ impl RemoteEndpoint for GatewayEndpoint {
             .await;
         cancellation_task.abort();
         match result {
-            Ok(CarrierUnaryResult::Value { value, attachments }) if attachments.is_empty() => {
-                Ok(Some(value))
-            }
-            Ok(CarrierUnaryResult::Value { .. }) => Err(RemoteFailure {
-                code: "gateway/internal".into(),
-                message: "binary Remote results require a byte-capable carrier".into(),
-                details: Default::default(),
-            }),
-            Ok(CarrierUnaryResult::Absent) => Ok(None),
+            Ok(CarrierUnaryResult::Value { value, attachments }) => Ok((Some(value), attachments)),
+            Ok(CarrierUnaryResult::Absent) => Ok((None, Vec::new())),
             Err(failure) => Err(RemoteFailure {
                 code: failure.code,
                 message: failure.message,
