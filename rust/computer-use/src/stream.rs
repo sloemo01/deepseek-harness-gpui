@@ -264,24 +264,33 @@ struct Shown<'a> {
     act: Option<&'a str>,
     window: u32,
     last: Option<Instant>,
+    down: bool,
+    /// What a request without an `act` does with the button.
+    does: Option<&'static str>,
 }
 
 impl<'a> Shown<'a> {
-    fn new(lane: Lane, session: &'a Value, act: &'a Value) -> Self {
+    fn new(lane: Lane, session: &'a Value, act: &'a Value, down: bool) -> Self {
         let session = session.as_str().filter(|_| lane.agent && lane.region.is_none());
-        Self { session, act: act.as_str(), window: lane.window, last: None }
+        Self { session, act: act.as_str(), window: lane.window, last: None, down, does: None }
     }
 
     /// What to tell now: each press and lift, and moves every [`SHOWN_EVERY`].
     fn line(&mut self, held: &Held, now: Instant) -> Option<Value> {
         let session = self.session?;
-        let due = self.last.is_none_or(|last| now >= last + SHOWN_EVERY);
-        if !due && held.button.is_some() {
+        let before = std::mem::replace(&mut self.down, held.button.is_some());
+        self.does = match (before, self.down) {
+            (false, true) => Some("click"),
+            (true, true) => Some("drag"),
+            (true, false) => self.does,
+            (false, false) => None,
+        };
+        if before == self.down && self.last.is_some_and(|last| now < last + SHOWN_EVERY) {
             return None;
         }
         self.last = Some(now);
         let mut pointer = json!({ "window_id": self.window, "x": held.at.0, "y": held.at.1 });
-        if let Some(act) = self.act.or(held.button.is_some().then_some("drag")) {
+        if let Some(act) = self.act.or(self.does) {
             pointer["action"] = json!(act);
         }
         Some(json!({ "session": session, "pointer": pointer }))
@@ -336,7 +345,7 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
                 Err(why) => Err(why),
             };
             let down = held.button.is_some();
-            let mut shown = Shown::new(lane, &job.session, &job.act);
+            let mut shown = Shown::new(lane, &job.session, &job.act, down);
             let mut send = |events: Vec<InteractiveInputEvent>| {
                 if !job.check.is_null() {
                     let wanted = json!({
@@ -874,7 +883,7 @@ mod tests {
     fn live_view_hears_where_the_agent_s_pointer_is_while_it_draws() {
         let lane = lane(&json!({ "pid": 7, "window_id": 70, "agent": true })).unwrap();
         let (session, act) = (json!("a"), json!("draw"));
-        let mut shown = Shown::new(lane, &session, &act);
+        let mut shown = Shown::new(lane, &session, &act, false);
         let start = Instant::now();
         let mut held = Held { button: Some((PointerButton::Left, 0.2, 0.3)), at: (0.2, 0.3), ..Held::default() };
         assert_eq!(
@@ -886,12 +895,23 @@ mod tests {
         assert!(shown.line(&held, start + SHOWN_EVERY).is_some());
         held.button = None;
         assert!(shown.line(&held, start + SHOWN_EVERY).is_some());
-        // A gesture drags only while it holds a button.
-        let mut gesture = Shown::new(lane, &session, &Value::Null);
-        assert!(gesture.line(&held, start).unwrap()["pointer"]["action"].is_null());
+        // On the way to the next stroke too, not every point.
+        assert_eq!(shown.line(&held, start + SHOWN_EVERY + SHOWN_EVERY / 2), None);
+        // A gesture clicks until it moves with the button held.
+        let mut gesture = Shown::new(lane, &session, &Value::Null, false);
+        let mut does = |held: &Held, after: u32| {
+            gesture.line(held, start + SHOWN_EVERY * after).unwrap()["pointer"]["action"].clone()
+        };
+        assert_eq!(does(&held, 0), Value::Null);
+        held.button = Some((PointerButton::Left, 0.2, 0.3));
+        assert_eq!(does(&held, 1), "click");
+        assert_eq!(does(&held, 2), "drag");
+        held.button = None;
+        assert_eq!(does(&held, 3), "drag");
+        assert_eq!(does(&held, 4), Value::Null);
         // The person's own input is not reported.
         let person = Lane { agent: false, ..lane };
-        assert_eq!(Shown::new(person, &session, &act).line(&held, start), None);
+        assert_eq!(Shown::new(person, &session, &act, false).line(&held, start), None);
     }
 
     #[test]

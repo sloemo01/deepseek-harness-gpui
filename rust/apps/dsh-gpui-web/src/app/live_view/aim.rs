@@ -39,6 +39,8 @@ impl Glide {
     pub(super) fn follow(old: Option<Glide>, seq: u64, to: (f64, f64), now: Instant) -> Glide {
         match old {
             Some(glide) if glide.seq == seq => glide,
+            // A press and its lift are at one place: the way there goes on.
+            Some(glide) if glide.to == to && glide.part(now) < 1.0 => Glide { seq, ..glide },
             _ => Glide {
                 seq,
                 from: old.map_or(to, |glide| glide.at(now)),
@@ -171,16 +173,21 @@ mod tests {
         assert_eq!(first.at(start), (0.2, 0.4));
         assert!(!first.moving(start + GLIDE));
 
-        let next = Glide::follow(Some(first), 2, (0.6, 0.8), start);
-        assert!(next.moving(start));
-        assert_eq!(next.at(start), (0.2, 0.4));
-        let (x, y) = next.at(start + GLIDE / 2);
+        let later = start + GLIDE;
+        let next = Glide::follow(Some(first), 2, (0.6, 0.8), later);
+        assert!(next.moving(later));
+        assert_eq!(next.at(later), (0.2, 0.4));
+        let halfway = later + GLIDE / 2;
+        let (x, y) = next.at(halfway);
         assert!((x - 0.4).abs() < 1e-9 && (y - 0.6).abs() < 1e-9);
-        assert_eq!(next.at(start + GLIDE), (0.6, 0.8));
-        assert!(!next.moving(start + GLIDE));
+        // A lift where it was pressed does not hurry the pointer.
+        let lift = Glide::follow(Some(next), 3, (0.6, 0.8), halfway);
+        assert_eq!(lift.at(halfway + GLIDE / 4), next.at(halfway + GLIDE / 4));
+        assert_eq!(next.at(later + GLIDE), (0.6, 0.8));
+        assert!(!next.moving(later + GLIDE));
         // The same aim seen again does not start over.
-        let again = Glide::follow(Some(next), 2, (0.6, 0.8), start + GLIDE);
-        assert!(!again.moving(start + GLIDE));
+        let again = Glide::follow(Some(next), 2, (0.6, 0.8), later + GLIDE);
+        assert!(!again.moving(later + GLIDE));
     }
 
     #[test]
