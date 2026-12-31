@@ -410,7 +410,7 @@ pub const TOOLS: &[Tool] = &[
                         "points": pairs("Instead of path: [x, y] pairs a smooth curve goes through. One pair is a dab."),
                         "pressure": {
                             "oneOf": [{ "type": "number" }, { "type": "array", "items": { "type": "number" } }],
-                            "description": "0 to 1, or a list spread along the stroke. Without it the stroke is a mouse's.",
+                            "description": "0 to 1, or a list spread along the stroke. One number below 1 thins out at both ends. Without it the stroke is a mouse's.",
                         },
                         "tilt": { "type": "array", "items": { "type": "number" }, "description": "The pen's lean [x, y], each -1 to 1." },
                         "rotation": { "type": "number", "description": "The pen's turn in degrees, 0 to 360." },

@@ -97,7 +97,7 @@ To drag something into another application, such as a file from Finder into a Ma
 **Work as a painter does.** The common failure is a soft, airbrushed look: too few strokes, all with a large soft brush.
 
 1. Look at the subject with `closeup`: its big shapes, where its edges are hard and where they are soft, where the light comes from. For a reference photo beside the canvas use `units: "window"`, and take its colours with `colors_at`.
-2. Block in the large shapes with a large, hard brush at full opacity, in the subject's own colours. Compare the proportions with the subject and correct them now; later it costs much more.
+2. Block in the large shapes with a large, hard brush at full opacity, in the subject's own colours, with `pressure: 1` so that filled shapes have no gaps. Compare the proportions with the subject and correct them now; later it costs much more.
 3. Add shadow and light as separate shapes with clear edges, then smaller shapes in smaller brushes. Follow the form: strokes run along a cheek, a fold or a hair, not across it.
 4. Soften only the edges that are soft in the subject.
 5. Put detail and the sharpest contrast last, where the eye goes, such as eyes and highlights. Hair, fur and grass are many thin strokes that start with pressure and end in none.

@@ -90,15 +90,21 @@ impl Canvas {
     pub fn snapped(&self, picture: &RgbImage) -> Self {
         /// How far off a side may be, in pixels.
         const REACH: i32 = 10;
-        let picture = Gray::of(picture);
+        self.on_edges(&Gray::of(picture), REACH)
+    }
+
+    /// The canvas with each side on the clearest edge of `picture` up to
+    /// `reach` pixels away, to half a pixel.
+    fn on_edges(&self, picture: &Gray, reach: i32) -> Self {
         let moved = |side: Side| {
-            let steps = (-REACH..=REACH).filter_map(|step| {
-                let there = side.moved(self, f64::from(step));
-                Some((side.step(&there, &picture)?, step))
+            let is = side.of(self);
+            let steps = (-2 * reach..=2 * reach).filter_map(|half| {
+                let step = ((is * 2.0).round() + f64::from(half)) / 2.0 - is;
+                Some((side.step(&side.moved(self, step), picture)?, step))
             });
             // The nearest of equally clear edges.
-            let best = steps.max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.abs().cmp(&a.1.abs())));
-            best.map_or(0.0, |(_, step)| f64::from(step))
+            let best = steps.max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.abs().total_cmp(&a.1.abs())));
+            best.map_or(0.0, |(_, step)| step)
         };
         let snapped = Side::ALL.iter().fold(*self, |canvas, side| side.moved(&canvas, moved(*side)));
         let skew = (snapped.width / snapped.w) / (snapped.height / snapped.h);
@@ -134,6 +140,8 @@ pub enum Found {
     Lost,
 }
 
+/// How far, in pixels, a found canvas may be off its edges.
+const NEAR_EDGE: i32 = 2;
 /// Pixels outside the canvas that count to it, so that its edges do.
 const MARGIN: f64 = 4.0;
 /// Pixels of the blocks that are compared one by one, and how much a block
@@ -254,7 +262,7 @@ impl Place {
         match view {
             Some(view) if view.is_none() && same_size => Found::Still,
             Some(view) => {
-                let mut place = Self::seen_in(canvas.seen(&view), &new);
+                let mut place = Self::seen_in(canvas.seen(&view).on_edges(&new, NEAR_EDGE), &new);
                 if !place.pane.sure && same_size {
                     let known = sure.then_some(region);
                     if let Some(area) =
@@ -515,6 +523,16 @@ enum Side {
 
 impl Side {
     const ALL: [Self; 4] = [Self::Left, Self::Right, Self::Top, Self::Bottom];
+
+    /// Where this side of `canvas` is.
+    fn of(self, canvas: &Canvas) -> f64 {
+        match self {
+            Self::Left => canvas.x,
+            Self::Right => canvas.x + canvas.w,
+            Self::Top => canvas.y,
+            Self::Bottom => canvas.y + canvas.h,
+        }
+    }
 
     /// `canvas` with this side `by` pixels further right or down.
     fn moved(self, canvas: &Canvas, by: f64) -> Canvas {

@@ -406,11 +406,11 @@ impl ComputerUse {
         let units = if canvas.is_some() { "units of the canvas" } else { "pixels of the window's picture" };
         let mut content = vec![
             text(&format!(
-                "x {:.0} to {:.0}, y {:.0} to {:.0}. The rulers are in {units}.",
-                shown[0],
-                shown[0] + shown[2],
-                shown[1],
-                shown[1] + shown[3]
+                "x {} to {}, y {} to {}. The rulers are in {units}.",
+                shown[0].round() as i64,
+                (shown[0] + shown[2]).round() as i64,
+                shown[1].round() as i64,
+                (shown[1] + shown[3]).round() as i64
             )),
             self.save_jpeg(picture).await?,
         ];

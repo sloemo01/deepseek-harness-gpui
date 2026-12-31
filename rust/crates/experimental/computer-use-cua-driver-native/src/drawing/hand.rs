@@ -168,10 +168,12 @@ fn tightest(bends: &[f64], lengths: &[f64], from: f64, to: f64) -> f64 {
 
 /// The pressure `along` a stroke `long` pixels long. Several values are
 /// spread evenly along it and change smoothly; a single one is held, while
-/// the pen comes down and lifts as a hand does.
+/// the pen comes down and lifts as a hand does. Full pressure is held from
+/// end to end, so that filled shapes have no gaps.
 pub fn pressure(values: &[f64], along: f64, long: f64) -> f64 {
     match values {
         [] => 0.0,
+        [full] if *full >= 1.0 => 1.0,
         [value] => {
             let touch = (TOUCH / long.max(1.0)).min(TOUCH_SHARE);
             let end = (along.min(1.0 - along) / touch).clamp(0.0, 1.0);
@@ -286,6 +288,7 @@ mod tests {
         assert_eq!(one(0.5), 0.8);
         assert!((one(0.0) - 0.24).abs() < 1e-9 && (one(1.0) - 0.24).abs() < 1e-9);
         assert!(one(0.03) < one(0.06));
+        assert_eq!((pressure(&[1.0], 0.0, 200.0), pressure(&[1.0], 1.0, 200.0)), (1.0, 1.0));
         // A dab presses with its value once it is down.
         assert_eq!(pressure(&[0.5], 0.5, 0.0), 0.5);
         assert_eq!(pressure(&[], 0.5, 10.0), 0.0);
