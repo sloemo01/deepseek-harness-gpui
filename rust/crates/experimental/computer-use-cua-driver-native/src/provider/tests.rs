@@ -1869,7 +1869,7 @@ async fn a_read_and_a_gesture_honour_no_picture() {
     let events = json!([{ "do": "move", "x": 5, "y": 5 }]);
     let sent = on_test(&provider, GESTURE, json!({ "events": events, "picture": false }));
     let said = joined(&sent.await.unwrap());
-    assert!(said.starts_with("Sent. What it did was not observed."), "{said}");
+    assert!(said.starts_with("Sent. What it did was not observed; get_window_state with picture: true shows the window."), "{said}");
     assert_eq!(reads_after_first(&calls).len(), 1);
     assert_eq!(kept.0.lock().unwrap().len(), 1);
 }

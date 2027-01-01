@@ -293,7 +293,7 @@ impl Observed<'_> {
                     (Some(false), _) => {
                         "No listed control changed; the picture was not compared."
                     }
-                    _ => "Sent. What it did was not observed.",
+                    _ => "Sent. What it did was not observed; get_window_state with picture: true shows the window.",
                 }
                 .into(),
             );
@@ -432,7 +432,7 @@ mod tests {
         let (said, unchanged) = line(sent(), Some("too_much_changed"), None);
         assert_eq!((said.as_str(), unchanged), ("Changed: most rows of the window.", false));
         let (said, unchanged) = line(sent(), Some("no_baseline"), None);
-        assert_eq!((said.as_str(), unchanged), ("Sent. What it did was not observed.", false));
+        assert_eq!((said.as_str(), unchanged), ("Sent. What it did was not observed; get_window_state with picture: true shows the window.", false));
 
         let confirmed = |committed: Value| {
             json!({ "effect": "confirmed", "committed": committed,

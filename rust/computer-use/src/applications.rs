@@ -131,6 +131,9 @@ fn installed(query: &str) -> Result<Value, String> {
         .cloned()
         .collect();
     if exact.is_empty() {
+        exact.extend(apps::app_at(path));
+    }
+    if exact.is_empty() {
         match nearly(query, all.iter().map(|app| [shown(app), app.name.as_str()])) {
             Ok(None) => {}
             Ok(Some(name)) => exact = all.iter().filter(|app| shown(app) == name).cloned().collect(),
@@ -317,6 +320,24 @@ mod tests {
         assert_eq!(nearly("Adobe Paint", both()), Ok(Some("Adobe Paint 2026")));
         assert_eq!(nearly("Paint 2026", both()), Ok(Some("Adobe Paint 2026")));
         assert_eq!(nearly("Paint", both()), Ok(Some("Adobe Paint 2026")));
+    }
+
+    #[test]
+    fn an_application_outside_the_usual_folders_is_found_by_its_path() {
+        let folder = std::env::temp_dir().join(format!("dsh-app-at-{}", std::process::id()));
+        let bundle = folder.join("Orbit.app");
+        std::fs::create_dir_all(bundle.join("Contents")).unwrap();
+        let path = bundle.to_str().unwrap();
+        assert!(installed(path).is_err());
+        let info = r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>
+            <key>CFBundleIdentifier</key><string>com.example.orbit</string><key>CFBundleName</key><string>Orbit</string></dict></plist>"#;
+        std::fs::write(bundle.join("Contents/Info.plist"), info).unwrap();
+        let found = installed(&format!("{path}/")).unwrap();
+        assert_eq!((found["bundleId"].as_str(), found["name"].as_str()), (Some("com.example.orbit"), Some("Orbit")));
+        assert_eq!(found["path"].as_str(), bundle.canonicalize().unwrap().to_str());
+        assert!(found["pid"].is_null());
+        assert!(installed("Orbit").is_err());
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

@@ -501,6 +501,10 @@ impl ComputerUse {
             }
             return Ok(output);
         }
+        if tool.name == "list_windows" && let Some(given) = arguments.as_object_mut() {
+            // Models also give it the options of get_window_state.
+            given.retain(|name, _| !matches!(name.as_str(), "max_elements" | "picture" | "query"));
+        }
         if tool.name == "list_windows"
             && arguments["pid"].is_null()
             && arguments["app"].as_str().is_none_or(|name| name.trim().is_empty())

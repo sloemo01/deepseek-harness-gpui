@@ -452,6 +452,35 @@ async fn control_center_opens_by_name_and_closes_once_when_the_turn_ends() {
     assert_eq!(times("close_control_center"), 1);
 }
 
+/// Models give it the options of `get_window_state`, which the driver refuses.
+#[tokio::test]
+async fn a_window_list_takes_the_options_of_a_read() {
+    let _live = LIVE.lock().await;
+    let requests = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let log = requests.clone();
+    let mut helper = Helper::new(PathBuf::new(), PathBuf::new());
+    helper.respond = Some(Box::new(move |call| {
+        let answer = match call["tool"].as_str().or(call["method"].as_str()).unwrap() {
+            "application" => json!({ "name": "One", "pid": 9, "bundleId": "com.example.one" }),
+            _ => json!({ "content": [text("listed")], "structuredContent": { "windows": [window(70)] } }),
+        };
+        log.lock().unwrap().push(call);
+        Ok(answer)
+    }));
+    let access = ApplicationAccess::new(CuaPermissionStore::memory(&[]).unwrap());
+    let provider = Arc::new(ComputerUse::new(helper, access, Arc::new(Agrees)));
+    provider.permitted.store(true, Ordering::Relaxed);
+    let agent = live_session("test-list-options");
+    begin_turn(&agent, 1);
+    let given = json!({ "app": "One", "on_screen_only": true, "max_elements": 50, "picture": false, "query": "Save" });
+    assert!(!act(&provider, &agent, "list_windows", given).await.is_error);
+    let requests = requests.lock().unwrap();
+    let list = requests.iter().rfind(|call| call["tool"] == "list_windows").unwrap();
+    let asked = list["arguments"].as_object().unwrap();
+    assert_eq!(asked["on_screen_only"], true);
+    assert!(["max_elements", "picture", "query"].iter().all(|name| !asked.contains_key(*name)), "{asked:?}");
+}
+
 /// Finder runs without a window when only the desktop is open.
 #[tokio::test]
 async fn reading_finder_without_a_window_opens_the_home_folder() {

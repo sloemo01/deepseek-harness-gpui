@@ -1046,6 +1046,26 @@ fn read_app_plist(plist_path: &std::path::Path) -> Option<AppInfo> {
     })
 }
 
+/// The application at the absolute path of its bundle, also outside the folders
+/// that [`list_all_apps`] scans.
+pub fn app_at(path: &str) -> Option<AppInfo> {
+    let bundle = std::path::Path::new(path);
+    if !bundle.is_absolute() || bundle.extension().is_none_or(|kind| !kind.eq_ignore_ascii_case("app")) {
+        return None;
+    }
+    let bundle = bundle.canonicalize().ok()?;
+    let mut app = read_app_plist(&bundle.join("Contents/Info.plist"))?;
+    let inside = |pid: &i32| {
+        path_of_pid(*pid).is_some_and(|path| bundle_root_of_executable(&path).map(std::path::Path::new) == Some(&bundle))
+    };
+    if let Some(pid) = all_pids().into_iter().find(inside) {
+        app.pid = pid;
+        app.running = true;
+    }
+    app.launch_path = Some(bundle.to_str()?.to_owned());
+    Some(app)
+}
+
 /// Return the pid of the process WindowServer has frontmost now. `None` if
 /// there isn't one (rare — e.g. screensaver).
 ///
