@@ -291,14 +291,89 @@ pub fn setup_estimate_lines(
         })
 }
 
-/// Recognition language names: known BCP-ish hints are localized, unknown Host
-/// capabilities remain verbatim.
+/// Languages by the name their speakers use, for codes that no dictionary has.
+const NATIVE_NAMES: &[(&str, &str)] = &[
+    ("zh-Hant", "繁體中文"),
+    ("af", "Afrikaans"),
+    ("az", "Azərbaycanca"),
+    ("bs", "Bosanski"),
+    ("cs", "Čeština"),
+    ("da", "Dansk"),
+    ("et", "Eesti"),
+    ("fi", "Suomi"),
+    ("hr", "Hrvatski"),
+    ("hu", "Magyar"),
+    ("id", "Bahasa Indonesia"),
+    ("is", "Íslenska"),
+    ("it", "Italiano"),
+    ("ku", "Kurmancî"),
+    ("lt", "Lietuvių"),
+    ("lv", "Latviešu"),
+    ("ms", "Bahasa Melayu"),
+    ("nl", "Nederlands"),
+    ("no", "Norsk bokmål"),
+    ("no-Nynorsk", "Norsk nynorsk"),
+    ("pl", "Polski"),
+    ("ro", "Română"),
+    ("sk", "Slovenčina"),
+    ("sl", "Slovenščina"),
+    ("sq", "Shqip"),
+    ("sr-Latn", "Srpski (latinica)"),
+    ("sv", "Svenska"),
+    ("tk", "Türkmençe"),
+    ("tr", "Türkçe"),
+    ("uz", "Oʻzbekcha"),
+    ("vi", "Tiếng Việt"),
+    ("ba", "Башҡортса"),
+    ("be", "Беларуская"),
+    ("bg", "Български"),
+    ("el", "Ελληνικά"),
+    ("hy", "Հայերեն"),
+    ("ka", "ქართული"),
+    ("kk", "Қазақша"),
+    ("ky", "Кыргызча"),
+    ("mk", "Македонски"),
+    ("mn", "Монгол"),
+    ("sr", "Српски"),
+    ("tg", "Тоҷикӣ"),
+    ("tt", "Татарча"),
+    ("uk", "Українська"),
+    ("uz-Cyrl", "Ўзбекча"),
+    ("am", "አማርኛ"),
+    ("ar", "العربية"),
+    ("as", "অসমীয়া"),
+    ("bn", "বাংলা"),
+    ("fa", "فارسی"),
+    ("gu", "ગુજરાતી"),
+    ("he", "עברית"),
+    ("hi", "हिन्दी"),
+    ("km", "ខ្មែរ"),
+    ("kn", "ಕನ್ನಡ"),
+    ("ku-Sorani", "کوردیی ناوەندی"),
+    ("lo", "ລາວ"),
+    ("ml", "മലയാളം"),
+    ("mr", "मराठी"),
+    ("my", "မြန်မာ"),
+    ("or", "ଓଡ଼ିଆ"),
+    ("pa", "ਪੰਜਾਬੀ"),
+    ("si", "සිංහල"),
+    ("ta", "தமிழ்"),
+    ("te", "తెలుగు"),
+    ("th", "ไทย"),
+    ("ur", "اردو"),
+];
+
+/// Recognition language names: known BCP-ish hints are localized, others carry
+/// their own name, and unknown Host capabilities remain verbatim.
 pub fn language_name(language: &str, locale: VoiceLocale) -> String {
     match language {
         "auto" | "zh" | "en" | "yue" | "ja" | "es" | "fr" | "de" | "ru" | "pt" | "ko" => {
             translate(locale, language, &[])
         }
-        _ => language.to_owned(),
+        _ => {
+            let native = NATIVE_NAMES.iter().find(|(code, _)| *code == language);
+            native.map_or(language, |(_, name)| *name).to_owned()
+        }
     }
 }
 

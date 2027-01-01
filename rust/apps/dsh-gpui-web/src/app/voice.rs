@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use dsh_experimental_client_ui_voice_input::units::u077a::{
-    RecordingErrorKind, RemoteResult, SpeechCatalog, SpeechProviderLocation, SpeechReadinessMirror, SpeechSelection, TokenSpan, Transcript,
+    RecordingErrorKind, RemoteResult, SpeechCatalog, SpeechProviderLocation, SpeechReadiness, SpeechReadinessMirror, SpeechSelection, StreamedSpeech, StreamedWords, TokenSpan, Transcript,
     TranscriptionOutcome, TranscriptionRequest, VoiceCaptureDevice, VoiceDraftActions,
     VoiceFailure, VoiceInputEvent, VoiceInputRuntime, VoiceInputView, VoiceLocale, VoiceTriggerAction,
     VoiceUiPhase, RuntimeConversionOutcome, audio_base64, encode_wave, setup_needs_installation,
@@ -223,6 +223,34 @@ async fn heard(samples: &[f32], selection: &SpeechSelection) -> Result<String, S
         .await
         .map(|transcript| transcript.text)
         .map_err(|error| error.to_string())
+}
+
+/// Send `samples` of a stream and get its words; with `last`, all are final.
+async fn streamed(
+    stream: live::Stream,
+    samples: &[f32],
+    last: bool,
+    selection: &SpeechSelection,
+) -> Result<StreamedWords, String> {
+    let audio_base64 = if samples.is_empty() { String::new() } else { audio_base64(&encode_wave(samples)) };
+    let request = StreamedSpeech {
+        stream: stream.name.to_string(),
+        from: stream.from,
+        start: stream.next,
+        seen: stream.seen,
+        last,
+        audio_base64,
+        provider_id: selection.provider_id.clone(),
+        language: selection.language.clone(),
+    };
+    transport::unary("speech/hear", json!({ "request": request })).await.map_err(|error| error.to_string())
+}
+
+/// Whether the recognizer of `selection` hears a dictation piece by piece.
+fn streams(readiness: &SpeechReadiness, selection: &SpeechSelection) -> bool {
+    readiness.catalog.as_ref().is_some_and(|catalog| {
+        catalog.providers.iter().any(|provider| provider.id == selection.provider_id && provider.streams)
+    })
 }
 
 impl Hero {
@@ -673,7 +701,7 @@ impl Hero {
     }
 
     /// Transcribe what was said since the last settled phrase, once enough of
-    /// it is new.
+    /// it is new. A recognizer with streams gets only the new part.
     fn voice_listen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(active) = self.voice.runtime.controller().active().cloned() else {
             return;
@@ -681,6 +709,7 @@ impl Hero {
         let Some(mic) = self.voice.current.borrow().clone() else {
             return;
         };
+        let streams = streams(self.voice.readiness.state(), &active.selection);
         let Some((session, live)) = &mut self.voice.live else {
             return;
         };
@@ -692,6 +721,34 @@ impl Hero {
             audio.forget(from);
             audio.samples_from(from).to_vec()
         });
+        if streams {
+            let Some((round, stream)) = live.piece(&tail) else {
+                return;
+            };
+            cx.spawn_in(window, async move |this, cx| {
+                let answer = streamed(stream, &tail[stream.next - from..], false, &active.selection).await;
+                let _ = this.update_in(cx, |this, window, cx| {
+                    let current = this.voice.runtime.controller().active().map(|now| now.generation);
+                    let Some((session, live)) = &mut this.voice.live else {
+                        return;
+                    };
+                    if current != Some(active.generation) || *session != this.turn.session {
+                        return;
+                    }
+                    let Ok(words) = answer else {
+                        live.broken(&round);
+                        return;
+                    };
+                    let round = Live::answered(round, words.count, words.from);
+                    let editor = this.composer.read(cx).editor();
+                    if write_live(live, &round, &words.settled, &words.open, &editor, cx) {
+                        this.sync_composer(window, cx);
+                    }
+                });
+            })
+            .detach();
+            return;
+        }
         let Some(round) = live.round(&tail) else {
             return;
         };
@@ -825,6 +882,7 @@ impl Hero {
             return;
         };
         // Only what is not settled yet is still to be transcribed.
+        let mut ending = None;
         let mic = self.voice.current.borrow().clone();
         if let (Some((_, live)), Some(mic)) = (&mut self.voice.live, mic) {
             live.interrupt();
@@ -837,6 +895,9 @@ impl Hero {
                 self.voice_leave(window, cx);
                 return;
             }
+            ending = live
+                .stream()
+                .map(|stream| (stream, mic.recording(|audio| audio.samples_from(stream.next).to_vec())));
         }
         let RuntimeConversionOutcome::Submit(request) =
             self.voice.runtime.finish_capture_now(voice_locale(cx))
@@ -845,31 +906,38 @@ impl Hero {
             return;
         };
         self.voice_refresh(window, cx);
-        self.voice_transcribe(generation, request, window, cx);
+        self.voice_transcribe(generation, request, ending, window, cx);
     }
 
     fn voice_transcribe(
         &mut self,
         generation: u64,
         request: TranscriptionRequest,
+        ending: Option<(live::Stream, Vec<f32>)>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let last = self.voice.live.as_ref().map(|(_, live)| live.last());
+        let selection = self.voice.runtime.controller().active().map(|active| active.selection.clone());
         cx.spawn_in(window, async move |this, cx| {
             if !this.update(cx, |this, _| {
                 this.voice.can_submit(generation, VoiceUiPhase::Transcribing)
             }).unwrap_or(false) {
                 return;
             }
-            let result = transport::unary::<Transcript>(
-                "speech/transcribe",
-                json!({ "request": request }),
-            )
-            .await;
-            let result = match result {
-                Ok(transcript) => RemoteResult::Ok(transcript),
-                Err(error) => RemoteResult::Err(error),
+            let ended = match ending.zip(selection) {
+                Some(((stream, samples), selection)) => streamed(stream, &samples, true, &selection).await.ok(),
+                None => None,
+            };
+            let result = match ended {
+                Some(words) => {
+                    RemoteResult::Ok(Transcript { text: words.settled, audio_seconds: 0.0, inference_seconds: 0.0 })
+                }
+                // Without a stream, or when it is gone, the rest is heard in one go.
+                None => match transport::unary::<Transcript>("speech/transcribe", json!({ "request": request })).await {
+                    Ok(transcript) => RemoteResult::Ok(transcript),
+                    Err(error) => RemoteResult::Err(error),
+                },
             };
             let _ = this.update_in(cx, |this, window, cx| {
                 // Read the language before `with_draft` lends the context to

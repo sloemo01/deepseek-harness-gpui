@@ -2,7 +2,9 @@
 //!
 //! The recording is transcribed again and again from the last settled sample
 //! on, and each answer replaces the words of the one before. A pause settles
-//! them: the next answer starts after it. [`Live`] owns which samples to send
+//! them: the next answer starts after it. A recognizer that hears a dictation
+//! piece by piece gets each sample once instead, and says itself which words
+//! are final ([`Stream`]). [`Live`] owns which samples to send
 //! and which bytes of the draft are still open; it holds no editor and no
 //! microphone, so every rule here runs in a test.
 
@@ -34,6 +36,20 @@ pub(super) struct Round {
     epoch: u64,
     pub settle: Option<Range<usize>>,
     pub open: Option<Range<usize>>,
+    /// Where the stream stands once the round is written.
+    stream: Option<Stream>,
+}
+
+/// Where a dictation stands with a recognizer that hears it piece by piece.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Stream {
+    pub name: uuid::Uuid,
+    /// Its first sample.
+    pub from: usize,
+    /// The next sample to send.
+    pub next: usize,
+    /// Final sentences that are in the draft.
+    pub seen: usize,
 }
 
 /// The draft after a round: its text, the caret, and the bytes that are new.
@@ -61,6 +77,7 @@ pub(super) struct Live {
     covered: usize,
     /// Rounds of another epoch are stale.
     epoch: u64,
+    stream: Option<Stream>,
     busy: bool,
     heard: bool,
     edited: bool,
@@ -77,6 +94,7 @@ impl Live {
             asked: 0,
             covered: 0,
             epoch: 0,
+            stream: None,
             busy: false,
             heard: false,
             edited: false,
@@ -122,17 +140,67 @@ impl Live {
         };
         let from = self.from;
         let round = if tail.len() >= PHRASE && tail.len() - speech.end >= PAUSE {
-            Round { epoch: self.epoch, settle: Some(from..end), open: None }
+            Round { epoch: self.epoch, settle: Some(from..end), open: None, stream: None }
         } else if tail.len() >= LONGEST {
             let cut = from + quietest(tail);
-            Round { epoch: self.epoch, settle: Some(from..cut), open: Some(cut..end) }
+            Round { epoch: self.epoch, settle: Some(from..cut), open: Some(cut..end), stream: None }
         } else if speech.len() >= SHORTEST {
-            Round { epoch: self.epoch, settle: None, open: Some(from..end) }
+            Round { epoch: self.epoch, settle: None, open: Some(from..end), stream: None }
         } else {
             return None;
         };
         self.busy = true;
         Some(round)
+    }
+
+    /// Start a round of a stream over `tail`, the samples from [`Self::from`]
+    /// on: the ones from the returned `next` on are to be sent. A stream begins
+    /// with the first speech, and hears the silence after it too.
+    pub(super) fn piece(&mut self, tail: &[f32]) -> Option<(Round, Stream)> {
+        let end = self.from + tail.len();
+        self.asked = end;
+        let quiet = silent(tail);
+        let mut stream = self.stream;
+        if quiet && self.words.is_empty() {
+            // Nothing said since the last sentence: keep only a short lead.
+            let sent = stream.map_or(end, |stream| stream.next);
+            self.from = end.saturating_sub(LEAD).min(sent).max(self.from);
+        }
+        if stream.is_none() && !quiet {
+            stream = Some(Stream { name: uuid::Uuid::new_v4(), from: self.from, next: self.from, seen: 0 });
+            self.stream = stream;
+        }
+        let stream = stream?;
+        self.busy = true;
+        Some((Round { epoch: self.epoch, settle: None, open: Some(stream.next..end), stream: Some(stream) }, stream))
+    }
+
+    /// `round` with what its answer says: `count` sentences are final, and
+    /// their audio ends at sample `from`.
+    pub(super) fn answered(round: Round, count: usize, from: usize) -> Round {
+        let (Some(stream), Some(sent)) = (round.stream, &round.open) else {
+            return round;
+        };
+        Round {
+            settle: (count > stream.seen).then_some(stream.from..from),
+            open: Some(from..sent.end),
+            stream: Some(Stream { next: sent.end, seen: count, ..stream }),
+            ..round
+        }
+    }
+
+    /// The stream under way, to be told its end.
+    pub(super) fn stream(&self) -> Option<Stream> {
+        self.stream
+    }
+
+    /// The stream of `round` is gone. The next round begins another one with
+    /// all the audio that is not settled.
+    pub(super) fn broken(&mut self, round: &Round) {
+        if !self.stale(round) {
+            self.busy = false;
+            self.stream = None;
+        }
     }
 
     /// The round failed; the same audio is tried again with the next.
@@ -150,7 +218,7 @@ impl Live {
 
     /// The round that settles everything still open.
     pub(super) fn last(&self) -> Round {
-        Round { epoch: self.epoch, settle: Some(self.from..self.from), open: None }
+        Round { epoch: self.epoch, settle: Some(self.from..self.from), open: None, stream: self.stream }
     }
 
     /// Whether the words of `round` have no place any more.
@@ -181,6 +249,7 @@ impl Live {
             self.words = caret..caret;
             self.from = self.covered.max(self.from);
             self.interrupt();
+            self.stream = None;
         }
         self.shown = text.to_owned();
     }
@@ -192,6 +261,7 @@ impl Live {
             return None;
         }
         self.busy = false;
+        self.stream = round.stream;
         let before = self.shown.clone();
         let old = self.words.clone();
         let mut at = old.clone();
@@ -359,6 +429,74 @@ mod tests {
         assert_eq!(live.from(), tail.len());
         let more = hear(&mut live, &talk(1.0), "", "And more", 12);
         assert_eq!(more.text, "Hello world. And more");
+    }
+
+    /// Send the next piece of `tail` and write its answer.
+    fn stream(live: &mut Live, tail: &[f32], settled: &str, count: usize, from: usize, open: &str) -> Write {
+        let (round, _) = live.piece(tail).expect("a stream");
+        let caret = live.shown().len();
+        live.write(&Live::answered(round, count, from), settled, open, caret).expect("a change")
+    }
+
+    #[test]
+    fn a_stream_gets_each_sample_once_and_settles_sentence_by_sentence() {
+        let mut live = Live::new("", 0..0);
+        assert_eq!(live.piece(&quiet(2.0)), None, "nothing said yet");
+        let begin = RATE * 2 - LEAD;
+        assert_eq!(live.from(), begin);
+        let (round, first) = live.piece(&talk(1.0)).unwrap();
+        assert_eq!((first.from, first.next, first.seen), (begin, begin, 0));
+        assert!(!live.due(RATE * 10));
+        assert_eq!(live.write(&Live::answered(round, 0, begin), "", "Hello.", 0).unwrap().text, "Hello");
+        assert_eq!(live.from(), begin, "kept until it is final");
+
+        let (round, next) = live.piece(&talk(2.0)).unwrap();
+        assert_eq!((next.name, next.next), (first.name, begin + RATE));
+        let write = live.write(&Live::answered(round, 1, begin + RATE), "Hello world.", "And", 5).unwrap();
+        assert_eq!(write.text, "Hello world. And");
+        assert_eq!(live.from(), begin + RATE);
+        let write = stream(&mut live, &talk(2.0), "", 1, begin + RATE, "And more");
+        assert_eq!(write.text, "Hello world. And more");
+        assert_eq!(live.stream().map(|stream| (stream.next, stream.seen)), Some((begin + RATE * 3, 1)));
+    }
+
+    #[test]
+    fn the_end_of_a_stream_settles_the_rest_and_drops_the_answer_under_way() {
+        let mut live = Live::new("", 0..0);
+        stream(&mut live, &talk(1.0), "", 0, 0, "hello wor");
+        let (late, _) = live.piece(&talk(1.3)).unwrap();
+        live.interrupt();
+        let ending = live.stream().unwrap();
+        assert_eq!((ending.next, ending.seen), (RATE, 0), "what was not answered is sent again");
+        assert_eq!(live.write(&Live::answered(late, 1, 9), "Wrong.", "", 9), None);
+        let last = live.last();
+        assert_eq!(live.write(&last, "Hello world.", "", 9).unwrap().text, "Hello world.");
+    }
+
+    #[test]
+    fn a_stream_that_is_gone_or_typed_into_begins_again_without_a_gap() {
+        let mut live = Live::new("", 0..0);
+        stream(&mut live, &talk(2.0), "One.", 1, RATE, "two");
+        let (round, old) = live.piece(&talk(1.5)).unwrap();
+        live.broken(&round);
+        let (round, new) = live.piece(&talk(2.0)).unwrap();
+        assert!(new.name != old.name && (new.from, new.next, new.seen) == (RATE, RATE, 0));
+        assert_eq!(live.write(&Live::answered(round, 0, RATE), "", "two three", 8).unwrap().text, "One. two three");
+
+        live.reconcile("One. two tree", 13);
+        assert_eq!((live.stream(), live.from()), (None, RATE * 3));
+        assert_eq!(stream(&mut live, &talk(1.0), "", 0, RATE * 3, "four").text, "One. two tree four");
+    }
+
+    #[test]
+    fn a_pause_in_a_stream_does_not_pile_up() {
+        let mut live = Live::new("", 0..0);
+        stream(&mut live, &talk(1.0), "One.", 1, RATE, "");
+        let (round, _) = live.piece(&quiet(1.0)).unwrap();
+        assert_eq!(live.from(), RATE, "not sent yet");
+        assert_eq!(live.write(&Live::answered(round, 1, RATE), "", "", 4), None);
+        live.piece(&quiet(1.3)).unwrap();
+        assert_eq!(live.from(), RATE * 2);
     }
 
     #[test]

@@ -5745,10 +5745,10 @@ impl BrowserBackend {
                     }
                 }
             },
-            speech: Arc::new(crate::speech::SpeechHost::new(crate::speech::sensevoice_config(
-                state_root,
-                &plugin_profile_dir,
-            )?)),
+            speech: Arc::new(crate::speech::SpeechHost::new(
+                crate::speech::sensevoice_config(state_root, &plugin_profile_dir)?,
+                crate::speech::tiny_config(state_root),
+            )),
             host_event_bus,
             schedule,
             schedule_host,
@@ -23691,7 +23691,7 @@ fn require_plugin_market_owner(invocation: &GatewayInvocation) -> Result<(), Rem
 /// the namespace as absent.
 fn register_speech(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<BrowserBackend>) {
     use dsh_experimental_client_ui_voice_input::units::u077a::types::{
-        SpeechPreparationOptions, SpeechSelectionPatch, TranscriptionRequest,
+        SpeechPreparationOptions, SpeechSelectionPatch, StreamedSpeech, TranscriptionRequest,
     };
     let host = backend.speech.clone();
     let gate = {
@@ -23756,6 +23756,17 @@ fn register_speech(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<Brows
                     "audioSeconds": transcript.audio_seconds,
                     "inferenceSeconds": transcript.inference_seconds,
                 }))
+            })
+        })
+    });
+    register_unary_required(dispatcher, "speech", "hear", vec!["request"], {
+        let (host, gate) = (host.clone(), gate.clone());
+        Arc::new(move |args, _invocation| {
+            let (host, gate) = (host.clone(), gate.clone());
+            Box::pin(async move {
+                gate()?;
+                let request: StreamedSpeech = decode(&args, 0, "speech/hear request")?;
+                encode(host.hear(&request).await.map_err(speech_failure)?)
             })
         })
     });

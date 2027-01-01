@@ -438,6 +438,7 @@ mod tests {
                 name: "SenseVoice".into(),
                 location: SpeechProviderLocation::HostLocal,
                 languages: vec!["auto".into(), "zh".into()],
+                streams: false,
                 setup_estimate: None,
                 download_sources: None,
                 preparation: SpeechPreparationState::simple(

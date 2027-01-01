@@ -135,6 +135,7 @@ pub fn viewer_global_role() -> Arc<RemoteAccessRole> {
             "speech/cancelPreparation",
             "speech/catalog",
             "speech/follow",
+            "speech/hear",
             "speech/prepare",
             "speech/transcribe",
             "workspace/follow",

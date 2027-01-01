@@ -56,6 +56,7 @@ pub fn viewer_endpoint_class(endpoint: &str) -> ViewerEndpointClass {
         "speech/cancelPreparation" => ViewerEndpointClass::ReaderGlobalRead,
         "speech/catalog" => ViewerEndpointClass::ReaderGlobalRead,
         "speech/follow" => ViewerEndpointClass::ReaderGlobalRead,
+        "speech/hear" => ViewerEndpointClass::ReaderGlobalRead,
         "speech/prepare" => ViewerEndpointClass::ReaderGlobalRead,
         "speech/transcribe" => ViewerEndpointClass::ReaderGlobalRead,
         "commands/list" => ViewerEndpointClass::ReaderSessionRead,
@@ -306,6 +307,7 @@ pub const VIEWER_ENDPOINT_CLASS_TABLE: &[(&str, ViewerEndpointClass)] = &[
     ),
     ("speech/catalog", ViewerEndpointClass::ReaderGlobalRead),
     ("speech/follow", ViewerEndpointClass::ReaderGlobalRead),
+    ("speech/hear", ViewerEndpointClass::ReaderGlobalRead),
     ("speech/prepare", ViewerEndpointClass::ReaderGlobalRead),
     ("speech/transcribe", ViewerEndpointClass::ReaderGlobalRead),
     ("commands/list", ViewerEndpointClass::ReaderSessionRead),
@@ -695,7 +697,7 @@ mod tests {
 
     #[test]
     fn table_preserves_complete_source_order_and_classes() {
-        assert_eq!(VIEWER_ENDPOINT_CLASS_TABLE.len(), 208);
+        assert_eq!(VIEWER_ENDPOINT_CLASS_TABLE.len(), 209);
         assert_eq!(
             viewer_endpoint_class("session/prompt"),
             ViewerEndpointClass::ReaderSessionInput

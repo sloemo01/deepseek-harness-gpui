@@ -62,12 +62,12 @@ pub use runtime::{
 };
 pub use style::{VOICE_INPUT_CSS, VoiceCssRule};
 pub use types::{
-    SpeechSelectionMode, SpeechUnavailableReason,
     RemoteResult, SpeechCatalog, SpeechDownloadFailure, SpeechDownloadFailureReason,
     SpeechPreparationOptions, SpeechPreparationPhase, SpeechPreparationState,
     SpeechPreparationStep, SpeechPreparationStepKind, SpeechPreparationStepStatus,
     SpeechProviderId, SpeechProviderLocation, SpeechProviderView, SpeechReadiness, SpeechSelection,
-    SpeechSelectionPatch, SpeechSetupEstimate, TokenSpan, Transcript, TranscriptionRequest,
+    SpeechSelectionMode, SpeechSelectionPatch, SpeechSetupEstimate, SpeechUnavailableReason,
+    StreamedSpeech, StreamedWords, TokenSpan, Transcript, TranscriptionRequest,
 };
 pub use view::{
     CaptureActionPresentation, CaptureContentPresentation, CaptureRowPresentation,

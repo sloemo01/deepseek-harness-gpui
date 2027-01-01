@@ -80,6 +80,23 @@ fn selection_guidance_and_activation_follow_host_readiness() {
 }
 
 #[test]
+fn a_chosen_provider_offers_its_own_languages_and_the_one_that_is_set() {
+    let mut state = snapshot();
+    let offered = |state: &SpeechReadiness| {
+        let preferences = voice_preferences_presentation(state, false, VoiceLocale::En).unwrap();
+        preferences.language_options
+    };
+    let catalog = state.catalog.as_mut().unwrap();
+    catalog.selection.mode = SpeechSelectionMode::Explicit;
+    let codes = |options: Vec<(String, String)>| options.into_iter().map(|(code, _)| code).collect::<Vec<_>>();
+    assert_eq!(codes(offered(&state)), ["auto", "zh", "en", "ja", "da"]);
+    state.catalog.as_mut().unwrap().selection.provider_id = "second".into();
+    let options = offered(&state);
+    assert!(options.contains(&("it".into(), "Italiano".into())));
+    assert_eq!(codes(options), ["en", "ko", "da", "it"]);
+}
+
+#[test]
 fn automatic_menu_order_differs_from_card_order_and_retains_language_hint() {
     let state = snapshot();
     let page = voice_preparation_page_presentation(

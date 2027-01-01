@@ -626,12 +626,15 @@ pub fn provider_label(provider: &SpeechProviderView, locale: VoiceLocale) -> Str
     translate(locale, label, &[("name", &provider.name)])
 }
 
-/// Offer the union, not just the resolved provider's languages. Unknown
-/// language codes follow the preferred order in first-seen provider order.
+/// The languages of the chosen provider and the one that is set, or those of
+/// all providers while the Host chooses. Unknown language codes follow the
+/// preferred order in first-seen provider order.
 fn offered_languages(catalog: &crate::units::u077a::types::SpeechCatalog) -> Vec<&str> {
     const ORDER: [&str; 11] = ["auto", "zh", "en", "ja", "es", "fr", "de", "ru", "pt", "yue", "ko"];
     let mut languages = Vec::new();
-    for code in catalog.providers.iter().flat_map(|p| &p.languages) {
+    let explicit = catalog.selection.mode == SpeechSelectionMode::Explicit;
+    let offered = |p: &&SpeechProviderView| !explicit || p.id == catalog.selection.provider_id;
+    for code in catalog.providers.iter().filter(offered).flat_map(|p| &p.languages).chain([&catalog.selection.language]) {
         if !languages.contains(&code.as_str()) {
             languages.push(code.as_str());
         }
@@ -844,6 +847,7 @@ mod tests {
                     name: "SenseVoice".into(),
                     location: SpeechProviderLocation::HostLocal,
                     languages: vec!["auto".into(), "zh".into()],
+                    streams: false,
                     setup_estimate: None,
                     download_sources: None,
                     preparation: SpeechPreparationState::simple(phase),

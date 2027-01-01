@@ -273,6 +273,9 @@ pub struct SpeechProviderView {
     pub name: String,
     pub location: SpeechProviderLocation,
     pub languages: Vec<String>,
+    /// Whether it hears a dictation piece by piece (`speech/hear`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub streams: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setup_estimate: Option<SpeechSetupEstimate>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -365,6 +368,40 @@ pub struct TranscriptionRequest {
     pub language: Option<String>,
 }
 
+/// The next piece of a dictation that goes on. Places are samples of the
+/// recording: 16 kHz, mono.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StreamedSpeech {
+    /// The dictation, named by the client.
+    pub stream: String,
+    /// Where the dictation begins.
+    pub from: usize,
+    /// Where this piece begins. The Host skips what it heard before.
+    pub start: usize,
+    /// How many final sentences the client has.
+    pub seen: usize,
+    /// The recording ends with this piece.
+    pub last: bool,
+    /// A WAV recording, or nothing at the end.
+    pub audio_base64: String,
+    pub provider_id: SpeechProviderId,
+    pub language: String,
+}
+
+/// The words of a dictation so far.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StreamedWords {
+    /// Final sentences after the ones the client has.
+    pub settled: String,
+    /// How many final sentences there are.
+    pub count: usize,
+    /// Words that the next answer replaces.
+    pub open: String,
+    /// Where the audio of the final sentences ends.
+    pub from: usize,
+}
+
 /// Final transcription; an empty string means no speech was recognized.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -416,6 +453,7 @@ mod tests {
                 name: "SenseVoiceSmall".into(),
                 location: SpeechProviderLocation::HostLocal,
                 languages: vec!["auto".into(), "zh".into()],
+                streams: false,
                 setup_estimate: Some(SpeechSetupEstimate {
                     recommended_disk_bytes: 5_000_000_000,
                     expected_memory_bytes: 2_000_000_000,
