@@ -964,8 +964,10 @@ impl Tool for GetWindowStateTool {
         // before acting. Every action still revalidates — this is advisory,
         // not a promise. Old consumers ignore the extra field.
         // A display-only frame cannot ground input, so skip the input probe:
-        // previews poll several times a second.
-        if !display_only {
+        // previews poll several times a second. The view drops the section from
+        // an ordinary answer, so it is gathered only for one that keeps it.
+        let keeps_report = view.verbose || view.full_output || structured["degraded"] == true;
+        if !display_only && keeps_report {
             let capture_available = screenshot_dims.is_some();
             let report = tokio::task::spawn_blocking(move || {
                 let facts = crate::ax::exact_target::gather_background_facts(pid, window_id, None);
