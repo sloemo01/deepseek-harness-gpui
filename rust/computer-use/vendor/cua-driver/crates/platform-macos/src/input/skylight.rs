@@ -92,6 +92,13 @@ impl KeyFocus {
     fn settled_on(self, target: u32) -> bool {
         self.routes_to(target) && self.element_window.is_some()
     }
+
+    /// No window but `target` holds the focus. A popover or a dialog that does
+    /// may close when its application sees a click in another window.
+    fn only_in(self, target: u32) -> bool {
+        self.window.is_none_or(|window| window.is(target))
+            && self.element_window.is_none_or(|window| window == target)
+    }
 }
 
 /// Make `target` the app's key window and PROVE it before any key is posted.
@@ -1324,10 +1331,20 @@ fn forget_key_for_press() {
     }
 }
 
+/// How long AppKit takes to handle a record, before the next one or a press.
+const PRESS_RECORD_SETTLE: std::time::Duration = std::time::Duration::from_millis(40);
+
 /// Make `target_wid` its application's key window for a press behind the
-/// person's window. Returns whether AppKit needs time to take it in, which it
-/// does not for the presses that follow at once in the same window.
-pub fn make_key_for_press(target_pid: pid_t, target_wid: u32) -> bool {
+/// person's window, and wait until AppKit took it in, which it has already for
+/// the presses that follow at once in the same window.
+///
+/// The focus record makes the application active. Whether a window of it that
+/// was never in front then becomes key depends on the application in front:
+/// behind Chrome it does not, and the action of a control without a target is
+/// lost. The make-key records always do it. They reach the application as a
+/// click outside of everything, so `in_menu` leaves them out for a press in an
+/// open menu, as does another window of the application with the focus.
+pub fn make_key_for_press(target_pid: pid_t, target_wid: u32, in_menu: bool) {
     let front = crate::apps::frontmost_pid();
     let now = std::time::Instant::now();
     let mut last = KEY_FOR_PRESS.lock().unwrap_or_else(|error| error.into_inner());
@@ -1335,11 +1352,31 @@ pub fn make_key_for_press(target_pid: pid_t, target_wid: u32) -> bool {
         (pid, window, was_front) == (target_pid, target_wid, front) && now - at < STAYS_KEY
     });
     drop(last.take());
+    let alone = !still && !in_menu && key_focus_of_pid(target_pid).only_in(target_wid);
     if !activate_without_raise_with(target_pid, target_wid, false) {
-        return false;
+        return;
+    }
+    if !still {
+        std::thread::sleep(PRESS_RECORD_SETTLE);
+        if alone {
+            post_make_key_records(target_pid, target_wid);
+        }
+        std::thread::sleep(PRESS_RECORD_SETTLE);
     }
     *last = Some((target_pid, target_wid, front, now));
-    !still
+}
+
+/// Post only the make-key record pair for `wid` to `pid`.
+fn post_make_key_records(pid: pid_t, wid: u32) {
+    let Some(post) = post_event_record_to_fn() else { return };
+    let mut psn = [0u8; 8];
+    if !get_process_psn_for_window(wid, pid, &mut psn) {
+        return;
+    }
+    for event_kind in [0x01, 0x02] {
+        let record = make_key_window_record(wid, event_kind);
+        note_post_status(unsafe { post(psn.as_ptr() as *const c_void, record.as_ptr()) });
+    }
 }
 
 /// Undo [`post_window_key_records`] for an app that was never frontmost: post
@@ -2287,6 +2324,25 @@ mod key_prime_tests {
             window: Some(AxWindowId::sheet(15304, 167)),
             element_window: Some(15304),
         }
+    }
+
+    /// The make-key records look like a click to the application, which could
+    /// close what holds the focus now.
+    #[test]
+    fn a_press_makes_its_window_key_only_while_no_other_holds_the_focus() {
+        for (focus, alone) in [
+            (at(None, None), true),
+            (at(Some(70), None), true),
+            (at(Some(70), Some(70)), true),
+            // A popover: the document is still the focused window.
+            (at(Some(70), Some(71)), false),
+            (at(Some(71), Some(71)), false),
+            (at(None, Some(71)), false),
+        ] {
+            assert_eq!(focus.only_in(70), alone, "{focus:?}");
+        }
+        assert!(!sheet_focused().only_in(167));
+        assert!(sheet_focused().only_in(15304));
     }
 
     /// Keys addressed to the window go to its open sheet, and keys addressed

@@ -2468,15 +2468,13 @@ fn press_needs_key_window(action: &str, front_pid: Option<i32>, pid: i32, native
 }
 
 /// Make the target window AppKit-key without raising it, activating the app
-/// or taking key status from the user's window (the focus record only, as the
-/// background pixel click does), then let AppKit settle.
-fn prime_key_window_for_background_press(pid: i32, window_id: u32, action: &str) {
+/// or taking key status from the user's window, then let AppKit settle. `role`
+/// is the pressed element's.
+fn prime_key_window_for_background_press(pid: i32, window_id: u32, action: &str, role: &str) {
     let native = !super::type_text::is_browser_pid(pid)
         && !crate::browser::electron_js::ElectronJs::is_electron(pid);
-    if press_needs_key_window(action, apps::frontmost_pid(), pid, native)
-        && crate::input::skylight::make_key_for_press(pid, window_id)
-    {
-        std::thread::sleep(std::time::Duration::from_millis(80));
+    if press_needs_key_window(action, apps::frontmost_pid(), pid, native) {
+        crate::input::skylight::make_key_for_press(pid, window_id, role.starts_with("AXMenu"));
     }
 }
 
@@ -2987,7 +2985,7 @@ fn perform_ax_click(
         .then(|| unsafe { window_before_open(element) })
         .flatten();
     if !foreground {
-        prime_key_window_for_background_press(pid, window_id, ax_action);
+        prime_key_window_for_background_press(pid, window_id, ax_action, &role);
     }
     let page = (watch_page && !foreground && ax_action == "AXPress")
         .then(|| unsafe { crate::ax::web_effect::PageProbe::before_press(pid, element) })
