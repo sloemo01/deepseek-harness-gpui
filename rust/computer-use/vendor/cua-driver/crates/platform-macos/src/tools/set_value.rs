@@ -20,7 +20,9 @@
 //!   read-back the driver can perform returns the written string.
 //!
 //! * **Everything else**: Write `AXValue` directly (sliders, steppers, search
-//!   fields whose `AXConfirm` is the commit, web inputs).
+//!   fields whose `AXConfirm` is the commit, web inputs). A slider that refuses
+//!   or ignores the number, as one in a Chromium page does, is moved there with
+//!   its `AXIncrement` and `AXDecrement` actions.
 
 use async_trait::async_trait;
 use cua_driver_contract::ActionCommit;
@@ -1212,6 +1214,9 @@ struct SetValueOutcome {
     /// How a popup item was chosen when it was not by pressing a menu item
     /// (`"type_select"`).
     popup_route: Option<&'static str>,
+    /// The value was reached by increments and decrements. What it reads then
+    /// comes from the control itself, also in a page.
+    stepped: bool,
 }
 
 /// A popup item chosen by `select_popup_option`.
@@ -1236,7 +1241,7 @@ impl PopupChoice {
 }
 
 fn apply_surface_trust(outcome: &mut SetValueOutcome, ax_echo_surface: bool) {
-    if ax_echo_surface && outcome.verified == Some(true) {
+    if ax_echo_surface && !outcome.stepped && outcome.verified == Some(true) {
         outcome.verified = Some(false);
         outcome.changed = None;
         outcome.detail.push_str(
@@ -1292,6 +1297,7 @@ fn set_value_blocking(
             path: "ax",
             delivered: None,
             popup_route: choice.route,
+            stepped: false,
         })
     } else if let WritePlan::Retype(end) = plan {
         match retype_blocking(
@@ -1395,6 +1401,13 @@ fn set_value_blocking(
                     }
                 }
             }
+            if let Some(target) =
+                numeric_target.filter(|_| !secure && write_not_applied(verified, changed))
+            {
+                if let Some(outcome) = step_control(pid, element, element_index, &role, target) {
+                    return Ok(outcome);
+                }
+            }
             // kitty exposes no text while it is not focused, yet commits the
             // write to its pty: a blank read-back there proves nothing.
             let blank_terminal = blank_ax_value_terminal(
@@ -1413,6 +1426,10 @@ fn set_value_blocking(
             let suffix = match (verified, changed) {
                 (Some(true), Some(false)) => " Value already matched; write was idempotent.",
                 (Some(true), _) => "",
+                (Some(false), _) if in_page && role == "AXSlider" => {
+                    " The page still shows another value: drag the slider, or click it and press \
+                     the arrow keys."
+                }
                 (Some(false), _) if in_page => {
                     " The page still shows another value: click the field, select all with cmd+a \
                      and type the text instead."
@@ -1452,30 +1469,14 @@ fn set_value_blocking(
                 path: "ax",
                 delivered: None,
                 popup_route: None,
+                stepped: false,
             })
         } else if let Some(target) = numeric_target {
-            // Both direct writes failed for a numeric target — fall back to
-            // stepping the control via AXIncrement / AXDecrement actions.
-            if step_to_value(element, target) {
-                let after = unsafe { copy_value(element) };
-                let (verified, changed) =
-                    classify_write(before.as_deref(), after.as_deref(), value, true);
-                Ok(SetValueOutcome {
-                    detail: format!(
-                        "✅ Set AXValue on [{element_index}] {role} via AXIncrement/AXDecrement stepping."
-                    ),
-                    value: after,
-                    verified,
-                    changed,
-                    not_applied: false,
-                    document_edited: None,
-                    committed: None,
-                    path: "ax",
-                    delivered: None,
-                    popup_route: None,
-                })
-            } else {
-                anyhow::bail!("AXUIElementSetAttributeValue(AXValue) failed with error {err}")
+            match step_control(pid, element, element_index, &role, target) {
+                Some(outcome) => Ok(outcome),
+                None => {
+                    anyhow::bail!("AXUIElementSetAttributeValue(AXValue) failed with error {err}")
+                }
             }
         } else {
             anyhow::bail!("AXUIElementSetAttributeValue(AXValue) failed with error {err}")
@@ -1733,6 +1734,7 @@ fn retype_blocking(
         not_applied: false,
         document_edited: None,
         popup_route: None,
+        stepped: false,
     })
 }
 
@@ -1794,61 +1796,148 @@ fn classify_write(
 
 // ── AXIncrement / AXDecrement stepping fallback ──────────────────────────────
 
-/// Step a numeric control toward `target` using its `AXIncrement` /
-/// `AXDecrement` actions. Used only when direct `AXValue` writes are rejected
-/// (notably SwiftUI's `AXSlider`, which exposes a readable-but-unsettable
-/// `AXValue` plus increment/decrement actions).
-///
-/// Returns `true` once the control's value lands within half of the last
-/// observed step of `target`, `false` if it can't be read or can't be moved.
-fn step_to_value(element: AXUIElementRef, target: f64) -> bool {
-    // Can't target precisely without feedback — bail if AXValue is unreadable.
-    let mut current = match unsafe { copy_number_attr(element, "AXValue") } {
-        Some(v) => v,
-        None => return false,
-    };
+/// How long a control may take to reach its value in steps.
+const STEP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(6);
+/// Time between two reads of a control that was told to step.
+const STEP_POLL: std::time::Duration = std::time::Duration::from_millis(20);
+/// Reads without a change before a control counts as one that does not move, and
+/// before one that moved has done all of its steps.
+const STEP_PATIENCE: u32 = 20;
+const STEP_STILL: u32 = 3;
+/// The most steps sent before the value is read again.
+const STEP_RUN: f64 = 50.0;
 
-    // Half of the last observed step. Start near-zero so we never declare the
-    // target "reached" before performing (and observing) a real
-    // AXIncrement/AXDecrement — otherwise a slider at 0.0 targeting 0.5 would
-    // report success without ever moving. The radius widens only after we learn
-    // the control's actual step size from an observed value change.
-    let mut step_radius = f64::EPSILON;
+/// Where [`step_toward`] left a control.
+#[derive(Debug, PartialEq)]
+struct Stepped {
+    from: f64,
+    to: f64,
+    /// No other value the control takes is nearer to the target.
+    nearest: bool,
+}
 
-    // Hard cap to prevent runaway on a control that never quite converges.
-    for _ in 0..500 {
-        if (current - target).abs() <= step_radius {
-            return true;
+/// Move a control to `target`. `step` sends one increment (`true`) or decrement,
+/// `read` gives the value, and `pause` waits for a moment and returns false once
+/// the time is up. A page answers a step before it applies it, so the value is
+/// waited for. The first step shows how large one is; the rest go out in runs.
+fn step_toward(
+    target: f64,
+    mut read: impl FnMut() -> Option<f64>,
+    mut step: impl FnMut(bool),
+    mut pause: impl FnMut() -> bool,
+) -> Option<Stepped> {
+    let from = read()?;
+    let mut to = from;
+    let mut size = 0.0;
+    loop {
+        let way = target - to;
+        if way.abs() <= size / 2.0 + f64::EPSILON * target.abs() {
+            return Some(Stepped {
+                from,
+                to,
+                nearest: true,
+            });
         }
-
-        let action = if current < target {
-            "AXIncrement"
+        let count = if size > 0.0 {
+            (way.abs() / size).round().clamp(1.0, STEP_RUN)
         } else {
-            "AXDecrement"
+            1.0
         };
-        let _ = unsafe { perform_action(element, action) };
-
-        let next = match unsafe { copy_number_attr(element, "AXValue") } {
-            Some(v) => v,
-            None => return false,
-        };
-
-        // The action didn't move the value — the control can't be stepped (or
-        // has hit a min/max bound short of target). Stop to avoid looping.
-        if next == current {
-            return false;
+        (0..count as usize).for_each(|_| step(way > 0.0));
+        let (mut now, mut unchanged) = (to, 0);
+        while unchanged < if now == to { STEP_PATIENCE } else { STEP_STILL } {
+            if !pause() {
+                return Some(Stepped {
+                    from,
+                    to: read()?,
+                    nearest: false,
+                });
+            }
+            let next = read()?;
+            unchanged = if next == now { unchanged + 1 } else { 0 };
+            now = next;
         }
-
-        // Refine the stop threshold to half of the actual step the control took.
-        let step = (next - current).abs();
-        if step > 0.0 {
-            step_radius = step / 2.0;
+        let moved = now - to;
+        to = now;
+        // At the end of its range, or a control that goes its own way.
+        if moved == 0.0 || (moved > 0.0) != (way > 0.0) {
+            return Some(Stepped {
+                from,
+                to,
+                nearest: false,
+            });
         }
-        current = next;
+        size = moved.abs() / count;
     }
+}
 
-    // Exhausted the iteration cap without converging.
-    (current - target).abs() <= step_radius
+/// Move `element` to `target` with its increment and decrement actions. `None`
+/// when it has none, does not read as a number, or does not move.
+fn step_control(
+    pid: i32,
+    element: AXUIElementRef,
+    element_index: usize,
+    role: &str,
+    target: f64,
+) -> Option<SetValueOutcome> {
+    let actions = unsafe { copy_action_names(element) };
+    if !["AXIncrement", "AXDecrement"]
+        .iter()
+        .all(|name| actions.iter().any(|one| one == name))
+    {
+        return None;
+    }
+    let ends = std::time::Instant::now() + STEP_TIMEOUT;
+    let stepped = step_toward(
+        target,
+        || unsafe {
+            crate::ax::enablement::flush_pending_web_updates_for_element(pid, element);
+            copy_number_attr(element, "AXValue")
+                .or_else(|| copy_value(element).and_then(|value| value.trim().parse().ok()))
+        },
+        |up| {
+            let _ =
+                unsafe { perform_action(element, if up { "AXIncrement" } else { "AXDecrement" }) };
+        },
+        || {
+            std::thread::sleep(STEP_POLL);
+            std::time::Instant::now() < ends
+        },
+    )?;
+    stepped_outcome(element_index, role, target, &stepped)
+}
+
+/// What to report for a control moved in steps; `None` when it did not move.
+fn stepped_outcome(
+    element_index: usize,
+    role: &str,
+    target: f64,
+    stepped: &Stepped,
+) -> Option<SetValueOutcome> {
+    if stepped.from == stepped.to && !stepped.nearest {
+        return None;
+    }
+    // Six digits hide what a 32-bit value adds to a decimal number.
+    let plain = |value: f64| ((value * 1e6).round() / 1e6).to_string();
+    let (to, target) = (plain(stepped.to), plain(target));
+    let end = match stepped.nearest {
+        true if to == target => String::new(),
+        true => format!(" It reads {to} now, the nearest value to {target} it takes."),
+        false => format!(" It reads {to} now and did not go on to {target}."),
+    };
+    Some(SetValueOutcome {
+        detail: format!("✅ Set [{element_index}] {role} in steps.{end}"),
+        value: Some(to),
+        verified: Some(stepped.nearest),
+        changed: Some(stepped.from != stepped.to),
+        not_applied: false,
+        document_edited: None,
+        committed: None,
+        path: "ax",
+        delivered: None,
+        popup_route: None,
+        stepped: true,
+    })
 }
 
 // ── AXPopUpButton path ───────────────────────────────────────────────────────
@@ -3536,6 +3625,7 @@ mod tests {
             not_applied: false,
             document_edited: None,
             popup_route: None,
+            stepped: false,
         }
     }
 
@@ -3868,6 +3958,135 @@ mod tests {
         assert_eq!(result.verified, Some(false));
         assert_eq!(result.changed, None);
         assert!(result.detail.contains("not trusted for web content"));
+    }
+
+    /// A control of a page: it takes values `size` apart from `min` to `max` and
+    /// applies one waiting step per read.
+    struct PageSlider {
+        value: f64,
+        waiting: std::collections::VecDeque<f64>,
+        range: (f64, f64),
+        sent: usize,
+    }
+
+    fn step_page(
+        from: f64,
+        size: f64,
+        range: (f64, f64),
+        target: f64,
+    ) -> (super::Stepped, PageSlider) {
+        let slider = std::cell::RefCell::new(PageSlider {
+            value: from,
+            waiting: Default::default(),
+            range,
+            sent: 0,
+        });
+        let mut left = 300;
+        let stepped = super::step_toward(
+            target,
+            || {
+                let mut slider = slider.borrow_mut();
+                if let Some(way) = slider.waiting.pop_front() {
+                    // The next value of its grid, as a browser does.
+                    let next = if way > 0.0 {
+                        (slider.value / size + 1e-9).floor() + 1.0
+                    } else {
+                        (slider.value / size - 1e-9).ceil() - 1.0
+                    };
+                    slider.value = (next * size).clamp(slider.range.0, slider.range.1);
+                }
+                Some(slider.value)
+            },
+            |up| {
+                let mut slider = slider.borrow_mut();
+                slider.sent += 1;
+                slider.waiting.push_back(if up { 1.0 } else { -1.0 });
+            },
+            || {
+                left -= 1;
+                left > 0
+            },
+        );
+        (stepped.unwrap(), slider.into_inner())
+    }
+
+    #[test]
+    fn a_slider_that_ignores_a_number_is_moved_there_in_steps() {
+        let (stepped, slider) = step_page(40.0, 1.0, (0.0, 100.0), 70.0);
+        assert_eq!(
+            stepped,
+            super::Stepped {
+                from: 40.0,
+                to: 70.0,
+                nearest: true
+            }
+        );
+        assert_eq!(
+            (slider.value, slider.sent, slider.waiting.len()),
+            (70.0, 30, 0)
+        );
+        assert_eq!(step_page(40.0, 1.0, (0.0, 100.0), 12.0).0.to, 12.0);
+        assert_eq!(step_page(0.5, 0.1, (0.0, 1.0), 0.8).0.nearest, true);
+        // It stands between two of its values at first.
+        assert_eq!(step_page(42.0, 5.0, (0.0, 100.0), 70.0).0.to, 70.0);
+    }
+
+    #[test]
+    fn a_slider_without_the_value_ends_on_the_nearest_or_at_its_end() {
+        let (stepped, _) = step_page(40.0, 5.0, (0.0, 100.0), 72.0);
+        assert_eq!(
+            stepped,
+            super::Stepped {
+                from: 40.0,
+                to: 70.0,
+                nearest: true
+            }
+        );
+        let told = super::stepped_outcome(3, "AXSlider", 72.0, &stepped).unwrap();
+        assert_eq!(
+            told.detail,
+            "✅ Set [3] AXSlider in steps. It reads 70 now, the nearest value to 72 it takes."
+        );
+        let (stepped, _) = step_page(90.0, 5.0, (0.0, 100.0), 140.0);
+        assert_eq!(
+            stepped,
+            super::Stepped {
+                from: 90.0,
+                to: 100.0,
+                nearest: false
+            }
+        );
+        let told = super::stepped_outcome(3, "AXSlider", 140.0, &stepped).unwrap();
+        assert!(
+            told.detail
+                .ends_with("It reads 100 now and did not go on to 140.")
+        );
+        assert_eq!(told.verified, Some(false));
+    }
+
+    #[test]
+    fn a_control_that_does_not_move_is_left_to_the_other_ways() {
+        let stepped = super::step_toward(70.0, || Some(40.0), |_| {}, || true).unwrap();
+        assert!(
+            !stepped.nearest && super::stepped_outcome(3, "AXSlider", 70.0, &stepped).is_none()
+        );
+        assert_eq!(super::step_toward(70.0, || None, |_| {}, || true), None);
+    }
+
+    #[test]
+    fn a_value_reached_in_steps_is_trusted_in_a_page() {
+        let stepped = super::Stepped {
+            from: 40.0,
+            to: 70.0,
+            nearest: true,
+        };
+        let mut result = super::stepped_outcome(3, "AXSlider", 70.0, &stepped).unwrap();
+        apply_surface_trust(&mut result, true);
+        apply_verification_label(&mut result);
+        assert_eq!(
+            (result.verified, result.detail.as_str()),
+            (Some(true), "✅ Set [3] AXSlider in steps.")
+        );
     }
 
     #[test]
