@@ -65,6 +65,8 @@ pub const PERMISSION_REQUIRED: &str = "COMPUTER_USE_PERMISSION_REQUIRED";
 const OPENING: Duration = Duration::from_secs(5);
 /// The same for an application that was running already.
 const REOPENING: Duration = Duration::from_millis(2500);
+/// How long a running application may take to show a file or page it was given.
+const SHOWING: Duration = Duration::from_millis(1500);
 /// The bundle ID of Control Center, which the helper opens as a panel.
 const CONTROL_CENTER: &str = "com.apple.controlcenter";
 /// The bundle ID of Finder, which runs all the time, often without a window.
@@ -879,11 +881,20 @@ impl ComputerUse {
         arguments.as_object_mut().expect("validated tool arguments").remove("app");
         if tool.target == Target::Installed {
             arguments["name"] = opened_by(application);
+            // What is asked for opens in a window of its own or changes one.
+            let before = match application.pid {
+                Some(pid) if arguments["urls"].is_array() => self.windows(pid, &arguments).await.ok(),
+                _ => None,
+            };
             let answer = self.driver_checked(tool.name, &arguments, check).await?;
-            if let (Some(call), Some(pid)) = (call, answer["structuredContent"]["pid"].as_i64()) {
-                call.uses(pid, windows::listed(&answer));
+            let mut content = self.content(&answer).await?;
+            if let Some(pid) = answer["structuredContent"]["pid"].as_i64() {
+                if let Some(call) = call {
+                    call.uses(pid, windows::listed(&answer));
+                }
+                content.append(&mut self.first_look(application, pid, before, &arguments, call).await);
             }
-            return self.content(&answer).await;
+            return Ok(content);
         }
         if tool.name == STEPS
             && observation::canvas_app(&application.name)
@@ -1254,6 +1265,18 @@ impl ComputerUse {
             }
             None => content.push(text("The application has no window now.")),
         }
+        // Without this the next call would only look.
+        if picture == Some(false)
+            && self.pictures.load(Ordering::Relaxed)
+            && observed.picture.is_none()
+            && observed.unchanged()
+            && observed.confirmed().is_none()
+            && !failed_action
+            && !self.blind.load(Ordering::Relaxed)
+            && let Some(window) = window.filter(|window| window.on_screen)
+        {
+            content.extend(self.show(session, pid, window.id, &mut observed).await?);
+        }
         if observed.unchanged() {
             timing::unchanged();
         }
@@ -1437,6 +1460,42 @@ impl ComputerUse {
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
+    }
+
+    /// The window of an application that was just opened, read as the agent
+    /// would read it next. Empty when it shows none soon.
+    async fn first_look(
+        &self,
+        application: &Application,
+        pid: i64,
+        before: Option<Vec<Window>>,
+        arguments: &Value,
+        call: Option<&live::Call>,
+    ) -> Vec<Value> {
+        let owner = self.helper.request(json!({ "method": "application", "pid": pid })).await;
+        let Ok(opened) = owner.map(|owner| Application::from_helper(&owner)) else { return Vec::new() };
+        if opened.id() != application.id() {
+            return Vec::new();
+        }
+        let titles = |windows: &[Window]| {
+            windows.iter().map(|window| (window.id, window.title.clone())).collect::<Vec<_>>()
+        };
+        let (started, before) = (Instant::now(), before.map(|windows| titles(&windows)));
+        let longest = if before.is_some() { SHOWING } else { REOPENING };
+        loop {
+            let Ok(now) = self.windows(pid, arguments).await else { return Vec::new() };
+            let late = started.elapsed() >= longest || interrupt::asked();
+            if now.is_empty() && late {
+                return Vec::new();
+            }
+            if late || !now.is_empty() && before.as_ref().is_none_or(|before| *before != titles(&now)) {
+                break;
+            }
+            interrupt::sleep(Duration::from_millis(100)).await;
+        }
+        let read = catalog::tool("get_window_state").expect("a tool of the catalog");
+        let request = json!({ "session": arguments["session"] });
+        Box::pin(self.reach(read, &opened, request, call, None)).await.unwrap_or_default()
     }
 
     /// AX-only work does not require Screen Recording permission.

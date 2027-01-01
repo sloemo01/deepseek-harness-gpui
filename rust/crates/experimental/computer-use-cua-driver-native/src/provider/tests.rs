@@ -1877,9 +1877,114 @@ fn reads_after_first(calls: &Mutex<Vec<Value>>) -> Vec<(bool, bool)> {
         .collect()
 }
 
+/// The rows change after every action in a [`drawn`] window.
+fn with_changing_rows(provider: &mut ComputerUse) {
+    let respond = provider.helper.respond.take().unwrap();
+    provider.helper.respond = Some(Box::new(move |call| {
+        let mut answer = respond(call)?;
+        if answer["structuredContent"]["since_status"] == "no_change" {
+            answer["structuredContent"]["since_status"] = json!("diff");
+        }
+        Ok(answer)
+    }));
+}
+
+/// The next call would only look whether it worked.
+#[tokio::test]
+async fn an_action_without_a_picture_returns_one_when_its_rows_show_no_change() {
+    let square = Arc::new(Mutex::new(100));
+    let (provider, calls, kept) = drawn(square.clone());
+    provider.pictures.store(true, Ordering::Relaxed);
+    on_test(&provider, "get_window_state", json!({})).await.unwrap();
+    *square.lock().unwrap() = 120;
+    let click = || json!({ "x": 1, "y": 1, "picture": false });
+    let said = joined(&on_test(&provider, "click", click()).await.unwrap());
+    assert!(said.starts_with("The picture changed"), "{said}");
+    // The rows once, and then the picture without them.
+    assert_eq!(reads_after_first(&calls), [(false, true), (true, false)]);
+    assert_eq!(kept.0.lock().unwrap().len(), 2);
+    // Without Screen Recording there is nothing to take it with.
+    provider.blind.store(true, Ordering::Relaxed);
+    on_test(&provider, "click", click()).await.unwrap();
+    assert_eq!(kept.0.lock().unwrap().len(), 2);
+}
+
+/// A provider whose application "Test" has no window until `shows` is asked
+/// for the list so often after it was opened, and its helper's calls.
+fn opening(shows: usize, already: bool) -> (ComputerUse, Arc<Mutex<Vec<Value>>>) {
+    use std::sync::atomic::AtomicUsize;
+    let calls = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let (seen, lists) = (calls.clone(), AtomicUsize::new(0));
+    let mut helper = Helper::new(PathBuf::new(), PathBuf::new());
+    helper.respond = Some(Box::new(move |call| {
+        seen.lock().unwrap().push(call.clone());
+        if call["method"] == "application" {
+            let name = if call["pid"] == 9 { "Other" } else { "Test" };
+            return Ok(json!({ "name": name, "pid": call["pid"], "bundleId": format!("test.{name}"), "path": format!("/Applications/{name}.app") }));
+        }
+        let args = &call["arguments"];
+        Ok(match call["tool"].as_str().unwrap() {
+            "launch_app" => json!({ "content": [text("opened")],
+                "structuredContent": { "pid": if args["urls"][0] == "other" { 9 } else { 7 }, "windows": [] } }),
+            "list_windows" => {
+                let opened = seen.lock().unwrap().iter().any(|call| call["tool"] == "launch_app");
+                let shown = opened && lists.fetch_add(1, Ordering::Relaxed) >= shows;
+                let mut listed = window(70);
+                listed["title"] = json!(if shown { "New page" } else { "Start" });
+                let windows = if shown || already { vec![listed] } else { Vec::new() };
+                json!({ "content": [text("windows")], "structuredContent": { "windows": windows } })
+            }
+            tool => json!({ "content": [text(&format!("{tool} of {}", args["window_id"]))],
+                "structuredContent": { "pid": 7, "window_id": args["window_id"], "snapshot_id": "s1", "element_count": 3 } }),
+        })
+    }));
+    let access = ApplicationAccess::new(CuaPermissionStore::memory(&[]).unwrap());
+    let provider = ComputerUse::new(helper, access, Arc::new(NoImages));
+    provider.pictures.store(false, Ordering::Relaxed);
+    (provider, calls)
+}
+
+#[tokio::test]
+async fn an_opened_application_answers_with_its_window() {
+    let launch = catalog::tool("launch_app").unwrap();
+    let app = |pid: Option<i64>| {
+        let mut app = Application::from_helper(&json!({ "name": "Test", "bundleId": "test.Test", "path": "/Applications/Test.app" }));
+        app.pid = pid;
+        app
+    };
+    // It takes a moment to show one.
+    let (provider, _) = opening(2, false);
+    let args = json!({ "session": "a", "app": "Test" });
+    let said = joined(&provider.reach(launch, &app(None), args, None, None).await.unwrap());
+    assert!(said.starts_with("opened\nTest: pid 7, window_id 70"), "{said}");
+    assert!(said.contains("get_window_state of 70"), "{said}");
+    // A page opens in a window that was there, whose title then changes.
+    let (provider, calls) = opening(2, true);
+    let args = |url: &str| json!({ "session": "a", "app": "Test", "urls": [url] });
+    let said = joined(&provider.reach(launch, &app(Some(7)), args("page"), None, None).await.unwrap());
+    assert!(said.contains("New page") && said.contains("get_window_state of 70"), "{said}");
+    // What another application opened is not read: the person allowed this one.
+    calls.lock().unwrap().clear();
+    let said = joined(&provider.reach(launch, &app(Some(7)), args("other"), None, None).await.unwrap());
+    assert_eq!(said, "opened");
+    assert!(calls.lock().unwrap().iter().all(|call| call["tool"] != "get_window_state"));
+}
+
+#[tokio::test]
+async fn an_application_that_shows_no_window_still_answers() {
+    let (provider, _) = opening(usize::MAX, false);
+    let app = Application::from_helper(&json!({ "name": "Test", "bundleId": "test.Test", "path": "/Applications/Test.app" }));
+    let args = json!({ "session": "a", "app": "Test" });
+    let started = Instant::now();
+    let launch = catalog::tool("launch_app").unwrap();
+    assert_eq!(joined(&provider.reach(launch, &app, args, None, None).await.unwrap()), "opened");
+    assert!(started.elapsed() < OPENING);
+}
+
 #[tokio::test]
 async fn every_action_returns_a_picture_in_its_one_read_unless_none_is_wanted() {
-    let (provider, calls, kept) = drawn(Arc::new(Mutex::new(100)));
+    let (mut provider, calls, kept) = drawn(Arc::new(Mutex::new(100)));
+    with_changing_rows(&mut provider);
     provider.pictures.store(true, Ordering::Relaxed);
     on_test(&provider, "get_window_state", json!({})).await.unwrap();
     on_test(&provider, "press_key", json!({ "key": "a" })).await.unwrap();
