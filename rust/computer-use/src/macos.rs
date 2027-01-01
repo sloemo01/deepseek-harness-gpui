@@ -431,6 +431,9 @@ async fn handle(driver: &Arc<CuaDriver>, request: Value) -> Result<Value, String
         Some("closeup") => {
             tokio::task::spawn_blocking(move || closeup(&request)).await.map_err(|error| error.to_string())?
         }
+        Some("displays") => {
+            tokio::task::spawn_blocking(move || displays(&request)).await.map_err(|error| error.to_string())?
+        }
         Some("close_control_center") => tokio::task::spawn_blocking(platform_macos::control_center::close)
             .await
             .map_err(|error| error.to_string())?
@@ -521,6 +524,34 @@ fn closeup(request: &Value) -> Result<Value, String> {
     let picture = platform_macos::capture::screenshot_window_image(window).map_err(|error| format!("{error:#}"))?;
     let (data, width, height) = cropped(picture, area)?;
     Ok(json!({ "data": base64::engine::general_purpose::STANDARD.encode(data), "width": width, "height": height }))
+}
+
+/// The long side of a picture of a display, in pixels. Text stays legible.
+const SCREEN_LONGEST: u32 = 2000;
+
+/// A picture of every display, without the windows of the processes in
+/// `without`: applications the person refused, and DSH itself.
+fn displays(request: &Value) -> Result<Value, String> {
+    let without: Option<Vec<i32>> = request["without"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|pid| pid.as_i64().and_then(|pid| i32::try_from(pid).ok()))
+        .collect();
+    let without = without.ok_or("a process to leave out is not a process ID")?;
+    let pictures = platform_macos::capture::screenshot_displays(without, SCREEN_LONGEST)
+        .map_err(|error| format!("{error:#}"))?;
+    let displays: Vec<Value> = pictures
+        .into_iter()
+        .map(|display| {
+            json!({
+                "data": base64::engine::general_purpose::STANDARD.encode(display.png),
+                "width": display.size.0, "height": display.size.1,
+                "bounds": display.bounds, "main": display.main,
+            })
+        })
+        .collect();
+    Ok(json!({ "displays": displays }))
 }
 
 /// The `area` of `picture`, as fractions of it, as PNG with its size.

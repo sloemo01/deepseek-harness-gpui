@@ -85,6 +85,10 @@ impl Tool for ListWindowsTool {
         }
         crate::windows::retain_ax_reachable(&mut windows, current_space_id);
         crate::windows::normalize_z_indices(&mut windows);
+        if let Some(pid) = pid_filter {
+            // Behind every window of the application.
+            windows.extend(crate::surface::desktops(pid));
+        }
 
         let indicators = crate::windows::window_sharing_indicator_ids();
         let windows_json: Vec<Value> = windows
@@ -147,6 +151,9 @@ pub(super) fn window_record_json(w: &crate::windows::WindowInfo) -> Value {
     });
     if crate::control_center::is_panel(w) {
         record["kind"] = crate::control_center::PANEL_KIND.into();
+    }
+    if let Some(surface) = crate::surface::of(w) {
+        record["kind"] = surface.kind().into();
     }
     record
 }

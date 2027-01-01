@@ -666,6 +666,8 @@ unsafe fn copy_top_level(
     // Time ax_windows strictly around the AXWindows copy so
     // copy_children time does not inflate the unresponsive check.
     let ax_windows_started = Instant::now();
+    // The desktop and the Dock are no `AXWindow`, here or on another Space.
+    let window_id = window_id.filter(|&wid| crate::surface::by_id(wid).is_none());
     // A requested window on another Space is absent from AXWindows; the
     // `_including` variant recovers it by exact CGWindowID. Both branches
     // preserve the AX error so the caller can detect app_unresponsive.
@@ -720,6 +722,12 @@ unsafe fn scope_top_level(
         .map(|&child| top_level_candidate(child))
         .collect();
     enumeration.count_windows(&candidates);
+    if let Some(surface) = crate::surface::by_id(wid) {
+        let walk: Vec<usize> = (0..candidates.len()).filter(|&i| candidates[i].role == surface.root()).collect();
+        if !walk.is_empty() {
+            return ScopeDecision { scope: WindowScope::Matched, walk };
+        }
+    }
     if !candidates
         .iter()
         .any(|candidate| candidate.ax_window_id == Some(wid))

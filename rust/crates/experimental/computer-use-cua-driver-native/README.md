@@ -18,6 +18,14 @@ The tools take "Control Center" like an application name, with the same question
 
 Finder often runs without a window. Reading it then opens the home folder.
 
+## Desktop, Dock and screen
+
+`get_window_state` also takes `Desktop` and `Dock`, parts of Finder and of the Dock's process that macOS gives no window in accessibility. They need the access of that application, and their window is never counted among Finder's. `Screen` returns a picture of every display without DSH's windows and without those of applications set to Always deny. The person is asked once per chat, or not at all under full control (`src/provider/places.rs`).
+
+## Actions that are asked about every time
+
+`src/risky.rs` recognizes shortcuts and menu items that empty the Trash, delete files at once, lock the screen, log out, restart or shut down, and typed command lines that run a download, delete whole folders or write over a disk. DSH asks before each, also under full control, and sends nothing of the call when the person refuses. Menu items are recognized by their English names; macOS itself asks before most of them.
+
 ## Drawing
 
 `draw` sends up to 400 strokes of a pen or mouse in one call, at most two minutes of them. A stroke is SVG path data or a curve through points; `box` drags across a rectangle for a shape tool, and `corners` clicks the corners of a closed shape and then the first one again, beginning at another corner when the shape before was closed at the first. The helper sends a position every 8 ms and slows down in tight bends, as a hand does. Pressure, tilt and rotation reach the application as those of a drawing tablet, also in the background.

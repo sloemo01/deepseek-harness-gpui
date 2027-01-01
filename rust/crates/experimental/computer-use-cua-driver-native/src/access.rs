@@ -2,6 +2,7 @@
 //! launch or input reaches it.
 
 use crate::grants::Foreground;
+use crate::risky::Risk;
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
@@ -10,7 +11,7 @@ use dsh_core_tools::units::u022b::HarnessError;
 use dsh_experimental_cua::units::u045b::{
     CuaAccessDecision, CuaApplicationGrant, CuaApplicationState, CuaPermissionStore,
 };
-use dsh_prelude::serde_json::{Value, json};
+use dsh_prelude::serde_json::{self, Value, json};
 use dsh_prelude::tokio;
 use sha2::{Digest as _, Sha256};
 use tokio::sync::broadcast;
@@ -60,7 +61,7 @@ impl Application {
             && self.path.as_deref().is_some_and(|path| !path.trim().is_empty())
     }
 
-    fn grant(&self) -> CuaApplicationGrant {
+    pub(crate) fn grant(&self) -> CuaApplicationGrant {
         CuaApplicationGrant {
             id: self.id(),
             name: self.name.clone(),
@@ -574,6 +575,145 @@ where
             Err(HarnessError::harness(message, "APP_APPROVAL_UNAVAILABLE"))
         }
         Err(_) => Err(refused()),
+    }
+}
+
+/// Ask once for each chat whether the agent may see the whole screen.
+pub(crate) async fn confirm_screen<F>(ask: impl FnOnce(Value) -> F) -> Result<(), HarnessError>
+where
+    F: Future<Output = Result<Value, AskFailure>>,
+{
+    const CHAT: &str = "Allow for this chat";
+    let display = json!({
+        "question": {
+            "en": "Let the agent take pictures of your whole screen, with the windows of every app on it, for the rest of this chat? Apps set to Always deny stay out.",
+            "zh": "允许智能体在本对话剩余时间内截取你的整个屏幕，包括屏幕上所有应用的窗口吗？设为“始终拒绝”的应用不会出现。",
+            "ja": "このチャットの残りの間、エージェントが画面全体を、表示中のすべてのアプリのウィンドウごと撮影することを許可しますか？「常に拒否」にしたアプリは写りません。",
+            "es": "¿Dejar que el agente capture toda tu pantalla, con las ventanas de todas las apps, durante el resto de este chat? Las apps en «Denegar siempre» no aparecen.",
+            "fr": "Laisser l’agent capturer tout votre écran, avec les fenêtres de toutes les apps, pour le reste de ce chat ? Les apps réglées sur « Toujours refuser » n’y figurent pas.",
+            "de": "Dem Agenten für den Rest dieses Chats erlauben, Bilder Ihres ganzen Bildschirms mit den Fenstern aller Apps aufzunehmen? Apps mit „Immer ablehnen“ bleiben außen vor.",
+            "ru": "Разрешить агенту до конца этого чата делать снимки всего экрана с окнами всех приложений? Приложения со значением «Всегда отклонять» на снимок не попадут.",
+            "pt": "Deixar o agente capturar toda a sua tela, com as janelas de todos os apps, pelo resto deste chat? Os apps em “Sempre negar” ficam de fora.",
+        },
+        "approve": {
+            "en": CHAT, "zh": "允许本对话", "ja": "このチャットで許可", "es": "Permitir en este chat",
+            "fr": "Autoriser pour ce chat", "de": "Für diesen Chat erlauben", "ru": "Разрешить в этом чате",
+            "pt": "Permitir neste chat",
+        },
+    });
+    approval("cua-screen", "Screen", CHAT, display, ask, || {
+        HarnessError::harness(
+            "A picture of the whole screen was not approved. Do not retry this request; read the window of one application instead.",
+            "SCREEN_NOT_APPROVED",
+        )
+    }).await
+}
+
+/// Ask before one action that loses files, ends the session or runs a command
+/// that can. Asked every time; never kept as a grant.
+pub(crate) async fn confirm_risk<F>(
+    risk: &Risk,
+    application: Option<&Application>,
+    ask: impl FnOnce(Value) -> F,
+) -> Result<(), HarnessError>
+where
+    F: Future<Output = Result<Value, AskFailure>>,
+{
+    const ONCE: &str = "Allow once";
+    const LANGUAGES: [&str; 8] = ["en", "zh", "ja", "es", "fr", "de", "ru", "pt"];
+    let questions = match risk {
+        Risk::EmptyTrash => [
+            "Let the agent empty the Trash? This can't be undone.", "允许智能体清空废纸篓吗？此操作无法撤销。",
+            "エージェントがゴミ箱を空にすることを許可しますか？取り消せません。", "¿Dejar que el agente vacíe la Papelera? No se puede deshacer.",
+            "Laisser l’agent vider la corbeille ? Cette action est irréversible.", "Dem Agenten erlauben, den Papierkorb zu leeren? Das lässt sich nicht rückgängig machen.",
+            "Разрешить агенту очистить Корзину? Отменить это нельзя.", "Deixar o agente esvaziar o Lixo? Isso não pode ser desfeito.",
+        ],
+        Risk::DeleteNow => [
+            "Let the agent delete the selected files at once, without the Trash? This can't be undone.", "允许智能体不经废纸篓直接删除所选文件吗？此操作无法撤销。",
+            "エージェントが選択中のファイルをゴミ箱に入れずすぐに削除することを許可しますか？取り消せません。", "¿Dejar que el agente elimine ya los archivos seleccionados, sin pasar por la Papelera? No se puede deshacer.",
+            "Laisser l’agent supprimer tout de suite les fichiers sélectionnés, sans passer par la corbeille ? Cette action est irréversible.", "Dem Agenten erlauben, die ausgewählten Dateien sofort und ohne Papierkorb zu löschen? Das lässt sich nicht rückgängig machen.",
+            "Разрешить агенту сразу удалить выбранные файлы, минуя Корзину? Отменить это нельзя.", "Deixar o agente apagar já os arquivos selecionados, sem passar pelo Lixo? Isso não pode ser desfeito.",
+        ],
+        Risk::LockScreen => [
+            "Let the agent lock the screen? You need your password to go on.", "允许智能体锁定屏幕吗？继续使用需要输入密码。",
+            "エージェントが画面をロックすることを許可しますか？続けるにはパスワードが必要です。", "¿Dejar que el agente bloquee la pantalla? Necesitarás tu contraseña para seguir.",
+            "Laisser l’agent verrouiller l’écran ? Votre mot de passe sera nécessaire pour continuer.", "Dem Agenten erlauben, den Bildschirm zu sperren? Danach brauchen Sie Ihr Passwort.",
+            "Разрешить агенту заблокировать экран? Чтобы продолжить, понадобится пароль.", "Deixar o agente bloquear a tela? Você vai precisar da sua senha para continuar.",
+        ],
+        Risk::LogOut => [
+            "Let the agent log you out of this Mac? Open apps will quit.", "允许智能体让你退出登录这台 Mac 吗？打开的应用会退出。",
+            "エージェントがこの Mac からログアウトすることを許可しますか？開いているアプリは終了します。", "¿Dejar que el agente cierre tu sesión en este Mac? Se cerrarán las apps abiertas.",
+            "Laisser l’agent fermer votre session sur ce Mac ? Les apps ouvertes seront quittées.", "Dem Agenten erlauben, Sie von diesem Mac abzumelden? Offene Apps werden beendet.",
+            "Разрешить агенту завершить ваш сеанс на этом Mac? Открытые приложения закроются.", "Deixar o agente encerrar sua sessão neste Mac? Os apps abertos serão fechados.",
+        ],
+        Risk::TurnOff => [
+            "Let the agent restart or shut down this Mac? Open apps will quit.", "允许智能体重新启动或关闭这台 Mac 吗？打开的应用会退出。",
+            "エージェントがこの Mac を再起動またはシステム終了することを許可しますか？開いているアプリは終了します。", "¿Dejar que el agente reinicie o apague este Mac? Se cerrarán las apps abiertas.",
+            "Laisser l’agent redémarrer ou éteindre ce Mac ? Les apps ouvertes seront quittées.", "Dem Agenten erlauben, diesen Mac neu zu starten oder auszuschalten? Offene Apps werden beendet.",
+            "Разрешить агенту перезагрузить или выключить этот Mac? Открытые приложения закроются.", "Deixar o agente reiniciar ou desligar este Mac? Os apps abertos serão fechados.",
+        ],
+        Risk::Command(_) => [
+            "Let the agent type this command? It runs what it downloads, or deletes or overwrites a lot.", "允许智能体输入这条命令吗？它会运行下载的内容，或删除、覆盖大量数据。",
+            "エージェントがこのコマンドを入力することを許可しますか？ダウンロードしたものを実行するか、大量のデータを削除または上書きします。", "¿Dejar que el agente escriba este comando? Ejecuta lo que descarga, o borra o sobrescribe muchos datos.",
+            "Laisser l’agent saisir cette commande ? Elle exécute ce qu’elle télécharge, ou supprime ou écrase beaucoup de données.", "Dem Agenten erlauben, diesen Befehl einzugeben? Er führt aus, was er herunterlädt, oder löscht oder überschreibt viel.",
+            "Разрешить агенту ввести эту команду? Она запускает скачанное либо удаляет или перезаписывает много данных.", "Deixar o agente digitar este comando? Ele executa o que baixa, ou apaga ou sobrescreve muitos dados.",
+        ],
+    };
+    // The command itself stands below the question, the same in every language.
+    let shown = match risk {
+        Risk::Command(line) if line.chars().count() > LONGEST_COMMAND => {
+            format!("\n{}…", line.chars().take(LONGEST_COMMAND).collect::<String>())
+        }
+        Risk::Command(line) => format!("\n{line}"),
+        _ => String::new(),
+    };
+    let question: serde_json::Map<String, Value> = LANGUAGES
+        .iter()
+        .zip(questions)
+        .map(|(language, question)| ((*language).to_owned(), json!(format!("{question}{shown}"))))
+        .collect();
+    let display = json!({
+        "question": question,
+        "approve": {
+            "en": ONCE, "zh": "允许一次", "ja": "今回だけ許可", "es": "Permitir una vez", "fr": "Autoriser une fois",
+            "de": "Einmal erlauben", "ru": "Разрешить один раз", "pt": "Permitir uma vez",
+        },
+    });
+    let subject = application.map_or("Mac", |application| application.name.as_str());
+    approval("cua-risk", subject, ONCE, display, ask, || {
+        HarnessError::harness(
+            "The person did not allow this action, and nothing of this call was done. Do not retry it or do the same another way; go on without it or ask them.",
+            "RISK_NOT_APPROVED",
+        )
+    }).await
+}
+
+/// How much of a command the question shows.
+const LONGEST_COMMAND: usize = 300;
+
+/// One question with the answers `allow` and Deny.
+async fn approval<F>(
+    id: &str,
+    subject: &str,
+    allow: &str,
+    display: Value,
+    ask: impl FnOnce(Value) -> F,
+    refused: impl Fn() -> HarnessError,
+) -> Result<(), HarnessError>
+where
+    F: Future<Output = Result<Value, AskFailure>>,
+{
+    let question = json!({ "questions": [{
+        "id": id, "question": display["question"]["en"],
+        "options": [{ "label": allow }, { "label": DENY }],
+        "intent": { "kind": "approval", "approve": allow, "reject": DENY,
+                    "subject": { "name": subject }, "display": display },
+    }] });
+    match ask(question).await {
+        Ok(answer) if chosen(&answer, id).as_deref() == Some(allow) => Ok(()),
+        Err(AskFailure::Failed(error)) => Err(error),
+        Err(AskFailure::Unavailable(message)) => Err(HarnessError::harness(message, "APP_APPROVAL_UNAVAILABLE")),
+        _ => Err(refused()),
     }
 }
 

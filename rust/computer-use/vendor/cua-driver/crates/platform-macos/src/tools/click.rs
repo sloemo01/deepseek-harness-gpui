@@ -2471,6 +2471,10 @@ fn press_needs_key_window(action: &str, front_pid: Option<i32>, pid: i32, native
 /// or taking key status from the user's window, then let AppKit settle. `role`
 /// is the pressed element's.
 fn prime_key_window_for_background_press(pid: i32, window_id: u32, action: &str, role: &str) {
+    // The Dock takes a press as it is, and has no window that could be key.
+    if role == "AXDockItem" {
+        return;
+    }
     let native = !super::type_text::is_browser_pid(pid)
         && !crate::browser::electron_js::ElectronJs::is_electron(pid);
     if press_needs_key_window(action, apps::frontmost_pid(), pid, native) {

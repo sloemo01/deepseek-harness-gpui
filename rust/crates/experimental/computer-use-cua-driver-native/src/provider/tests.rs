@@ -5,6 +5,7 @@ use dsh_experimental_cua::units::u045b::CuaPermissionStore;
 mod ahead;
 mod drawing;
 mod model;
+mod places;
 mod session_apps;
 mod switch_off;
 

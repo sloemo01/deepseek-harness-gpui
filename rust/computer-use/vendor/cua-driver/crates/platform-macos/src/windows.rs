@@ -91,6 +91,24 @@ extern "C" {
 /// below it is checked against the enumeration to apply exactly the same
 /// exclusion.
 pub(crate) fn describe_window(window_id: u32) -> Option<WindowDescription> {
+    let window = described(window_id)?;
+    if window.layer >= 0 || crate::surface::of_description(&window).is_some() {
+        return Some(window);
+    }
+    enumerate_windows(
+        kCGWindowListExcludeDesktopElements,
+        LayerFilter::AnyLayer,
+        Some(window.pid),
+        false,
+    )
+    .windows
+    .iter()
+    .any(|listed| listed.window_id == window_id)
+    .then_some(window)
+}
+
+/// [`describe_window`], the parts of the desktop too.
+pub(crate) fn described(window_id: u32) -> Option<WindowDescription> {
     use core_foundation::{
         array::{CFArray, CFArrayCreate},
         base::{kCFAllocatorDefault, CFTypeRef, TCFType},
@@ -113,23 +131,9 @@ pub(crate) fn describe_window(window_id: u32) -> Option<WindowDescription> {
         return None;
     }
     let raw: CFArray<CFTypeRef> = unsafe { CFArray::wrap_under_create_rule(raw_ref as _) };
-    let window = raw
-        .iter()
+    raw.iter()
         .filter_map(|item| parse_description(*item))
-        .find(|window| window.window_id == window_id)?;
-    if window.layer >= 0 {
-        return Some(window);
-    }
-    enumerate_windows(
-        kCGWindowListExcludeDesktopElements,
-        LayerFilter::AnyLayer,
-        Some(window.pid),
-        false,
-    )
-    .windows
-    .iter()
-    .any(|listed| listed.window_id == window_id)
-    .then_some(window)
+        .find(|window| window.window_id == window_id)
 }
 
 /// Enumerate all windows (including off-screen).
@@ -222,6 +226,12 @@ pub(crate) fn pid_on_screen_windows_any_layer(pid: i32) -> Vec<WindowInfo> {
         false,
     )
     .windows
+}
+
+/// Every on-screen window of `pid`, the desktop's too, which the other lists
+/// leave out.
+pub(crate) fn desktop_windows(pid: i32) -> Vec<WindowInfo> {
+    enumerate_windows(kCGWindowListOptionOnScreenOnly, LayerFilter::AnyLayer, Some(pid), false).windows
 }
 
 /// On-screen windows of every app on every layer, front to back, without the

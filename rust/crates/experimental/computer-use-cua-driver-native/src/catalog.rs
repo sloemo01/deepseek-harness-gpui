@@ -130,7 +130,7 @@ pub const TOOLS: &[Tool] = &[
         title: "Read window",
         kind: ToolCallKind::Read,
         target: Target::Window,
-        description: "Read window controls as rows `[N]`. Use element_token `<snapshot_id>:N` from the latest tree. Without window_id it reads the window in front and names the pid and the other windows, so there is no need to list them first. Opens the application if it has no window. A full read usually includes a picture with the controls numbered by their row N.",
+        description: "Read window controls as rows `[N]`. Use element_token `<snapshot_id>:N` from the latest tree. Without window_id it reads the window in front and names the pid and the other windows, so there is no need to list them first. Opens the application if it has no window. app can also be Desktop (the icons on it), Dock, or Screen (a picture of the whole screen, only to look). A full read usually includes a picture with the controls numbered by their row N.",
         parameters: || json!({
             "app": app(false),
             "pid": { "type": "integer", "description": "Instead of app." },

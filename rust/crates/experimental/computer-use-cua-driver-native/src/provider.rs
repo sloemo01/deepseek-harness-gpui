@@ -19,7 +19,7 @@ use dsh_prelude::serde_json::{self, Value, json};
 use dsh_prelude::tokio;
 
 use crate::access::{
-    Application, ApplicationAccess, AskFailure, confirm_foreground, confirm_full_control,
+    Application, ApplicationAccess, AskFailure, confirm_foreground, confirm_full_control, confirm_risk,
 };
 use crate::catalog::{
     self, MODEL_3D, CAPABILITIES, CLOSEUP, DRAW, GESTURE, PARK, PREFIX, STEP_TOOLS, STEPS, SYSTEM_GESTURE, SYSTEM_KEY, TOOLS, Target, Tool,
@@ -32,6 +32,7 @@ use crate::looks;
 use crate::observation;
 use crate::outcome::{self, Observed, Pictures};
 use crate::retries::{Failures, PICTURE_AFTER};
+use crate::risky::risks;
 use crate::steps::{self, Place};
 use crate::timing::{self, Stage};
 use crate::windows::{self, Views, Window};
@@ -44,6 +45,7 @@ mod hint;
 pub mod live;
 mod model;
 mod normalized;
+mod places;
 mod quiet;
 mod system_input;
 pub mod web;
@@ -238,6 +240,7 @@ pub struct ComputerUse {
     ahead: ahead::Ahead,
     /// The Blender of each chat that models.
     blenders: model::Blenders,
+    places: places::Places,
     board: timing::Board,
 }
 
@@ -329,6 +332,7 @@ impl ComputerUse {
             easels: Mutex::default(),
             ahead: ahead::Ahead::default(),
             blenders: model::Blenders::default(),
+            places: places::Places::default(),
         }
     }
 
@@ -499,6 +503,10 @@ impl ComputerUse {
             return Ok(json!({ "content": [text(&abilities.to_string())] }));
         }
         if tool.name == SYSTEM_GESTURE || tool.name == SYSTEM_KEY {
+            // The keys go to whatever is in front, which can be Finder.
+            for risk in risks(tool.name, &arguments, true) {
+                clock.asking(confirm_risk(&risk, None, |question| self.host.ask(agent, exec, question))).await?;
+            }
             let content = self
                 .system_gesture(&call, &session, &arguments, agent, exec, clock)
                 .await;
@@ -528,6 +536,10 @@ impl ComputerUse {
         }
         if tool.name == MODEL_3D {
             arguments["app"] = json!(crate::modelling::APPLICATION);
+        }
+        let spot = places::Spot::named(tool, &arguments);
+        if spot == Some(places::Spot::Screen) {
+            return self.whole_screen(tool, &session, agent, exec, clock).await;
         }
         self.name_process(tool, &session, &mut arguments)?;
         let attended = if !agent.is_subagent() && selects_application(tool, &arguments) {
@@ -570,6 +582,16 @@ impl ComputerUse {
                 apps::end(self, &application.id());
             });
             clock.asking(admitted).await?;
+        }
+        if let Some(spot) = spot {
+            self.at(spot, &application, &mut arguments).await?;
+        }
+        if arguments["window_id"].as_i64().is_some_and(|id| self.places.holds(id)) {
+            arguments["picture"] = json!(false);
+        }
+        for risk in risks(tool.name, &arguments, application.bundle_id.as_deref() == Some(FINDER)) {
+            let asked = confirm_risk(&risk, Some(&application), |question| self.host.ask(agent, exec, question));
+            clock.asking(self.access.during(&session, &application, asked)).await?;
         }
         if tool.name == MODEL_3D {
             return self.model(&call, &application, full, &arguments, agent, exec, clock).await;
@@ -946,6 +968,7 @@ impl ComputerUse {
                 .or_else(|| before.first().map(|w| w.id));
             if let (Some(call), Some(id)) = (call, window)
                 && before.iter().any(|w| w.id == id && w.on_screen)
+                && !self.places.holds(id)
             {
                 call.show(application, pid, id, false);
             }
@@ -1006,6 +1029,7 @@ impl ComputerUse {
             if tool.name == "get_window_state" && state["pid"] == pid
                 && state["window_id"] == arguments["window_id"] && state["on_current_space"] != false
                 && let Some(id) = state["window_id"].as_i64()
+                && !self.places.holds(id)
             {
                 // The window the person changed may be closed by now; reading
                 // it again is then impossible, and another one has to do.
@@ -1418,7 +1442,7 @@ impl ComputerUse {
     /// The application's windows, the one in front first.
     async fn windows(&self, pid: i64, arguments: &Value) -> Result<Vec<Window>, HarnessError> {
         let request = json!({ "session": arguments["session"], "pid": pid });
-        Ok(windows::listed(&self.driver("list_windows", &request).await?))
+        Ok(windows::listed_with(&self.driver("list_windows", &request).await?, arguments["window_id"].as_i64()))
     }
 
     /// Open an application in the background and wait for its window.

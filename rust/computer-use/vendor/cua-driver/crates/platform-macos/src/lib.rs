@@ -74,6 +74,8 @@ pub mod session;
 #[cfg(target_os = "macos")]
 pub mod session_resources;
 #[cfg(target_os = "macos")]
+pub mod surface;
+
 pub mod system_gesture;
 #[cfg(target_os = "macos")]
 pub mod terminal;

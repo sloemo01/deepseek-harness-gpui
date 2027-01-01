@@ -1317,8 +1317,7 @@ pub fn screenshot_display_bytes_excluding_overlay() -> anyhow::Result<(
 /// for the life of the process.
 fn screenshot_main_display_sck(excluded_window_id: Option<u32>) -> anyhow::Result<Vec<u8>> {
     use core_graphics::display::CGMainDisplayID;
-    use screencapturekit::prelude::{SCContentFilter, SCShareableContent, SCStreamConfiguration};
-    use screencapturekit::screenshot_manager::SCScreenshotManager;
+    use screencapturekit::prelude::SCShareableContent;
 
     let content = SCShareableContent::get()
         .map_err(|e| anyhow::anyhow!("SCShareableContent::get failed: {e}"))?;
@@ -1342,10 +1341,70 @@ fn screenshot_main_display_sck(excluded_window_id: Option<u32>) -> anyhow::Resul
                 })
         })
         .transpose()?;
+    display_picture(&display, &overlay.iter().collect::<Vec<_>>(), None).map(|(data, ..)| data)
+}
+
+/// One display as the person sees it.
+pub struct DisplayPicture {
+    pub png: Vec<u8>,
+    /// Of the picture, in pixels.
+    pub size: (u32, u32),
+    /// x, y, width and height of the display, in points.
+    pub bounds: [f64; 4],
+    pub main: bool,
+}
+
+/// Every display, the main one first, without the agent's cursor and without
+/// the windows of the processes in `without`. The long side of a picture has
+/// at most `longest` pixels.
+pub fn screenshot_displays(without: Vec<i32>, longest: u32) -> anyhow::Result<Vec<DisplayPicture>> {
+    refuse_without_direct_capture_consent()?;
+    crate::display_awake::wake_for_capture()?;
+    run_native_capture_worker(display_capture_gate(), DISPLAY_CAPTURE_NATIVE_TIMEOUT, move || {
+        use screencapturekit::prelude::SCShareableContent;
+        let content = SCShareableContent::get()
+            .map_err(|e| anyhow::anyhow!("SCShareableContent::get failed: {e}"))?;
+        let cursor = crate::cursor::overlay::overlay_window_id();
+        let windows = content.windows();
+        let hidden: Vec<_> = windows
+            .iter()
+            .filter(|window| {
+                let owner = window.owning_application().map(|app| app.process_id());
+                cursor == Some(window.window_id()) || owner.is_some_and(|pid| without.contains(&pid))
+            })
+            .collect();
+        // SAFETY: takes no arguments and only reads WindowServer state.
+        let main = unsafe { core_graphics::display::CGMainDisplayID() };
+        let mut displays = content.displays();
+        displays.sort_by_key(|display| display.display_id() != main);
+        displays
+            .iter()
+            .map(|display| {
+                let (png, size) = display_picture(display, &hidden, Some(longest))?;
+                let frame = display.frame();
+                Ok(DisplayPicture {
+                    png,
+                    size,
+                    bounds: [frame.origin.x, frame.origin.y, frame.size.width, frame.size.height],
+                    main: display.display_id() == main,
+                })
+            })
+            .collect()
+    })
+}
+
+/// `display` without the windows in `hidden`, as PNG with its size.
+fn display_picture(
+    display: &screencapturekit::prelude::SCDisplay,
+    hidden: &[&screencapturekit::prelude::SCWindow],
+    longest: Option<u32>,
+) -> anyhow::Result<(Vec<u8>, (u32, u32))> {
+    use screencapturekit::prelude::{SCContentFilter, SCStreamConfiguration};
+    use screencapturekit::screenshot_manager::SCScreenshotManager;
 
     let mut filter = SCContentFilter::create()
-        .with_display(&display)
-        .with_excluding_windows(&overlay.iter().collect::<Vec<_>>())
+        .with_display(display)
+        .with_excluding_windows(hidden)
         .build();
     // `screencapture` includes the menu bar; keep the same image.
     filter.set_include_menu_bar(true);
@@ -1358,15 +1417,25 @@ fn screenshot_main_display_sck(excluded_window_id: Option<u32>) -> anyhow::Resul
         let frame = display.frame();
         (frame.size.width, frame.size.height)
     };
+    let scale = scale_within(width_pts.max(height_pts), scale, longest);
+    let size = (
+        rounded_pixel_dim(width_pts * scale, "width")?,
+        rounded_pixel_dim(height_pts * scale, "height")?,
+    );
     let config = SCStreamConfiguration::new()
-        .with_width(rounded_pixel_dim(width_pts * scale, "width")?)
-        .with_height(rounded_pixel_dim(height_pts * scale, "height")?)
+        .with_width(size.0)
+        .with_height(size.1)
         // `screencapture -x` leaves the hardware pointer out too.
         .with_shows_cursor(false);
 
     let image = SCScreenshotManager::capture_image(&filter, &config)
         .map_err(|e| anyhow::anyhow!("SCScreenshotManager::capture_image failed: {e}"))?;
-    cgimage_to_png(&image, "main display")
+    Ok((cgimage_to_png(&image, "display")?, size))
+}
+
+/// Pixels per point, so that `points` become at most `longest` pixels.
+fn scale_within(points: f64, scale: f64, longest: Option<u32>) -> f64 {
+    longest.map_or(scale, |longest| scale.min(f64::from(longest) / points.max(1.0)))
 }
 
 /// Skip an implicit capture that would make macOS show its one-time
@@ -1881,6 +1950,13 @@ mod tests {
             .expect_err("work error flows through")
             .to_string()
             .contains("boom"));
+    }
+
+    #[test]
+    fn a_display_is_scaled_down_only_when_it_is_too_long() {
+        assert_eq!(scale_within(1512.0, 2.0, None), 2.0);
+        assert_eq!(scale_within(1000.0, 2.0, Some(2000)), 2.0);
+        assert_eq!(scale_within(2000.0, 2.0, Some(1000)), 0.5);
     }
 
     #[test]

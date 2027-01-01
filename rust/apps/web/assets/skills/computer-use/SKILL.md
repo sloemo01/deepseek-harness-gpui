@@ -125,6 +125,16 @@ Control Center is used like an application: name it "Control Center" in `get_win
 - The panel closes when the person clicks somewhere else. Read it again by name and it opens again. DSH closes it when your turn ends.
 - For volume and brightness, `system_key` with `special` needs full control of the chat; the sliders here do not.
 
+## The desktop, the Dock and the whole screen
+
+`get_window_state` takes three names that are no application:
+
+- `Desktop`: the icons on the desktop, which belong to Finder. `click` with `action: "open"` opens one.
+- `Dock`: what is in the Dock, with the minimized windows and the Trash. Pressing an icon brings that application to the front, over the person's work: to only use an application, read it by its name instead.
+- `Screen`: a picture of every display, for what several applications show together or to see where things are. DSH asks the person once per chat. Nothing can be pressed in it, and DSH itself is left out: act in the application's own window.
+
+Neither the desktop nor the Dock comes with a picture.
+
 ## System gestures
 
 `system_gesture` makes what a person does with three or four fingers or the function keys, and asks for full control of the chat first unless it has it: `mission_control`, `app_windows` (the front application's windows), `show_desktop`, `launchpad`, `space_left` or `space_right` to move to the next Space, and `spotlight`. Make the same Dock gesture again to close it. Moving between Spaces and Spotlight use the person's own shortcuts and are refused when they turned the shortcut off. The result says whether the screen changed; when it did not, the gesture is not available or there is no Space that way. Read or list windows afterwards to see where you are.
@@ -135,6 +145,10 @@ Control Center is used like an application: name it "Control Center" in `get_win
 
 - `keys`: a combination on the real keyboard, which system shortcuts see and the front application gets otherwise. For example `["cmd", "space"]`, `["cmd", "tab"]`, `["cmd", "shift", "4"]`.
 - `special`: one of the keyboard's special keys: brightness, volume, mute, media and the keyboard light.
+
+## What DSH asks about first
+
+DSH asks the person before an action that empties the Trash, deletes files without it, locks the screen, logs out, restarts or shuts down, and before text is typed that runs a downloaded script, deletes whole folders or writes over a disk. It asks every time, also under full control. Do not ask them yourself first. When they refuse, nothing of that call was done: do not get there another way.
 
 ## Live View and the person
 

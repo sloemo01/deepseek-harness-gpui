@@ -133,6 +133,11 @@ fn installed(query: &str) -> Result<Value, String> {
     if exact.is_empty() {
         exact.extend(apps::app_at(path));
     }
+    if exact.is_empty()
+        && let Some(pid) = platform_macos::surface::process_meant(query)
+    {
+        return running(pid);
+    }
     if exact.is_empty() {
         match nearly(query, all.iter().map(|app| [shown(app), app.name.as_str()])) {
             Ok(None) => {}

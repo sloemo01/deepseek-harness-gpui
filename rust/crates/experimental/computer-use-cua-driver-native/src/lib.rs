@@ -20,6 +20,7 @@ mod observation;
 mod outcome;
 pub mod provider;
 mod retries;
+mod risky;
 pub mod rollout;
 mod text_marks;
 pub use provider::{apps, live};

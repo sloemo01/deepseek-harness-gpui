@@ -41,16 +41,28 @@ pub fn reframed(id: i64, was: [i64; 4], now: [i64; 4]) -> Option<String> {
     differs(0..2).then(|| format!("Window {id} was moved, from ({}, {}) to ({x}, {y}).", was[0], was[1]))
 }
 
+/// The driver's `kind` for Finder's desktop and for the Dock. Neither counts
+/// as a window of its application unless it is the one that is asked for.
+pub const DESKTOP: &str = "desktop";
+pub const DOCK: &str = "dock";
+
 /// The windows of a `list_windows` answer, the one in front first.
 pub fn listed(answer: &Value) -> Vec<Window> {
+    listed_with(answer, None)
+}
+
+/// [`listed`], and window `named` also when it is the desktop or the Dock.
+pub fn listed_with(answer: &Value, named: Option<i64>) -> Vec<Window> {
     let mut windows: Vec<&Value> = answer["structuredContent"]["windows"]
         .as_array()
         .into_iter()
         .flatten()
         .filter(|window| {
             let side = |key: &str| window["bounds"][key].as_f64().unwrap_or_default();
+            let place = window["kind"] == DESKTOP || window["kind"] == DOCK;
+            let ordinary = window["layer"].as_i64().unwrap_or_default() < MENUS || window["kind"] == CONTROL_CENTER_PANEL;
             window["window_id"].is_i64()
-                && (window["layer"].as_i64().unwrap_or_default() < MENUS || window["kind"] == CONTROL_CENTER_PANEL)
+                && (if place { window["window_id"].as_i64() == named } else { ordinary })
                 && side("width") >= SMALLEST
                 && side("height") >= SMALLEST
         })
