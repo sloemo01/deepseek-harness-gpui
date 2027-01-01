@@ -12,6 +12,8 @@ pub struct Found {
     pub y: i64,
 }
 
+/// How far recognition moves a piece that stayed in its place.
+const NEAR: i64 = 3;
 /// Pieces listed at most.
 const MOST: usize = 80;
 /// Characters kept of one piece.
@@ -75,6 +77,27 @@ fn pieces(words: Vec<(String, [f64; 4])>) -> Vec<(String, [f64; 4])> {
         (text, [left, top, right - left, bottom - top])
     });
     vec![joined]
+}
+
+/// The pieces that the last list of the same window did not have there.
+pub fn unseen(found: &[Found], last: &[Found]) -> Vec<Found> {
+    let near = |a: &Found, b: &Found| a.text == b.text && (a.x - b.x).abs() <= NEAR && (a.y - b.y).abs() <= NEAR;
+    found.iter().filter(|now| !last.iter().any(|before| near(now, before))).cloned().collect()
+}
+
+/// The line under a picture of a window whose last list the agent has.
+pub fn describe_new(found: &[Found], last: &[Found]) -> Option<String> {
+    let new = unseen(found, last);
+    let same = found.len() - new.len();
+    if same == 0 {
+        return describe(found);
+    }
+    let rest = if same == 1 { "One piece of text is".into() } else { format!("{same} pieces of text are") };
+    let rest = format!("{rest} where the last list has it.");
+    Some(match describe(&new) {
+        Some(new) => format!("{} {rest}", new.replacen("Text on this picture,", "New or moved text on this picture,", 1)),
+        None => rest,
+    })
 }
 
 /// The line the agent reads under the picture.
@@ -287,6 +310,21 @@ mod tests {
         assert!(find(&png, 64, 32).is_empty());
         assert!(find(b"not a picture", 64, 32).is_empty());
         assert_eq!(describe(&[]), None);
+    }
+
+    #[test]
+    fn a_later_list_names_what_is_new_or_moved() {
+        let found = |pieces: &[(&str, i64, i64)]| -> Vec<Found> {
+            pieces.iter().map(|(text, x, y)| Found { text: (*text).into(), x: *x, y: *y }).collect()
+        };
+        let last = found(&[("File", 10, 10), ("Edit", 50, 10), ("Total 4", 90, 300)]);
+        let now = found(&[("File", 11, 8), ("Edit", 50, 40), ("Total 5", 90, 300)]);
+        let said = describe_new(&now, &last).unwrap();
+        assert!(said.starts_with("New or moved text on this picture, with its centre"), "{said}");
+        assert!(said.ends_with(": \"Edit\" 50,40; \"Total 5\" 90,300. One piece of text is where the last list has it."), "{said}");
+        assert_eq!(describe_new(&last, &last).unwrap(), "3 pieces of text are where the last list has it.");
+        assert_eq!(describe_new(&now, &[]), describe(&now));
+        assert_eq!(describe_new(&[], &last), None);
     }
 
     /// Reads `DSH_TEXT_PICTURE` and prints what was found and how long it

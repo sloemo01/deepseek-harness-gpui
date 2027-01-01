@@ -8,6 +8,7 @@
 //! provider that joins them ([`provider`]).
 
 pub mod access;
+mod brief;
 pub mod catalog;
 mod drawing;
 mod gestures;

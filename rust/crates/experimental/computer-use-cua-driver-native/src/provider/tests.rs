@@ -1856,13 +1856,34 @@ async fn a_click_says_what_it_was_on_and_whether_the_screen_changed() {
     on_test(&provider, "get_window_state", json!({ "picture": true })).await.unwrap();
     let click = || json!({ "x": 30, "y": 40 });
     let said = joined(&on_test(&provider, "click", click()).await.unwrap());
-    assert!(said.starts_with("Nothing changed on screen."), "{said}");
+    assert!(said.starts_with("Nothing changed on screen: "), "{said}");
     assert!(said.contains("(30, 40) was on AXButton \"Save\""), "{said}");
     assert!(!said.contains("not verified"), "{said}");
     *square.lock().unwrap() = 120;
     let said = joined(&on_test(&provider, "click", click()).await.unwrap());
     assert!(said.starts_with("The picture changed"), "{said}");
     assert!(said.contains("x 100 to 130, y 50 to 60"), "{said}");
+}
+
+#[tokio::test]
+async fn a_chat_gets_a_picture_again_only_when_it_has_not_seen_it() {
+    let square = Arc::new(Mutex::new(100));
+    let (provider, _, _) = drawn(square.clone());
+    let shown = async |chat: &str| {
+        let mut observed = Observed::default();
+        let content = provider.show(chat, 7, 70, &mut observed).await.unwrap();
+        (content.iter().any(|block| block["type"] == "image"), observed.line())
+    };
+    assert!(shown("a").await.0);
+    let (again, said) = shown("a").await;
+    assert!(!again && said.starts_with("Nothing changed on screen: "), "{said}");
+    // The other chat works in the same window and has no picture of it yet.
+    let (first, said) = shown("b").await;
+    assert!(first && !said.contains("last picture"), "{said}");
+    *square.lock().unwrap() = 120;
+    assert!(shown("b").await.0);
+    assert!(shown("a").await.0);
+    assert!(!shown("b").await.0);
 }
 
 /// What each read after the first asked for: a picture, and the tree.

@@ -165,7 +165,7 @@ impl ComputerUse {
         now: &Arc<RgbImage>,
     ) -> Result<Option<Sight>, HarnessError> {
         let given = if given.is_null() { None } else { Some(Canvas::read(given).map_err(args_error)?) };
-        let reads_now = self.shown.lock().unwrap().reads(window);
+        let reads_now = self.shown.lock().unwrap().reads(session, window);
         let (known, unmoved) = {
             let easels = self.easels.lock().unwrap();
             let easel = easels.iter().find(|easel| easel.session == session && easel.window == window);
@@ -194,7 +194,7 @@ impl ComputerUse {
             }
         }
         let Some(given) = again else { return Ok(None) };
-        let seen = self.shown.lock().unwrap().last(window);
+        let seen = self.shown.lock().unwrap().last(session, window);
         let seen = match seen {
             Some(seen) => apart(move || decode(&seen)).await?,
             None => None,
@@ -219,7 +219,7 @@ impl ComputerUse {
         if easels.len() == MOST_EASELS {
             easels.remove(0);
         }
-        let reads = self.shown.lock().unwrap().reads(window);
+        let reads = self.shown.lock().unwrap().reads(session, window);
         let Sight { given, place, still, .. } = *sight;
         easels.push(Easel { session: session.to_owned(), window, given, place, picture, reads, still });
     }

@@ -412,6 +412,9 @@ async fn ahead(session: &str) -> (Arc<ComputerUse>, Arc<Agent>, Studio, std::syn
     let empty = Studio::new().await;
     let provider = Arc::new(std::mem::replace(&mut studio.provider, empty.provider));
     let agent = working(&provider, session).await;
+    // The studio's own read was for another chat.
+    let (failed, read) = said(&provider, &agent, "get_window_state", json!({ "picture": true })).await;
+    assert!(!failed, "{read}");
     (provider, agent, studio, gate)
 }
 

@@ -12,6 +12,7 @@ use dsh_prelude::serde_json::Value;
 use crate::catalog::STEPS;
 use crate::looks;
 use crate::provider::FEW_MARKS;
+use crate::text_marks::Found;
 
 /// Windows whose last picture is kept. One takes a few hundred kilobytes.
 const KEPT: usize = 8;
@@ -35,27 +36,38 @@ struct Shown {
     listed: bool,
     /// How many pictures of it the agent was shown.
     reads: u64,
+    /// The text on the last one.
+    words: Vec<Found>,
 }
 
-/// The last picture of each window, and the controls on it.
+/// A chat and a window: two chats can work in one window, and neither has
+/// seen the other's pictures.
+type Seen = (String, i64);
+
+/// The last picture each chat was shown of a window, and the controls on it.
 #[derive(Default)]
 pub struct Pictures {
-    shown: HashMap<i64, Shown>,
-    /// The windows, the one seen longest ago first.
-    order: VecDeque<i64>,
+    shown: HashMap<Seen, Shown>,
+    /// The one seen longest ago first.
+    order: VecDeque<Seen>,
 }
 
 impl Pictures {
+    fn of(&self, session: &str, window: i64) -> Option<&Shown> {
+        self.shown.get(&(session.to_owned(), window))
+    }
+
     /// Note the picture of a `get_window_state` answer.
-    pub fn note(&mut self, window: i64, picture: &[u8], state: &Value) {
-        self.order.retain(|known| *known != window);
-        self.order.push_back(window);
+    pub fn note(&mut self, session: &str, window: i64, picture: &[u8], state: &Value) {
+        let seen = (session.to_owned(), window);
+        self.order.retain(|known| *known != seen);
+        self.order.push_back(seen.clone());
         if self.order.len() > KEPT
             && let Some(oldest) = self.order.pop_front()
         {
             self.shown.remove(&oldest);
         }
-        let shown = self.shown.entry(window).or_default();
+        let shown = self.shown.entry(seen).or_default();
         shown.reads += 1;
         let same = shown.picture == picture;
         picture.clone_into(&mut shown.picture);
@@ -93,22 +105,29 @@ impl Pictures {
 
     /// Whether `window` may draw text that its controls do not list. True
     /// until a full read says otherwise.
-    pub fn draws(&self, window: i64) -> bool {
-        self.shown.get(&window).is_none_or(|shown| !shown.listed)
+    pub fn draws(&self, session: &str, window: i64) -> bool {
+        self.of(session, window).is_none_or(|shown| !shown.listed)
     }
 
-    pub fn last(&self, window: i64) -> Option<Vec<u8>> {
-        Some(self.shown.get(&window)?.picture.clone()).filter(|picture| !picture.is_empty())
+    pub fn last(&self, session: &str, window: i64) -> Option<Vec<u8>> {
+        Some(self.of(session, window)?.picture.clone()).filter(|picture| !picture.is_empty())
+    }
+
+    /// Note the text on the last picture of `window`. Returns the text noted
+    /// before.
+    pub fn words(&mut self, session: &str, window: i64, words: &[Found]) -> Vec<Found> {
+        let shown = self.shown.get_mut(&(session.to_owned(), window));
+        shown.map_or_else(Vec::new, |shown| std::mem::replace(&mut shown.words, words.to_vec()))
     }
 
     /// How many pictures of `window` the agent was shown.
-    pub fn reads(&self, window: i64) -> u64 {
-        self.shown.get(&window).map_or(0, |shown| shown.reads)
+    pub fn reads(&self, session: &str, window: i64) -> u64 {
+        self.of(session, window).map_or(0, |shown| shown.reads)
     }
 
     /// What the last picture of `window` shows at a point the agent chose.
-    fn under(&self, window: i64, x: f64, y: f64) -> Option<String> {
-        let shown = self.shown.get(&window)?;
+    fn under(&self, session: &str, window: i64, x: f64, y: f64) -> Option<String> {
+        let shown = self.of(session, window)?;
         let (width, height) = shown.size;
         if width > 0.0 && height > 0.0 && !((0.0..width).contains(&x) && (0.0..height).contains(&y)) {
             return Some(format!(
@@ -140,10 +159,10 @@ impl Pictures {
     }
 
     /// What the points of an action, or of a batch's steps, were on.
-    pub fn aimed(&self, tool: &str, arguments: &Value, window: Option<i64>) -> Vec<String> {
+    pub fn aimed(&self, session: &str, tool: &str, arguments: &Value, window: Option<i64>) -> Vec<String> {
         let point = |arguments: &Value| {
             let window = arguments["window_id"].as_i64().or(window)?;
-            self.under(window, arguments["x"].as_f64()?, arguments["y"].as_f64()?)
+            self.under(session, window, arguments["x"].as_f64()?, arguments["y"].as_f64()?)
         };
         if tool != STEPS {
             return point(arguments).into_iter().collect();
@@ -293,7 +312,7 @@ impl Observed<'_> {
             said.push(
                 match (self.rows(), &self.picture) {
                     _ if self.place => "Sent. What it opened does not show here; list_windows names the windows.",
-                    (_, Some(looks::Difference::None)) => "Nothing changed on screen.",
+                    (_, Some(looks::Difference::None)) => "Nothing changed on screen: the window looks as in the last picture.",
                     (Some(false), _) => {
                         "No listed control changed; the picture was not compared."
                     }
@@ -359,41 +378,41 @@ mod tests {
             row("AXToolbar", "Tools", [0, 0, 400, 40]),
             row("AXButton", "Save", [10, 10, 40, 20]),
         ] });
-        pictures.note(70, b"p", &state);
+        pictures.note("a", 70, b"p", &state);
         let at = |pictures: &Pictures, x: i64, y: i64| {
-            pictures.aimed("click", &json!({ "window_id": 70, "x": x, "y": y }), None).join("")
+            pictures.aimed("a", "click", &json!({ "window_id": 70, "x": x, "y": y }), None).join("")
         };
         assert!(at(&pictures, 20, 20).contains("AXButton \"Save\""));
         assert!(at(&pictures, 100, 20).contains("AXToolbar \"Tools\""));
         assert!(at(&pictures, 100, 100).contains("no listed control"));
         assert!(at(&pictures, 500, 20).contains("outside the window's last picture"));
         // A window the agent never saw a picture of.
-        assert!(pictures.aimed("click", &json!({ "window_id": 71, "x": 1, "y": 1 }), None).is_empty());
+        assert!(pictures.aimed("a", "click", &json!({ "window_id": 71, "x": 1, "y": 1 }), None).is_empty());
         // A control moved, and nothing went away.
         let moved = json!({ "since_status": "diff", "diff_counts": { "removed": 0 },
             "screenshot_width": 400, "screenshot_height": 200,
             "elements": [row("AXButton", "Save", [200, 100, 40, 20])] });
-        pictures.note(70, b"p", &moved);
+        pictures.note("a", 70, b"p", &moved);
         assert!(at(&pictures, 210, 110).contains("Save"));
         assert!(at(&pictures, 20, 20).contains("Tools"));
         let steps = json!({ "steps": [
             { "tool": "press_key", "args": { "key": "a" } },
             { "tool": "click", "args": { "x": 210, "y": 110 } },
         ] });
-        let said = pictures.aimed(STEPS, &steps, Some(70));
+        let said = pictures.aimed("a", STEPS, &steps, Some(70));
         assert_eq!(said.len(), 1);
         assert!(said[0].starts_with("Step 2: "), "{said:?}");
         // Something went away, and only its number is known: name nothing.
         let mut gone = moved.clone();
         gone["diff_counts"]["removed"] = json!(1);
         gone["elements"] = json!([]);
-        pictures.note(70, b"p", &gone);
+        pictures.note("a", 70, b"p", &gone);
         assert_eq!(at(&pictures, 210, 110), "");
         // Nor after a new picture that came without its controls.
-        pictures.note(70, b"p", &state);
-        pictures.note(70, b"p", &Value::Null);
+        pictures.note("a", 70, b"p", &state);
+        pictures.note("a", 70, b"p", &Value::Null);
         assert!(at(&pictures, 20, 20).contains("Save"));
-        pictures.note(70, b"q", &Value::Null);
+        pictures.note("a", 70, b"q", &Value::Null);
         assert_eq!(at(&pictures, 20, 20), "");
     }
 
@@ -401,10 +420,10 @@ mod tests {
     fn only_the_last_windows_are_kept() {
         let mut pictures = Pictures::default();
         for window in 0..20 {
-            pictures.note(window, b"p", &json!({}));
+            pictures.note("a", window, b"p", &json!({}));
         }
         assert_eq!(pictures.shown.len(), KEPT);
-        assert!(pictures.last(19).is_some() && pictures.last(3).is_none());
+        assert!(pictures.last("a", 19).is_some() && pictures.last("a", 3).is_none());
     }
 
     #[test]
@@ -424,7 +443,7 @@ mod tests {
         let sent = || json!({ "effect": "unverifiable" });
         assert_eq!(
             line(sent(), Some("no_change"), Some(Difference::None)),
-            ("Nothing changed on screen.".into(), true)
+            ("Nothing changed on screen: the window looks as in the last picture.".into(), true)
         );
         // The controls alone do not say that nothing changed on screen.
         let (said, unchanged) = line(sent(), Some("no_change"), None);

@@ -72,7 +72,7 @@ DSH switches modes itself in two cases:
 - Press like a drawing-tablet pen: give `pressure`, 0 to 1, on `down`, `move` and `up`, for brushes that follow pressure, such as sculpting and painting. The stroke keeps its last pressure until `up`, and moves between two pressures change smoothly.
 - `wait` up to 3000 ms between events.
 
-Positions are pixels of the latest picture of the call's window, so read the window first; an event without `x` and `y` stays where the last one was. Anything still held when the gesture ends is let go. It returns a picture of the call's window: check it.
+Positions are pixels of the latest picture of the call's window, so read the window first; an event without `x` and `y` stays where the last one was. Anything still held when the gesture ends is let go. It returns a picture of the call's window, unless nothing changed in it: check it.
 
 One gesture may take up to 60 seconds, so a long drawing can be a single call. `run_steps` takes `gesture` as a step, in the call's window only.
 
@@ -169,7 +169,7 @@ The other tools work in the same window. Use clicks, `gesture` and `draw` there 
 
 Some applications draw their working area themselves, so their controls are not in the accessibility tree. Blender is one: its menus, panels, viewport and file browser are pixels, and its Mac menu bar holds only a few items. Others are game engines, 3D, video and music applications.
 
-- DSH adds a picture of such a window to every read and to the read after each action, with the text on it. Look at it before each step.
+- DSH adds a picture of such a window to every read, with the text on it. After an action you get a new picture when something changed, with the text that is new or has moved. Look at it before each step.
 - `type_text` there sends each character as the key that types it, so a field the application opened for editing, such as a Blender number field, gets the text. Open the field first, for example with a double click, and end with `return`.
 - They send each key and click to the area under the real pointer. Before a shortcut such as `S` or `Shift+D`, move the pointer over the right area with `move_cursor` (foreground), check in the picture that it is the area you mean, then press. A foreground click leaves the pointer where it clicked.
 - Prefer the application's own keyboard shortcuts when you know them, or its search: in Blender, `F3`, type the operator's name, `return`.

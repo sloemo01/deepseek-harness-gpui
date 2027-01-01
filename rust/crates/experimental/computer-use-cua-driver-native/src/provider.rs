@@ -21,6 +21,7 @@ use dsh_prelude::tokio;
 use crate::access::{
     Application, ApplicationAccess, AskFailure, confirm_foreground, confirm_full_control, confirm_risk,
 };
+use crate::brief::brief;
 use crate::catalog::{
     self, MODEL_3D, CAPABILITIES, CLOSEUP, DRAW, GESTURE, PARK, PREFIX, STEP_TOOLS, STEPS, SYSTEM_GESTURE, SYSTEM_KEY, TOOLS, Target, Tool,
 };
@@ -365,8 +366,16 @@ impl ComputerUse {
                 },
             }),
             render: Arc::new(|_, output| {
-                serde_json::from_value::<Vec<ContentBlock>>(output["content"].clone())
-                    .map_err(|error| HarnessError::harness(error.to_string(), INVALID_RESULT))
+                let mut content = output["content"].clone();
+                for block in content.as_array_mut().into_iter().flatten() {
+                    if let Some(said) = block["text"].as_str() {
+                        block["text"] = json!(brief(said));
+                    }
+                }
+                let mut content = serde_json::from_value::<Vec<ContentBlock>>(content)
+                    .map_err(|error| HarnessError::harness(error.to_string(), INVALID_RESULT))?;
+                content.retain(|block| !matches!(block, ContentBlock::Text { text, .. } if text.is_empty()));
+                Ok(content)
             }),
             presentation_meta: Some(Arc::new(|_, output| {
                 Ok(json!({ "application": output["application"] }))
@@ -382,7 +391,10 @@ impl ComputerUse {
                         || HarnessError::abort("tool call aborted", TOOL_ABORTED),
                     );
                     let call = timing::scope(provider.call(tool, arguments, &exec));
-                    Interrupt::default().until(signal.wait(), reason, call).await
+                    Interrupt::default().until(signal.wait(), reason, call).await.map_err(|mut error| {
+                        error.message = brief(&error.message);
+                        error
+                    })
                 })
             }),
             project_content: None,
@@ -515,7 +527,7 @@ impl ComputerUse {
         if tool.target == Target::None {
             clock.ready();
             let answer = self.driver(tool.name, &arguments).await?;
-            let mut output = json!({ "content": self.content(&answer).await? });
+            let mut output = json!({ "content": self.content(&session, &answer).await? });
             if tool.name == "list_apps" {
                 output["structuredContent"] = windows::running(&answer);
             }
@@ -909,7 +921,7 @@ impl ComputerUse {
                 _ => None,
             };
             let answer = self.driver_checked(tool.name, &arguments, check).await?;
-            let mut content = self.content(&answer).await?;
+            let mut content = self.content(arguments["session"].as_str().unwrap_or_default(), &answer).await?;
             if let Some(pid) = answer["structuredContent"]["pid"].as_i64() {
                 if let Some(call) = call {
                     call.uses(pid, windows::listed(&answer));
@@ -1023,7 +1035,7 @@ impl ComputerUse {
         // bring_to_front is a process command, not a step. It needs the same
         // last-moment check as clicks and gestures.
         let answer = self.driver_checked(tool.name, &arguments, check).await?;
-        content.append(&mut self.content(&answer).await?);
+        content.append(&mut self.content(arguments["session"].as_str().unwrap_or_default(), &answer).await?);
         if let Some(call) = call {
             let state = &answer["structuredContent"];
             if tool.name == "get_window_state" && state["pid"] == pid
@@ -1079,7 +1091,7 @@ impl ComputerUse {
             content.push(text("This visual surface needs Screen Recording access in Plugins > Computer use."));
         } else {
             match self.driver("get_window_state", &picture).await {
-                Ok(frame) => content.append(&mut self.content(&frame).await?),
+                Ok(frame) => content.append(&mut self.content(picture["session"].as_str().unwrap_or_default(), &frame).await?),
                 Err(error) => content.push(text(&format!("No fresh visual evidence: {error}"))),
             }
         }
@@ -1149,6 +1161,7 @@ impl ComputerUse {
         // Before the read after the action replaces the picture it was aimed
         // by.
         let aimed = self.shown.lock().unwrap().aimed(
+            session,
             tool.name,
             arguments,
             named.or(before.first().map(|window| window.id)),
@@ -1188,7 +1201,7 @@ impl ComputerUse {
             }
             vec![text(&message)]
         } else {
-            let mut content = self.content(&answer).await?;
+            let mut content = self.content(session, &answer).await?;
             for block in &mut content {
                 if let Some(said) = block["text"].as_str() {
                     block["text"] = json!(outcome::without_guess(said));
@@ -1280,9 +1293,9 @@ impl ComputerUse {
                         state = read_now;
                         observed.state = Some(&state["structuredContent"]);
                         if let Some(picture) = picture_in(&state) {
-                            observed.picture = self.difference(window.id, picture).await;
+                            observed.picture = self.difference(session, window.id, picture).await;
                         }
-                        content.append(&mut self.content(&state).await?);
+                        content.append(&mut self.content(session, &state).await?);
                         if !shows && picture != Some(false) && !failed_action && window.on_screen {
                             self.complete_visual_read(&read, &state, &mut content).await?;
                         }
@@ -1824,21 +1837,7 @@ impl ComputerUse {
             None => self.window_picture(session, pid, window).await,
         };
         if let Some(picture) = latest {
-            let block = json!({
-                "type": "image", "mimeType": "image/jpeg",
-                "data": base64::engine::general_purpose::STANDARD.encode(&picture),
-            });
-            observed.picture = self.difference(window, picture.clone()).await;
-            let reads = {
-                let mut shown = self.shown.lock().unwrap();
-                shown.note(window, &picture, &Value::Null);
-                shown.draws(window)
-            };
-            let (picture, _, words) = self.keep(&block, None, reads).await?;
-            content.push(picture);
-            if let Some(words) = crate::text_marks::describe(&words) {
-                content.push(text(&words));
-            }
+            content.extend(self.present(session, window, picture, &mut observed).await?);
         }
         if observed.unchanged() {
             timing::unchanged();
@@ -2256,27 +2255,42 @@ impl ComputerUse {
         window: i64,
         observed: &mut Observed<'_>,
     ) -> Result<Vec<Value>, HarnessError> {
-        let Some(picture) = self.window_picture(session, pid, window).await else {
+        match self.window_picture(session, pid, window).await {
+            Some(picture) => self.present(session, window, picture, observed).await,
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// Show the agent a new picture of `window`, unless it has the same one.
+    async fn present(
+        &self,
+        session: &str,
+        window: i64,
+        picture: Vec<u8>,
+        observed: &mut Observed<'_>,
+    ) -> Result<Vec<Value>, HarnessError> {
+        observed.picture = self.difference(session, window, picture.clone()).await;
+        if observed.picture == Some(looks::Difference::None) {
             return Ok(Vec::new());
-        };
-        observed.picture = self.difference(window, picture.clone()).await;
+        }
         let reads = {
             let mut shown = self.shown.lock().unwrap();
-            shown.note(window, &picture, &Value::Null);
-            shown.draws(window)
+            shown.note(session, window, &picture, &Value::Null);
+            shown.draws(session, window)
         };
         let block = json!({
             "type": "image", "mimeType": "image/jpeg",
             "data": base64::engine::general_purpose::STANDARD.encode(&picture),
         });
         let (picture, _, words) = self.keep(&block, None, reads).await?;
-        let words = crate::text_marks::describe(&words).map(|words| text(&words));
+        let last = self.shown.lock().unwrap().words(session, window, &words);
+        let words = crate::text_marks::describe_new(&words, &last).map(|words| text(&words));
         Ok([picture].into_iter().chain(words).collect())
     }
 
     /// How a new picture of `window` differs from the last one the agent saw.
-    async fn difference(&self, window: i64, picture: Vec<u8>) -> Option<looks::Difference> {
-        let before = self.shown.lock().unwrap().last(window)?;
+    async fn difference(&self, session: &str, window: i64, picture: Vec<u8>) -> Option<looks::Difference> {
+        let before = self.shown.lock().unwrap().last(session, window)?;
         tokio::task::spawn_blocking(move || looks::difference(&before, &picture)).await.ok()?
     }
 
@@ -2352,7 +2366,7 @@ impl ComputerUse {
     /// The content of an answer, with its pictures kept as attachments: the
     /// session log and the model request refer to them instead of holding
     /// their bytes.
-    async fn content(&self, answer: &Value) -> Result<Vec<Value>, HarnessError> {
+    async fn content(&self, session: &str, answer: &Value) -> Result<Vec<Value>, HarnessError> {
         let blocks = answer["content"].as_array().ok_or_else(|| {
             HarnessError::harness("Cua Driver returned a result without content", INVALID_RESULT)
         })?;
@@ -2376,7 +2390,7 @@ impl ComputerUse {
             };
             self.frames.lock().unwrap().insert(window, frame);
             if let Some(picture) = picture_in(answer) {
-                self.shown.lock().unwrap().note(window, &picture, state);
+                self.shown.lock().unwrap().note(session, window, &picture, state);
             }
         }
         let rows = state["elements"].as_array().filter(|rows| !rows.is_empty());
@@ -2385,7 +2399,7 @@ impl ComputerUse {
         // shows few in full draws its own text.
         let partial = matches!(state["since_status"].as_str(), Some("diff" | "no_change"));
         let reads = !partial
-            || state["window_id"].as_i64().is_none_or(|id| self.shown.lock().unwrap().draws(id));
+            || state["window_id"].as_i64().is_none_or(|id| self.shown.lock().unwrap().draws(session, id));
         let mut content = Vec::with_capacity(blocks.len());
         for block in blocks {
             match block["type"].as_str() {
@@ -2405,6 +2419,9 @@ impl ComputerUse {
                             text(&format!("element_token for row [N] = {snapshot}:N.")),
                         ),
                         _ => {}
+                    }
+                    if let Some(window) = state["window_id"].as_i64() {
+                        self.shown.lock().unwrap().words(session, window, &words);
                     }
                     if let Some(words) = crate::text_marks::describe(&words) {
                         content.push(text(&words));
