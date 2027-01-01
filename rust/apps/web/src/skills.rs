@@ -696,13 +696,17 @@ mod tests {
     async fn materialized_bundled_catalog_lists_embedded_skills() {
         let root = std::env::temp_dir().join(format!("dsh-skills-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(&root).expect("root");
+        let references = root.join("bundled-skills/computer-use/references");
+        std::fs::create_dir_all(&references).expect("root");
+        std::fs::write(references.join("blender.md"), "an earlier release").expect("stale");
         let materialized =
             crate::skill_assets::materialize_skill_assets(&root).expect("materialize");
+        assert!(!references.join("blender.md").exists());
+        assert!(references.join("3d.md").is_file());
         assert!(materialized.bundled.join("dsh-doc/SKILL.md").is_file());
         assert!(materialized.bundled.join("computer-use/SKILL.md").is_file());
-        assert!(materialized.bundled.join("computer-use/references/blender-people.md").is_file());
-        assert!(materialized.bundled.join("computer-use/references/blender-skin.md").is_file());
+        assert!(materialized.bundled.join("computer-use/references/3d-people.md").is_file());
+        assert!(materialized.bundled.join("computer-use/references/3d-skin.md").is_file());
         assert!(materialized.office.join("office/SKILL.md").is_file());
         assert!(
             !materialized.bundled.join("office").exists(),

@@ -16,7 +16,7 @@ use dsh_core_system_prompt::units::u042a::{
 use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_core_tools::units::u022b::{HarnessError, TOOL_ABORTED, ToolRunContext};
 use dsh_experimental_computer_use_cua_driver_native::access::{ApplicationAccess, AskFailure, first_use_question};
-use dsh_experimental_computer_use_cua_driver_native::catalog::{BLENDER, GUIDANCE, PREFIX};
+use dsh_experimental_computer_use_cua_driver_native::catalog::{MODEL_3D, GUIDANCE, PREFIX};
 use dsh_experimental_computer_use_cua_driver_native::helper::{self, Helper};
 use dsh_experimental_computer_use_cua_driver_native::modelling;
 use dsh_experimental_computer_use_cua_driver_native::provider::{ComputerUse, Host, SERVICE};
@@ -130,7 +130,7 @@ impl Plugin for ComputerUsePlugin {
             }),
         ));
         for tool in provider.tools()? {
-            if tool.name.strip_prefix(PREFIX) == Some(BLENDER) && !modelling::installed() {
+            if tool.name.strip_prefix(PREFIX) == Some(MODEL_3D) && !modelling::installed() {
                 continue;
             }
             let registration = tools.register_in_context(ctx, Arc::new(tool))?;

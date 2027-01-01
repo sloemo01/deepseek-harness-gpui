@@ -17,16 +17,16 @@ pub static SKILL_ASSETS: &[(&str, &str)] = &[
         include_str!("../assets/skills/computer-use/SKILL.md"),
     ),
     (
-        "computer-use/references/blender.md",
-        include_str!("../assets/skills/computer-use/references/blender.md"),
+        "computer-use/references/3d.md",
+        include_str!("../assets/skills/computer-use/references/3d.md"),
     ),
     (
-        "computer-use/references/blender-people.md",
-        include_str!("../assets/skills/computer-use/references/blender-people.md"),
+        "computer-use/references/3d-people.md",
+        include_str!("../assets/skills/computer-use/references/3d-people.md"),
     ),
     (
-        "computer-use/references/blender-skin.md",
-        include_str!("../assets/skills/computer-use/references/blender-skin.md"),
+        "computer-use/references/3d-skin.md",
+        include_str!("../assets/skills/computer-use/references/3d-skin.md"),
     ),
     (
         "dsh-doc/SKILL.md",
@@ -275,6 +275,16 @@ pub fn materialize_skill_assets(root: &std::path::Path) -> Result<MaterializedSk
                 stale_office.display()
             )
         })?;
+    }
+    // References that were renamed would still be found under the old name.
+    for renamed in ["blender.md", "blender-people.md", "blender-skin.md"] {
+        let stale = bundled.join("computer-use/references").join(renamed);
+        match std::fs::remove_file(&stale) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                return Err(format!("stale skill reference {}: {error}", stale.display()));
+            }
+            _ => {}
+        }
     }
     for (relative, content) in SKILL_ASSETS {
         let base = if relative.starts_with("office/") {

@@ -1,6 +1,6 @@
 # Faces and people in Blender
 
-Read [blender.md](blender.md) first. A head needs four or five calls: the form, strokes, skin and eyes, hair, and corrections after close looks with `around`. What makes a face wrong is nearly always a proportion, so compare `front` and `right` with the numbers below before adding detail.
+Read [3d.md](3d.md) first. A head needs four or five calls: the form, strokes, skin and eyes, hair, and corrections after close looks with `around`. What makes a face wrong is nearly always a proportion, so compare `front` and `right` with the numbers below before adding detail.
 
 ## Proportions of an adult
 
@@ -114,7 +114,7 @@ bpy.ops.object.mode_set(mode="OBJECT")
 
 ## Skin and eyes
 
-Follow [blender-skin.md](blender-skin.md) now: clean faces, the layout, the maps of the skin, painting on them, and the eyes. Hair comes after it, because its roots stand on the finished skin.
+Follow [3d-skin.md](3d-skin.md) now: clean faces, the layout, the maps of the skin, painting on them, and the eyes. Hair comes after it, because its roots stand on the finished skin.
 
 ## Hair, brows and lashes
 

@@ -29,7 +29,7 @@ fn called(tool: &str) -> &'static str {
     match tool {
         DRAW => "drawing",
         GESTURE => "gesture",
-        BLENDER => "code in Blender",
+        MODEL_3D => "code in Blender",
         _ => "batch",
     }
 }

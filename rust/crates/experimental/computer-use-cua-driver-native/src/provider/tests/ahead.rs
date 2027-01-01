@@ -40,7 +40,7 @@ async fn chat(session: &str, batches: Answers) -> (Arc<ComputerUse>, Arc<Agent>,
 
 /// Whether the call failed, and what it said.
 async fn said(provider: &Arc<ComputerUse>, agent: &Arc<Agent>, tool: &str, mut args: Value) -> (bool, String) {
-    if tool != BLENDER {
+    if tool != MODEL_3D {
         args["pid"] = json!(7);
         args["window_id"] = json!(70);
     }
@@ -141,15 +141,15 @@ async fn code_in_blender_goes_on_and_ends_with_the_turn() {
     let agent = live_session("test-blender-ahead");
     begin_turn(&agent, 1);
     let code = |code: &str| json!({ "title": "Cup", "code": code, "views": [], "ahead": true });
-    let (failed, answer) = said(&provider, &agent, BLENDER, code("forever")).await;
+    let (failed, answer) = said(&provider, &agent, MODEL_3D, code("forever")).await;
     assert!(!failed && answer.starts_with("The code runs in Blender. Plan what comes next now"), "{answer}");
     agent.end_driver_turn(1);
     tokio::time::sleep(Duration::from_millis(200)).await;
     begin_turn(&agent, 2);
-    let (failed, answer) = said(&provider, &agent, BLENDER, code("print(2)")).await;
+    let (failed, answer) = said(&provider, &agent, MODEL_3D, code("print(2)")).await;
     assert!(failed && answer.contains("The code in Blender before this did not finish"), "{answer}");
     assert!(answer.contains("because the turn it began in ended"), "{answer}");
     // Blender is free again.
-    let (failed, answer) = said(&provider, &agent, BLENDER, code("print(3)")).await;
+    let (failed, answer) = said(&provider, &agent, MODEL_3D, code("print(3)")).await;
     assert!(!failed && answer.contains("print(3)"), "{answer}");
 }

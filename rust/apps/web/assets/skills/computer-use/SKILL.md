@@ -1,6 +1,6 @@
 ---
 name: computer-use
-description: Use when operating applications on the user's Mac with the cua_driver_native__ tools, such as opening an app or a recent file, working in menus and dialogs, modelling in Blender, driving a canvas app, drawing or painting in an app such as Photoshop, choosing between background input and the real pointer, or when an action keeps failing. Not needed for files, code or the shell.
+description: Use when operating applications on the user's Mac with the cua_driver_native__ tools, such as opening an app or a recent file, working in menus and dialogs, modelling in 3D, driving a canvas app, drawing or painting in an app such as Photoshop, choosing between background input and the real pointer, or when an action keeps failing. Not needed for files, code or the shell.
 ---
 
 # Operating Mac applications
@@ -21,7 +21,7 @@ The `cua_driver_native__` tools act on one application window at a time. The per
    - `read` returns the rows with a text as they are after that step, for what a later screen replaces.
    - `invoke_menu` can be a step too.
 
-   When the next call does not depend on what this one shows, add `ahead: true` to `run_steps`, `gesture`, `draw` or `blender`. The call answers at once and goes on while you plan. Your next call waits for it and begins with how it went, with the window as it is then. If it failed, or the person sent a message, that next input is not sent, so plan again from what it says. Leave `ahead` out of the last call: nothing would tell you how it ended.
+   When the next call does not depend on what this one shows, add `ahead: true` to `run_steps`, `gesture`, `draw` or `model_3d`. The call answers at once and goes on while you plan. Your next call waits for it and begins with how it went, with the window as it is then. If it failed, or the person sent a message, that next input is not sent, so plan again from what it says. Leave `ahead` out of the last call: nothing would tell you how it ended.
 4. The first line of an action's result says what DSH saw: what changed, that nothing changed on screen, or that it is confirmed. "Sent" alone means that nobody checked.
 5. Read again only for what you still need: `since: "latest"` returns only what changed.
 
@@ -140,9 +140,15 @@ Control Center is used like an application: name it "Control Center" in `get_win
 - The person can watch the window you work in and press **Take over** to use it themselves. While they control it, your actions there are refused with "A person is controlling this application": do not retry. When they hand it back, read the window again before acting; your earlier rows may be stale.
 - **Stop**, or the stop shortcut, ends your actions at once, and with them full control and every grant.
 
-## Modelling in Blender
+## 3D
 
-Use the `blender` tool where it is offered: it runs Python in Blender, and its pictures and mesh checks show what came out. Read [references/blender.md](references/blender.md) before a detailed model and [references/blender-people.md](references/blender-people.md) before a face or a person; [references/blender-skin.md](references/blender-skin.md) then gives it clean faces, a texture layout and painted skin. Clicks, `gesture` and `draw` in Blender's window are for what needs a real pointer, such as combing hair, for what the person wants to see done by hand, and for a Blender they already have open.
+`model_3d`, where it is offered, makes and changes 3D models: it runs Python in Blender, and its pictures and mesh checks show what came out. Read the reference for the work first:
+
+- [references/3d.md](references/3d.md): planning, building and checking any model.
+- [references/3d-people.md](references/3d-people.md): faces, heads and people, sculpted with brush strokes.
+- [references/3d-skin.md](references/3d-skin.md): turning a sculpt into a finished model with clean faces, a texture layout and painted skin.
+
+The other tools work in the same window. Use clicks, `gesture` and `draw` there for what needs a real pointer, such as combing hair, for what the person wants to see done by hand, and for a Blender they already have open.
 
 ## Canvas applications
 

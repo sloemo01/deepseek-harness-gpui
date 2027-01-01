@@ -22,7 +22,7 @@ use crate::access::{
     Application, ApplicationAccess, AskFailure, confirm_foreground, confirm_full_control,
 };
 use crate::catalog::{
-    self, BLENDER, CAPABILITIES, CLOSEUP, DRAW, GESTURE, PARK, PREFIX, STEP_TOOLS, STEPS, SYSTEM_GESTURE, SYSTEM_KEY, TOOLS, Target, Tool,
+    self, MODEL_3D, CAPABILITIES, CLOSEUP, DRAW, GESTURE, PARK, PREFIX, STEP_TOOLS, STEPS, SYSTEM_GESTURE, SYSTEM_KEY, TOOLS, Target, Tool,
 };
 use crate::gestures;
 use crate::grants::Foreground;
@@ -526,7 +526,7 @@ impl ComputerUse {
             let (content, windows) = self.windows_in_use(&session, &arguments, None).await?;
             return Ok(json!({ "content": content, "structuredContent": { "windows": windows } }));
         }
-        if tool.name == BLENDER {
+        if tool.name == MODEL_3D {
             arguments["app"] = json!(crate::modelling::APPLICATION);
         }
         self.name_process(tool, &session, &mut arguments)?;
@@ -537,7 +537,7 @@ impl ComputerUse {
         } else { false };
         self.check_permissions().await?;
         let application = match self.resolve(tool, &arguments).await {
-            Err(error) if tool.name == BLENDER && error.message.starts_with(NO_APPLICATION) => {
+            Err(error) if tool.name == MODEL_3D && error.message.starts_with(NO_APPLICATION) => {
                 return Err(failed("Blender is not installed on this Mac. Tell the person; it is free at blender.org.".into()));
             }
             // A page or a document is often named instead of its application.
@@ -571,7 +571,7 @@ impl ComputerUse {
             });
             clock.asking(admitted).await?;
         }
-        if tool.name == BLENDER {
+        if tool.name == MODEL_3D {
             return self.model(&call, &application, full, &arguments, agent, exec, clock).await;
         }
         // Before anything that asks or aims. `scope` is no parameter of DSH's,
@@ -2862,7 +2862,7 @@ fn title(tool: &Tool, arguments: &Value) -> String {
             count => format!("{count} strokes"),
         }),
         "get_window_state" => arguments["query"].as_str().map(str::to_owned),
-        BLENDER => arguments["title"].as_str().map(str::to_owned),
+        MODEL_3D => arguments["title"].as_str().map(str::to_owned),
         STEPS => arguments["steps"].as_array().map(|steps| {
             let titles = steps.iter().filter_map(|step| Some(catalog::tool(step["tool"].as_str()?)?.title));
             titles.collect::<Vec<_>>().join(", ")

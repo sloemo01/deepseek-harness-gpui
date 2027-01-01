@@ -50,7 +50,7 @@ pub const CLOSEUP: &str = "closeup";
 pub const SYSTEM_GESTURE: &str = "system_gesture";
 pub const SYSTEM_KEY: &str = "system_key";
 /// DSH's own tool for modelling in Blender.
-pub const BLENDER: &str = "blender";
+pub const MODEL_3D: &str = "model_3d";
 /// DSH's own answer about what it may do; no application.
 pub const CAPABILITIES: &str = "get_capabilities";
 
@@ -458,11 +458,11 @@ pub const TOOLS: &[Tool] = &[
         }),
     },
     Tool {
-        name: BLENDER,
-        title: "Model in Blender",
+        name: MODEL_3D,
+        title: "Model in 3D",
         kind: ToolCallKind::Execute,
         target: Target::Installed,
-        description: "Make and change 3D models in Blender with Python, which is exact where clicking is not. Runs `code` in a Blender window of this chat that the person can watch; the first call opens it. Returns what the code printed or its error, the objects with sizes in meters and mesh faults, and a picture from each of `views`. There by name: bpy, bmesh, mathutils, math, np; `organic` joins solids into one soft mesh, `brush` draws a stroke of a Blender brush with size and pressure, `pick_brush` and `on_screen` prepare strokes by hand, `clean_mesh`, `unwrap` and `skin_map` make a sculpt into a finished model. Variables end with the call. First read references/blender.md of the computer-use skill, and blender-people.md there before a face or a person.",
+        description: "Make and change 3D models, from objects to faces and people. It works in Blender with Python, which is exact where clicking is not. Runs `code` in a Blender window of this chat that the person can watch; the first call opens it. Returns what the code printed or its error, the objects with sizes in meters and mesh faults, and a picture from each of `views`. There by name: bpy, bmesh, mathutils, math, np; `organic` joins solids into one soft mesh, `brush` draws a stroke of a Blender brush with size and pressure, `pick_brush` and `on_screen` prepare strokes by hand, `clean_mesh`, `unwrap` and `skin_map` make a sculpt into a finished model. Variables end with the call. First read the 3D part of the computer-use skill.",
         parameters: crate::modelling::parameters,
     },
     Tool {
@@ -709,7 +709,7 @@ mod tests {
         // requests, not driver tools.
         for tool in TOOLS
             .iter()
-            .filter(|tool| ![PARK, GESTURE, DRAW, CLOSEUP, BLENDER, SYSTEM_GESTURE, SYSTEM_KEY, CAPABILITIES].contains(&tool.name))
+            .filter(|tool| ![PARK, GESTURE, DRAW, CLOSEUP, MODEL_3D, SYSTEM_GESTURE, SYSTEM_KEY, CAPABILITIES].contains(&tool.name))
         {
             let schema = &driver[tool.name];
             assert!(schema.is_object(), "the driver has no tool {}", tool.name);

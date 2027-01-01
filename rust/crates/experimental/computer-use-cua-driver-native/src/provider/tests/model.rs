@@ -59,7 +59,7 @@ async fn code_in_blender_is_asked_for_once_in_a_chat() {
     begin_turn(&agent, 1);
     for code in ["print(1)", "print(2)"] {
         let arguments = json!({ "title": "Cup", "code": code, "views": [] });
-        let result = act(&provider, &agent, BLENDER, arguments).await;
+        let result = act(&provider, &agent, MODEL_3D, arguments).await;
         assert!(!result.is_error, "{:?}", result.content);
         let value = result.value.unwrap();
         assert!(value["content"][0]["text"].as_str().unwrap().contains(code), "{value}");
@@ -76,7 +76,7 @@ async fn blender_stays_closed_when_the_person_refuses_code() {
     let (provider, _, launched) = blender(&folder, "Deny");
     let agent = live_session("test-blender-refused");
     begin_turn(&agent, 1);
-    let result = act(&provider, &agent, BLENDER, json!({ "title": "Cup", "code": "print(1)" })).await;
+    let result = act(&provider, &agent, MODEL_3D, json!({ "title": "Cup", "code": "print(1)" })).await;
     assert!(result.is_error && format!("{:?}", result.content).contains("not approved"), "{:?}", result.content);
     assert!(launched.lock().unwrap().is_empty());
 }

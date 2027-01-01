@@ -1,6 +1,6 @@
 # From a sculpt to a finished human in Blender
 
-A sculpt has hundreds of thousands of uneven faces and one color. This turns it into what a game or a film would use: even faces that follow the form, a flat layout, and maps of color, roughness, relief and fine form. Work on the head of [blender-people.md](blender-people.md) in this order, one call for each step, and look at the pictures after each. The code belongs to the head of that file; move the places with the face you build.
+A sculpt has hundreds of thousands of uneven faces and one color. This turns it into what a game or a film would use: even faces that follow the form, a flat layout, and maps of color, roughness, relief and fine form. Work on the head of [3d-people.md](3d-people.md) in this order, one call for each step, and look at the pictures after each. The code belongs to the head of that file; move the places with the face you build.
 
 ## Clean faces and the layout
 

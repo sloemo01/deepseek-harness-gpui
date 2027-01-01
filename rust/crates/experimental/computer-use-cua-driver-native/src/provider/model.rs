@@ -58,7 +58,7 @@ impl ComputerUse {
             let (provider, application, blender) = (self.clone(), application.clone(), chat.blender);
             let used = application.clone();
             let begins = "The code runs in Blender.".to_owned();
-            let content = self.go_ahead(BLENDER, &used, None, agent, begins, move |call| async move {
+            let content = self.go_ahead(MODEL_3D, &used, None, agent, begins, move |call| async move {
                 let interrupt = Interrupt::current();
                 let model = provider.modelled(&call, &application, &session, &blender, request);
                 let (answer, failed_code) = tokio::select! {

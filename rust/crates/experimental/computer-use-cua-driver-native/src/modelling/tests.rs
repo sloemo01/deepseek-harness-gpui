@@ -283,8 +283,8 @@ except ValueError as error: print(error)
 #[tokio::test]
 #[ignore = "starts the installed Blender, without a window"]
 async fn the_real_blender_runs_the_guide_to_faces() {
-    let form = include_str!("../../../../../apps/web/assets/skills/computer-use/references/blender-people.md");
-    let skin = include_str!("../../../../../apps/web/assets/skills/computer-use/references/blender-skin.md");
+    let form = include_str!("../../../../../apps/web/assets/skills/computer-use/references/3d-people.md");
+    let skin = include_str!("../../../../../apps/web/assets/skills/computer-use/references/3d-skin.md");
     let mut real = Real::new();
     let mut blender = Blender::new(&real.folder.0.clone(), "chat");
     blender.ask(code("for item in list(bpy.data.objects): bpy.data.objects.remove(item)"), |arguments| real.open(arguments)).await.unwrap();
