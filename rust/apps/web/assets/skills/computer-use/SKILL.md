@@ -20,6 +20,8 @@ The `cua_driver_native__` tools act on one application window at a time. The per
    - `until` repeats a step until something shows, such as scrolling to a row; `times` alone repeats it that often.
    - `read` returns the rows with a text as they are after that step, for what a later screen replaces.
    - `invoke_menu` can be a step too.
+
+   When the next call does not depend on what this one shows, add `ahead: true` to `run_steps`, `gesture`, `draw` or `blender`. The call answers at once and goes on while you plan. Your next call waits for it and begins with how it went, with the window as it is then. If it failed, or the person sent a message, that next input is not sent, so plan again from what it says. Leave `ahead` out of the last call: nothing would tell you how it ended.
 4. The first line of an action's result says what DSH saw: what changed, that nothing changed on screen, or that it is confirmed. "Sent" alone means that nobody checked.
 5. Read again only for what you still need: `since: "latest"` returns only what changed.
 

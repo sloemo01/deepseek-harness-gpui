@@ -53,14 +53,48 @@ impl ComputerUse {
             }
         }
         call.authorize(application)?;
+        if arguments["ahead"] == true {
+            clock.ready();
+            let (provider, application, blender) = (self.clone(), application.clone(), chat.blender);
+            let used = application.clone();
+            let begins = "The code runs in Blender.".to_owned();
+            let content = self.go_ahead(BLENDER, &used, None, agent, begins, move |call| async move {
+                let interrupt = Interrupt::current();
+                let model = provider.modelled(&call, &application, &session, &blender, request);
+                let (answer, failed_code) = tokio::select! {
+                    answer = model => answer?,
+                    // Dropping the request ends the code in Blender.
+                    _ = interrupt.more_than(interrupt::Asked::AfterStep) => {
+                        return Err(failed("The code was stopped, because the turn it began in ended. What it did before that stays.".into()));
+                    }
+                };
+                match answer["content"].as_array().cloned() {
+                    Some(content) if failed_code => Err(failed(joined(&content))),
+                    content => Ok(content.unwrap_or_default()),
+                }
+            });
+            return Ok(json!({ "content": content.await?, "application": used.name }));
+        }
         let _operation = apps::Operation::begin(self, agent, self.host.root_chat(agent), application);
         clock.ready();
+        Ok(self.modelled(call, application, &session, &chat.blender, request).await?.0)
+    }
+
+    /// Run `request` and describe what came of it. Whether its code failed.
+    async fn modelled(
+        &self,
+        call: &live::Call,
+        application: &Application,
+        session: &str,
+        blender: &tokio::sync::Mutex<Blender>,
+        request: Request,
+    ) -> Result<(Value, bool), HarnessError> {
         interrupt::acting();
         let work = async {
-            let mut blender = chat.blender.lock().await;
-            blender.ask(request, |arguments| self.open_blender(application, &session, arguments)).await.map_err(failed)
+            let mut blender = blender.lock().await;
+            blender.ask(request, |arguments| self.open_blender(application, session, arguments)).await.map_err(failed)
         };
-        let answer = self.access.during(&session, application, work).await?;
+        let answer = self.access.during(session, application, work).await?;
         let mut content = vec![text(&answer.text)];
         if let Some(picture) = answer.picture {
             content.push(self.save_jpeg(picture).await?);
@@ -75,7 +109,8 @@ impl ComputerUse {
             }
             described = windows::described(application, Some(pid), &windows);
         }
-        Ok(json!({ "content": content, "application": application.name, "structuredContent": described }))
+        let output = json!({ "content": content, "application": application.name, "structuredContent": described });
+        Ok((output, answer.failed))
     }
 
     /// Open another Blender behind the person's windows. Its process ID.

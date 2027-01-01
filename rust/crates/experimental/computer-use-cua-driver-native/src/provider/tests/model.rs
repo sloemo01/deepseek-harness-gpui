@@ -23,9 +23,9 @@ impl Host for Person {
     }
 }
 
-type Seen = Arc<Mutex<Vec<String>>>;
+pub(super) type Seen = Arc<Mutex<Vec<String>>>;
 
-fn provider(folder: &Folder, code: &'static str) -> (Arc<ComputerUse>, Seen, Seen) {
+pub(super) fn blender(folder: &Folder, code: &'static str) -> (Arc<ComputerUse>, Seen, Seen) {
     let (asked, launched) = (Seen::default(), Seen::default());
     let mut helper = Helper::new(PathBuf::new(), folder.0.join("driver"));
     let starts = launched.clone();
@@ -54,7 +54,7 @@ fn provider(folder: &Folder, code: &'static str) -> (Arc<ComputerUse>, Seen, See
 async fn code_in_blender_is_asked_for_once_in_a_chat() {
     let _live = LIVE.lock().await;
     let folder = Folder::new();
-    let (provider, asked, launched) = provider(&folder, "Allow for this chat");
+    let (provider, asked, launched) = blender(&folder, "Allow for this chat");
     let agent = live_session("test-blender");
     begin_turn(&agent, 1);
     for code in ["print(1)", "print(2)"] {
@@ -73,7 +73,7 @@ async fn code_in_blender_is_asked_for_once_in_a_chat() {
 async fn blender_stays_closed_when_the_person_refuses_code() {
     let _live = LIVE.lock().await;
     let folder = Folder::new();
-    let (provider, _, launched) = provider(&folder, "Deny");
+    let (provider, _, launched) = blender(&folder, "Deny");
     let agent = live_session("test-blender-refused");
     begin_turn(&agent, 1);
     let result = act(&provider, &agent, BLENDER, json!({ "title": "Cup", "code": "print(1)" })).await;

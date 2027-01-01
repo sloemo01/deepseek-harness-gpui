@@ -421,7 +421,7 @@ impl ComputerUse {
             model.unwrap_or_default(),
             &self.board,
         );
-        let run = self.after_drawing(tool, arguments, agent, exec, &mut clock);
+        let run = self.after_what_goes_on(tool, arguments, agent, exec, &mut clock);
         let result = if tool.name == STEPS {
             interrupt::until_message(agent, run).await
         } else {
@@ -431,10 +431,10 @@ impl ComputerUse {
         result
     }
 
-    /// [`Self::timed_call`] once the drawing that this chat left going has
-    /// ended; the answer begins with how that went. Input planned for after a
-    /// drawing that failed is not sent.
-    async fn after_drawing(
+    /// [`Self::timed_call`] once what this chat left going has ended; the
+    /// answer begins with how that went. Input planned for after work that
+    /// failed, or that a message of the person cut short, is not sent.
+    async fn after_what_goes_on(
         self: &Arc<Self>,
         tool: &Tool,
         arguments: Value,
@@ -442,16 +442,22 @@ impl ComputerUse {
         exec: &ToolRunContext,
         clock: &mut timing::Clock<'_>,
     ) -> Result<Value, HarnessError> {
-        let mut first = match self.drawn_ahead(&agent.id().to_string()).await {
-            None => return self.timed_call(tool, arguments, agent, exec, clock).await,
-            Some(Err(mut error)) if tool.kind != catalog::READ => {
-                error.message = format!("The drawing before this did not finish, so {} was not sent. {}", tool.name, error.message);
+        let Some((what, went)) = self.went_ahead(&agent.id().to_string()).await else {
+            return self.timed_call(tool, arguments, agent, exec, clock).await;
+        };
+        let went = went.and_then(|content| {
+            let said = joined(&content);
+            if said.contains(MESSAGE_WAITS) { Err(failed(said)) } else { Ok(content) }
+        });
+        let mut first = match went {
+            Err(mut error) if tool.kind != catalog::READ => {
+                error.message = format!("The {what} before this did not finish, so {} was not sent. {}", tool.name, error.message);
                 return Err(error);
             }
-            Some(Err(error)) => vec![text(&format!("The drawing before did not finish: {}", error.message))],
-            Some(Ok(mut content)) => {
+            Err(error) => vec![text(&format!("The {what} before did not finish: {}", error.message))],
+            Ok(mut content) => {
                 if let Some(said) = content.first_mut().and_then(|block| block.get_mut("text")) {
-                    *said = json!(format!("The drawing before: {}", said.as_str().unwrap_or_default()));
+                    *said = json!(format!("The {what} before: {}", said.as_str().unwrap_or_default()));
                 }
                 content
             }
@@ -687,8 +693,8 @@ impl ComputerUse {
         if current.bundle_id.as_deref() == Some(CONTROL_CENTER) && tool.name != "list_windows" {
             live::close_control_center_when_done(self, &call);
         }
-        let content = if tool.name == DRAW && arguments["ahead"] == true && foreground.is_none() {
-            self.draw_ahead(&current, arguments, agent).await
+        let content = if arguments["ahead"] == true && foreground.is_none() && [STEPS, GESTURE, DRAW].contains(&tool.name) {
+            self.act_ahead(tool, &current, arguments, agent).await
         } else {
             self.access
                 .during(&session, &current, self.reach(tool, &current, arguments, Some(&call), check.as_ref()))

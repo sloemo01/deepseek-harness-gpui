@@ -76,6 +76,7 @@ pub fn parameters() -> Value {
             "items": { "type": "number" },
             "description": "x, y, z and a radius in meters: fill the picture with this place, for a close look at a part of an object.",
         },
+        "ahead": { "type": "boolean", "description": "True: answer at once while the code runs, to write the next code meanwhile. Your next call waits for it, begins with how it went, and does not run if this failed." },
         "shading": { "type": "string", "enum": ["solid", "material"], "description": "solid (default) shows the form, material the materials in the scene's light." },
     })
 }
@@ -126,6 +127,8 @@ pub struct Answer {
     /// Blender was opened for this call, so nothing of an earlier one is there.
     pub opened: bool,
     pub text: String,
+    /// The code ended with an error.
+    pub failed: bool,
     pub picture: Option<Vec<u8>>,
 }
 
@@ -176,7 +179,7 @@ impl Blender {
             Some(data) => tokio::task::spawn_blocking(move || jpeg(&data)).await.ok().flatten(),
             None => None,
         };
-        Ok(Answer { pid: answer["pid"].as_i64(), opened, text: told(&answer, opened), picture: encoded })
+        Ok(Answer { pid: answer["pid"].as_i64(), opened, text: told(&answer, opened), failed: answer["error"].is_string(), picture: encoded })
     }
 
     fn beside(&self, ending: &str) -> PathBuf {

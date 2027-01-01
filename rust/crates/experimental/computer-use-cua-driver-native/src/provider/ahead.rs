@@ -1,6 +1,6 @@
-//! Drawing that goes on after its call has answered. The agent plans the next
-//! strokes meanwhile; its next call waits for the drawing and begins with how
-//! it went.
+//! Work that goes on after its call has answered: a drawing, a batch of steps,
+//! a gesture or code in Blender. The agent plans what comes next meanwhile; its
+//! next call waits for the work and begins with how it went.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -11,15 +11,28 @@ use tokio::task::JoinHandle;
 use super::*;
 use crate::interrupt::Asked;
 
-/// How often a drawing looks whether the chat may still use the application.
+/// How often the work looks whether the chat may still use the application.
 const LOOK: Duration = Duration::from_millis(50);
 
-type Drawn = Result<Vec<Value>, HarnessError>;
-type Going = Arc<tokio::sync::Mutex<Option<JoinHandle<Drawn>>>>;
+/// Work other than a drawing answers in full when it is done within this.
+const QUICK: Duration = Duration::from_millis(300);
 
-/// The drawings that go on, by chat.
+pub(super) type Went = Result<Vec<Value>, HarnessError>;
+type Going = Arc<tokio::sync::Mutex<Option<JoinHandle<Went>>>>;
+
+/// The work that goes on and its tool, by chat.
 #[derive(Default)]
-pub(super) struct Ahead(Mutex<HashMap<String, Going>>);
+pub(super) struct Ahead(Mutex<HashMap<String, (&'static str, Going)>>);
+
+/// What the answers call the work of `tool`.
+fn called(tool: &str) -> &'static str {
+    match tool {
+        DRAW => "drawing",
+        GESTURE => "gesture",
+        BLENDER => "code in Blender",
+        _ => "batch",
+    }
+}
 
 /// What a drawing says once it is under way.
 pub(super) struct Began {
@@ -50,33 +63,65 @@ async fn ended(call: &live::Call) {
 }
 
 impl ComputerUse {
-    /// Begin the drawing `arguments` ask for and answer while it goes on. One
-    /// that fails before it is under way answers with its error.
-    pub(super) async fn draw_ahead(
+    /// Begin what `arguments` ask of `tool` and answer while it goes on.
+    pub(super) async fn act_ahead(
         self: &Arc<Self>,
+        tool: &Tool,
         application: &Application,
         mut arguments: Value,
         agent: &Arc<Agent>,
-    ) -> Drawn {
+    ) -> Went {
+        let tool = catalog::tool(tool.name).expect("a tool of the catalog");
         if arguments["picture"].is_null() && arguments["closeup"].is_null() {
             arguments["picture"] = json!(false);
         }
+        let begins = match tool.name {
+            STEPS => match arguments["steps"].as_array().map_or(0, Vec::len) {
+                1 => "Running 1 step.".to_owned(),
+                steps => format!("Running {steps} steps."),
+            },
+            _ => "Making the gesture.".to_owned(),
+        };
+        let window = arguments["window_id"].as_i64();
+        let (provider, chat, used) = (self.clone(), agent.clone(), application.clone());
+        self.go_ahead(tool.name, application, window, agent, begins, move |call| async move {
+            let session = chat.id().to_string();
+            let run = provider
+                .access
+                .during(&session, &used, provider.reach(tool, &used, arguments, Some(&call), None));
+            if tool.name == STEPS {
+                interrupt::until_message(&chat, run).await
+            } else {
+                run.await
+            }
+        })
+        .await
+    }
+
+    /// Answer `begins` once `work` is under way, and keep how it goes for the
+    /// next call. Work that ends before that answers itself.
+    pub(super) async fn go_ahead<W>(
+        self: &Arc<Self>,
+        tool: &'static str,
+        application: &Application,
+        window: Option<i64>,
+        agent: &Arc<Agent>,
+        begins: String,
+        work: impl FnOnce(Arc<live::Call>) -> W,
+    ) -> Went
+    where
+        W: Future<Output = Went> + Send + 'static,
+    {
         let session = agent.id().to_string();
-        let call = Arc::new(live::Call::enter(self, agent, DRAW).await?);
+        let call = Arc::new(live::Call::enter(self, agent, tool).await?);
         let operation =
             apps::Operation::begin(self, agent, self.host.root_chat(agent), application);
         let (sender, began) = oneshot::channel();
         let work = tokio::spawn({
-            let (provider, agent, application, session) = (
-                self.clone(),
-                agent.clone(),
-                application.clone(),
-                session.clone(),
-            );
+            let (provider, agent) = (self.clone(), agent.clone());
+            let work = work(call.clone());
             async move {
                 let _operation = operation;
-                let window = arguments["window_id"].as_i64();
-                let tool = catalog::tool(DRAW).expect("draw is a tool");
                 let interrupt = Interrupt::default();
                 let stop = tokio::spawn({
                     let (call, interrupt) = (call.clone(), interrupt.clone());
@@ -85,13 +130,8 @@ impl ComputerUse {
                         interrupt.raise(Asked::Now);
                     }
                 });
-                let drawing = provider.access.during(
-                    &session,
-                    &application,
-                    provider.reach(tool, &application, arguments, Some(&call), None),
-                );
                 let result = interrupt
-                    .scope(BEGAN.scope(RefCell::new(Some(sender)), drawing))
+                    .scope(BEGAN.scope(RefCell::new(Some(sender)), work))
                     .await;
                 stop.abort();
                 if let Some(window) = window {
@@ -100,31 +140,44 @@ impl ComputerUse {
                 result
             }
         });
-        let Ok(Began { strokes, takes }) = began.await else {
+        let under_way = async {
+            if tool == DRAW {
+                return began.await.ok().map(|Began { strokes, takes }| format!(
+                    "Drawing {strokes} stroke{}, about {:.0} s.",
+                    if strokes == 1 { "" } else { "s" },
+                    takes.as_secs_f64().max(1.0),
+                ));
+            }
+            // The other end goes away with the work.
+            tokio::select! {
+                biased;
+                _ = began => None,
+                () = tokio::time::sleep(QUICK) => Some(begins),
+            }
+        };
+        let Some(begins) = under_way.await else {
             return joined_work(work.await);
         };
         let mut chats = self.ahead.0.lock().unwrap();
-        // A chat whose drawing was waited for has nothing here any more.
-        chats.retain(|_, going| going.try_lock().map_or(true, |going| going.is_some()));
-        chats.insert(session, Arc::new(tokio::sync::Mutex::new(Some(work))));
+        // A chat whose work was waited for has nothing here any more.
+        chats.retain(|_, (_, going)| going.try_lock().map_or(true, |going| going.is_some()));
+        chats.insert(session, (called(tool), Arc::new(tokio::sync::Mutex::new(Some(work)))));
         Ok(vec![text(&format!(
-            "Drawing {strokes} stroke{}, about {:.0} s. Plan what comes next now: your next call waits for this and begins with how it went. It stops if your turn ends first.",
-            if strokes == 1 { "" } else { "s" },
-            takes.as_secs_f64().max(1.0),
+            "{begins} Plan what comes next now: your next call waits for this and begins with how it went. It stops if your turn ends first."
         ))])
     }
 
-    /// How the drawing that this chat left going went, once it has ended.
-    pub(super) async fn drawn_ahead(&self, session: &str) -> Option<Drawn> {
-        let going = self.ahead.0.lock().unwrap().get(session).cloned()?;
+    /// What this chat left going, and how it went, once it has ended.
+    pub(super) async fn went_ahead(&self, session: &str) -> Option<(&'static str, Went)> {
+        let (what, going) = self.ahead.0.lock().unwrap().get(session).cloned()?;
         let mut going = going.lock().await;
-        // A call that is dropped while it waits leaves the drawing for the next.
+        // A call that is dropped while it waits leaves the work for the next.
         let result = joined_work(going.as_mut()?.await);
         *going = None;
-        Some(result)
+        Some((what, result))
     }
 }
 
-fn joined_work(work: Result<Drawn, tokio::task::JoinError>) -> Drawn {
+fn joined_work(work: Result<Went, tokio::task::JoinError>) -> Went {
     work.map_err(|error| failed(error.to_string()))?
 }
