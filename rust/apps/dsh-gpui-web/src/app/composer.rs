@@ -2268,11 +2268,12 @@ impl Hero {
         if ended {
             crate::diagnostics::mark_turn_completed();
             self.refresh_sessions(window, cx);
-            if self.chosen_model().is_some_and(|(provider, _)| provider == super::claude_context::PROVIDER) {
-                self.read_claude_usage(false, window, cx);
+            if self.uses_claude_plan() {
+                self.follow_claude_usage(window, cx);
             }
         }
         if opened {
+            self.settle_claude_usage(window, cx);
             // The follow snapshot from the activated agent, after any history
             // page shown while the Host booted.
             #[cfg(not(target_arch = "wasm32"))]
@@ -3071,7 +3072,7 @@ impl Hero {
                         this.trigger.forget_catalog();
                         this.refresh_projections(window, cx);
                         if claude {
-                            this.read_claude_usage(false, window, cx);
+                            this.follow_claude_usage(window, cx);
                         } else {
                             super::codex::quota::ChipSource::Claude.show(this, false, false, window, cx);
                         }

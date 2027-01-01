@@ -144,7 +144,8 @@ pub(crate) struct ChipWindow {
     pub key: String,
     pub seconds: i64,
     pub short: Option<SharedString>,
-    pub left: f64,
+    /// `None` while the limit has started again and is not read yet.
+    pub left: Option<f64>,
     pub warning: bool,
 }
 
@@ -177,6 +178,9 @@ impl ChipSource {
         popup.open = open;
         popup.pinned = pinned;
         if was != open {
+            if open && matches!(self, Self::Claude) {
+                hero.look_at_claude_usage(window, cx);
+            }
             hero.sync_composer(window, cx);
             cx.notify();
         }
@@ -548,7 +552,7 @@ impl Panel {
             key: format!("quota-{}", w["seconds"]),
             seconds: w["seconds"].as_i64().unwrap_or_default(),
             short: None,
-            left: remaining(w),
+            left: Some(remaining(w)),
             warning: w["warning"] == true,
         }).collect();
         ChipSource::Subscription.chip(
@@ -612,7 +616,7 @@ impl ChipSource {
             .iter()
             .map(|w| {
                 let name = w.short.clone().unwrap_or_else(|| short_name(w.seconds, cx).into());
-                (name, format!("{}%", percent(w.left, lang)))
+                (name, w.left.map_or("–".to_owned(), |left| format!("{}%", percent(left, lang))))
             })
             .collect();
         let widths: Vec<_> = labels
@@ -655,7 +659,7 @@ impl ChipSource {
                             .gap(px(CHIP_SPACE))
                             .child(div().text_color(ink(p.alias_label_caption)).child(name))
                             .child(if bars {
-                                let bar = meter(w.left, ink(p.alias_label_secondary), cx);
+                                let bar = meter(w.left.unwrap_or_default(), ink(p.alias_label_secondary), cx);
                                 div().w(px(CHIP_BAR)).child(bar)
                             } else {
                                 div().text_color(ink(p.alias_label_secondary)).child(morph(w.key.clone(), value))
@@ -738,7 +742,7 @@ impl ChipSource {
                                         let _ = refresh.update(cx, |h, cx| {
                                             match self {
                                                 Self::Subscription => h.read_quota(true, window, cx),
-                                                Self::Claude => h.read_claude_usage(true, window, cx),
+                                                Self::Claude => h.read_claude_usage(crate::app::claude_code::usage::Look::Now, window, cx),
                                             }
                                             h.sync_composer(window, cx);
                                             cx.notify();

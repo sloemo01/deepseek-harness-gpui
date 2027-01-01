@@ -916,8 +916,8 @@ impl Hero {
         if let Some(speech) = &composer.speech {
             self.voice_from_cache(speech, window, cx);
         }
-        self.settings.claude_code.usage.restore(composer.claude_usage.as_ref(), super::codex::quota::now());
-        self.schedule_claude_usage_expiry(window, cx);
+        self.settings.claude_code.usage.restore(composer.claude_usage.as_ref());
+        self.settle_claude_usage(window, cx);
     }
 
     /// The composer's controls on the start page, for the next launch.
@@ -948,7 +948,7 @@ impl Hero {
                 before.and_then(|composer| composer.subscription.clone())
             },
             quota: self.quota.cache(),
-            claude_usage: self.settings.claude_code.usage.cache(super::codex::quota::now()),
+            claude_usage: self.settings.claude_code.usage.cache(),
         }
     }
 

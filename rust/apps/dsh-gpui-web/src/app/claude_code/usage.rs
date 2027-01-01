@@ -23,6 +23,12 @@ use crate::app::{
 };
 
 const HOUR: i64 = 3_600;
+/// Older figures are read again when somebody looks at them.
+const CURRENT_FOR: i64 = 300;
+/// A chat that opens, or DSH itself, is not slowed down by a reading.
+const SETTLED: Duration = Duration::from_secs(2);
+/// In place of a figure that is not known.
+const NO_FIGURE: &str = "–";
 /// From this part on a bar is red, as on the page for Codex.
 const LOW: f64 = 20.;
 
@@ -211,6 +217,21 @@ impl DisplayMode {
     }
 }
 
+/// Figures beside the model that are older than this are read again by themselves.
+const OLD_AFTER: i64 = 30 * 60;
+/// The least time between two readings nobody asked for.
+const TRY_AGAIN: i64 = 60;
+
+/// How far a reading may go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Look {
+    /// What the Host knows. Starts nothing.
+    Kept,
+    /// Asks Claude Code if the Host's figures are old or a limit has started again.
+    Due,
+    Now,
+}
+
 /// One limit of the plan.
 #[derive(Debug, Clone, PartialEq)]
 struct Window {
@@ -257,6 +278,16 @@ impl Window {
         self.expiry().is_none_or(|at| at > now)
     }
 
+    /// What is left, until the limit starts again.
+    fn figure(&self, now: i64) -> Option<f64> {
+        self.live(now).then_some(self.left)
+    }
+
+    fn rank(&self) -> (u8, bool) {
+        let kind = match self.kind { "session" => 0, "week" => 1, _ => 2 };
+        (kind, self.model.is_some())
+    }
+
     /// A quota without a reported reset is not current for longer than its window.
     fn expiry(&self) -> Option<i64> {
         self.resets.map(|(at, _)| at).or_else(|| {
@@ -284,8 +315,9 @@ pub(crate) struct Usage {
     failed: bool,
     /// This DSH runs no Claude chats, so it cannot ask.
     absent: bool,
-    busy: bool,
-    fresh_in_flight: bool,
+    asking: Option<Look>,
+    /// Seconds since 1970 of the last question to Claude Code.
+    tried: i64,
     /// Counts the requests; only the answer to the latest one counts.
     round: usize,
     /// Read it as soon as somebody is known to be signed in.
@@ -305,13 +337,19 @@ impl Usage {
 
     pub(super) fn round(&self) -> usize { self.round }
 
-    fn start(&mut self, fresh: bool) -> Option<usize> {
-        if self.busy && (!fresh || self.fresh_in_flight) {
+    fn refreshing(&self) -> bool {
+        self.asking >= Some(Look::Due)
+    }
+
+    fn start(&mut self, look: Look) -> Option<usize> {
+        if self.asking >= Some(look) {
             return None;
         }
         self.round += 1;
-        self.busy = true;
-        self.fresh_in_flight = fresh;
+        self.asking = Some(look);
+        if look >= Look::Due {
+            self.tried = now();
+        }
         self.wanted = false;
         Some(self.round)
     }
@@ -320,8 +358,7 @@ impl Usage {
         if round != self.round {
             return;
         }
-        self.busy = false;
-        self.fresh_in_flight = false;
+        self.asking = None;
         let Some(usage) = answer.map(|answer| &answer["usage"]) else {
             self.failed = true;
             return;
@@ -335,14 +372,15 @@ impl Usage {
         let reading_at = self.at.unwrap_or_default();
         let windows = usage["windows"].as_array().into_iter().flatten();
         self.windows = windows.filter_map(|window| Window::read(window, reading_at)).collect();
+        self.windows.sort_by_key(Window::rank);
         if self.windows.is_empty() {
             self.popup = Popup::default();
         }
     }
 
-    pub(crate) fn cache(&self, now: i64) -> Option<Value> {
+    pub(crate) fn cache(&self) -> Option<Value> {
         let at = self.at?;
-        let windows: Vec<_> = self.windows.iter().filter(|window| window.live(now)).map(|window| {
+        let windows: Vec<_> = self.windows.iter().map(|window| {
             let reset = window.resets.and_then(|(at, _)| jiff::Timestamp::from_second(at).ok());
             json!({"kind": window.kind, "model": window.model, "used": 100.0 - window.left,
                 "resetsAt": reset.map(|at| at.to_string()), "observedAt": window.observed_at})
@@ -350,28 +388,30 @@ impl Usage {
         (!windows.is_empty()).then(|| json!({"at":at,"windows":windows}))
     }
 
-    pub(crate) fn restore(&mut self, cache: Option<&Value>, now: i64) {
+    pub(crate) fn restore(&mut self, cache: Option<&Value>) {
         if let Some(cache) = cache {
             self.answered(self.round, Some(&json!({ "usage": cache })));
-            self.expire(now);
         }
     }
 
-    fn expire(&mut self, now: i64) {
-        let had_limits = !self.windows.is_empty();
-        self.windows.retain(|window| window.live(now));
-        if had_limits && self.windows.is_empty() {
-            self.at = None;
-            self.popup = Popup::default();
-        }
+    /// Whether a limit has started again since it was read.
+    fn ran_out(&self, now: i64) -> bool {
+        self.windows.iter().any(|window| !window.live(now))
     }
 
-    fn for_chip(&self, model: &str, label: &str, now: i64) -> Vec<&Window> {
-        let rank = |window: &Window| match window.kind { "session" => 0, "week" => 1, _ => 2 };
-        let mut rows: Vec<_> = self.windows.iter()
-            .filter(|window| window.live(now) && window.for_model(model, label)).collect();
-        rows.sort_by_key(|window| (rank(window), window.model.is_some()));
-        rows
+    /// Whether the chip lacks a figure, or shows an old one, and Claude Code has
+    /// not just been asked.
+    fn lacking(&self, now: i64) -> bool {
+        let old = self.at.is_none_or(|at| now - at >= OLD_AFTER) || self.ran_out(now);
+        old && !self.absent && now - self.tried >= TRY_AGAIN
+    }
+
+    fn due(&self, now: i64) -> bool {
+        self.at.is_none_or(|at| now - at >= CURRENT_FOR) || self.ran_out(now)
+    }
+
+    fn for_chip(&self, model: &str, label: &str) -> Vec<&Window> {
+        self.windows.iter().filter(|window| window.for_model(model, label)).collect()
     }
 
     pub(crate) fn chip(&self, mode: DisplayMode, model: &str, label: &str, room: f32,
@@ -381,19 +421,19 @@ impl Usage {
             return None;
         }
         let now = now();
-        let rows: Vec<_> = self.for_chip(model, label, now).into_iter().map(|window| ChipWindow {
+        let rows: Vec<_> = self.for_chip(model, label).into_iter().map(|window| ChipWindow {
             key: format!("claude-quota-{}-{}", window.kind, window.model.as_ref().map_or("all", |name| name.as_ref())),
             seconds: if window.kind == "session" { 5 * HOUR } else { 7 * 24 * HOUR },
-            short: (window.kind == "spend").then(|| local_copy(SPEND, cx)),
-            left: window.left,
-            warning: window.left < LOW,
+            short: window.model.clone().or_else(|| (window.kind == "spend").then(|| local_copy(SPEND, cx))),
+            left: window.figure(now),
+            warning: window.figure(now).is_some_and(|left| left < LOW),
         }).collect();
         let details = (self.popup.open && !rows.is_empty()).then(|| {
             let body = div().flex().flex_col().gap(px(6.))
                 .children(self.updated(cx))
-                .children(self.windows.iter().filter(|window| window.live(now)).map(|window| tile(window, now, cx)))
+                .children(self.windows.iter().map(|window| tile(window, now, cx)))
                 .when(self.failed, |body| body.child(words(local_copy(UNREAD, cx), cx)));
-            ChipSource::Claude.card(local_copy(TITLE, cx), super::NAME, self.fresh_in_flight, body, owner, cx)
+            ChipSource::Claude.card(local_copy(TITLE, cx), super::NAME, self.refreshing(), body, owner, cx)
         });
         ChipSource::Claude.chip(&rows, room, mode == DisplayMode::Bars, details, owner, cx)
     }
@@ -413,21 +453,36 @@ fn small(text: SharedString, cx: &App) -> Div {
 }
 
 impl Hero {
-    pub(crate) fn read_claude_usage(&mut self, fresh: bool, window: &GpuiWindow, cx: &mut Context<Self>) {
-        let Some(round) = self.settings.claude_code.usage.start(fresh) else { return };
+    /// Somebody looks at the limits.
+    pub(crate) fn look_at_claude_usage(&mut self, window: &GpuiWindow, cx: &mut Context<Self>) {
+        let due = self.settings.claude_code.usage.due(now());
+        self.read_claude_usage(if due { Look::Due } else { Look::Kept }, window, cx);
+    }
+
+    /// The limits stand beside the model, and nobody has asked for them.
+    pub(crate) fn follow_claude_usage(&mut self, window: &GpuiWindow, cx: &mut Context<Self>) {
+        let gap = self.claude_usage_mode != DisplayMode::Off && self.settings.claude_code.usage.lacking(now());
+        self.read_claude_usage(if gap { Look::Due } else { Look::Kept }, window, cx);
+    }
+
+    pub(crate) fn uses_claude_plan(&self) -> bool {
+        self.chosen_model().is_some_and(|(provider, _)| provider == crate::app::claude_context::PROVIDER)
+    }
+
+    pub(crate) fn read_claude_usage(&mut self, look: Look, window: &GpuiWindow, cx: &mut Context<Self>) {
+        let Some(round) = self.settings.claude_code.usage.start(look) else { return };
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
-            let answer = ask(json!({ "do": "usage", "fresh": fresh, "cachedOnly": !fresh })).await;
+            let answer = ask(json!({ "do": "usage", "fresh": look == Look::Now, "cachedOnly": look == Look::Kept })).await;
             let _ = this.update_in(cx, |hero, window, cx| {
                 let usage = &mut hero.settings.claude_code.usage;
                 if usage.round != round {
                     return;
                 }
-                if !fresh && answer.is_none() {
-                    usage.busy = false;
+                if look == Look::Kept && answer.is_none() {
+                    usage.asking = None;
                 } else {
                     usage.answered(round, answer.as_ref());
-                    usage.expire(now());
                 }
                 hero.schedule_claude_usage_expiry(window, cx);
                 hero.sync_composer(window, cx);
@@ -440,16 +495,30 @@ impl Hero {
 
     pub(crate) fn schedule_claude_usage_expiry(&mut self, window: &GpuiWindow, cx: &mut Context<Self>) {
         self.claude_usage_expiry = None;
-        let next = self.settings.claude_code.usage.windows.iter().filter_map(Window::expiry).min();
-        let Some(next) = next else { return };
-        let delay = Duration::from_secs(next.saturating_sub(now()).max(1) as u64);
+        let now = now();
+        let ends = self.settings.claude_code.usage.windows.iter().filter_map(Window::expiry);
+        let Some(next) = ends.filter(|at| *at > now).min() else { return };
+        self.wake_claude_usage(Duration::from_secs((next - now) as u64), window, cx);
+    }
+
+    /// Read what is missing once the page has settled.
+    pub(crate) fn settle_claude_usage(&mut self, window: &GpuiWindow, cx: &mut Context<Self>) {
+        if self.settings.claude_code.usage.lacking(now()) {
+            self.wake_claude_usage(SETTLED, window, cx);
+        } else {
+            self.schedule_claude_usage_expiry(window, cx);
+        }
+    }
+
+    fn wake_claude_usage(&mut self, delay: Duration, window: &GpuiWindow, cx: &mut Context<Self>) {
         self.claude_usage_expiry = Some(cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(delay).await;
             let _ = this.update_in(cx, |hero, window, cx| {
-                hero.settings.claude_code.usage.expire(now());
                 hero.schedule_claude_usage_expiry(window, cx);
+                if hero.uses_claude_plan() {
+                    hero.follow_claude_usage(window, cx);
+                }
                 hero.sync_composer(window, cx);
-                hero.save_sidebar_snapshot(cx);
                 cx.notify();
             });
         }));
@@ -471,8 +540,8 @@ impl Hero {
         }
         let p = cx.theme().palette;
         let updated = usage.updated(cx);
-        let refresh = cx.listener(|hero, _: &ClickEvent, window, cx| hero.read_claude_usage(true, window, cx));
-        let label = t(cx, if usage.fresh_in_flight { "refreshing" } else { "refresh" });
+        let refresh = cx.listener(|hero, _: &ClickEvent, window, cx| hero.read_claude_usage(Look::Now, window, cx));
+        let label = t(cx, if usage.refreshing() { "refreshing" } else { "refresh" });
         let top = div()
             .flex()
             .items_center()
@@ -491,7 +560,7 @@ impl Hero {
                 plain_button(
                     "claude-code-usage",
                     label,
-                    (!usage.fresh_in_flight).then_some(refresh),
+                    (!usage.refreshing()).then_some(refresh),
                     cx,
                 )
                 .flex_none(),
@@ -523,19 +592,19 @@ impl Hero {
                 .child(segmented_control("claude-usage-mode", choices, self.claude_usage_mode.id(),
                     false, crate::platform::reduced_motion(), changed)),
         );
-        let card = card.when(usage.failed && !usage.busy, |card| {
+        let card = card.when(usage.failed && usage.asking.is_none(), |card| {
             let error = words(local_copy(UNREAD, cx), cx);
             card.child(error.text_color(p.alias_state_error_primary))
         });
         if usage.at.is_none() {
-            return Some(card.child(words(if usage.busy { t(cx, "usageLoading").into() }
+            return Some(card.child(words(if usage.asking.is_some() { t(cx, "usageLoading").into() }
                 else { local_copy(NOT_READ, cx) }, cx)));
         }
         if usage.windows.is_empty() {
             return Some(card.child(words(local_copy(NO_LIMITS, cx), cx)));
         }
         let now = now();
-        let tiles = usage.windows.iter().filter(|window| window.live(now))
+        let tiles = usage.windows.iter()
             .map(|window| tile(window, now, cx).flex_grow().flex_basis(px(190.)));
         let paced = usage.windows.iter().any(|w| w.live(now) && w.even(now).is_some());
         Some(
@@ -552,14 +621,16 @@ fn tile(window: &Window, now: i64, cx: &App) -> Div {
     if let Some(model) = &window.model {
         name = format!("{name} · {model}");
     }
-    let left = figures::percent(window.left.round(), language(cx));
-    let left = local_copy(LEFT, cx).replace("{value}", &left);
-    let ink = if window.left <= LOW {
+    let figure = window.figure(now);
+    let left = figure.map_or(NO_FIGURE.to_owned(), |left| {
+        local_copy(LEFT, cx).replace("{value}", &figures::percent(left.round(), language(cx)))
+    });
+    let ink = if figure.is_some_and(|left| left <= LOW) {
         p.alias_state_error_primary
     } else {
         p.alias_brand_primary_new_colorprimary_new_color
     };
-    let even = window.even(now).map(|even| {
+    let even = window.even(now).filter(|_| figure.is_some()).map(|even| {
         div()
             .absolute()
             .top(px(-3.))
@@ -575,7 +646,8 @@ fn tile(window: &Window, now: i64, cx: &App) -> Div {
             .text_size(px(11.))
             .line_height(px(17.))
             .text_color(p.alias_label_tertiary)
-            .child(resets_at(&json!(at), "resets", cx))
+            // The line stays, so that the card keeps its height while the next figure is read.
+            .child(if figure.is_some() { resets_at(&json!(at), "resets", cx) } else { "\u{a0}".to_owned() })
     });
     let kind = window.kind.to_string();
     div()
@@ -610,7 +682,7 @@ fn tile(window: &Window, now: i64, cx: &App) -> Div {
             div()
                 .relative()
                 .my(px(3.))
-                .child(meter(window.left, ink, cx))
+                .child(meter(figure.unwrap_or_default(), ink, cx))
                 .children(even),
         )
         .children(resets)
@@ -629,14 +701,15 @@ mod tests {
     #[test]
     fn a_manual_refresh_takes_priority_over_a_silent_cache_read() {
         let mut usage = Usage::default();
-        let cached = usage.start(false).unwrap();
-        let fresh = usage.start(true).unwrap();
+        let cached = usage.start(Look::Kept).unwrap();
+        assert!(!usage.refreshing());
+        let fresh = usage.start(Look::Now).unwrap();
         assert!(fresh > cached);
-        assert!(usage.start(false).is_none() && usage.start(true).is_none());
+        assert!([Look::Kept, Look::Due, Look::Now].into_iter().all(|look| usage.start(look).is_none()));
         usage.answered(cached, Some(&json!({"usage": {"at": 1}})));
-        assert!(usage.fresh_in_flight && usage.at.is_none());
+        assert!(usage.refreshing() && usage.at.is_none());
         usage.answered(fresh, Some(&json!({"usage": {"at": 2}})));
-        assert!(!usage.fresh_in_flight && !usage.busy);
+        assert_eq!(usage.asking, None);
         assert_eq!(usage.at, Some(2));
     }
 
@@ -701,34 +774,58 @@ mod tests {
         let state = read(json!({ "at": 1, "windows": [
             {"kind":"week", "used":9.0, "model":"Claude Opus"},
             {"kind":"session", "used":42.0},
-            {"kind":"week", "used":20.0, "model":"Sonnet", "resetsAt":"1970-01-01T00:00:10Z"},
+            {"kind":"week", "used":20.0, "model":"Sonnet"},
             {"kind":"week", "used":30.0},
         ] }));
-        let parts = |model, label| state.for_chip(model, label, 11).into_iter().map(|w| w.left).collect::<Vec<_>>();
+        let parts = |model, label| state.for_chip(model, label).into_iter().map(|w| w.left).collect::<Vec<_>>();
         assert_eq!(parts("claude-opus-4-6", "Claude Opus 4.6"), [58., 70., 91.]);
-        assert_eq!(parts("claude-sonnet-5", "Sonnet"), [58., 70.]);
-        let cache = state.cache(11).unwrap();
-        assert_eq!(cache["windows"].as_array().unwrap().len(), 3);
+        assert_eq!(parts("claude-sonnet-5", "Sonnet"), [58., 70., 80.]);
         let mut loaded = Usage::default();
-        loaded.restore(Some(&cache), 11);
-        assert_eq!(loaded.windows.len(), 3);
-        assert!(read(json!({"at": 1, "windows": null})).for_chip("opus", "Opus", 11).is_empty());
+        loaded.restore(Some(&state.cache().unwrap()));
+        assert_eq!(loaded.windows, state.windows);
+        assert!(read(json!({"at": 1, "windows": null})).for_chip("opus", "Opus").is_empty());
     }
 
     #[test]
-    fn limits_without_a_reported_reset_expire_independently_after_restore() {
+    fn a_limit_that_has_started_again_keeps_its_place_and_asks_for_its_figure() {
         let state = read(json!({"at": 6 * HOUR, "windows": [
             {"kind": "session", "used": 42.0, "observedAt": 2 * HOUR},
             {"kind": "week", "used": 9.0},
             {"kind": "spend", "used": 25.0},
         ]}));
-        let cache = state.cache(6 * HOUR).unwrap();
+        let cache = state.cache().unwrap();
         assert!(cache["windows"][0]["resetsAt"].is_null());
         let mut reopened = Usage::default();
-        reopened.restore(Some(&cache), 7 * HOUR);
-        assert_eq!(reopened.windows.iter().map(|w| w.kind).collect::<Vec<_>>(), ["week", "spend"]);
-        reopened.expire(6 * HOUR + 7 * 24 * HOUR);
-        assert_eq!(reopened.windows.iter().map(|w| w.kind).collect::<Vec<_>>(), ["spend"]);
+        reopened.restore(Some(&cache));
+        let figures = |at| reopened.for_chip("opus", "Opus").into_iter().map(|w| (w.kind, w.figure(at))).collect::<Vec<_>>();
+        let early = 6 * HOUR + CURRENT_FOR - 1;
+        assert_eq!(figures(early), [("session", Some(58.)), ("week", Some(91.)), ("spend", Some(75.))]);
+        assert!(!reopened.ran_out(early) && !reopened.due(early));
+        assert!(!reopened.ran_out(early + 1) && reopened.due(early + 1), "an old reading is only due for somebody who looks");
+        assert_eq!(figures(7 * HOUR), [("session", None), ("week", Some(91.)), ("spend", Some(75.))]);
+        assert!(reopened.ran_out(7 * HOUR));
+        let later = 6 * HOUR + 7 * 24 * HOUR;
+        assert_eq!(figures(later), [("session", None), ("week", None), ("spend", Some(75.))]);
+        // The next reading has no five hours: only then the row goes.
+        reopened.answered(0, Some(&json!({"usage": {"at": later, "windows": [{"kind": "week", "used": 1.0}]}})));
+        assert_eq!(reopened.windows.iter().map(|w| w.kind).collect::<Vec<_>>(), ["week"]);
+        assert!(!reopened.due(later));
+    }
+
+    #[test]
+    fn missing_and_old_figures_are_read_without_a_refresh_but_not_again_and_again() {
+        let mut usage = Usage::default();
+        assert!(usage.lacking(now()), "nothing was read yet");
+        assert_eq!(usage.start(Look::Kept), Some(1));
+        assert!(usage.lacking(now()), "what the Host has kept is no question to Claude Code");
+        assert_eq!(usage.start(Look::Due), Some(2));
+        usage.answered(2, None);
+        assert!(!usage.lacking(now()) && usage.lacking(now() + TRY_AGAIN));
+        let at = now();
+        usage.answered(2, Some(&json!({"usage": {"at": at, "windows": [{"kind": "week", "used": 9.0}]}})));
+        assert!(!usage.lacking(at + OLD_AFTER - 1) && usage.lacking(at + OLD_AFTER));
+        usage.absent = true;
+        assert!(!usage.lacking(at + OLD_AFTER));
     }
 
     struct OpenDetails {

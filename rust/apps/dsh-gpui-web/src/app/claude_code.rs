@@ -773,7 +773,7 @@ impl Hero {
                         hero.save_sidebar_snapshot(cx);
                     }
                     if read {
-                        hero.read_claude_usage(false, window, cx);
+                        hero.look_at_claude_usage(window, cx);
                     }
                     let state = &hero.settings.claude_code;
                     cx.notify();

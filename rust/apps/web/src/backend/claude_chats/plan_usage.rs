@@ -49,6 +49,17 @@ struct ObservedWindow {
 }
 
 impl State {
+    /// Whether the last complete reading still holds: it is recent, and no limit
+    /// has started again since.
+    fn current(&self) -> bool {
+        let now = chrono::Utc::now().timestamp();
+        let started_again = |sample: &ObservedWindow| {
+            let reset = sample.window.resets_at.as_deref().and_then(|at| chrono::DateTime::parse_from_rfc3339(at).ok());
+            reset.is_some_and(|at| (sample.observed_at..=now).contains(&at.timestamp()))
+        };
+        recent(self.full) && !self.reading.iter().filter_map(|reading| reading.windows.as_ref()).flatten().any(started_again)
+    }
+
     fn answer(&self, failed: bool) -> Value {
         let reading = self.reading.as_ref();
         let mut answer = json!({
@@ -64,6 +75,10 @@ impl State {
     }
 }
 
+fn recent(asked: Option<Instant>) -> bool {
+    asked.is_some_and(|at| at.elapsed() < KNOWN_FOR)
+}
+
 impl PlanUsage {
     fn state(&self) -> MutexGuard<'_, State> {
         self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -75,9 +90,8 @@ impl PlanUsage {
 
     fn claim(&self, generation: u64, fresh: bool, live: bool) -> Option<Arc<ReadingRequest>> {
         let mut state = self.state();
-        let recent = |asked: Option<Instant>| asked.is_some_and(|at| at.elapsed() < KNOWN_FOR);
         if generation != state.generation || state.in_flight.as_ref().and_then(Weak::upgrade).is_some()
-            || (!fresh && recent(state.full)) || (live && recent(state.last_live_attempt))
+            || (!fresh && state.current()) || (live && recent(state.last_live_attempt))
         {
             return None;
         }
@@ -240,6 +254,20 @@ mod tests {
         usage.forget();
         let other = usage.read(false, told(30.)).await;
         assert_eq!(other["windows"][0]["used"], 30.);
+    }
+
+    #[tokio::test]
+    async fn a_limit_that_has_started_again_is_read_anew() {
+        let usage = PlanUsage::default();
+        let until = |seconds: i64| {
+            let at = chrono::Utc::now() + chrono::Duration::seconds(seconds);
+            let resets_at = Some(at.to_rfc3339_opts(chrono::SecondsFormat::Millis, true));
+            async move { Ok(Some(vec![Window { kind: Kind::Session, model: None, used: 80., resets_at }])) }
+        };
+        usage.read(false, until(1)).await;
+        assert_eq!(usage.read(false, unasked()).await["windows"][0]["used"], 80.);
+        tokio::time::sleep(Duration::from_millis(1100)).await;
+        assert_eq!(usage.read(false, told(0.)).await["windows"][0]["used"], 0.);
     }
 
     #[tokio::test]
