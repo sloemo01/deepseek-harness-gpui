@@ -117,6 +117,46 @@ async fn the_desktop_and_the_dock_are_read_by_their_names_without_a_picture() {
     assert_eq!((&batch["pid"], &batch["window_id"]), (&json!(8), &json!(16)));
 }
 
+/// The replies above are made up, so this asks the helper itself: a call that
+/// names its window also passes the check of whose window it is.
+/// `DSH_COMPUTER_USE_PROGRAM` is the helper and `DSH_TEST_ICON` the name of an
+/// icon on the desktop, which is opened twice.
+#[tokio::test]
+#[ignore = "opens an icon on the desktop of this Mac"]
+async fn the_helper_opens_an_icon_of_the_desktop_at_the_first_try() {
+    let _live = LIVE.lock().await;
+    let icon = std::env::var("DSH_TEST_ICON").expect("DSH_TEST_ICON names an icon");
+    let home = Folder::new();
+    let helper = Helper::new(crate::helper::program(), home.0.join("home"));
+    let access = ApplicationAccess::new(CuaPermissionStore::memory(&[]).unwrap());
+    let person = Person { answer: "Deny", asked: Calls::default() };
+    let provider = Arc::new(ComputerUse::new(helper, access, Arc::new(person)));
+    provider.permitted.store(true, Ordering::Relaxed);
+    let agent = live_session("test-desktop-icon");
+    begin_turn(&agent, 1);
+    let reply = async |tool: &str, arguments: Value| {
+        let result = act(&provider, &agent, tool, arguments).await;
+        let said = format!("{:?}", result.content).replace('\\', "");
+        assert!(!result.is_error, "{tool}: {said}");
+        said
+    };
+    let after = |said: &str, mark: &str| -> String {
+        let rest = said.split(mark).nth(1).unwrap_or_else(|| panic!("no such icon: {said}"));
+        rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == ':').collect()
+    };
+    for names_the_window in [false, true] {
+        let read = reply("get_window_state", json!({ "app": "Desktop", "query": icon })).await;
+        let mut open = json!({ "element_token": after(&read, "is \""), "action": "open" });
+        if names_the_window {
+            for (key, mark) in [("window_id", "window_id="), ("pid", "pid=")] {
+                open[key] = json!(after(&read, mark).parse::<i64>().unwrap());
+            }
+        }
+        reply("click", open).await;
+    }
+    provider.helper.stop().await;
+}
+
 #[tokio::test]
 async fn the_screen_is_asked_for_once_and_leaves_out_what_was_refused() {
     let _live = LIVE.lock().await;

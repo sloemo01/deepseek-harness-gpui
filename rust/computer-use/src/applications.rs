@@ -39,17 +39,16 @@ impl<'a> Selector<'a> {
 pub fn find(selector: &Selector<'_>) -> Result<Value, String> {
     let mut pid = selector.pid.map(process).transpose()?;
     if let Some(id) = selector.window_id {
-        let window = u32::try_from(id)
+        let owner = u32::try_from(id)
             .ok()
-            .and_then(windows::window_info_by_id)
+            .and_then(windows::process_of_window)
             .ok_or_else(|| format!("There is no window {id}. List the windows again."))?;
-        if pid.is_some_and(|pid| pid != window.pid) {
+        if pid.is_some_and(|pid| pid != owner) {
             return Err(format!(
-                "Window {id} belongs to process {}, not to the process given.",
-                window.pid
+                "Window {id} belongs to process {owner}, not to the process given."
             ));
         }
-        pid = Some(window.pid);
+        pid = Some(owner);
     }
     match (pid, selector.name) {
         (Some(pid), _) => running(pid),
@@ -325,6 +324,21 @@ mod tests {
         assert_eq!(nearly("Adobe Paint", both()), Ok(Some("Adobe Paint 2026")));
         assert_eq!(nearly("Paint 2026", both()), Ok(Some("Adobe Paint 2026")));
         assert_eq!(nearly("Paint", both()), Ok(Some("Adobe Paint 2026")));
+    }
+
+    #[test]
+    fn the_desktops_window_is_finders() {
+        use platform_macos::surface;
+        // Nobody is logged in where there is no Finder.
+        let Some(finder) = surface::process_meant("Desktop") else { return };
+        for window in surface::desktops(finder) {
+            let id = window.window_id;
+            for asked in [json!({ "windowId": id }), json!({ "pid": finder, "windowId": id })] {
+                let found = find(&Selector::new(&asked)).unwrap();
+                assert_eq!((found["bundleId"].as_str(), found["pid"].as_i64()), (Some("com.apple.finder"), Some(finder.into())));
+            }
+            assert!(find(&Selector::new(&json!({ "pid": std::process::id(), "windowId": id }))).is_err());
+        }
     }
 
     #[test]

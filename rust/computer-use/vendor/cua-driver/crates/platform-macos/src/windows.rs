@@ -925,6 +925,13 @@ pub fn window_info_by_id(window_id: u32) -> Option<WindowInfo> {
         .find(|w| w.window_id == window_id)
 }
 
+/// The process that window `window_id` belongs to. Unlike
+/// [`window_info_by_id`] this knows the desktop's window too, which a read
+/// names like any other.
+pub fn process_of_window(window_id: u32) -> Option<i32> {
+    describe_window(window_id).map(|window| window.pid)
+}
+
 /// Whether `window_id` is on the current Space of its display. `None` when
 /// WindowServer does not know the window or Space membership is unreadable.
 pub fn window_on_current_space_by_id(window_id: u32) -> Option<bool> {

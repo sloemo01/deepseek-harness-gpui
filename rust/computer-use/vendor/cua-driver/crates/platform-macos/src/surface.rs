@@ -158,7 +158,7 @@ pub(crate) fn of(window: &WindowInfo) -> Option<Surface> {
 
 /// The desktops of `pid`, one for each display, when it is Finder: the other
 /// window lists leave them out.
-pub(crate) fn desktops(pid: i32) -> Vec<WindowInfo> {
+pub fn desktops(pid: i32) -> Vec<WindowInfo> {
     if crate::apps::bundle_id_for_pid(pid).as_deref() != Some(FINDER) {
         return Vec::new();
     }
