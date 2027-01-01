@@ -1247,12 +1247,18 @@ impl ComputerUse {
             .copied()
             .or_else(|| after.iter().find(|window| Some(window.id) == tried))
             .or_else(|| after.first());
-        match window {
-            Some(window) => {
-                if window.on_screen && let Some((call, application)) = live {
+        // The desktop and the Dock hold many icons, and a press leaves them as
+        // they are: what was read of them is read again, and nothing else.
+        observed.place = window.is_some_and(|window| self.places.holds(window.id));
+        let again = window.and_then(|window| {
+            let views = self.views.lock().unwrap();
+            if observed.place { views.same(session, pid, window.id) } else { Some(views.again(session, pid, window.id)) }
+        });
+        match window.zip(again) {
+            Some((window, mut read)) => {
+                if window.on_screen && !observed.place && let Some((call, application)) = live {
                     call.show(application, pid, window.id, false);
                 }
-                let mut read = self.views.lock().unwrap().again(session, pid, window.id);
                 // An unverified pixel action still needs a visible result with
                 // pictures off; a fresh dialog then gets its own AX-first
                 // decision. An error can carry no picture.
@@ -1284,6 +1290,7 @@ impl ComputerUse {
                     Err(error) => content.push(text(&error.to_string())),
                 }
             }
+            None if observed.place => {}
             None if live.is_some_and(|(_, app)| app.bundle_id.as_deref() == Some(CONTROL_CENTER)) => {
                 content.push(text("Control Center closed, as it does when another window is clicked. get_window_state with its app name opens it again."));
             }
@@ -1293,6 +1300,7 @@ impl ComputerUse {
         if picture == Some(false)
             && self.pictures.load(Ordering::Relaxed)
             && observed.picture.is_none()
+            && !observed.place
             && observed.unchanged()
             && observed.confirmed().is_none()
             && !failed_action
@@ -1301,7 +1309,7 @@ impl ComputerUse {
         {
             content.extend(self.show(session, pid, window.id, &mut observed).await?);
         }
-        if observed.unchanged() {
+        if observed.unchanged() && !observed.place {
             timing::unchanged();
         }
         // A failed action keeps its error first.

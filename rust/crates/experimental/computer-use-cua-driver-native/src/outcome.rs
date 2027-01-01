@@ -195,6 +195,9 @@ pub struct Observed<'a> {
     pub state: Option<&'a Value>,
     /// The window's picture against the one before.
     pub picture: Option<looks::Difference>,
+    /// The action was in the desktop or the Dock, which have no picture and
+    /// show little of what they open.
+    pub place: bool,
 }
 
 impl Observed<'_> {
@@ -289,6 +292,7 @@ impl Observed<'_> {
         if said.is_empty() {
             said.push(
                 match (self.rows(), &self.picture) {
+                    _ if self.place => "Sent. What it opened does not show here; list_windows names the windows.",
                     (_, Some(looks::Difference::None)) => "Nothing changed on screen.",
                     (Some(false), _) => {
                         "No listed control changed; the picture was not compared."

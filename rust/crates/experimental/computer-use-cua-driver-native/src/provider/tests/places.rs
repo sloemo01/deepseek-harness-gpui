@@ -65,6 +65,10 @@ fn mac_with(answer: &'static str, store: CuaPermissionStore) -> (Arc<ComputerUse
             (Some("list_windows"), Some(9)) => listed(json!([row(70, 9, 0, None), row(36, 9, -2_147_483_603, Some("desktop"))])),
             (Some("list_windows"), Some(8)) => listed(json!([row(16, 8, 20, Some("dock"))])),
             (Some("list_windows"), _) => listed(json!([row(70, 9, 0, None), row(16, 8, 20, Some("dock")), row(5, 7, 0, None)])),
+            (Some("get_window_state"), _) => {
+                let since = call["arguments"]["since"].is_string().then_some("no_change");
+                json!({ "content": [text("done")], "structuredContent": { "snapshot_id": "s1", "since_status": since } })
+            }
             _ => json!({ "content": [text("done")], "structuredContent": {} }),
         })
     }));
@@ -152,9 +156,44 @@ async fn the_helper_opens_an_icon_of_the_desktop_at_the_first_try() {
                 open[key] = json!(after(&read, mark).parse::<i64>().unwrap());
             }
         }
-        reply("click", open).await;
+        let said = reply("click", open).await;
+        println!("{said}");
+        assert!(said.len() < 1500, "only the icon is read again: {said}");
     }
     provider.helper.stop().await;
+}
+
+#[tokio::test]
+async fn after_a_press_only_what_was_read_of_the_desktop_is_read_again() {
+    let _live = LIVE.lock().await;
+    let (provider, calls, _) = mac("Deny");
+    let agent = live_session("test-places-again");
+    begin_turn(&agent, 1);
+    let did = async |tool: &str, arguments: Value| {
+        let result = act(&provider, &agent, tool, arguments).await;
+        assert!(!result.is_error, "{tool}: {:?}", result.content);
+        format!("{:?}", result.content)
+    };
+    // The Dock was not read yet, so nothing of it is.
+    let pressed = json!({ "steps": [{ "tool": "click", "args": { "name": "Mail" } }], "app": "Dock" });
+    assert!(did("run_steps", pressed).await.contains("list_windows names the windows"));
+    assert!(sent(&calls, "get_window_state").is_empty());
+
+    for (query, rows) in [(json!("Plans"), Value::Null), (Value::Null, json!(400))] {
+        let mut read = json!({ "app": "Desktop" });
+        for (key, value) in [("query", &query), ("max_elements", &rows)] {
+            if !value.is_null() {
+                read[key] = value.clone();
+            }
+        }
+        did("get_window_state", read).await;
+        let said = did("click", json!({ "element_token": "s1:3", "action": "open" })).await;
+        assert!(said.contains("list_windows names the windows"), "{said}");
+        let again = sent(&calls, "get_window_state").pop().unwrap();
+        assert_eq!((&again["query"], &again["max_elements"]), (&query, &rows));
+        assert_eq!((&again["since"], &again["include_screenshot"]), (&json!("latest"), &json!(false)));
+    }
+    assert_eq!(sent(&calls, "get_window_state").len(), 4, "and no picture of it");
 }
 
 #[tokio::test]

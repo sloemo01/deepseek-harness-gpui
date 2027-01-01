@@ -133,7 +133,7 @@ Control Center is used like an application: name it "Control Center" in `get_win
 - `Dock`: what is in the Dock, with the minimized windows and the Trash. Pressing an icon brings that application to the front, over the person's work: to only use an application, read it by its name instead.
 - `Screen`: a picture of every display, for what several applications show together or to see where things are. DSH asks the person once per chat. Nothing can be pressed in it, and DSH itself is left out: act in the application's own window.
 
-Neither the desktop nor the Dock comes with a picture.
+Neither the desktop nor the Dock comes with a picture. Look for an icon with `query`: after a press, the answer repeats only what you last read there. `list_windows` names the window that opened.
 
 ## System gestures
 

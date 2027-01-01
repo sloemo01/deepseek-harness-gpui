@@ -148,8 +148,10 @@ struct View {
     pid: i64,
     snapshot: String,
     window: i64,
-    /// The limit of a read of all rows. `None` for a read with a query.
+    /// The limit, when the read named one.
     max_elements: Option<i64>,
+    /// What the read looked for. `None` for a read of all rows.
+    query: Option<String>,
 }
 
 /// The latest reads. The driver returns what changed only against a read with
@@ -181,9 +183,8 @@ impl Views {
             pid,
             snapshot: snapshot.to_owned(),
             window,
-            max_elements: arguments["query"]
-                .is_null()
-                .then(|| arguments["max_elements"].as_i64().unwrap_or(Self::ROWS)),
+            max_elements: arguments["max_elements"].as_i64(),
+            query: arguments["query"].as_str().map(str::to_owned),
         });
     }
 
@@ -213,8 +214,23 @@ impl Views {
     /// The arguments that read what changed in `window` since the model last
     /// read it, or all of it.
     pub fn again(&self, session: &str, pid: i64, window: i64) -> Value {
-        let last = self.matching(session, pid).filter(|view| view.window == window).find_map(|view| view.max_elements);
-        json!({ "session": session, "pid": pid, "window_id": window, "since": "latest", "max_elements": last.unwrap_or(Self::ROWS) })
+        let last = self.matching(session, pid).find(|view| view.window == window && view.query.is_none());
+        let rows = last.and_then(|view| view.max_elements).unwrap_or(Self::ROWS);
+        json!({ "session": session, "pid": pid, "window_id": window, "since": "latest", "max_elements": rows })
+    }
+
+    /// The arguments that repeat the last read of `window`, with the same
+    /// query and limit. `None` when it was not read yet.
+    pub fn same(&self, session: &str, pid: i64, window: i64) -> Option<Value> {
+        let last = self.matching(session, pid).find(|view| view.window == window)?;
+        let mut read = json!({ "session": session, "pid": pid, "window_id": window, "since": "latest" });
+        if let Some(query) = &last.query {
+            read["query"] = json!(query);
+        }
+        if let Some(rows) = last.max_elements {
+            read["max_elements"] = json!(rows);
+        }
+        Some(read)
     }
 }
 
@@ -291,5 +307,9 @@ mod tests {
         assert_eq!(views.again("a", 7, 3), json!({
             "session": "a", "pid": 7, "window_id": 3, "since": "latest", "max_elements": 250,
         }));
+        let same = views.same("a", 7, 1).unwrap();
+        assert_eq!((&same["query"], &same["max_elements"]), (&json!("save"), &json!(50)));
+        assert_eq!(views.same("a", 7, 2), Some(json!({ "session": "a", "pid": 7, "window_id": 2, "since": "latest" })));
+        assert_eq!(views.same("a", 7, 3), None);
     }
 }
