@@ -706,7 +706,7 @@ impl BrowserPane {
                 false,
                 toolbar_tool_with(
                     "annotate-copy",
-                    |ink| super::clip::mark(&copy_key, 15.0, ink),
+                    |ink| super::clip::mark(&copy_key, 15.0, ink).medium(),
                     label(if copied { "annotate.copied" } else { "annotate.copy" }),
                     false,
                     count > 0,
@@ -823,7 +823,7 @@ impl BrowserPane {
                         .bg(p.alias_interactive_bg_hover)
                 })
             })
-            .child(icon(glyph).size(size))
+            .child(icon(glyph).medium().size(size))
             .child(hint(id, label, Side::Bottom).delay(500))
     }
 

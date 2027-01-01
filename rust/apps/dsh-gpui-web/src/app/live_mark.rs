@@ -783,10 +783,19 @@ fn lines(
     });
 }
 
+/// The width of an icon's lines in its view box of 16 units.
+fn line_width(weight: IconWeight) -> f32 {
+    match weight {
+        IconWeight::Regular => 1.0,
+        IconWeight::Medium => 1.3,
+    }
+}
+
 fn paint(
     drawing: &Drawing,
     motion: Motion,
     at: f32,
+    line: f32,
     bounds: Bounds<Pixels>,
     color: Hsla,
     window: &mut Window,
@@ -795,10 +804,11 @@ fn paint(
     let scale = f32::from(bounds.size.width) / width;
     let place =
         |(x, y): Point| bounds.origin + point(px((x - left) * scale), px((y - top) * scale));
+    let width = px(scale * line);
     let (mut area, mut line, mut brush) = (
         PathBuilder::fill(),
-        PathBuilder::stroke(px(scale)),
-        PathBuilder::round_stroke(px(scale)),
+        PathBuilder::stroke(width),
+        PathBuilder::round_stroke(width),
     );
     lines(drawing, motion, at, &mut |piece, points, closed| {
         let builder = match piece {
@@ -986,6 +996,7 @@ pub(super) struct LiveMark {
     key: String,
     glyph: &'static str,
     moves: Moves,
+    weight: IconWeight,
     size: f32,
     color: Hsla,
 }
@@ -1003,8 +1014,16 @@ pub(super) fn live_mark(
         key: key.to_owned(),
         glyph,
         moves: moves.into(),
+        weight: IconWeight::Regular,
         size,
         color,
+    }
+}
+
+impl LiveMark {
+    pub(super) fn medium(mut self) -> Self {
+        self.weight = IconWeight::Medium;
+        self
     }
 }
 
@@ -1014,10 +1033,11 @@ impl RenderOnce for LiveMark {
             key,
             glyph,
             moves,
+            weight,
             size,
             color,
         } = self;
-        let still = || icon(glyph).size(size).color(color).into_any_element();
+        let still = || icon(glyph).weight(weight).size(size).color(color).into_any_element();
         let Some((cycle, motion)) = motion(glyph) else {
             return still();
         };
@@ -1054,7 +1074,7 @@ impl RenderOnce for LiveMark {
                 let drawing = drawing.clone();
                 canvas(
                     |_, _, _| (),
-                    move |bounds, (), window, _| paint(&drawing, motion, at, bounds, color, window),
+                    move |bounds, (), window, _| paint(&drawing, motion, at, line_width(weight), bounds, color, window),
                 )
                 .size(px(size))
                 .flex_none()
