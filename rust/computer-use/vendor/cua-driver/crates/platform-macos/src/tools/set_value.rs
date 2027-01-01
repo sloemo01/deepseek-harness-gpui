@@ -976,6 +976,53 @@ fn take_keyboard_focus(pid: i32, element_ptr: usize) -> bool {
     false
 }
 
+/// How long a field of a page may take to show that it has the cursor.
+const WEB_FOCUS_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(400);
+
+/// Put the cursor into a WebKit field before its value is written. WebKit gives
+/// the value to the field that has the cursor, whichever was addressed: a form
+/// filled field by field would put each value into the field before it. Fails,
+/// with nothing written, while another text field keeps the cursor.
+fn focus_before_web_write(
+    pid: i32,
+    element: AXUIElementRef,
+    element_index: usize,
+    role: &str,
+) -> anyhow::Result<()> {
+    let until = std::time::Instant::now() + WEB_FOCUS_TIMEOUT;
+    let mut pause = std::time::Duration::from_millis(5);
+    let _ = crate::input::ax_actions::focus_element(element as usize);
+    while !crate::input::ax_actions::element_has_keyboard_focus(pid, element as usize) {
+        if std::time::Instant::now() >= until {
+            if another_text_field_has_cursor(pid, element) {
+                anyhow::bail!(
+                    "[{element_index}] {role} did not take the cursor, and another field has it, \
+                     so nothing was written. Click the field, then type the text."
+                );
+            }
+            return Ok(());
+        }
+        std::thread::sleep(pause);
+        pause = (pause * 2).min(std::time::Duration::from_millis(40));
+        let _ = crate::input::ax_actions::focus_element(element as usize);
+    }
+    Ok(())
+}
+
+/// Whether a text field other than `element` is the app's focused element.
+fn another_text_field_has_cursor(pid: i32, element: AXUIElementRef) -> bool {
+    unsafe {
+        let Some(focused) = crate::ax::bindings::focused_element_of_pid(pid) else {
+            return false;
+        };
+        let other = CFEqual(focused as CFTypeRef, element as CFTypeRef) == 0
+            && copy_string_attr(focused, "AXRole")
+                .is_some_and(|role| super::type_text::is_text_input_role(&role));
+        CFRelease(focused as CFTypeRef);
+        other
+    }
+}
+
 /// True only when the app's focused element is readable and is another
 /// element, so the edit session on `element_ptr` is known to have ended.
 fn focus_moved_off(pid: i32, element_ptr: usize) -> bool {
@@ -1342,6 +1389,9 @@ fn set_value_blocking(
         let number = plain_number(value);
         // A page takes a number for its text field and ignores it.
         let numeric_target = number.filter(|_| !super::type_text::is_text_input_role(&role));
+        if webkit_field && super::type_text::is_text_input_role(&role) {
+            focus_before_web_write(pid, element, element_index, &role)?;
+        }
         // Read the value before writing so an unchanged field can be reported as
         // idempotent rather than silently indistinguishable from a fresh write.
         unsafe { crate::ax::enablement::flush_pending_web_updates_for_element(pid, element) };
@@ -1366,11 +1416,11 @@ fn set_value_blocking(
             // settle before calling it not applied.
             let secure = unsafe { copy_string_attr(element, "AXSubrole") }.as_deref()
                 == Some("AXSecureTextField");
-            for _ in 0..NOT_APPLIED_REREADS {
+            for pause in NOT_APPLIED_REREADS {
                 if secure || !write_not_applied(verified, changed) {
                     break;
                 }
-                std::thread::sleep(std::time::Duration::from_millis(100));
+                std::thread::sleep(std::time::Duration::from_millis(pause));
                 unsafe {
                     crate::ax::enablement::flush_pending_web_updates_for_element(pid, element)
                 };
@@ -1378,9 +1428,9 @@ fn set_value_blocking(
                 (verified, changed) =
                     classify_write(before.as_deref(), after.as_deref(), value, number.is_some());
             }
-            // WebKit form fields ignore an AXValue write while they are not
-            // the page's focused element and accept it once they are. Focus
-            // moves inside the app only; the app is not activated or raised.
+            // A WebKit control other than a text field may take the value once
+            // it is the page's focused element. Focus moves inside the app
+            // only; the app is not activated or raised.
             let mut focused_retry = false;
             if webkit_field && !secure && write_not_applied(verified, changed) {
                 let focused =
@@ -1389,8 +1439,8 @@ fn set_value_blocking(
                     && unsafe { set_string_attr(element, "AXValue", value) } == kAXErrorSuccess
                 {
                     focused_retry = true;
-                    for _ in 0..NOT_APPLIED_REREADS {
-                        std::thread::sleep(std::time::Duration::from_millis(100));
+                    for pause in NOT_APPLIED_REREADS {
+                        std::thread::sleep(std::time::Duration::from_millis(pause));
                         unsafe {
                             crate::ax::enablement::flush_pending_web_updates_for_element(
                                 pid, element,
@@ -1600,8 +1650,9 @@ fn honest_verdict(
     }
 }
 
-/// Re-reads (100 ms apart) before an unchanged value counts as not applied.
-const NOT_APPLIED_REREADS: usize = 3;
+/// Pauses in ms between the reads before an unchanged value counts as not
+/// applied: most apps show it within the first.
+const NOT_APPLIED_REREADS: [u64; 5] = [15, 30, 60, 90, 105];
 
 /// The read-back did not match and the value did not move: the app accepted
 /// the accessibility write (LibreOffice Calc cells do) but did not apply it.
