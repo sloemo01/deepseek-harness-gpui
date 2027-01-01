@@ -1879,7 +1879,8 @@ impl ComputerUse {
     async fn check_aim(&self, aimed: &[(i64, f64, f64)]) -> Result<(), HarnessError> {
         if aimed.is_empty() { return Ok(()); }
         let points: Vec<_> = aimed.iter().map(|(_, x, y)| json!([x, y])).collect();
-        let info = self.helper.request(json!({"method":"window_info", "points":points}))
+        let windows: Vec<_> = aimed.iter().map(|(id, ..)| id).collect();
+        let info = self.helper.request(json!({"method":"window_info", "windows":windows, "points":points}))
             .await.map_err(failed)?;
         for (index, (id, x, y)) in aimed.iter().enumerate() {
             if info["top"][index].as_i64() != Some(*id) {

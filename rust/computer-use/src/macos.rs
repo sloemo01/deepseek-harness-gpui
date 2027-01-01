@@ -320,7 +320,7 @@ pub(crate) const NOT_SENT: &str = "stopped before anything was sent";
 /// The windows on screen and where they are, to tell whether a system
 /// gesture changed anything.
 fn screen() -> Vec<(u32, i32, [i64; 4])> {
-    platform_macos::windows::visible_windows()
+    platform_macos::windows::aimed_windows(&[])
         .into_iter()
         .map(|window| {
             let bounds = &window.bounds;
@@ -332,12 +332,18 @@ fn screen() -> Vec<(u32, i32, [i64; 4])> {
 
 /// The named windows that are on screen now, with their process,
 /// application and frame in points, and for each point `[x, y]` the window
-/// a press there would reach: the frontmost ordinary or floating window
-/// under it, `null` when there is none. The Dock, the menu bar and overlays
-/// above them, such as DSH's glow, are not counted. `prompts: true` adds the
-/// frames of the security and consent prompts on screen.
+/// a press there would reach: the frontmost ordinary window, dialog or named
+/// window under it, `null` when there is none. The Dock, the menu bar and
+/// overlays above them, such as DSH's glow, are not counted. `prompts: true`
+/// adds the frames of the security and consent prompts on screen.
 pub(crate) fn window_info(request: &Value) -> Value {
-    let windows = platform_macos::windows::visible_windows();
+    let named: Vec<u32> = request["windows"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|window| window.as_u64()?.try_into().ok())
+        .collect();
+    let windows = platform_macos::windows::aimed_windows(&named);
     let mut known = serde_json::Map::new();
     for wanted in request["windows"].as_array().into_iter().flatten().filter_map(Value::as_u64) {
         if let Some(window) = windows.iter().find(|window| u64::from(window.window_id) == wanted) {
@@ -359,7 +365,8 @@ pub(crate) fn window_info(request: &Value) -> Value {
             let (Some(x), Some(y)) = (point[0].as_f64(), point[1].as_f64()) else { return Value::Null };
             windows
                 .iter()
-                .filter(|window| (0..20).contains(&window.layer) && window.z_index.is_some())
+                .filter(|window| (0..20).contains(&window.layer) || named.contains(&window.window_id))
+                .filter(|window| window.z_index.is_some())
                 .filter(|window| {
                     let bounds = &window.bounds;
                     (bounds.x..bounds.x + bounds.width).contains(&x)
@@ -379,7 +386,7 @@ pub(crate) fn window_info(request: &Value) -> Value {
 /// Where a screen point falls in one window, as fractions of its frame, for
 /// the host's Live View of that window. `None` outside the window.
 fn pointer_in(window: u32, x: f64, y: f64) -> Option<Value> {
-    let bounds = platform_macos::windows::visible_windows()
+    let bounds = platform_macos::windows::aimed_windows(&[window])
         .into_iter()
         .find(|info| info.window_id == window)?
         .bounds;

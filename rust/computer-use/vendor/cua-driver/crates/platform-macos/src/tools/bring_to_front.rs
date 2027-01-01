@@ -301,7 +301,7 @@ fn exclude_sharing_indicators(
 }
 
 fn observe_exact_window(pid: i32, window_id: u32) -> ExactWindowObservation {
-    let mut windows = crate::windows::visible_windows();
+    let mut windows = crate::windows::aimed_windows(&[window_id]);
     windows.retain(|window| !crate::cursor::overlay::is_overlay_window(window.window_id));
     let occluder = occluding_window(&windows, window_id);
     exclude_sharing_indicators(
@@ -312,7 +312,7 @@ fn observe_exact_window(pid: i32, window_id: u32) -> ExactWindowObservation {
     );
     let target_visible_ordinary = windows
         .iter()
-        .any(|window| window.pid == pid && window.window_id == window_id && window.layer == 0);
+        .any(|window| window.pid == pid && window.window_id == window_id);
     let frontmost_ordinary_window_id = windows
         .iter()
         .max_by_key(|window| window.z_index)

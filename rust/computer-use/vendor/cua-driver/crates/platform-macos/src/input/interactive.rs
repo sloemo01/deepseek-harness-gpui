@@ -249,9 +249,9 @@ fn target_window_bounds(config: &InteractiveInputConfig) -> Result<crate::window
             height,
         });
     }
-    crate::windows::all_windows()
-        .into_iter()
-        .find(|window| window.window_id == config.window_id && window.pid == config.pid)
+    // Any layer: a dialog can lie above the normal one.
+    crate::windows::describe_window(config.window_id)
+        .filter(|window| window.pid == config.pid)
         .map(|window| window.bounds)
         .ok_or_else(|| {
             InteractiveInputError::InvalidTarget(format!(

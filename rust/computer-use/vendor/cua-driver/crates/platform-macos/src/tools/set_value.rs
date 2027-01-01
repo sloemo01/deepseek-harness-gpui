@@ -35,7 +35,7 @@ use std::sync::Arc;
 
 use crate::apps;
 use crate::ax::bindings::{
-    copy_action_names, copy_bool_attr, copy_children, copy_number_attr, copy_string_attr,
+    app_counts_itself_active, copy_action_names, copy_bool_attr, copy_children, copy_number_attr, copy_string_attr,
     copy_url_attr, kAXErrorSuccess, perform_action, set_number_attr, set_range_attr,
     set_string_attr, AXUIElementRef,
 };
@@ -2096,17 +2096,17 @@ fn page_popup(element: AXUIElementRef) -> bool {
     )
 }
 
-/// Whether `element` is an `AXPopUpButton` inside web content of a Chromium
-/// renderer. The browser's own toolbar popups have no web-area ancestor and
-/// do not match.
-fn in_chromium_page(pid: i32, window_id: u32, element: AXUIElementRef) -> bool {
-    unsafe { copy_string_attr(element, "AXRole") }.as_deref() == Some("AXPopUpButton")
-        && super::type_text::is_chromium_embedder(pid)
-        && super::type_text::target_in_web_area(
-            pid,
-            Some((element as usize, None)),
-            Some(window_id),
-        )
+/// Whether `element`, an `AXPopUpButton`, is part of a web page, in Chromium
+/// as in Safari. The browser's own toolbar popups have no web-area ancestor
+/// and do not match.
+fn in_page(pid: i32, window_id: u32, element: AXUIElementRef) -> bool {
+    super::type_text::target_in_web_area(pid, Some((element as usize, None)), Some(window_id))
+}
+
+/// Whether `element`, an `AXPopUpButton`, is a page's own button, whose menu
+/// or dialog is drawn in the page and opens no window.
+pub(super) fn is_page_popup(pid: i32, window_id: u32, element: AXUIElementRef) -> bool {
+    in_page(pid, window_id, element) && page_popup(element)
 }
 
 /// Refusal for a background press that would open a Chromium `<select>` menu
@@ -2178,9 +2178,13 @@ pub(super) fn background_popup_open_refusal(
     if unsafe { copy_string_attr(element, "AXRole") }.as_deref() != Some("AXPopUpButton") {
         return None;
     }
-    if in_chromium_page(pid, window_id, element) {
-        return (!page_popup(element))
-            .then(|| chromium_select_open_refusal(pid, window_id, element_index, element));
+    if in_page(pid, window_id, element) {
+        if page_popup(element) {
+            return None;
+        }
+        if super::type_text::is_chromium_embedder(pid) {
+            return Some(chromium_select_open_refusal(pid, window_id, element_index, element));
+        }
     }
     if popup_menu_is_open(element) || !crate::key_focus_guard::menu_open_would_raise(pid, window_id)
     {
@@ -2415,23 +2419,6 @@ fn shown_while_inactive(
         }
         std::thread::sleep(timing.poll);
     }
-}
-
-/// Whether AppKit counts the app as active (`NSApp.isActive`), which its
-/// application element reports as `AXFrontmost`. AppKit applies a popup's
-/// type-select only then, when its type-select interval ends. An app in the
-/// background normally is not active; one whose own activation (an alert or
-/// sheet answered in the background) was handed back to the user's app by
-/// re-fronting that app can still count itself active while the user's app
-/// is frontmost and keeps the keyboard.
-fn app_counts_itself_active(pid: i32) -> bool {
-    let app = unsafe { crate::ax::bindings::AXUIElementCreateApplication(pid) };
-    if app.is_null() {
-        return false;
-    }
-    let active = unsafe { copy_bool_attr(app, "AXFrontmost") } == Some(true);
-    unsafe { CFRelease(app as _) };
-    active
 }
 
 /// Type one character to `pid`: its own key on the current layout when it has

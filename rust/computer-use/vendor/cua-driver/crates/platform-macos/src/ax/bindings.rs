@@ -606,6 +606,25 @@ pub fn focused_window_id_of_pid(pid: i32) -> Option<super::exact_target::AxWindo
     }
 }
 
+/// Whether AppKit counts the app as active (`NSApp.isActive`), which its
+/// application element reports as `AXFrontmost`. An app in the background
+/// normally is not active, and then drops presses on a web page and a popup's
+/// type-select. One whose own activation (an alert or sheet answered in the
+/// background) was handed back to the user's app by re-fronting that app can
+/// still count itself active while the user's app is frontmost and keeps the
+/// keyboard.
+pub fn app_counts_itself_active(pid: i32) -> bool {
+    unsafe {
+        let app = AXUIElementCreateApplication(pid);
+        if app.is_null() {
+            return false;
+        }
+        let active = copy_bool_attr(app, "AXFrontmost") == Some(true);
+        CFRelease(app as CFTypeRef);
+        active
+    }
+}
+
 /// Put `pid`'s focused window (else its main window) back on top of the
 /// window order through the app's own `AXRaise`.
 ///

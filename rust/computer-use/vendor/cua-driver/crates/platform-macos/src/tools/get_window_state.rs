@@ -477,14 +477,6 @@ impl Tool for GetWindowStateTool {
         // this tool never does — so treat that as resolved.
         let scope_matched = window_scope.as_ref().is_none_or(|s| s.is_matched());
 
-        let removed = (!scope_matched && !observation_only)
-            .then(|| {
-                self.state
-                    .snapshots
-                    .remove(pid, u64::from(window_id), session_id.as_deref())
-            })
-            .flatten();
-
         // Capture the screenshot and deliver it alongside the tree — the
         // grounding frame the agent cross-checks the (sometimes-lying) tree
         // against. Skipped only when `include_screenshot:false` (and no
@@ -693,14 +685,17 @@ impl Tool for GetWindowStateTool {
             }
             _ => None,
         };
-        let snapshot_payload = prepared_snapshot.or_else(|| {
-            (screenshot_resize_scale.is_some() && refreshed.is_none())
+        // A window that no AXWindow claims, such as Photoshop's New Document
+        // dialog, gets a snapshot without elements: the pixels of its
+        // screenshot can be clicked, and its earlier tokens end.
+        let snapshot_payload = prepared_snapshot.filter(|_| scope_matched).or_else(|| {
+            ((screenshot_resize_scale.is_some() || !scope_matched) && refreshed.is_none())
                 .then(|| crate::ax::snapshot::AxSnapshot::from_nodes(&[]))
         });
         let (snapshot_id, replaced) = match refreshed {
             Some(id) => (Some(id), None),
             None => snapshot_payload
-                .filter(|_| scope_matched && !observation_only)
+                .filter(|_| !observation_only)
                 .and_then(|payload| {
                     self.state.snapshots.publish_sized_for_session(
                         pid,
@@ -757,7 +752,10 @@ impl Tool for GetWindowStateTool {
         // alongside for back-compat with existing text-parsing callers
         // (Hermes' regex parser, Codex, Claude Code) and is signalled as
         // preferred-for-back-compat-only via the `_note` field below.
-        let elements_json: Vec<serde_json::Value> = match (snapshot_id, tree_result.as_ref()) {
+        let elements_json: Vec<serde_json::Value> = match (
+            snapshot_id,
+            tree_result.as_ref().filter(|_| scope_matched),
+        ) {
             (Some(sid), Some(r)) => build_elements_array_with_token(&r.nodes, Some(sid)),
             (None, Some(r)) if scope_matched => build_elements_array_with_token(&r.nodes, None),
             _ => Vec::new(),
@@ -817,14 +815,14 @@ impl Tool for GetWindowStateTool {
         // alongside the per-element tokens for debug correlation. Same value
         // embedded in every `element_token` emitted in `elements[]` above.
         // Additive — old consumers ignore it. Absent when no snapshot was
-        // registered (unresolved window scope).
+        // registered (an observation).
         if let Some(sid) = snapshot_id {
             structured["snapshot_id"] =
                 serde_json::json!(cua_driver_core::element_token::format_snapshot_id(sid));
         }
-        let invalidated: Vec<String> = removed
+        let invalidated: Vec<String> = replaced
             .into_iter()
-            .chain(replaced.into_iter().flatten())
+            .flatten()
             .map(cua_driver_core::element_token::format_snapshot_id)
             .collect();
         if !invalidated.is_empty() {

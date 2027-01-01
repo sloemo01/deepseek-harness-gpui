@@ -180,6 +180,23 @@ fn visible_layer0(spaces: bool) -> WindowEnumeration {
     )
 }
 
+/// On-screen windows a press can be aimed at, front to back: normal windows,
+/// modal panels, and the `named` ones on any layer. An application draws some
+/// dialogs, such as Photoshop's New Document, above the normal layer.
+pub fn aimed_windows(named: &[u32]) -> Vec<WindowInfo> {
+    let on_screen = kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements;
+    let windows = enumerate_windows(on_screen, LayerFilter::ZeroAndModalPanels, None, false).windows;
+    let listed: std::collections::HashSet<u32> =
+        windows.iter().map(|window| window.window_id).collect();
+    if named.iter().all(|id| listed.contains(id)) {
+        return windows;
+    }
+    let mut every = enumerate_windows(on_screen, LayerFilter::AnyLayer, None, false).windows;
+    every.retain(|window| listed.contains(&window.window_id) || named.contains(&window.window_id));
+    normalize_z_indices(&mut every);
+    every
+}
+
 pub(crate) fn pid_windows_with_space_snapshot(pid: i32, on_screen_only: bool) -> WindowEnumeration {
     let on_screen = if on_screen_only {
         kCGWindowListOptionOnScreenOnly

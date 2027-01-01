@@ -1437,9 +1437,8 @@ impl Tool for InvokeMenuTool {
             Ok(window_id) => window_id,
             Err(_) => return refusal("invoke_menu: window_id is out of range".into()),
         };
-        if !crate::windows::all_windows()
-            .iter()
-            .any(|window| window.pid == pid && window.window_id == window_id)
+        if crate::windows::resolve_window_owner(pid, window_id)
+            != crate::windows::WindowOwner::SamePid
         {
             return refusal("invoke_menu: window_id does not belong to pid".into());
         }

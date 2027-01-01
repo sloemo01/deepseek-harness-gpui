@@ -263,6 +263,7 @@ fn popup_key_refusal(
     let refusal = (unsafe { copy_string_attr(element, "AXRole") }.as_deref()
         == Some("AXPopUpButton")
         && !super::set_value::popup_menu_is_open(element)
+        && !super::set_value::is_page_popup(pid, window_id, element)
         && crate::key_focus_guard::menu_open_would_raise(pid, window_id))
     .then(|| {
         let current = unsafe { copy_string_attr(element, "AXValue") }.unwrap_or_default();

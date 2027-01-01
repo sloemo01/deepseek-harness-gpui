@@ -43,12 +43,12 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use cua_driver_core::batch_stop::Stop;
-use platform_macos::ax::bindings::focused_window_id_of_pid;
-use platform_macos::input::skylight::{enter_exact_window_key, WindowKeyScope};
+use platform_macos::ax::bindings::{app_counts_itself_active, focused_window_id_of_pid};
 use platform_macos::input::interactive::{
     GesturePhase, InteractiveDeliveryMode, InteractiveInputBatch, InteractiveInputConfig, InteractiveInputEvent,
     InteractiveInputSession, KeyState, Modifier, Pen, PointerButton, PointerPhase,
 };
+use platform_macos::input::skylight::{WindowKeyScope, enter_exact_window_key, post_window_key_records};
 use serde_json::{Value, json};
 
 use crate::follow::Hand;
@@ -364,7 +364,7 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
         let mut skips = false;
         // Holds the application's keys at the stream's window until the answer.
         let mut keys = None;
-        let mut readied = !settles;
+        let mut readied = false;
         let result = parts(&job.events, lane.agent, buttons).and_then(|parts| {
             let mut guard = |touch: &Touch, sent: usize| match prompt_in_way(lane, touch) {
                 Ok(()) => Ok(()),
@@ -386,10 +386,13 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
                 if lane.agent && !lane.foreground && lane.region.is_none() {
                     if !readied && acts(&events) {
                         readied = true;
-                        match ready(lane) {
-                            Ok(scope) => keys = scope,
-                            // Not every application tells: it is not asked again.
-                            Err(_) => settles = false,
+                        awake(lane);
+                        if settles {
+                            match ready(lane) {
+                                Ok(scope) => keys = scope,
+                                // Not every application tells: it is not asked again.
+                                Err(_) => settles = false,
+                            }
                         }
                     }
                     events.retain(|event| match all_selected(event) {
@@ -469,6 +472,17 @@ fn acts(events: &[InteractiveInputEvent]) -> bool {
         InteractiveInputEvent::TextCommit { .. } => true,
         _ => false,
     })
+}
+
+/// Have an application that is not in front take input for the stream's
+/// window. Once it stopped being active, as when the person uses another one,
+/// a page in Safari drops every press, and `ready` cannot tell: Accessibility
+/// still names the window as the focused one. A click sends such a press
+/// before its own, a stroke must not.
+fn awake(lane: Lane) {
+    if platform_macos::apps::frontmost_pid() != Some(lane.pid) && !app_counts_itself_active(lane.pid) {
+        post_window_key_records(lane.pid, None, lane.window);
+    }
 }
 
 /// Make the stream's window the one its application takes input for, without
@@ -721,7 +735,7 @@ fn pointer_over(lane: Lane) -> Result<(f64, f64), String> {
             let [x, y, width, height] = region.map(|side| side as f64);
             (x..x + width).contains(&at.0) && (y..y + height).contains(&at.1)
         }
-        None => window_info(&json!({ "points": [[at.0, at.1]] }))["top"][0] == lane.window,
+        None => window_info(&json!({ "windows": [lane.window], "points": [[at.0, at.1]] }))["top"][0] == lane.window,
     };
     over.then_some(at).ok_or_else(|| {
         "the pointer is not over this window (put a move event before move_by to place it)".into()
