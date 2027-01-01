@@ -1036,7 +1036,7 @@ pub fn default_capabilities_for(tool_name: &str) -> Vec<String> {
         //
         // Surface 6: tools that accept the opaque `element_token` arg
         // claim the `accessibility.element_tokens` token so consumers can branch
-        // on its presence — Hermes' wrapper currently does this by name
+        // on its presence — some wrappers currently do this by name
         // for each tool; the capability token removes that coupling.
         "double_click" => &[
             "input.pointer.click",
@@ -2309,7 +2309,7 @@ impl ToolRegistry {
 
         // Deprecated alias: `type_text_chars` → `type_text`.  Swift's
         // ToolRegistry.swift keeps the same alias (with stderr warning) for
-        // backwards compatibility with hermes-agent builds that still emit
+        // backwards compatibility with older agent builds that still emit
         // the old name.  Aliased name is intentionally not registered, so it
         // never appears in tools/list.
         let resolved_name: &str = match name {
@@ -9288,7 +9288,7 @@ mod capability_tests {
 
     /// Surface 6: every tool that accepts the opaque `element_token`
     /// arg must claim the `accessibility.element_tokens` capability so
-    /// Hermes/Codex/Claude Code consumers can branch on the capability
+    /// Codex/Claude Code consumers can branch on the capability
     /// token rather than coupling to tool names. Same set as the
     /// per-platform schema additions in this PR — keep the two lists
     /// in sync when a new element-targeting tool ships.
@@ -9435,7 +9435,7 @@ mod capability_tests {
             open_world: true,
         };
         let entry = def.to_list_entry();
-        // Keys old consumers (Swift Hermes, the .NET driver, etc.)
+        // Keys old consumers (Swift clients, the .NET driver, etc.)
         // already read — must still be present.
         assert_eq!(entry["name"], "click");
         // `click` also carries the one-line batching pointer.

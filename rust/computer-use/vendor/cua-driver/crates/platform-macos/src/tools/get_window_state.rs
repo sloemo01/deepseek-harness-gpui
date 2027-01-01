@@ -750,7 +750,7 @@ impl Tool for GetWindowStateTool {
         // node, matching the order (and indices) of the markdown rendering.
         // This is the preferred consumption path; `tree_markdown` is kept
         // alongside for back-compat with existing text-parsing callers
-        // (Hermes' regex parser, Codex, Claude Code) and is signalled as
+        // (regex parsers, Codex, Claude Code) and is signalled as
         // preferred-for-back-compat-only via the `_note` field below.
         let elements_json: Vec<serde_json::Value> = match (
             snapshot_id,

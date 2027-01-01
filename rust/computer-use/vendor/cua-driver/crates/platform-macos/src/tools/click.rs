@@ -4005,7 +4005,7 @@ mod tests {
     }
 
     /// Surface 5: schema must advertise the new `button` field with the three
-    /// canonical values and default to "left". Hermes / Codex / Claude Code
+    /// canonical values and default to "left". Codex / Claude Code
     /// consumers branch on this enum being present.
     #[test]
     fn background_press_needs_the_key_window_only_in_a_native_background_app() {

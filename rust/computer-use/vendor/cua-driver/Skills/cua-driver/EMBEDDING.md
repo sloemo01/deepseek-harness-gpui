@@ -178,7 +178,7 @@ shutdown path. If grants change, destroy the SDK client, call
 `embedded.restart()`, and reconnect. Electron hosts must defer their first
 `before-quit` event until cleanup completes because asynchronous cleanup cannot
 run after the host process exits. Normal OpenClaw
-gateway and Hermes YAML configurations remain standalone integrations; use the
+gateway and YAML configurations remain standalone integrations; use the
 package only when their signed Node or Electron app process directly owns the
 daemon child.
 
