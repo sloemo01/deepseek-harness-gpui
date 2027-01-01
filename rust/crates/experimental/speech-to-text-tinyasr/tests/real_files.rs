@@ -1,13 +1,22 @@
 //! Recognition with the real files, which the repository does not hold:
 //! `DSH_TINYASR_ROOT` names a data root that DSH downloaded them to, and
 //! `DSH_TINYASR_WAVES` recordings (16 kHz, mono, 16 bit) with `:` between them.
+//! The download test fills the empty folder `DSH_TINYASR_DOWNLOAD` and hears
+//! `DSH_TINYASR_SPOKEN`, recordings as `en=<file>:ja=<file>`.
 
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
+use dsh_experimental_speech_to_text_tinyasr::assets;
 use dsh_experimental_speech_to_text_tinyasr::engine::TinyEngine;
 use dsh_experimental_speech_to_text_tinyasr::live::{LiveStream, Piece};
+
+fn samples(wave: &str) -> Vec<f32> {
+    let bytes = std::fs::read(wave).unwrap();
+    let data = bytes.windows(4).position(|name| name == b"data").unwrap() + 8;
+    bytes[data..].chunks_exact(2).map(|pair| f32::from(i16::from_le_bytes([pair[0], pair[1]])) / 32_768.0).collect()
+}
 
 fn letters(text: &str) -> String {
     text.chars().filter(|ch| ch.is_alphanumeric()).flat_map(char::to_lowercase).collect()
@@ -21,10 +30,7 @@ async fn speech_is_recognized_whole_and_while_it_goes_on() {
     let engine = Arc::new(TinyEngine::load(Path::new(&root), "en").unwrap());
     for languages in [vec!["en".to_owned()], vec!["ru".to_owned(), "en".to_owned(), "uk".to_owned()]] {
         for wave in waves.split(':') {
-            let bytes = std::fs::read(wave).unwrap();
-            let data = bytes.windows(4).position(|name| name == b"data").unwrap() + 8;
-            let samples: Vec<f32> =
-                bytes[data..].chunks_exact(2).map(|pair| f32::from(i16::from_le_bytes([pair[0], pair[1]])) / 32_768.0).collect();
+            let samples = samples(wave);
             let began = Instant::now();
             let whole = engine.transcribe(&samples, &languages).unwrap();
             println!("{wave} {languages:?}\n  whole {:.2}s {whole}", began.elapsed().as_secs_f32());
@@ -60,5 +66,24 @@ async fn speech_is_recognized_whole_and_while_it_goes_on() {
             assert!(whole.len().abs_diff(said.len()) * 10 <= whole.len(), "{whole}\n{said}");
             assert!(stream.hear(Piece::default()).await.is_err(), "the stream goes on after its end");
         }
+    }
+}
+
+#[tokio::test]
+#[ignore = "downloads about 40 MB for each language"]
+async fn the_official_files_arrive_and_recognize() {
+    let root = std::env::var("DSH_TINYASR_DOWNLOAD").expect("DSH_TINYASR_DOWNLOAD");
+    let spoken = std::env::var("DSH_TINYASR_SPOKEN").expect("DSH_TINYASR_SPOKEN");
+    let root = Path::new(&root);
+    for (language, wave) in spoken.split(':').filter_map(|entry| entry.split_once('=')) {
+        assert!(!assets::installed(root, language));
+        let began = Instant::now();
+        assets::ensure(root, assets::ORIGIN, language, &|_| ()).await.unwrap();
+        assert!(assets::installed(root, language));
+        println!("{language}: downloaded in {:.1}s", began.elapsed().as_secs_f32());
+        let engine = TinyEngine::load(root, language).unwrap();
+        let text = engine.transcribe(&samples(wave), &[language.to_owned()]).unwrap();
+        println!("  {text}");
+        assert!(!letters(&text).is_empty());
     }
 }
