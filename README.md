@@ -39,7 +39,7 @@ DSH follows the original's version 0.4.0-rc.2. Not taken over yet: folders on an
 | **Automation** | Schedule tasks and see their history. Let chats continue after a restart |
 | **Git** | Start a chat in its own worktree, compare branches, and stage or restore files |
 | **Workspaces** | Give a workspace several folders |
-| **Voice** | Speak instead of typing, with a speech model that runs on your Mac |
+| **Voice** | Speak instead of typing, with a speech model that runs on your Mac. Choose between a large one and a small one that writes while you speak |
 
 ## Claude Agent
 
@@ -168,6 +168,7 @@ Earlier versions of this page gave targets and early measurements for start time
 | Tests of the packages changed later that day, for computer use and attachments | 3,026 passed, 0 failed, 37 ignored |
 | Tests of the packages changed on 1 January, for motion, the model menu and computer use | 3915 passed, 0 failed, 37 ignored |
 | Tests of the packages changed later on 1 January, for the sliders, Claude's limits, the phone page, Blender and the browser's annotation toolbar | 3,981 passed, 0 failed, 40 ignored |
+| Tests of the packages changed in the evening of 1 January, for voice input, clicks in dialogs, Blender and the browser toolbars | 4,842 passed, 0 failed, 53 ignored |
 | Tests of GPUI with DSH's changes | 123 passed, 0 failed |
 | Plugins | 283 compared with the original, see [Plugins](#plugins) |
 | Looks | New screens are looked at in the running app, light and dark, wide and narrow |
@@ -209,7 +210,7 @@ GitHub's checks cover the original TypeScript app and run only on pull requests.
 | 29 December | The 106 plugins are compared again, also in Safari's engine. Plugins can start helpers that they share. After a search for bugs in the Rust code, 13 faults are fixed. 25 less serious reports are still open |
 | 30 December | The original's 0.4.0-rc.2 is taken over, with the exceptions named above. Office files open in a live preview, and tabs can float. Long runs show up to 2,048 rows of steps instead of losing them early. All but two of the open reports are fixed |
 | 31 December | The plugins area and the automation page follow the original's 0.4.0-rc.2. Background tasks can use a model of their own. Suggested follow-ups are written the way you type, with any model. The last two open reports are fixed. The bundled JavaScript packages and the model list are those of 0.4.0-rc.2. A long chat's Trajectory opens without a freeze. Computer use can draw with a pen, corrects the strokes while it draws, draws exact shapes, and can use Control Center. In a background window it replaces the text of a field instead of adding to it. Starting a second DSH from a chat can no longer delete attachments |
-| 1 January 2027 | A line of thinking turns into the next one instead of being swapped. The model menu stays in place when you change the provider, and the effort slider moves and changes its colour without steps. The sidebar has a light tint in the light theme. The tooltips of the annotation toolbar glide from tool to tool. Computer use no longer refuses to draw because something beside the canvas changed. In the light theme the effort slider shows its whale and its sign clearly, and the controls of the model editor have the original's colours. The tooltip of the annotation toolbar stays on one line, every limit of a Claude plan shows without a refresh, light, dark and system are small drawings of the app, and the phone page explains what Tailscale is |
+| 1 January 2027 | A line of thinking turns into the next one instead of being swapped. The model menu stays in place when you change the provider, and the effort slider moves and changes its colour without steps. The sidebar has a light tint in the light theme. The tooltips of the annotation toolbar glide from tool to tool. Computer use no longer refuses to draw because something beside the canvas changed. In the light theme the effort slider shows its whale and its sign clearly, and the controls of the model editor have the original's colours. The tooltip of the annotation toolbar stays on one line, every limit of a Claude plan shows without a refresh, light, dark and system are small drawings of the app, and the phone page explains what Tailscale is. Voice input has a second, much smaller model to choose, Telegram's Tiny ASR, which writes the words while you speak. Computer use clicks and draws in dialogs and in the menus of web pages |
 
 ## Build it yourself
 
