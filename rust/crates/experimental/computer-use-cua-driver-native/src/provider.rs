@@ -1586,6 +1586,7 @@ impl ComputerUse {
         let mut stopped = None;
         for (index, (step, look)) in steps.into_iter().zip(looks).enumerate() {
             let number = index + 1;
+            let step_reads = !step["read"].is_null();
             if interrupt::asked() {
                 stopped = Some(number);
                 break;
@@ -1638,6 +1639,14 @@ impl ComputerUse {
                 }
                 stopped = Some(number + usize::from(begun));
                 break;
+            }
+            if step_reads {
+                lines.extend(answer["content"].as_array().into_iter().flatten().skip(1)
+                    .filter_map(|block| block["text"].as_str().map(str::to_owned)));
+            }
+            if answer["structuredContent"]["steps"][0]["skipped"] == true {
+                lines.push(format!("Step {number}: skipped, its if did not hold."));
+                continue;
             }
             let Some(look) = look else {
                 lines.push(format!("Step {number}: done, not checked."));

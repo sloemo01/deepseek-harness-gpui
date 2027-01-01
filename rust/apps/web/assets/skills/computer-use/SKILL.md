@@ -15,6 +15,11 @@ The `cua_driver_native__` tools act on one application window at a time. The per
 
    To select text, for example to format a word or to type at a place in a document, call `set_value` with the text element's `element_token`, `value` set to the words, and `select: {}`. Nothing is written. Add `prefix` or `suffix` when the words appear more than once, and `type: "cursor_before"` or `"cursor_after"` to place the cursor there and then `type_text`.
 3. Put actions whose outcome you can predict in one `run_steps` call, with `expect` on the step whose result matters.
+   Plan the whole way to the goal as one batch, over several screens, instead of looking after each action. Name elements by role and name, which are found when the step runs, and let the steps decide on the way:
+   - `if` runs a step only when something shows, such as a cookie banner or a dialog that may come.
+   - `until` repeats a step until something shows, such as scrolling to a row; `times` alone repeats it that often.
+   - `read` returns the rows with a text as they are after that step, for what a later screen replaces.
+   - `invoke_menu` can be a step too.
 4. The first line of an action's result says what DSH saw: what changed, that nothing changed on screen, or that it is confirmed. "Sent" alone means that nobody checked.
 5. Read again only for what you still need: `since: "latest"` returns only what changed.
 

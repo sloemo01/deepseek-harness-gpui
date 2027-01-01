@@ -427,7 +427,7 @@ impl Miss {
     /// Whether polling again can change the answer. A refused or failed
     /// read, or an ambiguous match, will not fix itself, and retrying a
     /// refused read would only repeat the refusal.
-    fn worth_waiting(&self) -> bool {
+    pub(super) fn worth_waiting(&self) -> bool {
         matches!(
             self.code,
             "not_found"
@@ -496,6 +496,35 @@ impl<'a> Locator<'a> {
             return Err(format!("{tool}: {}", first_text(&result)));
         }
         Ok(result.structured_content.unwrap_or(Value::Null))
+    }
+
+    /// The rows of a window that contain `query`, as a read returns them.
+    pub(super) async fn rows(&self, spec: &WindowSpec, query: &str) -> Result<(Window, String), Miss> {
+        let window = self.window(spec).await?;
+        let mut args = json!({
+            "pid": window.pid, "window_id": window.window_id, "include_screenshot": false,
+        });
+        if !query.is_empty() {
+            args["query"] = json!(query);
+        }
+        let result = self.registry.invoke("get_window_state", self.with_session(args)).await;
+        if result.is_error == Some(true) {
+            return Err(Miss::new("read_failed", first_text(&result)).in_window(&window));
+        }
+        let text: Vec<String> = result
+            .content
+            .into_iter()
+            .filter_map(|content| match content {
+                Content::Text { text, .. } => Some(text),
+                _ => None,
+            })
+            .collect();
+        Ok((window, text.join("\n")))
+    }
+
+    /// The batch's own time is used up.
+    pub(super) fn out_of_time(&self) -> bool {
+        Instant::now() >= self.deadline
     }
 
     /// Resolve a spec to one window. With only `app` or `pid`, the app's

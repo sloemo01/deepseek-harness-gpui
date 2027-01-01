@@ -24,8 +24,10 @@ use crate::{
     tool::{Tool, ToolDef, ToolRegistry},
 };
 
+mod control;
 pub mod locate;
 
+use control::Control;
 use locate::{Check, ElementSpec, Locator, Window, WindowSpec};
 
 /// Public name of the batch tool.
@@ -45,6 +47,8 @@ pub const BATCHABLE_TOOLS: &[&str] = &[
     "drag",
     "move_cursor",
 ];
+/// Runs in a batch too, added for DSH. It takes no target by name.
+const MENU_TOOL: &str = "invoke_menu";
 
 /// Most steps one call may carry. Keeps a batch inside client call timeouts.
 pub const MAX_STEPS: usize = 64;
@@ -138,7 +142,9 @@ pub const MAX_EXPECTS: usize = 4;
 /// client call timeouts.
 pub const MAX_BATCH_MS: u64 = 60_000;
 /// Fields a step object may carry besides one action.
-const STEP_KEYS: &[&str] = &["tool", "args", "wait_for", "expect", "timeout_ms"];
+const STEP_KEYS: &[&str] = &[
+    "tool", "args", "wait_for", "expect", "timeout_ms", "if", "until", "times", "read",
+];
 const OBSERVE_TOOL: &str = "get_window_state";
 /// Batch-level fields that name the window every step inherits.
 const BATCH_WINDOW_KEYS: &[&str] = &["pid", "window_id", "app", "window"];
@@ -303,6 +309,7 @@ impl Tool for RunStepsTool {
 }
 
 /// One action of a step.
+#[derive(Clone)]
 struct Action {
     tool: &'static str,
     /// The tool's own arguments, without the selector keys.
@@ -315,6 +322,7 @@ struct Action {
     find_timeout: Duration,
 }
 
+#[derive(Clone)]
 struct Step {
     action: Option<Action>,
     wait_for: Option<Check>,
@@ -322,6 +330,8 @@ struct Step {
     /// A read-only tool placed between actions. It cannot change what later
     /// steps do, so it is skipped (with a note) instead of failing the batch.
     skipped_read: Option<&'static str>,
+    /// Whether and how often it runs, and what it brings back.
+    control: Control,
 }
 
 impl Step {
@@ -330,8 +340,14 @@ impl Step {
             (Some(action), _) => action.tool,
             (None, Some(read)) => read,
             (None, None) if self.wait_for.is_some() => "wait_for",
+            (None, None) if self.expect.is_empty() && self.control.reads() => "read",
             (None, None) => "expect",
         }
+    }
+
+    /// Whether there is an action or a check besides what `control` holds.
+    fn does_something(&self) -> bool {
+        self.action.is_some() || self.wait_for.is_some() || !self.expect.is_empty() || self.skipped_read.is_some()
     }
 
     /// Whether this step finds its target when it runs, so that `before`
@@ -340,6 +356,9 @@ impl Step {
     /// Continue button), or for a check that something is gone: each holds
     /// too early in a window that has not changed yet.
     fn waits_for_its_own(&self, before: &Step) -> bool {
+        if !self.control.is_plain() || !before.control.is_plain() {
+            return false;
+        }
         if let Some(check) = &self.wait_for {
             return !check.gone;
         }
@@ -412,25 +431,33 @@ struct StepOutcome {
     report: Value,
     line: String,
     ok: bool,
+    /// What a `read` brought back.
+    rows: Option<Content>,
 }
 
 /// Where in a step a failure happened.
 #[derive(Clone, Copy)]
 enum Phase {
+    If,
     WaitFor,
     Find,
     Action,
     Expect,
+    Until,
+    Read,
     Budget,
 }
 
 impl Phase {
     fn as_str(self) -> &'static str {
         match self {
+            Phase::If => "if",
             Phase::WaitFor => "wait_for",
             Phase::Find => "find",
             Phase::Action => "action",
             Phase::Expect => "expect",
+            Phase::Until => "until",
+            Phase::Read => "read",
             Phase::Budget => "time_budget",
         }
     }
@@ -555,6 +582,7 @@ impl Plan {
                     wait_for: None,
                     expect: Vec::new(),
                     skipped_read: Some(tool),
+                    control: Control::default(),
                 });
                 continue;
             }
@@ -576,6 +604,7 @@ impl Plan {
                 .wait_for
                 .iter()
                 .chain(step.expect.iter())
+                .chain(step.control.checks())
                 .any(|check| !check.window.is_empty());
             let needs_window = step
                 .action
@@ -585,7 +614,9 @@ impl Plan {
                     .wait_for
                     .iter()
                     .chain(step.expect.iter())
-                    .any(|check| check.window.is_empty());
+                    .chain(step.control.checks())
+                    .any(|check| check.window.is_empty())
+                || step.control.reads();
             if needs_window && !names_window && !has_window {
                 return Err(PlanError::step(
                     index,
@@ -665,6 +696,7 @@ impl Plan {
             }
         }
         let mut reports = Vec::with_capacity(total);
+        let mut rows = Vec::new();
         let mut lines = Vec::with_capacity(total + 2);
         let mut failed_step = None;
         // The window later steps inherit, and the last concrete window used.
@@ -727,7 +759,7 @@ impl Plan {
                 crate::batch_progress::begin(label);
                 let running = crate::step_pacing::scope(
                     pacing,
-                    run_step(
+                    control::run(
                         registry,
                         &locator,
                         index,
@@ -759,6 +791,7 @@ impl Plan {
             }
             lines.push(outcome.line);
             reports.push(outcome.report);
+            rows.extend(outcome.rows);
             if !outcome.ok {
                 failed_step = Some(index);
                 break;
@@ -882,6 +915,7 @@ impl Plan {
         }
 
         let mut content = vec![Content::text(lines.join("\n"))];
+        content.append(&mut rows);
         content.append(&mut observation_content);
         content.append(&mut tail_content);
         if failed_step.is_some() {
@@ -921,6 +955,7 @@ async fn run_step(
             line: format!("{}. {label} {note}", index + 1),
             report,
             ok: true,
+            rows: None,
         };
     }
 
@@ -1155,6 +1190,7 @@ async fn run_step(
                 line: format!("{}. {label} ERROR (action): {message}", index + 1),
                 report: with_phase(report, Phase::Action),
                 ok: false,
+                rows: None,
             };
         }
         if let Some(commit) = result
@@ -1239,6 +1275,7 @@ async fn run_step(
         ),
         report,
         ok: true,
+        rows: None,
     }
 }
 
@@ -1261,6 +1298,7 @@ fn failure(
         ),
         report: with_phase(report, phase),
         ok: false,
+        rows: None,
     }
 }
 
@@ -1854,9 +1892,11 @@ fn parse_step(
             .map_err(|message| PlanError::step(index, format!("expect: {message}")))?],
     };
 
+    let control = Control::parse(object, name.is_some())
+        .map_err(|message| PlanError::step(index, message))?;
     let action = match name {
         None => {
-            if wait_for.is_none() && expect.is_empty() {
+            if wait_for.is_none() && expect.is_empty() && !control.reads() {
                 return Err(PlanError::step(
                     index,
                     "empty step: give an action ({tool, args} or {<tool>: args}) or a wait_for/expect check",
@@ -1879,6 +1919,7 @@ fn parse_step(
         wait_for,
         expect,
         skipped_read: None,
+        control,
     })
 }
 
@@ -1923,6 +1964,7 @@ fn parse_action(
     let tool = BATCHABLE_TOOLS
         .iter()
         .copied()
+        .chain([MENU_TOOL])
         .find(|candidate| *candidate == name)
         .ok_or_else(|| {
             let message = if OBSERVATION_TOOLS.contains(&name) {

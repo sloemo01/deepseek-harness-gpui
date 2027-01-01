@@ -51,9 +51,15 @@ pub fn confined(steps: &Value, place: &Place<'_>) -> Result<Value, HarnessError>
 
 fn step_of(step: &Value, place: &Place<'_>) -> Result<Value, String> {
     let fields = step.as_object().ok_or("must be an object")?;
-    only(fields, &["tool", "args", "wait_for", "expect"])?;
+    only(fields, STEP_KEYS)?;
     let mut out = Map::new();
-    let checked = !step["wait_for"].is_null() || !step["expect"].is_null();
+    let read = match &step["read"] {
+        Value::Null | Value::Bool(false) => None,
+        Value::Bool(true) => Some(""),
+        Value::String(rows) => Some(rows.trim()),
+        _ => return Err("read must be text the rows contain".into()),
+    };
+    let checked = !step["wait_for"].is_null() || !step["expect"].is_null() || read.is_some();
     let only_waits = checked
         && step["tool"] == "press_key"
         && step["args"].as_object().is_none_or(Map::is_empty);
@@ -102,6 +108,9 @@ fn step_of(step: &Value, place: &Place<'_>) -> Result<Value, String> {
             });
             only(&arguments, &allowed)?;
             gestures::action_modifiers(name, &mut arguments)?;
+            if name == GESTURE && ["if", "until", "times", "read"].iter().any(|key| !step[*key].is_null()) {
+                return Err("a gesture step takes no if, until, times or read: put them in a step beside it".into());
+            }
             if name == GESTURE {
                 let events = arguments.get("events").unwrap_or(&Value::Null);
                 if place.window.is_none() {
@@ -117,7 +126,7 @@ fn step_of(step: &Value, place: &Place<'_>) -> Result<Value, String> {
                 return Err("delivery_mode must be background or foreground".into());
             }
             let window = match own.transpose()?.or(place.window) {
-                None if by_pixel(&step["args"]) => place.windows.first().map(|window| window.id),
+                None if by_pixel(&step["args"]) || name == "invoke_menu" => place.windows.first().map(|window| window.id),
                 window => window,
             };
             confine(&mut arguments, place.pid, window);
@@ -126,10 +135,23 @@ fn step_of(step: &Value, place: &Place<'_>) -> Result<Value, String> {
         }
         None if only_waits => {}
         None if !step["args"].is_null() => return Err("args without tool".into()),
-        None if !checked => return Err("needs a tool, wait_for or expect".into()),
+        None if !checked => return Err("needs a tool, wait_for, expect or read".into()),
+        None if !step["until"].is_null() || !step["times"].is_null() => {
+            return Err("until and times repeat an action: give the step a tool".into());
+        }
         None => {}
     }
-    for key in ["wait_for", "expect"] {
+    match &step["times"] {
+        Value::Null => {}
+        times if times.as_u64().is_some_and(|times| (1..=MAX_TIMES).contains(&times)) => {
+            out.insert("times".into(), times.clone());
+        }
+        _ => return Err(format!("times must be 1 to {MAX_TIMES}")),
+    }
+    if let Some(rows) = read {
+        out.insert("read".into(), if rows.is_empty() { json!(true) } else { json!(rows) });
+    }
+    for key in ["if", "wait_for", "until", "expect"] {
         if step[key].is_null() {
             continue;
         }
@@ -143,6 +165,11 @@ fn step_of(step: &Value, place: &Place<'_>) -> Result<Value, String> {
     }
     Ok(Value::Object(out))
 }
+
+const STEP_KEYS: &[&str] = &["tool", "args", "if", "wait_for", "until", "times", "expect", "read"];
+
+/// The driver's limit for how often one step runs.
+const MAX_TIMES: u64 = 50;
 
 /// The driver's limit for one check.
 const MAX_WAIT_MS: i64 = 10_000;
@@ -267,6 +294,27 @@ mod tests {
             refused(json!({ "tool": "press_key", "args": { "key": "a", "key_codes": true } }))
                 .contains("key_codes")
         );
+    }
+
+    #[test]
+    fn what_decides_a_step_stays_in_the_process() {
+        let steps = json!([
+            { "tool": "click", "args": { "role": "button", "name": "Accept" }, "if": { "text": "Cookies" } },
+            { "tool": "scroll", "args": { "direction": "down" }, "until": { "text": "Totals" }, "times": 9 },
+            { "tool": "invoke_menu", "args": { "path": ["File", "Export"] }, "read": "Format" },
+            { "read": "" },
+        ]);
+        let steps = confined(&steps, &PLACE).unwrap();
+        assert_eq!(steps[0]["if"], json!({ "text": "Cookies", "pid": 7 }));
+        assert_eq!((&steps[1]["until"]["pid"], &steps[1]["times"]), (&json!(7), &json!(9)));
+        assert_eq!(steps[2]["args"], json!({ "path": ["File", "Export"], "pid": 7, "window_id": 70 }));
+        assert_eq!((&steps[2]["read"], &steps[3]), (&json!("Format"), &json!({ "read": true })));
+        for key in ["if", "until"] {
+            assert!(refused(json!({ "tool": "click", key: { "text": "a", "app": "Mail" } })).contains("app"), "{key}");
+        }
+        assert!(refused(json!({ "expect": { "text": "a" }, "times": 2 })).contains("give the step a tool"));
+        assert!(refused(json!({ "tool": "click", "times": 51 })).contains("1 to 50"));
+        assert!(refused(json!({ "tool": GESTURE, "args": { "events": [] }, "times": 2 })).contains("beside it"));
     }
 
     #[test]

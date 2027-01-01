@@ -656,3 +656,85 @@ async fn a_stop_inside_a_step_ends_it_and_names_it() {
     assert_eq!(harness.calls("press_key").len(), 1);
     assert!(text(&result).contains("2. expect was stopped partway"), "{}", text(&result));
 }
+
+#[tokio::test]
+async fn a_step_with_if_runs_only_when_the_window_shows_it() {
+    let harness = Harness::new();
+    let result = harness
+        .run(json!({"app": "Demo", "steps": [
+            {"click": {"role": "button", "name": "Back"}, "if": {"text": "Step 2"}},
+            {"click": {"role": "button", "name": "Next"}, "if": {"text": "Step 2", "gone": true}},
+            {"click": {"role": "button", "name": "Back"}, "if": {"text": "Step 2"}},
+        ]}))
+        .await;
+    assert_ne!(result.is_error, Some(true), "{}", text(&result));
+    assert_eq!(harness.calls("click").len(), 2);
+    let steps = result.structured_content.clone().unwrap()["steps"].clone();
+    assert_eq!((&steps[0]["skipped"], &steps[0]["ok"]), (&json!(true), &json!(true)));
+    assert!(steps[1]["skipped"].is_null() && steps[2]["skipped"].is_null());
+    assert!(text(&result).contains("1. click ok: skipped"), "{}", text(&result));
+}
+
+#[tokio::test]
+async fn a_step_repeats_until_its_check_holds_or_as_often_as_it_says() {
+    let harness = Harness::new();
+    harness.ui.lock().unwrap().screen = 1;
+    let run = |steps: Value| harness.run(json!({"pid": 42, "window_id": 7, "steps": steps}));
+    let result = run(json!([{"press_key": {"key": "down"}, "times": 3}])).await;
+    assert_eq!(harness.calls("press_key").len(), 3);
+    assert_eq!(result.structured_content.unwrap()["steps"][0]["times"], 3);
+
+    // It ends as soon as the check holds, before the next key.
+    let shown = json!({"app": "Demo", "role": "button", "name": "Keep"});
+    let back = json!([{"click": {"role": "button", "name": "Back"}, "until": shown, "times": 9}]);
+    let result = run(back.clone()).await;
+    assert_ne!(result.is_error, Some(true), "{}", text(&result));
+    assert_eq!(harness.calls("click").len(), 1);
+    // Already so: nothing is sent.
+    let result = run(back).await;
+    assert_eq!(result.structured_content.unwrap()["steps"][0]["times"], 0);
+    assert_eq!(harness.calls("click").len(), 1);
+
+    let never = json!([
+        {"press_key": {"key": "up"}, "until": {"text": "Step 9", "timeout_ms": 0}, "times": 2},
+        {"press_key": {"key": "return"}},
+    ]);
+    let result = run(never).await;
+    assert_eq!(result.is_error, Some(true));
+    let report = result.structured_content.unwrap();
+    assert_eq!((&report["steps"][0]["phase"], &report["steps"][0]["times"]), (&json!("until"), &json!(2)));
+    assert_eq!(harness.calls("press_key").len(), 5, "the step after it did not run");
+}
+
+#[tokio::test]
+async fn a_read_step_brings_the_rows_back_from_the_middle() {
+    let harness = Harness::new();
+    let result = harness
+        .run(json!({"app": "Demo", "steps": [
+            {"read": "Email"},
+            {"click": {"role": "button", "name": "Next"}, "expect": {"text": "Step 2"}, "read": true},
+            {"click": {"role": "button", "name": "Back"}},
+        ]}))
+        .await;
+    assert_ne!(result.is_error, Some(true), "{}", text(&result));
+    let said = text(&result);
+    let (first, second) = said.split_once("Step 2 read:").expect("both reads");
+    assert!(first.contains("Step 1 read \"Email\":") && first.contains("AXTextField \"Email\""), "{said}");
+    assert!(second.contains("Step 2 of 2") && !second.contains("Email"), "{said}");
+    assert_eq!(harness.calls("get_window_state")[0]["query"], "Email");
+}
+
+#[tokio::test]
+async fn repeats_without_an_action_and_wrong_fields_are_refused_before_anything_runs() {
+    let harness = Harness::new();
+    for (step, said) in [
+        (json!({"expect": {"text": "a"}, "times": 2}), "give the step a tool"),
+        (json!({"press_key": {"key": "a"}, "times": 51}), "1 to 50"),
+        (json!({"press_key": {"key": "a"}, "if": {"wat": 1}}), "if: unknown field"),
+        (json!({"press_key": {"key": "a"}, "read": 5}), "`read` must be"),
+    ] {
+        let result = harness.run(json!({"app": "Demo", "steps": [step]})).await;
+        assert!(result.is_error == Some(true) && text(&result).contains(said), "{}", text(&result));
+    }
+    assert!(harness.calls("press_key").is_empty());
+}

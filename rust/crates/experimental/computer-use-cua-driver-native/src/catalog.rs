@@ -56,7 +56,7 @@ pub const CAPABILITIES: &str = "get_capabilities";
 
 /// The actions a batch runs as a step. The driver runs all but `gesture`.
 pub const STEP_TOOLS: &[&str] =
-    &["click", "drag", "scroll", "type_text", "press_key", "hotkey", "set_value", GESTURE];
+    &["click", "drag", "scroll", "type_text", "press_key", "hotkey", "set_value", "invoke_menu", GESTURE];
 
 /// What a step's arguments can name an element by, besides the parameters of
 /// its tool.
@@ -70,7 +70,7 @@ pub fn acts(name: &str) -> bool {
 /// Whether the driver sends the action called `name` as pointer or keyboard
 /// input, which DSH may move from the background to the real pointer.
 pub fn is_input(name: &str) -> bool {
-    STEP_TOOLS.contains(&name) && !["set_value", GESTURE].contains(&name)
+    STEP_TOOLS.contains(&name) && !["set_value", "invoke_menu", GESTURE].contains(&name)
 }
 
 /// What a tool is that sends nothing to an application.
@@ -146,7 +146,7 @@ pub const TOOLS: &[Tool] = &[
         title: "Run actions",
         kind: ToolCallKind::Execute,
         target: Target::Window,
-        description: "Run several actions in one application in order, and return what changed. It stops at the first action or check that fails. Faster than one call for each action.",
+        description: "Run several actions in one application in order, and return what changed. It stops at the first action or check that fails. Much faster than one call for each action: plan the whole way to the goal as one batch, over several screens, and let if, until and read decide and report on the way instead of looking in between.",
         parameters: || json!({
             "app": app(false),
             "pid": { "type": "integer", "description": "Instead of app." },
@@ -166,8 +166,12 @@ pub const TOOLS: &[Tool] = &[
                             "additionalProperties": true,
                             "description": "The tool's parameters without pid and window_id. Instead of element_token, role and name find an element when the step runs, also one that an earlier step brings up; nth (from 0) picks one of several.",
                         },
-                        "wait_for": check("Wait until this holds before the action."),
+                        "if": as_expect("Run this step only if this holds, otherwise skip it: for what may or may not show, such as a cookie banner."),
+                        "wait_for": as_expect("Wait until this holds before the action."),
+                        "until": as_expect("Repeat the action until this holds, such as scrolling until a row shows. The step fails when it does not after times."),
+                        "times": { "type": "integer", "description": "1 to 50. Run the action this often; with until at most this often, default 20." },
                         "expect": check("Check that this holds after the action."),
+                        "read": { "type": "string", "description": "Also return the window's rows with this text as they are after this step, for what a later step replaces. \"\" returns all rows." },
                         "look": {
                             "type": "object",
                             "additionalProperties": false,
@@ -223,7 +227,7 @@ pub const TOOLS: &[Tool] = &[
             "duration_ms": { "type": "integer", "description": "Default 500." },
             "button": { "type": "string", "enum": ["left", "right", "middle"], "description": "Default left. A canvas such as Blender's viewport orbits with middle." },
             "modifier": modifiers(),
-            "delivery_mode": delivery(),
+            "delivery_mode": delivery_as_click(),
         }),
     },
     Tool {
@@ -237,7 +241,7 @@ pub const TOOLS: &[Tool] = &[
             "normalized": normalized(),
             "by": { "type": "string", "enum": ["line", "page"], "description": "Default line." },
             "amount": { "type": "integer", "description": "1 to 50, default 3." },
-            "delivery_mode": delivery(),
+            "delivery_mode": delivery_as_click(),
         })),
     },
     Tool {
@@ -252,7 +256,7 @@ pub const TOOLS: &[Tool] = &[
             "x": { "type": "number", "required": true },
             "y": { "type": "number", "required": true },
             "normalized": normalized(),
-            "delivery_mode": delivery(),
+            "delivery_mode": delivery_as_click(),
         }),
     },
     Tool {
@@ -263,7 +267,7 @@ pub const TOOLS: &[Tool] = &[
         description: "Insert text into an element, a field at a point, or the focused field.",
         parameters: || with_place(json!({
             "text": { "type": "string", "required": true },
-            "delivery_mode": delivery(),
+            "delivery_mode": delivery_as_click(),
         })),
     },
     Tool {
@@ -275,7 +279,7 @@ pub const TOOLS: &[Tool] = &[
         parameters: || with_place(json!({
             "key": { "type": "string", "required": true, "description": "Such as Return, Escape, ArrowDown, KP_5, + or a." },
             "modifiers": modifiers(),
-            "delivery_mode": delivery(),
+            "delivery_mode": delivery_as_click(),
         })),
     },
     Tool {
@@ -291,7 +295,7 @@ pub const TOOLS: &[Tool] = &[
                 "required": true,
                 "description": "Modifiers, then one key: [\"cmd\", \"c\"].",
             },
-            "delivery_mode": delivery(),
+            "delivery_mode": delivery_as_click(),
         })),
     },
     Tool {
@@ -360,7 +364,7 @@ pub const TOOLS: &[Tool] = &[
         parameters: || json!({
             "pid": pid(),
             "window_id": { "type": "integer", "required": true },
-            "delivery_mode": delivery(),
+            "delivery_mode": delivery_as_click(),
             "picture": picture(),
             "normalized": normalized(),
             "events": {
@@ -433,7 +437,7 @@ pub const TOOLS: &[Tool] = &[
             "closeup": { "type": "object", "additionalProperties": true, "description": "What to show after it: area, colors_at and units, as in closeup." },
             "ahead": { "type": "boolean", "description": "True: answer once the first stroke shows and draw the rest while you plan. Your next call waits for it and says how it went. Use it when another drawing follows." },
             "picture": picture(),
-            "delivery_mode": delivery(),
+            "delivery_mode": delivery_as_click(),
         }),
     },
     Tool {
@@ -524,6 +528,16 @@ fn check(description: &str) -> Value {
     })
 }
 
+/// A condition with the fields that `expect` describes, which would otherwise
+/// be in every request several times.
+fn as_expect(description: &str) -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": true,
+        "description": format!("{description} Fields as in expect."),
+    })
+}
+
 fn picture() -> Value {
     json!({ "type": "boolean", "description": "False: return no picture of the window." })
 }
@@ -575,6 +589,15 @@ fn delivery() -> Value {
         "type": "string",
         "enum": ["background", "foreground"],
         "description": "Default strict background. Foreground needs window_id on the call and separate user approval; it can move the physical pointer. A foreground call is how you ask for full control of the real pointer and keyboard: the chat's file and approval mode, such as Full access, does not give it. In a canvas application such as Blender, actions with no delivery_mode use foreground when the person allows it.",
+    })
+}
+
+/// [`delivery`] for the tools after `click`, without its text again.
+fn delivery_as_click() -> Value {
+    json!({
+        "type": "string",
+        "enum": ["background", "foreground"],
+        "description": "Default background. Foreground as in click.",
     })
 }
 
