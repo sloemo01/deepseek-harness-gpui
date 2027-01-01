@@ -3,11 +3,12 @@
 //! recognition language, and the input device with a live level meter.
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::prelude::FluentBuilder as _;
-use dsh_client_ui_primitives::units::u133a::menu::{Menu, MenuEntry, MenuItem};
+use dsh_client_ui_primitives::units::u133a::menu::MenuItem;
 use dsh_experimental_client_ui_voice_input::units::u077a::preparation::VoicePreparationController;
 use dsh_experimental_client_ui_voice_input::units::u077a::{
     EnumeratedMicrophone, MICROPHONE_PREFERENCE_KEY, MicrophoneChoice, MicrophoneDevice,
@@ -15,10 +16,16 @@ use dsh_experimental_client_ui_voice_input::units::u077a::{
     input_level_active_bars, microphone_display_name, preparation_card_presentation,
     reconcile_microphones, translate, visible_microphone_choices, voice_preferences_presentation,
 };
-use dsh_ui_prelude::ActiveTheme;
+use dsh_ui_prelude::{
+    ActiveTheme, Elevation,
+    menu_style::{self, MenuStyle},
+    morph::morph,
+    scrollbar::Scrollbar,
+};
 use gpui::{
-    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
-    StatefulInteractiveElement, Styled, Window, div, px,
+    AnyElement, Bounds, Context, Corner, InteractiveElement, IntoElement, ParentElement, Pixels,
+    Render, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, anchored,
+    deferred, div, point, px,
 };
 use serde_json::json;
 
@@ -29,6 +36,46 @@ use crate::transport::{self, Mux};
 pub(super) const BUNDLE: &str = "@deepseek-ai/dsh-experimental-voice-input-bundle";
 const METER_BARS: usize = 8;
 const TICK: Duration = Duration::from_millis(80);
+
+/// A menu is never taller than this; more rows scroll.
+const MENU_HEIGHT: f32 = 320.0;
+/// Space a menu keeps to the window's edge.
+const MENU_MARGIN: f32 = 12.0;
+/// Letters typed within this time belong to one word.
+const TYPING_MS: f64 = 1000.0;
+
+/// The menu that is open under one of the fields.
+struct OpenMenu {
+    id: SharedString,
+    /// The row that the arrow keys or typed letters stand on.
+    value: String,
+    above: bool,
+    height: f32,
+    scroll: ScrollHandle,
+    bar: Scrollbar,
+    typed: String,
+    typed_at: f64,
+}
+
+/// Side and height of a menu of `rows` rows at a field that spans `top` to
+/// `bottom` in a window of `window` height: below it, unless fewer than six
+/// rows fit there and more above.
+fn menu_place(rows: usize, top: f32, bottom: f32, window: f32) -> (bool, f32) {
+    let wanted = menu_style::height(rows).min(MENU_HEIGHT);
+    let edge = menu_style::ANCHOR + MENU_MARGIN;
+    let (over, under) = (top - edge, window - bottom - edge);
+    let above = under < wanted.min(menu_style::height(6)) && over > under;
+    (above, wanted.min(if above { over } else { under }).max(menu_style::height(1)))
+}
+
+/// The first choice whose name starts with the typed letters.
+fn typed_choice<'a>(choices: &'a [(String, String)], typed: &str) -> Option<&'a str> {
+    let typed = typed.to_lowercase();
+    choices
+        .iter()
+        .find(|(_, label)| label.to_lowercase().starts_with(&typed))
+        .map(|(id, _)| id.as_str())
+}
 
 type SelectVoiceOption =
     Rc<dyn Fn(&mut VoiceSettingsCard, &str, &Window, &mut Context<VoiceSettingsCard>)>;
@@ -75,7 +122,9 @@ pub(super) struct VoiceSettingsCard {
     last_paint: f64,
     ticking: bool,
     saving: bool,
-    dropdown: Option<(SharedString, String)>,
+    dropdown: Option<OpenMenu>,
+    /// Where each field was drawn last, for the side its menu opens to.
+    fields: Rc<RefCell<HashMap<SharedString, Bounds<Pixels>>>>,
     _mux: Option<Mux>,
 }
 
@@ -148,6 +197,7 @@ impl VoiceSettingsCard {
             ticking: false,
             saving: false,
             dropdown: None,
+            fields: Rc::default(),
             _mux: mux,
         };
         card.refresh_devices(window, cx);
@@ -316,6 +366,30 @@ async fn enumerate_inputs() -> Vec<EnumeratedMicrophone> {
 }
 
 impl VoiceSettingsCard {
+    fn open_menu(&mut self, id: &SharedString, selected: &str, choices: &[(String, String)], window: &Window) {
+        let place = self.fields.borrow().get(id).copied().unwrap_or_default();
+        let (above, height) = menu_place(
+            choices.len(),
+            f32::from(place.top()),
+            f32::from(place.bottom()),
+            f32::from(window.viewport_size().height),
+        );
+        let scroll = ScrollHandle::new();
+        if let Some(index) = choices.iter().position(|(choice, _)| choice == selected) {
+            scroll.scroll_to_item(index);
+        }
+        self.dropdown = Some(OpenMenu {
+            id: id.clone(),
+            value: selected.to_owned(),
+            above,
+            height,
+            scroll,
+            bar: Scrollbar::default(),
+            typed: String::new(),
+            typed_at: 0.0,
+        });
+    }
+
     fn dropdown(
         &self,
         id: SharedString,
@@ -329,25 +403,21 @@ impl VoiceSettingsCard {
         cx: &Context<Self>,
     ) -> AnyElement {
         let palette = cx.theme().palette;
-        let highlight = self
-            .dropdown
-            .as_ref()
-            .filter(|(open, _)| *open == id)
-            .map(|(_, value)| value.as_str());
+        let narrow = window.viewport_size().width <= px(480.0);
+        let open = self.dropdown.as_ref().filter(|open| open.id == id && !disabled);
         let value = options
             .iter()
             .find(|option| option.id == selected)
             .map(|option| option.label.clone())
             .unwrap_or_default();
-        let choices = options
-            .iter()
-            .filter(|option| !option.disabled)
-            .map(|option| option.id.clone())
-            .collect::<Vec<_>>();
-        let selected = selected.to_owned();
         // Oracle native `<select>` stays enabled with only unavailable options;
         // it just has nothing to pick.
-        let inert = choices.is_empty();
+        let inert = options.iter().all(|option| option.disabled);
+        // Every row, so that an index is also the row's place in the list.
+        let rows = options
+            .iter()
+            .map(|option| (option.id.clone(), option.label.clone()))
+            .collect::<Vec<_>>();
         let diagnostic = match id.as_ref() {
             "voice-mic" => Some(0),
             "voice-provider" => Some(1),
@@ -355,143 +425,276 @@ impl VoiceSettingsCard {
             _ => None,
         };
         let diagnostic_value = value.clone();
-        let anchor = div()
+        let fields = self.fields.clone();
+        let measured = id.clone();
+        let trigger = div()
             .id(id.clone())
             .relative()
             .flex()
             .items_center()
-            .gap(px(6.0))
+            .gap(px(8.0))
             .w_full()
             .min_w_0()
-            .h(px(30.0))
-            .px(px(10.0))
-            .rounded(px(6.0))
-            .border(px(0.5))
-            .border_color(palette.alias_border_l1)
-            .child(div().flex_1().min_w_0().truncate().child(value))
+            .h(px(menu_style::row(menu_style::ROW)))
+            .px(px(12.0))
+            .rounded(px(10.0))
+            .bg(palette.alias_bg_module_platform)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(morph(format!("{id}-value"), value)),
+            )
             .children(meter)
-            .child(dsh_ui_prelude::icons::icon("chevron-down-outline").size(12.0));
-        let anchor = if let Some(index) = diagnostic {
-            anchor.child(
+            .child(super::motion::turning_chevron(
+                &id,
+                open.is_some(),
+                180,
+                14.0,
+                palette.alias_label_tertiary,
+            ))
+            .child(
                 gpui::canvas(
                     |_, _, _| (),
                     move |bounds, (), _, _| {
-                        crate::diagnostics::voice_settings_bounds(index, bounds, &diagnostic_value);
+                        fields.borrow_mut().insert(measured.clone(), bounds);
+                        if let Some(index) = diagnostic {
+                            crate::diagnostics::voice_settings_bounds(index, bounds, &diagnostic_value);
+                        }
                     },
                 )
                 .absolute()
                 .inset_0(),
-            )
-        } else {
-            anchor
-        };
-        let anchor = if disabled {
-            anchor.opacity(0.4)
+            );
+        let trigger = if disabled {
+            trigger.opacity(0.4)
         } else if inert {
-            anchor
+            trigger
         } else {
-            let click_id = id.clone();
-            let click_selected = selected.clone();
-            let key_id = id.clone();
-            let key_select = select.clone();
-            anchor
+            let (click_id, click_selected, click_rows) = (id.clone(), selected.to_owned(), rows.clone());
+            let (key_id, key_selected, key_select) = (id.clone(), selected.to_owned(), select.clone());
+            let choices = options
+                .iter()
+                .filter(|option| !option.disabled)
+                .map(|option| (option.id.clone(), option.label.clone()))
+                .collect::<Vec<_>>();
+            trigger
                 .focusable()
                 .tab_index(0)
                 .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.dropdown = if this
-                        .dropdown
-                        .as_ref()
-                        .is_some_and(|(open, _)| *open == click_id)
-                    {
-                        None
+                .hover(move |style| style.bg(palette.alias_interactive_bg_hover))
+                .on_click(cx.listener(move |this, event, window, cx| {
+                    if super::press::closed_by(&click_id, event) {
+                        return;
+                    }
+                    if this.dropdown.as_ref().is_some_and(|open| open.id == click_id) {
+                        this.dropdown = None;
                     } else {
-                        Some((click_id.clone(), click_selected.clone()))
-                    };
+                        this.open_menu(&click_id, &click_selected, &click_rows, window);
+                    }
                     cx.notify();
                 }))
-                .on_key_down(
-                    cx.listener(move |this, event: &gpui::KeyDownEvent, window, cx| {
-                        let open = this.dropdown.as_ref().filter(|(open, _)| *open == key_id);
-                        let value = open.map_or(selected.as_str(), |(_, value)| value.as_str());
-                        match event.keystroke.key.as_str() {
-                            "up" | "down" => {
-                                let index = choices.iter().position(|choice| choice == value);
-                                let next = match (index, event.keystroke.key.as_str()) {
-                                    (Some(index), "up") => {
-                                        (index + choices.len() - 1) % choices.len()
-                                    }
-                                    (Some(index), _) => (index + 1) % choices.len(),
-                                    (None, "up") => choices.len() - 1,
-                                    (None, _) => 0,
-                                };
-                                this.dropdown = Some((key_id.clone(), choices[next].clone()));
+                .on_key_down(cx.listener(move |this, event: &gpui::KeyDownEvent, window, cx| {
+                    let is_open = this.dropdown.as_ref().is_some_and(|open| open.id == key_id);
+                    let key = event.keystroke.key.as_str();
+                    let held = event.keystroke.modifiers;
+                    let letter = event
+                        .keystroke
+                        .key_char
+                        .as_deref()
+                        .filter(|text| !held.platform && !held.control && !text.trim().is_empty());
+                    match key {
+                        "up" | "down" | "home" | "end" => {
+                            if !is_open {
+                                this.open_menu(&key_id, &key_selected, &rows, window);
                             }
-                            "enter" | "space" if !event.is_held => {
-                                if open.is_some() {
-                                    let (_, value) = this.dropdown.take().unwrap();
-                                    if choices.contains(&value) {
-                                        key_select(this, &value, window, cx);
-                                    }
-                                } else {
-                                    this.dropdown = Some((key_id.clone(), selected.clone()));
-                                }
-                            }
-                            "escape" if open.is_some() => this.dropdown = None,
-                            "tab" if open.is_some() => {
-                                this.dropdown = None;
-                                cx.notify();
-                                return;
-                            }
-                            _ => return,
+                            let Some(open) = &mut this.dropdown else { return };
+                            let at = choices.iter().position(|(id, _)| *id == open.value);
+                            let last = choices.len() - 1;
+                            let next = match (key, at) {
+                                ("home", _) | ("down", None) => 0,
+                                ("end", _) | ("up", None | Some(0)) => last,
+                                ("up", Some(at)) => at - 1,
+                                (_, Some(at)) => (at + 1) % choices.len(),
+                                _ => 0,
+                            };
+                            open.stand_on(&choices[next].0, &rows);
                         }
-                        window.prevent_default();
-                        cx.stop_propagation();
-                        cx.notify();
-                    }),
-                )
-        };
-        let owner = cx.entity();
-        let close_owner = owner.clone();
-        let menu = Menu::new(
-            highlight.is_some() && !disabled && !inert,
-            anchor.into_any_element(),
-            move |_, cx| {
-                close_owner.update(cx, |this, cx| {
-                    this.dropdown = None;
+                        "enter" | "space" if !event.is_held => {
+                            if is_open {
+                                let value = this.dropdown.take().map(|open| open.value).unwrap_or_default();
+                                if choices.iter().any(|(id, _)| *id == value) {
+                                    key_select(this, &value, window, cx);
+                                }
+                            } else {
+                                this.open_menu(&key_id, &key_selected, &rows, window);
+                            }
+                        }
+                        "escape" if is_open => this.dropdown = None,
+                        "tab" if is_open => {
+                            this.dropdown = None;
+                            cx.notify();
+                            return;
+                        }
+                        _ => {
+                            let (Some(letter), Some(open)) =
+                                (letter, this.dropdown.as_mut().filter(|open| open.id == key_id))
+                            else {
+                                return;
+                            };
+                            let now = crate::platform::date_now();
+                            if now - open.typed_at > TYPING_MS {
+                                open.typed.clear();
+                            }
+                            open.typed_at = now;
+                            open.typed.push_str(letter);
+                            if let Some(found) = typed_choice(&choices, &open.typed).map(str::to_owned) {
+                                open.stand_on(&found, &rows);
+                            }
+                        }
+                    }
+                    window.prevent_default();
+                    cx.stop_propagation();
                     cx.notify();
-                });
-            },
-        )
-        .compact(true)
-        .portal(true)
-        .items(options.into_iter().map(MenuEntry::from).collect::<Vec<_>>())
-        .selected_id(highlight)
-        .on_select(move |value, window, cx| {
-            owner.update(cx, |this, cx| {
-                this.dropdown = None;
-                select(this, value, window, cx);
-                cx.notify();
-            });
-        });
+                }))
+        };
+        let menu = open.map(|open| self.menu(open, selected, options, select, cx));
         let field = div()
+            .relative()
             .w_full()
-            .max_w(px(280.0))
+            .max_w(px(320.0))
             .min_w_0()
-            .id(SharedString::from(format!("{id}-field")))
-            .child(menu);
-        let label = div().w(px(100.0)).flex_none().child(label);
+            .child(trigger)
+            .children(menu);
+        let label = div().w(px(150.0)).flex_none().child(label);
         let row = div()
             .flex()
             .text_size(px(13.0))
-            .line_height(px(15.0))
+            .line_height(px(18.0))
             .gap(px(12.0))
             .child(label)
             .child(field);
-        if window.viewport_size().width <= px(480.0) {
+        if narrow {
             row.flex_col().gap(px(6.0)).into_any_element()
         } else {
             row.items_center().into_any_element()
+        }
+    }
+
+    /// The open menu: as wide as its field, and inside the window.
+    fn menu(
+        &self,
+        open: &OpenMenu,
+        selected: &str,
+        options: Vec<MenuItem>,
+        select: SelectVoiceOption,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let theme = cx.theme();
+        let palette = theme.palette;
+        let field = self.fields.borrow().get(&open.id).copied().unwrap_or_default();
+        let (corner, offset) = if open.above {
+            (Corner::BottomLeft, -menu_style::ANCHOR)
+        } else {
+            (Corner::TopLeft, f32::from(field.size.height) + menu_style::ANCHOR)
+        };
+        let rows = options.into_iter().enumerate().map(|(index, option)| {
+            let select = select.clone();
+            let value = option.id.clone();
+            div()
+                .id(("voice-option", index))
+                .menu_row()
+                .child(div().flex_1().min_w_0().truncate().child(option.label))
+                .when(option.id == selected, |row| {
+                    row.child(
+                        dsh_ui_prelude::icons::icon("check-outline")
+                            .size(14.0)
+                            .color(palette.alias_label_primary),
+                    )
+                })
+                .when(option.id == open.value, |row| row.bg(palette.alias_interactive_bg_hover))
+                // The pointer moves the same mark as the arrow keys.
+                .when(!option.disabled, |row| {
+                    let value = option.id.clone();
+                    row.on_mouse_move(cx.listener(move |this, _, _, cx| {
+                        if let Some(open) = this.dropdown.as_mut().filter(|open| open.value != value) {
+                            open.value.clone_from(&value);
+                            cx.notify();
+                        }
+                    }))
+                })
+                .when(option.disabled, |row| row.opacity(0.4))
+                .when(!option.disabled, |row| {
+                    row.cursor_pointer()
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.dropdown = None;
+                            select(this, &value, window, cx);
+                            cx.notify();
+                        }))
+                })
+        });
+        let closing = open.id.clone();
+        let card = super::menu::card(cx)
+            .id(SharedString::from(format!("{}-menu", open.id)))
+            .relative()
+            .w(field.size.width)
+            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down_out(cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+                if this.dropdown.as_ref().is_some_and(|open| open.id == closing) {
+                    super::press::dismissed(closing.clone(), event.position);
+                    this.dropdown = None;
+                    cx.notify();
+                }
+            }))
+            .child(
+                div()
+                    .id("voice-options")
+                    .flex()
+                    .flex_col()
+                    .gap(px(menu_style::GAP))
+                    .max_h(px(open.height - 2.0 * menu_style::PAD))
+                    .overflow_y_scroll()
+                    .track_scroll(&open.scroll)
+                    .children(rows),
+            )
+            .child(
+                open.bar
+                    .always(
+                        &open.scroll,
+                        theme.scrollbar_thumb(Elevation::L2, false),
+                        theme.scrollbar_thumb(Elevation::L2, true),
+                    )
+                    .absolute()
+                    .top(px(menu_style::PAD))
+                    .bottom(px(menu_style::PAD))
+                    .right(px(1.0))
+                    .w(px(4.0)),
+            );
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .child(
+                deferred(
+                    anchored()
+                        .anchor(corner)
+                        .offset(point(px(0.0), px(offset)))
+                        .snap_to_window_with_margin(px(MENU_MARGIN))
+                        .child(super::motion::menu(format!("{}-menu", open.id), card)),
+                )
+                .with_priority(3),
+            )
+            .into_any_element()
+    }
+}
+
+impl OpenMenu {
+    /// Stand on the row `value` and bring it into sight.
+    fn stand_on(&mut self, value: &str, rows: &[(String, String)]) {
+        self.value = value.to_owned();
+        if let Some(index) = rows.iter().position(|(id, _)| id == value) {
+            self.scroll.scroll_to_item(index);
         }
     }
 }
@@ -921,5 +1124,30 @@ impl Render for VoiceSettingsCard {
             card = card.child(label_style(translate(locale, "failed", &[("message", error)])));
         }
         card.into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_menu_opens_where_more_of_it_fits() {
+        assert_eq!(menu_place(3, 400.0, 432.0, 1000.0), (false, menu_style::height(3)));
+        assert_eq!(menu_place(79, 400.0, 432.0, 1000.0), (false, MENU_HEIGHT), "more rows scroll");
+        assert_eq!(menu_place(79, 700.0, 732.0, 800.0), (true, MENU_HEIGHT), "no room below");
+        assert_eq!(menu_place(3, 700.0, 732.0, 800.0), (true, menu_style::height(3)));
+        let (above, height) = menu_place(79, 700.0, 732.0, 1000.0);
+        assert!(!above && height == 1000.0 - 732.0 - menu_style::ANCHOR - MENU_MARGIN, "six rows are enough");
+    }
+
+    #[test]
+    fn typed_letters_find_a_language() {
+        let choices = [("auto", "Detect automatically"), ("de", "German"), ("ka", "Georgian"), ("es", "Español")]
+            .map(|(id, label)| (id.to_owned(), label.to_owned()));
+        assert_eq!(typed_choice(&choices, "g"), Some("de"));
+        assert_eq!(typed_choice(&choices, "GEO"), Some("ka"));
+        assert_eq!(typed_choice(&choices, "españ"), Some("es"));
+        assert_eq!(typed_choice(&choices, "x"), None);
     }
 }
