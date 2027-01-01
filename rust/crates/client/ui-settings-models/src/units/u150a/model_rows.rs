@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 
 use dsh_ui_prelude::{
-    ActiveTheme, div,
+    ActiveTheme,
+    components::switch_visual,
+    div,
     gpui::prelude::*,
     gpui::{
         self, App, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent,
@@ -824,24 +826,8 @@ impl ModelRowsEditor {
                 });
             },
         )
-        .relative()
-        .w(px(32.))
-        .h(px(18.))
         .rounded(px(radius::PILL))
-        .bg(if enabled {
-            p.alias_state_business_primary
-        } else {
-            p.alias_border_l3
-        })
-        .child(
-            div()
-                .absolute()
-                .top(px(2.))
-                .left(px(if enabled { 16. } else { 2. }))
-                .size(px(14.))
-                .rounded(px(radius::PILL))
-                .bg(p.alias_switch_thumb),
-        );
+        .child(switch_visual(enabled, cx));
         let help = tooltip(
             control(
                 copy.text("modelReasoningHelp"),

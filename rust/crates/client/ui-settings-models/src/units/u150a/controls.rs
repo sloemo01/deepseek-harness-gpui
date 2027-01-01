@@ -1,6 +1,7 @@
 use dsh_ui_prelude::caret::{Caret, paint_caret, selection_color};
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing,
+    components::hairline,
     composer::{Draft, Motion},
     div,
     gpui::prelude::*,
@@ -950,15 +951,20 @@ pub(crate) fn check(
         .items_center()
         .justify_center()
         .size(px(16.))
-        .rounded(px(4.))
-        .border(px(1.))
+        .rounded(px(radius::XS))
+        .border(hairline())
         .border_color(if checked {
-            p.alias_state_business_primary
+            p.alias_button_primary_fill
         } else {
-            p.alias_border_l3
+            p.alias_border_l4
+        })
+        .bg(if checked {
+            p.alias_button_primary_fill
+        } else {
+            p.alias_bg_layer_1
         })
         .when(checked, |node| {
-            node.bg(p.alias_state_business_primary).child(
+            node.child(
                 icon("check-outline")
                     .size(12.)
                     .color(p.alias_label_primary_foreground),
