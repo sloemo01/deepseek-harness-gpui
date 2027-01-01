@@ -33,7 +33,7 @@ DSH follows the original's version 0.4.0-rc.2. Not taken over yet: folders on an
 |---|---|
 | **Chat** | Read answers as they stream, with their steps, code, formulas, diffs and files. Send a message to steer a running answer. Select, quote and copy text |
 | **Finding chats** | Search titles, prompts, answers, thinking and tool calls of all chats. Pin, archive, select several, and restore from the trash |
-| **Side panels** | Open files with previews of code, Markdown, PDF, Word, Excel, PowerPoint, images and HTML, search in code files, and use a terminal, a browser, code review and side chats. Drag a tab out to give it a window of its own |
+| **Side panels** | Open files with previews of code, Markdown, PDF, Word, Excel, PowerPoint, images and HTML, search in code files, and use a terminal, a browser, code review and side chats. Mark parts of a web page with notes for the agent. Drag a tab out to give it a window of its own |
 | **Models** | Choose from one menu with search, favorites, thinking level, speed and Agent teamwork. GMI Cloud is built in as a provider. Chat titles, translation, Timeline and Auto review can use a model of their own |
 | **Pictures** | Draw on a picture and number your notes before you send it |
 | **Automation** | Schedule tasks and see their history. Let chats continue after a restart |
@@ -120,7 +120,7 @@ With your permission the agent can see and use apps on your Mac. It runs in a he
 - You allow each app separately, and one **Revoke** button makes DSH ask again.
 - It works in the background where it can. Taking over the mouse and keyboard needs a separate yes.
 - It can draw and paint with a pen: smooth curves with pressure and tilt, and hundreds of strokes in one step. Positions belong to the canvas, so they still fit after zooming. While it draws, DSH watches the window and corrects the strokes that are still to come: it follows a canvas that moves, and makes up for a brush that trails the pen. Rectangles and polygons are drawn corner by corner at exact positions. Each step can end with a sharp picture of a part of the canvas, and the agent can already plan the next strokes while DSH still draws. It sees single pictures, not a video. This was tested with a small paint program and in Excalidraw, not yet with Photoshop.
-- It can open Control Center and use its switches and sliders, such as Wi-Fi, sound and brightness. DSH asks you first, as for any app, and closes it again when the agent is done.
+- It can open Control Center and use its switches and sliders, such as Wi-Fi, sound and brightness. In every app the agent reads whether a switch is on and where a slider stands. DSH asks you first, as for any app, and closes it again when the agent is done.
 - **Live view** shows you the window the agent works in, with its pointer and what it is doing. You can switch it off. Those pictures stay on your Mac. The screenshots the agent takes for its own work go to the model you chose.
 
 ## How it is built
@@ -166,6 +166,7 @@ Earlier versions of this page gave targets and early measurements for start time
 |---|---|
 | Tests of the changed Rust packages, 31 December | 4,266 passed, 0 failed, 58 ignored |
 | Tests of the packages changed later that day, for computer use and attachments | 3,026 passed, 0 failed, 37 ignored |
+| Tests of the packages changed on 1 January, for motion, the model menu and computer use | 3915 passed, 0 failed, 37 ignored |
 | Tests of GPUI with DSH's changes | 123 passed, 0 failed |
 | Plugins | 283 compared with the original, see [Plugins](#plugins) |
 | Looks | New screens are looked at in the running app, light and dark, wide and narrow |
@@ -207,6 +208,7 @@ GitHub's checks cover the original TypeScript app and run only on pull requests.
 | 29 December | The 106 plugins are compared again, also in Safari's engine. Plugins can start helpers that they share. After a search for bugs in the Rust code, 13 faults are fixed. 25 less serious reports are still open |
 | 30 December | The original's 0.4.0-rc.2 is taken over, with the exceptions named above. Office files open in a live preview, and tabs can float. Long runs show up to 2,048 rows of steps instead of losing them early. All but two of the open reports are fixed |
 | 31 December | The plugins area and the automation page follow the original's 0.4.0-rc.2. Background tasks can use a model of their own. Suggested follow-ups are written the way you type, with any model. The last two open reports are fixed. The bundled JavaScript packages and the model list are those of 0.4.0-rc.2. A long chat's Trajectory opens without a freeze. Computer use can draw with a pen, corrects the strokes while it draws, draws exact shapes, and can use Control Center. In a background window it replaces the text of a field instead of adding to it. Starting a second DSH from a chat can no longer delete attachments |
+| 1 January 2027 | A line of thinking turns into the next one instead of being swapped. The model menu stays in place when you change the provider, and the effort slider moves and changes its colour without steps. The sidebar has a light tint in the light theme. The tooltips of the annotation toolbar glide from tool to tool. Computer use no longer refuses to draw because something beside the canvas changed |
 
 ## Build it yourself
 
