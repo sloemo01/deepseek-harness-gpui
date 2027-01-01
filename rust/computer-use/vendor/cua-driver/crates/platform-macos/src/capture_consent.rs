@@ -146,12 +146,12 @@ pub fn direct_capture_consented() -> bool {
         .and_then(|version| version.split('.').next()?.parse::<u32>().ok())
         .is_some_and(|major| major < 15);
     let consented = before_alert
-        || own_app_bundle().is_some_and(|bundle| {
+        || answerable_app().is_some_and(|(bundle, bundle_id)| {
             approvals_path().is_some_and(|approvals| {
                 consent_state(
                     &approvals,
                     &bundle,
-                    crate::tools::main_bundle_identifier().as_deref(),
+                    bundle_id.as_deref(),
                     crate::tools::driver_daemon_direct_capture_evidence_store().as_ref(),
                 ) == ConsentState::Recorded
             })
@@ -412,6 +412,38 @@ fn percent_decode(text: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
+/// The `.app` bundle whose approval counts for this process, canonicalized,
+/// and its identifier: the one it runs from or, for a helper program inside
+/// one (`DSH.app/Contents/Helpers/dsh-computer-use`), the application around
+/// it. macOS asks for, and records, a helper's captures in that name.
+fn answerable_app() -> Option<(PathBuf, Option<String>)> {
+    if let Some(bundle) = own_app_bundle() {
+        return Some((bundle, crate::tools::main_bundle_identifier()));
+    }
+    let executable = std::fs::canonicalize(std::env::current_exe().ok()?).ok()?;
+    let bundle = app_around(&executable)?;
+    let identifier = bundle_identifier(&bundle);
+    Some((bundle, identifier))
+}
+
+/// The outermost `.app` bundle with `executable` in its `Contents`.
+fn app_around(executable: &Path) -> Option<PathBuf> {
+    let around = executable.ancestors().filter(|path| {
+        path.extension().is_some_and(|extension| extension == "app")
+            && executable.starts_with(path.join("Contents"))
+    });
+    around.last().map(Path::to_path_buf)
+}
+
+fn bundle_identifier(bundle: &Path) -> Option<String> {
+    use core_foundation::{bundle::CFBundle, string::CFString, url::CFURL};
+
+    let bundle = CFBundle::new(CFURL::from_path(bundle, true)?)?;
+    let info = bundle.info_dictionary();
+    let identifier = info.find(CFString::from_static_string("CFBundleIdentifier"))?;
+    identifier.downcast::<CFString>().map(|identifier| identifier.to_string())
+}
+
 /// The `.app` bundle this process runs from, canonicalized.
 fn own_app_bundle() -> Option<PathBuf> {
     let executable = std::fs::canonicalize(std::env::current_exe().ok()?).ok()?;
@@ -452,6 +484,38 @@ mod tests {
             app_bundle_of(Path::new("/tmp/CuaDriver/Contents/MacOS/cua-driver")),
             None
         );
+    }
+
+    /// DSH runs the driver as a helper program inside its own bundle, and
+    /// macOS records the approval in the application's name.
+    #[test]
+    fn a_helper_answers_with_the_application_around_it() {
+        let helper = "/Applications/DSH.app/Contents/Helpers/dsh-computer-use";
+        assert_eq!(app_bundle_of(Path::new(helper)), None);
+        assert_eq!(app_around(Path::new(helper)), Some(PathBuf::from("/Applications/DSH.app")));
+        assert_eq!(
+            app_around(Path::new("/Applications/A.app/Contents/Helpers/B.app/Contents/MacOS/b")),
+            Some(PathBuf::from("/Applications/A.app"))
+        );
+        assert_eq!(app_around(Path::new("/tmp/A.app/b")), None);
+        assert_eq!(app_around(Path::new("/usr/local/bin/cua-driver")), None);
+
+        let directory = std::env::temp_dir().join(format!("cua-app-around-{}", std::process::id()));
+        let bundle = directory.join("Around.app");
+        std::fs::create_dir_all(bundle.join("Contents")).unwrap();
+        write_plist(&bundle.join("Contents/Info.plist"), &[]);
+        assert_eq!(bundle_identifier(&bundle), None);
+        std::fs::write(
+            bundle.join("Contents/Info.plist"),
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict>\
+             <key>CFBundleIdentifier</key><string>test.around</string></dict></plist>",
+        )
+        .unwrap();
+        // Core Foundation keeps a bundle it has read, so another one is asked.
+        let again = directory.join("Again.app");
+        std::fs::rename(&bundle, &again).unwrap();
+        assert_eq!(bundle_identifier(&again).as_deref(), Some("test.around"));
+        std::fs::remove_dir_all(&directory).unwrap();
     }
 
     #[test]
