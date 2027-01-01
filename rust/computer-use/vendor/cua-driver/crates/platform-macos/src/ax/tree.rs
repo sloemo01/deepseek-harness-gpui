@@ -14,7 +14,8 @@
 //! - AXStaticText with no title/value is omitted.
 //! - Tree is walked depth-first; element_index is assigned in DFS order.
 
-use super::batch::{copy_string_attrs, NodeAttr, NodeAttributes};
+use super::ahead::{self, Ahead};
+use super::batch::{copy_string_attrs, NodeAttr};
 use super::bindings::*;
 use super::launch::{is_still_launching, LaunchStep, LaunchWait};
 use super::menu_reads::{children_read_for, is_native_menu_subtree_root, may_read_children};
@@ -431,7 +432,7 @@ fn walk_tree_with_web_content(
             // frozen app's Electron enablement or AXWindows fetch (#9253).
             if let Some(wid) = window_id {
                 use super::window_scope::scope_from_owner;
-                let owner = crate::windows::resolve_window_owner(pid, wid);
+                let owner = crate::windows::owner_of(pid, crate::windows::describe_in_read(wid));
                 if let Some(scope) = scope_from_owner(&owner) {
                     CFRelease(app_elem as CFTypeRef);
                     return TreeWalkResult {
@@ -574,24 +575,29 @@ fn walk_tree_with_web_content(
 
         // Walk each top-level child at depth 0.
         let shares = SiblingShares::reserve(&mut budget, false, walk_these.len());
-        for (position, child) in walk_these.into_iter().enumerate() {
-            budget.release(shares.of(position));
-            walk_element(
-                child,
-                0,
-                0,
-                None,
-                false,
-                false,
-                &mut nodes,
-                &mut lines,
-                &mut index_counter,
-                &mut budget,
-                &mut depth_truncated,
-                max_depth,
-                include_web_content,
-            );
-        }
+        let ahead = Ahead::new();
+        ahead.beside(|| {
+            for (position, child) in walk_these.into_iter().enumerate() {
+                budget.release(shares.of(position));
+                walk_element(
+                    child,
+                    0,
+                    0,
+                    None,
+                    false,
+                    false,
+                    &mut nodes,
+                    &mut lines,
+                    &mut index_counter,
+                    &mut budget,
+                    &mut depth_truncated,
+                    max_depth,
+                    include_web_content,
+                    &ahead,
+                    None,
+                );
+            }
+        });
 
         // Release all top-level elements (copy_children / copy_ax_windows both retain).
         release_all(top_level);
@@ -859,6 +865,54 @@ fn child_walk_depth(role: &str, walk_depth: usize) -> usize {
     }
 }
 
+/// Walk the children of one element, in their order, and release them.
+#[allow(clippy::too_many_arguments)]
+unsafe fn walk_children(
+    children: Vec<AXUIElementRef>,
+    depth: usize,
+    walk_depth: usize,
+    parent_index: Option<usize>,
+    in_native_menu: bool,
+    in_web_content: bool,
+    nodes: &mut Vec<AXNode>,
+    lines: &mut Vec<(usize, String)>,
+    counter: &mut usize,
+    budget: &mut WalkBudget,
+    depth_truncated: &mut bool,
+    max_depth: usize,
+    include_web_content: bool,
+    ahead: &Ahead,
+) {
+    let shares = SiblingShares::reserve(budget, in_web_content, children.len());
+    let offered = if walk_depth > max_depth {
+        None
+    } else {
+        ahead.offer(&children, children_read_for(in_native_menu))
+    };
+    for (position, child) in children.into_iter().enumerate() {
+        budget.release(shares.of(position));
+        walk_element(
+            child,
+            depth,
+            walk_depth,
+            parent_index,
+            in_native_menu,
+            in_web_content,
+            nodes,
+            lines,
+            counter,
+            budget,
+            depth_truncated,
+            max_depth,
+            include_web_content,
+            ahead,
+            Ahead::<ahead::Found>::ticket(offered, position),
+        );
+        CFRelease(child as CFTypeRef);
+    }
+    ahead.finish(offered);
+}
+
 #[allow(clippy::too_many_arguments)]
 unsafe fn walk_element(
     element: AXUIElementRef,
@@ -874,6 +928,8 @@ unsafe fn walk_element(
     depth_truncated: &mut bool,
     max_depth: usize,
     include_web_content: bool,
+    ahead: &Ahead,
+    ticket: Option<ahead::Ticket>,
 ) {
     if walk_depth > max_depth {
         *depth_truncated = true;
@@ -883,14 +939,22 @@ unsafe fn walk_element(
         return;
     }
 
-    set_messaging_timeout(element);
-
     // Under a native menu subtree the children are deferred until
     // `may_read_children` decides the menu is open.
-    let started = Instant::now();
-    let attrs = NodeAttributes::read(element, children_read_for(in_native_menu));
+    let ahead::Found {
+        attrs,
+        waited,
+        mut actions,
+    } = ticket
+        .and_then(|ticket| ahead.take(ticket))
+        .unwrap_or_else(|| ahead::read(element, children_read_for(in_native_menu)));
+    let mut action_names = || {
+        actions
+            .take()
+            .unwrap_or_else(|| copy_action_names(element))
+    };
     if let Some(error) = attrs.unanswered_error() {
-        if super::responsiveness::waited_out_timeout(error, started.elapsed()) {
+        if super::responsiveness::waited_out_timeout(error, waited) {
             budget.stop_for_app_unresponsive();
             return;
         }
@@ -971,7 +1035,7 @@ unsafe fn walk_element(
         description.as_deref(),
         value.is_some() || help.is_some(),
         || {
-            let actions = super::actions::split(copy_action_names(element));
+            let actions = super::actions::split(action_names());
             let custom = !actions.custom.is_empty();
             wrapper_actions = Some(actions);
             custom
@@ -986,26 +1050,22 @@ unsafe fn walk_element(
             budget.stop_for_app_unresponsive();
         }
         drop(attrs);
-        let shares = SiblingShares::reserve(budget, in_web_content, children.len());
-        for (position, child) in children.into_iter().enumerate() {
-            budget.release(shares.of(position));
-            walk_element(
-                child,
-                depth,
-                walk_depth,
-                parent_index,
-                in_native_menu,
-                in_web_content,
-                nodes,
-                lines,
-                counter,
-                budget,
-                depth_truncated,
-                max_depth,
-                include_web_content,
-            );
-            CFRelease(child as CFTypeRef);
-        }
+        walk_children(
+            children,
+            depth,
+            walk_depth,
+            parent_index,
+            in_native_menu,
+            in_web_content,
+            nodes,
+            lines,
+            counter,
+            budget,
+            depth_truncated,
+            max_depth,
+            include_web_content,
+            ahead,
+        );
         return;
     }
     let named = !title.as_deref().unwrap_or("").trim().is_empty()
@@ -1013,7 +1073,7 @@ unsafe fn walk_element(
     let advertised = layout_group_actions(
         &role,
         named,
-        wrapper_actions.unwrap_or_else(|| super::actions::split(copy_action_names(element))),
+        wrapper_actions.unwrap_or_else(|| super::actions::split(action_names())),
     );
 
     // Some native controls expose no AX action names but do expose a writable
@@ -1077,26 +1137,22 @@ unsafe fn walk_element(
             budget.stop_for_app_unresponsive();
         }
         drop(attrs);
-        let shares = SiblingShares::reserve(budget, in_web_content, children.len());
-        for (position, child) in children.into_iter().enumerate() {
-            budget.release(shares.of(position));
-            walk_element(
-                child,
-                child_depth,
-                child_walk_depth,
-                parent_index,
-                in_native_menu,
-                in_web_content,
-                nodes,
-                lines,
-                counter,
-                budget,
-                depth_truncated,
-                max_depth,
-                include_web_content,
-            );
-            CFRelease(child as CFTypeRef);
-        }
+        walk_children(
+            children,
+            child_depth,
+            child_walk_depth,
+            parent_index,
+            in_native_menu,
+            in_web_content,
+            nodes,
+            lines,
+            counter,
+            budget,
+            depth_truncated,
+            max_depth,
+            include_web_content,
+            ahead,
+        );
         return;
     }
 
@@ -1235,26 +1291,22 @@ unsafe fn walk_element(
         budget.stop_for_app_unresponsive();
     }
     drop(attrs);
-    let shares = SiblingShares::reserve(budget, in_web_content, children.len());
-    for (position, child) in children.into_iter().enumerate() {
-        budget.release(shares.of(position));
-        walk_element(
-            child,
-            depth + 1,
-            child_walk_depth(&role, walk_depth),
-            next_parent,
-            in_native_menu,
-            in_web_content,
-            nodes,
-            lines,
-            counter,
-            budget,
-            depth_truncated,
-            max_depth,
-            include_web_content,
-        );
-        CFRelease(child as CFTypeRef);
-    }
+    walk_children(
+        children,
+        depth + 1,
+        child_walk_depth(&role, walk_depth),
+        next_parent,
+        in_native_menu,
+        in_web_content,
+        nodes,
+        lines,
+        counter,
+        budget,
+        depth_truncated,
+        max_depth,
+        include_web_content,
+        ahead,
+    );
 }
 
 /// Most children a node holds nodes for (see [`SiblingShares`]). A pane,

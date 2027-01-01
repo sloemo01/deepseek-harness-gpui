@@ -20,6 +20,7 @@
 //! - 2-space indent per depth level
 
 pub mod actions;
+mod ahead;
 pub(crate) mod batch;
 pub mod bindings;
 pub mod enablement;

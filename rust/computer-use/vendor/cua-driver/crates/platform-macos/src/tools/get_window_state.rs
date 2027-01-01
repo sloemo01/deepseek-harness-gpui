@@ -285,7 +285,7 @@ impl Tool for GetWindowStateTool {
         // shape is routine, and the caller must be told the real owner pid.
         {
             let owner = match tokio::task::spawn_blocking(move || {
-                crate::windows::resolve_window_owner(pid, window_id)
+                crate::windows::owner_of(pid, crate::windows::describe_for_read(window_id))
             })
             .await
             {
@@ -667,9 +667,9 @@ impl Tool for GetWindowStateTool {
             .map(|(bounds, _)| (bounds.width, bounds.height))
             .or_else(|| {
                 (prepared_snapshot.is_some() && !observation_only)
-                    .then(|| crate::windows::window_bounds_by_id(window_id))
+                    .then(|| crate::windows::describe_in_read(window_id))
                     .flatten()
-                    .map(|bounds| (bounds.width, bounds.height))
+                    .map(|window| (window.bounds.width, window.bounds.height))
             });
         // A screenshot-only read adds an image but no new element rows, so it
         // refreshes the current snapshot's frame and keeps its tokens valid.
@@ -1018,7 +1018,8 @@ impl Tool for GetWindowStateTool {
         // names the surface even on the capture-only path, where no AX tree is
         // present to identify it. Omitted per-field when WindowServer reports an
         // empty string.
-        if let Some(info) = crate::windows::describe_window(window_id) {
+        let described = crate::windows::describe_in_read(window_id);
+        if let Some(info) = &described {
             if !info.app_name.is_empty() {
                 structured["app_name"] = serde_json::json!(info.app_name);
             }
@@ -1026,7 +1027,7 @@ impl Tool for GetWindowStateTool {
                 structured["window_title"] = serde_json::json!(info.title);
             }
         }
-        let on_current_space = crate::windows::window_on_current_space_by_id(window_id);
+        let on_current_space = described.and_then(crate::windows::on_current_space);
         if on_current_space == Some(false) {
             structured["on_current_space"] = serde_json::json!(false);
         }

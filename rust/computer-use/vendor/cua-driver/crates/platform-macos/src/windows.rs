@@ -91,7 +91,12 @@ extern "C" {
 /// below it is checked against the enumeration to apply exactly the same
 /// exclusion.
 pub(crate) fn describe_window(window_id: u32) -> Option<WindowDescription> {
-    let window = described(window_id)?;
+    usable(described(window_id)?)
+}
+
+/// `window`, unless it is a part of the desktop that is not a surface.
+fn usable(window: WindowDescription) -> Option<WindowDescription> {
+    let window_id = window.window_id;
     if window.layer >= 0 || crate::surface::of_description(&window).is_some() {
         return Some(window);
     }
@@ -105,6 +110,48 @@ pub(crate) fn describe_window(window_id: u32) -> Option<WindowDescription> {
     .iter()
     .any(|listed| listed.window_id == window_id)
     .then_some(window)
+}
+
+/// How long an answer about a window serves the rest of the same read.
+const SAME_READ: std::time::Duration = std::time::Duration::from_millis(10);
+
+static LAST_READ: std::sync::Mutex<Option<(std::time::Instant, WindowDescription)>> =
+    std::sync::Mutex::new(None);
+
+/// [`describe_window`] at the start of a read, always asked anew.
+///
+/// One read needs its window's owner, place, title and level in six places.
+/// Asking WindowServer each time took a quarter of a small window's read.
+pub(crate) fn describe_for_read(window_id: u32) -> Option<WindowDescription> {
+    usable(described_anew(window_id)?)
+}
+
+/// [`describe_window`] later in a read: what [`describe_for_read`] was told,
+/// for at most [`SAME_READ`].
+pub(crate) fn describe_in_read(window_id: u32) -> Option<WindowDescription> {
+    usable(described_in_read(window_id)?)
+}
+
+fn described_anew(window_id: u32) -> Option<WindowDescription> {
+    let asked = std::time::Instant::now();
+    let window = described(window_id);
+    *LAST_READ.lock().unwrap_or_else(|error| error.into_inner()) =
+        window.clone().map(|window| (asked, window));
+    window
+}
+
+/// [`describe_in_read`], the parts of the desktop too.
+pub(crate) fn described_in_read(window_id: u32) -> Option<WindowDescription> {
+    let last = LAST_READ
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .clone();
+    match last {
+        Some((asked, window)) if window.window_id == window_id && asked.elapsed() < SAME_READ => {
+            Some(window)
+        }
+        _ => described_anew(window_id),
+    }
 }
 
 /// [`describe_window`], the parts of the desktop too.
@@ -898,7 +945,19 @@ pub(crate) struct WindowSpaceView {
 pub(crate) fn window_space_view_by_id(window_id: u32) -> Option<WindowSpaceView> {
     // The same layer-0 window `all_windows` would list, with Space membership
     // read for this window alone rather than for every window in the session.
-    let window = describe_window(window_id).filter(|window| window.layer == 0)?;
+    space_view(describe_window(window_id)?)
+}
+
+/// [`window_on_current_space_by_id`] of a window described before.
+pub(crate) fn on_current_space(window: WindowDescription) -> Option<bool> {
+    space_view(window)?.on_current_space
+}
+
+fn space_view(window: WindowDescription) -> Option<WindowSpaceView> {
+    if window.layer != 0 {
+        return None;
+    }
+    let window_id = window.window_id;
     let on_current_space = crate::input::skylight::SpaceQuery::new().and_then(|query| {
         let space_ids = query.window_space_ids(window_id);
         let display_space_id = space_ids
@@ -954,7 +1013,12 @@ pub fn resolve_window_owner_in(windows: &[WindowInfo], pid: i32, window_id: u32)
 /// Resolve whether `pid` really owns `window_id`. Blocking (one WindowServer
 /// lookup of that window).
 pub fn resolve_window_owner(pid: i32, window_id: u32) -> WindowOwner {
-    match describe_window(window_id) {
+    owner_of(pid, describe_window(window_id))
+}
+
+/// [`resolve_window_owner`] from what WindowServer said about the window.
+pub(crate) fn owner_of(pid: i32, window: Option<WindowDescription>) -> WindowOwner {
+    match window {
         None => WindowOwner::Unknown,
         Some(w) if w.pid == pid => WindowOwner::SamePid,
         Some(w) => WindowOwner::ForeignPid {

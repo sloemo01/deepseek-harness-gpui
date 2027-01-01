@@ -5,7 +5,7 @@
 //! application, without an `AXWindow`, so a read of such a window found no
 //! rows, and looked for the window on other Spaces for seconds first.
 
-use crate::windows::{described, desktop_windows, WindowDescription, WindowInfo};
+use crate::windows::{described_in_read, desktop_windows, WindowDescription, WindowInfo};
 
 const FINDER: &str = "com.apple.finder";
 const DOCK: &str = "com.apple.dock";
@@ -78,7 +78,7 @@ fn of_owner(pid: i32, layer: i32) -> Option<Surface> {
 
 /// What the window with this id is, when it is no ordinary one.
 pub(crate) fn by_id(window_id: u32) -> Option<Surface> {
-    described(window_id).as_ref().and_then(of_description)
+    described_in_read(window_id).as_ref().and_then(of_description)
 }
 
 pub(crate) fn of_description(window: &WindowDescription) -> Option<Surface> {
