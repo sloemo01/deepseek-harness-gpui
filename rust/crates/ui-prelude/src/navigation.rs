@@ -29,16 +29,18 @@ mod reorder;
 
 pub use reorder::DraggedRow;
 
-/// The sidebar in light: a cool tint, since the page beside it is white.
-const LIGHT_SIDEBAR: u32 = 0xe8eef7;
+/// The sidebar in light: close to white, with enough blue to stand out from the
+/// white page beside it.
+const LIGHT_SIDEBAR: u32 = 0xf7f9fd;
 
 /// The sidebar's own colour, where nothing shows through it.
 pub fn sidebar_tint(cx: &App) -> gpui::Rgba {
-    if cx.theme().appearance.is_dark() {
-        cx.theme().palette.specific_sidebar_fill
-    } else {
-        gpui::rgb(LIGHT_SIDEBAR)
-    }
+    sidebar_tint_in(cx.theme().appearance, &cx.theme().palette)
+}
+
+/// [`sidebar_tint`] in another look than the one on screen.
+pub fn sidebar_tint_in(appearance: crate::Appearance, palette: &crate::Palette) -> gpui::Rgba {
+    if appearance.is_dark() { palette.specific_sidebar_fill } else { gpui::rgb(LIGHT_SIDEBAR) }
 }
 
 const ROW_GAP: f32 = 2.0;

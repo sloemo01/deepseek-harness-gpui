@@ -170,7 +170,7 @@ pub(super) fn sidebar_fill(cx: &App) -> gpui::Hsla {
         (true, _) => 1.0,
         (_, true) => 0.76,
         // Enough to stay light over a dark desktop picture.
-        (_, false) => 0.92,
+        (_, false) => 0.97,
     })
 }
 
