@@ -314,10 +314,20 @@ impl Place {
                 .map(|view| view.inverse())
         };
         let view = search(&old, &new, &region, &fixed).or_else(back);
+        // All of its edges are where they were, whatever it shows now: a place
+        // without edges of its own is none. An empty canvas was painted all
+        // over then, as a page does at the first stroke. One that showed
+        // something may be another canvas.
+        let edges_stay = sure && same_size && Self::seen_in(*canvas, &new).pane.sure;
+        let in_edges = if edges_stay && blocks.show_little(canvas) { Found::Still } else { Found::Lost };
         match view {
             Some(view) if view.is_none() && same_size => Found::Still,
+            None if edges_stay => in_edges,
             Some(view) => {
                 let mut place = Self::seen_in(canvas.seen(&view).on_edges(&new, NEAR_EDGE), &new);
+                if edges_stay && !place.pane.sure {
+                    return in_edges;
+                }
                 if !place.pane.sure && same_size {
                     let known = sure.then_some(region);
                     if let Some(area) =
@@ -739,6 +749,19 @@ impl Blocks {
             })
         };
         (kept(Side::Left) || kept(Side::Right)) && (kept(Side::Top) || kept(Side::Bottom))
+    }
+
+    /// Whether `canvas` showed next to nothing within its edges.
+    fn show_little(&self, canvas: &Canvas) -> bool {
+        let within = |(x, y): Point| {
+            let edge = BLOCK as f64;
+            x > canvas.x + edge
+                && y > canvas.y + edge
+                && x < canvas.x + canvas.w - edge
+                && y < canvas.y + canvas.h - edge
+        };
+        let shown = (0..self.all.len()).filter(|index| self.all[*index].shows && within(self.centre(*index)));
+        shown.count() < FEWEST_SHOWN
     }
 
     /// Whether most of what the window showed outside `region` is still
@@ -1431,6 +1454,18 @@ mod tests {
         [250.0; 3]
     }
 
+    /// A sky with stars over hills, as a page paints it in one go.
+    fn night(x: f64, y: f64) -> [f64; 3] {
+        let star = (x as usize / 7 * 31 + y as usize / 5 * 17) % 53 == 0;
+        let hill = 800.0 + (x / 90.0).sin() * 120.0 + (x / 37.0).cos() * 40.0;
+        let down = y / UNITS.1;
+        match (y > hill, star) {
+            (true, _) => [18.0 + down * 20.0, 40.0, 60.0],
+            (false, true) => [240.0, 235.0, 215.0],
+            (false, false) => [20.0 + down * 210.0, 40.0 + down * 150.0, 70.0 + down * 90.0],
+        }
+    }
+
     /// A painting program's window with the canvas at `canvas`: tools on the
     /// left, panels on the right, a bar at the top.
     fn window(canvas: &Canvas, art: &dyn Fn(f64, f64) -> [f64; 3], size: (u32, u32)) -> RgbImage {
@@ -1577,6 +1612,23 @@ mod tests {
             Place::new(first, &empty).follow(&empty, &window(&first, &begun, SIZE)),
             Found::Still
         );
+    }
+
+    #[test]
+    fn a_canvas_a_page_paints_all_over_stays() {
+        let first = at(180.0, 110.0, 0.5);
+        let dark = |_: f64, _: f64| [40.0, 49.0, 68.0];
+        for empty in [&dark as &dyn Fn(f64, f64) -> [f64; 3], &blank] {
+            let empty = window(&first, empty, SIZE);
+            let painted = window(&first, &night, SIZE);
+            assert_eq!(Place::new(first, &empty).follow(&empty, &painted), Found::Still);
+            let begun = |x: f64, y: f64| {
+                let hill = (y - 640.0 - (x / 70.0).sin() * 90.0).abs() < 14.0;
+                if hill { [30.0, 52.0, 74.0] } else { night(x, y) }
+            };
+            let begun = window(&first, &begun, SIZE);
+            assert_eq!(Place::new(first, &empty).follow(&empty, &begun), Found::Still);
+        }
     }
 
     #[test]
