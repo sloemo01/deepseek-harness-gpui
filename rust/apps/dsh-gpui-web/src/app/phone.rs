@@ -5,7 +5,13 @@
 use std::time::Duration;
 
 use dsh_client_ui_primitives::units::u131b::controls::{SegmentedTab, segmented_control};
-use dsh_ui_prelude::{ActiveTheme, Locale, components::truncated, icons::icon, metrics::radius};
+use dsh_ui_prelude::{
+    ActiveTheme, Locale,
+    components::truncated,
+    hint::{Side, hint},
+    icons::icon,
+    metrics::radius,
+};
 use futures::{
     StreamExt as _,
     channel::mpsc::{UnboundedSender, unbounded},
@@ -38,6 +44,8 @@ const ROUND: Duration = Duration::from_secs(2);
 const RENEW: Duration = Duration::from_secs(30);
 /// The square that holds the code, or stands in for it.
 const PLATE: f32 = 208.0;
+/// Tailscale's own page finds the right download for the computer it is opened on.
+const TAILSCALE_DOWNLOAD: &str = "https://tailscale.com/download";
 
 type Copy = &'static [(Locale, &'static str)];
 
@@ -327,38 +335,94 @@ const OFF: Copy = &[
     ),
 ];
 const MISSING: Copy = &[
-    (
-        Locale::En,
-        "Your phone reaches this Mac through Tailscale. Install it on both and sign in.",
-    ),
-    (
-        Locale::Zh,
-        "手机通过 Tailscale 连接这台 Mac。请在两台设备上安装并登录",
-    ),
-    (
-        Locale::Ja,
-        "スマートフォンは Tailscale を通じてこの Mac に接続します。両方にインストールしてサインインしてください。",
-    ),
-    (
-        Locale::Es,
-        "El teléfono se conecta a este Mac mediante Tailscale. Instálalo en ambos e inicia sesión.",
-    ),
-    (
-        Locale::Fr,
-        "Le téléphone rejoint ce Mac par Tailscale. Installez-le sur les deux et connectez-vous.",
-    ),
-    (
-        Locale::De,
-        "Das Handy erreicht diesen Mac über Tailscale. Installieren Sie es auf beiden und melden Sie sich an.",
-    ),
-    (
-        Locale::Ru,
-        "Телефон подключается к этому Mac через Tailscale. Установите его на оба устройства и войдите.",
-    ),
-    (
-        Locale::Pt,
-        "O celular acessa este Mac pelo Tailscale. Instale-o nos dois e entre na sua conta.",
-    ),
+    (Locale::En, "With Tailscale, a free app, your phone reaches this Mac from anywhere."),
+    (Locale::Zh, "使用免费应用 Tailscale，手机在任何地方都能连接这台 Mac"),
+    (Locale::Ja, "無料アプリの Tailscale を使うと、スマートフォンからどこでもこの Mac に接続できます。"),
+    (Locale::Es, "Con Tailscale, una app gratuita, el teléfono llega a este Mac desde cualquier lugar."),
+    (Locale::Fr, "Avec Tailscale, une app gratuite, le téléphone rejoint ce Mac de partout."),
+    (Locale::De, "Mit Tailscale, einer kostenlosen App, erreicht das Handy diesen Mac von überall."),
+    (Locale::Ru, "С бесплатным приложением Tailscale телефон подключается к этому Mac откуда угодно."),
+    (Locale::Pt, "Com o Tailscale, um app gratuito, o celular acessa este Mac de qualquer lugar."),
+];
+const GUIDE: Copy = &[
+    (Locale::En, "Setup guide"),
+    (Locale::Zh, "设置指南"),
+    (Locale::Ja, "設定ガイド"),
+    (Locale::Es, "Guía de configuración"),
+    (Locale::Fr, "Guide de configuration"),
+    (Locale::De, "Einrichtungshilfe"),
+    (Locale::Ru, "Как настроить"),
+    (Locale::Pt, "Guia de configuração"),
+];
+const GUIDE_TIP: Copy = &[
+    (Locale::En, "Tailscale connects your own devices privately, wherever they are. Click for the steps."),
+    (Locale::Zh, "Tailscale 让你自己的设备无论在哪里都能私密相连。点击查看步骤"),
+    (Locale::Ja, "Tailscale は、どこにいても自分のデバイスどうしを非公開でつなぎます。クリックすると手順が表示されます。"),
+    (Locale::Es, "Tailscale conecta tus propios dispositivos de forma privada, estén donde estén. Haz clic para ver los pasos."),
+    (Locale::Fr, "Tailscale relie vos propres appareils en privé, où qu’ils soient. Cliquez pour voir les étapes."),
+    (Locale::De, "Tailscale verbindet Ihre eigenen Geräte privat, egal wo sie sind. Klicken Sie für die Schritte."),
+    (Locale::Ru, "Tailscale приватно связывает ваши устройства, где бы они ни были. Нажмите, чтобы увидеть шаги."),
+    (Locale::Pt, "O Tailscale conecta seus próprios dispositivos de forma privada, onde quer que estejam. Clique para ver os passos."),
+];
+const BACK: Copy = &[
+    (Locale::En, "Back"),
+    (Locale::Zh, "返回"),
+    (Locale::Ja, "戻る"),
+    (Locale::Es, "Volver"),
+    (Locale::Fr, "Retour"),
+    (Locale::De, "Zurück"),
+    (Locale::Ru, "Назад"),
+    (Locale::Pt, "Voltar"),
+];
+const DOWNLOAD: Copy = &[
+    (Locale::En, "Download"),
+    (Locale::Zh, "下载"),
+    (Locale::Ja, "ダウンロード"),
+    (Locale::Es, "Descargar"),
+    (Locale::Fr, "Télécharger"),
+    (Locale::De, "Laden"),
+    (Locale::Ru, "Скачать"),
+    (Locale::Pt, "Baixar"),
+];
+const STEP_INSTALL: Copy = &[
+    (Locale::En, "Install Tailscale on this Mac"),
+    (Locale::Zh, "在这台 Mac 上安装 Tailscale"),
+    (Locale::Ja, "この Mac に Tailscale をインストール"),
+    (Locale::Es, "Instala Tailscale en este Mac"),
+    (Locale::Fr, "Installez Tailscale sur ce Mac"),
+    (Locale::De, "Tailscale auf diesem Mac installieren"),
+    (Locale::Ru, "Установите Tailscale на этот Mac"),
+    (Locale::Pt, "Instale o Tailscale neste Mac"),
+];
+const STEP_SIGN_IN: Copy = &[
+    (Locale::En, "Open it and sign in"),
+    (Locale::Zh, "打开并登录"),
+    (Locale::Ja, "開いてサインイン"),
+    (Locale::Es, "Ábrelo e inicia sesión"),
+    (Locale::Fr, "Ouvrez-le et connectez-vous"),
+    (Locale::De, "Öffnen und anmelden"),
+    (Locale::Ru, "Откройте его и войдите"),
+    (Locale::Pt, "Abra-o e entre na sua conta"),
+];
+const STEP_ADDRESS: Copy = &[
+    (Locale::En, "Give DSH an address only your devices can open"),
+    (Locale::Zh, "为 DSH 设置只有你的设备能打开的地址"),
+    (Locale::Ja, "自分のデバイスだけが開けるアドレスを DSH に設定"),
+    (Locale::Es, "Dale a DSH una dirección que solo abran tus dispositivos"),
+    (Locale::Fr, "Donnez à DSH une adresse réservée à vos appareils"),
+    (Locale::De, "DSH eine Adresse geben, die nur Ihre Geräte öffnen"),
+    (Locale::Ru, "Дайте DSH адрес, доступный только вашим устройствам"),
+    (Locale::Pt, "Dê ao DSH um endereço que só seus dispositivos abrem"),
+];
+const STEP_PHONE: Copy = &[
+    (Locale::En, "Install it on your phone and use the same account"),
+    (Locale::Zh, "在手机上安装并使用同一账户"),
+    (Locale::Ja, "スマートフォンにもインストールし、同じアカウントを使用"),
+    (Locale::Es, "Instálalo en el teléfono con la misma cuenta"),
+    (Locale::Fr, "Installez-le sur le téléphone avec le même compte"),
+    (Locale::De, "Auf dem Handy installieren, mit demselben Konto"),
+    (Locale::Ru, "Установите его на телефон с тем же аккаунтом"),
+    (Locale::Pt, "Instale-o no celular com a mesma conta"),
 ];
 const UNSERVED: Copy = &[
     (Locale::En, "Tailscale is on. DSH still needs an address there, which only devices in your Tailscale network can open."),
@@ -655,6 +719,10 @@ pub(super) struct Dialog {
     /// The page where Tailscale wants to be allowed that first.
     allow: Option<String>,
     failed: Option<Copy>,
+    /// What the Host last said about Tailscale, shown at once on the next visit.
+    tailscale: String,
+    /// The steps to Tailscale take the place of the square.
+    guide: bool,
 }
 
 impl Dialog {
@@ -672,6 +740,8 @@ impl Dialog {
             setting: false,
             allow: None,
             failed: None,
+            tailscale: String::new(),
+            guide: false,
         }
     }
 
@@ -688,7 +758,13 @@ impl Dialog {
     /// Show another way, or the same one anew.
     fn turn_to(&mut self, way: Way, open: bool) {
         (self.way, self.open) = (way, open);
-        self.state.clear();
+        self.state = match way {
+            Way::Tailscale => self.tailscale.clone(),
+            // The Host's answer to `none`.
+            Way::Network if !open => "closed".to_owned(),
+            Way::Network => String::new(),
+        };
+        self.guide = false;
         self.code = None;
         self.added = None;
         self.allow = None;
@@ -700,6 +776,9 @@ impl Dialog {
     /// scanned the code, which works once.
     fn apply(&mut self, answer: &Value) {
         self.state = answer["state"].as_str().unwrap_or_default().to_owned();
+        if self.way == Way::Tailscale {
+            self.tailscale.clone_from(&self.state);
+        }
         let phones: Vec<_> = answer["phones"]
             .as_array()
             .into_iter()
@@ -928,6 +1007,7 @@ impl Hero {
         let shadow = theme.elevation_prominent(p.alias_border_l4);
         let line = local_copy(dialog.line(), cx)
             .replace("{name}", dialog.added.as_deref().unwrap_or_default());
+        let failed = dialog.failed.is_some() && dialog.added.is_none();
         let another = dialog.added.as_ref().map(|_| {
             button(
                 "phone-another",
@@ -943,6 +1023,25 @@ impl Hero {
                 cx.notify();
             }))
         });
+        let typed = dialog.code.as_ref().map(|code| local_copy(TYPE, cx).replace("{code}", &code.short));
+        let words = super::motion::mask(
+            // Another text fades in over the last one, in the same place.
+            format!("phone-words-{:?}-{}-{}-{failed}", dialog.way, dialog.state, typed.is_some()),
+            div()
+                .flex()
+                .flex_col()
+                .items_center()
+                .w_full()
+                .text_center()
+                .text_color(if failed { p.alias_state_error_primary } else { p.alias_label_secondary })
+                .children(typed.map(|typed| div().text_color(p.alias_label_primary).child(typed)))
+                .child(div().w_full().child(line))
+                .children(
+                    (dialog.way == Way::Tailscale && !dialog.state.is_empty() && dialog.added.is_none())
+                        .then(|| guide_link(GUIDE, cx)),
+                )
+                .children(another.map(|another| div().pt(px(12.0)).child(another))),
+        );
         let owner = cx.weak_entity();
         let ways = segmented_control(
             "phone-way",
@@ -1036,39 +1135,18 @@ impl Hero {
                         .gap(px(16.0))
                         .px(px(24.0))
                         .child(ways)
-                        .child(plate(dialog, cx))
                         .child(
-                            // Always there, so the card keeps its height.
                             div()
-                                .mt(px(-4.0))
-                                .h(px(20.0))
-                                .text_size(px(13.0))
-                                .line_height(px(20.0))
-                                .text_color(p.alias_label_primary)
-                                .children(dialog.code.as_ref().map(|code| {
-                                    local_copy(TYPE, cx).replace("{code}", &code.short)
-                                })),
-                        )
-                        .child(
-                            // Room for the longest line, so the card keeps its height.
-                            div()
-                                .flex()
-                                .flex_col()
-                                .items_center()
-                                .justify_start()
-                                .gap(px(12.0))
+                                .relative()
                                 .w_full()
-                                .min_h(px(60.0))
                                 .text_size(px(13.0))
                                 .line_height(px(20.0))
-                                .text_center()
-                                .text_color(if dialog.failed.is_some() && dialog.added.is_none() {
-                                    p.alias_state_error_primary
+                                .child(room(cx))
+                                .child(if dialog.guide {
+                                    super::motion::mask("phone-guide", whole().child(guide(dialog, cx)))
                                 } else {
-                                    p.alias_label_secondary
-                                })
-                                .child(div().w_full().child(line))
-                                .children(another),
+                                    super::motion::mask("phone-stage", whole().child(plate(dialog, cx)).child(words))
+                                }),
                         ),
                 )
                 .children(self.phone_list(dialog, cx));
@@ -1290,6 +1368,143 @@ fn code(answer: &Value) -> Option<Code> {
     })
 }
 
+/// What the switch between the two ways does not change the size of.
+fn whole() -> gpui::Div {
+    div().absolute().inset_0().flex().flex_col().items_center().gap(px(16.0))
+}
+
+/// Takes the height of the square and the longest text under it, and shows nothing.
+fn room(cx: &gpui::App) -> impl IntoElement {
+    let text = |lines: &[Copy]| {
+        let lines = lines.iter().map(|line| div().w_full().child(local_copy(line, cx)));
+        div().flex().flex_col().flex_none().w_full().text_center().children(lines)
+    };
+    // The link to the guide takes one line, as the code to type does.
+    let texts = [vec![RISK], vec![TYPE, READY_NETWORK], vec![TYPE, READY, GUIDE], vec![UNSERVED, GUIDE], vec![ALLOW, GUIDE], vec![OFF, GUIDE]];
+    div()
+        .invisible()
+        .flex()
+        .flex_col()
+        .gap(px(16.0))
+        .child(div().h(px(PLATE)))
+        .child(div().flex().w_full().overflow_hidden().children(texts.map(|lines| text(&lines))))
+}
+
+/// The underlined words that open the guide and close it.
+fn guide_link(label: Copy, cx: &mut Context<Hero>) -> AnyElement {
+    let p = cx.theme().palette;
+    let opens = label == GUIDE;
+    div()
+        .id("phone-guide-link")
+        .relative()
+        .flex_none()
+        .underline()
+        .cursor_pointer()
+        .text_color(p.alias_label_secondary)
+        .hover(move |style| style.text_color(p.alias_label_primary))
+        .on_click(cx.listener(move |hero, _, _, cx| {
+            if let Some(dialog) = hero.phone.as_mut() {
+                dialog.guide = opens;
+            }
+            cx.notify();
+        }))
+        .child(local_copy(label, cx))
+        .children(opens.then(|| hint("phone-guide-tip", local_copy(GUIDE_TIP, cx), Side::Bottom).max_width(260.0)))
+        .into_any_element()
+}
+
+/// The way to a code through Tailscale. The Host's answers tick the steps off,
+/// except what happens on the phone.
+fn guide(dialog: &Dialog, cx: &mut Context<Hero>) -> AnyElement {
+    let p = cx.theme().palette;
+    let done = match dialog.state.as_str() {
+        "off" => 1,
+        "unserved" => 2,
+        "ready" => 3,
+        _ => 0,
+    };
+    let small = |id, label, variant, cx: &mut Context<Hero>| {
+        button_frame(id, variant, dialog.setting, cx)
+            .h(px(28.0))
+            .px(px(10.0))
+            .rounded(px(radius::SM))
+            .text_size(px(12.0))
+            .line_height(px(18.0))
+            .child(local_copy(label, cx))
+    };
+    let action = match done {
+        0 => small("phone-guide-download", DOWNLOAD, ButtonVariant::Primary, cx)
+            .on_click(|_, _, _| crate::platform::open_url(TAILSCALE_DOWNLOAD))
+            .into_any_element(),
+        1 => div().into_any_element(),
+        2 => match dialog.allow.clone() {
+            Some(page) => small("phone-guide-allow", OPEN_TAILSCALE, ButtonVariant::Primary, cx)
+                .on_click(cx.listener(move |hero, _, _, cx| {
+                    crate::platform::open_url(&page);
+                    if let Some(dialog) = hero.phone.as_mut() {
+                        dialog.allow = None;
+                    }
+                    cx.notify();
+                }))
+                .into_any_element(),
+            None => small("phone-guide-set-up", SET_UP, ButtonVariant::Primary, cx)
+                .on_click(cx.listener(|hero, _, _, cx| hero.set_phone_address(cx)))
+                .into_any_element(),
+        },
+        _ => small("phone-guide-code", SHOW, ButtonVariant::Primary, cx)
+            .on_click(cx.listener(|hero, _, _, cx| {
+                if let Some(dialog) = hero.phone.as_mut() {
+                    dialog.guide = false;
+                }
+                cx.notify();
+            }))
+            .into_any_element(),
+    };
+    let mut action = Some(action);
+    let steps = [STEP_INSTALL, STEP_SIGN_IN, STEP_ADDRESS, STEP_PHONE].into_iter().enumerate().map(|(index, step)| {
+        let (over, now) = (index < done, index == done);
+        let mark = div().flex().flex_none().items_center().justify_center().size(px(24.0));
+        let mark = if over {
+            mark.child(icon("check-circle-fill").size(22.0).color(p.alias_state_success_primary))
+        } else {
+            mark.rounded_full()
+                .bg(if now { p.alias_button_primary_fill } else { p.alias_bg_module_platform })
+                .text_size(px(12.0))
+                .text_color(if now { p.alias_label_primary_foreground } else { p.alias_label_tertiary })
+                .child((index + 1).to_string())
+        };
+        div()
+            .flex()
+            .items_center()
+            .gap(px(12.0))
+            .min_h(px(44.0))
+            .child(mark)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_color(if now { p.alias_label_primary } else { p.alias_label_secondary })
+                    .child(local_copy(step, cx)),
+            )
+            .children(now.then(|| action.take()).flatten())
+    }).collect::<Vec<_>>();
+    let allow = (done == 2 && dialog.allow.is_some()).then_some(ALLOW);
+    let note = dialog.failed.or(allow).map(|note| {
+        let ink = if dialog.failed.is_some() { p.alias_state_error_primary } else { p.alias_label_secondary };
+        div().w_full().text_color(ink).child(local_copy(note, cx))
+    });
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .gap(px(6.0))
+        .children(steps)
+        .children(note)
+        .child(div().flex_1())
+        .child(div().flex().flex_none().justify_center().child(guide_link(BACK, cx)))
+        .into_any_element()
+}
+
 /// The code, or a square of the same size that shows how things stand.
 fn plate(dialog: &Dialog, cx: &mut Context<Hero>) -> AnyElement {
     let p = cx.theme().palette;
@@ -1403,6 +1618,7 @@ mod tests {
         assert!(dialog.asked() == "tailscale" && dialog.code.is_none());
         dialog.turn_to(Way::Network, false);
         assert_eq!(dialog.asked(), "none", "each visit asks again");
+        assert!(dialog.line() == RISK, "the text is there at once");
     }
 
     fn shown(dialog: &mut Dialog) {
@@ -1428,6 +1644,9 @@ mod tests {
         assert!(!dialog.needs_code(99.0) && dialog.needs_code(100.0) && dialog.line() == READY);
         dialog.apply(&answer("off", &["a"]));
         assert!(dialog.code.is_none());
+        dialog.turn_to(Way::Network, false);
+        dialog.turn_to(Way::Tailscale, false);
+        assert!(dialog.line() == OFF, "the last answer stands until the next one");
     }
 
     #[gpui::test]
@@ -1478,6 +1697,14 @@ mod tests {
             SHUT,
             OFF,
             MISSING,
+            GUIDE,
+            GUIDE_TIP,
+            BACK,
+            DOWNLOAD,
+            STEP_INSTALL,
+            STEP_SIGN_IN,
+            STEP_ADDRESS,
+            STEP_PHONE,
             UNSERVED,
             SET_UP,
             ALLOW,
