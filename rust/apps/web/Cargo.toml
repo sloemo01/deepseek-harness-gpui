@@ -25,6 +25,7 @@ dsh-experimental-client-ui-voice-input = { path = "../../crates/experimental/cli
 dsh-experimental-skill-badge = { path = "../../crates/experimental/skill-badge" }
 dsh-experimental-session-title-all-prompts-llm = { path = "../../crates/experimental/session-title-all-prompts-llm" }
 dsh-experimental-speech-to-text-sensevoice = { path = "../../crates/experimental/speech-to-text-sensevoice" }
+dsh-experimental-speech-to-text-tinyasr = { path = "../../crates/experimental/speech-to-text-tinyasr" }
 dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
 dsh-goal-goal = { path = "../../crates/goal/goal" }
 dsh-boot-config-editor = { path = "../../crates/boot/config-editor" }
@@ -111,6 +112,7 @@ bytes = { workspace = true }
 futures = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+sys-locale = "0.3"
 tokio = { workspace = true }
 tokio-tungstenite = { workspace = true }
 tokio-util = { version = "0.7", features = ["rt", "io"] }

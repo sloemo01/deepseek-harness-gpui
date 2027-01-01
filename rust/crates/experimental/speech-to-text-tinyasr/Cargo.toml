@@ -1,0 +1,13 @@
+[package]
+name = "dsh-experimental-speech-to-text-tinyasr"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-experimental-speech-to-text-sensevoice = { path = "../speech-to-text-sensevoice" }
+reqwest = { workspace = true }
+thiserror = { workspace = true }
+tinyasr = { path = "../../../vendor/tinyasr" }
+tokio = { workspace = true }

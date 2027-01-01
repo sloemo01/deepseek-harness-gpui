@@ -402,6 +402,32 @@ async fn download_verified(
     Ok(partial)
 }
 
+/// Download the gzip file at `url`, check it against `sha256`, and put its
+/// content at `destination`.
+///
+/// # Errors
+/// Returns the first download, verification, extraction, or filesystem failure.
+pub async fn fetch_gzip(
+    client: &reqwest::Client,
+    url: &str,
+    destination: &Path,
+    sha256: &str,
+    resource: &str,
+    report: &(dyn Fn(DownloadProgress) + Send + Sync),
+) -> Result<(), AssetError> {
+    let archive = download_verified(client, url, destination, sha256, resource, report).await?;
+    let (file, name) = (destination.to_path_buf(), resource.to_owned());
+    tokio::task::spawn_blocking(move || {
+        let packed = File::open(&archive.0).map_err(|error| io_error(&archive.0, error))?;
+        let (mut unpacked, staged) = StagedFile::create(&file).map_err(|error| io_error(&file, error))?;
+        io::copy(&mut flate2::read::GzDecoder::new(packed), &mut unpacked)
+            .map_err(|error| AssetError::Archive { archive: name, message: error.to_string() })?;
+        fs::rename(&staged.0, &file).map_err(|error| io_error(&file, error))
+    })
+    .await
+    .unwrap_or_else(|join| Err(io_error(destination, io::Error::other(join))))
+}
+
 /// One archive member to extract. A digest, when present, is verified before publishing.
 struct Member {
     name: String,
@@ -569,6 +595,34 @@ mod tests {
         assert!(task.await.unwrap_err().is_cancelled());
         assert!(!cancelled_file.exists());
         assert!(retry.0.exists());
+    }
+
+    #[tokio::test]
+    async fn a_compressed_file_is_checked_and_unpacked() {
+        use std::io::{BufRead, BufReader, Write};
+        let unique = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let fixture = Fixture(std::env::temp_dir().join(format!("dsh-gzip-{}-{unique}", std::process::id())));
+        let mut packed = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        packed.write_all(b"the model").unwrap();
+        let packed = packed.finish().unwrap();
+        let digest = hex::encode(Sha256::digest(&packed));
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/model.gz", server.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for connection in server.incoming().take(2) {
+                let mut connection = connection.unwrap();
+                let mut head = BufReader::new(connection.try_clone().unwrap()).lines();
+                while head.next().is_some_and(|line| !line.unwrap().is_empty()) {}
+                write!(connection, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", packed.len()).unwrap();
+                connection.write_all(&packed).unwrap();
+            }
+        });
+        let (client, file) = (reqwest::Client::new(), fixture.0.join("model"));
+        let wrong = fetch_gzip(&client, &url, &file, "0", "model", &|_| {}).await;
+        assert!(matches!(wrong, Err(AssetError::Checksum { resource }) if resource == "model") && !file.exists());
+        fetch_gzip(&client, &url, &file, &digest, "model", &|_| {}).await.unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"the model");
+        assert_eq!(fs::read_dir(&fixture.0).unwrap().count(), 1, "nothing is left beside it");
     }
 
     #[tokio::test]

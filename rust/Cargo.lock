@@ -2474,6 +2474,7 @@ dependencies = [
  "dsh-experimental-session-title-all-prompts-llm",
  "dsh-experimental-skill-badge",
  "dsh-experimental-speech-to-text-sensevoice",
+ "dsh-experimental-speech-to-text-tinyasr",
  "dsh-feedback-command-feedback",
  "dsh-feedback-message-feedback",
  "dsh-goal-goal",
@@ -2540,6 +2541,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "sys-locale",
  "system-configuration 0.7.0",
  "tempfile",
  "thiserror 2.0.21",
@@ -4996,6 +4998,7 @@ dependencies = [
  "dsh-cordis",
  "dsh-experimental-speech-to-text",
  "dsh-prelude",
+ "flate2",
  "futures",
  "hex",
  "libloading",
@@ -5005,6 +5008,17 @@ dependencies = [
  "sha2 0.10.9",
  "tar",
  "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "dsh-experimental-speech-to-text-tinyasr"
+version = "0.0.0"
+dependencies = [
+ "dsh-experimental-speech-to-text-sensevoice",
+ "reqwest",
+ "thiserror 2.0.21",
+ "tinyasr",
  "tokio",
 ]
 
@@ -14504,6 +14518,10 @@ dependencies = [
  "bytemuck",
  "strict-num",
 ]
+
+[[package]]
+name = "tinyasr"
+version = "0.1.0"
 
 [[package]]
 name = "tinystr"

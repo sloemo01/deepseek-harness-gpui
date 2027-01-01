@@ -214,6 +214,7 @@ members = [
     "crates/experimental/skill-badge",
     "crates/experimental/speech-to-text",
     "crates/experimental/speech-to-text-sensevoice",
+    "crates/experimental/speech-to-text-tinyasr",
     "crates/experimental/subagent-oar",
     "crates/experimental/terminal-bundle",
     "crates/experimental/terminal-panel",
@@ -441,8 +442,8 @@ members = [
     "migration/validation",
 ]
 # Vendored gpui copies are patch targets, not workspace members; see
-# vendor/GPUI-WASM-PLAN.md.
-exclude = ["vendor/gpui", "vendor/gpui_platform", "vendor/gpui_util", "vendor/gpui_http_client"]
+# vendor/GPUI-WASM-PLAN.md. vendor/tinyasr is a copy of another project.
+exclude = ["vendor/tinyasr", "vendor/gpui", "vendor/gpui_platform", "vendor/gpui_util", "vendor/gpui_http_client"]
 
 [workspace.package]
 edition = "2024"
@@ -543,6 +544,10 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.fearless_simd]
+opt-level = 3
+
+# Speech recognition takes longer than the speech without it.
+[profile.dev.package.tinyasr]
 opt-level = 3
 
 [profile.dev.package.png]
