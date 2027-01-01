@@ -1425,7 +1425,11 @@ impl ClickTool {
             // suffix matching Swift's wording.
             let prior_front = apps::frontmost_pid();
             let foreground = delivery_mode.is_foreground();
-            let snapshot = if foreground {
+            // A press in the Dock is there to bring its application to the
+            // front, so the user's window is not held in front of it.
+            let may_come_to_front =
+                foreground || crate::surface::by_id(wid) == Some(crate::surface::Surface::Dock);
+            let snapshot = if may_come_to_front {
                 WindowChangeDetector::snapshot_without_suppression(prior_front)
             } else {
                 WindowChangeDetector::snapshot(prior_front)
@@ -1445,7 +1449,7 @@ impl ClickTool {
             let watch_page = watches_page_after_press();
             let follower_waits = cua_driver_core::step_pacing::follower_waits();
             let result = focus_guard::with_focus_suppressed(
-                if foreground { None } else { Some(pid) },
+                (!may_come_to_front).then_some(pid),
                 prior_front,
                 "click.AXPress",
                 || async move {

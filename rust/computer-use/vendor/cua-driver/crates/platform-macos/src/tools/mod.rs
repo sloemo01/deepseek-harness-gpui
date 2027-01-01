@@ -629,10 +629,36 @@ async fn decide_background_window_action(
     let under_lock = locked_input && facts.screen_locked;
     match decision {
         BackgroundInputDecision::Execute { .. } => Ok(under_lock),
-        BackgroundInputDecision::Refuse(refusal) => {
+        BackgroundInputDecision::Refuse(mut refusal) => {
+            if let Some(surface) = crate::surface::by_id(window_id) {
+                refusal = surface_refusal(surface, facts.element, refusal);
+            }
             Err(background_refusal_result(pid, window_id, &refusal))
         }
     }
+}
+
+/// `refusal`, with what the desktop and the Dock do take in place of a reason
+/// about pop-up menus or other Spaces. A control that could not be read again
+/// keeps its own reason.
+fn surface_refusal(
+    surface: crate::surface::Surface,
+    element: cua_driver_core::background_input::ElementAncestry,
+    mut refusal: cua_driver_core::background_input::BackgroundRefusal,
+) -> cua_driver_core::background_input::BackgroundRefusal {
+    use cua_driver_core::background_input::{refusal_codes, ElementAncestry};
+    let by_position = matches!(
+        refusal.code,
+        refusal_codes::ELEMENT_OUTSIDE_TARGET_WINDOW | refusal_codes::OFF_SPACE_OR_AX_UNRESOLVED
+    ) && matches!(
+        element,
+        ElementAncestry::NotAddressed | ElementAncestry::ProvenSemanticOnly
+    );
+    if by_position {
+        refusal.reason = surface.takes_elements_only().to_owned();
+        refusal.advice = Some("accessibility");
+    }
+    refusal
 }
 
 /// Live fact source for the shared bounded retry
@@ -1871,6 +1897,41 @@ mod open_menu_refusal_tests {
         assert!(reason.contains("take a fresh get_window_state snapshot"));
         assert!(reason.contains("a menu of this app is still on screen"));
         assert!(reason.contains("delivery_mode \"foreground\""));
+    }
+
+    /// The Dock and the desktop take what is addressed to one of their
+    /// controls, and a click by position is told so.
+    #[test]
+    fn a_surface_takes_its_controls_and_says_so_when_it_refuses() {
+        use crate::surface::Surface;
+        let on_surface = facts(ElementAncestry::ProvenSemanticOnly, false);
+        assert!(decide_background_input(TARGET, &on_surface, BackgroundAction::AxSemantic)
+            .is_execute());
+        let by_position = BackgroundTargetFacts {
+            ax_window_present: false,
+            ..facts(ElementAncestry::NotAddressed, false)
+        };
+        for (facts, surface, works) in [
+            (&on_surface, Surface::Dock, "click presses it"),
+            (&by_position, Surface::Dock, "click presses it"),
+            (&by_position, Surface::Desktop, "double_click opens it"),
+        ] {
+            let decision = decide_background_input(TARGET, facts, BackgroundAction::WindowPointer);
+            let BackgroundInputDecision::Refuse(refusal) = decision else {
+                panic!("a surface takes no pointer, got {decision:?}");
+            };
+            let refusal = super::surface_refusal(surface, facts.element, refusal);
+            assert!(refusal.reason.ends_with(works), "{}", refusal.reason);
+            assert_eq!(refusal.advice, Some("accessibility"));
+        }
+        let gone = facts(ElementAncestry::Unproven, false);
+        let BackgroundInputDecision::Refuse(refusal) =
+            decide_background_input(TARGET, &gone, BackgroundAction::AxSemantic)
+        else {
+            panic!("a control that is gone stays refused");
+        };
+        let same = super::surface_refusal(Surface::Dock, gone.element, refusal.clone());
+        assert_eq!(same, refusal);
     }
 
     #[test]

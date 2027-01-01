@@ -116,14 +116,14 @@ unsafe fn nearest_window_ancestor(element: AXUIElementRef) -> Option<AxWindowId>
 fn element_ancestry(
     window: Option<AxWindowId>,
     in_app_menu_bar: bool,
-    in_listed_menu: bool,
+    semantic_only: bool,
     requested: u32,
 ) -> ElementAncestry {
     match window {
         Some(id) if id.is(requested) => ElementAncestry::ProvenDescendant,
         Some(_) => ElementAncestry::OutsideTargetWindow,
         None if in_app_menu_bar => ElementAncestry::ProvenDescendant,
-        None if in_listed_menu => ElementAncestry::ProvenSemanticOnly,
+        None if semantic_only => ElementAncestry::ProvenSemanticOnly,
         None => ElementAncestry::Unproven,
     }
 }
@@ -371,12 +371,12 @@ unsafe fn windows_with_sheets(app: AXUIElementRef, pid: i32) -> Vec<(u32, Vec<u3
         .collect()
 }
 
-fn role_of(element: &RetainedElement) -> Option<String> {
+pub(crate) fn role_of(element: &RetainedElement) -> Option<String> {
     // SAFETY: a RetainedElement holds a +1 reference on a live element.
     unsafe { copy_string_attr(element.as_ptr() as AXUIElementRef, "AXRole") }
 }
 
-fn parent_of(element: &RetainedElement) -> Option<RetainedElement> {
+pub(crate) fn parent_of(element: &RetainedElement) -> Option<RetainedElement> {
     // SAFETY: as above; copy_element_attr returned +1, handed over here.
     unsafe {
         copy_element_attr(element.as_ptr() as AXUIElementRef, "AXParent").map(|parent| {
@@ -843,6 +843,7 @@ pub fn gather_background_facts(
     // elements are released inside ax_window_records; the caller guarantees
     // element_ptr stays retained.
     let mut app_unresponsive = false;
+    let mut on_surface = false;
     let (records, all_windows_read, ax_target, app_hidden, element, focused_window_id) = unsafe {
         let app = AXUIElementCreateApplication(pid);
         if app.is_null() {
@@ -887,7 +888,14 @@ pub fn gather_background_facts(
                 let in_listed_menu = window.is_none()
                     && !in_menu_bar
                     && in_menu_listed_by_window(app, pid, window_id, element);
-                element_ancestry(window, in_menu_bar, in_listed_menu, window_id)
+                // The Dock and the desktop are windows only to WindowServer.
+                on_surface = window.is_none()
+                    && !in_menu_bar
+                    && !in_listed_menu
+                    && crate::surface::by_id(window_id)
+                        .is_some_and(|surface| surface.holds(element));
+                let semantic_only = in_listed_menu || on_surface;
+                element_ancestry(window, in_menu_bar, semantic_only, window_id)
             });
             let focused_window_id = copy_element_attr(app, "AXFocusedWindow").and_then(|window| {
                 let window_id = owning_window_id(window);
@@ -933,7 +941,8 @@ pub fn gather_background_facts(
 
     BackgroundTargetFacts {
         window_server,
-        ax_window_present: target.is_some(),
+        // A surface has no AX window to be present: its control stands for it.
+        ax_window_present: target.is_some() || on_surface,
         target_minimized: target.and_then(|record| record.minimized),
         app_hidden,
         competing_keyboard_destinations,

@@ -345,6 +345,14 @@ pub unsafe fn ensure_chromium_ax_enabled(pid: i32, app_element: AXUIElementRef) 
     let chromium_family = || is_chromium_family(pid);
     let prior_timeouts = match next_attempt(cached.as_ref(), stamp, attempted_at) {
         Attempt::Skip => return,
+        // Finder and the Dock accept the setting, but have no pages to offer.
+        Attempt::Run { .. } if crate::surface::owned_by(pid) => {
+            if let (Some(stamp), Ok(mut state)) = (stamp, ENABLEMENT_STATE.lock()) {
+                let wait = Wait::NotNeeded;
+                state.insert(pid, ProcessEnablement { stamp, wait });
+            }
+            return;
+        }
         Attempt::Run { prior_timeouts } => prior_timeouts,
         Attempt::Check { reassert } => {
             let (

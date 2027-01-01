@@ -5,6 +5,9 @@
 //! application, without an `AXWindow`, so a read of such a window found no
 //! rows, and looked for the window on other Spaces for seconds first.
 
+use crate::ax::bindings::AXUIElementRef;
+use crate::ax::exact_target::{parent_of, role_of};
+use crate::ax::snapshot::RetainedElement;
 use crate::windows::{described_in_read, desktop_windows, WindowDescription, WindowInfo};
 
 const FINDER: &str = "com.apple.finder";
@@ -44,6 +47,54 @@ impl Surface {
             Self::Dock => "AXList",
         }
     }
+
+    /// Whether `element` is one of its controls. They name no window, so what
+    /// tells is the element they hang off the application by.
+    ///
+    /// # Safety
+    ///
+    /// `element` must be a valid `AXUIElementRef` for the duration of the call.
+    pub(crate) unsafe fn holds(self, element: AXUIElementRef) -> bool {
+        let element = RetainedElement::retain(element as usize);
+        top_role(element, role_of, parent_of).as_deref() == Some(self.root())
+    }
+
+    /// Why pointer and key input is refused here, and what works instead.
+    pub(crate) fn takes_elements_only(self) -> &'static str {
+        match self {
+            Self::Desktop => {
+                "the desktop takes no pointer or key input in the background; act on one of its \
+                 icons by element_token: double_click opens it"
+            }
+            Self::Dock => {
+                "the Dock takes no pointer or key input in the background; act on one of its \
+                 items by element_token: click presses it"
+            }
+        }
+    }
+}
+
+/// How far up from a control its surface is looked for.
+const MAX_DEPTH: usize = 16;
+
+/// The role of the element right below the application that `element` is in.
+/// `None` when a read fails on the way.
+fn top_role<E>(
+    element: E,
+    role: impl Fn(&E) -> Option<String>,
+    parent: impl Fn(&E) -> Option<E>,
+) -> Option<String> {
+    let mut below = role(&element)?;
+    let mut current = element;
+    for _ in 0..MAX_DEPTH {
+        current = parent(&current)?;
+        let above = role(&current)?;
+        if above == "AXApplication" {
+            return Some(below);
+        }
+        below = above;
+    }
+    None
 }
 
 /// The process that `query`, a name or bundle ID, means when it is a part of
@@ -74,6 +125,11 @@ fn of_owner(pid: i32, layer: i32) -> Option<Surface> {
         .then(|| crate::apps::bundle_id_for_pid(pid))
         .flatten()
         .and_then(|bundle| Surface::from_level(&bundle, layer))
+}
+
+/// Whether `pid` is Finder or the Dock.
+pub(crate) fn owned_by(pid: i32) -> bool {
+    matches!(crate::apps::bundle_id_for_pid(pid).as_deref(), Some(FINDER | DOCK))
 }
 
 /// What the window with this id is, when it is no ordinary one.
@@ -113,5 +169,32 @@ mod tests {
         assert_eq!(bundle_meant(" Desktop "), Some(FINDER));
         assert_eq!(bundle_meant("com.apple.dock"), Some(DOCK));
         assert_eq!(bundle_meant("Docker Desktop"), None);
+    }
+
+    #[test]
+    fn a_control_belongs_to_the_surface_it_hangs_off_the_application_by() {
+        // (role, parent)
+        let nodes = [
+            ("AXApplication", None),
+            ("AXList", Some(0)),
+            ("AXDockItem", Some(1)),
+            ("AXScrollArea", Some(0)),
+            ("AXGroup", Some(3)),
+            ("AXImage", Some(4)),
+            ("AXWindow", Some(0)),
+            ("AXScrollArea", Some(6)),
+            ("AXImage", Some(7)),
+            ("AXImage", None),
+            ("AXGroup", Some(10)),
+        ];
+        let top = |element: usize| {
+            top_role(element, |&i| Some(nodes[i].0.to_owned()), |&i| nodes[i].1)
+        };
+        assert_eq!(top(2).as_deref(), Some(Surface::Dock.root()));
+        assert_eq!(top(5).as_deref(), Some(Surface::Desktop.root()));
+        assert_eq!(top(8).as_deref(), Some("AXWindow"), "an icon in a folder's window");
+        assert_eq!(top(9), None, "a parent that cannot be read");
+        assert_eq!(top(10), None, "a cycle ends");
+        assert_eq!(top(0), None, "the application itself");
     }
 }
