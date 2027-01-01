@@ -164,6 +164,24 @@ pub(crate) struct Check {
 }
 
 impl Check {
+    /// Only the state of an element that is known already.
+    pub fn state(raw: &Map<String, Value>) -> Result<Self, String> {
+        const KEYS: &[&str] = &["value", "value_contains", "enabled", "selected"];
+        if let Some(key) = raw.keys().find(|key| !KEYS.contains(&key.as_str())) {
+            return Err(format!("unknown field `{key}`: it takes {}", KEYS.join(", ")));
+        }
+        Ok(Self {
+            window: WindowSpec::default(),
+            element: ElementSpec::default(),
+            gone: false,
+            value: opt_string(raw, "value")?,
+            value_contains: opt_string(raw, "value_contains")?,
+            enabled: opt_bool(raw, "enabled")?,
+            selected: opt_bool(raw, "selected")?,
+            timeout: Duration::ZERO,
+        })
+    }
+
     pub fn parse(raw: &Value, default_timeout_ms: u64) -> Result<Self, String> {
         let object = raw
             .as_object()
@@ -847,6 +865,27 @@ impl<'a> Locator<'a> {
             );
         }
         Err(miss)
+    }
+
+    /// Every element like `element` in the best window that has one, waiting up
+    /// to `timeout` for the first. With a `state`, only those in it, which can
+    /// be none.
+    pub(super) async fn every(
+        &self,
+        window: &WindowSpec,
+        element: &ElementSpec,
+        state: Option<&Check>,
+        timeout: Duration,
+    ) -> Result<Vec<Found>, Miss> {
+        let first = ElementSpec { nth: Some(0), ..element.clone() };
+        let place = self.find(window, &first, timeout).await?.window;
+        let read = self.read(&place).await?;
+        Ok(narrow(matches(&read, element), element)
+            .into_iter()
+            .filter(|found| state.is_none_or(|state| fields_hold(state, found)))
+            .map(|found| Found { window: place.clone(), element: found.clone() })
+            .filter(|found| found.token().is_some())
+            .collect())
     }
 
     /// One pass of a check over the windows it names. A presence check

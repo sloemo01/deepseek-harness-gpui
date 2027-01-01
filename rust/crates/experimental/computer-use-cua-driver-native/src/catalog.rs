@@ -171,25 +171,10 @@ pub const TOOLS: &[Tool] = &[
                         "wait_for": as_expect("Wait until this holds before the action."),
                         "until": as_expect("Repeat the action until this holds, such as scrolling until a row shows. The step fails when it does not after times."),
                         "times": { "type": "integer", "description": "1 to 50. Run the action this often; with until at most this often, default 20." },
+                        "each": each(),
                         "expect": check("Check that this holds after the action."),
                         "read": { "type": "string", "description": "Also return the window's rows with this text as they are after this step, for what a later step replaces. \"\" returns all rows." },
-                        "look": {
-                            "type": "object",
-                            "additionalProperties": false,
-                            "description": "Check the window's picture after the action, for applications that draw their own interface such as Blender. DSH then runs the steps one at a time, waits up to timeout_ms for each look to hold, and stops at the first that does not.",
-                            "properties": {
-                                "changed": { "type": "boolean", "description": "True: the picture, or the region, changed." },
-                                "text": { "type": "string", "description": "Text that must show, such as Scale in Blender's header after S." },
-                                "no_text": { "type": "string", "description": "Text that must not show, such as Save As." },
-                                "region": {
-                                    "type": "object",
-                                    "additionalProperties": false,
-                                    "description": "Only this part, in pixels of the window's picture.",
-                                    "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "w": { "type": "number" }, "h": { "type": "number" } },
-                                },
-                                "timeout_ms": { "type": "integer", "description": "Up to 5000. Default 1500." },
-                            },
-                        },
+                        "look": look(),
                     },
                 },
             },
@@ -508,6 +493,32 @@ fn app(required: bool) -> Value {
         app["required"] = json!(true);
     }
     app
+}
+
+/// What the picture must show after a step.
+fn look() -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Check the window's picture after the action, for applications that draw their own interface such as Blender. DSH then runs the steps one at a time, waits up to timeout_ms for each look to hold, and stops at the first that does not.",
+        "properties": {
+            "changed": { "type": "boolean", "description": "True: the picture, or the region, changed." },
+            "text": { "type": "string", "description": "Text that must show, such as Scale in Blender's header after S." },
+            "no_text": { "type": "string", "description": "Text that must not show, such as Save As." },
+            "region": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Only this part, in pixels of the window's picture.",
+                "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "w": { "type": "number" }, "h": { "type": "number" } },
+            },
+            "timeout_ms": { "type": "integer", "description": "Up to 5000. Default 1500." },
+        },
+    })
+}
+
+/// Which of the elements that a step's role and name match it acts on.
+fn each() -> Value {
+    json!({ "type": "object", "additionalProperties": true, "description": "Run the action on every element that role and name match now, not on one: {} for all, or only those in a state, such as {\"selected\": false} to tick all that are not ticked (also value, value_contains, enabled)." })
 }
 
 /// A condition on one element of the application's windows.

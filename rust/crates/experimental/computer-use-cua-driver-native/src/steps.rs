@@ -108,8 +108,8 @@ fn step_of(step: &Value, place: &Place<'_>) -> Result<Value, String> {
             });
             only(&arguments, &allowed)?;
             gestures::action_modifiers(name, &mut arguments)?;
-            if name == GESTURE && ["if", "until", "times", "read"].iter().any(|key| !step[*key].is_null()) {
-                return Err("a gesture step takes no if, until, times or read: put them in a step beside it".into());
+            if name == GESTURE && ["if", "until", "times", "each", "read"].iter().any(|key| !step[*key].is_null()) {
+                return Err("a gesture step takes no if, until, times, each or read: put them in a step beside it".into());
             }
             if name == GESTURE {
                 let events = arguments.get("events").unwrap_or(&Value::Null);
@@ -136,8 +136,8 @@ fn step_of(step: &Value, place: &Place<'_>) -> Result<Value, String> {
         None if only_waits => {}
         None if !step["args"].is_null() => return Err("args without tool".into()),
         None if !checked => return Err("needs a tool, wait_for, expect or read".into()),
-        None if !step["until"].is_null() || !step["times"].is_null() => {
-            return Err("until and times repeat an action: give the step a tool".into());
+        None if !step["until"].is_null() || !step["times"].is_null() || !step["each"].is_null() => {
+            return Err("until, times and each repeat an action: give the step a tool".into());
         }
         None => {}
     }
@@ -147,6 +147,24 @@ fn step_of(step: &Value, place: &Place<'_>) -> Result<Value, String> {
             out.insert("times".into(), times.clone());
         }
         _ => return Err(format!("times must be 1 to {MAX_TIMES}")),
+    }
+    match &step["each"] {
+        Value::Null | Value::Bool(false) => {}
+        each if each == true || each.is_object() => {
+            let named = |key: &str| !step["args"][key].is_null();
+            if !(named("role") || named("name")) || named("nth") || named("element_token") {
+                return Err("each needs role or name in args, without nth or element_token".into());
+            }
+            if !step["until"].is_null() || !step["times"].is_null() {
+                return Err("each takes neither until nor times".into());
+            }
+            let state = each.as_object().filter(|state| !state.is_empty());
+            if let Some(state) = state {
+                only(state, STATE_KEYS).map_err(|violation| format!("each: {violation}"))?;
+            }
+            out.insert("each".into(), state.map_or(json!(true), |state| json!(state)));
+        }
+        _ => return Err("each must be an object".into()),
     }
     if let Some(rows) = read {
         out.insert("read".into(), if rows.is_empty() { json!(true) } else { json!(rows) });
@@ -166,13 +184,16 @@ fn step_of(step: &Value, place: &Place<'_>) -> Result<Value, String> {
     Ok(Value::Object(out))
 }
 
-const STEP_KEYS: &[&str] = &["tool", "args", "if", "wait_for", "until", "times", "expect", "read"];
+const STEP_KEYS: &[&str] = &["tool", "args", "if", "wait_for", "until", "times", "each", "expect", "read"];
 
 /// The driver's limit for how often one step runs.
 const MAX_TIMES: u64 = 50;
 
 /// The driver's limit for one check.
 const MAX_WAIT_MS: i64 = 10_000;
+
+/// What `each` can ask of an element.
+const STATE_KEYS: &[&str] = &["value", "value_contains", "enabled", "selected"];
 
 const CHECK_KEYS: &[&str] = &[
     "role", "name", "text", "gone", "value", "value_contains", "enabled", "selected", "timeout_ms",
@@ -314,6 +335,13 @@ mod tests {
         }
         assert!(refused(json!({ "expect": { "text": "a" }, "times": 2 })).contains("give the step a tool"));
         assert!(refused(json!({ "tool": "click", "times": 51 })).contains("1 to 50"));
+        let unticked = json!({ "tool": "click", "args": { "role": "checkbox" }, "each": { "selected": false } });
+        let all = json!({ "tool": "click", "args": { "role": "checkbox" }, "each": {} });
+        let steps = confined(&json!([unticked, all]), &PLACE).unwrap();
+        assert_eq!((&steps[0]["each"], &steps[1]["each"]), (&json!({ "selected": false }), &json!(true)));
+        assert!(refused(json!({ "tool": "click", "args": { "x": 1, "y": 2 }, "each": {} })).contains("role or name"));
+        assert!(refused(json!({ "tool": "click", "args": { "role": "a" }, "each": { "color": 1 } })).contains("unknown field color"));
+        assert!(refused(json!({ "tool": "click", "args": { "role": "a" }, "each": {}, "times": 2 })).contains("neither"));
         assert!(refused(json!({ "tool": GESTURE, "args": { "events": [] }, "times": 2 })).contains("beside it"));
     }
 

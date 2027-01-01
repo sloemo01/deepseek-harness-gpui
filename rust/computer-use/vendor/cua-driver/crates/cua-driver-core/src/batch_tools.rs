@@ -143,7 +143,7 @@ pub const MAX_EXPECTS: usize = 4;
 pub const MAX_BATCH_MS: u64 = 60_000;
 /// Fields a step object may carry besides one action.
 const STEP_KEYS: &[&str] = &[
-    "tool", "args", "wait_for", "expect", "timeout_ms", "if", "until", "times", "read",
+    "tool", "args", "wait_for", "expect", "timeout_ms", "if", "until", "times", "each", "read",
 ];
 const OBSERVE_TOOL: &str = "get_window_state";
 /// Batch-level fields that name the window every step inherits.
@@ -1914,6 +1914,9 @@ fn parse_step(
             inherits_window,
         )?),
     };
+    if control.needs_a_target() && action.as_ref().is_none_or(|action| action.element.is_empty() || action.element.nth.is_some()) {
+        return Err(PlanError::step(index, "`each` needs a role or name in args, and no nth"));
+    }
     Ok(Step {
         action,
         wait_for,

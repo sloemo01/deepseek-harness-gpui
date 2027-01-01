@@ -707,6 +707,37 @@ async fn a_step_repeats_until_its_check_holds_or_as_often_as_it_says() {
 }
 
 #[tokio::test]
+async fn a_step_with_each_acts_on_every_element_like_its_target() {
+    let harness = Harness::new();
+    let run = |steps: Value| harness.run(json!({"app": "Demo", "steps": steps}));
+    let result = run(json!([{"click": {"role": "button", "name": "OK"}, "each": true}])).await;
+    assert_ne!(result.is_error, Some(true), "{}", text(&result));
+    let clicks = harness.calls("click");
+    let rows: Vec<_> = clicks.iter().map(|call| call["element_token"].as_str().unwrap().split(':').nth(1).unwrap().to_owned()).collect();
+    assert_eq!(rows, ["3", "4"]);
+    assert!(text(&result).contains("1. click ok on 2 of 2"), "{}", text(&result));
+
+    // Only those in that state, and none is no failure.
+    let result = run(json!([
+        {"click": {"role": "button", "name": "OK"}, "each": {"enabled": false}},
+        {"click": {"role": "button", "name": "Next"}},
+    ])).await;
+    assert_ne!(result.is_error, Some(true), "{}", text(&result));
+    assert_eq!(harness.calls("click").len(), 3);
+
+    for (step, said) in [
+        (json!({"click": {"role": "button", "name": "Gone", "timeout_ms": 0}, "each": true}), "no button"),
+        (json!({"press_key": {"key": "a"}, "each": true}), "role or name"),
+        (json!({"click": {"role": "button"}, "each": true, "times": 2}), "neither"),
+        (json!({"click": {"role": "button"}, "each": {"color": "red"}}), "unknown field"),
+    ] {
+        let result = run(json!([step])).await;
+        assert!(result.is_error == Some(true) && text(&result).contains(said), "{said}: {}", text(&result));
+    }
+    assert_eq!(harness.calls("click").len(), 3);
+}
+
+#[tokio::test]
 async fn a_read_step_brings_the_rows_back_from_the_middle() {
     let harness = Harness::new();
     let result = harness

@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Cua AI, Inc.
 
 //! Steps that decide while a batch runs, added for DSH: `if` skips a step,
-//! `until` and `times` repeat one, and `read` brings rows back from the middle.
+//! `until` and `times` repeat one, `each` runs it on every element like its
+//! target, and `read` brings rows back from the middle.
 //! A model can then plan a path once whose course the window decides, instead
 //! of one call for each look.
 
@@ -15,7 +16,7 @@ use crate::protocol::Content;
 use crate::tool::ToolRegistry;
 
 /// Fields of a step this module reads.
-pub(super) const KEYS: &[&str] = &["if", "until", "times", "read"];
+pub(super) const KEYS: &[&str] = &["if", "until", "times", "each", "read"];
 /// Most times one step may run.
 pub(super) const MAX_TIMES: u64 = 50;
 /// How often an `until` step runs at most when it does not say.
@@ -33,8 +34,16 @@ pub(super) struct Control {
     when: Option<Check>,
     until: Option<Check>,
     times: Option<u32>,
+    each: Option<Each>,
     /// Rows to bring back after the step; an empty text means all of them.
     read: Option<String>,
+}
+
+/// Every element like the step's target, not one.
+#[derive(Clone, Debug)]
+struct Each {
+    /// Only those that are like this when the step starts.
+    state: Option<Check>,
 }
 
 impl Control {
@@ -55,6 +64,14 @@ impl Control {
                         .ok_or_else(|| format!("`times` must be an integer 1 to {MAX_TIMES}"))? as u32,
                 ),
             },
+            each: match step.get("each") {
+                None | Some(Value::Null | Value::Bool(false)) => None,
+                Some(Value::Bool(true)) => Some(Each { state: None }),
+                Some(Value::Object(state)) => {
+                    Some(Each { state: Some(Check::state(state).map_err(|message| format!("each: {message}"))?) })
+                }
+                Some(_) => return Err("`each` must be true or the state to look for".to_owned()),
+            },
             read: match step.get("read") {
                 None | Some(Value::Null | Value::Bool(false)) => None,
                 Some(Value::Bool(true)) => Some(String::new()),
@@ -65,7 +82,15 @@ impl Control {
         if !acts && (control.until.is_some() || control.times.is_some()) {
             return Err("`until` and `times` repeat an action: give the step a tool".to_owned());
         }
+        if control.each.is_some() && (!acts || control.until.is_some() || control.times.is_some()) {
+            return Err("`each` needs a tool, and takes neither `until` nor `times`".to_owned());
+        }
         Ok(control)
+    }
+
+    /// The step needs a target by role or name.
+    pub fn needs_a_target(&self) -> bool {
+        self.each.is_some()
     }
 
     pub fn reads(&self) -> bool {
@@ -74,7 +99,7 @@ impl Control {
 
     /// The step runs as it stands, once.
     pub fn is_plain(&self) -> bool {
-        self.when.is_none() && self.until.is_none() && self.times.is_none() && self.read.is_none()
+        self.when.is_none() && self.until.is_none() && self.times.is_none() && self.each.is_none() && self.read.is_none()
     }
 
     pub fn checks(&self) -> impl Iterator<Item = &Check> {
@@ -104,7 +129,9 @@ pub(super) async fn run(
             Err(miss) => return failure(index, label, Phase::If, miss.code, miss.message, json!({})),
         }
     }
-    let mut outcome = if control.until.is_none() && control.times.is_none() {
+    let mut outcome = if let Some(each) = &control.each {
+        on_each(registry, locator, index, step, each, context, last_window, foreground_fallback).await
+    } else if control.until.is_none() && control.times.is_none() {
         if step.does_something() {
             run_step(registry, locator, index, step, context, last_window, foreground_fallback).await
         } else {
@@ -197,6 +224,63 @@ async fn repeat(
     let mut outcome = last.expect("a step that repeats ran at least once");
     outcome.report["times"] = json!(done);
     outcome.line.push_str(&format!(" ({done} time(s))"));
+    outcome
+}
+
+/// Run the action once on every element like its target, in the order of the
+/// window. They are found once, before the first: an action may move or remove
+/// the others, and a list can grow while it is worked through.
+#[allow(clippy::too_many_arguments)]
+async fn on_each(
+    registry: &ToolRegistry,
+    locator: &Locator<'_>,
+    index: usize,
+    step: Step,
+    each: &Each,
+    context: &mut WindowSpec,
+    last_window: &mut Option<Window>,
+    foreground_fallback: bool,
+) -> StepOutcome {
+    let label = step.label();
+    let action = step.action.as_ref().expect("checked when the step was read");
+    let window = if action.window.is_empty() { place(context, last_window) } else { action.window.clone() };
+    let found = match locator.every(&window, &action.element, each.state.as_ref(), action.find_timeout).await {
+        Ok(found) => found,
+        Err(miss) => return failure(index, label, Phase::Find, miss.code, miss.message, json!({})),
+    };
+    let all = found.len();
+    if all == 0 {
+        return fine(index, label, format!("no {} is like that", action.element.describe()), json!({"times": 0}));
+    }
+    let mut last = None;
+    for (done, found) in found.into_iter().take(MAX_TIMES as usize).enumerate() {
+        let mut step = step.clone();
+        let action = step.action.as_mut().expect("as above");
+        action.element = Default::default();
+        action.window = Default::default();
+        if let Some(args) = action.args.as_object_mut() {
+            args.insert("pid".into(), json!(found.window.pid));
+            args.insert("window_id".into(), json!(found.window.window_id));
+            args.insert("element_token".into(), json!(found.token()));
+        }
+        *last_window = Some(found.window.clone());
+        let outcome = if locator.out_of_time() {
+            failure(index, label, Phase::Budget, "time_budget", "the batch used its time".into(), json!({}))
+        } else {
+            run_step(registry, locator, index, step, context, last_window, foreground_fallback).await
+        };
+        if !outcome.ok {
+            let mut outcome = outcome;
+            outcome.report["times"] = json!(done);
+            outcome.line.push_str(&format!(" (on {}, after {done} of {all})", found.describe()));
+            return outcome;
+        }
+        last = Some(outcome);
+    }
+    let mut outcome = last.expect("there was at least one");
+    let done = all.min(MAX_TIMES as usize);
+    outcome.report["times"] = json!(done);
+    outcome.line = format!("{}. {label} ok on {done} of {all}{}", index + 1, if done < all { ": run it again for the rest" } else { "" });
     outcome
 }
 

@@ -18,6 +18,7 @@ The `cua_driver_native__` tools act on one application window at a time. The per
    Plan the whole way to the goal as one batch, over several screens, instead of looking after each action. Name elements by role and name, which are found when the step runs, and let the steps decide on the way:
    - `if` runs a step only when something shows, such as a cookie banner or a dialog that may come.
    - `until` repeats a step until something shows, such as scrolling to a row; `times` alone repeats it that often.
+   - `each` runs a step on every element with that role and name, such as `{"tool": "click", "args": {"role": "checkbox"}, "each": {"selected": false}}` to tick all that are not ticked. They are found when the step starts, 50 at most; `{}` means all of them.
    - `read` returns the rows with a text as they are after that step, for what a later screen replaces.
    - `invoke_menu` can be a step too.
 
