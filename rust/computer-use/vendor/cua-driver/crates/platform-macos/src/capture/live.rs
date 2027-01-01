@@ -50,7 +50,8 @@ pub fn subscribe(
 }
 
 /// What a stream of `window` captures, and the window's size in points, once
-/// the permissions and the owner of the window allow it.
+/// Screen Recording and the owner of the window allow it. The caller checks
+/// the direct capture consent.
 pub(super) fn admitted_plan(
     pid: u32,
     window: u32,
@@ -58,10 +59,6 @@ pub(super) fn admitted_plan(
     ensure!(
         crate::permissions::status::screen_recording_granted(),
         "window stream needs Screen Recording permission"
-    );
-    ensure!(
-        crate::capture_consent::direct_capture_consented(),
-        "window stream needs direct capture consent"
     );
     let identity = current_window_capture_identity(window)?;
     ensure!(identity.pid == i32::try_from(pid)?, "window owner changed");
@@ -81,6 +78,10 @@ fn start(
     stop: mpsc::SyncSender<()>,
     ready: &oneshot::Sender<()>,
 ) -> Result<SCStream> {
+    ensure!(
+        crate::capture_consent::direct_capture_consented(),
+        "window stream needs direct capture consent"
+    );
     let (plan, (width, height)) = admitted_plan(pid, window)?;
     // A small surface is sufficient. The ordinary SDK still takes the
     // full target image at the requested size after each coalesced repaint.

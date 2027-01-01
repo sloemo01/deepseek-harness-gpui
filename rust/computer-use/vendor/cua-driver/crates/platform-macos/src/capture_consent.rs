@@ -131,6 +131,39 @@ pub fn capture_blocked_reason() -> Option<String> {
     Some(message)
 }
 
+/// Whether a capture of this process came back with a picture.
+static CAPTURED: AtomicBool = AtomicBool::new(false);
+
+/// A capture came back with a picture. macOS records the approval as soon as
+/// its alert is shown, so no later capture of this process raises it.
+pub(crate) fn captured() {
+    CAPTURED.store(true, Ordering::Relaxed);
+}
+
+/// Allow pictures the user asked for as part of a drawing. Without Full Disk
+/// Access the approvals file cannot be read, and [`direct_capture_consented`]
+/// stays no although every capture works. Then a picture that came back
+/// counts, and when there was none yet, `take` takes one under its own rules.
+pub(crate) fn admit_by_picture(
+    take: impl FnOnce() -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
+    admit(direct_capture_consented(), &CAPTURED, take)
+}
+
+fn admit(
+    consented: bool,
+    captured: &AtomicBool,
+    take: impl FnOnce() -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
+    let came_back = || captured.load(Ordering::Relaxed);
+    if consented || came_back() {
+        return Ok(());
+    }
+    take()?;
+    anyhow::ensure!(came_back(), "the window's picture came another way");
+    Ok(())
+}
+
 /// Whether a capture is known not to raise the consent alert: this macOS is
 /// older than 15, which has no such alert, or it recorded this app bundle's
 /// approval. Unlike [`capture_blocked_reason`], an answer it cannot work out
@@ -607,6 +640,24 @@ mod tests {
             ConsentState::Unknown
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_picture_that_came_back_admits_a_drawing() {
+        let (none, came) = (AtomicBool::new(false), AtomicBool::new(true));
+        let unasked = || -> anyhow::Result<()> { panic!("no picture is needed") };
+        assert!(admit(true, &none, unasked).is_ok());
+        assert!(admit(false, &came, unasked).is_ok());
+
+        // The first picture is taken, and decides.
+        let first = AtomicBool::new(false);
+        let take = || {
+            first.store(true, Ordering::Relaxed);
+            Ok(())
+        };
+        assert!(admit(false, &first, take).is_ok());
+        assert!(admit(false, &none, || anyhow::bail!("not allowed")).is_err());
+        assert!(admit(false, &none, || Ok(())).is_err());
     }
 
     #[test]

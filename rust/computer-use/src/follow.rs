@@ -125,9 +125,11 @@ type Open = fn(u32, u32, Look) -> Option<Box<dyn Any>>;
 
 fn frames(pid: u32, window: u32, look: Look) -> Option<Box<dyn Any>> {
     use platform_macos::capture::frames::{Seen as Frame, watch};
+    static FIRST: std::sync::Once = std::sync::Once::new();
     let frames = watch(pid, window, LONGEST, move |seen| {
         look(match seen {
             Frame::Picture(luma) => {
+                FIRST.call_once(|| eprintln!("live correction is on: {} by {}", luma.width, luma.height));
                 Seen::Picture(Picture { width: luma.width, height: luma.height, data: luma.data, shown: luma.shown })
             }
             Frame::Same(at) => Seen::Same(at),

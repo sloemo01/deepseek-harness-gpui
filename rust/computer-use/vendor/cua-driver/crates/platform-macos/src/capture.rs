@@ -621,6 +621,7 @@ fn capture_window_from_plan(
     let image = SCScreenshotManager::capture_image(&plan.filter, &plan.config).map_err(|e| {
         anyhow::anyhow!("SCScreenshotManager::capture_image failed for window {window_id}: {e}")
     })?;
+    crate::capture_consent::captured();
 
     cgimage_to_rgba(&image, &format!("window {window_id}")).map(CapturedImage::Rgba)
 }

@@ -59,6 +59,8 @@ fn start(
     see: Arc<dyn Fn(Seen) + Send + Sync>,
 ) -> Result<SCStream> {
     let (plan, (width, height)) = admitted_plan(pid, window)?;
+    crate::capture_consent::admit_by_picture(|| super::screenshot_window_image(window).map(drop))
+        .context("window stream needs direct capture consent")?;
     let scale = (longest / width.max(height)).min(1.0);
     let side = |long: f64| (long * scale).round().max(1.0) as u32;
     let config = SCStreamConfiguration::new()
