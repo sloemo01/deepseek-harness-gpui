@@ -100,6 +100,9 @@ impl Replay {
         let calls = Arc::new(Mutex::new(Vec::new()));
         let requests = calls.clone();
         helper.respond = Some(Box::new(move |call| {
+            if call["method"] == "application" {
+                return Ok(json!({ "name": "Test", "pid": 7 }));
+            }
             let name = call["tool"].as_str().unwrap();
             let mut answer = reply(name, &call["arguments"]);
             if name == "list_windows" && answer.is_null() {
@@ -1706,6 +1709,37 @@ fn a_number_is_text_where_only_text_is_taken() {
     let mut value = json!({ "element_token": "s1:1", "value": 0.5 });
     with_texts("set_value", &mut value);
     assert_eq!(value["value"], "0.5");
+}
+
+/// Nor does an option that a drop-down does not have.
+#[tokio::test]
+async fn a_missing_option_does_not_count_as_input_that_failed() {
+    let replay = Replay::new(|name, _| match name {
+        "set_value" => json!({ "isError": true, "content": [text("No option")],
+            "structuredContent": { "code": NO_SUCH_OPTION } }),
+        _ => Value::Null,
+    });
+    for _ in 0..3 {
+        let wrong = json!({ "window_id": 70, "element_token": "s1:1", "value": "Huge" });
+        assert!(replay.run("set_value", wrong).await.is_err());
+    }
+    assert_eq!(replay.provider.failures.lock().unwrap().count("a", 7, 70), 0);
+}
+
+/// Opening it again gave no window, as with a browser whose windows were all
+/// closed.
+#[tokio::test]
+async fn a_running_application_without_a_window_says_how_to_open_one() {
+    let replay = Replay::new(|name, _| match name {
+        "list_windows" => json!({ "structuredContent": { "windows": [] } }),
+        "launch_app" => json!({ "structuredContent": { "pid": 7 } }),
+        _ => Value::Null,
+    });
+    let started = Instant::now();
+    let error = replay.run("get_window_state", json!({})).await.unwrap_err();
+    assert!(error.message.contains("Test is running but has no window open"), "{}", error.message);
+    assert!(error.message.contains("launch_app and urls"), "{}", error.message);
+    assert!(started.elapsed() < OPENING);
 }
 
 /// They would lead to a question for the real pointer.

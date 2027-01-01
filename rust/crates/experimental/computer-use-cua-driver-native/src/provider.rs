@@ -63,6 +63,8 @@ pub const PERMISSION_REQUIRED: &str = "COMPUTER_USE_PERMISSION_REQUIRED";
 
 /// How long an application may take to show a window after it was opened.
 const OPENING: Duration = Duration::from_secs(5);
+/// The same for an application that was running already.
+const REOPENING: Duration = Duration::from_millis(2500);
 /// The bundle ID of Control Center, which the helper opens as a panel.
 const CONTROL_CENTER: &str = "com.apple.controlcenter";
 /// The bundle ID of Finder, which runs all the time, often without a window.
@@ -73,6 +75,8 @@ const ESCALATE_AFTER: u32 = 2;
 /// The driver's code for steps it did not begin, and what it says then.
 const INVALID_BATCH: &str = "invalid_batch";
 const NOT_BEGUN: &str = "rejected before running anything";
+/// The driver's code for a drop-down without the wanted option.
+const NO_SUCH_OPTION: &str = "no_such_option";
 /// A picture with fewer numbered marks than this, such as a canvas
 /// application's, also lists the text read off it.
 pub(crate) const FEW_MARKS: usize = 8;
@@ -90,7 +94,7 @@ const TEXT_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// Told to the agent once, in the result of the call where the person gave
 /// full control of the chat.
-const FULL_CONTROL_NOTE: &str = "The person gave you full control of this chat. Foreground input in any window, and any application they have not denied, now run without asking, also in later turns, until they press Stop or an hour passes without foreground input. Use foreground input wherever it is the more reliable choice. Window reads, and the read after each action, now include a picture of the window.";
+const FULL_CONTROL_NOTE: &str = "The person gave you full control of this chat. Foreground input in any window, and any application they have not denied, now run without asking, also in later turns, until they press Stop or an hour passes without foreground input. Keep to background input where it works; use foreground input for a step that failed in the background, or in an application that needs it. Window reads, and the read after each action, now include a picture of the window.";
 
 /// What the composition provides to the tools.
 #[async_trait]
@@ -1121,7 +1125,8 @@ impl ComputerUse {
             })
             .or_else(|| last_window(&answer));
         // Wrong arguments say nothing about whether input arrives there.
-        let failures = tried.filter(|_| answer["structuredContent"]["code"] != INVALID_BATCH).map(|window| {
+        let wrong = [INVALID_BATCH, NO_SUCH_OPTION].iter().any(|code| answer["structuredContent"]["code"] == *code);
+        let failures = tried.filter(|_| !wrong).map(|window| {
             self.failures
                 .lock()
                 .unwrap()
@@ -1399,10 +1404,13 @@ impl ComputerUse {
             // Opening Finder itself shows no window; the home folder does.
             request["urls"] = json!(["~"]);
         }
+        let running = application.pid.is_some() && !is(CONTROL_CENTER);
         let answer = self.driver("launch_app", &request).await?;
         let none = || {
             failed(if is(CONTROL_CENTER) {
                 format!("{} closed before it could be read, as it does when another window is clicked. Read it again.", application.name)
+            } else if running {
+                format!("{} is running but has no window open. Open one with launch_app and urls: a page in a browser, a file in another application.", application.name)
             } else {
                 format!("{} opened without a window. It may still be starting: read it again in a moment.", application.name)
             })
@@ -1418,7 +1426,7 @@ impl ComputerUse {
             if !windows.is_empty() {
                 return Ok((pid, windows));
             }
-            if started.elapsed() >= OPENING {
+            if started.elapsed() >= if running { REOPENING } else { OPENING } {
                 return Err(none());
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
