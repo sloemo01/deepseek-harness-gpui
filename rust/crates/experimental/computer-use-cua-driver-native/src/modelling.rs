@@ -148,7 +148,6 @@ pub struct Blender {
 impl Blender {
     /// The Blender of the chat `session`, in `folder`.
     pub fn new(folder: &Path, session: &str) -> Self {
-        // macOS takes at most 103 bytes for the path of a socket.
         let name: String = Sha256::digest(session).iter().take(4).map(|byte| format!("{byte:02x}")).collect();
         Self { socket: folder.join(format!("b{name}")), listener: None, line: None, asked: 0 }
     }
@@ -222,7 +221,9 @@ impl Blender {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
             _ => {}
         }
-        let listener = UnixListener::bind(&self.socket)?;
+        let listener = in_folder_of(&self.socket, |name| std::os::unix::net::UnixListener::bind(name))?;
+        listener.set_nonblocking(true)?;
+        let listener = UnixListener::from_std(listener)?;
         std::fs::set_permissions(&self.socket, std::fs::Permissions::from_mode(0o600))?;
         Ok(listener)
     }
@@ -330,6 +331,43 @@ fn closed(line: &Line) -> bool {
     let mut byte = [0];
     // What is there to read is a late answer.
     line.read.buffer().is_empty() && matches!(line.read.get_ref().try_read(&mut byte), Ok(0))
+}
+
+/// Use the socket `path` by its name alone. The path of a socket may have at
+/// most 103 bytes on macOS, and DSH's folder is longer than that on many Macs.
+/// `work` runs on a thread of its own, whose folder is the socket's.
+#[cfg(target_os = "macos")]
+fn in_folder_of<T: Send>(path: &Path, work: impl FnOnce(&Path) -> std::io::Result<T> + Send) -> std::io::Result<T> {
+    let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
+        return Err(std::io::ErrorKind::InvalidInput.into());
+    };
+    std::thread::scope(|scope| {
+        let within = scope.spawn(|| {
+            enter(folder)?;
+            work(Path::new(name))
+        });
+        within.join().unwrap_or_else(|_| Err(std::io::Error::other("the socket could not be opened")))
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn in_folder_of<T: Send>(path: &Path, work: impl FnOnce(&Path) -> std::io::Result<T> + Send) -> std::io::Result<T> {
+    work(path)
+}
+
+/// Make `folder` the working folder of this thread only.
+#[cfg(target_os = "macos")]
+fn enter(folder: &Path) -> std::io::Result<()> {
+    use std::os::unix::ffi::OsStrExt as _;
+    unsafe extern "C" {
+        fn pthread_chdir_np(path: *const std::ffi::c_char) -> std::ffi::c_int;
+    }
+    let folder = std::ffi::CString::new(folder.as_os_str().as_bytes())?;
+    // SAFETY: the string ends with NUL and outlives the call.
+    match unsafe { pthread_chdir_np(folder.as_ptr()) } {
+        0 => Ok(()),
+        _ => Err(std::io::Error::last_os_error()),
+    }
 }
 
 fn runs(pid: i32) -> bool {

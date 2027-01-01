@@ -9,7 +9,9 @@ impl Folder {
     pub(crate) fn new() -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let name = format!("dsh-bl-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = std::env::temp_dir().join(name);
+        // As deep as the folder of the installed application, which is longer
+        // than the path of a socket may be.
+        let folder = std::env::temp_dir().join(name).join("Application Support/DeepSeek Harness GPUI/profile-web/web-backend");
         std::fs::create_dir_all(&folder).unwrap();
         Self(folder)
     }
@@ -17,7 +19,7 @@ impl Folder {
 
 impl Drop for Folder {
     fn drop(&mut self) {
-        _ = std::fs::remove_dir_all(&self.0);
+        _ = std::fs::remove_dir_all(self.0.ancestors().nth(4).unwrap());
     }
 }
 
@@ -28,7 +30,7 @@ pub(crate) fn stand_in(arguments: &[String]) -> i64 {
     std::thread::spawn(move || {
         // The socket is gone once the test ends.
         while Path::new(&path).exists() {
-            if let Ok(stream) = std::os::unix::net::UnixStream::connect(&path)
+            if let Ok(stream) = in_folder_of(Path::new(&path), |name| std::os::unix::net::UnixStream::connect(name))
                 && !serve(stream)
             {
                 return;

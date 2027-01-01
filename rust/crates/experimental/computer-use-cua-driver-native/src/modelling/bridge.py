@@ -422,6 +422,12 @@ def listen_to(connection):
 
 def stay_connected(path):
     """DSH may be closed and opened again while Blender runs."""
+    # The path of a socket may have at most 103 bytes, and DSH's folder is often
+    # longer: this thread, and no other, makes that folder its working folder.
+    folder, name = os.path.split(path)
+    with contextlib.suppress(OSError, AttributeError):
+        if ctypes.CDLL(None).pthread_chdir_np(os.fsencode(folder)) == 0:
+            path = name
     while True:
         with contextlib.suppress(OSError, ValueError):
             connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
