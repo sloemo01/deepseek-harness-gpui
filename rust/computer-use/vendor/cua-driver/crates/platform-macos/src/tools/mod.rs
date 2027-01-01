@@ -25,6 +25,7 @@ mod right_click;
 mod scroll;
 mod select_text;
 mod set_value;
+mod web_select;
 pub(crate) mod set_window_frame;
 mod type_text;
 pub(crate) use type_text::is_chromium_identity;

@@ -2985,8 +2985,12 @@ fn perform_ax_click(
     let page = (watch_page && !foreground && ax_action == "AXPress")
         .then(|| unsafe { crate::ax::web_effect::PageProbe::before_press(pid, element) })
         .flatten();
+    // A page's own button draws its menu elsewhere in the page.
+    let native_menu = wait_for_menu
+        && opens_menu(ax_action, &role)
+        && !super::set_value::is_page_popup(pid, window_id, element);
     // A control that already shows a menu gives the wait nothing to see.
-    let menu_wait = wait_for_menu && opens_menu(ax_action, &role) && {
+    let menu_wait = native_menu && {
         let deadline = std::time::Instant::now() + MENU_OPEN_TIMEOUT;
         unsafe { !menu_beside(element, deadline) }
     };

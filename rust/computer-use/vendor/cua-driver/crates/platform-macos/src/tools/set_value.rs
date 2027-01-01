@@ -9,8 +9,8 @@
 //!   popup's `AXMenu`) whose AXTitle or AXValue matches `value`
 //!   (case-insensitive) and AXPress it.  AppKit and Chromium popups publish
 //!   their items only while the menu is open, so the menu is opened for the
-//!   selection and closed again.  Safari `<select>` elements are set through
-//!   `osascript do JavaScript` instead.  In the background no menu is opened
+//!   selection and closed again.  The `<select>` of a WebKit page is chosen by
+//!   typing into the closed control (`web_select`).  In the background no menu is opened
 //!   while another app's window covers the popup's window: the menu would
 //!   bring the window above the user's, so the call is refused.
 //!
@@ -60,7 +60,7 @@ static DEF: std::sync::OnceLock<ToolDef> = std::sync::OnceLock::new();
 fn def() -> &'static ToolDef {
     DEF.get_or_init(|| ToolDef {
         name: "set_value".into(),
-        description: "Set an element's value by `element_token`. A popup button / select dropdown: selects the menu item whose title or value matches `value` (case-insensitive). Safari `<select>` is set through the DOM; a background Chromium `<select>` is chosen by typing the option's label into the closed control. AppKit popups list items only while open, so the menu is opened, the item pressed and the menu closed again. In the background a menu is never opened while another app's window covers the popup's window, because opening it brings the window above the user's. There the item is chosen by typing its title into the closed popup (AppKit type-select, `popup_route:\"type_select\"`, read back). AppKit applies type-select only in an app it counts as active, so an app that does not is made to count itself active for the length of the typing by an in-app activation (the user's app stays frontmost and keeps the keyboard; nothing is raised). Otherwise the call is refused with `background_unavailable` (reason `popup_menu_would_raise_window`, `type_select` says why) and nothing changes. If the app raises its window or activates itself anyway, the driver puts the user's window back and reports it in `user_disturbance`. An unknown value lists the options. A native app's own non-secure single-line text fields: select the whole value, type its replacement and end editing. Other elements: write AXValue (sliders, steppers, date pickers, search and secure fields, and any browser or web field, sent no keys). `committed` distinguishes an ended typed edit with the value in place from `not_committed` or an AX-only `unproven` readback. Committed does not mean saved to disk.\n\
+        description: "Set an element's value by `element_token`. A popup button / select dropdown: selects the menu item whose title or value matches `value` (case-insensitive). The `<select>` of a Safari page, and of a Chromium page in the background, is chosen by typing the option's label into the closed control. AppKit popups list items only while open, so the menu is opened, the item pressed and the menu closed again. In the background a menu is never opened while another app's window covers the popup's window, because opening it brings the window above the user's. There the item is chosen by typing its title into the closed popup (AppKit type-select, `popup_route:\"type_select\"`, read back). AppKit applies type-select only in an app it counts as active, so an app that does not is made to count itself active for the length of the typing by an in-app activation (the user's app stays frontmost and keeps the keyboard; nothing is raised). Otherwise the call is refused with `background_unavailable` (reason `popup_menu_would_raise_window`, `type_select` says why) and nothing changes. If the app raises its window or activates itself anyway, the driver puts the user's window back and reports it in `user_disturbance`. An unknown value lists the options. A native app's own non-secure single-line text fields: select the whole value, type its replacement and end editing. Other elements: write AXValue (sliders, steppers, date pickers, search and secure fields, and any browser or web field, sent no keys). `committed` distinguishes an ended typed edit with the value in place from `not_committed` or an AX-only `unproven` readback. Committed does not mean saved to disk.\n\
             \n\
             A LibreOffice Calc cell ignores AXValue writes, so set_value on a cell goes to it through the Name Box with keys posted to its window (Cmd+Shift+F5, the address, Return), types the value and Return (an empty value clears the cell), and reads the cell back into cell_value; the app stays in the background. On the Name Box itself the value is a cell address to go to. A value with Tab or Return is refused: one cell takes one entry.\n\
             \n\
@@ -417,7 +417,14 @@ impl Tool for SetValueTool {
                     }
                     result
                 }
-                None => ToolResult::error(format!("set_value failed: {e}")),
+                None => {
+                    let result = ToolResult::error(format!("set_value failed: {e}"));
+                    if e.is::<NoSuchOption>() {
+                        result.with_structured(serde_json::json!({ "code": "no_such_option" }))
+                    } else {
+                        result
+                    }
+                }
             },
             Err(e) => ToolResult::error(format!("Task error: {e}")),
         }
@@ -1214,8 +1221,9 @@ struct SetValueOutcome {
     /// How a popup item was chosen when it was not by pressing a menu item
     /// (`"type_select"`).
     popup_route: Option<&'static str>,
-    /// The value was reached by increments and decrements. What it reads then
-    /// comes from the control itself, also in a page.
+    /// The value was reached by increments and decrements, or by typing into a
+    /// closed `<select>`. What it reads then comes from the control itself,
+    /// also in a page.
     stepped: bool,
 }
 
@@ -1297,7 +1305,7 @@ fn set_value_blocking(
             path: "ax",
             delivered: None,
             popup_route: choice.route,
-            stepped: false,
+            stepped: choice.route == Some("web_type_select"),
         })
     } else if let WritePlan::Retype(end) = plan {
         match retype_blocking(
@@ -2073,7 +2081,11 @@ fn dismiss_popup_menu(popup: AXUIElementRef, pid: i32) {
 /// `aria-haspopup`, which draws its menu or dialog inside the page, and not
 /// of a `<select>`, whose menu is a native one. Chromium gives both the role
 /// `AXPopUpButton`; only a `<select>` has a value and lists its options.
+/// WebKit calls the popup of a `<select>` "false".
 fn opens_in_page(popup: Option<&str>, value: Option<&str>, child_roles: &[String]) -> bool {
+    if popup == Some("false") {
+        return false;
+    }
     matches!(popup, Some("dialog" | "listbox" | "tree" | "grid"))
         || (value.is_none_or(|value| value.trim().is_empty())
             && !child_roles
@@ -2099,7 +2111,7 @@ fn page_popup(element: AXUIElementRef) -> bool {
 /// Whether `element`, an `AXPopUpButton`, is part of a web page, in Chromium
 /// as in Safari. The browser's own toolbar popups have no web-area ancestor
 /// and do not match.
-fn in_page(pid: i32, window_id: u32, element: AXUIElementRef) -> bool {
+pub(super) fn in_page(pid: i32, window_id: u32, element: AXUIElementRef) -> bool {
     super::type_text::target_in_web_area(pid, Some((element as usize, None)), Some(window_id))
 }
 
@@ -2165,6 +2177,19 @@ impl std::fmt::Display for PopupMenuWouldRaise {
 
 impl std::error::Error for PopupMenuWouldRaise {}
 
+/// A popup has no option with the wanted text. The control works; another
+/// route would not find the option either.
+#[derive(Debug)]
+pub(super) struct NoSuchOption(pub String);
+
+impl std::fmt::Display for NoSuchOption {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for NoSuchOption {}
+
 /// Refusal for a background press or show-menu on `element` when it would
 /// open a popup menu that raises the window: a Chromium `<select>` always
 /// (its window stays raised), any other popup button while another app's
@@ -2207,7 +2232,7 @@ pub(super) fn background_popup_open_refusal(
 
 /// What a popup shows: its `AXValue` (the selected item's title), or its
 /// `AXTitle` when it reports no value.
-fn popup_shown_value(popup: AXUIElementRef) -> String {
+pub(super) fn popup_shown_value(popup: AXUIElementRef) -> String {
     match unsafe { copy_string_attr(popup, "AXValue") } {
         Some(value) if !value.is_empty() => value,
         _ => unsafe { copy_string_attr(popup, "AXTitle") }.unwrap_or_default(),
@@ -2215,9 +2240,14 @@ fn popup_shown_value(popup: AXUIElementRef) -> String {
 }
 
 /// Whether a popup showing `shown` shows the item `wanted` (case and
-/// surrounding whitespace ignored, as `matching_option` compares).
-fn shows_item(shown: &str, wanted: &str) -> bool {
-    shown.trim().to_lowercase() == wanted.trim().to_lowercase()
+/// surrounding whitespace ignored, as `matching_option` compares; a page may
+/// have other spaces between words).
+pub(super) fn shows_item(shown: &str, wanted: &str) -> bool {
+    let words = |text: &str| {
+        let words: Vec<_> = text.split_whitespace().collect();
+        words.join(" ").to_lowercase()
+    };
+    words(shown) == words(wanted)
 }
 
 /// AppKit applies a type-select once typing pauses for its type-select
@@ -2229,7 +2259,7 @@ const TYPE_SELECT_POLL: std::time::Duration = std::time::Duration::from_millis(5
 /// the first whitespace or control character. A space (like Return or an
 /// arrow key) opens the menu of a focused popup, and the words before it
 /// usually pick the item already. Empty when the title starts with one.
-fn type_select_keys(title: &str) -> Vec<char> {
+pub(super) fn type_select_keys(title: &str) -> Vec<char> {
     title
         .trim()
         .chars()
@@ -2424,7 +2454,7 @@ fn shown_while_inactive(
 /// Type one character to `pid`: its own key on the current layout when it has
 /// one (type-select reads the key's characters, case-insensitively), its
 /// Unicode text otherwise.
-fn press_type_select_key(pid: i32, key: char) -> anyhow::Result<()> {
+pub(super) fn press_type_select_key(pid: i32, key: char) -> anyhow::Result<()> {
     let name = key.to_lowercase().to_string();
     if key.is_ascii_alphanumeric() {
         if let Ok(()) = crate::input::keyboard::press_key(pid, &name, &[]) {
@@ -2644,20 +2674,21 @@ fn select_popup_option(
     ) {
         return Ok(PopupChoice::sent(detail));
     }
+    if super::web_select::is_closed(pid, window_id, element) {
+        return super::web_select::choose(element, element_index, pid, window_id, value).map(
+            |chosen| PopupChoice {
+                detail: chosen.detail,
+                verified: Some(true),
+                changed: Some(chosen.changed),
+                route: Some("web_type_select"),
+            },
+        );
+    }
     let mut options = popup_options(element);
     let mut opened_menu = false;
     let mut press_thread = None;
 
     if matching_option(&option_pairs(&options), value).is_none() {
-        // Safari/WebKit: no AX children while the popup is closed. Set the
-        // <select> through the DOM instead of opening a menu.
-        if options.is_empty() {
-            let app_name = crate::apps::get_app_name_for_pid(pid).unwrap_or_default();
-            if app_name == "Safari" {
-                return set_select_via_js(element_index, element_title, value)
-                    .map(PopupChoice::sent);
-            }
-        }
         // AppKit NSPopUpButton and Chromium <select> publish their items only
         // while the menu is open (a closed Chromium popup lists just the
         // selected one). Open it, wait for the full list, press the match,
@@ -2798,11 +2829,11 @@ fn select_popup_option(
             if opened_menu {
                 dismiss_popup_menu(element, pid);
             }
-            Err(anyhow::anyhow!(
+            Err(anyhow::Error::new(NoSuchOption(format!(
                 "No option matching '{value}' in AXPopUpButton [{element_index}] \
                  \"{element_title}\". Available: [{}]",
                 describe_available(&options)
-            ))
+            ))))
         }
     };
     // The opening AXPress returns once the menu is closed or its timeout
@@ -2829,6 +2860,9 @@ mod page_popup_tests {
         // `<button aria-haspopup="dialog">` and `="menu"`, with an icon.
         assert!(opens_in_page(Some("dialog"), None, &[]));
         assert!(opens_in_page(Some("menu"), Some(""), &roles(&["AXImage"])));
+        // A WebKit `<select>` that shows an empty option, and its own button.
+        assert!(!opens_in_page(Some("false"), Some(""), &[]));
+        assert!(opens_in_page(Some("menu"), Some(""), &[]));
         // A closed and an open `<select>`, and one that shows an empty option.
         assert!(!opens_in_page(None, Some("Blue"), &roles(&["AXMenuItem"])));
         assert!(!opens_in_page(
@@ -3203,128 +3237,6 @@ mod popup_option_tests {
     fn matches_value_when_title_differs() {
         let options = vec![("Duplicate of".to_owned(), "dup".to_owned())];
         assert_eq!(matching_option(&options, "DUP"), Some(0));
-    }
-}
-
-// ── Safari JavaScript fallback ───────────────────────────────────────────────
-
-/// Set an HTML `<select>` value in Safari via `osascript do JavaScript`.
-/// Searches all `<select>` elements for an `<option>` whose text or value matches
-/// `value` (case-insensitive), then sets it and dispatches a `change` event.
-fn set_select_via_js(
-    element_index: usize,
-    element_title: &str,
-    value: &str,
-) -> anyhow::Result<String> {
-    crate::apple_events::ensure_permitted("com.apple.Safari", "Safari")
-        .map_err(|r| anyhow::anyhow!("{}: {}", r.code, r.reason))?;
-    // Percent-encode the lowercased value using only unreserved URL characters
-    // as the allowed set, matching the Swift reference's percent-encoding approach.
-    // This makes the string safe to embed in both a JS single-quoted string
-    // (via decodeURIComponent) and an AppleScript double-quoted string.
-    let v_low = value.to_lowercase();
-    let v_encoded = percent_encode_unreserved(&v_low);
-
-    // JavaScript that matches the Swift reference verbatim.
-    let js = format!(
-        "(function(){{\
-         var v=decodeURIComponent('{v_encoded}');\
-         var ss=document.querySelectorAll('select'),opts=[];\
-         for(var i=0;i<ss.length;i++){{\
-         for(var j=0;j<ss[i].options.length;j++){{\
-         var t=ss[i].options[j].text.toLowerCase(),\
-         u=ss[i].options[j].value.toLowerCase();\
-         opts.push(t+'|'+u);\
-         if(t===v||u===v){{\
-         ss[i].value=ss[i].options[j].value;\
-         ss[i].dispatchEvent(new Event('change',{{bubbles:true}}));\
-         return 'SET:'+ss[i].value;}}}}\
-         }}return 'NOTFOUND:'+opts.join(',');\
-         }})()"
-    );
-
-    let apple_script =
-        format!("tell application \"Safari\" to do JavaScript \"{js}\" in front document");
-
-    // Spawn osascript with a 10-second deadline. A stuck Safari permission
-    // prompt or unresponsive renderer can cause wait() to block indefinitely,
-    // which would stall the MCP tool handler permanently.
-    // `tell application "Safari"` starts Safari if it is not running, with
-    // osascript's environment; never hand it the driver's.
-    let mut child = crate::apps::launch_env::isolate_command(&mut std::process::Command::new(
-        "/usr/bin/osascript",
-    ))
-    .arg("-e")
-    .arg(&apple_script)
-    .stdout(std::process::Stdio::piped())
-    .stderr(std::process::Stdio::piped())
-    .spawn()
-    .map_err(|e| anyhow::anyhow!("osascript launch failed: {e}"))?;
-
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) => {
-                if std::time::Instant::now() >= deadline {
-                    let _ = child.kill();
-                    anyhow::bail!("osascript timed out after 10 seconds");
-                }
-                std::thread::sleep(std::time::Duration::from_millis(50));
-            }
-            Err(e) => anyhow::bail!("osascript wait error: {e}"),
-        }
-    }
-    let out = child
-        .wait_with_output()
-        .map_err(|e| anyhow::anyhow!("osascript output error: {e}"))?;
-
-    let raw = String::from_utf8_lossy(&out.stdout).trim().to_string();
-
-    if let Some(dom_val) = raw.strip_prefix("SET:") {
-        Ok(format!(
-            "✅ Set select [{element_index}] '{element_title}' to '{value}' via \
-             Safari JavaScript (DOM value: \"{dom_val}\")."
-        ))
-    } else if let Some(available) = raw.strip_prefix("NOTFOUND:") {
-        anyhow::bail!(
-            "No <option> matching '{value}' found in any <select>. \
-             Available (text|value): {available}"
-        )
-    } else if raw.is_empty() && !out.status.success() {
-        let err_text = String::from_utf8_lossy(&out.stderr);
-        anyhow::bail!("osascript failed: {}", err_text.trim())
-    } else {
-        anyhow::bail!(
-            "JavaScript returned unexpected output: {}",
-            &raw[..raw.len().min(200)]
-        )
-    }
-}
-
-// ── Percent-encoding helper ──────────────────────────────────────────────────
-
-/// Percent-encode a string, leaving only unreserved URL characters (`-._~` +
-/// alphanumerics) unencoded.  Matches the Swift reference's approach.
-fn percent_encode_unreserved(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() * 3);
-    for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || b == b'-' || b == b'.' || b == b'_' || b == b'~' {
-            out.push(b as char);
-        } else {
-            out.push('%');
-            out.push(hex_digit(b >> 4));
-            out.push(hex_digit(b & 0xF));
-        }
-    }
-    out
-}
-
-fn hex_digit(n: u8) -> char {
-    match n {
-        0..=9 => (b'0' + n) as char,
-        10..=15 => (b'A' + n - 10) as char,
-        _ => '0',
     }
 }
 

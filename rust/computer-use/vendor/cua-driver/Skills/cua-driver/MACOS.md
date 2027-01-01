@@ -126,7 +126,7 @@ connecting `cua-driver mcp --socket <path>`. MCP's auto-started daemon does not
 enable this protection, and the flag is serve-only. Only explicitly granted
 Automation targets may receive scripting actions: background Save (including
 hotkeys), Finder rename, browser Apple Events JavaScript and browser quit for
-JavaScript setup, and Safari select updates. Ungranted or unknown consent
+JavaScript setup. Ungranted or unknown consent
 refuses immediately with `automation_consent_required`, naming the app and
 System Settings > Privacy & Security > Automation; no scripting action or
 keyboard fallback is sent. Grant consent with the user's authorization before
@@ -618,6 +618,12 @@ window that another app's window covers:
 - A web `<select>` in Chrome or an Electron app: `set_value` types the
   option's text into the closed control and the menu never opens. A
   `click` on it is refused (`select_menu_would_raise_window`).
+- A web `<select>` in Safari or another WebKit page: `set_value` types the
+  first word of the option's text into the closed control, then its first
+  letter again until the option shows (`popup_route: "web_type_select"`).
+  WebKit does not list the options of a closed control; when there is no
+  such option, the answer (`no_such_option`) names those that begin with the
+  same letter, and the control shows what it did before.
 - A native popup button (`AXPopUpButton`): AppKit lists its items only
   while the menu is open. `set_value` chooses the item by typing its title
   into the closed popup (AppKit type-select) when the app takes it, and
