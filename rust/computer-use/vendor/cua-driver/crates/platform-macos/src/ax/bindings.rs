@@ -187,6 +187,23 @@ pub unsafe fn is_attribute_settable(element: AXUIElementRef, attr_name: &str) ->
         && settable != 0
 }
 
+/// A CFString's text, with U+FFFD for each half of a surrogate pair that
+/// stands alone. An application can cut an emoji in half, and `to_string`
+/// panics on the half that is left.
+pub(crate) fn lossy_string(string: &CFStr) -> String {
+    use core_foundation::{base::CFRange, string::CFStringGetCharacters};
+    let length = string.char_len();
+    let mut utf16 = vec![0_u16; length as usize];
+    unsafe {
+        CFStringGetCharacters(
+            string.as_concrete_TypeRef(),
+            CFRange::init(0, length),
+            utf16.as_mut_ptr(),
+        );
+    }
+    String::from_utf16_lossy(&utf16)
+}
+
 /// Copy a string attribute from an AX element. Returns `None` on any error.
 ///
 /// # Safety
@@ -205,7 +222,7 @@ pub unsafe fn copy_string_attr(element: AXUIElementRef, attr_name: &str) -> Opti
         return None;
     }
     let s = CFStr::wrap_under_create_rule(value as _);
-    Some(s.to_string())
+    Some(lossy_string(&s))
 }
 
 /// Copy the `AXURL` attribute (a `CFURL`) as its absolute URL string.
@@ -336,7 +353,7 @@ pub(crate) unsafe fn coerce_stringish_value(value: CFTypeRef) -> Option<Stringis
     use core_foundation::number::CFNumber;
     let type_id = core_foundation::base::CFGetTypeID(value);
     if type_id == CFStr::type_id() {
-        let string = CFStr::wrap_under_get_rule(value as _).to_string();
+        let string = lossy_string(&CFStr::wrap_under_get_rule(value as _));
         return Some(StringishAttrValue {
             string_value: Some(string.clone()),
             state_value: string,
@@ -1683,6 +1700,21 @@ mod tests {
 
     use crate::windows::WindowSpaceView;
     use core_foundation::{boolean::CFBoolean, number::CFNumber};
+
+    #[test]
+    fn half_an_emoji_does_not_stop_a_read() {
+        use core_foundation::string::CFStringCreateWithCharacters;
+        let read = |utf16: &[u16]| unsafe {
+            let made =
+                CFStringCreateWithCharacters(std::ptr::null(), utf16.as_ptr(), utf16.len() as _);
+            lossy_string(&CFStr::wrap_under_create_rule(made))
+        };
+        let whole: Vec<u16> = "Päge 🐳\0x".encode_utf16().collect();
+        assert_eq!(read(&whole), "Päge 🐳\0x");
+        let cut = whole.iter().position(|unit| *unit == 0xDC33).unwrap();
+        assert_eq!(read(&whole[..cut]), "Päge \u{FFFD}");
+        assert_eq!(read(&[]), "");
+    }
 
     /// A fake AX element: (AXRole, `_AXUIElementGetWindow`).
     type Fake = (&'static str, Option<u32>);

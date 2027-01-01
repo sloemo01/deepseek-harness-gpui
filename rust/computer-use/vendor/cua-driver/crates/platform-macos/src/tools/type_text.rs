@@ -1361,6 +1361,59 @@ pub(super) fn is_chromium_embedder(pid: i32) -> bool {
     is_chromium_identity(&bundle_id) || crate::browser::electron_js::ElectronJs::is_electron(pid)
 }
 
+/// Whether `element` is the day, hour or another part that Chromium puts inside
+/// a date or time field. A number stepper has the same role outside of one.
+pub(super) fn is_date_or_time_part(element: AXUIElementRef) -> bool {
+    use crate::ax::bindings::copy_element_attr;
+    use core_foundation::base::CFTypeRef;
+    const MAX_DEPTH: usize = 4;
+    unsafe {
+        if copy_string_attr(element, "AXRole").as_deref() != Some("AXIncrementor") {
+            return false;
+        }
+        let mut parent = copy_element_attr(element, "AXParent");
+        for _ in 0..MAX_DEPTH {
+            let Some(current) = parent else { return false };
+            let role = copy_string_attr(current, "AXRole");
+            let found = matches!(role.as_deref(), Some("AXDateField" | "AXTimeField"));
+            parent = (!found)
+                .then(|| copy_element_attr(current, "AXParent"))
+                .flatten();
+            CFRelease(current as CFTypeRef);
+            if found {
+                return true;
+            }
+        }
+        if let Some(rest) = parent {
+            CFRelease(rest as CFTypeRef);
+        }
+    }
+    false
+}
+
+/// [`is_date_or_time_part`] for the element that the keys go to: the addressed
+/// one, or the focused one of the window.
+fn types_into_date_or_time_part(
+    pid: i32,
+    window_id: Option<u32>,
+    element_ptr: Option<usize>,
+) -> bool {
+    if let Some(element) = element_ptr {
+        return is_date_or_time_part(element as AXUIElementRef);
+    }
+    let focused = unsafe {
+        match window_id {
+            Some(wid) => crate::ax::exact_target::focused_element_in_window(pid, wid),
+            None => focused_element_of_pid(pid),
+        }
+    };
+    focused.is_some_and(|element| {
+        let found = is_date_or_time_part(element);
+        unsafe { CFRelease(element as core_foundation::base::CFTypeRef) };
+        found
+    })
+}
+
 /// Longest text sent as one key pair per character (about 20 ms each, so 40 s): a longer text keeps the
 /// batched Unicode path, whose cost does not grow per character, as before.
 const REAL_KEY_MAX_CHARS: usize = 2000;
@@ -1485,7 +1538,13 @@ fn cgevent_type_verified(
     // Every key press first checks that no sibling window holds the focus; a
     // send stopped that way returns how many characters it posted.
     // A Chromium browser in the background drops Unicode-payload keys on key
-    // code 0 but takes real key codes (see `type_text_while_keys`).
+    // code 0 but takes real key codes (see `type_text_while_keys`). The parts
+    // of its date and time fields take nothing else, in front either.
+    let element_ptr = element_ptr_and_idx.map(|(element, _)| element);
+    let key_codes = key_codes
+        || (!is_terminal_target
+            && is_chromium_embedder(pid)
+            && types_into_date_or_time_part(pid, window_id, element_ptr));
     let real_keys = key_codes
         || sends_real_key_codes(
             settle_ms,

@@ -2774,6 +2774,24 @@ fn perform_ax_click(
     let role = unsafe { copy_string_attr(element, "AXRole") }.unwrap_or_default();
     let title = unsafe { shown_title(element) };
 
+    // The parts of a date or time field in a Chromium page take keyboard focus
+    // from a click. A press does nothing there, even where one is advertised.
+    // If the focus write fails, the click goes on as for any other element.
+    if ax_action == "AXPress"
+        && modifiers.is_empty()
+        && super::type_text::is_date_or_time_part(element)
+    {
+        if let Ok(focused) = focus_text_entry(
+            (element_ptr, idx),
+            (pid, window_id),
+            (role.as_str(), title.as_str()),
+            None,
+            foreground,
+        ) {
+            return Ok(focused);
+        }
+    }
+
     // A click on an AppKit collection item is frequently represented by a
     // label child or row that does not advertise AXPress. Prefer a bounded,
     // read-back-verified AXSelected write over dispatching a known hollow press

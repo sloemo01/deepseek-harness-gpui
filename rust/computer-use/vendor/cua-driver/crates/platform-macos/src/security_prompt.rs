@@ -234,8 +234,14 @@ fn process_name(pid: i32) -> Option<String> {
     Some(String::from_utf8_lossy(&buffer[..length]).into_owned())
 }
 
-/// Whether UserNotificationCenter's window `window_id` asks for consent.
+/// Whether UserNotificationCenter's window `window_id` asks for consent. Its
+/// invisible helper window has no content to read, and would otherwise count
+/// as an alert that could not be read, next to every alert it shows.
 fn is_consent_window(pid: i32, window_id: u32) -> bool {
+    if crate::windows::describe_window(window_id).is_some_and(|window| window.is_invisible_helper())
+    {
+        return false;
+    }
     security_prompt::is_consent_alert(alert_content(pid, window_id).as_ref(), consent_labels())
 }
 
@@ -341,9 +347,9 @@ unsafe fn read_string(
         CFRelease(value);
         return Some(None);
     }
-    Some(Some(
-        CFString::wrap_under_create_rule(value as _).to_string(),
-    ))
+    Some(Some(crate::ax::bindings::lossy_string(
+        &CFString::wrap_under_create_rule(value as _),
+    )))
 }
 
 /// An element's children, or `None` when the read failed.

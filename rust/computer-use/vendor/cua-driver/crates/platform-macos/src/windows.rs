@@ -482,6 +482,17 @@ pub(crate) struct WindowDescription {
     pub(crate) alpha: f64,
 }
 
+impl WindowDescription {
+    /// Whether this is an invisible helper such as the one UserNotificationCenter
+    /// keeps next to its alerts: fully transparent and smaller than any alert.
+    /// One of the two alone does not count, since an alert may be fading in.
+    pub(crate) fn is_invisible_helper(&self) -> bool {
+        self.alpha <= 0.0
+            && self.bounds.width < MIN_MODAL_PANEL_EDGE_PT
+            && self.bounds.height < MIN_MODAL_PANEL_EDGE_PT
+    }
+}
+
 /// Parse one CGWindowList description dictionary.
 fn parse_description(item: core_foundation::base::CFTypeRef) -> Option<WindowDescription> {
     use core_foundation::{
@@ -523,7 +534,9 @@ fn parse_description(item: core_foundation::base::CFTypeRef) -> Option<WindowDes
             .and_then(|v| unsafe {
                 let v = *v;
                 if CFGetTypeID(v) == CFString::type_id() {
-                    Some(CFString::wrap_under_get_rule(v as _).to_string())
+                    Some(crate::ax::bindings::lossy_string(
+                        &CFString::wrap_under_get_rule(v as _),
+                    ))
                 } else {
                     None
                 }
@@ -1110,6 +1123,11 @@ mod tests {
         // UserNotificationCenter's invisible helper: layer 8, alpha 0, 4×4, untitled.
         let helper = window(MODAL_PANEL_LAYER, 0.0, 4.0, 4.0, "");
         assert!(!LayerFilter::ZeroAndModalPanels.admits(&helper));
+        assert!(helper.is_invisible_helper());
+        for (alpha, width, height) in [(0.0, 420.0, 180.0), (0.0, 420.0, 4.0), (0.01, 4.0, 4.0)] {
+            let shown = window(MODAL_PANEL_LAYER, alpha, width, height, "");
+            assert!(!shown.is_invisible_helper(), "{shown:?}");
+        }
         // Each condition alone excludes a layer-8 window.
         assert!(!LayerFilter::ZeroAndModalPanels.admits(&window(
             MODAL_PANEL_LAYER,

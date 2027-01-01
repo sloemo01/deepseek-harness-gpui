@@ -270,7 +270,7 @@ impl NodeAttributes {
                     return Ok(None);
                 }
                 Ok(Some(
-                    CFString::wrap_under_create_rule(value as _).to_string(),
+                    crate::ax::bindings::lossy_string(&CFString::wrap_under_create_rule(value as _)),
                 ))
             }),
             NodeAttributes::Unanswered(_) => None,
@@ -611,7 +611,7 @@ unsafe fn copy_multiple(element: AXUIElementRef, names: &CFArray<CFString>) -> R
 /// anything else (an AXError value, kCFNull, a number) is `None`.
 unsafe fn string_value(value: CFTypeRef) -> Option<String> {
     (CFGetTypeID(value) == CFString::type_id())
-        .then(|| CFString::wrap_under_get_rule(value as _).to_string())
+        .then(|| crate::ax::bindings::lossy_string(&CFString::wrap_under_get_rule(value as _)))
 }
 
 /// [`copy_url_attr`] of one batched slot: a CFURL as its absolute string;
