@@ -72,6 +72,71 @@ pub(super) struct Level {
     pub width: f32,
 }
 
+/// What the slider lies on. On a dark ground light stands out, on a light one
+/// a deeper colour does.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Ground {
+    Dark,
+    Light,
+}
+
+impl Ground {
+    fn thumb(self) -> Hsla {
+        gpui::rgb(if self == Ground::Dark { 0xdcdcdc } else { 0xffffff }).into()
+    }
+
+    /// What surrounds the thumb while it is `grown` px larger: a shadow under it,
+    /// on a light ground a white glow and only a trace of a shadow.
+    fn thumb_shadows(self, grown: f32) -> Vec<BoxShadow> {
+        let shadow = |lightness: f32, alpha: f32, down: f32, blur: f32, spread: f32| BoxShadow {
+            color: gpui::hsla(0.0, 0.0, lightness, alpha),
+            offset: point(px(0.0), px(down + grown)),
+            blur_radius: px(blur + 4.0 * grown),
+            spread_radius: px(spread),
+        };
+        match self {
+            Ground::Dark => vec![shadow(0.0, 0.35, 2.0, 6.0, 0.0)],
+            Ground::Light => vec![shadow(1.0, 0.9, 0.0, 7.0, 2.0), shadow(0.0, 0.06, 1.0, 3.0, 0.0)],
+        }
+    }
+
+    /// Colour of the halo around a lit dot of `color`.
+    fn halo(self, color: Hsla) -> Hsla {
+        if self == Ground::Dark { color } else { gpui::white().alpha(0.85) }
+    }
+
+    /// What a dot of this colour turns into where it is fully lit.
+    fn lit(self, shade: Shade) -> Hsla {
+        match self {
+            Ground::Dark => gpui::rgb(0xffffff).into(),
+            Ground::Light => Shade { light: shade.light * 0.85, ..shade }.color(),
+        }
+    }
+
+    /// How far a dot goes towards [`Ground::lit`] in a flare, under the whale or
+    /// the sign, and in the wake.
+    fn turn(self, flare: f32, body: f32, wake: f32) -> f32 {
+        match self {
+            Ground::Dark => (flare * 0.45 + body * 0.55 + wake * 0.2).min(0.85),
+            Ground::Light => (flare * 0.12 + body + wake * 0.3).min(1.0),
+        }
+    }
+
+    /// How far the other dots step back for the whale and the sign. Light shows
+    /// the whale among bright dots, a deeper colour needs paler ones around it.
+    fn quiet(self, whale: f32, sign: f32) -> f32 {
+        match self {
+            Ground::Dark => 0.55 * sign,
+            Ground::Light => 0.5 * sign.max(whale),
+        }
+    }
+
+    /// Strength of the glow under the dots.
+    fn glow(self) -> f32 {
+        if self == Ground::Dark { 1.0 } else { 0.45 }
+    }
+}
+
 /// Visual family of a level, from its id or name.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Tone {
@@ -114,17 +179,19 @@ impl Tone {
         }
     }
 
-    fn color(self) -> Hsla {
-        let hex = match self {
-            Tone::Off => 0xf2f2f2,
-            Tone::Low => 0x9a9a9a,
-            Tone::Medium => 0xd9a62e,
-            Tone::High => 0xe2792f,
-            Tone::XHigh => 0xe0463b,
-            Tone::Max => 0x3b82f6,
-            Tone::Ultra => 0x8b5cf6,
-            Tone::Persistent => 0x2dd4bf,
+    fn color(self, ground: Ground) -> Hsla {
+        let both = |hex| (hex, hex);
+        let (on_dark, on_light) = match self {
+            Tone::Off => (0xf2f2f2, 0xb7b7b7),
+            Tone::Low => (0x9a9a9a, 0x929292),
+            Tone::Medium => both(0xd9a62e),
+            Tone::High => both(0xe2792f),
+            Tone::XHigh => both(0xe0463b),
+            Tone::Max => both(0x3b82f6),
+            Tone::Ultra => both(0x8b5cf6),
+            Tone::Persistent => (0x2dd4bf, 0x1fb8a5),
         };
+        let hex = if ground == Ground::Dark { on_dark } else { on_light };
         gpui::rgb(hex).into()
     }
 }
@@ -205,11 +272,11 @@ struct Look {
 }
 
 impl Look {
-    fn of(tone: Tone) -> Self {
+    fn of(tone: Tone, ground: Ground) -> Self {
         // Off has no field, so no colour of its own.
         let seen = if tone == Tone::Off { Tone::Low } else { tone };
         Self {
-            shade: Shade::of(seen.color()),
+            shade: Shade::of(seen.color(ground)),
             strength: if tone == Tone::Off { 0.0 } else { 1.0 },
             intensity: tone.intensity(),
         }
@@ -217,9 +284,9 @@ impl Look {
 
     /// The look for a thumb at this fraction of its travel, between two levels a
     /// mix of both.
-    fn at(tones: &[Tone], position: f32) -> Self {
+    fn at(tones: &[Tone], position: f32, ground: Ground) -> Self {
         let place = position.clamp(0.0, 1.0) * tones.len().saturating_sub(1) as f32;
-        let tone = |at: usize| Self::of(tones.get(at).or(tones.last()).copied().unwrap_or(Tone::Low));
+        let tone = |at: usize| Self::of(tones.get(at).or(tones.last()).copied().unwrap_or(Tone::Low), ground);
         let at = place.floor() as usize;
         tone(at).toward(tone(at + 1), smooth(0.0, 1.0, place.fract()))
     }
@@ -283,7 +350,7 @@ thread_local! {
         behind: 0.0,
         speed: 0.0,
         held: 0.0,
-        looks: [Look::of(Tone::Low); 2],
+        looks: [Look::of(Tone::Low, Ground::Dark); 2],
         trail: VecDeque::new(),
         flow: 0.0,
         blink: 0.0,
@@ -332,9 +399,9 @@ impl Motion {
     }
 
     /// Move everything on to `now`, with the thumb on its way to `target`.
-    fn advance(&mut self, now: Instant, target: f32, tones: &[Tone]) {
+    fn advance(&mut self, now: Instant, target: f32, tones: &[Tone], ground: Ground) {
         let tone = tones.get(nearest(target, tones.len())).copied().unwrap_or(Tone::Low);
-        let look = Look::at(tones, target);
+        let look = Look::at(tones, target, ground);
         if !self.initialised || super::motion::reduced() {
             self.spring.snap(target);
             (self.position, self.behind) = (target, 0.0);
@@ -827,8 +894,7 @@ pub(super) fn effort_slider(
     dim_color: Hsla,
     track_color: Hsla,
     track_border: Hsla,
-    thumb_color: Hsla,
-    grip_color: Hsla,
+    ground: Ground,
     pick: Rc<dyn Fn(usize, &mut Window, &mut App)>,
 ) -> impl IntoElement {
     let count = levels.len().max(1);
@@ -899,7 +965,7 @@ pub(super) fn effort_slider(
                         m.pending = None;
                     }
                     let target = m.drag.unwrap_or_else(|| fraction(m.pending.unwrap_or(selected), count));
-                    m.advance(now, target, &tones);
+                    m.advance(now, target, &tones, ground);
                     m.frame()
                 });
             // The field at this distance from the left edge (0) to the thumb (1).
@@ -930,7 +996,7 @@ pub(super) fn effort_slider(
                 let reach = (field_end + GLOW_REACH).min(w);
                 let shine = |x: f32| {
                     let look = look(x / field_end.max(1.0));
-                    look.shade.color().alpha(under_glow(x, field_end, lively(look)) * look.strength * room)
+                    look.shade.color().alpha(under_glow(x, field_end, lively(look)) * look.strength * room * ground.glow())
                 };
                 // Whole pixels of the screen, or a line shows where two slices meet.
                 let (left, scale) = (f32::from(origin.x), window.scale_factor());
@@ -948,6 +1014,8 @@ pub(super) fn effort_slider(
                     });
                 }
                 let mut glows = 0usize;
+                // White halos would cover the dots beside them: those come on top.
+                let mut above = Vec::new();
                 let infinity = (drawn > 0.01).then(|| Infinity::new(field_end, h, drawn * 1.02, swim));
                 let shift = flow % PITCH;
                 let base = (flow / PITCH).floor() as i32;
@@ -961,7 +1029,7 @@ pub(super) fn effort_slider(
                     let d = x / field_end.max(1.0);
                     let visible = density(d);
                     let look = look(d);
-                    let (color, intensity) = (look.shade.color(), lively(look));
+                    let (color, peak, intensity) = (look.shade.color(), ground.lit(look.shade), lively(look));
                     // Dots come in at the left edge and go under the thumb without a step.
                     let fade = look.strength * room * smooth(0.0, PITCH, x - 3.0 + 0.6);
                     if fade < 0.004 {
@@ -992,7 +1060,7 @@ pub(super) fn effort_slider(
                         let edge = ((d - 0.82) / 0.18).clamp(0.0, 1.0);
                         let base = (0.26 + 0.6 * d + 0.25 * edge) * (0.6 + 0.4 * hash(id_x, r, 17));
                         // The other dots step back, so the sign stands out.
-                        let (base, flare) = (base * (1.0 - 0.55 * drawn), flare * (1.0 - 0.7 * drawn));
+                        let (base, flare) = (base * (1.0 - ground.quiet(whale_weight, drawn)), flare * (1.0 - 0.7 * drawn));
                         let lit = (base + flare * (0.35 + 0.65 * intensity) * (0.4 + 0.6 * d) + body * 0.85 + wake * 0.45).min(1.0);
                         if outside_corner(x, y, DOT, h) {
                             continue;
@@ -1004,8 +1072,8 @@ pub(super) fn effort_slider(
                         // rounded corners, where the rectangle clip can't trim them.
                         if glow > 0.18 && glows < MAX_GLOWS && x > TRACK_RADIUS + 4.0 {
                             glows += 1;
-                            let mut halo = color;
-                            halo.a = (glow * 0.75 * fade).min(0.8);
+                            let mut halo = ground.halo(color);
+                            halo.a *= (glow * 0.75 * fade).min(0.8);
                             window.paint_shadows(
                                 cell,
                                 Corners::all(px(1.0)),
@@ -1017,16 +1085,17 @@ pub(super) fn effort_slider(
                                 }],
                             );
                         }
-                        // The core whitens a little at the peak of a flare.
-                        let mut dot = mix(
-                            color,
-                            gpui::rgb(0xffffff).into(),
-                            (flare * 0.45 * intensity + body * 0.55 + wake * 0.2).min(0.85),
-                        );
+                        let mut dot = mix(color, peak, ground.turn(flare * intensity, body, wake));
                         dot.a = (lit * fade).clamp(0.0, 1.0);
-                        window.paint_quad(fill(cell, dot).corner_radii(Corners::all(px(0.8))));
+                        let dot = fill(cell, dot).corner_radii(Corners::all(px(0.8)));
+                        if ground == Ground::Dark {
+                            window.paint_quad(dot);
+                        } else {
+                            above.push(dot);
+                        }
                     }
                 }
+                above.into_iter().for_each(|dot| window.paint_quad(dot));
             }
 
             });
@@ -1039,19 +1108,13 @@ pub(super) fn effort_slider(
             window.paint_shadows(
                 thumb,
                 Corners::all(px(THUMB_RADIUS + grown)),
-                &[BoxShadow {
-                    color: gpui::hsla(0.0, 0.0, 0.0, 0.35),
-                    offset: point(px(0.0), px(2.0 + grown)),
-                    blur_radius: px(6.0 + 4.0 * grown),
-                    spread_radius: px(0.0),
-                }],
+                &ground.thumb_shadows(grown),
             );
-            window.paint_quad(fill(thumb, thumb_color).corner_radii(Corners::all(px(THUMB_RADIUS + grown))));
+            window.paint_quad(fill(thumb, ground.thumb()).corner_radii(Corners::all(px(THUMB_RADIUS + grown))));
             let near = looks[0];
             // At Off the mark is the pale grey of that level.
-            let color = mix(Tone::Off.color(), near.shade.color(), near.strength.clamp(0.0, 1.0));
+            let color = mix(Tone::Off.color(ground), near.shade.color(), near.strength.clamp(0.0, 1.0));
             let dot = 6.0;
-            let _ = grip_color;
             window.paint_quad(
                 fill(
                     Bounds::new(
@@ -1163,7 +1226,7 @@ mod tests {
             let picks = self.picks.clone();
             div().size_full()
                 .child(div().w(px(332.0)).child(effort_slider(levels, vec![Tone::Off, Tone::Low, Tone::Medium, Tone::High],
-                    1, 332.0, color, color, color, color, color, color,
+                    1, 332.0, color, color, color, color, Ground::Dark,
                     Rc::new(move |at, _, _| picks.borrow_mut().push(at)))))
                 .child(div().w_full().h(px(520.0)).child(gpui::kept("effort-stationary-pane", 0, sibling)))
         }
@@ -1235,7 +1298,7 @@ mod tests {
             motion.initialised = false;
             (motion.drag, motion.pending, motion.tone) = (None, None, None);
             (motion.kick, motion.surge) = (0.0, 0.0);
-            motion.advance(now, fraction(at, tones.len()), tones);
+            motion.advance(now, fraction(at, tones.len()), tones, Ground::Dark);
         });
     }
 
@@ -1251,7 +1314,7 @@ mod tests {
             for frame in 1..=96 {
                 let now = start + std::time::Duration::from_micros(8_333 * frame);
                 let next = MOTION.with_borrow_mut(|motion| {
-                    motion.advance(now, fraction(to, 8), &tones);
+                    motion.advance(now, fraction(to, 8), &tones, Ground::Dark);
                     motion.frame()
                 });
                 assert!((next.position - last.position).abs() < 0.12 * way.abs(), "{from} to {to}: the thumb jumps at {frame}");
@@ -1279,11 +1342,11 @@ mod tests {
         motion_at_rest(0, &tones, start);
         for frame in 1..=20 {
             let now = start + std::time::Duration::from_millis(8 * frame);
-            MOTION.with_borrow_mut(|motion| motion.advance(now, 1.0, &tones));
+            MOTION.with_borrow_mut(|motion| motion.advance(now, 1.0, &tones, Ground::Dark));
         }
         let looks = MOTION.with_borrow(Motion::frame).looks;
         assert!(looks[0].shade.chroma > looks[LOOKS / 2].shade.chroma + 0.02);
-        assert!((looks[LOOKS - 1].shade.chroma - Look::of(Tone::Low).shade.chroma).abs() < 0.005);
+        assert!((looks[LOOKS - 1].shade.chroma - Look::of(Tone::Low, Ground::Dark).shade.chroma).abs() < 0.005);
     }
 
     #[test]
@@ -1299,14 +1362,43 @@ mod tests {
 
     #[test]
     fn halfway_between_two_levels_the_colour_is_no_grey() {
-        for (a, b) in [(Tone::Medium, Tone::High), (Tone::XHigh, Tone::Max), (Tone::Max, Tone::Ultra), (Tone::Ultra, Tone::Persistent)] {
-            let (a, b) = (Shade::of(a.color()), Shade::of(b.color()));
-            assert!(a.toward(b, 0.5).chroma > a.chroma.min(b.chroma) * 0.95);
-            assert!((a.hue - b.hue).abs() < 2.4, "the way from {a:?} to {b:?} goes round the colours");
+        for ground in [Ground::Dark, Ground::Light] {
+            for (a, b) in [(Tone::Medium, Tone::High), (Tone::XHigh, Tone::Max), (Tone::Max, Tone::Ultra), (Tone::Ultra, Tone::Persistent)] {
+                let (a, b) = (Shade::of(a.color(ground)), Shade::of(b.color(ground)));
+                assert!(a.toward(b, 0.5).chroma > a.chroma.min(b.chroma) * 0.95);
+                assert!((a.hue - b.hue).abs() < 2.4, "the way from {a:?} to {b:?} goes round the colours");
+            }
+            for tone in [Tone::Low, Tone::Medium, Tone::XHigh, Tone::Max, Tone::Ultra, Tone::Persistent] {
+                let (was, is) = (gpui::Rgba::from(tone.color(ground)), gpui::Rgba::from(Shade::of(tone.color(ground)).color()));
+                assert!((was.r - is.r).abs().max((was.g - is.g).abs()).max((was.b - is.b).abs()) < 0.004, "{tone:?}");
+            }
         }
-        for tone in [Tone::Low, Tone::Medium, Tone::XHigh, Tone::Max, Tone::Ultra, Tone::Persistent] {
-            let (was, is) = (gpui::Rgba::from(tone.color()), gpui::Rgba::from(Shade::of(tone.color()).color()));
-            assert!((was.r - is.r).abs().max((was.g - is.g).abs()).max((was.b - is.b).abs()) < 0.004, "{tone:?}");
+    }
+
+    #[test]
+    fn the_whale_and_the_sign_stand_out_on_both_grounds() {
+        // The dots around them at their densest, just behind the thumb.
+        let plain = 1.0;
+        for (ground, track) in [(Ground::Dark, 0x3c3c40), (Ground::Light, 0xf0f1f3)] {
+            for (tone, whale, sign, body) in [(Tone::Max, 1.0, 0.0, 0.9), (Tone::Ultra, 1.0, 0.0, 0.9), (Tone::Persistent, 0.0, 1.0, 0.5)] {
+                let shade = Shade::of(tone.color(ground));
+                let seen = |dot: Hsla, alpha: f32| Shade::of(mix(gpui::rgb(track).into(), dot, alpha)).light;
+                let around = seen(shade.color(), plain * (1.0 - ground.quiet(whale, sign)));
+                let lit = seen(mix(shade.color(), ground.lit(shade), ground.turn(0.0, body, 0.0)), 1.0);
+                let way = if ground == Ground::Dark { lit - around } else { around - lit };
+                assert!(way > 0.12, "{tone:?} on {ground:?}: {around} around, {lit} lit");
+            }
+        }
+    }
+
+    #[test]
+    fn a_grey_level_takes_no_hue_from_the_next_level() {
+        for ground in [Ground::Dark, Ground::Light] {
+            for tone in [Tone::Off, Tone::Low] {
+                // A grey passes its chroma on and takes the other colour's hue.
+                let chroma = Shade::of(tone.color(ground)).chroma;
+                assert!(chroma < 0.001, "{tone:?} on {ground:?}: {chroma}");
+            }
         }
     }
 

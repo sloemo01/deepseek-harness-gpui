@@ -1824,8 +1824,7 @@ fn controls(view: &View, state: &ModelMenu, hero: &WeakEntity<Hero>, cx: &App) -
             p.alias_label_tertiary.into(),
             p.alias_interactive_bg_hover.into(),
             gpui::Hsla::from(p.alias_label_dimmed).opacity(0.25),
-            gpui::rgb(0xdcdcdc).into(),
-            gpui::rgb(0x8a8a8a).into(),
+            if cx.theme().appearance.is_dark() { super::effort_slider::Ground::Dark } else { super::effort_slider::Ground::Light },
             pick,
         )))
         .into_any_element(),
