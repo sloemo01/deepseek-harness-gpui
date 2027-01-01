@@ -5,7 +5,7 @@
 //! application, without an `AXWindow`, so a read of such a window found no
 //! rows, and looked for the window on other Spaces for seconds first.
 
-use crate::ax::bindings::AXUIElementRef;
+use crate::ax::bindings::{kAXErrorAttributeUnsupported, AXError, AXUIElementRef};
 use crate::ax::exact_target::{parent_of, role_of};
 use crate::ax::snapshot::RetainedElement;
 use crate::windows::{described_in_read, desktop_windows, WindowDescription, WindowInfo};
@@ -57,6 +57,16 @@ impl Surface {
     pub(crate) unsafe fn holds(self, element: AXUIElementRef) -> bool {
         let element = RetainedElement::retain(element as usize);
         top_role(element, role_of, parent_of).as_deref() == Some(self.root())
+    }
+
+    /// What to add to the result when an icon was asked to open and `err`
+    /// came back. Finder opens an icon of the desktop and answers with this
+    /// error all the same, so it does not tell whether the icon opened.
+    pub(crate) fn opened_despite(self, err: AXError) -> Option<&'static str> {
+        (self == Self::Desktop && err == kAXErrorAttributeUnsupported).then_some(
+            "the desktop answers with an error also when an icon opened; list the windows to see \
+             what did",
+        )
     }
 
     /// Why pointer and key input is refused here, and what works instead.
@@ -169,6 +179,13 @@ mod tests {
         assert_eq!(bundle_meant(" Desktop "), Some(FINDER));
         assert_eq!(bundle_meant("com.apple.dock"), Some(DOCK));
         assert_eq!(bundle_meant("Docker Desktop"), None);
+    }
+
+    #[test]
+    fn only_the_desktops_own_error_leaves_an_open_undecided() {
+        assert!(Surface::Desktop.opened_despite(kAXErrorAttributeUnsupported).is_some());
+        assert!(Surface::Desktop.opened_despite(crate::ax::bindings::kAXErrorCannotComplete).is_none());
+        assert!(Surface::Dock.opened_despite(kAXErrorAttributeUnsupported).is_none());
     }
 
     #[test]

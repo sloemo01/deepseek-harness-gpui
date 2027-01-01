@@ -3031,6 +3031,18 @@ fn perform_ax_click(
                 pressed_at,
             });
         }
+        let surface = (ax_action == "AXOpen").then(|| crate::surface::by_id(window_id)).flatten();
+        if let Some(note) = surface.and_then(|surface| surface.opened_despite(err)) {
+            return Ok(AxClickOutcome {
+                summary: format!("✅ Performed AXOpen on [{idx}] {role} \"{title}\"; {note}."),
+                needs_webkit_delay: false,
+                unadvertised: false,
+                selection_verified: false,
+                selection_via_pixel: false,
+                page: None,
+                pressed_at,
+            });
+        }
         // Checked before the row-selection fallback, which writes AXSelected
         // on an ancestor: a toggle whose press landed needs no other write.
         if let Some(before) = toggle_before.filter(|_| press_error_may_have_acted(err)) {

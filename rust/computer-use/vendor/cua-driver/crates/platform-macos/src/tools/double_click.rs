@@ -285,6 +285,10 @@ fn ax_double_click(
                  AX error {err}. Take a fresh snapshot before acting again."
             ));
         }
+        let surface = crate::surface::by_id(wid);
+        if let Some(note) = surface.and_then(|surface| surface.opened_despite(err)) {
+            return Ok(format!("AXOpen performed on element [{idx}]; {note}."));
+        }
         if !foreground {
             anyhow::bail!(
                 "AXOpen returned {err} for element [{idx}]; background delivery will not \
