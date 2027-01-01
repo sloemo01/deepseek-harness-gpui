@@ -22,7 +22,7 @@ use crate::access::{
     Application, ApplicationAccess, AskFailure, confirm_foreground, confirm_full_control,
 };
 use crate::catalog::{
-    self, CAPABILITIES, CLOSEUP, DRAW, GESTURE, PARK, PREFIX, STEP_TOOLS, STEPS, SYSTEM_GESTURE, SYSTEM_KEY, TOOLS, Target, Tool,
+    self, BLENDER, CAPABILITIES, CLOSEUP, DRAW, GESTURE, PARK, PREFIX, STEP_TOOLS, STEPS, SYSTEM_GESTURE, SYSTEM_KEY, TOOLS, Target, Tool,
 };
 use crate::gestures;
 use crate::grants::Foreground;
@@ -42,6 +42,7 @@ mod capabilities;
 mod draw;
 mod hint;
 pub mod live;
+mod model;
 mod normalized;
 mod quiet;
 mod system_input;
@@ -229,6 +230,8 @@ pub struct ComputerUse {
     easels: Mutex<Vec<draw::Easel>>,
     /// Drawings that go on while their agent plans.
     ahead: ahead::Ahead,
+    /// The Blender of each chat that models.
+    blenders: model::Blenders,
     board: timing::Board,
 }
 
@@ -319,6 +322,7 @@ impl ComputerUse {
             shown: Mutex::default(),
             easels: Mutex::default(),
             ahead: ahead::Ahead::default(),
+            blenders: model::Blenders::default(),
         }
     }
 
@@ -506,6 +510,9 @@ impl ComputerUse {
             let (content, windows) = self.windows_in_use(&session, &arguments, None).await?;
             return Ok(json!({ "content": content, "structuredContent": { "windows": windows } }));
         }
+        if tool.name == BLENDER {
+            arguments["app"] = json!(crate::modelling::APPLICATION);
+        }
         self.name_process(tool, &session, &mut arguments)?;
         let attended = if !agent.is_subagent() && selects_application(tool, &arguments) {
             clock.asking(self.access.first_use(|question| {
@@ -514,6 +521,9 @@ impl ComputerUse {
         } else { false };
         self.check_permissions().await?;
         let application = match self.resolve(tool, &arguments).await {
+            Err(error) if tool.name == BLENDER && error.message.starts_with(NO_APPLICATION) => {
+                return Err(failed("Blender is not installed on this Mac. Tell the person; it is free at blender.org.".into()));
+            }
             // A page or a document is often named instead of its application.
             Err(mut error) if error.message.starts_with(NO_APPLICATION) => {
                 let named = arguments["app"].as_str();
@@ -544,6 +554,9 @@ impl ComputerUse {
                 apps::end(self, &application.id());
             });
             clock.asking(admitted).await?;
+        }
+        if tool.name == BLENDER {
+            return self.model(&call, &application, full, &arguments, agent, exec, clock).await;
         }
         // Before anything that asks or aims. `scope` is no parameter of DSH's,
         // but the driver would move the real pointer for it.
@@ -2762,6 +2775,7 @@ fn title(tool: &Tool, arguments: &Value) -> String {
             count => format!("{count} strokes"),
         }),
         "get_window_state" => arguments["query"].as_str().map(str::to_owned),
+        BLENDER => arguments["title"].as_str().map(str::to_owned),
         STEPS => arguments["steps"].as_array().map(|steps| {
             let titles = steps.iter().filter_map(|step| Some(catalog::tool(step["tool"].as_str()?)?.title));
             titles.collect::<Vec<_>>().join(", ")

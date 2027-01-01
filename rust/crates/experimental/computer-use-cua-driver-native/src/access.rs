@@ -526,6 +526,57 @@ where
     }
 }
 
+/// Ask whether the agent may run Python in Blender for the rest of the chat.
+/// Control of Blender's window does not say that: code also reaches files.
+pub(crate) async fn confirm_code<F>(
+    application: &Application,
+    ask: impl FnOnce(Value) -> F,
+) -> Result<(), HarnessError>
+where
+    F: Future<Output = Result<Value, AskFailure>>,
+{
+    const ID: &str = "cua-blender-code";
+    const CHAT: &str = "Allow for this chat";
+    let display = json!({
+        "question": {
+            "en": "Let the agent model in Blender with its own Python code for the rest of this chat? The code can also read and change your files.",
+            "zh": "允许智能体在本对话剩余时间内用自己的 Python 代码在 Blender 中建模吗？代码也能读取和更改你的文件。",
+            "ja": "このチャットの残りの間、エージェントが自分の Python コードで Blender のモデリングをすることを許可しますか？コードはファイルの読み取りと変更もできます。",
+            "es": "¿Dejar que el agente modele en Blender con su propio código Python durante el resto de este chat? El código también puede leer y cambiar tus archivos.",
+            "fr": "Laisser l’agent modéliser dans Blender avec son propre code Python pour le reste de ce chat ? Le code peut aussi lire et modifier vos fichiers.",
+            "de": "Dem Agenten für den Rest dieses Chats erlauben, in Blender mit eigenem Python-Code zu modellieren? Der Code kann auch Ihre Dateien lesen und ändern.",
+            "ru": "Разрешить агенту до конца этого чата моделировать в Blender с помощью своего кода на Python? Код также может читать и изменять ваши файлы.",
+            "pt": "Deixar o agente modelar no Blender com o próprio código Python pelo resto deste chat? O código também pode ler e alterar seus arquivos.",
+        },
+        "approve": {
+            "en": CHAT, "zh": "允许本对话", "ja": "このチャットで許可", "es": "Permitir en este chat",
+            "fr": "Autoriser pour ce chat", "de": "Für diesen Chat erlauben", "ru": "Разрешить в этом чате",
+            "pt": "Permitir neste chat",
+        },
+    });
+    let question = json!({ "questions": [{
+        "id": ID, "question": display["question"]["en"],
+        "options": [{ "label": CHAT }, { "label": DENY }],
+        "intent": { "kind": "approval", "approve": CHAT, "reject": DENY,
+                    "subject": { "name": application.name }, "display": display },
+    }] });
+    let refused = || {
+        HarnessError::harness(
+            "Running code in Blender was not approved. Do not retry this request; work in Blender's window with the other tools, or ask the person how to go on.",
+            "CODE_NOT_APPROVED",
+        )
+    };
+    match ask(question).await {
+        Ok(answer) if chosen(&answer, ID).as_deref() == Some(CHAT) => Ok(()),
+        Ok(_) => Err(refused()),
+        Err(AskFailure::Failed(error)) => Err(error),
+        Err(AskFailure::Unavailable(message)) => {
+            Err(HarnessError::harness(message, "APP_APPROVAL_UNAVAILABLE"))
+        }
+        Err(_) => Err(refused()),
+    }
+}
+
 fn not_approved() -> HarnessError {
     HarnessError::harness(
         "Foreground control was not approved. Stay in the background; do not retry this request.",

@@ -15,6 +15,7 @@ pub mod helper;
 pub mod interrupt;
 mod looks;
 mod marks;
+pub mod modelling;
 mod observation;
 mod outcome;
 pub mod provider;

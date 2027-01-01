@@ -33,3 +33,9 @@ With `ahead`, the call answers once the first stroke shows and the rest is drawn
 `closeup` in `draw` names the part of the window the result shows. The tool `closeup` returns a part of the window at the screen's own size, with rulers in units of the canvas or in pixels of the window's picture, and the colours at given points. It comes from the helper; when the helper cannot take it, DSH cuts it out of the window's picture.
 
 Drawing needs Screen Recording. DSH takes the pictures it compares itself; the model gets only the one in the result.
+
+## Modelling in Blender
+
+`blender` runs the agent's Python in a Blender that DSH opens for the chat in the background. It is offered when Blender is in an Applications folder. Code can also read and change files, so DSH asks once per chat, apart from the question for Blender's window. A call returns what the code printed or its error, the objects with sizes and mesh faults, and pictures from the named views. It ends after five minutes or when the person stops it; what the code did before stays.
+
+The bridge (`src/modelling/bridge.py`) connects to a socket in DSH's own folder on which only DSH listens, so no other program can send code to it. Its helpers draw strokes of Blender's own sculpt and paint brushes with size and pressure, join solids into one soft mesh, and give a sculpt clean faces, a texture layout and painted maps. Hair and grease pencil brushes take no strokes from code and need the pointer in Blender's window.

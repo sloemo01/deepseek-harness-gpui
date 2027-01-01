@@ -701,6 +701,8 @@ mod tests {
             crate::skill_assets::materialize_skill_assets(&root).expect("materialize");
         assert!(materialized.bundled.join("dsh-doc/SKILL.md").is_file());
         assert!(materialized.bundled.join("computer-use/SKILL.md").is_file());
+        assert!(materialized.bundled.join("computer-use/references/blender-people.md").is_file());
+        assert!(materialized.bundled.join("computer-use/references/blender-skin.md").is_file());
         assert!(materialized.office.join("office/SKILL.md").is_file());
         assert!(
             !materialized.bundled.join("office").exists(),

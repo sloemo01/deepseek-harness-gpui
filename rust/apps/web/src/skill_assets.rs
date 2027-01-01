@@ -17,6 +17,18 @@ pub static SKILL_ASSETS: &[(&str, &str)] = &[
         include_str!("../assets/skills/computer-use/SKILL.md"),
     ),
     (
+        "computer-use/references/blender.md",
+        include_str!("../assets/skills/computer-use/references/blender.md"),
+    ),
+    (
+        "computer-use/references/blender-people.md",
+        include_str!("../assets/skills/computer-use/references/blender-people.md"),
+    ),
+    (
+        "computer-use/references/blender-skin.md",
+        include_str!("../assets/skills/computer-use/references/blender-skin.md"),
+    ),
+    (
         "dsh-doc/SKILL.md",
         include_str!("../assets/skills/dsh-doc/SKILL.md"),
     ),

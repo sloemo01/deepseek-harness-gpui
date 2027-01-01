@@ -1,6 +1,6 @@
 ---
 name: computer-use
-description: Use when operating applications on the user's Mac with the cua_driver_native__ tools, such as opening an app or a recent file, working in menus and dialogs, driving a canvas app such as Blender, drawing or painting in an app such as Photoshop, choosing between background input and the real pointer, or when an action keeps failing. Not needed for files, code or the shell.
+description: Use when operating applications on the user's Mac with the cua_driver_native__ tools, such as opening an app or a recent file, working in menus and dialogs, modelling in Blender, driving a canvas app, drawing or painting in an app such as Photoshop, choosing between background input and the real pointer, or when an action keeps failing. Not needed for files, code or the shell.
 ---
 
 # Operating Mac applications
@@ -132,6 +132,10 @@ Control Center is used like an application: name it "Control Center" in `get_win
 
 - The person can watch the window you work in and press **Take over** to use it themselves. While they control it, your actions there are refused with "A person is controlling this application": do not retry. When they hand it back, read the window again before acting; your earlier rows may be stale.
 - **Stop**, or the stop shortcut, ends your actions at once, and with them full control and every grant.
+
+## Modelling in Blender
+
+Use the `blender` tool where it is offered: it runs Python in Blender, and its pictures and mesh checks show what came out. Read [references/blender.md](references/blender.md) before a detailed model and [references/blender-people.md](references/blender-people.md) before a face or a person; [references/blender-skin.md](references/blender-skin.md) then gives it clean faces, a texture layout and painted skin. Clicks, `gesture` and `draw` in Blender's window are for what needs a real pointer, such as combing hair, for what the person wants to see done by hand, and for a Blender they already have open.
 
 ## Canvas applications
 
