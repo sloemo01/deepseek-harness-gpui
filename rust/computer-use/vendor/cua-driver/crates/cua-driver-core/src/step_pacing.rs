@@ -40,13 +40,16 @@ pub enum StepPacing {
     Single,
     /// A step that another step follows: shortened waits.
     Batched,
+    /// A batched step whose follower looks up its own target and waits for
+    /// it, so this one need not wait long for the window to show a change.
+    Planned,
 }
 
 impl StepPacing {
     pub(crate) fn report_window(self, direct: Duration) -> Duration {
         match self {
             Self::Single => direct,
-            Self::Batched => direct.min(BATCH_REPORT_WINDOW),
+            Self::Batched | Self::Planned => direct.min(BATCH_REPORT_WINDOW),
         }
     }
 }
@@ -89,6 +92,11 @@ pub fn glide_wait_limit(_direct: Duration) -> Duration {
 /// window of a direct call.
 pub fn report_window(direct: Duration) -> Duration {
     current().report_window(direct)
+}
+
+/// Whether the step after this one waits for its own target.
+pub fn follower_waits() -> bool {
+    current() == StepPacing::Planned
 }
 
 #[cfg(test)]

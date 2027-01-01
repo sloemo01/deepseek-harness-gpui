@@ -333,6 +333,26 @@ impl Step {
             (None, None) => "expect",
         }
     }
+
+    /// Whether this step finds its target when it runs, so that `before`
+    /// need not wait for the window to settle. Not for input by position or
+    /// into the focus, for a target `before` also has (the next screen's
+    /// Continue button), or for a check that something is gone: each holds
+    /// too early in a window that has not changed yet.
+    fn waits_for_its_own(&self, before: &Step) -> bool {
+        if let Some(check) = &self.wait_for {
+            return !check.gone;
+        }
+        let Some(action) = &self.action else {
+            return self.expect.first().is_some_and(|check| !check.gone);
+        };
+        let same = before.action.as_ref().is_some_and(|other| {
+            other.element.role == action.element.role
+                && other.element.name == action.element.name
+                && other.args.get("element_token") == action.args.get("element_token")
+        });
+        !same && (!action.element.is_empty() || action.args.get("element_token").is_some())
+    }
 }
 
 struct Plan {
@@ -668,7 +688,8 @@ impl Plan {
         let mut cut_short = None;
         let mut stopped = false;
 
-        for (index, step) in self.steps.into_iter().enumerate() {
+        let mut steps = self.steps.into_iter().enumerate().peekable();
+        while let Some((index, step)) = steps.next() {
             if index > 0 && !self.delay.is_zero() {
                 tokio::select! {
                     () = tokio::time::sleep(self.delay) => {}
@@ -695,10 +716,12 @@ impl Plan {
             } else {
                 // Mark position only. A continuous observer survives the
                 // final step, including a one-element batch.
-                let pacing = if index + 1 < total {
-                    crate::step_pacing::StepPacing::Batched
-                } else {
-                    crate::step_pacing::StepPacing::Single
+                let pacing = match steps.peek() {
+                    None => crate::step_pacing::StepPacing::Single,
+                    Some((_, next)) if next.waits_for_its_own(&step) => {
+                        crate::step_pacing::StepPacing::Planned
+                    }
+                    Some(_) => crate::step_pacing::StepPacing::Batched,
                 };
                 let label = step.label();
                 crate::batch_progress::begin(label);

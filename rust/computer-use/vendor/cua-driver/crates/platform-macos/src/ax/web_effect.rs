@@ -33,6 +33,10 @@ use super::snapshot::RetainedElement;
 /// How long after the press the page may take to show its change. A press the
 /// page handled showed up in the tree within about 100 ms on Chrome.
 pub(crate) const SETTLE: Duration = Duration::from_millis(500);
+/// The same inside a batch, when the next step waits for its own target. The
+/// page answers a read only after it handled the press, so what is still
+/// unchanged here comes later than that, if at all.
+const SETTLE_BEFORE_A_FOLLOWER: Duration = Duration::from_millis(150);
 const POLL: Duration = Duration::from_millis(40);
 /// A window bigger than this reads as `Unknown`: no no-op claim on a window
 /// the probe did not read whole.
@@ -84,14 +88,19 @@ impl PageProbe {
 
     /// Watch the window until it changes or `SETTLE` after `pressed_at` runs
     /// out.
-    pub(crate) fn settle(&self, pressed_at: Instant) -> PageChange {
+    ///
+    /// With `follower_waits`, the next step of a batch waits for its own
+    /// target: the watch is short, and no change then says nothing.
+    pub(crate) fn settle(&self, pressed_at: Instant, follower_waits: bool) -> PageChange {
         let window = self.window.as_ptr() as AXUIElementRef;
-        watch(
+        let limit = if follower_waits { SETTLE_BEFORE_A_FOLLOWER } else { SETTLE };
+        let change = watch(
             self.before,
             || unsafe { read_window(self.pid, window) },
-            || SETTLE.saturating_sub(pressed_at.elapsed()),
+            || limit.saturating_sub(pressed_at.elapsed()),
             std::thread::sleep,
-        )
+        );
+        if follower_waits && change == PageChange::Unchanged { PageChange::Unknown } else { change }
     }
 }
 

@@ -278,6 +278,7 @@ const KEY_RECORD_SETTLE: std::time::Duration = std::time::Duration::from_millis(
 /// Returns `true` when every record was posted. Whether the app acted on them
 /// is for the caller to confirm.
 pub fn post_window_key_records(pid: pid_t, current: Option<u32>, target: u32) -> bool {
+    forget_key_for_press();
     crate::focus_arbiter::end_detached();
     let Some(post) = post_event_record_to_fn() else {
         return false;
@@ -400,11 +401,32 @@ pub fn enter_exact_window_key(pid: pid_t, target_wid: u32) -> Result<WindowKeySc
     }
 }
 
+/// The window last primed for keys, the process in front then, and when. Only a
+/// window that keeps key afterwards is noted.
+static PRIMED: std::sync::Mutex<Option<(pid_t, u32, Option<i32>, std::time::Instant)>> =
+    std::sync::Mutex::new(None);
+
+/// Whether `target` was primed moments ago with nothing since that moves key.
+fn take_primed(pid: pid_t, target: u32, front: Option<i32>) -> bool {
+    PRIMED.lock().unwrap_or_else(|error| error.into_inner()).take().is_some_and(
+        |(primed_pid, window, was_front, at)| {
+            (primed_pid, window, was_front) == (pid, target, front) && at.elapsed() < STAYS_KEY
+        },
+    )
+}
+
 fn enter_exact_window_key_once(pid: pid_t, target_wid: u32) -> Result<WindowKeyScope, String> {
     let before = key_focus_of_pid(pid);
     let previous = before.window.map(|window| window.own);
     let order_before = app_window_order(pid);
-    let primed = prime_exact_window_key(
+    let front = crate::apps::frontmost_pid();
+    // An app that names no focused element while it is behind (WebKit) never
+    // looks settled, though the keys of the call before arrived.
+    let taken = take_primed(pid, target_wid, front) && before.routes_to(target_wid);
+    let primed = if taken {
+        Ok(KeyPrime::AlreadyKey)
+    } else {
+        prime_exact_window_key(
         target_wid,
         || key_focus_of_pid(pid),
         || {
@@ -421,7 +443,8 @@ fn enter_exact_window_key_once(pid: pid_t, target_wid: u32) -> Result<WindowKeyS
             }
             ok
         },
-    )
+        )
+    }
     .map_err(|message| {
         let blocker = key_focus_of_pid(pid)
             .window
@@ -435,6 +458,10 @@ fn enter_exact_window_key_once(pid: pid_t, target_wid: u32) -> Result<WindowKeyS
             });
         with_blocker_hint(message, blocker.as_ref().map(|(id, t)| (*id, t.as_str())))
     })?;
+    if previous.is_none_or(|previous| previous == target_wid) {
+        *PRIMED.lock().unwrap_or_else(|error| error.into_inner()) =
+            Some((pid, target_wid, front, std::time::Instant::now()));
+    }
     Ok(WindowKeyScope {
         pid,
         target: target_wid,
@@ -1282,10 +1309,44 @@ pub fn activate_without_raise_with(
     defocus_ok && focus_ok
 }
 
+/// The window [`make_key_for_press`] made key last, the process in front then,
+/// and when.
+static KEY_FOR_PRESS: std::sync::Mutex<Option<(pid_t, u32, Option<i32>, std::time::Instant)>> =
+    std::sync::Mutex::new(None);
+/// How long a window counts as key after a press in it: long enough for the
+/// next step of a batch.
+const STAYS_KEY: std::time::Duration = std::time::Duration::from_millis(1_000);
+
+/// Another window, or none, is about to be key.
+fn forget_key_for_press() {
+    for noted in [&KEY_FOR_PRESS, &PRIMED] {
+        noted.lock().unwrap_or_else(|error| error.into_inner()).take();
+    }
+}
+
+/// Make `target_wid` its application's key window for a press behind the
+/// person's window. Returns whether AppKit needs time to take it in, which it
+/// does not for the presses that follow at once in the same window.
+pub fn make_key_for_press(target_pid: pid_t, target_wid: u32) -> bool {
+    let front = crate::apps::frontmost_pid();
+    let now = std::time::Instant::now();
+    let mut last = KEY_FOR_PRESS.lock().unwrap_or_else(|error| error.into_inner());
+    let still = last.is_some_and(|(pid, window, was_front, at)| {
+        (pid, window, was_front) == (target_pid, target_wid, front) && now - at < STAYS_KEY
+    });
+    drop(last.take());
+    if !activate_without_raise_with(target_pid, target_wid, false) {
+        return false;
+    }
+    *last = Some((target_pid, target_wid, front, now));
+    !still
+}
+
 /// Undo [`post_window_key_records`] for an app that was never frontmost: post
 /// only the defocus record (0x0d, 0x8a=2) for `wid` to `pid`, so the app
 /// stops believing it is active. The user's front app receives nothing.
 pub fn post_app_defocus_record(pid: pid_t, wid: u32) -> bool {
+    forget_key_for_press();
     let Some(post) = post_event_record_to_fn() else {
         return false;
     };

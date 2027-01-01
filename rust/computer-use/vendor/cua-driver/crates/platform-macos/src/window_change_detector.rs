@@ -426,6 +426,22 @@ impl Snapshot {
         self.detect_async_until(|| false).await
     }
 
+    /// [`Self::detect_async`] for an action sent at `acted_at`: what passed
+    /// since then counts as waited, but the windows are always read once.
+    pub(crate) async fn detect_async_since(self, acted_at: Instant) -> Changes {
+        let timeout = window_change_timeout();
+        let report = Dispatch::current().report_budget(timeout, REPORT_WINDOW);
+        if report.is_zero() {
+            return self.detect_async().await;
+        }
+        let left = report.saturating_sub(acted_at.elapsed()).max(Duration::from_millis(1));
+        cua_driver_core::desktop_state::spawn_blocking(move || {
+            self.detect_bounded_until(timeout, left, observe_host, || false)
+        })
+        .await
+        .unwrap_or_else(|_| Changes::not_polled())
+    }
+
     /// Resolve the report budget on the dispatch task. Both the window
     /// read and the optional application predicate run on a blocking worker.
     pub async fn detect_async_until(

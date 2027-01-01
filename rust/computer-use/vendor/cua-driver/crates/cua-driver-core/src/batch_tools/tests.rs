@@ -234,6 +234,27 @@ async fn every_step_but_the_last_is_paced_as_a_batched_step() {
     );
 }
 
+/// The window may still show what it showed before when a step is planned, so
+/// only a follower that could not hit that by mistake shortens the wait.
+#[tokio::test]
+async fn a_step_is_planned_when_its_follower_waits_for_another_target() {
+    use crate::step_pacing::StepPacing::{Batched, Planned, Single};
+    let pacings = |steps: Value| async move {
+        let harness = Harness::new();
+        let result = harness.run(json!({"pid": 42, "window_id": 9, "steps": steps})).await;
+        assert_ne!(result.is_error, Some(true), "{}", text(&result));
+        let pacings = harness.pacings.lock().unwrap();
+        pacings.iter().filter(|(tool, _)| tool == "click" || tool == "press_key").map(|(_, pacing)| *pacing).collect::<Vec<_>>()
+    };
+    let press = |token: &str| json!({"click": {"element_token": token}});
+    assert_eq!(pacings(json!([press("s00000001:1"), press("s00000001:2")])).await, [Planned, Single]);
+    // The same button again, as on the next screen of a setup.
+    assert_eq!(pacings(json!([press("s00000001:1"), press("s00000001:1")])).await, [Batched, Single]);
+    // By position or into the focus: whatever the window shows by then.
+    assert_eq!(pacings(json!([press("s00000001:1"), {"click": {"x": 5, "y": 5}}])).await, [Batched, Single]);
+    assert_eq!(pacings(json!([press("s00000001:1"), {"press_key": {"key": "return"}}])).await, [Batched, Single]);
+}
+
 #[tokio::test]
 async fn an_observer_survives_one_step_batches_without_changing_the_wire_call() {
     use crate::step_pacing::StepPacing::{Batched, Single};

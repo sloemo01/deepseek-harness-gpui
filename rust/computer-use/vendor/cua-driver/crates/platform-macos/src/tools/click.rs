@@ -1443,6 +1443,7 @@ impl ClickTool {
             let settle_guard = element_guard.clone();
             let prompt = PromptInput::from_args(&args);
             let watch_page = watches_page_after_press();
+            let follower_waits = cua_driver_core::step_pacing::follower_waits();
             let result = focus_guard::with_focus_suppressed(
                 if foreground { None } else { Some(pid) },
                 prior_front,
@@ -1522,7 +1523,7 @@ impl ClickTool {
                             .map(|outcome| (outcome, false))
                         }
                         .map(|(outcome, fronted)| {
-                            let suspicion = outcome.noop_suspicion();
+                            let suspicion = outcome.noop_suspicion(follower_waits);
                             (outcome, suspicion, fronted)
                         })
                     })
@@ -1533,7 +1534,12 @@ impl ClickTool {
 
             // Drop the wildcard lease + detect window/foreground side-effects.
             let acted_at = std::time::Instant::now();
-            let changes = super::finish_window_observation(snapshot).await;
+            // The time the page was watched for counts for its windows too.
+            let pressed_at = match &result {
+                Ok(Ok((outcome, ..))) => outcome.pressed_at,
+                _ => acted_at,
+            };
+            let changes = snapshot.detect_async_since(pressed_at).await;
 
             match result {
                 Ok(Ok((
@@ -1874,6 +1880,7 @@ impl ClickTool {
                 let live_press =
                     args.get("dsh_live_frame").is_some() && args["dsh_live_press"] == true;
                 let watch_page = watches_page_after_press();
+                let follower_waits = cua_driver_core::step_pacing::follower_waits();
                 let ax_result = spawn_blocking(move || unsafe {
                     let Some(element) = element_at_screen_position(pid, screen_x, screen_y) else {
                         return Ok::<HitTestPress, anyhow::Error>(HitTestPress::Missed);
@@ -1909,7 +1916,7 @@ impl ClickTool {
                             return Ok(HitTestPress::Missed);
                         }
                         let unchanged = page.is_some_and(|page| {
-                            page.settle(pressed_at) == crate::ax::web_effect::PageChange::Unchanged
+                            page.settle(pressed_at, follower_waits) == crate::ax::web_effect::PageChange::Unchanged
                         });
                         return Ok(HitTestPress::WebPopupItem {
                             role: role.to_owned(),
@@ -2428,7 +2435,7 @@ impl AxClickOutcome {
 
     /// Watch the page of a background web press (blocking), and name the
     /// suspected no-op, if any.
-    fn noop_suspicion(&self) -> Option<NoopSuspicion> {
+    fn noop_suspicion(&self, follower_waits: bool) -> Option<NoopSuspicion> {
         if self.selection_verified {
             return None;
         }
@@ -2436,7 +2443,7 @@ impl AxClickOutcome {
             return Some(NoopSuspicion::UnadvertisedAction);
         }
         let page = self.page.as_ref()?;
-        (page.settle(self.pressed_at) == crate::ax::web_effect::PageChange::Unchanged)
+        (page.settle(self.pressed_at, follower_waits) == crate::ax::web_effect::PageChange::Unchanged)
             .then_some(NoopSuspicion::BackgroundWebUnchanged)
     }
 }
@@ -2467,7 +2474,7 @@ fn prime_key_window_for_background_press(pid: i32, window_id: u32, action: &str)
     let native = !super::type_text::is_browser_pid(pid)
         && !crate::browser::electron_js::ElectronJs::is_electron(pid);
     if press_needs_key_window(action, apps::frontmost_pid(), pid, native)
-        && crate::input::skylight::activate_without_raise_with(pid, window_id, false)
+        && crate::input::skylight::make_key_for_press(pid, window_id)
     {
         std::thread::sleep(std::time::Duration::from_millis(80));
     }
@@ -3679,12 +3686,12 @@ mod tests {
             page: None,
             pressed_at: std::time::Instant::now(),
         };
-        assert_eq!(outcome(false, false).noop_suspicion(), None);
+        assert_eq!(outcome(false, false).noop_suspicion(false), None);
         assert_eq!(
-            outcome(true, false).noop_suspicion(),
+            outcome(true, false).noop_suspicion(false),
             Some(NoopSuspicion::UnadvertisedAction)
         );
-        assert_eq!(outcome(true, true).noop_suspicion(), None);
+        assert_eq!(outcome(true, true).noop_suspicion(false), None);
     }
 
     /// #3835: Finder's toolbar view switcher applies an AXPress and returns
