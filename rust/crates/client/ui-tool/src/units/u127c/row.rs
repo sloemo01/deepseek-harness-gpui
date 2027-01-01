@@ -68,7 +68,7 @@ pub fn classify_tool(tool_name: &str) -> ToolRowVariant {
 pub fn tool_title_key(tool_name: &str) -> &'static str {
     match tool_name {
         "apply_patch" => "tool.title.applyPatch",
-        "cordis_package_inspect" | "cordis_runtime_inspect" | "cordis_inspect" => {
+        "cordis_package_inspect" | "cordis_runtime_inspect" | "cordis_inspect" | "more_tools" => {
             "tool.title.inspect"
         }
         "cordis_run" => "tool.title.runCordis",

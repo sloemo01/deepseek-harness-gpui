@@ -173,7 +173,8 @@ pub fn estimate_tools_tokens(header: Option<&Value>) -> u64 {
     let Some(tools) = tools else {
         return 0;
     };
-    estimate_tools_schema_value(tools)
+    let declared = dsh_llm_llm::more_tools::declared_value(tools);
+    estimate_tools_schema_value(declared.as_ref().unwrap_or(tools))
 }
 
 #[cfg(test)]

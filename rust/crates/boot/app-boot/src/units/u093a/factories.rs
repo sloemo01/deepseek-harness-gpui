@@ -1510,6 +1510,10 @@ impl Plugin for ToolsPlugin {
             registry = registry.with_tool_order(settings.tool_order.clone());
         }
         ctx.provide("tools", Arc::new(registry.clone()))?;
+        let mut more = registry
+            .register(Arc::new(super::more_tools::definition(&registry)))
+            .map_err(|error| anyhow!(error.message))?;
+        ctx.effect(move || async move { more.dispose() })?;
         // Captured legacy-JS tool registrations commit into this exact native
         // registry, just as the oracle's `ctx.tools.register` commits inside
         // plugin apply. The mirror owns no per-invocation state after settlement.

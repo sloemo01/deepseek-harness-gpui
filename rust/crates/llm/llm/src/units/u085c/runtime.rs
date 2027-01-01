@@ -1489,13 +1489,14 @@ impl LlmRuntime {
             {
                 projected_messages = project_images_for_text_model(&projected_messages);
             }
-            let projected_tools = project_tool_updates(
+            let mut projected_tools = project_tool_updates(
                 &projected_messages,
                 resolved_options.tools.as_deref(),
                 model_info.tool_update,
                 resolved_options.tool_history.as_ref(),
             );
             projected_messages = projected_tools.messages;
+            let offer = crate::more_tools::project(&mut projected_messages, &mut projected_tools.tools);
             if projected_messages != resolved_options.messages || projected_tools.tools != resolved_options.tools {
                 resolved_options.messages = projected_messages;
                 resolved_options.tools = projected_tools.tools;
@@ -1527,6 +1528,7 @@ impl LlmRuntime {
             // adapter-owned transport state is torn down.
             let _consumer_cancellation = consumer_cancellation;
             use futures::StreamExt;
+            let mut calls = offer.map(crate::more_tools::Calls::new);
             loop {
                 let item = match AssertUnwindSafe(provider_stream.next()).catch_unwind().await {
                     Ok(Some(item)) => item,
@@ -1536,16 +1538,24 @@ impl LlmRuntime {
                         return;
                     }
                 };
-                match (item, lowered) {
+                let chunk = match (item, lowered) {
                     (Ok(StreamChunk::Finish { reason: FinishReason::MaxTokens, replay_state }), Some(cap)) => {
                         let reason = FinishReason::LoweredMaxTokens { max_tokens: cap as u64 };
-                        yield Ok(StreamChunk::Finish { reason, replay_state });
+                        StreamChunk::Finish { reason, replay_state }
                     }
-                    (Ok(chunk), _) => yield Ok(chunk),
+                    (Ok(chunk), _) => chunk,
                     (Err(error), _) => {
                         yield Ok(adapter_failure_chunk(&error, &signal));
                         return;
                     }
+                };
+                match &mut calls {
+                    Some(calls) => {
+                        for chunk in calls.push(chunk) {
+                            yield Ok(chunk);
+                        }
+                    }
+                    None => yield Ok(chunk),
                 }
             }
         })

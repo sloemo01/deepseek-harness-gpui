@@ -196,6 +196,11 @@ impl PtcExecutor {
     }
 }
 
+/// A program sees every tool in full, so it needs no list of the rare ones.
+fn callable(name: &str) -> bool {
+    name != RUN_CODE_NAME && name != dsh_llm_llm::more_tools::NAME
+}
+
 /// Definitions a program may call: the call's admitted set, else the agent's visible scope.
 fn visible_schemas(registry: &ToolRegistry, exec: &ToolRunContext) -> Vec<ToolSchema> {
     let scope = exec.agent.as_ref().map(|agent| agent.scope_key());
@@ -209,7 +214,7 @@ fn visible_schemas(registry: &ToolRegistry, exec: &ToolRunContext) -> Vec<ToolSc
     }
     definitions
         .iter()
-        .filter(|definition| definition.name != RUN_CODE_NAME)
+        .filter(|definition| callable(&definition.name))
         .map(|definition| project_tool_schema(definition, true))
         .collect()
 }
@@ -228,7 +233,7 @@ fn render_sdk(host: &dyn PtcHost, tools: &[Arc<ToolDefinition>]) -> String {
     };
     let schemas: Vec<ToolSdkSchema> = tools
         .iter()
-        .filter(|definition| definition.name != RUN_CODE_NAME)
+        .filter(|definition| callable(&definition.name))
         .map(|definition| {
             let schema = project_tool_schema(definition, false);
             let mut parameters: Map<String, Value> = schema.parameters.into();

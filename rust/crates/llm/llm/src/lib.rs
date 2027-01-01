@@ -5,6 +5,7 @@
 //! layout with idiomatic crate modules after the behavior is available.
 
 pub mod chat_completions;
+pub mod more_tools;
 pub mod suggestion;
 pub mod units;
 
