@@ -15,7 +15,7 @@ use gpui::{
 
 use super::Hero;
 use super::floating_toolbar::{
-    TOOLBAR_HEIGHT, grip, toolbar_count, toolbar_divider, toolbar_pill, toolbar_tool,
+    TOOL_SIZE, TOOLBAR_HEIGHT, grip, toolbar_count, toolbar_divider, toolbar_pill, toolbar_tool,
 };
 use super::cards::{ButtonVariant, button};
 
@@ -248,7 +248,7 @@ fn toolbar(picking: bool, window: &mut Window, cx: &mut App) -> AnyElement {
                 .items_center()
                 .justify_center()
                 .w(px(16.0))
-                .h(px(32.0))
+                .h(px(TOOL_SIZE))
                 .cursor(if dragging { gpui::CursorStyle::ClosedHand } else { gpui::CursorStyle::OpenHand })
                 .child(grip(p.alias_label_tertiary))
                 .on_mouse_down(MouseButton::Left, |event, _, cx| {
@@ -267,7 +267,7 @@ fn toolbar(picking: bool, window: &mut Window, cx: &mut App) -> AnyElement {
                 .child(div().flex_none().size(px(6.0)).rounded_full().bg(accent))
                 .child(
                     div()
-                        .text_size(px(13.0))
+                        .text_size(px(12.0))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(p.alias_label_primary)
                         .child(cx.t(NS, "native.uiFeedback.title")),
@@ -284,7 +284,7 @@ fn toolbar(picking: bool, window: &mut Window, cx: &mut App) -> AnyElement {
             )
             .on_click(move |_, window, cx| set_picking(!picking, window, cx)),
         )
-        .child(toolbar_count(count, cx))
+        .child(toolbar_count(count, None, cx))
         .child(
             tool("ui-feedback-clear", "trash-outline", cx.t(NS, "native.uiFeedback.clear"), false, count > 0)
                 .when(count > 0, |tool| {
@@ -297,9 +297,10 @@ fn toolbar(picking: bool, window: &mut Window, cx: &mut App) -> AnyElement {
         .child(divider())
         .child(
             button("ui-feedback-send", cx.t(NS, "native.uiFeedback.add"), ButtonVariant::Primary, count == 0, cx)
-                .h(px(32.0))
-                .px(px(12.0))
-                .text_size(px(13.0))
+                .h(px(TOOL_SIZE))
+                .px(px(10.0))
+                .rounded(px(radius::SM))
+                .text_size(px(12.0))
                 .when(count > 0, |button| button.on_click(|_, window, cx| send(window, cx))),
         )
         .child(

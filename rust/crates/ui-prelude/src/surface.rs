@@ -115,6 +115,21 @@ impl Motion {
         Self { from, origin, spring: Spring::from_duration(0.0, seconds, bounce), present: true, order: 0, picture: None }
     }
 
+    fn look(&self) -> PaintMotion {
+        let t = self.spring.value();
+        let grown = |from: f32| from + (1.0 - from) * t;
+        // Text is readable well before the surface has its full size.
+        let seen = (t * 1.5).clamp(0.0, 1.0);
+        let opacity = seen * seen * (3.0 - 2.0 * seen);
+        let (scale, shift) = match self.from {
+            From::Pointer => (grown(MENU_SCALE), Point::default()),
+            From::Center => (grown(DIALOG_SCALE), Point::default()),
+            From::Fade => (1.0, Point::default()),
+            From::Offset(x, y) => (1.0, point(px(x * (1.0 - t)), px(y * (1.0 - t)))),
+        };
+        PaintMotion { origin: self.origin, scale, shift, opacity }
+    }
+
     /// Move towards `shown` and say how to paint, and whether it still moves.
     fn advance(&mut self, shown: bool) -> (PaintMotion, bool) {
         let target = if shown { 1.0 } else { 0.0 };
@@ -129,19 +144,18 @@ impl Motion {
             self.spring.set_target(target);
             self.spring.tick()
         };
-        let t = self.spring.value();
-        let grown = |from: f32| from + (1.0 - from) * t;
-        // Text is readable well before the surface has its full size.
-        let seen = (t * 1.5).clamp(0.0, 1.0);
-        let opacity = seen * seen * (3.0 - 2.0 * seen);
-        let (scale, shift) = match self.from {
-            From::Pointer => (grown(MENU_SCALE), Point::default()),
-            From::Center => (grown(DIALOG_SCALE), Point::default()),
-            From::Fade => (1.0, Point::default()),
-            From::Offset(x, y) => (1.0, point(px(x * (1.0 - t)), px(y * (1.0 - t)))),
-        };
-        (PaintMotion { origin: self.origin, scale, shift, opacity }, moving)
+        (self.look(), moving)
     }
+}
+
+/// The scale the surface `key` had in the last frame, once nothing shows through it.
+pub fn opaque(key: impl Into<SharedString>, window: &Window) -> Option<f32> {
+    if reduced_motion() {
+        return Some(1.0);
+    }
+    let key = (window.window_handle().window_id(), key.into());
+    let look = MOTIONS.with_borrow(|motions| motions.get(&key).map(Motion::look))?;
+    (look.opacity >= 1.0).then_some(look.scale)
 }
 
 /// Paint the surfaces that the frame no longer has.

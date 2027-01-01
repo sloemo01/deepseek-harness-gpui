@@ -22,7 +22,7 @@ use crate::{
     ActiveTheme,
     metrics::radius,
     morph::morph,
-    surface::{From, reduced_motion, surface},
+    surface::{From, opaque, reduced_motion, surface},
 };
 
 /// Preferred side of the anchor.
@@ -39,7 +39,7 @@ const MARGIN: f32 = 12.0;
 /// Anchor distance of top and bottom bubbles.
 const GAP: f32 = 8.0;
 /// What a bar shows around the controls of a group.
-const GROUP_CLEARANCE: f32 = 6.0;
+const GROUP_CLEARANCE: f32 = 4.0;
 /// Anchor distance of left and right bubbles.
 const SIDE_GAP: f32 = 10.0;
 /// Width of a hover card, and its distance from the row and the window edges.
@@ -83,6 +83,9 @@ struct Hints {
     generation: u64,
     card_left: Option<Instant>,
     bubble: Option<(Bounds<Pixels>, f32)>,
+    /// Where the bubble is in this frame, however faint.
+    #[cfg(test)]
+    placed: Option<Bounds<Pixels>>,
     glide: Option<Glide>,
 }
 
@@ -392,7 +395,9 @@ fn leave_later(generation: u64, window: &Window, cx: &mut App) {
     .detach();
 }
 
-/// Where this frame's bubble is. Known once prepaint has finished.
+/// Where this frame's bubble is, once it hides what is under it. Native views cut
+/// a hole for it, and a bubble that still fades in would show that hole. Known once
+/// prepaint has finished.
 pub fn bubble_bounds() -> Option<Bounds<Pixels>> {
     bubble_shape().map(|(bounds, _)| bounds)
 }
@@ -409,6 +414,8 @@ pub fn overlay() -> AnyElement {
             move |_, window, cx| {
                 let glide = HINTS.with_borrow_mut(|hints| {
                     hints.bubble = None;
+                    #[cfg(test)]
+                    hints.placed.take();
                     hints.glide.take()
                 });
                 let (id, group, title, label, keys, side, align_end, max_width, card, anchor) = HINTS
@@ -434,10 +441,13 @@ pub fn overlay() -> AnyElement {
                 let widest = viewport.width * 0.5;
                 let max_width = max_width.map_or(widest, |width| width.min(widest));
                 let is_card = card.is_some();
-                let mut bubble = match card {
-                    Some(content) => card_surface(&id, content(cx), cx),
-                    // One key for the group: it is the same bubble at each control.
-                    None => bubble(group.clone().unwrap_or(id), title, label, keys, max_width, cx),
+                let (key, mut bubble) = match card {
+                    Some(content) => (format!("hover-card-{id}"), card_surface(&id, content(cx), cx)),
+                    None => {
+                        // One key for the group: it is the same bubble at each control.
+                        let id = group.clone().unwrap_or(id);
+                        (format!("hint-{id}"), bubble(id, title, label, keys, max_width, cx))
+                    }
                 };
                 let size = bubble.layout_as_root(AvailableSpace::min_size(), window, cx);
                 let mut origin = if is_card {
@@ -457,7 +467,16 @@ pub fn overlay() -> AnyElement {
                     }
                 }
                 let corner = if is_card { radius::LG } else { radius::SM };
-                HINTS.with_borrow_mut(|hints| hints.bubble = Some((Bounds::new(origin, size), corner)));
+                // As large as the last frame painted it.
+                let shape = opaque(key, window).map(|scale| {
+                    let edge = point(size.width * (1.0 - scale) / 2.0, size.height * (1.0 - scale) / 2.0);
+                    (Bounds::new(origin + edge, size.map(|side| side * scale)), corner)
+                });
+                HINTS.with_borrow_mut(|hints| {
+                    hints.bubble = shape;
+                    #[cfg(test)]
+                    hints.placed.replace(Bounds::new(origin, size));
+                });
                 bubble.prepaint_at(origin, window, cx);
                 Some(bubble)
             },
@@ -687,6 +706,10 @@ mod tests {
     use super::*;
     use gpui::size;
 
+    fn placed() -> Option<Bounds<Pixels>> {
+        HINTS.with_borrow(|hints| hints.placed)
+    }
+
     fn anchor(x: f32, y: f32) -> Bounds<Pixels> {
         Bounds::new(point(px(x), px(y)), size(px(28.0), px(28.0)))
     }
@@ -771,7 +794,7 @@ mod tests {
         let (page, cx) = cx.add_window_view(|_, _| Page { built: built.clone() });
         cx.simulate_mouse_move(point(px(210.0), px(110.0)), None, gpui::Modifiers::default());
         cx.run_until_parked();
-        assert!(bubble_bounds().is_some());
+        assert!(placed().is_some());
         let before = built.get();
         let mut still = 0;
         for _ in 0..12 {
@@ -781,12 +804,12 @@ mod tests {
                 window.draw(cx).clear();
                 still += usize::from(window.still());
             });
-            assert!(bubble_bounds().is_some(), "the bubble went away under the pointer");
+            assert!(placed().is_some(), "the bubble went away under the pointer");
         }
         assert_eq!((still, built.get()), (12, before), "the frames showed the part again");
         cx.simulate_mouse_move(point(px(400.0), px(300.0)), None, gpui::Modifiers::default());
         cx.run_until_parked();
-        assert!(bubble_bounds().is_none());
+        assert!(placed().is_none());
     }
 
     /// Two buttons of a toolbar with a gap between them.
@@ -815,7 +838,7 @@ mod tests {
                     window.draw(cx).clear();
                 });
             });
-            bubble_bounds().map(|bounds| f32::from(bounds.center().x))
+            placed().map(|bounds| f32::from(bounds.center().x))
         };
         let go = |cx: &mut gpui::VisualTestContext, x: f32| {
             cx.simulate_mouse_move(point(px(x), px(216.0)), None, gpui::Modifiers::default());
@@ -823,6 +846,7 @@ mod tests {
         draw(cx, 0);
         go(cx, 316.0);
         assert_eq!(draw(cx, 10), Some(316.0), "the first one is there at once");
+        assert_eq!(bubble_shape(), None, "a native view keeps covering it while it fades in");
         // The gap between the two keeps it up.
         go(cx, 350.0);
         assert_eq!(draw(cx, 20), Some(316.0));
@@ -875,7 +899,7 @@ mod tests {
         let (page, cx) = cx.add_window_view(|_, _| Leaves { shown: true });
         let at = point(px(210.0), px(110.0));
         cx.simulate_mouse_move(at, None, gpui::Modifiers::default());
-        assert!(bubble_bounds().is_some());
+        assert!(placed().is_some());
         cx.simulate_click(at, gpui::Modifiers::default());
         cx.run_until_parked();
         assert!(!page.read_with(cx, |page, _| page.shown));
@@ -886,6 +910,6 @@ mod tests {
             cx.notify();
         });
         cx.run_until_parked();
-        assert!(bubble_bounds().is_none(), "the bubble came back with the button");
+        assert!(placed().is_none(), "the bubble came back with the button");
     }
 }

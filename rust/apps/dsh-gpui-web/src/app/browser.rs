@@ -143,7 +143,7 @@ impl NativeTab {
                 // The annotate toolbar floats over the page: a rounded hole,
                 // and a rect the annotator leaves to the app.
                 let bar = pill.take();
-                covers.extend(bar.map(|bar| (bar, radius::LG)));
+                covers.extend(bar.map(|bar| (bar, super::floating_toolbar::TOOLBAR_RADIUS)));
                 let relative = bar.map(|bar| Bounds::new(bar.origin - bounds.origin, bar.size));
                 if *blocked.borrow() != relative {
                     *blocked.borrow_mut() = relative;
@@ -615,18 +615,16 @@ impl BrowserPane {
     #[cfg(target_os = "macos")]
     fn annotate_toolbar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         use super::floating_toolbar::{
-            TOOLBAR_HEIGHT, TOOLBAR_HINTS, grip, toolbar_count, toolbar_divider, toolbar_pill, toolbar_tool, toolbar_tool_with,
+            TOOL_SIZE, TOOLBAR_HEIGHT, TOOLBAR_HINTS, grip, toolbar_action, toolbar_count, toolbar_divider, toolbar_pill,
+            toolbar_tool, toolbar_tool_with,
         };
         let native = self.native.as_ref().filter(|native| native.annotate.active)?;
         let page = native.page_bounds.get()?;
         let p = cx.theme().palette;
-        let accent = p.alias_brand_primary_new_colorprimary_new_color;
         let Annotating { paused, picking, count, .. } = native.annotate;
         let copy_key = Self::annotation_copy_key(cx);
         let copied = super::clip::copied(&copy_key);
         let dragging = native.drag.is_some();
-        // A narrow page keeps the tools and drops the words.
-        let compact = f32::from(page.size.width) < 560.0;
         let pill = native.pill.clone();
         let pill_width = native.pill_width.clone();
         let pane = cx.weak_entity();
@@ -641,7 +639,7 @@ impl BrowserPane {
                     .items_center()
                     .justify_center()
                     .w(px(16.0))
-                    .h(px(32.0))
+                    .h(px(TOOL_SIZE))
                     .cursor(if dragging { gpui::CursorStyle::ClosedHand } else { gpui::CursorStyle::OpenHand })
                     .child(grip(p.alias_label_tertiary))
                     .child(hint("annotate-grip", label("annotate.move"), Side::Top).within(TOOLBAR_HINTS))
@@ -655,26 +653,7 @@ impl BrowserPane {
                         }),
                     ),
             )
-            .when(!compact, |bar| {
-                bar.child(
-                    div()
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .gap(px(6.0))
-                        .pl(px(2.0))
-                        .pr(px(8.0))
-                        .child(div().flex_none().size(px(6.0)).rounded_full().bg(accent))
-                        .child(
-                            div()
-                                .text_size(px(13.0))
-                                .font_weight(gpui::FontWeight::MEDIUM)
-                                .text_color(p.alias_label_primary)
-                                .child(label("annotate.title")),
-                        ),
-                )
-                .child(toolbar_divider(cx))
-            })
+            .child(toolbar_divider(cx))
             .child(
                 toolbar_tool(
                     "annotate-pick",
@@ -701,21 +680,14 @@ impl BrowserPane {
                     pane.annotate(webkit::Annotate::Pause(!paused));
                 })),
             )
-            .child(
-                div()
-                    .id("annotate-count")
-                    .relative()
-                    .child(toolbar_count(count, cx))
-                    .child(hint(
-                        "annotate-count",
-                        if count == 0 {
-                            label("annotate.hint")
-                        } else {
-                            cx.t_with(NAMESPACE, "annotate.count", &[("count", &count.to_string())])
-                        },
-                        Side::Top,
-                    ).within(TOOLBAR_HINTS).live()),
-            )
+            .child({
+                let words = if count == 0 {
+                    label("annotate.hint")
+                } else {
+                    cx.t_with(NAMESPACE, "annotate.count", &[("count", &count.to_string())])
+                };
+                toolbar_count(count, Some(hint("annotate-count", words, Side::Top).within(TOOLBAR_HINTS).live()), cx)
+            })
             .child(super::motion::row_item(
                 "annotate-clear-seat".into(),
                 count > 0,
@@ -734,7 +706,7 @@ impl BrowserPane {
                 false,
                 toolbar_tool_with(
                     "annotate-copy",
-                    |ink| super::clip::mark(&copy_key, 16.0, ink),
+                    |ink| super::clip::mark(&copy_key, 15.0, ink),
                     label(if copied { "annotate.copied" } else { "annotate.copy" }),
                     false,
                     count > 0,
@@ -746,35 +718,13 @@ impl BrowserPane {
                 .into_any_element(),
             ))
             .child(toolbar_divider(cx))
-            .map(|bar| {
-                if compact {
-                    bar.child(
-                        toolbar_tool("annotate-send", "send-outline", label("annotate.send"), count > 0, count > 0, cx)
-                            .when(count > 0, |tool| {
-                                tool.on_click(cx.listener(|pane, _, _, _| pane.annotate(webkit::Annotate::Collect)))
-                            }),
-                    )
-                } else {
-                    bar.child(
-                        super::cards::button(
-                            "annotate-send",
-                            label("annotate.send"),
-                            super::cards::ButtonVariant::Primary,
-                            count == 0,
-                            cx,
-                        )
-                        .h(px(32.0))
-                        .px(px(12.0))
-                        .text_size(px(13.0))
-                        .when(count > 0, |button| {
-                            button.on_click(cx.listener(|pane, _, _, _| pane.annotate(webkit::Annotate::Collect)))
-                        }),
-                    )
-                }
-            })
+            .child(
+                toolbar_action("annotate-send", "plus-outline", label("annotate.send"), count > 0, cx).when(count > 0, |tool| {
+                    tool.on_click(cx.listener(|pane, _, _, _| pane.annotate(webkit::Annotate::Collect)))
+                }),
+            )
             .child(
                 toolbar_tool("annotate-done", "close-outline", label("annotate.done"), false, true, cx)
-                    .ml(px(2.0))
                     .on_click(cx.listener(|pane, _, _, _| pane.annotate(webkit::Annotate::Stop))),
             )
             .child(
@@ -819,7 +769,7 @@ impl BrowserPane {
         // is the pill's measured width (one frame old); before the first
         // frame fall back to a wide estimate so it starts centered.
         let pill_width = native.pill_width.get().max(0.0);
-        let pill_width = if pill_width > 0.0 { pill_width } else { 420.0 };
+        let pill_width = if pill_width > 0.0 { pill_width } else { 260.0 };
         let half = ((f32::from(page.size.width) - pill_width) / 2.0 - 8.0).max(0.0);
         let x = f32::from(native.offset.x).clamp(-half, half);
         let bottom = (16.0 - f32::from(native.offset.y))
