@@ -1637,6 +1637,7 @@ impl Hero {
             .map(|key| cx.t(row.locale_namespace, key));
         let control: AnyElement = match row.kind {
             GeneralControlKind::AppearanceCubes => {
+                use super::look_sketch::Look;
                 let selected = self.settings.general.theme;
                 return Some(
                     div()
@@ -1648,25 +1649,22 @@ impl Hero {
                         .child(
                             div().flex().gap(px(8.0)).children(
                                 [
-                                    (GeneralTheme::Light, "light-outline", "appearance.light"),
-                                    (GeneralTheme::Dark, "dark-outline", "appearance.dark"),
-                                    (
-                                        GeneralTheme::System,
-                                        "followsystem-outline",
-                                        "appearance.system",
-                                    ),
+                                    (GeneralTheme::Light, Look::Light, "appearance.light"),
+                                    (GeneralTheme::Dark, Look::Dark, "appearance.dark"),
+                                    (GeneralTheme::System, Look::Both, "appearance.system"),
                                 ]
-                                .map(|(theme, glyph, key)| {
+                                .map(|(theme, look, key)| {
                                     let active = theme == selected;
                                     div()
                                         .id(key)
                                         .flex()
                                         .flex_col()
                                         .flex_1()
+                                        .min_w_0()
                                         .items_center()
-                                        .justify_center()
-                                        .gap(px(4.0))
-                                        .h(px(84.0))
+                                        .gap(px(6.0))
+                                        .p(px(8.0))
+                                        .pb(px(6.0))
                                         .rounded(px(16.0))
                                         .border(dsh_ui_prelude::components::hairline())
                                         .border_color(if active {
@@ -1692,15 +1690,11 @@ impl Hero {
                                                 },
                                             ))
                                         })
-                                        .child(
-                                            icon(glyph)
-                                                .medium()
-                                                .size(16.0)
-                                                .color(p.alias_label_primary),
-                                        )
+                                        .child(super::look_sketch::sketch(look, cx))
                                         .child(
                                             div()
-                                                .text_size(px(14.0))
+                                                .text_size(px(13.0))
+                                                .line_height(px(20.0))
                                                 .child(cx.t("settings.theme", key)),
                                         )
                                 }),

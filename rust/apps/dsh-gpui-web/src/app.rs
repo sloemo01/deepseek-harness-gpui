@@ -124,6 +124,7 @@ mod provider_logo;
 mod motion;
 mod object_menu;
 pub(crate) mod pages;
+mod look_sketch;
 mod think_mark;
 mod live_mark;
 mod trash;
