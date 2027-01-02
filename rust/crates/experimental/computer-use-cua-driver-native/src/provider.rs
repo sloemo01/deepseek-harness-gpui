@@ -644,7 +644,7 @@ impl ComputerUse {
             let lasting = crate::rollout::rollout().grants && !self.host.timed_foreground();
             if !(lasting && call.granted(&application, window, Instant::now())) {
                 let answer = clock.asking(self.access.during(&session, &application, confirm_foreground(
-                    &application, window, actions, lasting, |question| self.host.ask(agent, exec, question),
+                    &application, actions, lasting, |question| self.host.ask(agent, exec, question),
                 ))).await;
                 answered = Some(Instant::now());
                 match answer {
@@ -812,7 +812,7 @@ impl ComputerUse {
             let asked = self.access.during(
                 &chat,
                 application,
-                confirm_foreground(application, window, &actions, lasting, |question| {
+                confirm_foreground(application, &actions, lasting, |question| {
                     self.host.ask(agent, exec, question)
                 }),
             );
@@ -870,7 +870,7 @@ impl ComputerUse {
             .during(
                 &session,
                 application,
-                crate::access::confirm_park(application, window, |question| {
+                crate::access::confirm_park(application, |question| {
                     self.host.ask(agent, exec, question)
                 }),
             )

@@ -335,7 +335,6 @@ impl ApplicationAccess {
 /// ([`Foreground::Chat`]).
 pub(crate) async fn confirm_foreground<F>(
     application: &Application,
-    window: i64,
     actions: &str,
     lasting: bool,
     ask: impl FnOnce(Value) -> F,
@@ -347,7 +346,7 @@ where
     const ONCE: &str = "Allow once";
     const APPLICATION: &str = "Allow this app for 10 minutes";
     const CHAT: &str = "Allow full control for this chat";
-    let subject = format!("{} · {window} · {actions}", application.name);
+    let subject = format!("{} · {actions}", application.name);
     let once = json!({
         "en": ONCE, "zh": "仅允许这一次", "ja": "今回のみ許可", "es": "Permitir una vez",
         "fr": "Autoriser une fois", "de": "Einmal erlauben", "ru": "Разрешить один раз", "pt": "Permitir uma vez",
@@ -479,7 +478,6 @@ where
 /// every time; never kept as a grant.
 pub(crate) async fn confirm_park<F>(
     application: &Application,
-    window: i64,
     ask: impl FnOnce(Value) -> F,
 ) -> Result<(), HarnessError>
 where
@@ -487,7 +485,7 @@ where
 {
     const ID: &str = "cua-park-window";
     const ALLOW: &str = "Allow";
-    let subject = format!("{} · {window}", application.name);
+    let subject = application.name.as_str();
     let display = json!({
         "question": {
             "en": "Move this window onto a hidden display so the agent can keep working in it? It comes back when the turn ends.",
@@ -933,12 +931,12 @@ pub(crate) mod tests {
     async fn foreground_needs_a_distinct_affirmative_selection_each_time() {
         let app = notes();
         let ok = json!({"answers": [{"id": "cua-system-input", "selected": ["Allow once"]}]});
-        let answer = confirm_foreground(&app, 70, "drag", false, |prompt| async move {
+        let answer = confirm_foreground(&app, "drag", false, |prompt| async move {
             let question = &prompt["questions"][0];
             assert!(question["intent"]["always"].is_null());
             assert!(question["intent"]["grants"].is_null());
             assert_eq!(question["options"].as_array().unwrap().len(), 2);
-            assert!(question["question"].as_str().unwrap().contains("Notes · 70 · drag"));
+            assert!(question["question"].as_str().unwrap().contains("Notes · drag"));
             Ok(ok)
         }).await.unwrap();
         assert_eq!(answer, Foreground::Once);
@@ -948,12 +946,12 @@ pub(crate) mod tests {
             Ok(json!({"answers": [{"id": "cua-system-input", "selected": []}]})),
             Ok(json!({"answers": [{"id": "cua-system-input", "selected": ["Allow once"], "custom": "yes"}]})),
         ] {
-            let result = confirm_foreground(&app, 70, "drag", false, |_| async { refusal }).await;
+            let result = confirm_foreground(&app, "drag", false, |_| async { refusal }).await;
             assert_eq!(code(result.map(drop)), "FOREGROUND_NOT_APPROVED");
         }
         // A lasting choice is refused when it was not offered.
         let lasting = json!({"answers": [{"id": "cua-system-input", "selected": ["Allow this window for 10 minutes"]}]});
-        let result = confirm_foreground(&app, 70, "drag", false, |_| async { Ok(lasting) }).await;
+        let result = confirm_foreground(&app, "drag", false, |_| async { Ok(lasting) }).await;
         assert_eq!(code(result.map(drop)), "FOREGROUND_NOT_APPROVED");
     }
 
@@ -966,7 +964,7 @@ pub(crate) mod tests {
             ("Allow full control for this chat", Foreground::Chat),
         ] {
             let answer = json!({"answers": [{"id": "cua-system-input", "selected": [label]}]});
-            let chosen = confirm_foreground(&app, 70, "drag", true, |prompt| async move {
+            let chosen = confirm_foreground(&app, "drag", true, |prompt| async move {
                 let question = &prompt["questions"][0];
                 assert_eq!(question["options"].as_array().unwrap().len(), 4);
                 assert!(question["intent"]["always"].is_null());
@@ -1052,12 +1050,12 @@ pub(crate) mod tests {
         }).await;
         assert_eq!(code(result), "APP_ACCESS_TIMED_OUT");
         assert!(access.store.state().applications.is_empty());
-        let result = confirm_foreground(&notes(), 7, "test", false, |prompt| async move {
+        let result = confirm_foreground(&notes(), "test", false, |prompt| async move {
             assert!(!prompt["questions"][0]["detail"].as_str().unwrap().is_empty());
             Err(AskFailure::Failed(HarnessError::harness("timeout", "SYSTEM_INPUT_APPROVAL_TIMED_OUT")))
         }).await;
         assert_eq!(code(result.map(drop)), "SYSTEM_INPUT_APPROVAL_TIMED_OUT");
-        let unoffered = confirm_foreground(&notes(), 7, "test", true, |_| async {
+        let unoffered = confirm_foreground(&notes(), "test", true, |_| async {
             Ok(json!({"answers":[{"id":"cua-system-input","selected":["Allow this window for 10 minutes"]}]}))
         }).await;
         assert_eq!(code(unoffered.map(drop)), "FOREGROUND_NOT_APPROVED");
