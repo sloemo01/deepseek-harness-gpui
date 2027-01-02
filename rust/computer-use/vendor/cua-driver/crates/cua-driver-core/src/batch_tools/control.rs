@@ -3,7 +3,8 @@
 
 //! Steps that decide while a batch runs, added for DSH: `if` skips a step,
 //! `until` and `times` repeat one, `each` runs it on every element like its
-//! target, and `read` brings rows back from the middle.
+//! target, and `read` brings rows back from the middle. The `expect` of a step
+//! that runs more than once is checked when all its runs are done.
 //! A model can then plan a path once whose course the window decides, instead
 //! of one call for each look.
 
@@ -11,7 +12,7 @@ use serde_json::{json, Map, Value};
 use std::time::Duration;
 
 use super::locate::{Check, Locator, Window, WindowSpec};
-use super::{failure, run_step, Phase, Step, StepOutcome};
+use super::{failure, hold, run_step, Phase, Step, StepOutcome};
 use crate::protocol::Content;
 use crate::tool::ToolRegistry;
 
@@ -102,18 +103,23 @@ impl Control {
         self.when.is_none() && self.until.is_none() && self.times.is_none() && self.each.is_none() && self.read.is_none()
     }
 
+    /// Whether the action may run more than once.
+    fn repeats(&self) -> bool {
+        self.until.is_some() || self.times.is_some() || self.each.is_some()
+    }
+
     pub fn checks(&self) -> impl Iterator<Item = &Check> {
         self.when.iter().chain(self.until.iter())
     }
 }
 
-/// [`run_step`] as often as the step's `if`, `until` and `times` say, then its
-/// `read`.
+/// [`run_step`] as often as the step's `if`, `until`, `times` and `each` say,
+/// then its `expect` and its `read`.
 pub(super) async fn run(
     registry: &ToolRegistry,
     locator: &Locator<'_>,
     index: usize,
-    step: Step,
+    mut step: Step,
     context: &mut WindowSpec,
     last_window: &mut Option<Window>,
     foreground_fallback: bool,
@@ -129,9 +135,11 @@ pub(super) async fn run(
             Err(miss) => return failure(index, label, Phase::If, miss.code, miss.message, json!({})),
         }
     }
+    // A total that holds after the last run does not hold after the first.
+    let expect = if control.repeats() { std::mem::take(&mut step.expect) } else { Vec::new() };
     let mut outcome = if let Some(each) = &control.each {
         on_each(registry, locator, index, step, each, context, last_window, foreground_fallback).await
-    } else if control.until.is_none() && control.times.is_none() {
+    } else if !control.repeats() {
         if step.does_something() {
             run_step(registry, locator, index, step, context, last_window, foreground_fallback).await
         } else {
@@ -140,6 +148,21 @@ pub(super) async fn run(
     } else {
         repeat(registry, locator, index, step, &control, context, last_window, foreground_fallback).await
     };
+    if outcome.ok && !expect.is_empty() {
+        let place = place(context, last_window);
+        match hold(locator, &expect, &place, false, context, last_window).await {
+            Ok(checked) => {
+                outcome.line.push_str(&format!("; {} check(s) held", checked.len()));
+                outcome.report["expect"] = Value::Array(checked);
+            }
+            Err((checked, code, message)) => {
+                let mut report = outcome.report;
+                let message = format!("after {} time(s): {message}", report["times"]);
+                report["expect"] = Value::Array(checked);
+                return failure(index, label, Phase::Expect, code, message, report);
+            }
+        }
+    }
     if let (Some(query), true) = (&control.read, outcome.ok) {
         match locator.rows(&place(context, last_window), query).await {
             Ok((window, rows)) => {

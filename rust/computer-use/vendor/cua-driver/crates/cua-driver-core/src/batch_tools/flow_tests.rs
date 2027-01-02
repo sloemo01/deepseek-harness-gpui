@@ -25,6 +25,8 @@ struct Ui {
     bubble_open: bool,
     /// Reads left before the "Finish" button appears on screen 2.
     finish_delay_reads: u32,
+    /// Clicks on an "OK" button, which the first screen shows once there are any.
+    presses: u32,
     snapshot: u32,
     /// Element labels of the latest read, by element index.
     last_labels: Vec<(String, String)>,
@@ -129,6 +131,9 @@ impl Tool for Fake {
                     ui.last_labels
                         .push((format!("s{snapshot:08x}:{index}"), label.clone()));
                 }
+                if ui.screen == 0 && window_id == 7 && ui.presses > 0 {
+                    markdown.push_str(&format!("  - AXStaticText \"Total: {}\"\n", ui.presses));
+                }
                 if ui.screen == 1 && window_id == 7 {
                     markdown.push_str("  - AXStaticText \"Step 2 of 2\"\n");
                 }
@@ -154,6 +159,7 @@ impl Tool for Fake {
                     ("set_value", "Email") => {
                         ui.email = args["value"].as_str().unwrap_or_default().to_owned()
                     }
+                    ("click", "OK") => ui.presses += 1,
                     ("click", "Next") => ui.screen = 1,
                     ("click", "Back") => ui.dialog_open = true,
                     ("click", "Keep") | ("click", "Discard") => ui.dialog_open = false,
@@ -735,6 +741,38 @@ async fn a_step_with_each_acts_on_every_element_like_its_target() {
         assert!(result.is_error == Some(true) && text(&result).contains(said), "{said}: {}", text(&result));
     }
     assert_eq!(harness.calls("click").len(), 3);
+}
+
+#[tokio::test]
+async fn what_a_repeated_step_expects_is_checked_when_all_its_runs_are_done() {
+    let harness = Harness::new();
+    let run = |steps: Value| harness.run(json!({"app": "Demo", "steps": steps}));
+    let ok = |nth: u32| json!({"role": "button", "name": "OK", "nth": nth});
+    let total = |total: u32| json!([{"text": format!("Total: {total}"), "timeout_ms": 0}]);
+    for (step, times, clicks) in [
+        (json!({"click": ok(0), "times": 2, "expect": total(2)}), 2, 2),
+        (json!({"click": ok(0), "until": {"text": "Total: 5"}, "expect": total(5)}), 3, 5),
+        (json!({"click": ok(0), "until": {"text": "Total: 5"}, "expect": total(5)}), 0, 5),
+        (json!({"click": {"role": "button", "name": "OK"}, "each": true, "expect": total(7)}), 2, 7),
+    ] {
+        let result = run(json!([step])).await;
+        assert_ne!(result.is_error, Some(true), "{step}: {}", text(&result));
+        assert!(text(&result).contains("; 1 check(s) held"), "{step}: {}", text(&result));
+        let report = result.structured_content.unwrap()["steps"][0].clone();
+        assert_eq!((&report["times"], &report["expect"][0]["ok"]), (&json!(times), &json!(true)), "{step}");
+        assert_eq!(harness.calls("click").len(), clicks, "{step}");
+    }
+
+    // A total that is not there: every run was done, and the next step is not.
+    let result = run(json!([
+        {"click": ok(0), "times": 2, "expect": [{"text": "Total: 9"}, {"text": "Total: 8", "timeout_ms": 0}]},
+        {"press_key": {"key": "return"}},
+    ])).await;
+    assert_eq!(result.is_error, Some(true));
+    assert!(text(&result).contains("after 2 time(s): expect 2 of 2: "), "{}", text(&result));
+    let report = result.structured_content.unwrap()["steps"][0].clone();
+    assert_eq!((&report["phase"], &report["times"], &report["expect"][0]["ok"]), (&json!("expect"), &json!(2), &json!(true)));
+    assert_eq!((harness.calls("click").len(), harness.calls("press_key").len()), (9, 0));
 }
 
 #[tokio::test]

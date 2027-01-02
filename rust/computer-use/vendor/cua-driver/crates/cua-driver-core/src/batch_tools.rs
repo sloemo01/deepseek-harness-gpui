@@ -1214,46 +1214,13 @@ async fn run_step(
         })
         .filter(|_| context.is_empty())
         .unwrap_or_else(|| context.clone());
-    let mut checked = Vec::new();
-    for (nth, check) in step.expect.iter().enumerate() {
-        match locator.check(check, &fallback).await {
-            Ok(outcome) => {
-                if let Some(window) = &outcome.window {
-                    if last_window.is_none() || step_has_no_action {
-                        *last_window = Some(window.clone());
-                    }
-                }
-                if !check.window.is_empty() && step_has_no_action {
-                    *context = check.window.clone();
-                }
-                checked.push(json!({
-                    "ok": true,
-                    "check": check.describe(),
-                    "observed": outcome.observed,
-                    "waited_ms": outcome.waited.as_millis() as u64,
-                }));
-            }
-            Err(miss) => {
-                if let Some(window) = &miss.window {
-                    *last_window = Some(window.clone());
-                }
-                report["expect"] = Value::Array(checked);
-                let which = if step.expect.len() > 1 {
-                    format!("expect {} of {}: ", nth + 1, step.expect.len())
-                } else {
-                    String::new()
-                };
-                return failure(
-                    index,
-                    label,
-                    Phase::Expect,
-                    miss.code,
-                    format!("{which}{}", miss.message),
-                    report,
-                );
-            }
+    let checked = match hold(locator, &step.expect, &fallback, step_has_no_action, context, last_window).await {
+        Ok(checked) => checked,
+        Err((checked, code, message)) => {
+            report["expect"] = Value::Array(checked);
+            return failure(index, label, Phase::Expect, code, message, report);
         }
-    }
+    };
     if !checked.is_empty() {
         notes.push(format!("{} check(s) held", checked.len()));
         report["expect"] = Value::Array(checked);
@@ -1277,6 +1244,51 @@ async fn run_step(
         ok: true,
         rows: None,
     }
+}
+
+/// The checks that must hold after an action, in order: what each of them saw,
+/// or those before the first that fails, with its code and message.
+async fn hold(
+    locator: &Locator<'_>,
+    expect: &[Check],
+    place: &WindowSpec,
+    step_has_no_action: bool,
+    context: &mut WindowSpec,
+    last_window: &mut Option<Window>,
+) -> Result<Vec<Value>, (Vec<Value>, &'static str, String)> {
+    let mut checked = Vec::new();
+    for (nth, check) in expect.iter().enumerate() {
+        match locator.check(check, place).await {
+            Ok(outcome) => {
+                if let Some(window) = &outcome.window {
+                    if last_window.is_none() || step_has_no_action {
+                        *last_window = Some(window.clone());
+                    }
+                }
+                if !check.window.is_empty() && step_has_no_action {
+                    *context = check.window.clone();
+                }
+                checked.push(json!({
+                    "ok": true,
+                    "check": check.describe(),
+                    "observed": outcome.observed,
+                    "waited_ms": outcome.waited.as_millis() as u64,
+                }));
+            }
+            Err(miss) => {
+                if let Some(window) = &miss.window {
+                    *last_window = Some(window.clone());
+                }
+                let which = if expect.len() > 1 {
+                    format!("expect {} of {}: ", nth + 1, expect.len())
+                } else {
+                    String::new()
+                };
+                return Err((checked, miss.code, format!("{which}{}", miss.message)));
+            }
+        }
+    }
+    Ok(checked)
 }
 
 fn failure(
