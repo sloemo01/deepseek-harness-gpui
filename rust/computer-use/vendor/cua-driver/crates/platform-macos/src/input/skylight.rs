@@ -218,7 +218,14 @@ impl Drop for WindowKeyScope {
         match self.primed {
             KeyPrime::AlreadyKey => {}
             KeyPrime::KeyRecords => {
-                post_window_key_records(self.pid, Some(self.target), previous);
+                let (pid, target) = (self.pid, Some(self.target));
+                let back = post_key_records(pid, target, previous, KEY_RECORD_QUICK_SETTLE)
+                    && desktop().confirm(std::time::Instant::now() + KEY_RECORD_SETTLE, || {
+                        key_focus_of_pid(pid).routes_to(previous)
+                    });
+                if !back {
+                    post_window_key_records(pid, target, previous);
+                }
             }
             KeyPrime::AxFocusedWindow => {
                 set_app_focused_window(self.pid, previous);
@@ -271,6 +278,10 @@ fn key_focus_of_pid(pid: pid_t) -> KeyFocus {
 /// LibreOffice 26.8: about half the switches failed without a pause).
 const KEY_RECORD_SETTLE: std::time::Duration = std::time::Duration::from_millis(120);
 
+/// The same for a first try, which is enough for AppKit. What it did is read
+/// back, and the records go out again with the longer pause when they were lost.
+const KEY_RECORD_QUICK_SETTLE: std::time::Duration = std::time::Duration::from_millis(15);
+
 /// Move key status inside `pid` from `current` to `target` without activating
 /// the app, raising a window or touching the pointer. Every record goes to
 /// `pid` only; the user's front app receives nothing and keeps key focus.
@@ -285,7 +296,17 @@ const KEY_RECORD_SETTLE: std::time::Duration = std::time::Duration::from_millis(
 /// Returns `true` when every record was posted. Whether the app acted on them
 /// is for the caller to confirm.
 pub fn post_window_key_records(pid: pid_t, current: Option<u32>, target: u32) -> bool {
-    forget_key_for_press();
+    post_key_records(pid, current, target, KEY_RECORD_SETTLE)
+}
+
+/// [`post_window_key_records`] with `settle` between the records.
+fn post_key_records(
+    pid: pid_t,
+    current: Option<u32>,
+    target: u32,
+    settle: std::time::Duration,
+) -> bool {
+    forget_keyed(pid);
     crate::focus_arbiter::end_detached();
     let Some(post) = post_event_record_to_fn() else {
         return false;
@@ -302,12 +323,12 @@ pub fn post_window_key_records(pid: pid_t, current: Option<u32>, target: u32) ->
         let mut defocus = focus_record(current);
         defocus[0x8A] = 0x02;
         ok &= send(&defocus);
-        std::thread::sleep(KEY_RECORD_SETTLE);
+        std::thread::sleep(settle);
     }
     let mut focus = focus_record(target);
     focus[0x8A] = 0x01;
     ok &= send(&focus);
-    std::thread::sleep(KEY_RECORD_SETTLE);
+    std::thread::sleep(settle);
     for event_kind in [0x01, 0x02] {
         ok &= send(&make_key_window_record(target, event_kind));
     }
@@ -424,18 +445,37 @@ pub fn select_window(pid: pid_t, wid: u32) -> Result<Option<WindowKeyScope>, Str
     Ok(None)
 }
 
-/// The window last primed for keys, the process in front then, and when. Only a
-/// window that keeps key afterwards is noted.
-static PRIMED: std::sync::Mutex<Option<(pid_t, u32, Option<i32>, std::time::Instant)>> =
-    std::sync::Mutex::new(None);
+/// The windows made key moments ago: at most one for each process, so agents
+/// that work in several applications at once do not make each other start over.
+#[derive(Default)]
+struct KeyedWindows(std::collections::BTreeMap<pid_t, (u32, Option<i32>, std::time::Instant)>);
 
-/// Whether `target` was primed moments ago with nothing since that moves key.
-fn take_primed(pid: pid_t, target: u32, front: Option<i32>) -> bool {
-    PRIMED.lock().unwrap_or_else(|error| error.into_inner()).take().is_some_and(
-        |(primed_pid, window, was_front, at)| {
-            (primed_pid, window, was_front) == (pid, target, front) && at.elapsed() < STAYS_KEY
-        },
-    )
+impl KeyedWindows {
+    const fn new() -> Self {
+        Self(std::collections::BTreeMap::new())
+    }
+
+    /// Note that `window` of `pid` is key, with `front` the process in front.
+    fn note(&mut self, pid: pid_t, window: u32, front: Option<i32>) {
+        self.0.retain(|_, (_, _, at)| at.elapsed() < STAYS_KEY);
+        self.0.insert(pid, (window, front, std::time::Instant::now()));
+    }
+
+    /// Whether `window` was made key moments ago with nothing since that moves
+    /// key. Forgets it, so that only what succeeds notes it again.
+    fn take(&mut self, pid: pid_t, window: u32, front: Option<i32>) -> bool {
+        self.0.remove(&pid).is_some_and(|(noted, was_front, at)| {
+            (noted, was_front) == (window, front) && at.elapsed() < STAYS_KEY
+        })
+    }
+}
+
+/// The windows last primed for keys. Only one that keeps key afterwards is
+/// noted.
+static PRIMED: std::sync::Mutex<KeyedWindows> = std::sync::Mutex::new(KeyedWindows::new());
+
+fn keyed(windows: &'static std::sync::Mutex<KeyedWindows>) -> std::sync::MutexGuard<'static, KeyedWindows> {
+    windows.lock().unwrap_or_else(|error| error.into_inner())
 }
 
 fn enter_exact_window_key_once(pid: pid_t, target_wid: u32) -> Result<WindowKeyScope, String> {
@@ -445,7 +485,9 @@ fn enter_exact_window_key_once(pid: pid_t, target_wid: u32) -> Result<WindowKeyS
     let front = crate::apps::frontmost_pid();
     // An app that names no focused element while it is behind (WebKit) never
     // looks settled, though the keys of the call before arrived.
-    let taken = take_primed(pid, target_wid, front) && before.routes_to(target_wid);
+    let taken = keyed(&PRIMED).take(pid, target_wid, front) && before.routes_to(target_wid);
+    // Quick first. An application that loses records then gets them slowly.
+    let mut paces = [(KEY_RECORD_QUICK_SETTLE, 150), (KEY_RECORD_SETTLE, 400)].into_iter();
     let primed = if taken {
         Ok(KeyPrime::AlreadyKey)
     } else {
@@ -453,9 +495,10 @@ fn enter_exact_window_key_once(pid: pid_t, target_wid: u32) -> Result<WindowKeyS
         target_wid,
         || key_focus_of_pid(pid),
         || {
-            let ok = post_window_key_records(pid, previous, target_wid);
+            let (settle, wait) = paces.next().unwrap_or((KEY_RECORD_SETTLE, 400));
+            let ok = post_key_records(pid, previous, target_wid, settle);
             if ok {
-                await_key_focus(pid, target_wid, std::time::Duration::from_millis(400));
+                await_key_focus(pid, target_wid, std::time::Duration::from_millis(wait));
             }
             ok
         },
@@ -482,8 +525,7 @@ fn enter_exact_window_key_once(pid: pid_t, target_wid: u32) -> Result<WindowKeyS
         with_blocker_hint(message, blocker.as_ref().map(|(id, t)| (*id, t.as_str())))
     })?;
     if previous.is_none_or(|previous| previous == target_wid) {
-        *PRIMED.lock().unwrap_or_else(|error| error.into_inner()) =
-            Some((pid, target_wid, front, std::time::Instant::now()));
+        keyed(&PRIMED).note(pid, target_wid, front);
     }
     Ok(WindowKeyScope {
         pid,
@@ -1332,18 +1374,16 @@ pub fn activate_without_raise_with(
     defocus_ok && focus_ok
 }
 
-/// The window [`make_key_for_press`] made key last, the process in front then,
-/// and when.
-static KEY_FOR_PRESS: std::sync::Mutex<Option<(pid_t, u32, Option<i32>, std::time::Instant)>> =
-    std::sync::Mutex::new(None);
+/// The windows [`make_key_for_press`] made key last.
+static KEY_FOR_PRESS: std::sync::Mutex<KeyedWindows> = std::sync::Mutex::new(KeyedWindows::new());
 /// How long a window counts as key after a press in it: long enough for the
 /// next step of a batch.
 const STAYS_KEY: std::time::Duration = std::time::Duration::from_millis(1_000);
 
-/// Another window, or none, is about to be key.
-fn forget_key_for_press() {
-    for noted in [&KEY_FOR_PRESS, &PRIMED] {
-        noted.lock().unwrap_or_else(|error| error.into_inner()).take();
+/// Another window of `pid`, or none, is about to be key.
+fn forget_keyed(pid: pid_t) {
+    for windows in [&KEY_FOR_PRESS, &PRIMED] {
+        keyed(windows).0.remove(&pid);
     }
 }
 
@@ -1362,12 +1402,7 @@ const PRESS_RECORD_SETTLE: std::time::Duration = std::time::Duration::from_milli
 /// open menu, as does another window of the application with the focus.
 pub fn make_key_for_press(target_pid: pid_t, target_wid: u32, in_menu: bool) {
     let front = crate::apps::frontmost_pid();
-    let now = std::time::Instant::now();
-    let mut last = KEY_FOR_PRESS.lock().unwrap_or_else(|error| error.into_inner());
-    let still = last.is_some_and(|(pid, window, was_front, at)| {
-        (pid, window, was_front) == (target_pid, target_wid, front) && now - at < STAYS_KEY
-    });
-    drop(last.take());
+    let still = keyed(&KEY_FOR_PRESS).take(target_pid, target_wid, front);
     let alone = !still && !in_menu && key_focus_of_pid(target_pid).only_in(target_wid);
     if !activate_without_raise_with(target_pid, target_wid, false) {
         return;
@@ -1379,7 +1414,7 @@ pub fn make_key_for_press(target_pid: pid_t, target_wid: u32, in_menu: bool) {
         }
         std::thread::sleep(PRESS_RECORD_SETTLE);
     }
-    *last = Some((target_pid, target_wid, front, now));
+    keyed(&KEY_FOR_PRESS).note(target_pid, target_wid, front);
 }
 
 /// Post only the make-key record pair for `wid` to `pid`.
@@ -1399,7 +1434,7 @@ fn post_make_key_records(pid: pid_t, wid: u32) {
 /// only the defocus record (0x0d, 0x8a=2) for `wid` to `pid`, so the app
 /// stops believing it is active. The user's front app receives nothing.
 pub fn post_app_defocus_record(pid: pid_t, wid: u32) -> bool {
-    forget_key_for_press();
+    forget_keyed(pid);
     let Some(post) = post_event_record_to_fn() else {
         return false;
     };

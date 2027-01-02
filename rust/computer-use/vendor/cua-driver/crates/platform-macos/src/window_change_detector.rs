@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 
 use cua_driver_core::{
     desktop_state::{desktop, Dispatch, Window},
+    tool::application_in_use,
     window_observation::window_change_timeout,
 };
 
@@ -63,6 +64,8 @@ impl From<&WindowInfo> for WindowEvent {
 pub struct Snapshot {
     window_ids: HashSet<u32>,
     front_pid: Option<i32>,
+    /// The application the action goes to, or 0.
+    target: u32,
     _lease: Option<SuppressionLease>,
     /// A change from the same caller and process after the previous action
     /// had returned; reported on this action's result.
@@ -345,6 +348,7 @@ impl WindowChangeDetector {
         Snapshot {
             window_ids,
             front_pid: prior_front,
+            target: Dispatch::current().target().pid,
             _lease: lease,
             earlier: Vec::new(),
         }
@@ -465,7 +469,13 @@ impl Snapshot {
         let (current, current_front) = observe();
         // Keep the live detector and the pure regression tests on the same
         // diff path so daemon-window filtering cannot drift between them.
-        let (new_windows, _closed) = Self::diff(&self.window_ids, &current);
+        let (mut new_windows, _closed) = Self::diff(&self.window_ids, &current);
+        // Another agent's action opened those.
+        new_windows.retain(|window| {
+            self.target == 0
+                || window.pid as u32 == self.target
+                || !application_in_use(window.pid.into())
+        });
         let foreground_changed = match (self.front_pid, current_front) {
             (Some(orig), Some(cur)) => orig != cur,
             _ => false,

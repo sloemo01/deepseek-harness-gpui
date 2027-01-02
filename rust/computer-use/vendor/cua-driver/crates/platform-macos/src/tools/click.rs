@@ -811,6 +811,11 @@ impl Tool for ClickTool {
         def()
     }
 
+    /// A background call reaches its own application only.
+    fn has_independent_input_lane(&self, _args: &Value) -> bool {
+        true
+    }
+
     async fn invoke(&self, args: Value) -> ToolResult {
         // Fast path (CUA-3102): the guards below leave their check summary
         // here; it lands in the result under `fast_path`. Off by default.

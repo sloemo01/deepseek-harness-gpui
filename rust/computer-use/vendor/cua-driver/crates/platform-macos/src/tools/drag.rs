@@ -141,6 +141,12 @@ impl Tool for DragTool {
         def()
     }
 
+    /// A drag for the background reaches its own application only. Without a
+    /// delivery mode it may still take the real pointer.
+    fn has_independent_input_lane(&self, args: &Value) -> bool {
+        args["delivery_mode"] == "background"
+    }
+
     async fn invoke(&self, args: Value) -> ToolResult {
         use cua_driver_core::tool_args::ArgsExt;
         let cursor_key = super::cursor_tools::resolve_cursor_key(&args);

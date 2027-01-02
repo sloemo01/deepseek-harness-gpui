@@ -29,8 +29,7 @@ struct FilterState {
 
 impl FilterState {
     fn reset(&mut self, initial: impl IntoIterator<Item = (u32, Option<RoundedBounds>)>) {
-        self.bounds.clear();
-        self.known_windows.clear();
+        *self = Self::default();
         for (id, rect) in initial {
             if id != 0 {
                 self.known_windows.insert(id);
@@ -80,9 +79,13 @@ impl FilterState {
     }
 }
 
-fn filter_state() -> &'static Mutex<FilterState> {
-    static STATE: OnceLock<Mutex<FilterState>> = OnceLock::new();
-    STATE.get_or_init(|| Mutex::new(FilterState::default()))
+/// One filter for each watched process.
+fn filters() -> std::sync::MutexGuard<'static, HashMap<u32, FilterState>> {
+    static STATE: OnceLock<Mutex<HashMap<u32, FilterState>>> = OnceLock::new();
+    STATE
+        .get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
 }
 
 fn rounded_window_bounds(id: u32) -> Option<RoundedBounds> {
@@ -149,9 +152,9 @@ unsafe extern "C" fn changed(
         // the window itself without changing its WindowServer bounds.
         "AXMoved" | "AXResized" if id != 0 && is_window() => {
             let rect = rounded_window_bounds(id as u32);
-            let moved = filter_state()
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
+            let moved = filters()
+                .entry(pid)
+                .or_default()
                 .record_geometry(id as u32, rect);
             if !moved {
                 return;
@@ -169,9 +172,9 @@ unsafe extern "C" fn changed(
             let rect = (id != 0)
                 .then(|| rounded_window_bounds(id as u32))
                 .flatten();
-            let opened = filter_state()
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
+            let opened = filters()
+                .entry(pid)
+                .or_default()
                 .record_open(id as u32, rect);
             if !opened {
                 return;
@@ -189,10 +192,7 @@ unsafe extern "C" fn changed(
                 return;
             }
             if id != 0 {
-                filter_state()
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner())
-                    .record_close(id as u32);
+                filters().entry(pid).or_default().record_close(id as u32);
             }
             Event::Close(window)
         }
@@ -202,18 +202,44 @@ unsafe extern "C" fn changed(
     });
 }
 
+/// A process whose notifications arrive.
+struct Feed {
+    pid: u32,
+    run_loop: CFRunLoop,
+    subscribed: bool,
+}
+
+/// How many processes are watched at once. Agents that act in several
+/// applications at the same time would take the feed from each other.
+const MOST_FEEDS: usize = 8;
+
+fn tell_connected(subscribed: bool) {
+    if subscribed != desktop().snapshot().connected {
+        desktop().publish(if subscribed {
+            Event::Connected
+        } else {
+            Event::Disconnected
+        });
+    }
+}
+
 pub(crate) fn watch(target: Window) {
-    static ACTIVE: Mutex<Option<(u32, CFRunLoop)>> = Mutex::new(None);
+    /// The one used last comes last.
+    static FEEDS: Mutex<Vec<Feed>> = Mutex::new(Vec::new());
     crate::focus_steal::FocusStealPreventer::shared();
     let pid = target.pid;
     if pid == 0 || pid > i32::MAX as u32 || !unsafe { bindings::AXIsProcessTrusted() } {
         return;
     }
-    let mut current = ACTIVE.lock().unwrap_or_else(|p| p.into_inner());
-    if current.as_ref().is_some_and(|(active, _)| *active == pid) {
+    let mut feeds = FEEDS.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(at) = feeds.iter().position(|feed| feed.pid == pid) {
+        let feed = feeds.remove(at);
+        tell_connected(feed.subscribed);
+        feeds.push(feed);
         if target.id != 0 {
             let rect = rounded_window_bounds(target.id as u32);
-            let mut filter = filter_state().lock().unwrap_or_else(|p| p.into_inner());
+            let mut filters = filters();
+            let filter = filters.entry(pid).or_default();
             filter.known_windows.insert(target.id as u32);
             if let Some(rect) = rect {
                 filter.bounds.entry(target.id as u32).or_insert(rect);
@@ -221,8 +247,10 @@ pub(crate) fn watch(target: Window) {
         }
         return;
     }
-    if let Some((_, previous)) = current.take() {
-        previous.stop();
+    while feeds.len() >= MOST_FEEDS {
+        let oldest = feeds.remove(0);
+        oldest.run_loop.stop();
+        filters().remove(&oldest.pid);
     }
     {
         let mut initial: Vec<(u32, Option<RoundedBounds>)> = crate::windows::visible_windows()
@@ -243,10 +271,7 @@ pub(crate) fn watch(target: Window) {
         if target.id != 0 && !initial.iter().any(|(id, _)| *id == target.id as u32) {
             initial.push((target.id as u32, rounded_window_bounds(target.id as u32)));
         }
-        filter_state()
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .reset(initial);
+        filters().entry(pid).or_default().reset(initial);
     }
     let (ready, started) = mpsc::sync_channel(0);
     let _ = std::thread::Builder::new()
@@ -300,13 +325,12 @@ pub(crate) fn watch(target: Window) {
             }
         });
     let source = started.recv_timeout(Duration::from_millis(250)).ok();
-    let subscribed = source.as_ref().is_some_and(|(_, ready)| *ready);
-    *current = source.map(|(rl, _)| (pid, rl));
-    if subscribed != desktop().snapshot().connected {
-        desktop().publish(if subscribed {
-            Event::Connected
-        } else {
-            Event::Disconnected
+    tell_connected(source.as_ref().is_some_and(|(_, ready)| *ready));
+    if let Some((run_loop, subscribed)) = source {
+        feeds.push(Feed {
+            pid,
+            run_loop,
+            subscribed,
         });
     }
 }

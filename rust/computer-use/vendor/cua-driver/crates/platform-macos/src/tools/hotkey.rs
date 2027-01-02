@@ -167,6 +167,11 @@ impl Tool for HotkeyTool {
         def()
     }
 
+    /// A background call reaches its own application only.
+    fn has_independent_input_lane(&self, _args: &Value) -> bool {
+        true
+    }
+
     async fn invoke(&self, args: Value) -> ToolResult {
         use cua_driver_core::tool_args::ArgsExt;
         if args.opt_str("scope").as_deref() == Some("desktop")
