@@ -70,9 +70,9 @@ fn def() -> &'static ToolDef {
              the gesture is posted to that window, the real pointer does not move, and the \
              user's frontmost window keeps focus. It works for controls that follow the \
              drag events: sliders, canvases, and pointer-event widgets on web pages in \
-             Chrome. In an Electron window the driver sends the gesture from the app's \
-             main process, so pointer-capture widgets and HTML5 drag and drop also drop \
-             there. Elsewhere, a drag that starts a macOS drag-and-drop session (reordering a list \
+             Chrome and Electron apps. Where an Electron app lets it, the driver sends the \
+             gesture from the app's main process, so widgets that check the held button \
+             follow it too. Elsewhere, a drag that starts a macOS drag-and-drop session (reordering a list \
              by drag and drop, moving a file) holds the drop point until the session ends \
              there. If the session is still open after that, the drop did not land and the \
              result is background_unavailable with reason drag_and_drop_session. For a page in a browser \
@@ -360,12 +360,13 @@ impl Tool for DragTool {
             }
             // Chromium reads a mouse event's held buttons from the hardware
             // state, which a window-routed press does not change, so an
-            // Electron page sees the drag moves with buttons == 0, releases
-            // its pointer capture and loses the drop. Send the gesture from
-            // the app's main process instead, where the held button is part
-            // of the event; refuse when that route is unavailable.
+            // Electron page sees the drag moves with buttons == 0. Send the
+            // gesture from the app's main process where it lets us, since the
+            // held button is part of the event there. Most applications close
+            // that route; theirs is the window-routed gesture Chromium
+            // browsers get, which a page takes that goes by press and release.
             if crate::browser::ElectronJs::is_electron(pid) {
-                return self
+                let sent = self
                     .electron_background_drag(
                         &cursor_key,
                         pid,
@@ -380,6 +381,9 @@ impl Tool for DragTool {
                         button,
                     )
                     .await;
+                if let Some(sent) = sent {
+                    return sent;
+                }
             }
         }
 
@@ -452,7 +456,7 @@ impl Tool for DragTool {
         // Dispatch blocking drag synthesis.
         let mods_owned = modifiers.clone();
         let cursor_for_drag = cursor_key.clone();
-        let (cancel, mut control) = tracking::Controller::new(tracking, cursor_key.clone());
+        let (cancel, mut control) = tracking::Controller::new(tracking, cursor_key.clone(), (pid, wid));
         let lane = cua_driver_core::tool::DesktopLease::current();
         crate::cursor::overlay::send_command(
             cursor_key.clone(),
@@ -525,6 +529,10 @@ impl Tool for DragTool {
                     // drop point until the image goes away. A session that
                     // outlives the hold did not drop there.
                     let before = drag_image_windows(pid);
+                    let page = crate::input::mouse::chromium_pages(pid);
+                    let _keys = page
+                        .then(|| crate::input::skylight::select_window(pid, wid).ok().flatten())
+                        .flatten();
                     let outcome = crate::input::mouse::drag_at_xy_background_controlled(
                         pid,
                         (from_sx, from_sy),
@@ -540,13 +548,14 @@ impl Tool for DragTool {
                         &mut control,
                     )?;
                     use crate::input::mouse::BackgroundDragOutcome;
-                    Ok(match outcome {
+                    let mut outcome = match outcome {
                         BackgroundDragOutcome::DragSession { ended: false } => {
                             BackgroundDrag::SessionOpen
                         }
                         BackgroundDragOutcome::DragSession { ended: true } => {
                             BackgroundDrag::SessionDropped
                         }
+                        BackgroundDragOutcome::DropCovered => BackgroundDrag::DropCovered,
                         // A session that showed only after the release is
                         // sliding its image back: nothing dropped.
                         BackgroundDragOutcome::Completed
@@ -555,7 +564,19 @@ impl Tool for DragTool {
                             BackgroundDrag::SessionOpen
                         }
                         BackgroundDragOutcome::Completed => BackgroundDrag::Gesture,
-                    })
+                    };
+                    if page && outcome != BackgroundDrag::Gesture {
+                        // A page's session ends with the release: the image is
+                        // gone at once when it dropped there, and takes half a
+                        // second to slide back when nothing took it.
+                        if outcome == BackgroundDrag::SessionOpen
+                            && drag_image_windows(pid).is_subset(&before)
+                        {
+                            outcome = BackgroundDrag::SessionDropped;
+                        }
+                        leave_page_session(pid, wid);
+                    }
+                    Ok(outcome)
                 })
                 .await
             },
@@ -618,7 +639,7 @@ impl Tool for DragTool {
             ""
         };
         match result {
-            Ok(Ok(BackgroundDrag::SessionOpen))
+            Ok(Ok(BackgroundDrag::SessionOpen | BackgroundDrag::DropCovered))
                 if cua_driver_core::delivery::brief_foreground_allowed()
                     && delivery_mode.allows_escalation() =>
             {
@@ -627,6 +648,9 @@ impl Tool for DragTool {
             }
             Ok(Ok(BackgroundDrag::SessionOpen)) => {
                 drag_and_drop_session_result(pid, wid, changes.result_suffix())
+            }
+            Ok(Ok(BackgroundDrag::DropCovered)) => {
+                drop_covered_result(pid, wid, changes.result_suffix())
             }
             Ok(Ok(outcome)) => ToolResult::text(format!(
                 "✅ Posted drag{btn_suffix}{mod_suffix} to pid {pid} window {wid} \
@@ -729,8 +753,8 @@ impl DragTool {
     }
 
     /// Background drag in an Electron window through its main process
-    /// ([`crate::input::electron_drag`]). Refuses when the app's inspector
-    /// is unavailable (for example the inspector fuse is off).
+    /// ([`crate::input::electron_drag`]). `None`, with nothing sent, when the
+    /// app's inspector is unavailable (for example the inspector fuse is off).
     #[allow(clippy::too_many_arguments)]
     async fn electron_background_drag(
         &self,
@@ -745,7 +769,7 @@ impl DragTool {
         steps: usize,
         modifiers: &[String],
         button: DragButton,
-    ) -> ToolResult {
+    ) -> Option<ToolResult> {
         use crate::input::electron_drag::{
             electron_drag_js, parse_electron_drag_reply, ElectronDragButton, ElectronDragReply,
             ElectronDragSpec,
@@ -775,6 +799,7 @@ impl DragTool {
             cursor_overlay::OverlayCommand::SetPressed(true),
         );
         let reply = crate::browser::ElectronJs::execute_main(&electron_drag_js(&spec), pid).await;
+        let closed = matches!(&reply, Err(error) if error.is::<crate::browser::InspectorClosed>());
         let outcome = match &reply {
             Ok(text) => parse_electron_drag_reply(text),
             Err(_) => None,
@@ -790,7 +815,10 @@ impl DragTool {
             cursor_key.clone(),
             cursor_overlay::OverlayCommand::SetPressed(false),
         );
-        match outcome {
+        if closed {
+            return None;
+        }
+        Some(match outcome {
             Some(ElectronDragReply::Delivered {
                 route,
                 drag_intercepted,
@@ -839,7 +867,7 @@ impl DragTool {
                     }),
                 )
             }
-        }
+        })
     }
 }
 
@@ -855,6 +883,9 @@ enum BackgroundDrag {
     /// A drag-and-drop session started and was still showing when the gesture
     /// released, or showed only after it: no drop at the requested point.
     SessionOpen,
+    /// A drag-and-drop session started, but another application's window covers
+    /// the drop point, so the gesture let go without dropping.
+    DropCovered,
 }
 
 /// Wait (up to 2 s) until `pid` shows no drag image, so a drag-and-drop
@@ -918,6 +949,23 @@ fn drag_image_windows(pid: i32) -> std::collections::HashSet<u32> {
         .collect()
 }
 
+/// Let a drag-and-drop session that started in a page of `pid` finish, and make
+/// `wid` key again. WindowServer takes the key focus from the app with the
+/// session, though Accessibility still names the window as focused, and its
+/// page would get no press from then on.
+fn leave_page_session(pid: i32, wid: u32) {
+    await_drag_session_end(pid);
+    crate::input::skylight::rekey_window(pid, wid);
+}
+
+/// [`leave_page_session`] when one is showing, for a gesture that was not meant
+/// as a drag and drop.
+pub fn leave_open_page_session(pid: i32, wid: u32) {
+    if !drag_image_windows(pid).is_empty() {
+        leave_page_session(pid, wid);
+    }
+}
+
 fn drag_and_drop_session_result(pid: i32, wid: u32, suffix: String) -> ToolResult {
     cua_driver_core::delivery::background_unavailable_result(
         format!(
@@ -936,6 +984,24 @@ fn drag_and_drop_session_result(pid: i32, wid: u32, suffix: String) -> ToolResul
             "event_kind": "mouse_drag",
             "reason": "drag_and_drop_session",
             "requires": ["delivery_mode:foreground", "window_id"],
+        }),
+    )
+}
+
+fn drop_covered_result(pid: i32, wid: u32, suffix: String) -> ToolResult {
+    cua_driver_core::delivery::background_unavailable_result(
+        format!(
+            "The background drag in pid {pid} window {wid} started a macOS drag-and-drop \
+             session, and a window of another application covers the drop point and would have \
+             got the drop, so the driver let go without dropping. Park the window, if you can, \
+             or move it where nothing covers it, and drag again.{suffix}"
+        ),
+        "background_unavailable",
+        "a drop lands in the front window at its point",
+        serde_json::json!({
+            "effect": "no_drop",
+            "event_kind": "mouse_drag",
+            "reason": "drop_point_covered",
         }),
     )
 }

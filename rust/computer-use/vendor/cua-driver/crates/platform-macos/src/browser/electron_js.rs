@@ -10,6 +10,11 @@ use super::cdp_client::{listening_ports, CdpClient};
 
 pub struct ElectronJs;
 
+/// The application opens no Node inspector, so nothing was sent to it.
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub struct InspectorClosed(String);
+
 impl ElectronJs {
     /// Returns true if the process at `pid` is an Electron app.
     pub fn is_electron(pid: i32) -> bool {
@@ -61,7 +66,7 @@ impl ElectronJs {
                 return CdpClient::evaluate_node(javascript, port).await;
             }
         }
-        request_inspector(pid)?;
+        request_inspector(pid).map_err(|error| InspectorClosed(error.to_string()))?;
         for _ in 0..10 {
             tokio::time::sleep(Duration::from_millis(200)).await;
             for port in listening_ports(pid).await {
@@ -70,7 +75,10 @@ impl ElectronJs {
                 }
             }
         }
-        anyhow::bail!("no Node inspector for Electron pid {pid} (the app may disable it)")
+        Err(InspectorClosed(format!(
+            "no Node inspector for Electron pid {pid} (the app may disable it)"
+        ))
+        .into())
     }
 
     /// Evaluate JavaScript in the Electron app at `pid` via CDP.
@@ -209,6 +217,16 @@ mod tests {
     use std::process::{Child, Command, ExitStatus, Stdio};
 
     use super::*;
+
+    /// A process that installs no SIGUSR1 handler gets no signal, and the caller
+    /// learns that nothing was sent to the app.
+    #[tokio::test]
+    async fn an_app_without_an_inspector_is_told_apart_from_a_failed_call() {
+        let pid = std::process::id() as i32;
+        assert!(!catches_signal(pid, libc::SIGUSR1));
+        let error = ElectronJs::execute_main("1", pid).await.unwrap_err();
+        assert!(error.is::<InspectorClosed>(), "{error}");
+    }
 
     /// A shell that runs `setup`, then waits about 10 s to be signalled.
     /// Returns once `setup` has taken effect.

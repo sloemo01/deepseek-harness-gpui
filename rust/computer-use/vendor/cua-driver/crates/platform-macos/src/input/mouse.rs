@@ -820,6 +820,12 @@ pub fn chromium_browser(pid: i32) -> bool {
         .is_some_and(|bundle| crate::tools::is_chromium_identity(&bundle))
 }
 
+/// Whether the pages of `pid` take the background gestures of a Chromium
+/// browser: those of an Electron application do too.
+pub fn chromium_pages(pid: i32) -> bool {
+    chromium_browser(pid) || crate::browser::ElectronJs::is_electron(pid)
+}
+
 /// The event type for a background pointer move in a Chromium browser.
 ///
 /// Its pages never get a `mouseMoved` posted to a window in the background,
@@ -1215,13 +1221,24 @@ pub enum BackgroundDragOutcome {
     /// straight to the drop point and held it there; `ended` says whether the
     /// session closed (and so dropped there) before the hold ran out.
     DragSession { ended: bool },
+    /// A drag-and-drop session started, but another application's window covers
+    /// the drop point and would have got the drop. The gesture let go away from
+    /// every window.
+    DropCovered,
 }
+
+/// Where a session is let go that must not drop: on no screen.
+const NOWHERE: (f64, f64) = (-30000.0, -30000.0);
 
 /// How long a background drag holds the drop point waiting for a
 /// drag-and-drop session to end, and how often it repeats the drag there.
 /// AppKit ends a session started by window-routed events on its own within a
 /// few hundred milliseconds, dropping at the last dragged point.
 const DRAG_SESSION_HOLD: std::time::Duration = std::time::Duration::from_millis(1500);
+
+/// The same for a page, whose session goes on until the release: long enough
+/// for the page to see the drag over the drop point.
+const PAGE_SESSION_HOLD: std::time::Duration = std::time::Duration::from_millis(400);
 const DRAG_SESSION_TICK_MS: u64 = 16;
 /// How often a background drag looks for a drag-and-drop session while it
 /// waits between path steps.
@@ -1301,7 +1318,7 @@ fn background_drag_plan(
     plan
 }
 
-/// [`background_drag_plan`] for a Chromium browser: a hover at the start and no
+/// [`background_drag_plan`] for a Chromium page: a hover at the start and no
 /// off-screen primer click, which would end the drag part of the way.
 fn browser_drag_plan(mut plan: Vec<BackgroundDragStep>) -> Vec<BackgroundDragStep> {
     use BackgroundDragEventKind::*;
@@ -1388,6 +1405,11 @@ pub(crate) trait DragControl {
     fn cancelled(&self) -> bool {
         false
     }
+    /// Whether something dropped at `_point` would land in another
+    /// application's window. Asked once, when a drag-and-drop session shows.
+    fn drop_is_covered(&self, _point: (f64, f64)) -> bool {
+        false
+    }
     fn settle_ms(&mut self, _point: (f64, f64)) -> u64 {
         0
     }
@@ -1466,10 +1488,13 @@ where
         (0.0, 0.0)
     };
     let mut session: Option<bool> = None;
+    let mut covered = false;
     let mut held_at = None;
     let mut plan = background_drag_plan(from, to, steps, duration_ms);
-    if chromium_browser(pid) {
+    let mut hold = DRAG_SESSION_HOLD;
+    if chromium_pages(pid) {
         plan = browser_drag_plan(plan);
+        hold = PAGE_SESSION_HOLD;
     }
     for mut step in plan {
         // A cancelled blocking task must finish a primer pair or release the
@@ -1484,6 +1509,9 @@ where
         }
         if session.is_some() && step.kind == Dragged {
             continue;
+        }
+        if covered {
+            step.point = NOWHERE;
         }
         // (type, button, button number, subtype). Primers keep the click
         // recipe's left button and touch subtype; the gesture itself is a
@@ -1557,10 +1585,20 @@ where
             std::thread::sleep(left.min(DRAG_SESSION_POLL));
             open = session_open();
         }
+        if open && !control.cancelled() && control.drop_is_covered(to) {
+            covered = true;
+            session = Some(false);
+            for _ in 0..3 {
+                post(NOWHERE)?;
+                held_at = Some(NOWHERE);
+                control.rest(DRAG_SESSION_TICK_MS);
+            }
+            continue;
+        }
         if open && !control.cancelled() {
             // Hold the drop point until the session ends there.
             observe(to.0, to.1);
-            let deadline = std::time::Instant::now() + DRAG_SESSION_HOLD;
+            let deadline = std::time::Instant::now() + hold;
             let mut ended = false;
             while !control.cancelled() && std::time::Instant::now() < deadline {
                 post(to)?;
@@ -1575,6 +1613,7 @@ where
         }
     }
     Ok(match session {
+        Some(_) if covered => BackgroundDragOutcome::DropCovered,
         Some(ended) => BackgroundDragOutcome::DragSession { ended },
         None => BackgroundDragOutcome::Completed,
     })
@@ -3307,6 +3346,53 @@ mod tests {
         assert_eq!(outcome, BackgroundDragOutcome::DragSession { ended: false });
         assert_eq!(capture.posted().last().unwrap().event, "LeftMouseUp");
         assert_eq!(capture.locations().last(), Some(&(100.0, 0.0)));
+    }
+
+    /// A session whose drop point another application's window covers ends away
+    /// from every window, and nothing is dragged to that point.
+    #[test]
+    fn background_drag_session_never_drops_into_a_window_in_front() {
+        struct Covered;
+        impl DragControl for Covered {
+            fn drop_is_covered(&self, point: (f64, f64)) -> bool {
+                assert_eq!(point, (100.0, 0.0));
+                true
+            }
+        }
+        let capture = Capture::start(true);
+        let outcome = drag_at_xy_background_controlled(
+            42,
+            (0.0, 0.0),
+            (100.0, 0.0),
+            (0.0, 0.0),
+            7,
+            0,
+            4,
+            &[],
+            DragButton::Left,
+            |_, _| {},
+            || true,
+            &mut Covered,
+        )
+        .unwrap();
+        assert_eq!(outcome, BackgroundDragOutcome::DropCovered);
+        let places: Vec<_> = capture.posted()[3..]
+            .iter()
+            .map(|posted| posted.event.clone())
+            .zip(capture.locations()[3..].iter().copied())
+            .collect();
+        let dragged = |point| ("LeftMouseDragged".to_owned(), point);
+        assert_eq!(
+            places,
+            [
+                ("LeftMouseDown".to_owned(), (0.0, 0.0)),
+                dragged((25.0, 0.0)),
+                dragged(NOWHERE),
+                dragged(NOWHERE),
+                dragged(NOWHERE),
+                ("LeftMouseUp".to_owned(), NOWHERE),
+            ]
+        );
     }
 
     /// Every global-HID pointer primitive checks for a security prompt before

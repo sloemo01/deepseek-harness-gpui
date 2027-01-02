@@ -11,6 +11,7 @@ mod click;
 mod clipboard;
 mod double_click;
 mod drag;
+pub use drag::leave_open_page_session;
 mod get_window_state;
 mod hotkey;
 mod invoke_menu;

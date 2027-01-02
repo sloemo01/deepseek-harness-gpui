@@ -14,7 +14,7 @@ pub mod wk_web_view;
 pub use ax_page_reader::AXPageReader;
 pub use browser_js::BrowserJs;
 pub use cdp_client::{CdpClient, CdpSessionCache};
-pub use electron_js::ElectronJs;
+pub use electron_js::{ElectronJs, InspectorClosed};
 pub use platform::MacOsBrowserPlatform;
 pub use wk_web_view::is_wk_web_view_app;
 

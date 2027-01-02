@@ -178,10 +178,15 @@ pub(super) struct Controller {
     stopped: Arc<AtomicBool>,
     tracking: Option<Tracking>,
     pace: Pace,
+    window: (i32, u32),
 }
 
 impl Controller {
-    pub fn new(tracking: Option<Tracking>, cursor_key: String) -> (CancelOnDrop, Self) {
+    pub fn new(
+        tracking: Option<Tracking>,
+        cursor_key: String,
+        window: (i32, u32),
+    ) -> (CancelOnDrop, Self) {
         let stopped = Arc::new(AtomicBool::new(false));
         (
             CancelOnDrop(stopped.clone(), cursor_key),
@@ -189,6 +194,7 @@ impl Controller {
                 stopped,
                 tracking,
                 pace: Pace::default(),
+                window,
             },
         )
     }
@@ -260,6 +266,9 @@ impl Controller {
 impl DragControl for Controller {
     fn cancelled(&self) -> bool {
         self.stopped.load(Ordering::Acquire)
+    }
+    fn drop_is_covered(&self, point: Point) -> bool {
+        crate::windows::covered_by_other_app(self.window.0, self.window.1, point.0, point.1)
     }
     fn end_tracking(&mut self) {
         self.tracking = None;

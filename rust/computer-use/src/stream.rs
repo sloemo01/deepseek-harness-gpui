@@ -15,10 +15,12 @@
 //! Applications built on Chromium never get button presses from the person's
 //! background stream: that press can crash their pages, so DSH keeps its
 //! accessibility press path for them. The agent's background stream presses in
-//! a Chromium browser with the events the driver's background drag uses, and
-//! gets no presses in other applications built on Chromium. Before its first
-//! press or key it selects its window inside the application, without raising
-//! it: the first press on a window that is not selected would only select it.
+//! a Chromium browser or an Electron application with the events the driver's
+//! background drag uses, and gets no presses in others built on Chromium. A
+//! drag and drop it starts there is over before the request is answered.
+//! Before its first press or key it selects its window inside the application,
+//! without raising it: the first press on a window that is not selected would
+//! only select it.
 //! In the application the person has in front, the window they use is selected
 //! again before the request is answered.
 //!
@@ -43,12 +45,12 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use cua_driver_core::batch_stop::Stop;
-use platform_macos::ax::bindings::{app_counts_itself_active, focused_window_id_of_pid};
+use platform_macos::ax::bindings::app_counts_itself_active;
 use platform_macos::input::interactive::{
     GesturePhase, InteractiveDeliveryMode, InteractiveInputBatch, InteractiveInputConfig, InteractiveInputEvent,
     InteractiveInputSession, KeyState, Modifier, Pen, PointerButton, PointerPhase,
 };
-use platform_macos::input::skylight::{WindowKeyScope, enter_exact_window_key, post_window_key_records};
+use platform_macos::input::skylight::{post_window_key_records, select_window};
 use serde_json::{Value, json};
 
 use crate::follow::Hand;
@@ -320,7 +322,7 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
     unsafe { libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0) };
     let Ok(first) = queue.recv() else { return };
     let browser_pointer =
-        lane.agent && !lane.foreground && platform_macos::input::mouse::chromium_browser(lane.pid);
+        lane.agent && !lane.foreground && platform_macos::input::mouse::chromium_pages(lane.pid);
     let session = InteractiveInputSession::open(InteractiveInputConfig {
         pid: lane.pid,
         window_id: lane.window,
@@ -388,7 +390,7 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
                         readied = true;
                         awake(lane);
                         if settles {
-                            match ready(lane) {
+                            match select_window(lane.pid, lane.window) {
                                 Ok(scope) => keys = scope,
                                 // Not every application tells: it is not asked again.
                                 Err(_) => settles = false,
@@ -427,6 +429,9 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
                 let stopped = job.stop.asked_now();
                 if stopped {
                     release(&session, &mut held, &mut sequence);
+                }
+                if browser_pointer && readied && held.button.is_none() {
+                    platform_macos::tools::leave_open_page_session(lane.pid, lane.window);
                 }
                 let mut answer = json!({ "buttons": buttons, "sent": sent, "stopped": stopped });
                 if let Some(hand) = &hand {
@@ -476,30 +481,13 @@ fn acts(events: &[InteractiveInputEvent]) -> bool {
 
 /// Have an application that is not in front take input for the stream's
 /// window. Once it stopped being active, as when the person uses another one,
-/// a page in Safari drops every press, and `ready` cannot tell: Accessibility
+/// a page in Safari drops every press, and `select_window` cannot tell: Accessibility
 /// still names the window as the focused one. A click sends such a press
 /// before its own, a stroke must not.
 fn awake(lane: Lane) {
     if platform_macos::apps::frontmost_pid() != Some(lane.pid) && !app_counts_itself_active(lane.pid) {
         post_window_key_records(lane.pid, None, lane.window);
     }
-}
-
-/// Make the stream's window the one its application takes input for, without
-/// raising it. In an application with several windows the first press on
-/// another one only selects that window, and keys go to the selected one.
-/// The scope returned gives the keys back to the window the person uses in
-/// the same application; without one the window stays selected.
-fn ready(lane: Lane) -> Result<Option<WindowKeyScope>, String> {
-    if focused_window_id_of_pid(lane.pid).is_some_and(|selected| selected.is(lane.window)) {
-        return Ok(None);
-    }
-    let scope = enter_exact_window_key(lane.pid, lane.window)?;
-    if platform_macos::apps::frontmost_pid() == Some(lane.pid) {
-        return Ok(Some(scope));
-    }
-    scope.keep();
-    Ok(None)
 }
 
 /// What a request asks of its stream, in order.

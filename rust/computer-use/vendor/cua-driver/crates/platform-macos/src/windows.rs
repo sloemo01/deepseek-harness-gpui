@@ -383,6 +383,29 @@ fn uncovered_in(windows: &[WindowDescription], target: u32, own_pid: i32) -> Opt
         .then_some(bounds)
 }
 
+/// Whether a window of another application is in front of `pid`'s window
+/// `target` at a point, so that something dropped there lands in that window.
+pub(crate) fn covered_by_other_app(pid: i32, target: u32, x: f64, y: f64) -> bool {
+    let own = [pid, std::process::id() as i32];
+    covered_in(&on_screen_descriptions(), own, target, x, y)
+}
+
+/// [`covered_by_other_app`] over a front-to-back on-screen window list; the
+/// windows of `own` do not count. A target that is not in the list is on
+/// another Space, where every window of this one is in front of it.
+fn covered_in(windows: &[WindowDescription], own: [i32; 2], target: u32, x: f64, y: f64) -> bool {
+    windows
+        .iter()
+        .take_while(|window| window.window_id != target)
+        .filter(|window| !own.contains(&window.pid))
+        // Higher ones are overlays, which let a drag through.
+        .filter(|window| window.is_on_screen && window.alpha > 0.0 && (0..20).contains(&window.layer))
+        .any(|window| {
+            let b = &window.bounds;
+            x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height
+        })
+}
+
 /// AppKit's theme-widget XPC service. While something holds a window-sharing
 /// capture on an app, macOS attaches a small indicator window to that app,
 /// and this service draws the indicator's only control in its own window on
@@ -1460,6 +1483,28 @@ mod tests {
             None,
             "a target that is not on screen has nothing over it"
         );
+    }
+
+    #[test]
+    fn only_another_applications_window_in_front_takes_a_drop() {
+        let target = surface(10, 42, "Target", 0, 0., 0.);
+        let other = surface(20, 99, "Mail", 0, 100., 50.);
+        let covered = |windows: &[WindowDescription], x, y| covered_in(windows, [42, 7], 10, x, y);
+        assert!(covered(&[other.clone(), target.clone()], 150., 80.));
+        assert!(!covered(&[other.clone(), target.clone()], 50., 20.), "beside it");
+        assert!(!covered(&[target.clone(), other.clone()], 150., 80.), "behind the target");
+        assert!(covered(&[other], 150., 80.), "the target is on another Space");
+        let harmless = [
+            surface(21, 42, "The target's own panel", 0, 100., 50.),
+            surface(22, 7, "", 0, 100., 50.),
+            surface(23, 99, "", 500, 100., 50.),
+            WindowDescription {
+                alpha: 0.0,
+                ..surface(24, 99, "", 0, 100., 50.)
+            },
+            target,
+        ];
+        assert!(!covered(&harmless, 150., 80.));
     }
 
     #[test]

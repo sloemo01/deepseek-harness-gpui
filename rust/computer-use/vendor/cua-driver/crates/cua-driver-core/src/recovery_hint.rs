@@ -937,6 +937,11 @@ fn background_unavailable(c: &Ctx) -> RecoveryHint {
              is not a drag first (Move button, menu item, shortcut). {foreground}"
         ))
         .call(c.read_window()),
+        (_, Some("drop_point_covered")) => RecoveryHint::new(
+            "No drop landed: another application's window covers the drop point. Park this window or move \
+             it where nothing covers it, then drag again.",
+        )
+        .call(c.read_window()),
         (_, Some("electron_main_process_unavailable")) => RecoveryHint::new(format!(
             "This Electron window cannot take a background drag. Use the app's own controls (button, \
              menu item or keyboard route). {foreground}"

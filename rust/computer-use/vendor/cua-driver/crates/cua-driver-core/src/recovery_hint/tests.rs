@@ -99,6 +99,10 @@ fn every_hint_variant_stays_within_the_length_limit() {
             json!({"code": "background_unavailable", "reason": "electron_main_process_unavailable"}),
         ),
         (
+            "drag",
+            json!({"code": "background_unavailable", "reason": "drop_point_covered"}),
+        ),
+        (
             "click",
             json!({"code": "background_unavailable", "reason": "pointer_reading_toolkit"}),
         ),
@@ -276,6 +280,18 @@ fn a_drag_refused_by_macos_drag_and_drop_names_a_non_drag_route_and_the_foregrou
             "arguments": {"pid": 4242, "window_id": 17, "session": "run-1"},
         })
     );
+}
+
+#[test]
+fn a_covered_drop_point_asks_for_another_place_not_for_the_foreground() {
+    let hint = hint_for(
+        "drag",
+        &window_seed(),
+        true,
+        json!({"code": "background_unavailable", "effect": "no_drop", "reason": "drop_point_covered"}),
+    );
+    assert!(hint.hint.contains("Park this window"), "{}", hint.hint);
+    assert!(!hint.hint.contains("foreground"), "{}", hint.hint);
 }
 
 #[test]

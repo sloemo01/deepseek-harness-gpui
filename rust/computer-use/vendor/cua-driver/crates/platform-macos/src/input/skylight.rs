@@ -408,6 +408,22 @@ pub fn enter_exact_window_key(pid: pid_t, target_wid: u32) -> Result<WindowKeySc
     }
 }
 
+/// Make `wid` the window `pid` takes input for, without raising it. The first
+/// press on a window that is not selected would only select it, and keys go to
+/// the selected one. The scope returned gives the keys back to the window the
+/// person uses in the same application; without one the window stays selected.
+pub fn select_window(pid: pid_t, wid: u32) -> Result<Option<WindowKeyScope>, String> {
+    if crate::ax::bindings::focused_window_id_of_pid(pid).is_some_and(|selected| selected.is(wid)) {
+        return Ok(None);
+    }
+    let scope = enter_exact_window_key(pid, wid)?;
+    if crate::apps::frontmost_pid() == Some(pid) {
+        return Ok(Some(scope));
+    }
+    scope.keep();
+    Ok(None)
+}
+
 /// The window last primed for keys, the process in front then, and when. Only a
 /// window that keeps key afterwards is noted.
 static PRIMED: std::sync::Mutex<Option<(pid_t, u32, Option<i32>, std::time::Instant)>> =
@@ -1499,6 +1515,19 @@ impl Drop for InAppActivation {
             note_post_status(unsafe { post(psn.as_ptr() as *const c_void, record.as_ptr()) });
         }
     }
+}
+
+/// Make `wid` key again after WindowServer took the key focus from its app, as
+/// it does when a drag-and-drop session ends. The app still counts itself
+/// active then, so an activation alone changes nothing: it has to count itself
+/// inactive first. An app the person has in front is left alone.
+pub fn rekey_window(pid: pid_t, wid: u32) -> bool {
+    if crate::apps::frontmost_pid() == Some(pid) {
+        return false;
+    }
+    drop(InAppActivation { pid, wid });
+    std::thread::sleep(KEY_RECORD_SETTLE);
+    post_window_key_records(pid, None, wid)
 }
 
 /// The CGWindowID of `pid`'s key window: its `AXFocusedWindow`, else its
