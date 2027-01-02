@@ -422,6 +422,27 @@ impl Found {
     pub fn describe(&self) -> String {
         describe_element(&self.element)
     }
+
+    /// What a step's line adds about its target to `message`, the action's own
+    /// words. Those often name the element already, and a window the caller
+    /// gave by its number, `known`, is no news.
+    pub fn note(&self, message: &str, known: Option<u64>) -> Option<String> {
+        let mut note = if message.contains(&name_of(&self.element)) {
+            match state_of(&self.element) {
+                state if state.is_empty() => String::new(),
+                state => format!("it was{state}"),
+            }
+        } else {
+            format!("on {}", self.describe())
+        };
+        if known != Some(self.window.window_id) {
+            if !note.is_empty() {
+                note.push(' ');
+            }
+            note.push_str(&format!("in {}", self.window.describe()));
+        }
+        Some(note).filter(|note| !note.is_empty())
+    }
 }
 
 /// Why a lookup or check did not succeed.
@@ -1550,6 +1571,11 @@ fn near_misses(read: &Read, spec: &ElementSpec) -> String {
 }
 
 pub(crate) fn describe_element(element: &Value) -> String {
+    name_of(element) + &state_of(element)
+}
+
+/// The row's number, role and label.
+fn name_of(element: &Value) -> String {
     let role = element
         .get("role")
         .and_then(Value::as_str)
@@ -1561,6 +1587,12 @@ pub(crate) fn describe_element(element: &Value) -> String {
     if let Some(label) = label_of(element) {
         out.push_str(&format!(" \"{}\"", clip(label, 60)));
     }
+    out
+}
+
+/// What the row said of itself, each part after a space.
+fn state_of(element: &Value) -> String {
+    let mut out = String::new();
     if let Some(value) = element.get("value").and_then(Value::as_str) {
         if Some(value) != label_of(element) {
             out.push_str(&format!(" value=\"{}\"", clip(value, 60)));

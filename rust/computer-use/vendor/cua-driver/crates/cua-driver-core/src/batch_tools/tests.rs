@@ -1025,3 +1025,36 @@ fn a_refused_step_line_names_the_structured_reason() {
     assert_eq!(super::refusal_reason_note(Some(&json!({"code": "x"}))), "");
     assert_eq!(super::refusal_reason_note(None), "");
 }
+
+#[test]
+fn a_step_line_names_its_target_once() {
+    use super::locate::{Found, Window};
+    let found = |element: Value| Found {
+        window: Window {
+            pid: 5,
+            window_id: 40,
+            app: Some("Demo".into()),
+            title: None,
+            on_screen: true,
+        },
+        element,
+    };
+    let button = found(json!({"role": "AXButton", "element_index": 4, "label": "All Clear"}));
+    let pressed = "Performed AXPress on [4] AXButton \"All Clear\".";
+    assert_eq!(button.note(pressed, Some(40)), None);
+    // A window the caller didn't name by its number is still told.
+    assert_eq!(button.note(pressed, None).unwrap(), "in Demo window 40");
+    assert_eq!(button.note(pressed, Some(41)).unwrap(), "in Demo window 40");
+    // Another row, or words that name none.
+    for said in ["Performed AXPress on [14] AXButton \"All Clear\".", "Posted click to pid 5."] {
+        assert_eq!(button.note(said, Some(40)).unwrap(), "on [4] AXButton \"All Clear\"");
+    }
+    // What the row said of itself before the action stays.
+    let tick = found(json!({"role": "AXCheckBox", "element_index": 7, "label": "Lunch", "value": "0", "enabled": false}));
+    let ticked = "Performed AXPress on [7] AXCheckBox \"Lunch\".";
+    assert_eq!(tick.note(ticked, Some(40)).unwrap(), "it was value=\"0\" disabled");
+    assert_eq!(tick.note(ticked, None).unwrap(), "it was value=\"0\" disabled in Demo window 40");
+    assert_eq!(tick.describe(), "[7] AXCheckBox \"Lunch\" value=\"0\" disabled");
+    let unnamed = found(json!({"role": "AXButton", "element_index": 2}));
+    assert_eq!(unnamed.note("Performed AXPress on [2] AXButton \"\".", Some(40)), None);
+}

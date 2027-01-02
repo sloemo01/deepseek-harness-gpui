@@ -1010,6 +1010,7 @@ async fn run_step(
         } else {
             window
         };
+        let mut target = None;
         if !element.is_empty() {
             let element = ElementSpec {
                 action: Some(tool),
@@ -1028,12 +1029,8 @@ async fn run_step(
                         "window": found.window.to_json(),
                         "element": found.describe(),
                     });
-                    notes.push(format!(
-                        "on {} in {}",
-                        found.describe(),
-                        found.window.describe()
-                    ));
-                    *last_window = Some(found.window);
+                    *last_window = Some(found.window.clone());
+                    target = Some((found, window_spec.window_id));
                 }
                 Err(miss) => {
                     if let Some(window) = &miss.window {
@@ -1199,6 +1196,9 @@ async fn run_step(
             .and_then(|record| record.committed)
         {
             report["committed"] = json!(commit.as_wire());
+        }
+        if let Some(note) = target.and_then(|(found, known)| found.note(&message, known)) {
+            notes.insert(0, note);
         }
         if !message.is_empty() {
             notes.insert(0, message);
