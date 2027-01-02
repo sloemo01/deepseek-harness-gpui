@@ -226,16 +226,7 @@ impl MoveCursorTool {
         self.state
             .cursor_registry
             .update_position(&cursor_id, screen_x, screen_y);
-        if crate::apps::frontmost_pid() == Some(pid) {
-            return ToolResult::text(format!(
-                "Agent cursor '{cursor_id}' moved over window {wid} at ({x:.0}, {y:.0}); the real \
-                 pointer did not move."
-            ))
-            .with_action_record(ActionExecutionRecord::cursor_move(
-                ActionTransport::AgentCursorOverlay,
-                args,
-            ));
-        }
+        // Also when the application is in front: the next key goes to this place.
         if tokio::task::spawn_blocking(move || crate::input::drawn::draws_itself(pid, wid))
             .await
             .unwrap_or(false)
@@ -249,6 +240,16 @@ impl MoveCursorTool {
             })
             .await;
         }
+        if crate::apps::frontmost_pid() == Some(pid) {
+            return ToolResult::text(format!(
+                "Agent cursor '{cursor_id}' moved over window {wid} at ({x:.0}, {y:.0}); the real \
+                 pointer did not move."
+            ))
+            .with_action_record(ActionExecutionRecord::cursor_move(
+                ActionTransport::AgentCursorOverlay,
+                args,
+            ));
+        }
         // Background app: try the hover routes that leave the real pointer alone.
         let chromium = tokio::task::spawn_blocking(move || {
             super::type_text::is_chromium_identity(
@@ -257,6 +258,22 @@ impl MoveCursorTool {
         })
         .await
         .unwrap_or(false);
+        if !chromium
+            && tokio::task::spawn_blocking(move || {
+                crate::input::mouse::hover_page(pid, wid, (screen_x, screen_y), (local_x, local_y))
+            })
+            .await
+            .unwrap_or(false)
+        {
+            return ToolResult::text(format!(
+                "Hovered the web page at ({x:.0}, {y:.0}) in window {wid} with the virtual pointer; \
+                 the real pointer did not move."
+            ))
+            .with_action_record(ActionExecutionRecord::cursor_move(
+                ActionTransport::AgentCursorOverlay,
+                args,
+            ));
+        }
         let ax = tokio::task::spawn_blocking(move || {
             crate::input::hover::reveal_alternate_ui(pid, wid, screen_x, screen_y)
         })

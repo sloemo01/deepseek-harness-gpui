@@ -123,10 +123,30 @@ fn finish_as_hardware_does(pid: i32, event: &CGEvent) {
     }
 }
 
+/// Move the pointer over a web page of a background application that is not
+/// Chromium. False where the page would not see it.
+pub(crate) fn hover_page(pid: i32, wid: u32, point: (f64, f64), local: (f64, f64)) -> bool {
+    if super::hover::page_takes_hover(pid, wid, point).is_none() {
+        return false;
+    }
+    let Ok(source) = CGEventSource::new(CGEventSourceStateID::HIDSystemState) else { return false };
+    let at = CGPoint::new(point.0, point.1);
+    let Ok(event) = CGEvent::new_mouse_event(source, CGEventType::LeftMouseDragged, at, CGMouseButton::Left) else {
+        return false;
+    };
+    event.set_flags(CGEventFlags::CGEventFlagNull);
+    post_mouse_event(pid, &event, Some(local), Some(wid), Some(super::interactive::event_time()), 0, 0, 0);
+    true
+}
+
 /// Hand one stamped event to its transport.
 fn dispatch_mouse_event(route: PostRoute, pid: i32, event: &CGEvent) {
     if route != PostRoute::Hid {
         finish_as_hardware_does(pid, event);
+        let at = event.location();
+        if event.get_type() as u32 == CGEventType::LeftMouseDown as u32 && at.x != -1.0 {
+            super::hover::note_press(event.get_integer_value_field(91) as u32, (at.x, at.y));
+        }
     }
     #[cfg(test)]
     if post_sink::record(route, event) {

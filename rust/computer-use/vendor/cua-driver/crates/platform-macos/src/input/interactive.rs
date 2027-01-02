@@ -331,6 +331,29 @@ struct NativeInputState {
     /// Where the pen is while it is in proximity: a tablet proximity-enter
     /// was posted and its exit has not been.
     pen_near: Option<CGPoint>,
+    /// Whether that pen erases.
+    pen_erases: bool,
+    /// The menu or pop-up of the application that was under the pointer, and
+    /// when that was looked up.
+    over: Option<(u32, crate::windows::WindowBounds)>,
+    over_checked: Option<Instant>,
+    /// The web page the pointer was over, if a drag hovers in it, and when
+    /// that was looked up.
+    page: Option<[f64; 4]>,
+    page_checked: Option<Instant>,
+    /// The modifier keys that are down, by key code.
+    held_modifiers: Vec<(u16, CGEventFlags)>,
+    /// A press on the title bar that moves the window so far.
+    title_drag: Option<super::title_drag::TitleDrag>,
+}
+
+/// Where a pointer event goes: its place on the screen, and the window under
+/// it with the place in that window.
+struct Aim {
+    point: CGPoint,
+    local: (f64, f64),
+    window: u32,
+    origin: (f64, f64),
 }
 
 impl NativeInputState {
@@ -353,6 +376,13 @@ impl NativeInputState {
             bounds,
             last_bounds_refresh: Instant::now(),
             pen_near: None,
+            pen_erases: false,
+            over: None,
+            over_checked: None,
+            page: None,
+            page_checked: None,
+            held_modifiers: Vec::new(),
+            title_drag: None,
         }
     }
 
@@ -485,7 +515,7 @@ impl NativeInputState {
         phase: GesturePhase,
         modifiers: &[Modifier],
     ) -> Result<()> {
-        let (point, window_local) = self.resolve_point(x, y)?;
+        let Aim { point, local: window_local, window, .. } = self.aim(x, y)?;
         let event = CGEvent::new(self.source.clone())
             .map_err(|_| native("gesture event creation failed"))?;
         unsafe {
@@ -495,7 +525,7 @@ impl NativeInputState {
         event.set_integer_value_field(GESTURE_SUBTYPE_FIELD, subtype);
         event.set_double_value_field(value_field, value);
         event.set_integer_value_field(GESTURE_PHASE_FIELD, scroll_phase_value(phase));
-        event.set_flags(modifier_flags(modifiers));
+        event.set_flags(self.flags(modifiers));
         if self.is_foreground() {
             event.post(CGEventTapLocation::HID);
         } else {
@@ -503,8 +533,9 @@ impl NativeInputState {
                 self.config.pid,
                 &event,
                 Some(window_local),
-                Some(self.config.window_id),
-                Some(self.click_group_id),
+                Some(window),
+                // The field this fills holds the event's time.
+                Some(event_time()),
                 0,
                 0,
                 0,
@@ -530,13 +561,27 @@ impl NativeInputState {
         Ok(())
     }
 
-    fn key(&self, key: &str, state: KeyState, modifiers: &[Modifier], repeat: bool) -> Result<()> {
+    /// The modifiers an event names and those held down as keys.
+    fn flags(&self, modifiers: &[Modifier]) -> CGEventFlags {
+        modifier_flags(modifiers) | self.held_modifiers.iter().fold(CGEventFlags::CGEventFlagNull, |all, (_, flag)| all | *flag)
+    }
+
+    fn key(&mut self, key: &str, state: KeyState, modifiers: &[Modifier], repeat: bool) -> Result<()> {
         let key_code = interactive_key_code(key)
             .map_err(|error| InteractiveInputError::InvalidBatch(error.to_string()))?;
+        if let Some(flag) = key_modifier(key_code) {
+            // Its own event already says that it is down, or no longer is.
+            self.held_modifiers.retain(|(held, _)| *held != key_code);
+            if state == KeyState::Down {
+                self.held_modifiers.push((key_code, flag));
+            }
+        }
         let event =
             CGEvent::new_keyboard_event(self.source.clone(), key_code, state == KeyState::Down)
                 .map_err(|_| native("keyboard event creation failed"))?;
-        event.set_flags(modifier_flags(modifiers));
+        event.set_flags(self.flags(modifiers));
+        // AppKit drops the repeat of a key that is not down on the keyboard.
+        let repeat = repeat && self.is_foreground();
         event.set_integer_value_field(EventField::KEYBOARD_EVENT_AUTOREPEAT, i64::from(repeat));
         self.post_keyboard(&event);
         Ok(())
@@ -551,12 +596,25 @@ impl NativeInputState {
         modifiers: &[Modifier],
         pen: Option<Pen>,
     ) -> Result<()> {
-        let (point, window_local) = self.resolve_point(x_normalized, y_normalized)?;
+        let Aim { point, local: window_local, window, origin } = self.aim(x_normalized, y_normalized)?;
         self.pointer_at = (x_normalized, y_normalized);
-        match (pen.is_some(), self.pen_near.is_some()) {
-            (true, false) => self.pen_proximity(point, true)?,
-            (false, true) => self.pen_proximity(point, false)?,
-            _ => {}
+        // A menu that the press opened looks for the real pointer when the
+        // button comes up. It takes a click on the item.
+        if phase == PointerPhase::Up && self.pressed_button.is_some() && window != self.config.window_id {
+            self.pointer(PointerPhase::Down, button, x_normalized, y_normalized, modifiers, None)?;
+            std::thread::sleep(MENU_CLICK);
+        }
+        if self.moves_title(phase, button, window, (point.x, point.y)) {
+            return Ok(());
+        }
+        // A pen that is turned round leaves and comes back with its eraser.
+        let erases = pen.is_some_and(|pen| pen.eraser);
+        if self.pen_near.is_some() && (pen.is_none() || erases != self.pen_erases) {
+            self.pen_proximity(point, false)?;
+        }
+        if pen.is_some() && self.pen_near.is_none() {
+            self.pen_erases = erases;
+            self.pen_proximity(point, true)?;
         }
         if pen.is_some() {
             self.pen_near = Some(point);
@@ -575,15 +633,22 @@ impl NativeInputState {
             .unwrap_or(PointerButton::Left);
         let (event_type, cg_button) =
             if phase == PointerPhase::Move && button.is_none() && self.pressed_button.is_none() {
-                (CGEventType::MouseMoved, CGMouseButton::Left)
+                // See `hover::page_takes_hover`.
+                let kind = match self.over_page(window, (point.x, point.y)) {
+                    true => CGEventType::LeftMouseDragged,
+                    false => CGEventType::MouseMoved,
+                };
+                (kind, CGMouseButton::Left)
             } else {
                 pointer_event_type(phase, effective_button)
             };
         let event = CGEvent::new_mouse_event(self.source.clone(), event_type, point, cg_button)
             .map_err(|_| native("pointer event creation failed"))?;
-        event.set_flags(modifier_flags(modifiers));
+        event.set_flags(self.flags(modifiers));
 
         if phase == PointerPhase::Down {
+            // What is under the pointer now may not be what was pressed last.
+            self.page_checked = None;
             self.pressed_button = Some(effective_button);
             self.click_group_id = self.click_group_id.wrapping_add(1).max(1);
             self.click_state = match self.last_press {
@@ -609,18 +674,18 @@ impl NativeInputState {
             super::mouse::post_browser_pointer(
                 &self.source,
                 self.config.pid,
-                self.config.window_id,
+                window,
                 (event_type as u32 != CGEventType::MouseMoved as u32).then_some(event_type),
                 (cg_button, pointer_button_number(effective_button)),
                 (point.x, point.y),
-                (self.bounds.x, self.bounds.y),
+                origin,
                 self.click_group_id,
                 if self.pressed_button.is_some() || phase != PointerPhase::Move {
                     self.click_state.max(1)
                 } else {
                     0
                 },
-                modifier_flags(modifiers),
+                self.flags(modifiers),
                 |event| {
                     if let Some(pen) = pen {
                         write_pen(event, pen);
@@ -636,6 +701,7 @@ impl NativeInputState {
         }
         self.post_pointer(
             &event,
+            window,
             window_local,
             effective_button,
             matches!(phase, PointerPhase::Down | PointerPhase::Up),
@@ -665,11 +731,11 @@ impl NativeInputState {
         };
         let event = CGEvent::new_mouse_event(self.source.clone(), event_type, point, cg_button)
             .map_err(|_| native("pointer event creation failed"))?;
-        event.set_flags(modifier_flags(modifiers));
+        event.set_flags(self.flags(modifiers));
         event.set_integer_value_field(EventField::MOUSE_EVENT_DELTA_X, i64::from(delta_x));
         event.set_integer_value_field(EventField::MOUSE_EVENT_DELTA_Y, i64::from(delta_y));
         let button = self.pressed_button.unwrap_or(PointerButton::Left);
-        self.post_pointer(&event, window_local, button, false, false);
+        self.post_pointer(&event, self.config.window_id, window_local, button, false, false);
         Ok(())
     }
 
@@ -685,7 +751,7 @@ impl NativeInputState {
         }
         for (field, value) in [
             (TABLET_PROXIMITY_DEVICE_ID_FIELD, PEN_DEVICE_ID),
-            (TABLET_PROXIMITY_POINTER_TYPE_FIELD, PEN_POINTER_TYPE),
+            (TABLET_PROXIMITY_POINTER_TYPE_FIELD, if self.pen_erases { ERASER_POINTER_TYPE } else { PEN_POINTER_TYPE }),
             (TABLET_PROXIMITY_CAPABILITY_FIELD, PEN_CAPABILITIES),
             (TABLET_PROXIMITY_ENTER_FIELD, i64::from(enter)),
         ] {
@@ -720,7 +786,7 @@ impl NativeInputState {
         precise: bool,
         modifiers: &[Modifier],
     ) -> Result<()> {
-        let (point, window_local) = self.resolve_point(x_normalized, y_normalized)?;
+        let Aim { point, local: window_local, window, .. } = self.aim(x_normalized, y_normalized)?;
         self.scroll_residual_x += delta_x;
         self.scroll_residual_y += delta_y;
         let integral_x = extract_integral(&mut self.scroll_residual_x);
@@ -757,7 +823,7 @@ impl NativeInputState {
             SCROLL_DIRECTION_INVERTED_FIELD,
             i64::from(self.natural_scrolling),
         );
-        event.set_flags(modifier_flags(modifiers));
+        event.set_flags(self.flags(modifiers));
         unsafe { CGEventSetLocation(event.as_ptr().cast(), point.x, point.y) };
 
         if self.is_foreground() {
@@ -767,8 +833,9 @@ impl NativeInputState {
                 self.config.pid,
                 &event,
                 Some(window_local),
-                Some(self.config.window_id),
-                Some(self.click_group_id),
+                Some(window),
+                // The field this fills holds the event's time.
+                Some(event_time()),
                 0,
                 0,
                 0,
@@ -785,11 +852,99 @@ impl NativeInputState {
         ))
     }
 
+    /// The place `(x, y)` of the session's window, in the menu or pop-up of the
+    /// application that lies over it there, as a person's pointer finds it.
+    ///
+    /// Background events name their window, so without this they reach the
+    /// window below. A held button belongs to the window it went down in: then
+    /// only an open menu counts, which a press may have brought up.
+    fn aim(&mut self, x: f64, y: f64) -> Result<Aim> {
+        let (point, local) = self.resolve_point(x, y)?;
+        let held = self.pressed_button.is_some();
+        if !self.is_foreground() && self.config.region.is_none() {
+            let inside = |b: &crate::windows::WindowBounds| {
+                point.x >= b.x && point.x < b.x + b.width && point.y >= b.y && point.y < b.y + b.height
+            };
+            let due = self.over_checked.is_none_or(|at| at.elapsed() >= OVER_CHECK);
+            if due || (!held && self.over.as_ref().is_some_and(|(_, bounds)| !inside(bounds))) {
+                self.over = crate::windows::same_app_surface_over(
+                    self.config.pid,
+                    self.config.window_id,
+                    point.x,
+                    point.y,
+                )
+                .filter(|over| !held || over.layer == MENU_LAYER)
+                .map(|over| (over.window_id, over.bounds));
+                self.over_checked = Some(Instant::now());
+            }
+            if let Some((window, bounds)) = self.over.as_ref().filter(|(_, bounds)| inside(bounds)) {
+                return Ok(Aim {
+                    point,
+                    local: (point.x - bounds.x, point.y - bounds.y),
+                    window: *window,
+                    origin: (bounds.x, bounds.y),
+                });
+            }
+        }
+        Ok(Aim { point, local, window: self.config.window_id, origin: (self.bounds.x, self.bounds.y) })
+    }
+
+    /// Whether a page under `point` in the background takes a drag event with
+    /// no button held for a move.
+    fn over_page(&mut self, window: u32, point: (f64, f64)) -> bool {
+        if self.is_foreground() || self.config.browser_pointer || self.config.region.is_some() {
+            return false;
+        }
+        let inside = self.page.is_some_and(|[x, y, width, height]| {
+            point.0 >= x && point.0 < x + width && point.1 >= y && point.1 < y + height
+        });
+        let recent = self.page_checked.is_some_and(|at| at.elapsed() < PAGE_CHECK);
+        if !(recent && (inside || self.page.is_none())) {
+            self.page = super::hover::page_takes_hover(self.config.pid, window, point);
+            self.page_checked = Some(Instant::now());
+            return self.page.is_some();
+        }
+        inside
+    }
+
+    /// Whether a drag by the title bar takes this event: the window moves, and
+    /// the application gets only the press and its end, as with a real pointer.
+    fn moves_title(
+        &mut self,
+        phase: PointerPhase,
+        button: Option<PointerButton>,
+        window: u32,
+        point: (f64, f64),
+    ) -> bool {
+        match phase {
+            PointerPhase::Down => {
+                self.title_drag = (!self.is_foreground()
+                    && self.config.region.is_none()
+                    && window == self.config.window_id
+                    && button.is_none_or(|button| button == PointerButton::Left))
+                .then(|| {
+                    super::title_drag::TitleDrag::begin(self.config.pid, window, &self.bounds, point)
+                })
+                .flatten();
+                false
+            }
+            PointerPhase::Move => {
+                self.title_drag.as_mut().is_some_and(|drag| drag.to(point))
+            }
+            PointerPhase::Up | PointerPhase::Cancel => {
+                self.title_drag = None;
+                false
+            }
+        }
+    }
+
     fn refresh_bounds_if_due(&mut self) -> Result<()> {
         // Window enumeration is substantially more expensive than event
         // creation. A short cache preserves resize responsiveness without
         // putting a WindowServer round trip on every pointer sample.
+        // Places of a title bar drag count from where the window was.
         if self.config.region.is_none()
+            && self.title_drag.is_none()
             && self.last_bounds_refresh.elapsed() >= Duration::from_millis(100)
         {
             self.bounds = target_window_bounds(&self.config)?;
@@ -809,6 +964,7 @@ impl NativeInputState {
     fn post_pointer(
         &self,
         event: &CGEvent,
+        window: u32,
         window_local: (f64, f64),
         button: PointerButton,
         click: bool,
@@ -821,7 +977,7 @@ impl NativeInputState {
                 self.config.pid,
                 event,
                 Some(window_local),
-                Some(self.config.window_id),
+                Some(window),
                 // The field this fills holds the event's time.
                 Some(event_time()),
                 if click { self.click_state.max(1) } else { 0 },
@@ -862,6 +1018,24 @@ fn modifier_flags(modifiers: &[Modifier]) -> CGEventFlags {
         })
 }
 
+/// The modifier that the key with `key_code` is, with the bit that says on
+/// which side of the keyboard it is (`NX_DEVICELSHIFTKEYMASK` and so on).
+fn key_modifier(key_code: u16) -> Option<CGEventFlags> {
+    let (flag, side) = match key_code {
+        54 => (CGEventFlags::CGEventFlagCommand, 0x10),
+        55 => (CGEventFlags::CGEventFlagCommand, 0x08),
+        56 => (CGEventFlags::CGEventFlagShift, 0x02),
+        60 => (CGEventFlags::CGEventFlagShift, 0x04),
+        58 => (CGEventFlags::CGEventFlagAlternate, 0x20),
+        61 => (CGEventFlags::CGEventFlagAlternate, 0x40),
+        59 => (CGEventFlags::CGEventFlagControl, 0x01),
+        62 => (CGEventFlags::CGEventFlagControl, 0x2000),
+        63 => (CGEventFlags::CGEventFlagSecondaryFn, 0),
+        _ => return None,
+    };
+    Some(CGEventFlags::from_bits_retain(flag.bits() | side))
+}
+
 fn pointer_event_type(phase: PointerPhase, button: PointerButton) -> (CGEventType, CGMouseButton) {
     match (phase, button) {
         (PointerPhase::Down, PointerButton::Left) => {
@@ -882,15 +1056,12 @@ fn pointer_event_type(phase: PointerPhase, button: PointerButton) -> (CGEventTyp
         (PointerPhase::Move, PointerButton::Right) => {
             (CGEventType::RightMouseDragged, CGMouseButton::Right)
         }
-        (PointerPhase::Down, PointerButton::Middle) => {
-            (CGEventType::OtherMouseDown, CGMouseButton::Center)
-        }
-        (PointerPhase::Up | PointerPhase::Cancel, PointerButton::Middle) => {
+        // The side buttons differ from the middle one by their number only.
+        (PointerPhase::Down, _) => (CGEventType::OtherMouseDown, CGMouseButton::Center),
+        (PointerPhase::Up | PointerPhase::Cancel, _) => {
             (CGEventType::OtherMouseUp, CGMouseButton::Center)
         }
-        (PointerPhase::Move, PointerButton::Middle) => {
-            (CGEventType::OtherMouseDragged, CGMouseButton::Center)
-        }
+        (PointerPhase::Move, _) => (CGEventType::OtherMouseDragged, CGMouseButton::Center),
     }
 }
 
@@ -899,6 +1070,8 @@ fn pointer_button_number(button: PointerButton) -> i64 {
         PointerButton::Left => 0,
         PointerButton::Right => 1,
         PointerButton::Middle => 2,
+        PointerButton::Back => 3,
+        PointerButton::Forward => 4,
     }
 }
 
@@ -940,6 +1113,15 @@ fn momentum_phase_value(phase: GesturePhase) -> i64 {
     }
 }
 
+/// How long the menu or pop-up under the pointer is taken for the same.
+const OVER_CHECK: Duration = Duration::from_millis(40);
+/// How long a web page, or none, is taken to be where it was.
+const PAGE_CHECK: Duration = Duration::from_millis(300);
+/// How long a click on a menu's item is held.
+const MENU_CLICK: Duration = Duration::from_millis(20);
+/// `kCGPopUpMenuWindowLevel`.
+const MENU_LAYER: i32 = 101;
+
 fn native(message: &str) -> InteractiveInputError {
     InteractiveInputError::Native(message.to_owned())
 }
@@ -954,7 +1136,7 @@ extern "C" {
 /// The time of an event a device makes now, in nanoseconds. One posted to a
 /// process keeps the time it was made with, which is 0, and brushes that
 /// follow the speed of the hand read it.
-fn event_time() -> i64 {
+pub(super) fn event_time() -> i64 {
     unsafe { clock_gettime_nsec_np(libc::CLOCK_UPTIME_RAW) as i64 }
 }
 
@@ -998,6 +1180,8 @@ const TABLET_PROXIMITY_ENTER_FIELD: u32 = 38;
 /// rotation.
 const PEN_DEVICE_ID: i64 = 0x4453;
 const PEN_POINTER_TYPE: i64 = 1;
+/// `NSPointingDeviceTypeEraser`.
+const ERASER_POINTER_TYPE: i64 = 3;
 const PEN_CAPABILITIES: i64 =
     0x0001 | 0x0002 | 0x0004 | 0x0040 | 0x0080 | 0x0100 | 0x0400 | 0x2000;
 
@@ -1032,6 +1216,24 @@ fn interactive_key_code(key: &str) -> anyhow::Result<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_modifier_key_says_which_side_it_is_on() {
+        let bits = |code| key_modifier(code).map(|flag| flag.bits());
+        assert_eq!(bits(56), Some(CGEventFlags::CGEventFlagShift.bits() | 0x02));
+        assert_eq!(bits(60), Some(CGEventFlags::CGEventFlagShift.bits() | 0x04));
+        assert_eq!(bits(54), Some(CGEventFlags::CGEventFlagCommand.bits() | 0x10));
+        assert_eq!((bits(0), bits(57)), (None, None));
+    }
+
+    #[test]
+    fn the_side_buttons_are_the_fourth_and_fifth() {
+        for (button, number) in [(PointerButton::Back, 3), (PointerButton::Forward, 4)] {
+            assert_eq!(pointer_button_number(button), number);
+            let (kind, _) = pointer_event_type(PointerPhase::Down, button);
+            assert_eq!(kind as u32, CGEventType::OtherMouseDown as u32);
+        }
+    }
 
     #[test]
     fn display_regions_need_foreground_delivery() {

@@ -973,6 +973,11 @@ pub fn leave_open_page_session(pid: i32, wid: u32) {
     }
 }
 
+/// Whether the application shows the image of a drag-and-drop session.
+pub fn drag_session_open(pid: i32) -> bool {
+    !drag_image_windows(pid).is_empty()
+}
+
 fn drag_and_drop_session_result(pid: i32, wid: u32, suffix: String) -> ToolResult {
     cua_driver_core::delivery::background_unavailable_result(
         format!(

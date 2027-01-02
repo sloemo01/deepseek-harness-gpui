@@ -6,9 +6,12 @@
 //! AppKit derives hover (tracking areas, tooltips) from the real pointer.
 //! Pointer-move and enter events posted to a background app do reach
 //! `-[NSApplication sendEvent:]`, but AppKit never turns them into tracking
-//! callbacks (VM probe, 11 Oct 2026). Two routes do work without moving the
+//! callbacks (VM probe, 11 Oct 2026). Three routes do work without moving the
 //! pointer, focusing or raising anything:
 //!
+//! * **WebKit drags.** AppKit hands a drag event to the view that was pressed
+//!   last, and a web page that gets one with no button held takes it for a
+//!   move. It works after a press in the page ([`page_takes_hover`]).
 //! * **AX alternate UI.** Many AppKit views model their hover-only controls as
 //!   transient UI (`NSAccessibilityContainsTransientUI`) and advertise
 //!   `AXShowAlternateUI` / `AXShowDefaultUI`. Sidebar section headers in Finder,
@@ -24,9 +27,58 @@ use cua_driver_core::damage_settle;
 
 use crate::ax::bindings::{
     ax_get_window_id, copy_action_names, copy_bool_attr, copy_children, copy_element_attr,
-    copy_string_attr, kAXErrorSuccess, perform_action, AXUIElementCopyElementAtPosition,
+    copy_string_attr, element_at_screen_position, element_screen_rect, kAXErrorSuccess, perform_action, AXUIElementCopyElementAtPosition,
     AXUIElementCreateApplication, AXUIElementRef, AXUIElementSetMessagingTimeout,
 };
+
+/// The window and place of the last press in each background window, newest
+/// last.
+static PRESSES: Mutex<Vec<(u32, (f64, f64))>> = Mutex::new(Vec::new());
+const PRESSES_KEPT: usize = 32;
+
+/// Remember a press sent to `wid` at a place of the screen.
+pub(crate) fn note_press(wid: u32, point: (f64, f64)) {
+    let mut presses = PRESSES.lock().unwrap_or_else(|error| error.into_inner());
+    presses.retain(|(window, _)| *window != wid);
+    if presses.len() == PRESSES_KEPT {
+        presses.remove(0);
+    }
+    presses.push((wid, point));
+}
+
+/// The frame of the web page at a place of the screen, when a drag event with
+/// no button held hovers there: the last press in the window was in the same
+/// page. After a press elsewhere the event would go to what was pressed.
+pub(crate) fn page_takes_hover(pid: i32, wid: u32, (x, y): (f64, f64)) -> Option<[f64; 4]> {
+    let press = PRESSES.lock().unwrap_or_else(|error| error.into_inner()).iter().find(|(window, _)| *window == wid)?.1;
+    let inside = |[left, top, width, height]: [f64; 4], (x, y): (f64, f64)| {
+        x >= left && x < left + width && y >= top && y < top + height
+    };
+    unsafe {
+        let mut element = element_at_screen_position(pid, x, y)?;
+        for _ in 0..PAGE_DEPTH {
+            if copy_string_attr(element, "AXRole").as_deref() == Some("AXWebArea") {
+                // The page's own frame is as long as its content; the view
+                // around it is what is on screen.
+                let view = copy_element_attr(element, "AXParent").unwrap_or(element);
+                let frame = element_screen_rect(view);
+                if view != element {
+                    CFRelease(view as CFTypeRef);
+                }
+                CFRelease(element as CFTypeRef);
+                return frame.filter(|frame| inside(*frame, press) && inside(*frame, (x, y)));
+            }
+            let parent = copy_element_attr(element, "AXParent");
+            CFRelease(element as CFTypeRef);
+            element = parent?;
+        }
+        CFRelease(element as CFTypeRef);
+    }
+    None
+}
+
+/// How deep in a page to look for the page itself.
+const PAGE_DEPTH: usize = 80;
 
 /// How far up from the hit element to look for an element with alternate UI.
 const ANCESTOR_DEPTH: usize = 6;

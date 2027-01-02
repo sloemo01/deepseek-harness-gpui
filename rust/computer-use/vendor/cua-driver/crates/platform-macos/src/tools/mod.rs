@@ -12,7 +12,7 @@ mod clipboard;
 mod double_click;
 mod drag;
 mod drawn_input;
-pub use drag::leave_open_page_session;
+pub use drag::{drag_session_open, leave_open_page_session};
 mod get_window_state;
 mod hotkey;
 mod invoke_menu;

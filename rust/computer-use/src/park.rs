@@ -80,7 +80,8 @@ impl Parks {
                 parked
             }
             "restore" => Ok(json!({ "restored": self.restore(pid, window) })),
-            _ => Err("park action must be park, restore or restore_all".into()),
+            "uncover" => Ok(json!({ "moved": self.uncover(window, request) })),
+            _ => Err("park action must be park, uncover, restore or restore_all".into()),
         }
     }
 
@@ -132,6 +133,28 @@ impl Parks {
         }))
     }
 
+    /// Parked windows lie on top of each other. Move this one so that the place
+    /// `x`, `y` of it, as fractions, is beside the parked window `beside`, from
+    /// which something is dropped there. Nobody sees the hidden display, and the
+    /// window's own place stays saved.
+    fn uncover(&self, window: u32, request: &Value) -> bool {
+        let (Some(x), Some(y)) = (request["x"].as_f64(), request["y"].as_f64()) else { return false };
+        let beside = request["beside"].as_u64().unwrap_or_default();
+        let parked = |id: u64| self.windows.keys().find(|(_, window)| u64::from(*window) == id);
+        let frame = |id: u32| window_bounds_by_id(id).map(|b| Frame { x: b.x, y: b.y, width: b.width, height: b.height });
+        let Some(display) = self.display.as_ref().filter(|_| parked(beside).is_some()) else {
+            return false;
+        };
+        let Some((pid, _)) = parked(window.into()) else { return false };
+        let display = Frame { x: display.x, y: display.y, width: display.width, height: display.height };
+        let (Some(moved), Some(other)) = (frame(window), frame(beside as u32)) else { return false };
+        let Some((left, top)) = clear_of(display, other, moved, (x, y)) else { return false };
+        with_window(*pid, window, |element| unsafe {
+            set_point_attr(element, "AXPosition", left, top) == kAXErrorSuccess
+        })
+        .unwrap_or(false)
+    }
+
     /// Put one parked window back. Removes the hidden display once nothing is
     /// parked on it.
     fn restore(&mut self, pid: i32, window: u32) -> bool {
@@ -155,6 +178,18 @@ impl Parks {
         let parked: Vec<_> = self.windows.keys().copied().collect();
         parked.into_iter().filter(|(pid, window)| self.restore(*pid, *window)).count()
     }
+}
+
+/// The corner for `window` on `display` at which its place `at`, as fractions,
+/// is not under `other`: beside it, or else below it.
+fn clear_of(display: Frame, other: Frame, window: Frame, at: (f64, f64)) -> Option<(f64, f64)> {
+    const GAP: f64 = 8.0;
+    let (x, y) = (window.width * at.0, window.height * at.1);
+    let (right, bottom) = (other.x + other.width + GAP, other.y + other.height + GAP);
+    if right.max(display.x + x) < display.x + display.width - GAP {
+        return Some(((right - x).max(right.min(display.x + display.width - window.width)), display.y));
+    }
+    (bottom.max(display.y + y) < display.y + display.height - GAP).then(|| (display.x, (bottom - y).max(display.y)))
 }
 
 /// Where the displays in use are.
@@ -272,6 +307,25 @@ mod tests {
             }
         }
         assert_eq!(corner(&[], 1920.0), None);
+    }
+
+    #[test]
+    fn a_drop_into_another_parked_window_is_not_covered() {
+        let at = |x: f64, y: f64, width: f64, height: f64| Frame { x, y, width, height };
+        let display = at(-1920.0, 1169.0, 1920.0, 1200.0);
+        for (other, window) in [
+            (at(-1920.0, 1169.0, 900.0, 800.0), at(-1920.0, 1169.0, 700.0, 600.0)),
+            (at(-1920.0, 1169.0, 1500.0, 1200.0), at(-1920.0, 1169.0, 1400.0, 900.0)),
+            (at(-1920.0, 1169.0, 1920.0, 800.0), at(-1920.0, 1169.0, 1400.0, 900.0)),
+        ] {
+            for place in [(0.0, 0.0), (0.5, 0.5), (0.9, 0.95)] {
+                let (x, y) = clear_of(display, other, window, place).unwrap();
+                let (x, y) = (x + window.width * place.0, y + window.height * place.1);
+                assert!(x > other.x + other.width || y > other.y + other.height, "{place:?} at {x}, {y}");
+                assert!(x < display.x + display.width && y < display.y + display.height, "{place:?} at {x}, {y}");
+            }
+        }
+        assert_eq!(clear_of(display, display, at(-1920.0, 1169.0, 700.0, 600.0), (0.5, 0.5)), None);
     }
 
     #[test]

@@ -68,6 +68,9 @@ pub enum PointerButton {
     Left,
     Right,
     Middle,
+    /// The side buttons of a mouse: button 4 and button 5.
+    Back,
+    Forward,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,6 +102,8 @@ pub struct Pen {
     pub tilt: (f64, f64),
     /// The turn of its barrel in degrees.
     pub rotation: f64,
+    /// The pen is held the other way round, to erase.
+    pub eraser: bool,
 }
 
 impl Pen {
@@ -241,7 +246,19 @@ pub fn validate_batch(batch: &InteractiveInputBatch) -> Result<u64, InteractiveI
                     "text commits must not be empty".to_owned(),
                 ));
             }
+            // A drag may leave the window and end outside it.
             InteractiveInputEvent::Pointer {
+                phase: PointerPhase::Move | PointerPhase::Up | PointerPhase::Cancel,
+                x_normalized,
+                y_normalized,
+                ..
+            } if [x_normalized, y_normalized].iter().any(|at| !(at.abs() <= FARTHEST)) => {
+                return Err(InteractiveInputError::InvalidBatch(
+                    "pointer coordinates must be finite and near the window".to_owned(),
+                ));
+            }
+            InteractiveInputEvent::Pointer {
+                phase: PointerPhase::Down,
                 x_normalized,
                 y_normalized,
                 ..
@@ -292,6 +309,9 @@ pub fn validate_batch(batch: &InteractiveInputBatch) -> Result<u64, InteractiveI
     }
     Ok(through)
 }
+
+/// How many times the window's size a pointer may be away from its corner.
+const FARTHEST: f64 = 1000.0;
 
 /// Finite and within `[0, 1]`.
 pub fn normalized(value: f64) -> bool {
@@ -530,9 +550,20 @@ mod tests {
         ));
         let out_of_range = InteractiveInputBatch {
             first_sequence: 1,
-            events: vec![pointer(1.01, 0.0)],
+            events: vec![InteractiveInputEvent::Pointer {
+                phase: PointerPhase::Down,
+                button: None,
+                x_normalized: 1.01,
+                y_normalized: 0.0,
+                modifiers: Vec::new(),
+                pen: None,
+            }],
         };
         assert!(validate_batch(&out_of_range).is_err());
+        // A drag may end outside the window, but not anywhere.
+        let of = |x| InteractiveInputBatch { first_sequence: 1, events: vec![pointer(x, 0.5)] };
+        assert!(validate_batch(&of(-3.0)).is_ok());
+        assert!(validate_batch(&of(f64::NAN)).is_err() && validate_batch(&of(1.0e6)).is_err());
         let overflow = InteractiveInputBatch {
             first_sequence: u64::MAX,
             events: vec![pointer(0.0, 0.0), pointer(0.0, 0.0)],
@@ -569,6 +600,7 @@ mod tests {
             pressure: 0.5,
             tilt,
             rotation,
+            eraser: false,
         };
         assert!(validate_batch(&pen(Pen::pressing(0.0))).is_ok());
         assert!(validate_batch(&pen(Pen::pressing(1.0))).is_ok());

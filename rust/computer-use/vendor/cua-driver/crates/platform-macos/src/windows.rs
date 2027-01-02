@@ -385,7 +385,7 @@ fn uncovered_in(windows: &[WindowDescription], target: u32, own_pid: i32) -> Opt
 
 /// Whether a window of another application is in front of `pid`'s window
 /// `target` at a point, so that something dropped there lands in that window.
-pub(crate) fn covered_by_other_app(pid: i32, target: u32, x: f64, y: f64) -> bool {
+pub fn covered_by_other_app(pid: i32, target: u32, x: f64, y: f64) -> bool {
     let own = [pid, std::process::id() as i32];
     covered_in(&on_screen_descriptions(), own, target, x, y)
 }

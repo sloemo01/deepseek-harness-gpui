@@ -38,7 +38,7 @@
 //! where a stroke goes while it is sent. The request ends before the next item
 //! when the canvas has to be found again, and says so (`"lost"`).
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
@@ -89,6 +89,8 @@ struct Job {
     act: Value,
     /// The canvas to follow while its strokes are drawn.
     follow: Value,
+    /// The windows a drag may drop into besides its own.
+    into: Vec<u32>,
     answer: Option<Answer>,
 }
 
@@ -160,7 +162,7 @@ impl Streams {
                 Some(stream) => {
                     // Unsent or unread, the job answers itself.
                     let (check, session, act, follow) = (Value::Null, Value::Null, Value::Null, Value::Null);
-                    _ = stream.send(Job { id, events, close, stop, check, session, act, follow, answer: Some(finish) });
+                    _ = stream.send(Job { id, events, close, stop, check, session, act, follow, into: Vec::new(), answer: Some(finish) });
                 }
                 None => finish(id, Ok(json!({}))),
             }
@@ -168,7 +170,8 @@ impl Streams {
         }
         let part = |name: &str| request[name].clone();
         let (check, session, act, follow) = (part("check"), part("session"), part("act"), part("follow"));
-        let mut job = Job { id, events, close, stop, check, session, act, follow, answer: Some(finish) };
+        let into = request["into"].as_array().into_iter().flatten().filter_map(|id| u32::try_from(id.as_u64()?).ok()).collect();
+        let mut job = Job { id, events, close, stop, check, session, act, follow, into, answer: Some(finish) };
         for _ in 0..2 {
             if !self.open.contains_key(&key) {
                 self.threads.retain(|thread| !thread.is_finished());
@@ -422,7 +425,12 @@ fn run(lane: Lane, queue: &Receiver<Job>) {
                 }
                 Ok(())
             };
-            deliver(parts, down, &job.stop, hand.as_mut(), &mut guard, &mut send)
+            let mut long = Long {
+                repeats: lane.agent,
+                drag: (lane.agent && !lane.foreground && lane.region.is_none()).then(|| Drag::new(lane, browser_pointer, job.into.clone())),
+                ..Long::default()
+            };
+            deliver(parts, down, &job.stop, hand.as_mut(), &mut long, &mut guard, &mut send)
         });
         match result {
             Ok((sent, lost)) => {
@@ -630,6 +638,7 @@ fn deliver(
     mut down: bool,
     stop: &Stop,
     mut hand: Option<&mut Hand>,
+    long: &mut Long,
     guard: &mut dyn FnMut(&Touch, usize) -> Result<(), String>,
     send: &mut dyn FnMut(Vec<InteractiveInputEvent>) -> Result<(), String>,
 ) -> Result<(usize, bool), String> {
@@ -641,9 +650,22 @@ fn deliver(
     let mut sent = 0;
     let mut pace = Pace::default();
     let mut last = None;
-    for part in parts {
+    let mut parts = VecDeque::from(parts);
+    while let Some(part) = parts.pop_front() {
+        if long.drag.as_mut().is_some_and(Drag::started) {
+            parts.push_front(part);
+            sent += drop_there(&mut parts, long, stop, &mut |touch| guard(touch, sent), send)?;
+            continue;
+        }
         match part {
-            Part::Wait(wait) => _ = stop.wait_blocking(pace.left(wait, Instant::now())),
+            Part::Wait(wait) => {
+                let left = pace.left(wait, Instant::now());
+                match long.wait(left, stop, send)? {
+                    // The rest of the wait belongs to the drop.
+                    Some(rest) => parts.push_front(Part::Wait(rest)),
+                    None => {}
+                }
+            }
             Part::Events(..) if stop.asked_now() => break,
             Part::Events(mut events, of) => {
                 let count = events.len();
@@ -666,12 +688,222 @@ fn deliver(
                 }
                 pace.sends(Instant::now());
                 guard(&Touch::of(&events, &mut down), sent)?;
+                long.note(&events, of.line, Instant::now());
                 send(events)?;
                 sent += count;
             }
         }
     }
     Ok((sent, false))
+}
+
+/// What goes on while a gesture waits: a key that is down repeats, and a drag
+/// may have become a drag-and-drop session.
+#[derive(Default)]
+struct Long {
+    repeats: bool,
+    /// The key that is down, its modifiers, and when it repeats next.
+    key: Option<(String, Vec<Modifier>, Instant)>,
+    drag: Option<Drag>,
+}
+
+/// How a key that is held repeats.
+const REPEATS_AFTER: Duration = Duration::from_millis(400);
+const REPEATS_EVERY: Duration = Duration::from_millis(60);
+
+impl Long {
+    fn note(&mut self, events: &[InteractiveInputEvent], line: bool, now: Instant) {
+        for event in events {
+            match event {
+                InteractiveInputEvent::Key { key, state: KeyState::Down, modifiers, .. } if self.repeats && !modifier_key(key) => {
+                    self.key = Some((key.clone(), modifiers.clone(), now + REPEATS_AFTER));
+                }
+                InteractiveInputEvent::Key { key, state: KeyState::Up, .. }
+                    if self.key.as_ref().is_some_and(|(held, ..)| held == key) =>
+                {
+                    self.key = None;
+                }
+                InteractiveInputEvent::Pointer { phase, .. } if !line => {
+                    if let Some(drag) = &mut self.drag {
+                        drag.note(*phase, now);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Wait `wait`; what is left of it when a drag-and-drop session began.
+    fn wait(
+        &mut self,
+        wait: Duration,
+        stop: &Stop,
+        send: &mut dyn FnMut(Vec<InteractiveInputEvent>) -> Result<(), String>,
+    ) -> Result<Option<Duration>, String> {
+        let end = Instant::now() + wait;
+        loop {
+            let now = Instant::now();
+            if let Some((key, modifiers, due)) = self.key.as_mut().filter(|(_, _, due)| *due <= now) {
+                *due = now + REPEATS_EVERY;
+                send(vec![InteractiveInputEvent::Key {
+                    key: key.clone(),
+                    state: KeyState::Down,
+                    modifiers: modifiers.clone(),
+                    repeat: true,
+                }])?;
+            }
+            if self.drag.as_mut().is_some_and(Drag::started) {
+                return Ok(Some(end.saturating_duration_since(now)));
+            }
+            let mut next = end.saturating_duration_since(now);
+            if next.is_zero() {
+                return Ok(None);
+            }
+            if let Some((_, _, due)) = &self.key {
+                next = next.min(due.saturating_duration_since(now));
+            }
+            if self.drag.as_ref().is_some_and(|drag| drag.watches(now)) {
+                next = next.min(DRAG_LOOKS);
+            }
+            if !stop.wait_blocking(next) {
+                return Ok(None);
+            }
+        }
+    }
+}
+
+fn modifier_key(key: &str) -> bool {
+    let key = key.to_ascii_lowercase();
+    ["command", "cmd", "shift", "option", "alt", "opt", "control", "ctrl", "fn", "meta", "super", "win", "capslock"]
+        .iter()
+        .any(|name| key.trim_start_matches("right").trim_start_matches('_') == *name)
+}
+
+/// Looks for the drag-and-drop session that a background drag may start, such
+/// as one of a file or a list's row. macOS ends it by itself soon after,
+/// where the last drag event was, as the real button is not down.
+struct Drag {
+    open: Box<dyn Fn() -> bool>,
+    /// Whether another application's window would get a drop at a point.
+    covered: Box<dyn Fn(f64, f64) -> bool>,
+    /// How long it is held at its end.
+    hold: Duration,
+    held: bool,
+    /// Until when the drag may become one.
+    until: Option<Instant>,
+    found: bool,
+}
+
+const DRAG_STARTS_WITHIN: Duration = Duration::from_millis(1200);
+const DRAG_LOOKS: Duration = Duration::from_millis(4);
+const DRAG_TICK: Duration = Duration::from_millis(16);
+/// Where a session is let go that must not drop: on no screen.
+const NOWHERE: (f64, f64) = (-100.0, -100.0);
+
+impl Drag {
+    fn new(lane: Lane, page: bool, into: Vec<u32>) -> Self {
+        let (pid, window) = (lane.pid, lane.window);
+        Self {
+            open: Box::new(move || platform_macos::tools::drag_session_open(pid)),
+            covered: Box::new(move |x, y| {
+                platform_macos::windows::window_bounds_by_id(window).is_some_and(|b| {
+                    let (x, y) = (b.x + x * b.width, b.y + y * b.height);
+                    platform_macos::windows::covered_by_other_app(pid, window, x, y)
+                        && !window_info(&json!({ "points": [[x, y]] }))["top"][0].as_u64().is_some_and(|top| into.contains(&(top as u32)))
+                })
+            }),
+            // A page's session goes on until the release.
+            hold: Duration::from_millis(if page { 400 } else { 1500 }),
+            held: false,
+            until: None,
+            found: false,
+        }
+    }
+
+    fn note(&mut self, phase: PointerPhase, now: Instant) {
+        match phase {
+            PointerPhase::Down => (self.held, self.until) = (true, None),
+            PointerPhase::Move if self.held => _ = self.until.get_or_insert(now + DRAG_STARTS_WITHIN),
+            PointerPhase::Move => {}
+            PointerPhase::Up | PointerPhase::Cancel => (self.held, self.until) = (false, None),
+        }
+    }
+
+    fn watches(&self, now: Instant) -> bool {
+        self.held && self.until.is_some_and(|until| now < until)
+    }
+
+    fn started(&mut self) -> bool {
+        self.found = self.found || (self.watches(Instant::now()) && (self.open)());
+        self.found
+    }
+}
+
+/// Take a drag that became a drag-and-drop session to its end at once and hold
+/// it there until it is over, leaving out the moves on the way. Returns how
+/// many events of `parts` that were; the release stays in there.
+fn drop_there(
+    parts: &mut VecDeque<Part>,
+    long: &mut Long,
+    stop: &Stop,
+    guard: &mut dyn FnMut(&Touch) -> Result<(), String>,
+    send: &mut dyn FnMut(Vec<InteractiveInputEvent>) -> Result<(), String>,
+) -> Result<usize, String> {
+    let Some(drag) = &mut long.drag else { return Ok(0) };
+    (drag.found, drag.until) = (false, None);
+    let mut passed = 0;
+    let mut end = None;
+    let mut keys = Vec::new();
+    while let Some(part) = parts.pop_front() {
+        let Part::Events(mut events, of) = part else { continue };
+        let up = events.iter().position(|event| {
+            matches!(event, InteractiveInputEvent::Pointer { phase: PointerPhase::Up | PointerPhase::Cancel, .. })
+        });
+        let rest = events.split_off(up.unwrap_or(events.len()));
+        passed += events.len();
+        for event in events.into_iter().chain(rest.first().cloned()) {
+            match event {
+                InteractiveInputEvent::Pointer { x_normalized, y_normalized, modifiers, .. } => {
+                    end = Some((x_normalized, y_normalized, modifiers));
+                }
+                key @ InteractiveInputEvent::Key { .. } => keys.push(key),
+                _ => {}
+            }
+        }
+        if !rest.is_empty() {
+            parts.push_front(Part::Events(rest, of));
+            break;
+        }
+    }
+    let Some((x, y, modifiers)) = end else { return Ok(passed) };
+    let covered = (drag.covered)(x, y);
+    let (x, y) = if covered { NOWHERE } else { (x, y) };
+    let at = |phase, button| InteractiveInputEvent::Pointer {
+        phase,
+        button,
+        x_normalized: x,
+        y_normalized: y,
+        modifiers: modifiers.clone(),
+        pen: None,
+    };
+    if !covered {
+        guard(&Touch::of([&at(PointerPhase::Move, None)], &mut true))?;
+    }
+    if !keys.is_empty() {
+        send(keys)?;
+    }
+    let deadline = Instant::now() + drag.hold;
+    while Instant::now() < deadline {
+        send(vec![at(PointerPhase::Move, None)])?;
+        if !stop.wait_blocking(DRAG_TICK) || !(drag.open)() {
+            break;
+        }
+    }
+    if covered {
+        send(vec![at(PointerPhase::Up, None)])?;
+        return Err("another application's window covers the place of the drop and would have got it, so nothing was dropped. Park the window, or use a menu command or cut and paste.".into());
+    }
+    Ok(passed)
 }
 
 /// Refuse what would reach a system security or consent prompt. Real input
@@ -811,12 +1043,15 @@ fn button(value: &Value) -> Result<Option<PointerButton>, String> {
         Some("left") => Ok(Some(PointerButton::Left)),
         Some("right") => Ok(Some(PointerButton::Right)),
         Some("middle") => Ok(Some(PointerButton::Middle)),
+        Some("back") => Ok(Some(PointerButton::Back)),
+        Some("forward") => Ok(Some(PointerButton::Forward)),
         Some(_) => Err("invalid Live View stream".into()),
     }
 }
 
 /// The pen of a pointer event: its pressure `p`, how far it leans `lean` and
-/// the turn of its barrel `turn`. `Some(None)` is a mouse.
+/// the turn of its barrel `turn`, and whether its `eraser` is down. `Some(None)`
+/// is a mouse.
 fn pen(value: &Value) -> Option<Option<Pen>> {
     if value["p"].is_null() {
         return Some(None);
@@ -829,11 +1064,12 @@ fn pen(value: &Value) -> Option<Option<Pen>> {
         pressure: value["p"].as_f64().filter(|p| (0.0..=1.0).contains(p))?,
         tilt: (part(&value["lean"][0], 1.0)?, part(&value["lean"][1], 1.0)?),
         rotation: part(&value["turn"], 360.0)?,
+        eraser: value["eraser"] == true,
     }))
 }
 
 /// The driver events for DSH's stream events. Coordinates are fractions of
-/// the window; the driver refuses any outside it.
+/// the window; only a drag may leave it.
 fn events(values: &[Value], buttons: bool) -> Result<Vec<InteractiveInputEvent>, String> {
     let invalid = || "invalid Live View stream".to_owned();
     values
@@ -997,6 +1233,7 @@ mod tests {
             session: Value::Null,
             act: Value::Null,
             follow: Value::Null,
+            into: Vec::new(),
             answer: Some(|id, result| ANSWERS.lock().unwrap().push((id, result))),
         };
         let (jobs, queue) = channel();
@@ -1063,7 +1300,7 @@ mod tests {
         .collect();
         let mut batches = Vec::new();
         let started = std::time::Instant::now();
-        let sent = deliver(parts(&values, true, true).unwrap(), false, &Stop::default(), None, &mut |_, _| Ok(()), &mut |events| {
+        let sent = deliver(parts(&values, true, true).unwrap(), false, &Stop::default(), None, &mut Long::default(), &mut |_, _| Ok(()), &mut |events| {
             batches.push((events.len(), started.elapsed()));
             Ok(())
         });
@@ -1097,7 +1334,7 @@ mod tests {
         let stop = Stop::default();
         let mut count = 0;
         let started = std::time::Instant::now();
-        let sent = deliver(parts(&values, true, true).unwrap(), false, &stop, None, &mut |_, _| Ok(()), &mut |_| {
+        let sent = deliver(parts(&values, true, true).unwrap(), false, &stop, None, &mut Long::default(), &mut |_, _| Ok(()), &mut |_| {
             count += 1;
             stop.now();
             Ok(())
@@ -1115,6 +1352,7 @@ mod tests {
             down,
             &Stop::default(),
             None,
+            &mut Long::default(),
             &mut |touch, sent| match sent >= appears_after && touch.points.iter().any(covered) {
                 true => Err("prompt".into()),
                 false => Ok(()),
@@ -1172,7 +1410,7 @@ mod tests {
         assert_eq!(read(json!({ "t": "move", "x": 0.5, "y": 0.5, "p": 0.25 })), Ok(Some(Pen::pressing(0.25))));
         assert_eq!(
             read(json!({ "t": "down", "x": 0.5, "y": 0.5, "p": 1, "lean": [-0.5, 1], "turn": 90 })),
-            Ok(Some(Pen { pressure: 1.0, tilt: (-0.5, 1.0), rotation: 90.0 }))
+            Ok(Some(Pen { pressure: 1.0, tilt: (-0.5, 1.0), rotation: 90.0, eraser: false }))
         );
         for wrong in [json!({ "p": 2 }), json!({ "p": "hard" }), json!({ "p": 1, "lean": [2, 0] }), json!({ "p": 1, "turn": 400 })] {
             let mut event = json!({ "t": "move", "x": 0.5, "y": 0.5 });
@@ -1258,5 +1496,77 @@ mod tests {
             assert_eq!(chromium_frameworks(&frameworks), chromium, "{name}");
         }
         _ = std::fs::remove_dir_all(root);
+    }
+
+    /// What `values` send when a session opens with the third move and ends
+    /// two looks later, or never.
+    fn sent_with_a_session(values: &[Value], covered: bool) -> (Result<(usize, bool), String>, Vec<InteractiveInputEvent>) {
+        use std::cell::Cell;
+        use std::rc::Rc;
+        let (moves, looks) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+        let (seen, looked) = (moves.clone(), looks.clone());
+        let mut long = Long {
+            drag: Some(Drag {
+                open: Box::new(move || {
+                    looked.set(looked.get() + u32::from(seen.get() >= 3));
+                    (1..4).contains(&looked.get())
+                }),
+                covered: Box::new(move |_, _| covered),
+                hold: Duration::from_millis(500),
+                held: false,
+                until: None,
+                found: false,
+            }),
+            ..Long::default()
+        };
+        let mut sent = Vec::new();
+        let result = deliver(parts(values, true, true).unwrap(), false, &Stop::default(), None, &mut long, &mut |_, _| Ok(()), &mut |events| {
+            moves.set(moves.get() + events.iter().filter(|event| matches!(event, InteractiveInputEvent::Pointer { phase: PointerPhase::Move, .. })).count());
+            sent.extend(events);
+            Ok(())
+        });
+        (result, sent)
+    }
+
+    #[test]
+    fn a_drag_that_became_a_session_goes_to_its_end_at_once() {
+        let mut values = vec![json!({ "t": "down", "x": 0.1, "y": 0.1 })];
+        for step in 1..=40 {
+            values.extend([json!({ "t": "wait", "ms": 5 }), json!({ "t": "move", "x": 0.1 + 0.02 * f64::from(step), "y": 0.1 })]);
+        }
+        values.extend([json!({ "t": "wait", "ms": 200 }), json!({ "t": "up", "x": 0.9, "y": 0.1 }), json!({ "t": "key", "key": "a", "down": true })]);
+        let places = |sent: &[InteractiveInputEvent]| -> Vec<f64> {
+            sent.iter().filter_map(|event| match event {
+                InteractiveInputEvent::Pointer { x_normalized, .. } => Some(*x_normalized),
+                _ => None,
+            }).collect()
+        };
+        let (result, sent) = sent_with_a_session(&values, false);
+        assert_eq!(result, Ok((43, false)));
+        let at = places(&sent);
+        assert!(at.len() < 12 && at[3] < 0.2 && at[4..].iter().all(|x| *x == 0.9), "{at:?}");
+        assert!(matches!(sent.last(), Some(InteractiveInputEvent::Key { .. })));
+        // Where another application would get it, it is let go on no screen.
+        let (result, sent) = sent_with_a_session(&values, true);
+        assert!(result.unwrap_err().contains("nothing was dropped"));
+        let at = places(&sent);
+        assert!(!at.contains(&0.9) && at.last() == Some(&NOWHERE.0), "{at:?}");
+        assert!(matches!(sent.last(), Some(InteractiveInputEvent::Pointer { phase: PointerPhase::Up, .. })));
+    }
+
+    #[test]
+    fn a_held_key_repeats_until_it_comes_up_and_a_modifier_does_not() {
+        let held = |key: &str| {
+            let values = [json!({ "t": "key", "key": key, "down": true }), json!({ "t": "wait", "ms": 600 }), json!({ "t": "key", "key": key, "down": false }), json!({ "t": "wait", "ms": 200 })];
+            let mut long = Long { repeats: true, ..Long::default() };
+            let mut repeats = 0;
+            deliver(parts(&values, true, true).unwrap(), false, &Stop::default(), None, &mut long, &mut |_, _| Ok(()), &mut |events| {
+                repeats += events.iter().filter(|event| matches!(event, InteractiveInputEvent::Key { repeat: true, .. })).count();
+                Ok(())
+            }).unwrap();
+            repeats
+        };
+        assert!((2..=4).contains(&held("w")));
+        assert_eq!((held("shift"), held("right_option")), (0, 0));
     }
 }
