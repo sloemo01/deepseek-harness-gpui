@@ -1,6 +1,9 @@
 //! Parking: a window the agent works in, moved off the person's screens onto
 //! a display only the agent uses, and put back afterwards.
 //!
+//! The hidden display touches the person's screens in one corner only, so the
+//! pointer does not slip onto it over the edge of a screen.
+//!
 //! A minimized window is moved first and then restored, so it opens on the
 //! hidden display. Putting it back moves it to its saved frame and minimizes
 //! it again if it was minimized. Every parked window is put back when DSH
@@ -91,7 +94,9 @@ impl Parks {
         let display = match &self.display {
             Some(display) => display.clone(),
             None => {
+                let screens = screens();
                 let display = virtual_display::create(DISPLAY_WIDTH, DISPLAY_HEIGHT, DISPLAY_NAME)?;
+                let display = set_aside(display, &screens);
                 self.display = Some(display.clone());
                 display
             }
@@ -152,6 +157,60 @@ impl Parks {
     }
 }
 
+/// Where the displays in use are.
+fn screens() -> Vec<Frame> {
+    let mut ids = [0u32; 32];
+    let mut count = 0;
+    if unsafe { CGGetActiveDisplayList(ids.len() as u32, ids.as_mut_ptr(), &mut count) } != 0 {
+        return Vec::new();
+    }
+    let frame = |id: &u32| {
+        let at = virtual_display::bounds_of(*id);
+        Frame { x: at.x, y: at.y, width: at.width, height: at.height }
+    };
+    ids[..count as usize].iter().map(frame).collect()
+}
+
+/// The top left corner for a display `width` wide that meets `screens` only in
+/// the lower left corner of one of them: to the left of all of them, and below
+/// those that reach as far.
+fn corner(screens: &[Frame], width: f64) -> Option<(f64, f64)> {
+    let left = screens.iter().map(|screen| screen.x).min_by(f64::total_cmp)?;
+    let reaching = screens.iter().filter(|screen| screen.x == left);
+    let bottom = reaching.map(|screen| screen.y + screen.height).max_by(f64::total_cmp)?;
+    Some((left - width, bottom))
+}
+
+/// Move the hidden display from beside the person's screen, where macOS puts a
+/// new one, to its [`corner`]. Where macOS refuses, it stays there.
+fn set_aside(display: virtual_display::DisplayInfo, screens: &[Frame]) -> virtual_display::DisplayInfo {
+    let Some((x, y)) = corner(screens, display.width) else { return display };
+    unsafe {
+        let mut change = std::ptr::null_mut();
+        if CGBeginDisplayConfiguration(&mut change) != 0 {
+            return display;
+        }
+        if CGConfigureDisplayOrigin(change, display.display_id, x as i32, y as i32) != 0 {
+            CGCancelDisplayConfiguration(change);
+            return display;
+        }
+        CGCompleteDisplayConfiguration(change, WHILE_THIS_PROGRAM_RUNS);
+    }
+    virtual_display::bounds_of(display.display_id)
+}
+
+/// `kCGConfigureForAppOnly`.
+const WHILE_THIS_PROGRAM_RUNS: u32 = 0;
+
+#[link(name = "CoreGraphics", kind = "framework")]
+unsafe extern "C" {
+    fn CGGetActiveDisplayList(most: u32, displays: *mut u32, count: *mut u32) -> i32;
+    fn CGBeginDisplayConfiguration(change: *mut *mut std::ffi::c_void) -> i32;
+    fn CGConfigureDisplayOrigin(change: *mut std::ffi::c_void, display: u32, x: i32, y: i32) -> i32;
+    fn CGCompleteDisplayConfiguration(change: *mut std::ffi::c_void, option: u32) -> i32;
+    fn CGCancelDisplayConfiguration(change: *mut std::ffi::c_void) -> i32;
+}
+
 /// Run `act` with the accessibility element of `window` in `pid`.
 fn with_window<T>(pid: i32, window: u32, act: impl FnOnce(AXUIElementRef) -> T) -> Result<T, String> {
     unsafe {
@@ -191,6 +250,27 @@ unsafe fn core_foundation_release(element: AXUIElementRef) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_hidden_display_meets_the_screens_in_one_corner_only() {
+        let at = |x: f64, y: f64, width: f64, height: f64| Frame { x, y, width, height };
+        let laptop = at(0.0, 0.0, 1800.0, 1169.0);
+        for (screens, place) in [
+            (vec![laptop], (-1920.0, 1169.0)),
+            (vec![laptop, at(1800.0, -200.0, 2560.0, 1440.0)], (-1920.0, 1169.0)),
+            (vec![laptop, at(-2560.0, -300.0, 2560.0, 1440.0)], (-4480.0, 1140.0)),
+            (vec![laptop, at(0.0, -1440.0, 2560.0, 1440.0)], (-1920.0, 1169.0)),
+        ] {
+            assert_eq!(corner(&screens, 1920.0), Some(place));
+            let hidden = at(place.0, place.1, 1920.0, 1200.0);
+            for screen in &screens {
+                let beside = hidden.x + hidden.width >= screen.x && hidden.y + hidden.height > screen.y && hidden.y < screen.y + screen.height;
+                let over = hidden.y + hidden.height >= screen.y && hidden.y <= screen.y + screen.height && hidden.x + hidden.width > screen.x;
+                assert!(!beside && !over, "{hidden:?} shares an edge with {screen:?}");
+            }
+        }
+        assert_eq!(corner(&[], 1920.0), None);
+    }
 
     #[test]
     fn a_request_without_a_window_or_with_another_action_is_refused() {
