@@ -344,7 +344,7 @@ const BROWSER_HOVER_NOTE: &str = "This is a web browser page: hover it with the 
 /// What a window-target move does not do for a background app.
 const BACKGROUND_HOVER_NOTE: &str = " The app is in the background, so it sees no hover: \
      macOS apps track hover and show tooltips from the real pointer, and nothing under this \
-     point offers a background route (no AXShowAlternateUI, not an Electron page). For a web \
+     point offers a background route (no AXShowAlternateUI, no Electron page that takes one). For a web \
      page in Chrome use browser_pointer hover. A control that only appears on hover, or a \
      tooltip, cannot be revealed without the user's pointer (scope:\"desktop\") or the app in \
      front (bring_to_front); use either only if the user allows it. Look first for the same \

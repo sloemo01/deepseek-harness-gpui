@@ -890,7 +890,107 @@ async fn background_reveal_scroll(
             "verified": false,
             "effect": "unverifiable",
         })),
-        _ => unavailable(),
+        // Accessibility found nothing that scrolls: a canvas, or a page that
+        // moves its content itself. Such a page sees the wheel.
+        _ => match window_id {
+            Some(wid) if crate::browser::ElectronJs::is_electron(pid) => {
+                page_wheel(pid, wid, point, direction, distance, pre_focus_ptr, lease).await
+            }
+            _ => unavailable(),
+        },
+    }
+}
+
+/// Pixels of one trackpad step, and the most steps of one scroll.
+const PAGE_WHEEL_STEP: f64 = 40.0;
+const PAGE_WHEEL_STEPS: f64 = 30.0;
+
+/// The steps of a two-finger scroll over `distance` pixels: how many, and how
+/// far each goes across and down. Content below comes up with a negative step.
+fn page_wheel_steps(direction: &str, distance: f64) -> (usize, f64, f64) {
+    let steps = (distance / PAGE_WHEEL_STEP).ceil().clamp(1.0, PAGE_WHEEL_STEPS);
+    let step = distance / steps;
+    let (x, y) = match direction {
+        "up" => (0.0, step),
+        "left" => (step, 0.0),
+        "right" => (-step, 0.0),
+        _ => (0.0, -step),
+    };
+    (steps as usize, x, y)
+}
+
+/// A two-finger scroll at `point` in the background, sent to an Electron page.
+/// The page takes it also in a window its application has not selected.
+async fn page_wheel(
+    pid: i32,
+    wid: u32,
+    point: (f64, f64),
+    direction: &str,
+    distance: f64,
+    pre_focus_ptr: Option<usize>,
+    lease: &mut Option<super::BackgroundMutationLease>,
+) -> ToolResult {
+    if let Some(lease) = lease.as_ref() {
+        let action = cua_driver_core::background_input::BackgroundAction::WindowPointer;
+        if let Err(refusal) = lease.gate_again(wid, pre_focus_ptr, action).await {
+            return refusal;
+        }
+    }
+    let (steps, delta_x, delta_y) = page_wheel_steps(direction, distance);
+    let sent = spawn_blocking(move || -> anyhow::Result<()> {
+        use crate::input::interactive::{
+            GesturePhase, InteractiveDeliveryMode, InteractiveInputBatch, InteractiveInputConfig,
+            InteractiveInputEvent, InteractiveInputSession,
+        };
+        let bounds = crate::windows::window_bounds_by_id(wid)
+            .ok_or_else(|| anyhow::anyhow!("window {wid} is gone"))?;
+        let session = InteractiveInputSession::open(InteractiveInputConfig {
+            pid,
+            window_id: wid,
+            region: None,
+            delivery_mode: InteractiveDeliveryMode::Background,
+            browser_pointer: false,
+            queue_capacity: 1,
+        })?;
+        let at = ((point.0 - bounds.x) / bounds.width, (point.1 - bounds.y) / bounds.height);
+        for index in 0..=steps + 1 {
+            cua_driver_core::desktop_state::Dispatch::current().admit()?;
+            let (phase, delta_x, delta_y) = match index {
+                0 => (GesturePhase::Began, 0.0, 0.0),
+                _ if index > steps => (GesturePhase::Ended, 0.0, 0.0),
+                _ => (GesturePhase::Changed, delta_x, delta_y),
+            };
+            session.dispatch(InteractiveInputBatch {
+                first_sequence: index as u64,
+                events: vec![InteractiveInputEvent::Scroll {
+                    x_normalized: at.0,
+                    y_normalized: at.1,
+                    delta_x,
+                    delta_y,
+                    phase,
+                    momentum_phase: GesturePhase::None,
+                    precise: true,
+                    modifiers: Vec::new(),
+                }],
+            })?;
+            std::thread::sleep(std::time::Duration::from_millis(16));
+        }
+        Ok(())
+    })
+    .await;
+    match sent {
+        Ok(Ok(())) => ToolResult::text(format!(
+            "Sent the page a scroll {direction} by {distance:.0} pt in the background, as two \
+             fingers on a trackpad (nothing there scrolls through accessibility, as on a canvas). \
+             Look at the window to see whether its content moved."
+        ))
+        .with_structured(serde_json::json!({
+            "path": "cgevent",
+            "verified": false,
+            "effect": "unverifiable",
+        })),
+        Ok(Err(error)) => ToolResult::error(format!("Wheel scroll failed: {error}")),
+        Err(error) => ToolResult::error(format!("Task error: {error}")),
     }
 }
 
@@ -972,6 +1072,24 @@ mod tests {
         assert_eq!(clamp_amount(1100), AMOUNT_MAX as usize);
         assert_eq!(clamp_amount(0), AMOUNT_MIN as usize);
         assert_eq!(clamp_amount(3), 3);
+    }
+
+    #[test]
+    fn a_page_wheel_covers_the_whole_distance_in_the_named_direction() {
+        for (direction, across, down) in
+            [("down", 0.0, -1.0), ("up", 0.0, 1.0), ("right", -1.0, 0.0), ("left", 1.0, 0.0)]
+        {
+            for distance in [20.0, 120.0, 1800.0, 30_000.0] {
+                let (steps, x, y) = page_wheel_steps(direction, distance);
+                assert!((1..=30).contains(&steps), "{distance}: {steps}");
+                let sent = (x * steps as f64, y * steps as f64);
+                let expected = (across * distance, down * distance);
+                assert!(
+                    (sent.0 - expected.0).abs() < 1e-6 && (sent.1 - expected.1).abs() < 1e-6,
+                    "{direction} {distance}: {sent:?}"
+                );
+            }
+        }
     }
 
     #[test]

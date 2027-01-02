@@ -320,6 +320,28 @@ impl Tool for TypeTextTool {
             // element_index stays None → the type path below writes to the now-
             // focused element via the CGEvent (key_events) rung.
         }
+        // A listed field of an Electron page: the same, at the field's centre.
+        let mut element_guard = element_guard;
+        let mut used_pixel_focus = used_pixel_focus;
+        if let (Some((element, index)), Some(wid), false, false) =
+            (element_guard.clone(), window_id, delivery_mode.is_foreground(), under_lock)
+        {
+            if matches!(keyboard_policy, BackgroundKeyboardPolicy::Allowed)
+                && crate::browser::electron_js::ElectronJs::is_electron(pid)
+            {
+                if let Some(at) =
+                    super::page_element_point(pid, wid, element.clone(), index).await
+                {
+                    let lease = _mutation_lease.as_ref();
+                    if super::focus_page_field(&self.state, (pid, wid), &element, at, &args, lease)
+                        .await
+                    {
+                        element_guard = None;
+                        used_pixel_focus = true;
+                    }
+                }
+            }
+        }
         let element_ptr = element_guard
             .as_ref()
             .map(|(g, idx)| (g.as_ptr(), Some(*idx)));

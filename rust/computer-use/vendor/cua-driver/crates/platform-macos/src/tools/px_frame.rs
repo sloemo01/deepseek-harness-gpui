@@ -192,6 +192,15 @@ pub fn resolve_window_px_frame(window_id: u32) -> Result<WindowPxFrame, PxFrameE
     Ok(WindowPxFrame { bounds, scale })
 }
 
+/// The frame for a position that is already in points of the window.
+#[allow(clippy::result_large_err)]
+pub(super) fn points_frame(window_id: u32) -> Result<WindowPxFrame, ToolResult> {
+    crate::windows::window_bounds_by_id(window_id)
+        .filter(|bounds| bounds.width > 0.0 && bounds.height > 0.0)
+        .map(|bounds| WindowPxFrame { bounds, scale: 1.0 })
+        .ok_or_else(|| refusal(&PxFrameError::WindowNotFound { window_id }))
+}
+
 /// The shared refusal for a pixel action whose window cannot be framed.
 pub fn refusal(error: &PxFrameError) -> ToolResult {
     match error {

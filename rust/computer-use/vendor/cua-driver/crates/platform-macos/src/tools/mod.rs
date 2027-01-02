@@ -1164,6 +1164,101 @@ fn focus_click_args(
     args
 }
 
+/// Reserved argument of a click made in process: x and y are points of the
+/// window, which takes no picture of it. Dispatch strips every underscore
+/// argument a caller supplies.
+pub(super) const WINDOW_POINTS_ARG: &str = "_window_points";
+
+/// The centre of the visible part of a listed element in web content, in
+/// points of its window. `None` outside a page or out of the window's sight.
+pub(super) async fn page_element_point(
+    pid: i32,
+    window_id: u32,
+    element: crate::ax::snapshot::RetainedElement,
+    element_index: usize,
+) -> Option<(f64, f64)> {
+    tokio::task::spawn_blocking(move || {
+        let ptr = element.as_ptr();
+        let target = Some((ptr, Some(element_index)));
+        if !type_text::target_in_web_area(pid, target, Some(window_id)) {
+            return None;
+        }
+        let rect = unsafe {
+            crate::ax::bindings::element_screen_rect(ptr as crate::ax::bindings::AXUIElementRef)
+        }?;
+        let window = crate::windows::window_bounds_by_id(window_id)?;
+        let window = [window.x, window.y, window.width, window.height];
+        let [x, y, width, height] = crate::ax::reveal_scroll::intersect(rect, window)?;
+        Some((x + width / 2.0 - window[0], y + height / 2.0 - window[1]))
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+/// Click a listed text field of a page and wait until it has the keyboard.
+/// A field that has it already is not clicked, which keeps its selection.
+pub(super) async fn focus_page_field(
+    state: &Arc<ToolState>,
+    (pid, window_id): (i32, u32),
+    element: &crate::ax::snapshot::RetainedElement,
+    (x, y): (f64, f64),
+    args: &serde_json::Value,
+    lease: Option<&BackgroundMutationLease>,
+) -> bool {
+    use cua_driver_core::tool::Tool;
+    let focused = |element: crate::ax::snapshot::RetainedElement| async move {
+        tokio::task::spawn_blocking(move || unsafe {
+            crate::ax::bindings::copy_bool_attr(
+                element.as_ptr() as crate::ax::bindings::AXUIElementRef,
+                "AXFocused",
+            )
+        })
+        .await
+        .ok()
+        .flatten()
+            == Some(true)
+    };
+    if focused(element.clone()).await {
+        return true;
+    }
+    if let Some(lease) = lease {
+        let action = cua_driver_core::background_input::BackgroundAction::WindowPointer;
+        if lease.gate_again(window_id, None, action).await.is_err() {
+            return false;
+        }
+    }
+    let mut click_args = focus_click_args(pid, x, y, "background", "press", false);
+    click_args["window_id"] = serde_json::json!(window_id);
+    click_args[WINDOW_POINTS_ARG] = serde_json::json!(true);
+    for name in ["session", "_session_id"] {
+        if let Some(value) = args.get(name) {
+            click_args[name] = value.clone();
+        }
+    }
+    let click_tool = click::ClickTool::new(state.clone());
+    let click = click_tool.invoke(click_args);
+    let clicked = if let Some(lease) = lease {
+        crate::background_mutation::with_held_lease(lease.pid, click).await
+    } else {
+        click.await
+    };
+    if clicked.is_error == Some(true) {
+        return false;
+    }
+    let deadline = std::time::Instant::now() + PAGE_FOCUS_SETTLE;
+    while std::time::Instant::now() < deadline {
+        if focused(element.clone()).await {
+            return true;
+        }
+        tokio::time::sleep(PX_FOCUS_POLL).await;
+    }
+    false
+}
+
+/// Longest a clicked field of a page takes to report that it has the keyboard.
+const PAGE_FOCUS_SETTLE: std::time::Duration = std::time::Duration::from_millis(400);
+
 /// Longest a pixel focus-click waits for the focused element to cover its
 /// point before the keystrokes go out.
 const PX_FOCUS_SETTLE: std::time::Duration = std::time::Duration::from_millis(120);

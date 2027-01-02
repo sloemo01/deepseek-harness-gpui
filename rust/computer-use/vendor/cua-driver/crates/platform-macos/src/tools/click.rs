@@ -1034,7 +1034,41 @@ impl ClickTool {
         // collapse to a plain click once AppKit resolves the gesture. Refuse
         // that false-success path. The explicit foreground rung uses physical
         // HID modifier transitions under an exact-window activation guard.
-        if !modifiers.is_empty() && (!delivery_mode.is_foreground() || window_id.is_none()) {
+        // An Electron page reads the modifiers of each event, which a
+        // background click carries. A press through accessibility carries
+        // none, so a listed element of the page is clicked at its centre.
+        let mut page_takes_modifiers = false;
+        if let (Some(wid), false, false) =
+            (window_id, modifiers.is_empty(), delivery_mode.is_foreground())
+        {
+            if crate::browser::ElectronJs::is_electron(pid) {
+                let point = match (element_guard.clone(), element_index) {
+                    (Some(element), Some(index)) => {
+                        super::page_element_point(pid, wid, element, index).await
+                    }
+                    (None, _) => {
+                        page_takes_modifiers = true;
+                        None
+                    }
+                    _ => None,
+                };
+                if let Some((x, y)) = point {
+                    let mut at = args.clone();
+                    if let Some(at) = at.as_object_mut() {
+                        at.retain(|name, _| name != "element_token" && name != "element_index");
+                    }
+                    at["window_id"] = serde_json::json!(wid);
+                    at["x"] = serde_json::json!(x);
+                    at["y"] = serde_json::json!(y);
+                    at[super::WINDOW_POINTS_ARG] = serde_json::json!(true);
+                    return Box::pin(self.invoke_guarded(at, fast_path)).await;
+                }
+            }
+        }
+        if !modifiers.is_empty()
+            && (!delivery_mode.is_foreground() || window_id.is_none())
+            && !page_takes_modifiers
+        {
             return ToolResult::error(
                 "click modifiers require delivery_mode:\"foreground\" and window_id on macOS; \
                  background PID-routed events cannot preserve live modifier-key state",
@@ -1613,6 +1647,7 @@ impl ClickTool {
                 Err(e) => ToolResult::error(format!("Task error: {e}")),
             }
         } else if let (Some(mut cx), Some(mut cy)) = (x, y) {
+            let window_points = args[super::WINDOW_POINTS_ARG] == true;
             // ── Pixel path ─────────────────────────────────────────────────
 
             if capture_id.is_some() && (from_zoom || debug_image_out.is_some()) {
@@ -1697,7 +1732,7 @@ impl ClickTool {
                     }
                     Err(refusal) => return refusal,
                 }
-            } else if args.get("dsh_live_frame").is_none() {
+            } else if args.get("dsh_live_frame").is_none() && !window_points {
                 let ratio = match super::screenshot_scale(&self.state, &args, pid, window_id) {
                     Ok(ratio) => ratio,
                     Err(refusal) => return refusal,
@@ -1725,6 +1760,8 @@ impl ClickTool {
                         cy *= frame.bounds.height;
                         frame
                     })
+                } else if window_points {
+                    super::px_frame::points_frame(wid)
                 } else {
                     super::px_frame::resolve_or_refuse(wid).await
                 };
