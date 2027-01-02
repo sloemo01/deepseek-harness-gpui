@@ -336,7 +336,7 @@ pub fn without_guess(text: &str) -> String {
 }
 
 /// What the driver adds to every key for a background Chromium window.
-const DOUBT: &str = " Chromium and Electron apps often drop background key events, so this one may not have arrived. If the window shows no change, retry with delivery_mode:\"foreground\" and window_id.";
+const DOUBT: &str = " Chromium browsers often drop background key events, so this one may not have arrived. If the window shows no change, retry with delivery_mode:\"foreground\" and window_id.";
 
 /// What the driver says of a Command-A it did through accessibility.
 const SELECTED: &str = "the field reads back all its text as selected";

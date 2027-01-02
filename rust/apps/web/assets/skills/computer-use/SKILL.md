@@ -40,7 +40,7 @@ The `cua_driver_native__` tools act on one application window at a time. The per
 
 Every action has a `delivery_mode`.
 
-**Background** is the default. The action goes to the window without moving the person's pointer, taking the keyboard or bringing the window forward, so the person can keep working. It needs no approval beyond access to the application. Most applications accept it. Some do not, or only partly: canvas applications such as Blender place clicks and keys at the pointer position they last saw, and some web content ignores background keys. A background action that was sent may still have done nothing, so check its result.
+**Background** is the default. The action goes to the window without moving the person's pointer, taking the keyboard or bringing the window forward, so the person can keep working. It needs no approval beyond access to the application. Most applications accept it, also ones that draw their own interface, such as Blender: there you have a pointer of your own, and clicks, keys, shortcuts, drags and scrolling act where it is. Games that read the mouse hardware do not take background input, and some web content ignores background keys. A background action that was sent may still have done nothing, so check its result.
 
 **Foreground** uses the person's real pointer and keyboard: it brings the window forward, moves the pointer and sends input as a mouse and keyboard would. It needs a `window_id`. DSH asks the person before the first one; do not ask them yourself, and do not get around a refusal. Their answers:
 
@@ -50,10 +50,7 @@ Every action has a `delivery_mode`.
 
 The chat's file and approval mode, such as Full access, does not give full control: only that answer does. When the person tells you to ask for full control, make a foreground call. `bring_to_front` brings a window forward and leaves it there; it asks too.
 
-DSH switches modes itself in two cases:
-
-- In a canvas application, actions with no `delivery_mode` use foreground when the person allows it. If they decline, DSH keeps to background input for the rest of the turn.
-- When background actions fail twice in a row in one window, DSH asks the person and tells you whether to redo the step in foreground. It never repeats the action for you.
+DSH never switches to foreground by itself. When background actions fail twice in a row in one window, it asks the person and tells you whether to redo the step in foreground. It never repeats the action for you.
 
 **Parking** is `park_window`: it moves a window, also a minimized one, onto a hidden display only you use, so background input works there without covering the person's screens. Use it when they ask for a hidden or virtual display, or want the window out of their way; open the application first if it is not running. It asks every time, and the window goes back when the turn ends or the person stops you.
 
@@ -173,7 +170,7 @@ Some applications draw their working area themselves, so their controls are not 
 
 - DSH adds a picture of such a window to every read, with the text on it. After an action you get a new picture when something changed, with the text that is new or has moved. Look at it before each step.
 - `type_text` there sends each character as the key that types it, so a field the application opened for editing, such as a Blender number field, gets the text. Open the field first, for example with a double click, and end with `return`.
-- They send each key and click to the area under the real pointer. Before a shortcut such as `S` or `Shift+D`, move the pointer over the right area with `move_cursor` (foreground), check in the picture that it is the area you mean, then press. A foreground click leaves the pointer where it clicked.
+- They send each key and click to the area under the pointer. Before a shortcut such as `S` or `Shift+D`, move your pointer over the right area with `move_cursor`, check in the picture that it is the area you mean, then press. Your pointer stays there until you move, click, drag or scroll elsewhere, and the person's own pointer does not count. Work in the background: use `foreground` only when the picture shows that an action did nothing there.
 - Prefer the application's own keyboard shortcuts when you know them, or its search: in Blender, `F3`, type the operator's name, `return`.
 - Drag with `button: "middle"` and `modifier` to move a 3D view: in Blender, middle orbits, Shift with middle pans and Control with middle zooms.
 - Open menus and dialogs one step at a time, and check the new picture before choosing an item.

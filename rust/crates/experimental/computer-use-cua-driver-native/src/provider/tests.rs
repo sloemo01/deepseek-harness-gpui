@@ -1128,28 +1128,18 @@ async fn the_emergency_stop_ends_every_chat_and_its_grants() {
     assert_eq!(live::stop_chats(ours), 0);
 }
 
-#[test]
-fn canvas_actions_move_to_the_real_pointer_only_where_no_mode_is_named() {
-    let mut click = json!({ "x": 10, "y": 20, "window_id": 7 });
-    assert!(super::to_foreground("click", &mut click));
-    assert_eq!(click["delivery_mode"], "foreground");
-    let mut named = json!({ "delivery_mode": "background", "window_id": 7 });
-    assert!(!super::to_foreground("click", &mut named));
-    assert_eq!(named["delivery_mode"], "background");
-    let mut field = json!({ "element_token": "t", "value": "v" });
-    assert!(!super::to_foreground("set_value", &mut field));
-    let mut steps = json!({ "steps": [
-        { "tool": "set_value", "args": {} },
-        { "tool": "press_key", "args": { "key": "tab" } },
-        { "tool": "click", "args": { "delivery_mode": "background" } },
-    ] });
-    assert!(super::to_foreground(super::STEPS, &mut steps));
-    assert!(steps["steps"][0]["args"]["delivery_mode"].is_null());
-    assert_eq!(steps["steps"][1]["args"]["delivery_mode"], "foreground");
-    assert_eq!(steps["steps"][2]["args"]["delivery_mode"], "background");
-    let mut hover = json!({ "x": 10, "y": 20, "window_id": 7 });
-    assert!(super::to_foreground("move_cursor", &mut hover));
-    assert_eq!(hover["delivery_mode"], "foreground");
+#[tokio::test]
+async fn a_canvas_application_gets_background_input_unless_a_call_names_foreground() {
+    let (provider, calls, _) = drawn(Arc::new(Mutex::new(100)));
+    let blender = Application::from_helper(&json!({ "name": "Blender", "pid": 7 }));
+    let key = json!({ "session": "a", "window_id": 70, "key": "g" });
+    assert_eq!(foreground_actions("press_key", &key), None);
+    provider.reach(catalog::tool("press_key").unwrap(), &blender, key, None, None).await.unwrap();
+    let calls = calls.lock().unwrap();
+    let sent = calls.iter().find(|call| call["tool"] == "press_key").expect("the key");
+    assert_eq!(sent["arguments"]["delivery_mode"], "background");
+    let named = json!({ "window_id": 70, "key": "g", "delivery_mode": "foreground" });
+    assert_eq!(foreground_actions("press_key", &named).as_deref(), Some("press_key"));
 }
 
 #[test]
@@ -2249,8 +2239,8 @@ async fn a_gesture_step_keeps_to_its_window_and_its_picture() {
 
 #[test]
 fn a_gesture_step_is_never_moved_to_the_real_pointer() {
-    let mut steps = json!({ "steps": [{ "tool": "gesture", "args": { "events": [] } }] });
-    assert!(!super::to_foreground(STEPS, &mut steps));
+    let steps = json!({ "steps": [{ "tool": "gesture", "args": { "events": [] } }] });
+    assert_eq!(foreground_actions(STEPS, &steps), None);
     let asked = json!({ "steps": [{ "tool": "gesture", "args": { "delivery_mode": "foreground" } }] });
     assert_eq!(foreground_actions(STEPS, &asked).as_deref(), Some(GESTURE));
 }

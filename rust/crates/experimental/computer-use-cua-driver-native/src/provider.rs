@@ -621,16 +621,7 @@ impl ComputerUse {
         if observation::canvas_app(&application.name) {
             with_key_codes(tool.name, &mut arguments);
         }
-        // A canvas application reads the real pointer, so background input
-        // there rarely lands: its actions use the real pointer when the
-        // person allows it, and fall back to background input if they decline.
-        let background = arguments.clone();
-        let switched = self.system_input_allowed()
-            && observation::canvas_app(&application.name)
-            && !call.declined()
-            && arguments["window_id"].as_i64().is_some_and(|id| id > 0)
-            && to_foreground(tool.name, &mut arguments);
-        let mut foreground = foreground_actions(tool.name, &arguments);
+        let foreground = foreground_actions(tool.name, &arguments);
         // An approval of this call alone must be used promptly.
         let mut approved_once = None;
         let mut full_given = false;
@@ -652,13 +643,6 @@ impl ComputerUse {
                     Ok(answer) => {
                         full_given = answer == Foreground::Chat;
                         call.grant(answer, &application, window, Instant::now());
-                    }
-                    Err(error)
-                        if switched && error.code.as_deref() == Some("FOREGROUND_NOT_APPROVED") =>
-                    {
-                        call.decline();
-                        arguments = background;
-                        foreground = None;
                     }
                     Err(error) => return Err(error),
                 }
@@ -2736,27 +2720,6 @@ fn system_request(arguments: &Value) -> Result<(Value, String), String> {
                 .into(),
         ),
     }
-}
-
-/// Make the actions of a call that name no delivery mode use the real pointer
-/// and keyboard. False when the call has no such action.
-fn to_foreground(tool: &str, arguments: &mut Value) -> bool {
-    let moves = |name: &str| catalog::is_input(name) || name == "move_cursor";
-    if tool != STEPS {
-        if !moves(tool) || !arguments["delivery_mode"].is_null() {
-            return false;
-        }
-        arguments["delivery_mode"] = json!("foreground");
-        return true;
-    }
-    let mut any = false;
-    for step in arguments["steps"].as_array_mut().into_iter().flatten() {
-        if step["tool"].as_str().is_some_and(moves) && step["args"]["delivery_mode"].is_null() {
-            step["args"]["delivery_mode"] = json!("foreground");
-            any = true;
-        }
-    }
-    any
 }
 
 /// Name the foreground operations, never the typed text or other private arguments.

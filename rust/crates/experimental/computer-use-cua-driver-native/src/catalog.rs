@@ -235,7 +235,7 @@ pub const TOOLS: &[Tool] = &[
         title: "Move pointer",
         kind: ToolCallKind::Execute,
         target: Target::Process,
-        description: "Move the person's real pointer to a point of the last screenshot of a window, without clicking. Needs delivery_mode foreground. Applications such as Blender send each key and click to the area under the pointer: move over the area first, such as the 3D viewport before a shortcut, and check the picture.",
+        description: "Point at a place of the last screenshot of a window, without clicking. Applications such as Blender send each key to the area under the pointer: move over the area first, such as the 3D viewport before a shortcut, and check the picture. In the background this is a pointer of your own and the person's stays where it is; foreground moves theirs.",
         parameters: || json!({
             "pid": pid(),
             "window_id": { "type": "integer", "required": true },
@@ -601,7 +601,7 @@ fn delivery() -> Value {
     json!({
         "type": "string",
         "enum": ["background", "foreground"],
-        "description": "Default strict background. Foreground needs window_id on the call and separate user approval; it can move the physical pointer. A foreground call is how you ask for full control of the real pointer and keyboard: the chat's file and approval mode, such as Full access, does not give it. In a canvas application such as Blender, actions with no delivery_mode use foreground when the person allows it.",
+        "description": "Default strict background. Foreground needs window_id on the call and separate user approval; it can move the physical pointer. A foreground call is how you ask for full control of the real pointer and keyboard: the chat's file and approval mode, such as Full access, does not give it. It works the same in a canvas application such as Blender: try background first.",
     })
 }
 
