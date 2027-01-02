@@ -101,8 +101,9 @@ pub fn plan_in(
     let mut waited = Duration::ZERO;
     // Whether a button is down, and whether it moved since.
     let (mut held, mut dragged) = (false, false);
-    // The pen's pressure while it presses.
+    // The pen's pressure while it presses, and how it is held.
     let mut pen: Option<f64> = None;
+    let mut hold = Map::new();
     for (index, event) in events.iter().enumerate() {
         let number = index + 1;
         let fail = |message: &str| format!("event {number}: {message}");
@@ -136,8 +137,22 @@ pub fn plan_in(
                             .ok_or_else(|| fail("pressure must be from 0 to 1"))?,
                     ),
                 };
+                if !held {
+                    hold = Map::new();
+                }
+                let given = pen_hold(event).map_err(|message| fail(&message))?;
+                // What says how a pen is held is of a pen, which presses fully
+                // unless the event says otherwise.
+                let full = (!given.is_empty()).then_some(if kind == "up" { 0.0 } else { 1.0 });
+                hold.extend(given);
                 // A pen stroke keeps its last pressure until the pen lifts.
-                let pressure = pressure.or(if held { pen } else { None });
+                let pressure = pressure.or(if held { pen } else { None }).or(full);
+                let pressed = |out: &mut Value, pressure: f64| {
+                    out["p"] = json!(pressure);
+                    for (key, value) in &hold {
+                        out[key.as_str()] = value.clone();
+                    }
+                };
                 let mut flush = |batch: &mut Vec<Value>, wait: Duration| {
                     if !batch.is_empty() {
                         pieces.push(Piece::Events(std::mem::take(batch)));
@@ -165,7 +180,7 @@ pub fn plan_in(
                         });
                         if let Some(to) = pressure {
                             let from = pen.unwrap_or(to);
-                            out["p"] = json!(from + (to - from) * share);
+                            pressed(&mut out, from + (to - from) * share);
                         }
                         batch.push(out);
                     }
@@ -176,7 +191,7 @@ pub fn plan_in(
                         flush(&mut batch, DRAG_STEP);
                         let mut out = json!({ "t": "move", "x": x, "y": y, "m": modifiers });
                         if let Some(pressure) = pressure {
-                            out["p"] = json!(pressure);
+                            pressed(&mut out, pressure);
                         }
                         batch.push(out);
                     }
@@ -184,7 +199,7 @@ pub fn plan_in(
                 }
                 let mut out = json!({ "t": kind, "x": x, "y": y, "m": modifiers });
                 if let Some(pressure) = pressure {
-                    out["p"] = json!(pressure);
+                    pressed(&mut out, pressure);
                 }
                 if kind != "move" {
                     out["b"] = json!(button(&event["button"]).map_err(|message| fail(&message))?);
@@ -416,11 +431,35 @@ pub fn windows(events: &Value) -> Vec<i64> {
     windows
 }
 
+/// How an event says the pen is held, as the stream takes it.
+fn pen_hold(event: &Value) -> Result<Map<String, Value>, String> {
+    let mut hold = Map::new();
+    if let Some(tilt) = event["tilt"].as_array() {
+        let within = |value: &Value| value.as_f64().is_some_and(|part| part.abs() <= 1.0);
+        if tilt.len() != 2 || !tilt.iter().all(within) {
+            return Err("tilt is [x, y], each from -1 to 1".into());
+        }
+        hold.insert("lean".into(), event["tilt"].clone());
+    }
+    if let Some(turn) = event["rotation"].as_f64() {
+        if !(0.0..=360.0).contains(&turn) {
+            return Err("rotation must be from 0 to 360".into());
+        }
+        hold.insert("turn".into(), json!(turn));
+    }
+    if event["eraser"] == true {
+        hold.insert("eraser".into(), json!(true));
+    }
+    Ok(hold)
+}
+
 fn button(value: &Value) -> Result<&'static str, String> {
     match value.as_str() {
         None | Some("left") => Ok("left"),
         Some("right") => Ok("right"),
         Some("middle") => Ok("middle"),
+        Some("back") => Ok("back"),
+        Some("forward") => Ok("forward"),
         Some(other) => Err(format!("unknown button {other:?}")),
     }
 }
@@ -430,6 +469,30 @@ mod tests {
     use super::*;
 
     const SIZE: (f64, f64) = (400.0, 200.0);
+
+    #[test]
+    fn a_pen_is_held_the_same_way_until_it_lifts() {
+        let events = json!([
+            { "do": "down", "x": 10, "y": 10, "tilt": [0.5, -0.2], "eraser": true },
+            { "do": "move", "x": 50, "y": 10, "rotation": 90, "pressure": 0.4 },
+            { "do": "up" },
+            { "do": "down", "x": 10, "y": 50, "button": "back" },
+        ]);
+        let sent = paced(plan(&events, SIZE).unwrap());
+        let sent: Vec<_> = sent.iter().filter(|event| event["t"] != "wait").collect();
+        let (first, last) = (sent[0], sent[sent.len() - 2]);
+        assert_eq!((&first["p"], &first["lean"], &first["turn"]), (&json!(1.0), &json!([0.5, -0.2]), &Value::Null));
+        assert_eq!((&last["t"], &last["lean"], &last["turn"]), (&json!("up"), &json!([0.5, -0.2]), &json!(90.0)));
+        assert!(sent[..sent.len() - 1].iter().all(|event| event["eraser"] == true));
+        // The next press is a mouse's again.
+        let after = sent[sent.len() - 1];
+        assert_eq!((&after["p"], &after["eraser"], &after["b"]), (&Value::Null, &Value::Null, &json!("back")));
+        for wrong in [json!({ "tilt": [2, 0] }), json!({ "rotation": 400 })] {
+            let mut event = wrong;
+            (event["do"], event["x"], event["y"]) = (json!("down"), json!(1), json!(1));
+            assert!(plan(&json!([event]), SIZE).is_err());
+        }
+    }
 
     #[test]
     fn a_key_stays_down_for_a_moment() {

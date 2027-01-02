@@ -8,7 +8,7 @@ This crate registers DSH's native computer-use tools and applies the chat's auth
 
 Modifier names are case-insensitive: `cmd`/`command`, `option`/`alt`/`opt`, `ctrl`/`control`, and `shift`. `press_key`, `hotkey`, and `gesture` also accept `fn`. The pointer tools `click` and `drag` take the four modifiers without `fn`.
 
-`press_key` and `hotkey` accept names such as `Enter`/`Return`, `Escape`/`Esc`, `Backspace`/`Delete`, `ForwardDelete`/`Del`, `Page_Down`, `Left_Arrow`, `CapsLock`, and `F1` through `F12`. Keypad names such as `KP_5`, `Keypad5`, and `Numpad5` select the number pad, not the main number row; `NumpadEnter` is distinct from `Return`.
+`press_key` and `hotkey` accept names such as `Enter`/`Return`, `Escape`/`Esc`, `Backspace`/`Delete`, `ForwardDelete`/`Del`, `Page_Down`, `Left_Arrow`, `CapsLock`, and `F1` through `F20`. `right_shift`, `right_option`, `right_ctrl` and `right_cmd` are the modifier keys on the right. Keypad names such as `KP_5`, `Keypad5`, and `Numpad5` select the number pad, not the main number row; `NumpadEnter` is distinct from `Return`.
 
 In a chord, `plus` and `+` both mean Shift with the base `=` key, and `minus` means `-`. Other shifted US symbols, such as `!` and `?`, also add Shift to their base keys. To hold or release a key in `gesture`, use the base key with the desired modifiers instead, such as `=` with `shift`; a raw transition never adds another key. Use `Backspace` for backward deletion in a gesture; raw `Delete` is forward delete, as in Live View.
 

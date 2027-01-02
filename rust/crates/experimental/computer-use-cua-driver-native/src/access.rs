@@ -318,6 +318,11 @@ impl ApplicationAccess {
         decision.is_some_and(|known| known.decision == CuaAccessDecision::Deny)
     }
 
+    /// Whether the person already allowed this chat the application.
+    pub(crate) fn permitted(&self, session: &str, application: &Application) -> bool {
+        self.allowed(session, &application.id(), application.lasting())
+    }
+
     fn allowed(&self, session: &str, id: &str, stable: bool) -> bool {
         let (_, decision, always) = self.store.observe(id, session);
         match decision.map(|known| known.decision) {

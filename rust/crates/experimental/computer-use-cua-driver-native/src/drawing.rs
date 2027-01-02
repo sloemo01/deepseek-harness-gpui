@@ -177,6 +177,7 @@ struct Hold {
     pressure: Vec<f64>,
     tilt: Option<Point>,
     rotation: Option<f64>,
+    eraser: bool,
     modifiers: Vec<&'static str>,
 }
 
@@ -217,13 +218,14 @@ impl Hold {
             pressure,
             tilt,
             rotation,
+            eraser: item["eraser"] == true,
             modifiers: gestures::modifiers(&item["modifiers"])?,
         })
     }
 
     /// Whether any of it needs a pen; a mouse has none of these.
     fn is_pen(&self) -> bool {
-        !self.pressure.is_empty() || self.tilt.is_some() || self.rotation.is_some()
+        !self.pressure.is_empty() || self.tilt.is_some() || self.rotation.is_some() || self.eraser
     }
 
     fn event(&self, kind: &str, at: Point, size: (f64, f64), pressure: f64) -> Value {
@@ -239,6 +241,9 @@ impl Hold {
             }
             if let Some(turn) = self.rotation {
                 event["turn"] = json!(turn);
+            }
+            if self.eraser {
+                event["eraser"] = json!(true);
             }
         }
         event

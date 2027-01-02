@@ -64,6 +64,9 @@ pub const ONE_AT_A_TIME: &str = "CUA_CANVAS_ONE_ACTION";
 pub const INVALID_RESULT: &str = "CUA_DRIVER_INVALID_RESULT";
 pub const PERMISSION_REQUIRED: &str = "COMPUTER_USE_PERMISSION_REQUIRED";
 
+/// How long a parked window that moved takes to be where it is now.
+const ROOM_SETTLES: Duration = Duration::from_millis(250);
+
 /// How long an application may take to show a window after it was opened.
 const OPENING: Duration = Duration::from_secs(5);
 /// The same for an application that was running already.
@@ -654,10 +657,11 @@ impl ComputerUse {
             && gestures::windows(&arguments["events"])
                 .iter()
                 .any(|id| arguments["window_id"].as_i64() != Some(*id))
-            && !(foreground.is_some() && call.full())
+            && foreground.is_some()
+            && !call.full()
         {
             return Err(failed(
-                "A gesture that reaches another window uses the real pointer and needs full control of this chat. Send it with delivery_mode foreground; the person can allow full control when DSH asks."
+                "A foreground gesture that reaches another window uses the real pointer and needs full control of this chat. The person can allow full control when DSH asks."
                     .into(),
             ));
         }
@@ -1917,8 +1921,8 @@ impl ComputerUse {
     }
 
     /// For a gesture whose events reach other windows: check their
-    /// applications may be used, then ask for full control, so one answer
-    /// covers the drag. Nothing for a gesture in one window.
+    /// applications may be used. With the real pointer, then ask for full
+    /// control, so one answer covers the drag. Nothing for a gesture in one window.
     async fn reach_across(
         &self,
         call: &live::Call,
@@ -1932,18 +1936,22 @@ impl ComputerUse {
         if others.is_empty() {
             return Ok(Vec::new());
         }
-        if arguments["delivery_mode"] != "foreground" {
-            return Err(failed(
-                "A gesture that reaches another window moves the real pointer: send it with delivery_mode foreground."
-                    .into(),
-            ));
-        }
         let mut destinations = Vec::new();
         for window in others {
             let app = self.destination(window).await?;
             call.authorize(&app)?;
             let generation = self.access.generation(session, &app)?;
             destinations.push(Destination { window, app, generation });
+        }
+        // In the background the drag goes from window to window without the
+        // real pointer. Both applications may be used.
+        if arguments["delivery_mode"] != "foreground" {
+            for target in &destinations {
+                if !call.full() && !self.access.permitted(session, &target.app) {
+                    return Err(failed(format!("Read {} with get_window_state first, so that the person can allow it.", target.app.name)));
+                }
+            }
+            return Ok(destinations);
         }
         let names = destinations.iter().map(|d| d.app.name.as_str()).collect::<Vec<_>>();
         if !call.full() {
@@ -2000,7 +2008,7 @@ impl ComputerUse {
         for (index, (id, x, y)) in aimed.iter().enumerate() {
             if info["top"][index].as_i64() != Some(*id) {
                 return Err(failed(format!(
-                    "Another window covers window {id} at ({x:.0}, {y:.0}) on screen. Bring window {id} forward or move what covers it, then read it again."
+                    "Another window covers window {id} at ({x:.0}, {y:.0}) on screen. Park both windows, bring window {id} forward or move what covers it, then read it again."
                 )));
             }
         }
@@ -2020,6 +2028,9 @@ impl ComputerUse {
         let was = self.frames.lock().unwrap().get(&window).and_then(|frame| frame.bounds);
         self.send_gesture(session, pid, window, arguments, check).await?;
         let mut content = vec![text("Sent the gesture. Anything still held was released.")];
+        if let Some(other) = gestures::windows(&arguments["events"]).into_iter().find(|id| *id != window) {
+            content.push(text(&format!("Read window {other} to see whether it took the drop.")));
+        }
         let mut observed = Observed { reframed: self.reframed(window, was).await, ..Observed::default() };
         if shows {
             interrupt::sleep(Duration::from_millis(150)).await;
@@ -2069,8 +2080,11 @@ impl ComputerUse {
             (stream, pieces.map_err(args_error)?)
         } else {
             let mut covered = vec![(window, own)];
-            for id in others {
-                covered.push((id, *frames.get(&id).ok_or_else(|| unread(id))?));
+            for id in &others {
+                covered.push((*id, *frames.get(id).ok_or_else(|| unread(*id))?));
+            }
+            if !foreground {
+                self.make_room(pid, window, &covered, events).await.map_err(args_error)?;
             }
             // Aim with where the windows are now, not where they were read.
             let ids: Vec<i64> = covered.iter().map(|(id, _)| *id).collect();
@@ -2107,11 +2121,22 @@ impl ComputerUse {
                 });
             }
             let [left, top, right, bottom] = region.expect("at least the call's window");
-            let (width, height) = (right - left, bottom - top);
-            let stream = json!({
-                "method": "stream", "agent": true, "foreground": true,
-                "region": [left, top, width, height],
-            });
+            let (left, top, width, height, stream) = if foreground {
+                let (width, height) = (right - left, bottom - top);
+                let stream = json!({
+                    "method": "stream", "agent": true, "foreground": true,
+                    "region": [left, top, width, height],
+                });
+                (left, top, width, height, stream)
+            } else {
+                // The press is in the call's window; the drag leaves it.
+                let [left, top, width, height] = covered[0].1.bounds.ok_or_else(|| unread(window))?;
+                let stream = json!({
+                    "method": "stream", "agent": true, "foreground": false,
+                    "pid": pid, "window_id": window, "session": session, "into": others,
+                });
+                (left, top, width, height, stream)
+            };
             let pieces = gestures::plan_in(events, (width, height), &mut |id, x, y| {
                 let id = id.unwrap_or(window);
                 let frame = covered
@@ -2119,11 +2144,16 @@ impl ComputerUse {
                     .find(|(known, _)| *known == id)
                     .map(|(_, frame)| frame);
                 let (sx, sy) = frame.ok_or("an unread window")?.on_screen(x, y)?;
+                let at = ((sx - left) / width, (sy - top) / height);
+                if !foreground {
+                    // The call's own window may be covered.
+                    if id != window {
+                        aimed.push((id, sx, sy));
+                    }
+                    return Ok(at);
+                }
                 aimed.push((id, sx, sy));
-                Ok((
-                    ((sx - left) / width).clamp(0.0, 1.0),
-                    ((sy - top) / height).clamp(0.0, 1.0),
-                ))
+                Ok((at.0.clamp(0.0, 1.0), at.1.clamp(0.0, 1.0)))
             });
             (stream, pieces.map_err(args_error)?)
         };
@@ -2162,6 +2192,28 @@ impl ComputerUse {
             } else {
                 format!("The gesture stopped: {error}. Anything held was released.{place}")
             }));
+        }
+        Ok(())
+    }
+
+    /// Parked windows lie on top of each other. Before a background gesture
+    /// from `window` into others, have the helper move those so that where the
+    /// gesture ends in them is free. It moves no window that is not parked.
+    async fn make_room(
+        &self,
+        pid: i64,
+        window: i64,
+        frames: &[(i64, Frame)],
+        events: &Value,
+    ) -> Result<(), String> {
+        for (id, frame) in frames.iter().filter(|(id, _)| *id != window) {
+            let last = events.as_array().into_iter().flatten().rev().find(|event| event["window_id"].as_i64() == Some(*id));
+            let Some((x, y)) = last.and_then(|event| Some((event["x"].as_f64()?, event["y"].as_f64()?))) else { continue };
+            let (x, y) = gestures::inside(frame.picture, x, y)?;
+            let room = json!({ "method": "park", "action": "uncover", "pid": pid, "window_id": id, "beside": window, "x": x, "y": y });
+            if self.helper.request(room).await.is_ok_and(|reply| reply["moved"] == true) {
+                tokio::time::sleep(ROOM_SETTLES).await;
+            }
         }
         Ok(())
     }

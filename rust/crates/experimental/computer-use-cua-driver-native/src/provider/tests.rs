@@ -1402,6 +1402,16 @@ async fn a_drag_into_another_window_uses_the_real_pointer_over_both() {
         (650.0 / 800.0, 0.5)
     );
     drop(streamed);
+    // In the background the drag starts in Finder's window and leaves it.
+    let mut background = arguments.clone();
+    background["delivery_mode"] = json!("background");
+    provider.gesture("a", 7, 70, &background, true, None).await.unwrap();
+    let request = log.lock().unwrap().iter().rev().find(|request| request["events"].is_array()).cloned().unwrap();
+    assert_eq!((&request["foreground"], &request["window_id"], &request["into"]), (&json!(false), &json!(70), &json!([81])));
+    assert_eq!(request["check"]["aim"][0][0], 81);
+    let events = request["events"].as_array().unwrap();
+    assert_eq!((&events[0]["x"], &events[0]["y"]), (&json!(0.5), &json!(0.5)));
+    assert_eq!(events.last().unwrap()["x"].as_f64(), Some(650.0 / 400.0));
     // A press where another window is on top is refused before anything is sent.
     covered.store(true, Ordering::Relaxed);
     let sent = log.lock().unwrap().len();
