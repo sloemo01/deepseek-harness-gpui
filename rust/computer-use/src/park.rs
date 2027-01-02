@@ -221,7 +221,9 @@ fn with_window<T>(pid: i32, window: u32, act: impl FnOnce(AXUIElementRef) -> T) 
         AXUIElementSetMessagingTimeout(app, 2.0);
         let windows = copy_ax_windows_including(app, pid, window);
         let found = windows.iter().copied().find(|element| ax_get_window_id(*element) == Some(window));
-        let result = found.map(act).ok_or_else(|| format!("window {window} has no accessibility element"));
+        let result = found.map(act).ok_or_else(|| format!(
+            "window {window} is not on screen and its application does not list it, as with a tab that is not open. Open that tab or window first, then park it."
+        ));
         for element in windows {
             core_foundation_release(element);
         }

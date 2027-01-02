@@ -1418,7 +1418,7 @@ pub fn make_key_for_press(target_pid: pid_t, target_wid: u32, in_menu: bool) {
 }
 
 /// Post only the make-key record pair for `wid` to `pid`.
-fn post_make_key_records(pid: pid_t, wid: u32) {
+pub(super) fn post_make_key_records(pid: pid_t, wid: u32) {
     let Some(post) = post_event_record_to_fn() else { return };
     let mut psn = [0u8; 8];
     if !get_process_psn_for_window(wid, pid, &mut psn) {

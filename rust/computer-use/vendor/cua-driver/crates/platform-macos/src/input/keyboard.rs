@@ -577,6 +577,12 @@ fn modifier_key_code_and_flag(modifier: &str) -> Option<(u16, CGEventFlags)> {
     }
 }
 
+/// Whether `name` is the Command key.
+pub(crate) fn is_command(name: &str) -> bool {
+    modifier_key_code_and_flag(name)
+        .is_some_and(|(_, flag)| flag == CGEventFlags::CGEventFlagCommand)
+}
+
 /// Whether a chord name stands for a held modifier rather than its base key.
 pub(crate) fn is_chord_modifier(key: &str) -> bool {
     modifier_key_code_and_flag(key).is_some()

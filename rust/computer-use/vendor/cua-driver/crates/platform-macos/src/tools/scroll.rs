@@ -601,6 +601,28 @@ impl Tool for ScrollTool {
                 .await;
             }
 
+            // A window that draws its own controls scrolls at its own pointer.
+            if let (false, Some(wid), Some(local)) =
+                (delivery_mode.is_foreground(), target.wid, target.win_local)
+            {
+                if spawn_blocking(move || crate::input::drawn::draws_itself(pid, wid))
+                    .await
+                    .unwrap_or(false)
+                {
+                    let at = (target.screen_x, target.screen_y);
+                    let said =
+                        format!("✅ Sent {direction} scroll by {by} × {amount} at the virtual pointer.");
+                    return super::drawn_input::act(pid, wid, move || {
+                        crate::input::drawn::hover(pid, wid, local)?;
+                        crate::input::mouse::scroll_wheel_at_xy(
+                            pid, at.0, at.1, Some(local), Some(wid), delta_y, delta_x, amount,
+                        )?;
+                        Ok(said)
+                    })
+                    .await;
+                }
+            }
+
             let prior_front = apps::frontmost_pid();
             let snapshot = WindowChangeDetector::snapshot(prior_front);
 

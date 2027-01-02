@@ -13,6 +13,7 @@
 
 pub mod appkit_activation;
 pub mod ax_actions;
+pub mod drawn;
 pub mod electron_drag;
 pub mod hover;
 pub mod input_source;

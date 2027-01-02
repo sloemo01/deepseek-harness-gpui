@@ -236,6 +236,19 @@ impl MoveCursorTool {
                 args,
             ));
         }
+        if tokio::task::spawn_blocking(move || crate::input::drawn::draws_itself(pid, wid))
+            .await
+            .unwrap_or(false)
+        {
+            return super::drawn_input::act(pid, wid, move || {
+                crate::input::drawn::hover(pid, wid, (local_x, local_y))?;
+                Ok(format!(
+                    "Moved the virtual pointer to ({x:.0}, {y:.0}) in window {wid}; the real pointer \
+                     did not move. Keys go to this place until the next move or click."
+                ))
+            })
+            .await;
+        }
         // Background app: try the hover routes that leave the real pointer alone.
         let chromium = tokio::task::spawn_blocking(move || {
             super::type_text::is_chromium_identity(

@@ -698,6 +698,9 @@ fn click_at_xy_inner_if(
 /// Returns whether the private focus-without-raise recipe succeeded. Event
 /// posting remains best-effort when the private APIs are unavailable.
 pub fn prepare_background_pixel_click(pid: i32, wid: u32) -> bool {
+    if super::drawn::draws_itself(pid, wid) {
+        return super::drawn::enter(pid, wid);
+    }
     // Post only the focus record to the target. The defocus record to the
     // current front process made the user's key window resign key, and
     // re-activating that process afterwards did not make the window key
@@ -888,7 +891,7 @@ pub fn chromium_pages(pid: i32) -> bool {
 ///
 /// The off-screen primer click is for Chromium alone. A native application
 /// gets it up to half a second late, in the middle of what came after it.
-fn native_pointer(pid: i32) -> bool {
+pub(super) fn native_pointer(pid: i32) -> bool {
     /// iPhone Mirroring passes the events on to a phone.
     const REMOTE: &str = "com.apple.ScreenContinuity";
     if chromium_pages(pid) || crate::apps::bundle_id_for_pid(pid).as_deref() == Some(REMOTE) {
@@ -1055,6 +1058,18 @@ fn native_mouse_click_route_plan(
     steps
 }
 
+/// Move the pointer in a window of a native application, and nothing else.
+pub(super) fn move_in_window(
+    pid: i32,
+    wid: u32,
+    screen: (f64, f64),
+    local: (f64, f64),
+) -> anyhow::Result<()> {
+    let mut plan = native_mouse_click_route_plan(screen, local, 1, (0, 0, 0));
+    plan.truncate(1);
+    post_background_click_route_plan_if(pid, wid, plan, &[], &|| true).map(drop)
+}
+
 /// The pauses of [`native_mouse_click_route_plan`]: after the move, between
 /// press and release, and between two clicks.
 fn native_pacing_ms() -> (u64, u64, u64) {
@@ -1186,6 +1201,9 @@ fn post_background_click_route_plan_if(
             step.skylight_window_location.0,
             step.skylight_window_location.1,
         );
+        if step.event_location != OFF_SCREEN {
+            super::drawn::pointer_at(wid, step.skylight_window_location);
+        }
         set_explicit_flags(event, flags);
     };
 
@@ -2343,6 +2361,9 @@ fn post_mouse_event_with_mode(
     // Stamp window-local point for backgrounded window targeting.
     if let Some((wx, wy)) = window_local {
         crate::input::skylight::set_window_location(event_ptr, wx, wy);
+        if let Some(wid) = wid {
+            super::drawn::pointer_at(wid, (wx, wy));
+        }
     }
 
     // Chromium / AppKit window-routing fields — stamp when window_id is known.

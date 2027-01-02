@@ -380,6 +380,14 @@ impl NativeInputState {
         {
             self.prepare_target()?;
         }
+        // Between strokes only: a held button belongs to one gesture.
+        if !self.is_foreground()
+            && self.config.region.is_none()
+            && self.pressed_button.is_none()
+            && super::drawn::draws_itself(self.config.pid, self.config.window_id)
+        {
+            super::drawn::enter(self.config.pid, self.config.window_id);
+        }
         self.refresh_bounds_if_due()?;
         for event in &batch.events {
             self.dispatch_event(event)?;

@@ -1070,9 +1070,19 @@ impl ClickTool {
                 }
             }
         }
+        // A window that draws its own controls takes them as keys.
+        let holds_modifiers = match window_id {
+            Some(wid) if !modifiers.is_empty() && !delivery_mode.is_foreground() => {
+                spawn_blocking(move || crate::input::drawn::draws_itself(pid, wid))
+                    .await
+                    .unwrap_or(false)
+            }
+            _ => false,
+        };
         if !modifiers.is_empty()
             && (!delivery_mode.is_foreground() || window_id.is_none())
             && !page_takes_modifiers
+            && !holds_modifiers
         {
             return ToolResult::error(
                 "click modifiers require delivery_mode:\"foreground\" and window_id on macOS; \
@@ -2239,6 +2249,7 @@ impl ClickTool {
             );
 
             let mods_owned = modifiers.clone();
+            let held = if holds_modifiers { modifiers.clone() } else { Vec::new() };
             let prompt = PromptInput::from_args(&args);
             // Surface 5: route to the right/middle CGEvent primitives when
             // button != left. Left-button path stays on the existing Chromium-
@@ -2343,6 +2354,10 @@ impl ClickTool {
                                     wid,
                                     do_click,
                                 )
+                            }
+                            _ if !held.is_empty() => {
+                                let held: Vec<&str> = held.iter().map(String::as_str).collect();
+                                crate::input::drawn::with_modifiers(pid, &held, do_click)
                             }
                             _ => do_click(),
                         }

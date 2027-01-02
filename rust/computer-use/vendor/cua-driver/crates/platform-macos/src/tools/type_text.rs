@@ -283,6 +283,25 @@ impl Tool for TypeTextTool {
             }
         }
 
+        // A window that draws its own controls has no field to insert into: it
+        // takes the keys at its own pointer.
+        if let (Some(wid), false, false, None, false, BackgroundKeyboardPolicy::Allowed) = (
+            window_id,
+            delivery_mode.is_foreground(),
+            under_lock || locked_input,
+            element_guard.as_ref(),
+            px.is_some() && py.is_some(),
+            &keyboard_policy,
+        ) {
+            if spawn_blocking(move || crate::input::drawn::draws_itself(pid, wid)).await.unwrap_or(false) {
+                return super::drawn_input::act(pid, wid, move || {
+                    let sent = crate::input::drawn::type_text(pid, wid, &text, delay_ms)?;
+                    Ok(format!("✅ Typed {sent} character(s) on pid {pid} as keys."))
+                })
+                .await;
+            }
+        }
+
         // ── px form: focus by pixel-click, then type into the focused element ──
         // Pass x,y (no element_token) for an *element px action*: pixel-click the
         // field to give the Chromium/Electron renderer the real keyboard focus the
@@ -1379,6 +1398,13 @@ pub(super) fn window_focus_is_browser_chrome_field(pid: i32, window_id: u32) -> 
 pub(super) fn is_browser_pid(pid: i32) -> bool {
     let bundle_id = apps::bundle_id_for_pid(pid).unwrap_or_default();
     crate::browser::browser_js::BrowserJs::supports(&bundle_id) || is_chromium_identity(&bundle_id)
+}
+
+/// Whether `pid` is a Chrome-family browser. An Electron application is none:
+/// its page takes background keys once its window is selected.
+pub(super) fn is_chromium_browser(pid: i32) -> bool {
+    is_chromium_identity(&apps::bundle_id_for_pid(pid).unwrap_or_default())
+        && !crate::browser::electron_js::ElectronJs::is_electron(pid)
 }
 
 /// Whether `pid` runs a Chromium renderer: a Chrome-family browser or an

@@ -299,6 +299,11 @@ impl Tool for HotkeyTool {
         // nothing while reporting "Pressed". Such a combo runs its menu item
         // in the background instead (verified for Save), or is refused when
         // macOS keeps the item disabled.
+        if let (false, Some(wid), true) =
+            (fg, window_id, modifiers.iter().any(|name| crate::input::keyboard::is_command(name)))
+        {
+            let _ = spawn_blocking(move || crate::input::drawn::step_aside(pid, wid)).await;
+        }
         let mut key_scope: Option<crate::input::skylight::WindowKeyScope> = None;
         if !fg {
             if let Some(wid) = window_id {
@@ -405,6 +410,30 @@ impl Tool for HotkeyTool {
         } else {
             None
         };
+
+        // A window that draws its own controls takes a key at its own pointer,
+        // and holds modifiers only when they go down as keys.
+        if let (false, false, Some(wid), None) = (fg, false, window_id, element_index) {
+            if spawn_blocking(move || crate::input::drawn::draws_itself(pid, wid)).await.unwrap_or(false) {
+                if let (Some(x), Some(y)) = (px, py) {
+                    let zoomed = args.get("from_zoom").and_then(Value::as_bool).unwrap_or(false);
+                    if let Err(refusal) = super::focus_by_pixel(
+                        &self.state, pid, window_id, x, y, false, args.opt_str("session"),
+                        args.opt_str("_session_id"), zoomed, false, _mutation_lease.as_ref(),
+                    )
+                    .await
+                    {
+                        return refusal;
+                    }
+                }
+                let said = format!("✅ Pressed {key_display} on pid {pid} at the virtual pointer.");
+                return super::drawn_input::act(pid, wid, move || {
+                    let held: Vec<&str> = modifiers.iter().map(String::as_str).collect();
+                    crate::input::drawn::press_key(pid, wid, &key, &held).map(|()| said)
+                })
+                .await;
+            }
+        }
 
         // Key post: the addressed window must be the confirmed key window.
         if key_scope.is_none() {
@@ -596,7 +625,7 @@ impl Tool for HotkeyTool {
                     ""
                 };
                 let chromium_embedder = !fg
-                    && spawn_blocking(move || super::type_text::is_chromium_embedder(pid))
+                    && spawn_blocking(move || super::type_text::is_chromium_browser(pid))
                         .await
                         .unwrap_or(false);
                 let structured = delivered_structured(fg, chromium_embedder);

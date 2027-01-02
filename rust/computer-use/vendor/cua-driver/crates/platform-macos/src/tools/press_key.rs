@@ -488,6 +488,11 @@ impl Tool for PressKeyTool {
         // combo runs its menu item through accessibility, or is refused when
         // macOS keeps the item disabled. The route takes its own lease, so it
         // runs before the gate below.
+        if let (false, Some(wid), true) =
+            (fg, window_id, modifiers.iter().any(|name| crate::input::keyboard::is_command(name)))
+        {
+            let _ = spawn_blocking(move || crate::input::drawn::step_aside(pid, wid)).await;
+        }
         let mut key_scope: Option<crate::input::skylight::WindowKeyScope> = None;
         if should_route_background_menu_equivalent(fg, locked_input, window_id) {
             if let Some(wid) = window_id {
@@ -579,6 +584,30 @@ impl Tool for PressKeyTool {
         } else {
             (None, false)
         };
+
+        // A window that draws its own controls takes a key at its own pointer,
+        // and holds modifiers only when they go down as keys.
+        if let (false, false, Some(wid), None) = (fg, under_lock || locked_input, window_id, element_index) {
+            if spawn_blocking(move || crate::input::drawn::draws_itself(pid, wid)).await.unwrap_or(false) {
+                if let (Some(x), Some(y)) = (px, py) {
+                    let zoomed = args.get("from_zoom").and_then(Value::as_bool).unwrap_or(false);
+                    if let Err(refusal) = super::focus_by_pixel(
+                        &self.state, pid, window_id, x, y, false, args.opt_str("session"),
+                        args.opt_str("_session_id"), zoomed, false, _mutation_lease.as_ref(),
+                    )
+                    .await
+                    {
+                        return refusal;
+                    }
+                }
+                let said = format!("✅ Pressed {display_key} on pid {pid} at the virtual pointer.");
+                return super::drawn_input::act(pid, wid, move || {
+                    let held: Vec<&str> = modifiers.iter().map(String::as_str).collect();
+                    crate::input::drawn::press_key(pid, wid, &key, &held).map(|()| said)
+                })
+                .await;
+            }
+        }
 
         // The addressed window must be the app's confirmed key window before
         // any key (or focus click) goes out; otherwise refuse (window_not_key).
@@ -787,7 +816,7 @@ impl Tool for PressKeyTool {
                 let chromium_embedder = !fg
                     && !confirmed
                     && !under_lock
-                    && spawn_blocking(move || super::type_text::is_chromium_embedder(pid))
+                    && spawn_blocking(move || super::type_text::is_chromium_browser(pid))
                         .await
                         .unwrap_or(false);
                 let mut structured = delivered_structured(confirmed, fg, chromium_embedder);

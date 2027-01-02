@@ -11,6 +11,7 @@ mod click;
 mod clipboard;
 mod double_click;
 mod drag;
+mod drawn_input;
 pub use drag::leave_open_page_session;
 mod get_window_state;
 mod hotkey;
@@ -395,12 +396,12 @@ fn disabled_refusal(
     cua_driver_core::protocol::ToolResult::error(text).with_structured(structured)
 }
 
-/// Chromium and Electron renderers often discard a background PID-routed key
+/// A Chromium browser often discards a background PID-routed key
 /// event without any sign. No oracle tells that drop apart from a key that
 /// landed, so an unverifiable background key result for such an app names the
 /// foreground rung instead of leaving the caller to find the miss on screen.
 pub(super) const CHROMIUM_BACKGROUND_KEY_NOTE: &str =
-    "Chromium and Electron apps often drop background key events, so this one may not \
+    "Chromium browsers often drop background key events, so this one may not \
      have arrived. If the window shows no change, retry with delivery_mode:\"foreground\" \
      and window_id.";
 

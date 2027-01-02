@@ -539,7 +539,8 @@ impl Tool for DragTool {
                     let _keys = page
                         .then(|| crate::input::skylight::select_window(pid, wid).ok().flatten())
                         .flatten();
-                    let outcome = crate::input::mouse::drag_at_xy_background_controlled(
+                    let held: &[&str] = if crate::input::drawn::draws_itself(pid, wid) { &m } else { &[] };
+                    let outcome = crate::input::drawn::with_modifiers(pid, held, || crate::input::mouse::drag_at_xy_background_controlled(
                         pid,
                         (from_sx, from_sy),
                         (to_sx, to_sy),
@@ -552,7 +553,7 @@ impl Tool for DragTool {
                         observe,
                         || !drag_image_windows(pid).is_subset(&before),
                         &mut control,
-                    )?;
+                    ))?;
                     use crate::input::mouse::BackgroundDragOutcome;
                     let mut outcome = match outcome {
                         BackgroundDragOutcome::DragSession { ended: false } => {
