@@ -149,10 +149,17 @@ impl Parks {
         let display = Frame { x: display.x, y: display.y, width: display.width, height: display.height };
         let (Some(moved), Some(other)) = (frame(window), frame(beside as u32)) else { return false };
         let Some((left, top)) = clear_of(display, other, moved, (x, y)) else { return false };
-        with_window(*pid, window, |element| unsafe {
-            set_point_attr(element, "AXPosition", left, top) == kAXErrorSuccess
-        })
-        .unwrap_or(false)
+        // A busy application takes the position and moves later, or not at all.
+        for _ in 0..3 {
+            _ = with_window(*pid, window, |element| unsafe { set_point_attr(element, "AXPosition", left, top) });
+            for _ in 0..20 {
+                if frame(window).is_some_and(|now| beside_it(other, now, (x, y))) {
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(15));
+            }
+        }
+        false
     }
 
     /// Put one parked window back. Removes the hidden display once nothing is
@@ -178,6 +185,12 @@ impl Parks {
         let parked: Vec<_> = self.windows.keys().copied().collect();
         parked.into_iter().filter(|(pid, window)| self.restore(*pid, *window)).count()
     }
+}
+
+/// Whether the place `at` of `window`, as fractions, is not under `other`.
+fn beside_it(other: Frame, window: Frame, at: (f64, f64)) -> bool {
+    let (x, y) = (window.x + window.width * at.0, window.y + window.height * at.1);
+    x < other.x || x >= other.x + other.width || y < other.y || y >= other.y + other.height
 }
 
 /// The corner for `window` on `display` at which its place `at`, as fractions,
@@ -320,6 +333,7 @@ mod tests {
         ] {
             for place in [(0.0, 0.0), (0.5, 0.5), (0.9, 0.95)] {
                 let (x, y) = clear_of(display, other, window, place).unwrap();
+                assert!(beside_it(other, Frame { x, y, ..window }, place));
                 let (x, y) = (x + window.width * place.0, y + window.height * place.1);
                 assert!(x > other.x + other.width || y > other.y + other.height, "{place:?} at {x}, {y}");
                 assert!(x < display.x + display.width && y < display.y + display.height, "{place:?} at {x}, {y}");
