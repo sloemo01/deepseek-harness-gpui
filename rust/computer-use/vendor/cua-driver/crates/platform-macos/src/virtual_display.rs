@@ -44,6 +44,7 @@ static DISPLAYS: Mutex<Option<HashMap<u32, Handle>>> = Mutex::new(None);
 // macOS identifies a display by vendor, product and serial, so a serial is
 // never reused while the daemon runs.
 static NEXT_SERIAL: AtomicU32 = AtomicU32::new(0x6001);
+const SERIAL_TRIES: u32 = 8;
 
 pub fn validate_size(width: u32, height: u32) -> Result<(), String> {
     for (label, edge) in [("width", width), ("height", height)] {
@@ -103,14 +104,26 @@ pub fn create(width: u32, height: u32, name: &str) -> Result<DisplayInfo, String
     if map.len() >= MAX_DISPLAYS {
         return Err(format!("at most {MAX_DISPLAYS} virtual displays"));
     }
-    let serial = NEXT_SERIAL.fetch_add(1, Ordering::Relaxed);
-    let handle = unsafe { build(width, height, name, serial)? };
+    let handle = first_free(|serial| unsafe { build(width, height, name, serial) })?;
     let display_id: u32 = unsafe { msg_send![&*handle.0, displayID] };
     if display_id == 0 {
         return Err("CGVirtualDisplay returned display id 0".into());
     }
     map.insert(display_id, handle);
     Ok(bounds_of(display_id))
+}
+
+/// What `build` makes with the next serial that works. macOS refuses a display
+/// whose serial another process uses at the moment.
+fn first_free<T>(mut build: impl FnMut(u32) -> Result<T, String>) -> Result<T, String> {
+    let mut tries = 0;
+    loop {
+        tries += 1;
+        match build(NEXT_SERIAL.fetch_add(1, Ordering::Relaxed)) {
+            Err(_) if tries < SERIAL_TRIES => {}
+            result => return result,
+        }
+    }
 }
 
 pub fn remove(display_id: u32) -> Result<(), String> {
@@ -295,6 +308,23 @@ mod tests {
         if let Err(err) = classes() {
             panic!("{err}");
         }
+    }
+
+    #[test]
+    fn a_serial_in_use_elsewhere_is_passed_over() {
+        let mut seen = Vec::new();
+        let made = first_free(|serial| {
+            seen.push(serial);
+            if seen.len() < 3 { Err("in use".to_owned()) } else { Ok(serial) }
+        });
+        assert_eq!(made, Ok(seen[2]));
+        assert!(seen.windows(2).all(|pair| pair[1] > pair[0]));
+        let mut tries = 0;
+        let none = first_free(|_| -> Result<(), String> {
+            tries += 1;
+            Err("no such class".to_owned())
+        });
+        assert_eq!((none, tries), (Err("no such class".to_owned()), SERIAL_TRIES));
     }
 
     #[test]
