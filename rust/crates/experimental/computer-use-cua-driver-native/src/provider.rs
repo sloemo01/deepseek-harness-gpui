@@ -996,15 +996,9 @@ impl ComputerUse {
             return self.closeup(session, pid, window, &arguments).await;
         }
         let mut content = Vec::new();
-        if tool.name == "get_window_state"
-            && let (None, Some((front, others))) = (named, before.split_first())
-        {
-            arguments["window_id"] = json!(front.id);
-            let mut place = format!("{}: pid {pid}, window_id {}.", application.name, windows::named([front]));
-            if !others.is_empty() {
-                place.push_str(&format!(" Other windows: {}.", windows::named(others)));
-            }
-            content.push(text(&place));
+        let first = tool.name == "get_window_state" && named.is_none() && !before.is_empty();
+        if first {
+            arguments["window_id"] = json!(before[0].id);
         }
         let automatic = tool.name == "get_window_state" && observation::prepare_read(&mut arguments);
         // A canvas application's window, and any window under full control,
@@ -1034,7 +1028,27 @@ impl ComputerUse {
         }
         // bring_to_front is a process command, not a step. It needs the same
         // last-moment check as clicks and gestures.
-        let answer = self.driver_checked(tool.name, &arguments, check).await?;
+        let mut answer = self.driver_checked(tool.name, &arguments, check).await?;
+        if first {
+            // A tip over a window is a window of its own, without a title and
+            // with nothing to press. A dialog has buttons, so it is read.
+            if windows::behind_a_tip(&before, &answer) && !observation::canvas_app(&application.name) {
+                let mut behind = arguments.clone();
+                behind["window_id"] = json!(before[1].id);
+                if let Ok(read) = self.driver_checked(tool.name, &behind, check).await
+                    && read["structuredContent"]["element_count"].as_u64() > Some(0)
+                {
+                    before.swap(0, 1);
+                    (arguments, answer) = (behind, read);
+                }
+            }
+            let (front, others) = (&before[0], &before[1..]);
+            let mut place = format!("{}: pid {pid}, window_id {}.", application.name, windows::named([front]));
+            if !others.is_empty() {
+                place.push_str(&format!(" Other windows: {}.", windows::named(others)));
+            }
+            content.insert(0, text(&place));
+        }
         content.append(&mut self.content(arguments["session"].as_str().unwrap_or_default(), &answer).await?);
         if let Some(call) = call {
             let state = &answer["structuredContent"];

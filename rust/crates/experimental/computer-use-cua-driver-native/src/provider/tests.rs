@@ -250,6 +250,70 @@ async fn any_window_is_read_with_a_picture_on_request() {
     assert_eq!(pictures, [false, true, true]);
 }
 
+/// Window 71 is in front of window 70, and each has as many controls as given.
+async fn first_read(app: &str, title: &str, front: u64, next: u64, args: Value) -> (Vec<Value>, String) {
+    let title = title.to_owned();
+    let replay = Replay::new(move |name, args| match name {
+        "list_windows" => {
+            let mut rows = [window(71), window(70)];
+            (rows[0]["title"], rows[0]["z_index"]) = (json!(title), json!(2));
+            (rows[1]["title"], rows[1]["z_index"]) = (json!("Main"), json!(1));
+            json!({ "structuredContent": { "windows": rows } })
+        }
+        "get_window_state" => {
+            let count = if args["window_id"] == 71 { front } else { next };
+            json!({ "structuredContent": { "snapshot_id": "s1", "element_count": count },
+                "content": [text(&format!("rows of {}", args["window_id"]))] })
+        }
+        _ => Value::Null,
+    });
+    let answer = replay.run_in(app, "get_window_state", args).await.unwrap();
+    (replay.reads().iter().map(|read| read["window_id"].clone()).collect(), joined(&answer))
+}
+
+#[tokio::test]
+async fn a_tip_over_a_window_gives_way_on_the_first_read_and_a_dialog_does_not() {
+    let (read, said) = first_read("Test", "", 0, 36, json!({})).await;
+    assert_eq!(read, [71, 70]);
+    assert!(said.contains("window_id 70 \"Main\". Other windows: 71."), "{said}");
+    assert!(said.contains("rows of 70") && !said.contains("rows of 71"), "{said}");
+
+    // A dialog without a title has buttons, a window with a title is none, a
+    // window drawn by its application has no controls, and nor has the next.
+    for (app, title, front, next, reads) in [
+        ("Test", "", 3, 36, 1),
+        ("Test", "Game", 0, 36, 1),
+        ("Blender", "", 0, 36, 1),
+        ("Test", "", 0, 0, 2),
+    ] {
+        let (read, said) = first_read(app, title, front, next, json!({})).await;
+        assert_eq!(read.len(), reads, "{app} {title} {front} {next}");
+        assert!(said.contains("window_id 71") && said.contains("Other windows: 70 \"Main\"."), "{said}");
+        assert!(said.contains("rows of 71") && !said.contains("rows of 70"), "{said}");
+    }
+    let (read, said) = first_read("Test", "", 0, 36, json!({ "window_id": 71 })).await;
+    assert!(read == [71] && said.contains("rows of 71"), "the one that was asked for: {said}");
+}
+
+/// The same with the helper itself, `DSH_COMPUTER_USE_PROGRAM`, and a process
+/// `DSH_TEST_PID` whose window `DSH_TEST_WINDOW` is the one to be read.
+#[tokio::test]
+#[ignore = "reads the windows of a running program of this Mac"]
+async fn the_helper_reads_the_window_behind_a_tip() {
+    let number = |name: &str| std::env::var(name).unwrap().parse::<i64>().unwrap();
+    let helper = Helper::new(crate::helper::program(), std::env::temp_dir().join("dsh-tip-test"));
+    let access = ApplicationAccess::new(CuaPermissionStore::memory(&[]).unwrap());
+    let provider = ComputerUse::new(helper, access, Arc::new(NoImages));
+    provider.pictures.store(false, Ordering::Relaxed);
+    let app = Application::from_helper(&json!({ "name": "Test", "pid": number("DSH_TEST_PID") }));
+    let read = catalog::tool("get_window_state").unwrap();
+    let answer = provider.reach(read, &app, json!({ "session": "a" }), None, None).await.unwrap();
+    let said = joined(&answer);
+    println!("{said}");
+    assert!(said.contains(&format!("window_id {}", number("DSH_TEST_WINDOW"))), "{said}");
+    provider.helper.stop().await;
+}
+
 #[tokio::test]
 async fn with_pictures_on_every_full_read_has_a_picture_and_diffs_do_not() {
     let replay = Replay::new(|name, _| match name {

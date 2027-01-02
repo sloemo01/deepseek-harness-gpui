@@ -88,6 +88,13 @@ pub fn listed_with(answer: &Value, named: Option<i64>) -> Vec<Window> {
         .collect()
 }
 
+/// Whether the window in front, which `answer` read, may be a tip over the next
+/// one: it has no title and nothing in it can be pressed.
+pub fn behind_a_tip(windows: &[Window], answer: &Value) -> bool {
+    matches!(windows, [front, next, ..] if front.title.is_empty() && next.on_screen)
+        && answer["structuredContent"]["element_count"] == 0
+}
+
 /// An application with these windows, in the driver's fields. Plugins that watch
 /// computer use learn from them which application a later call means.
 pub fn described<'a>(application: &Application, pid: Option<i64>, windows: impl IntoIterator<Item = &'a Window>) -> Value {

@@ -18,6 +18,8 @@ The tools take "Control Center" like an application name, with the same question
 
 Finder often runs without a window. Reading it then opens the home folder.
 
+Reading an application without naming a window reads the one in front. A window without a title in which nothing can be pressed gives way to the one behind it: tips, such as Calculator's, are windows of their own. Dialogs have buttons and stay first, and the answer names the window that was passed over.
+
 ## Desktop, Dock and screen
 
 `get_window_state` also takes `Desktop` and `Dock`, parts of Finder and of the Dock's process that macOS gives no window in accessibility. They need the access of that application, and their window is never counted among Finder's. `Screen` returns a picture of every display without DSH's windows and without those of applications set to Always deny. The person is asked once per chat, or not at all under full control (`src/provider/places.rs`).
