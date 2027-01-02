@@ -2,11 +2,13 @@
 //! registered in `conversation.composer` at priority -1).
 //!
 //! The provider asks through the existing `user-questions/request` channel
-//! with one question whose id is `cua-app-access` or `cua-system-input` and
-//! whose intent is an approval. That question is drawn as the shared approval
-//! card instead of the generic question form, and answered with the
-//! provider's own answer label, so no second request or answer lifetime is
-//! created. Every other question keeps the generic renderer.
+//! with one question whose id starts with `cua-` and whose intent is an
+//! approval: application access, the real pointer, full control of the chat,
+//! a parked window, the whole screen, Blender code and risky actions. That
+//! question is drawn as the shared approval card instead of the generic
+//! question form, and answered with the provider's own answer label, so no
+//! second request or answer lifetime is created. Every other question keeps
+//! the generic renderer.
 
 use dsh_client_ui_core::interaction::{QuestionItem, RememberChoice, localized_text, question_approval_intent};
 use dsh_client_ui_primitives::units::u146c::atoms::checkbox;
@@ -26,9 +28,9 @@ use serde_json::{Value, json};
 use super::super::cards::{ButtonVariant, button};
 use super::{Hero, locales};
 
-/// Question ids the provider uses for its two decisions.
+/// What the ids of the provider's questions start with.
+const DECISION: &str = "cua-";
 const APP_ACCESS: &str = "cua-app-access";
-const SYSTEM_INPUT: &str = "cua-system-input";
 
 /// One Computer Use decision, with its copy resolved for the active locale.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,7 +65,7 @@ pub(in crate::app) fn select(questions: &[QuestionItem], locale: &str) -> Option
     let [item] = questions else {
         return None;
     };
-    if item.id != APP_ACCESS && item.id != SYSTEM_INPUT {
+    if !item.id.starts_with(DECISION) {
         return None;
     }
     let intent = question_approval_intent(item)?;
@@ -433,6 +435,10 @@ mod tests {
         let input = select(&[item("cua-system-input", approval_intent())], "en").expect("selected");
         assert_eq!(input.title, "Allow Notes?");
         assert!(!input.risks);
+        for id in ["cua-full-control", "cua-park-window", "cua-screen", "cua-blender-code", "cua-risk"] {
+            let card = select(&[item(id, approval_intent())], "en").unwrap_or_else(|| panic!("{id} has no card"));
+            assert!(!card.risks && card.item_id == id);
+        }
 
         // Another id, a non-approval intent, or several questions stay generic.
         assert!(select(&[item("other", approval_intent())], "en").is_none());
