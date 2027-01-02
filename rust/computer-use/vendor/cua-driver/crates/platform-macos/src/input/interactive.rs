@@ -950,7 +950,7 @@ fn event_time() -> i64 {
     unsafe { clock_gettime_nsec_np(libc::CLOCK_UPTIME_RAW) as i64 }
 }
 
-fn stamp_time(event: &CGEvent) {
+pub(super) fn stamp_time(event: &CGEvent) {
     unsafe { CGEventSetTimestamp(event.as_ptr().cast(), event_time() as u64) };
 }
 

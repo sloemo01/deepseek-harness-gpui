@@ -14,7 +14,7 @@
 //! cgAnnotatedSessionEventTap, which Chromium's window handler subscribes to.
 
 use core_graphics::{
-    event::{CGEvent, CGEventFlags, CGEventType, CGMouseButton},
+    event::{CGEvent, CGEventFlags, CGEventType, CGMouseButton, EventField},
     event_source::{CGEventSource, CGEventSourceStateID},
     geometry::CGPoint,
 };
@@ -69,8 +69,65 @@ fn skylight_available() -> bool {
     crate::input::skylight::is_available()
 }
 
+/// The off-screen point of Chromium's primer click.
+const OFF_SCREEN: (f64, f64) = (-1.0, -1.0);
+
+/// Where each process last got the pointer from us.
+static POINTER_AT: std::sync::Mutex<std::collections::BTreeMap<i32, (f64, f64)>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// How far the pointer moved for `pid` with an event at `at`, in whole points
+/// that add up over a path. Nothing is known before its first event, nor where
+/// a drag is let go outside of every screen.
+fn moved_to(pid: i32, at: (f64, f64)) -> (i64, i64) {
+    const MOST_PROCESSES: usize = 64;
+    let mut seen = POINTER_AT.lock().unwrap_or_else(|error| error.into_inner());
+    if seen.len() >= MOST_PROCESSES && !seen.contains_key(&pid) {
+        seen.clear();
+    }
+    let Some(from) = seen.insert(pid, at).filter(|from| *from != NOWHERE && at != NOWHERE) else {
+        return (0, 0);
+    };
+    let step = |from: f64, to: f64| to.round() as i64 - from.round() as i64;
+    (step(from.0, at.0), step(from.1, at.1))
+}
+
+/// Give an event for one process what WindowServer adds to an event of the
+/// hardware: its time, and for a movement its distance. Without them every
+/// event of a click has the same time, and an application that follows
+/// relative motion (a 3D view, a grabbed object) does not move.
+///
+/// Field 58, which the recipes here fill with one number for a gesture, is
+/// that time.
+fn finish_as_hardware_does(pid: i32, event: &CGEvent) {
+    use CGEventType::*;
+    super::interactive::stamp_time(event);
+    let at = event.location();
+    let moves = match event.get_type() {
+        MouseMoved | LeftMouseDragged | RightMouseDragged | OtherMouseDragged => true,
+        LeftMouseDown | LeftMouseUp | RightMouseDown | RightMouseUp | OtherMouseDown
+        | OtherMouseUp => false,
+        // A pen that comes near is no place of the pointer.
+        _ => return,
+    };
+    if (at.x, at.y) == OFF_SCREEN {
+        return;
+    }
+    let (x, y) = moved_to(pid, (at.x, at.y));
+    let (x_field, y_field) = (EventField::MOUSE_EVENT_DELTA_X, EventField::MOUSE_EVENT_DELTA_Y);
+    let own = event.get_integer_value_field(x_field) != 0
+        || event.get_integer_value_field(y_field) != 0;
+    if moves && !own {
+        event.set_integer_value_field(x_field, x);
+        event.set_integer_value_field(y_field, y);
+    }
+}
+
 /// Hand one stamped event to its transport.
 fn dispatch_mouse_event(route: PostRoute, pid: i32, event: &CGEvent) {
+    if route != PostRoute::Hid {
+        finish_as_hardware_does(pid, event);
+    }
     #[cfg(test)]
     if post_sink::record(route, event) {
         return;
@@ -826,6 +883,40 @@ pub fn chromium_pages(pid: i32) -> bool {
     chromium_browser(pid) || crate::browser::ElectronJs::is_electron(pid)
 }
 
+/// Whether `pid` is a native application, which takes a background click as a
+/// mouse sends it: a move, a press and a release, and nothing else.
+///
+/// The off-screen primer click is for Chromium alone. A native application
+/// gets it up to half a second late, in the middle of what came after it.
+fn native_pointer(pid: i32) -> bool {
+    /// iPhone Mirroring passes the events on to a phone.
+    const REMOTE: &str = "com.apple.ScreenContinuity";
+    if chromium_pages(pid) || crate::apps::bundle_id_for_pid(pid).as_deref() == Some(REMOTE) {
+        return false;
+    }
+    // A process without a bundle is unknown, and one inside of another bundle
+    // can be a helper of Chromium.
+    let Some(bundle) = crate::apps::bundle_path_for_pid(pid) else {
+        return false;
+    };
+    let inside = bundle.components().filter(|part| {
+        std::path::Path::new(part).extension().is_some_and(|kind| kind == "app")
+    });
+    inside.count() == 1
+        && !std::fs::read_dir(bundle.join("Contents/Frameworks"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|entry| draws_with_chromium(&entry.file_name().to_string_lossy()))
+}
+
+/// Whether a bundled framework is Chromium or an engine made of it.
+fn draws_with_chromium(framework: &str) -> bool {
+    ["Chromium", "Chrome", "Electron", "WebEngine", "nwjs", "libEGL"]
+        .iter()
+        .any(|engine| framework.contains(engine))
+}
+
 /// The event type for a background pointer move in a Chromium browser.
 ///
 /// Its pages never get a `mouseMoved` posted to a window in the background,
@@ -964,6 +1055,15 @@ fn native_mouse_click_route_plan(
     steps
 }
 
+/// The pauses of [`native_mouse_click_route_plan`]: after the move, between
+/// press and release, and between two clicks.
+fn native_pacing_ms() -> (u64, u64, u64) {
+    use cua_driver_core::input_pacing::{click_gap, mouse_primer_settle, multi_click_gap};
+    [mouse_primer_settle(), click_gap(), multi_click_gap()]
+        .map(|pause| pause.as_millis() as u64)
+        .into()
+}
+
 /// Post the route plan for a native background mouse left-click (no off-screen
 /// primer, `subtype=0`, pacing-configured down->up hold).
 #[allow(clippy::too_many_arguments)]
@@ -977,14 +1077,11 @@ pub fn click_at_xy_native_mouse(
     count: usize,
     modifiers: &[&str],
 ) -> anyhow::Result<()> {
-    let primer_ms = cua_driver_core::input_pacing::mouse_primer_settle().as_millis() as u64;
-    let hold_ms = cua_driver_core::input_pacing::click_gap().as_millis() as u64;
-    let multi_ms = cua_driver_core::input_pacing::multi_click_gap().as_millis() as u64;
     let route_plan = native_mouse_click_route_plan(
         (screen_x, screen_y),
         (win_local_x, win_local_y),
         count,
-        (primer_ms, hold_ms, multi_ms),
+        native_pacing_ms(),
     );
     post_background_click_route_plan_if(pid, wid, route_plan, modifiers, &|| true).map(drop)
 }
@@ -1030,12 +1127,18 @@ fn click_at_xy_chromium_if(
     modifiers: &[&str],
     still_target: &dyn Fn() -> bool,
 ) -> anyhow::Result<bool> {
-    let plan = if chromium_browser(pid) {
-        browser_click_route_plan
+    let route_plan = if chromium_browser(pid) {
+        browser_click_route_plan(screen_x, screen_y, win_local_x, win_local_y, count)
+    } else if native_pointer(pid) {
+        native_mouse_click_route_plan(
+            (screen_x, screen_y),
+            (win_local_x, win_local_y),
+            count,
+            native_pacing_ms(),
+        )
     } else {
-        chromium_click_route_plan
+        chromium_click_route_plan(screen_x, screen_y, win_local_x, win_local_y, count)
     };
-    let route_plan = plan(screen_x, screen_y, win_local_x, win_local_y, count);
     post_background_click_route_plan_if(pid, wid, route_plan, modifiers, still_target)
 }
 
@@ -1495,6 +1598,8 @@ where
     if chromium_pages(pid) {
         plan = browser_drag_plan(plan);
         hold = PAGE_SESSION_HOLD;
+    } else if native_pointer(pid) {
+        plan.retain(|step| !matches!(step.kind, PrimerDown | PrimerUp));
     }
     for mut step in plan {
         // A cancelled blocking task must finish a primer pair or release the
@@ -2416,6 +2521,7 @@ pub fn scroll_wheel_at_xy(
         }
         // f40 = target pid (Chromium synthetic-event filter).
         crate::input::skylight::set_integer_field(event_ptr, 40, pid as i64);
+        super::interactive::stamp_time(&event);
 
         // Belt+suspenders post: SkyLight reaches backgrounded Chromium/Catalyst;
         // the public path lands on AppKit/WKWebView. Mouse-class → no auth envelope.
@@ -2648,6 +2754,52 @@ mod tests {
         assert_eq!(sent, [(Move, 1.), (Down, 1.), (Dragged, 3.), (Up, 3.)]);
     }
 
+    /// Whether every event has a time, none before that of the one before it.
+    fn times_rise(routing: &[[i64; 4]]) -> bool {
+        routing[0][3] > 0 && routing.windows(2).all(|pair| pair[0][3] <= pair[1][3])
+    }
+
+    #[test]
+    fn background_moves_carry_the_distance_from_the_last_place() {
+        let moved = |pid, x: f64, y: f64| {
+            let source = CGEventSource::new(CGEventSourceStateID::HIDSystemState).unwrap();
+            let kind = CGEventType::LeftMouseDragged;
+            let event =
+                CGEvent::new_mouse_event(source, kind, CGPoint::new(x, y), CGMouseButton::Left)
+                    .unwrap();
+            finish_as_hardware_does(pid, &event);
+            [EventField::MOUSE_EVENT_DELTA_X, EventField::MOUSE_EVENT_DELTA_Y]
+                .map(|field| event.get_integer_value_field(field))
+        };
+        let pid = 8_675_430;
+        assert_eq!(moved(pid, 100.0, 100.0), [0, 0], "nothing to start from");
+        assert_eq!(moved(pid, 110.4, 95.0), [10, -5]);
+        // Less than half a point each: nothing is lost on the way.
+        let steps: Vec<_> = (1..=10).map(|i| moved(pid, 110.4 + 0.3 * f64::from(i), 95.0)).collect();
+        assert_eq!(steps.iter().map(|step| step[0]).sum::<i64>(), 3);
+        assert_eq!(moved(pid + 1, 500.0, 500.0), [0, 0], "another application");
+        assert_eq!(moved(pid, 113.4, 100.0), [0, 5]);
+        moved(pid, NOWHERE.0, NOWHERE.1);
+        assert_eq!(moved(pid, 113.4, 100.0), [0, 0], "back from nowhere");
+    }
+
+    #[test]
+    fn chromium_is_told_by_its_framework() {
+        for framework in [
+            "Chromium Embedded Framework.framework",
+            "Electron Framework.framework",
+            "QtWebEngineCore.framework",
+            "libEGL.dylib",
+        ] {
+            assert!(draws_with_chromium(framework), "{framework}");
+        }
+        for framework in ["AdobeOwl.framework", "QtGui.framework", "Sparkle.framework"] {
+            assert!(!draws_with_chromium(framework), "{framework}");
+        }
+        // Unknown processes keep the recipe that reaches Chromium too.
+        assert!(!native_pointer(1));
+    }
+
     #[test]
     fn background_middle_click_preserves_exact_window_routing() {
         let capture = Capture::start(true);
@@ -2656,10 +2808,8 @@ mod tests {
         assert_eq!(routing.len(), 3);
         for fields in &routing {
             assert_eq!(&fields[..3], &[7, 7, 7]);
-            assert_ne!(fields[3], 0, "window stamps require a click-group ID");
         }
-        assert_eq!(routing[0][3], routing[1][3]);
-        assert_eq!(routing[1][3], routing[2][3]);
+        assert!(times_rise(&routing));
         assert_eq!(
             capture.posted(),
             [
@@ -2688,7 +2838,9 @@ mod tests {
     fn window_less_middle_click_keeps_window_routing_unset() {
         let capture = Capture::start(true);
         middle_click_at_xy(1, 100.0, 100.0, &[]).unwrap();
-        assert_eq!(capture.window_routing(), [[0; 4]; 3]);
+        let routing = capture.window_routing();
+        assert!(routing.iter().all(|fields| fields[..3] == [0; 3]));
+        assert!(times_rise(&routing));
         assert_eq!(
             capture.posted(),
             [
@@ -3227,15 +3379,14 @@ mod tests {
             "a background drag never reaches the HID tap or a second transport"
         );
         let routing = capture.window_routing();
-        let gesture = routing[0][3];
-        for fields in routing {
+        for fields in &routing {
             assert_eq!(
                 &fields[..3],
                 &[7, 7, 7],
                 "every event names the exact window"
             );
-            assert_eq!(fields[3], gesture, "every event carries one gesture ID");
         }
+        assert!(times_rise(&routing), "every event has its own time");
         assert!(capture
             .modifiers()
             .iter()
