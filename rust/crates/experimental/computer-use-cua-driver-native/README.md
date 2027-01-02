@@ -24,6 +24,14 @@ Reading an application without naming a window reads the one in front. A window 
 
 `get_window_state` also takes `Desktop` and `Dock`, parts of Finder and of the Dock's process that macOS gives no window in accessibility. They need the access of that application, and their window is never counted among Finder's. `Screen` returns a picture of every display without DSH's windows and without those of applications set to Always deny. The person is asked once per chat, or not at all under full control (`src/provider/places.rs`).
 
+## Questions to the person
+
+Every permission is asked about by DSH itself, when the model calls the tool that needs it. The ids of these questions start with `cua-` and their intent is an approval, so the chat shows them as its permission card (`cua_authorize/approval.rs` in the app), also where the chat's other approval prompts are off. `src/access.rs` has them: access to an application, the real pointer, full control, parking, the screen, Python in Blender and the actions below.
+
+## Parking
+
+`park_window` moves a window, also a minimized one, onto a hidden display that the helper creates, after the person allowed it; they are asked each time. The display touches the person's screens in one corner only, so the pointer doesn't slip onto it. The window goes back when the turn ends, when the person presses Stop and when the helper exits. `DSH_DESKTOP_CONTROL=-park` takes the tool away.
+
 ## Actions that are asked about every time
 
 `src/risky.rs` recognizes shortcuts and menu items that empty the Trash, delete files at once, lock the screen, log out, restart or shut down, and typed command lines that run a download, delete whole folders or write over a disk. DSH asks before each, also under full control, and sends nothing of the call when the person refuses. Menu items are recognized by their English names; macOS itself asks before most of them.

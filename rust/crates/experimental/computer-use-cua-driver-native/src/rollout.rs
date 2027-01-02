@@ -44,7 +44,7 @@ pub struct Rollout {
     /// over: hover, all buttons, trackpad phases, pinch and held keys.
     pub stream: bool,
     /// The agent may park a window, also a minimized one, on a hidden
-    /// display after the person approves each time. Off unless turned on.
+    /// display after the person approves each time.
     pub park: bool,
     /// Live View in DSH in a browser, for the owner's own browser only:
     /// pictures of the agent's window and the person's input to it.
@@ -72,7 +72,7 @@ impl Default for Rollout {
             emergency_stop: true,
             glow: true,
             stream: true,
-            park: false,
+            park: true,
             web_view: true,
             live_press: true,
             pictures: true,
@@ -156,7 +156,7 @@ mod tests {
         assert!(rollout.preview && rollout.manual && rollout.foreground && rollout.performance);
         assert!(rollout.grants && rollout.compact && rollout.emergency_stop && rollout.glow);
         assert!(!Rollout::parse("-glow").glow);
-        assert!(!rollout.park && Rollout::parse("park").park);
+        assert!(rollout.park && !Rollout::parse("-park").park);
         assert!(rollout.web_view && !Rollout::parse("-web-view").web_view);
         assert!(rollout.stream && !Rollout::parse("-manual").stream);
         assert!(

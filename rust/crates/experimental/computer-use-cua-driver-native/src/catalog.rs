@@ -95,7 +95,7 @@ pub const TOOLS: &[Tool] = &[
         title: "Check abilities",
         kind: ToolCallKind::Read,
         target: Target::None,
-        description: "Tell what computer use may do on this Mac now. systemInput false: foreground input cannot be asked for, so use background input. fullControl: this chat has it. parkWindows: park_window works.",
+        description: "Tell what computer use may do on this Mac now. systemInput false: foreground input cannot be asked for, so use background input. fullControl false: this chat does not have it yet, and a call that needs it asks the user. parkWindows: park_window is there, and asks too.",
         parameters: || json!({}),
     },
     Tool {
@@ -338,7 +338,7 @@ pub const TOOLS: &[Tool] = &[
         title: "Park window",
         kind: ToolCallKind::Execute,
         target: Target::Process,
-        description: "Move a window, also a minimized one, onto a hidden display only you use, and keep working in it with background input without covering the user's screens. Asks the user every time. The window goes back where it was, minimized again if it was, when this turn ends or the user stops you.",
+        description: "Move a window, also a minimized one, onto a hidden, virtual display only you use, and keep working in it with background input without covering the user's screens. Asks the user every time. The window goes back where it was, minimized again if it was, when this turn ends or the user stops you.",
         parameters: || json!({ "pid": pid(), "window_id": { "type": "integer", "required": true } }),
     },
     Tool {

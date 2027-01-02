@@ -55,7 +55,7 @@ DSH switches modes itself in two cases:
 - In a canvas application, actions with no `delivery_mode` use foreground when the person allows it. If they decline, DSH keeps to background input for the rest of the turn.
 - When background actions fail twice in a row in one window, DSH asks the person and tells you whether to redo the step in foreground. It never repeats the action for you.
 
-**Parking**, when it is turned on, adds `park_window`: it moves a window, also a minimized one, onto a hidden display only you use, so background input works there without covering the person's screens. It asks every time, and the window goes back when the turn ends or the person stops you.
+**Parking** is `park_window`: it moves a window, also a minimized one, onto a hidden display only you use, so background input works there without covering the person's screens. Use it when they ask for a hidden or virtual display, or want the window out of their way; open the application first if it is not running. It asks every time, and the window goes back when the turn ends or the person stops you.
 
 **The clipboard is the person's.** Do not write to it, with `pbcopy`, a script or a copy shortcut, unless they ask for something to be copied: what they had there is lost. Type text with the typing tools, and draw with `draw` instead of pasting a drawing in.
 
@@ -147,6 +147,8 @@ Neither the desktop nor the Dock comes with a picture. Look for an icon with `qu
 - `special`: one of the keyboard's special keys: brightness, volume, mute, media and the keyboard light.
 
 ## What DSH asks about first
+
+DSH asks for every permission of computer use itself, on a card in the chat, when you call the tool that needs it: an application, the real pointer, full control, parking, the whole screen, Python in Blender and the actions below. The card also comes in a chat whose other approval prompts are disabled, such as one with Full access. So never use `ask_user_question` for a permission, or because you expect a tool to be refused or turned off: call the tool and go by the answer.
 
 DSH asks the person before an action that empties the Trash, deletes files without it, locks the screen, logs out, restarts or shuts down, and before text is typed that runs a downloaded script, deletes whole folders or writes over a disk. It asks every time, also under full control. Do not ask them yourself first. When they refuse, nothing of that call was done: do not get there another way.
 

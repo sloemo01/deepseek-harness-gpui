@@ -6,9 +6,9 @@ use crate::modelling::tests::Folder;
 use crate::provider::places::Spot;
 
 /// Allows every application; `answer` is for every other question.
-struct Person {
-    answer: &'static str,
-    asked: Arc<Mutex<Vec<Value>>>,
+pub(super) struct Person {
+    pub(super) answer: &'static str,
+    pub(super) asked: Arc<Mutex<Vec<Value>>>,
 }
 
 #[async_trait]
@@ -26,10 +26,10 @@ impl Host for Person {
     }
 }
 
-type Calls = Arc<Mutex<Vec<Value>>>;
+pub(super) type Calls = Arc<Mutex<Vec<Value>>>;
 
 /// Finder with a folder and its desktop, the Dock, and a note.
-fn mac(answer: &'static str) -> (Arc<ComputerUse>, Calls, Calls) {
+pub(super) fn mac(answer: &'static str) -> (Arc<ComputerUse>, Calls, Calls) {
     mac_with(answer, CuaPermissionStore::memory(&[]).unwrap())
 }
 
@@ -82,7 +82,7 @@ fn sent(calls: &Calls, tool: &str) -> Vec<Value> {
     calls.lock().unwrap().iter().filter(|call| call["tool"] == tool).map(|call| call["arguments"].clone()).collect()
 }
 
-fn ids(asked: &Calls) -> Vec<String> {
+pub(super) fn ids(asked: &Calls) -> Vec<String> {
     asked.lock().unwrap().iter().map(|question| question["id"].as_str().unwrap().to_owned()).collect()
 }
 
